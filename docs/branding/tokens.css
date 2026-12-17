@@ -4,6 +4,7 @@
   color-scheme: light;
   --color-bg: #FFFBF2;
   --color-bg-tint: #FFF3DC;
+  --color-bg-sunk: #FFF3DC;     /* behind the cards in the list pane */
   --color-card: #FFFFFF;
   --color-line: #EBDDC6;
   --color-field-border: #B9A3AE;
@@ -50,6 +51,7 @@
   color-scheme: dark;
   --color-bg: #1C1A1E;
   --color-bg-tint: #272429;
+  --color-bg-sunk: #161518;
   --color-card: #272429;
   --color-line: #3B373E;
   --color-field-border: #7F7884;
@@ -85,6 +87,7 @@
     color-scheme: dark;
     --color-bg: #1C1A1E;
     --color-bg-tint: #272429;
+    --color-bg-sunk: #161518;
     --color-card: #272429;
     --color-line: #3B373E;
     --color-field-border: #7F7884;

@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { DatabaseTooNewError, migrations, runMigrations, type Migration } from './migrations'
+import { testDb } from './test-db'
+
+const meta = async (tx: ReturnType<typeof testDb>, id: string) =>
+  (await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [id]))?.value
+
+describe('runMigrations', () => {
+  it('prepares a new database', async () => {
+    const tx = testDb()
+    await runMigrations(tx)
+    expect(await meta(tx, 'schema_version')).toBe(String(migrations.at(-1)!.version))
+    expect(Date.parse((await meta(tx, 'created_at'))!)).not.toBeNaN()
+  })
+
+  it('runs only the migrations that are new, in order', async () => {
+    const ran: number[] = []
+    const step = (version: number): Migration => ({
+      version,
+      up: async () => void ran.push(version),
+    })
+    const tx = testDb()
+    await runMigrations(tx, [step(1), step(2)])
+    await runMigrations(tx, [step(1), step(2)])
+    await runMigrations(tx, [step(1), step(2), step(3), step(4)])
+    expect(ran).toEqual([1, 2, 3, 4])
+    expect(await meta(tx, 'schema_version')).toBe('4')
+  })
+
+  it('refuses data saved by a newer app', async () => {
+    const tx = testDb()
+    await runMigrations(tx, [{ version: 9, up: async () => {} }])
+    await expect(runMigrations(tx)).rejects.toThrow(DatabaseTooNewError)
+    expect(await meta(tx, 'schema_version')).toBe('9')
+  })
+
+  it('has released versions in rising order', () => {
+    const versions = migrations.map((migration) => migration.version)
+    expect(versions).toEqual([...new Set(versions)].sort((a, b) => a - b))
+  })
+})

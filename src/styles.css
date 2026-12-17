@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+@import '../docs/branding/tokens.css' layer(base);
+@import '@fontsource-variable/onest';
+
+/* Utility names for the brand tokens, such as bg-page and text-muted. Tailwind's own palette is off. */
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--color-bg);
+  --color-tint: var(--color-bg-tint);
+  --color-sunk: var(--color-bg-sunk);
+  --color-surface: var(--color-card);
+  --color-edge: var(--color-line);
+  --color-field: var(--color-field-border);
+  --color-ink: var(--color-text);
+  --color-muted: var(--color-text-muted);
+  --color-accent: var(--color-action);
+  --color-accent-hover: var(--color-action-hover);
+  --color-on-accent: var(--color-on-action);
+  --color-anchor: var(--color-link);
+  --color-good: var(--color-success-text);
+  --color-caution: var(--color-warning-text);
+  --color-danger: var(--color-error-text);
+  --radius-ui: var(--radius);
+  --font-sans: 'Onest Variable', Arial, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+  button:not(:disabled),
+  label:has(input[type='radio']) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 1px;
+  }
+}

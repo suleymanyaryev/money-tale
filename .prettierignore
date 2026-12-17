@@ -1,0 +1,8 @@
+dist
+dev-dist
+docs
+*.md
+pnpm-lock.yaml
+src/routeTree.gen.ts
+playwright-report
+test-results

@@ -1,0 +1,35 @@
+# Money Tale
+
+A personal finance tracker for the web. It works offline and keeps its data on your device.
+
+## Run it
+
+Needs Node 24 and pnpm.
+
+```sh
+pnpm install
+pnpm dev        # development, without offline support
+pnpm build      # production build in dist/
+pnpm preview    # serves the build, with offline support
+```
+
+## Check it
+
+```sh
+pnpm lint
+pnpm test
+pnpm build && pnpm e2e   # needs Chrome, and `pnpm exec playwright install webkit` once
+```
+
+## Host it
+
+`dist/` is a static site. `public/_headers` and `public/_redirects` work on Cloudflare Pages and Netlify. On other hosts, send unknown paths to `index.html` and do not cache `sw.js`.
+
+Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use.
+
+## Where things are
+
+- `docs/milestones/`: the plan and the agreed rules
+- `docs/layouts/`: the layout prototype
+- `docs/branding/tokens.css`: colours and type, used directly by the app
+- `src/db/schema.ts`: tables. Read the warning there before changing one

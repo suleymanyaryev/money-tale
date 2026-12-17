@@ -1,0 +1,54 @@
+/** The part of a database transaction that migrations need. */
+export interface MigrationTx {
+  execute(sql: string, params?: unknown[]): Promise<unknown>
+  getOptional<T>(sql: string, params?: unknown[]): Promise<T | null>
+}
+
+export interface Migration {
+  version: number
+  up(tx: MigrationTx): Promise<void>
+}
+
+/**
+ * Changes to stored data, oldest first. New tables and columns only need src/db/schema.ts.
+ * Add an entry here when existing rows must change. Never edit an entry that has been released.
+ */
+export const migrations: Migration[] = [
+  {
+    version: 1,
+    up: async (tx) => {
+      await setMeta(tx, 'created_at', new Date().toISOString())
+    },
+  },
+]
+
+export class DatabaseTooNewError extends Error {
+  override name = 'DatabaseTooNewError'
+  constructor() {
+    super('Your data was saved by a newer version of Money Tale. Reload to get that version.')
+  }
+}
+
+/** PowerSync tables are views, which do not support upserts. */
+export async function setMeta(tx: MigrationTx, key: string, value: string) {
+  const row = await tx.getOptional('SELECT id FROM app_meta WHERE id = ?', [key])
+  await (row
+    ? tx.execute('UPDATE app_meta SET value = ? WHERE id = ?', [value, key])
+    : tx.execute('INSERT INTO app_meta (id, value) VALUES (?, ?)', [key, value]))
+}
+
+/** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
+export async function runMigrations(tx: MigrationTx, list: Migration[] = migrations) {
+  const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
+    'schema_version',
+  ])
+  const current = row ? Number(row.value) : 0
+  const latest = list.at(-1)?.version ?? 0
+  if (current > latest) throw new DatabaseTooNewError()
+  if (current === latest) return
+
+  for (const migration of list) {
+    if (migration.version > current) await migration.up(tx)
+  }
+  await setMeta(tx, 'schema_version', String(latest))
+}
