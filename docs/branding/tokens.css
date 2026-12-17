@@ -1,0 +1,119 @@
+/* Money Tale brand tokens. Font: Onest (Google Fonts, open licence). */
+/* color-scheme makes native inputs and scrollbars match */
+:root {
+  color-scheme: light;
+  --color-bg: #FFFBF2;
+  --color-bg-tint: #FFF3DC;
+  --color-card: #FFFFFF;
+  --color-line: #EBDDC6;
+  --color-field-border: #B9A3AE;
+  --color-text: #2B1530;
+  --color-text-muted: #6B5468;
+  --color-action: #EC5C12;      /* main button, current tab, focus */
+  --color-on-action: #2B1530;   /* text on orange is ink, not white */
+  --color-link: #B83F08;
+  --color-action-hover: #F2722F;
+  --color-action-pressed: #E4580F;
+  --color-income: var(--color-success-text);
+  --color-attention: var(--color-warning);  /* a scanned line that needs a check */
+  --color-on-attention: var(--color-on-warning);
+
+  /* status: solid, text on solid, text, soft background, border */
+  --color-info: #1D5C9E;
+  --color-on-info: #FFFBF2;
+  --color-info-text: #1D5C9E;
+  --color-info-soft: #E3EEF8;
+  --color-info-border: #9DBEDD;
+  --color-success: #0B6B57;
+  --color-on-success: #FFFBF2;
+  --color-success-text: #0B6B57;
+  --color-success-soft: #DDF1EA;
+  --color-success-border: #8CC7B5;
+  --color-warning: #FFB224;
+  --color-on-warning: #2B1530;
+  --color-warning-text: #7A4B00;
+  --color-warning-soft: #FFEFC7;
+  --color-warning-border: #E5B552;
+  --color-error: #B3203A;
+  --color-on-error: #FFFBF2;
+  --color-error-text: #B3203A;
+  --color-error-soft: #FBE3E6;
+  --color-error-border: #E3A0AB;
+
+  --font: Onest, Arial, sans-serif;
+  --row-height: 32px;           /* tables on web and desktop */
+  --row-height-touch: 44px;     /* phone */
+  --radius: 6px;
+}
+/* Dark: gray with a slight plum tint, so it stays on brand without a purple background. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #1C1A1E;
+  --color-bg-tint: #272429;
+  --color-card: #272429;
+  --color-line: #3B373E;
+  --color-field-border: #7F7884;
+  --color-text: #F1EBE2;
+  --color-text-muted: #B5ADB4;
+  --color-link: #FF9A5C;
+  --color-action-hover: #F57A3A;
+  --color-info: #8CC0F0;
+  --color-on-info: #2B1530;
+  --color-info-text: #9CCBF5;
+  --color-info-soft: #22303F;
+  --color-info-border: #4A6C8C;
+  --color-success: #7FD6B8;
+  --color-on-success: #2B1530;
+  --color-success-text: #7FD6B8;
+  --color-success-soft: #1F352F;
+  --color-success-border: #3D7A6B;
+  --color-warning: #FFB224;
+  --color-on-warning: #2B1530;
+  --color-warning-text: #FFCB66;
+  --color-warning-soft: #3E3018;
+  --color-warning-border: #8F6926;
+  --color-error: #FF95A3;
+  --color-on-error: #2B1530;
+  --color-error-text: #FFADB8;
+  --color-error-soft: #47262E;
+  --color-error-border: #9C4A58;
+}
+
+/* Follows the system unless data-theme is set to light or dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-bg: #1C1A1E;
+    --color-bg-tint: #272429;
+    --color-card: #272429;
+    --color-line: #3B373E;
+    --color-field-border: #7F7884;
+    --color-text: #F1EBE2;
+    --color-text-muted: #B5ADB4;
+    --color-link: #FF9A5C;
+    --color-action-hover: #F57A3A;
+    --color-info: #8CC0F0;
+    --color-on-info: #2B1530;
+    --color-info-text: #9CCBF5;
+    --color-info-soft: #22303F;
+    --color-info-border: #4A6C8C;
+    --color-success: #7FD6B8;
+    --color-on-success: #2B1530;
+    --color-success-text: #7FD6B8;
+    --color-success-soft: #1F352F;
+    --color-success-border: #3D7A6B;
+    --color-warning: #FFB224;
+    --color-on-warning: #2B1530;
+    --color-warning-text: #FFCB66;
+    --color-warning-soft: #3E3018;
+    --color-warning-border: #8F6926;
+    --color-error: #FF95A3;
+    --color-on-error: #2B1530;
+    --color-error-text: #FFADB8;
+    --color-error-soft: #47262E;
+    --color-error-border: #9C4A58;
+  }
+}
+
+body { background: var(--color-bg); color: var(--color-text); font-family: var(--font); font-size: 15px; line-height: 1.4; }
+.amount { font-variant-numeric: tabular-nums; text-align: right; }
