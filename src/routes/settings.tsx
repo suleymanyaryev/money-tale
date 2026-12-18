@@ -64,16 +64,7 @@ function Settings() {
               })}
           </Row>
           <Row name="Protected from automatic clearing">
-            {persisted === undefined ? (
-              'Checking…'
-            ) : persisted ? (
-              <span className="text-good">Yes</span>
-            ) : (
-              <span className="flex flex-wrap items-center gap-3">
-                <span className="text-caution">No, the browser may clear it</span>
-                <Button onClick={() => void requestPersistentStorage()}>Ask again</Button>
-              </span>
-            )}
+            <PersistedStatus persisted={persisted} />
           </Row>
           {persisted === false && (
             <p className="text-sm text-muted">
@@ -117,5 +108,16 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
       <span className="text-muted">{name}</span>
       <span>{children}</span>
     </div>
+  )
+}
+
+function PersistedStatus({ persisted }: { persisted: boolean | undefined }) {
+  if (persisted === undefined) return 'Checking…'
+  if (persisted) return <span className="text-good">Yes</span>
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      <span className="text-caution">No, the browser may clear it</span>
+      <Button onClick={() => void requestPersistentStorage()}>Ask again</Button>
+    </span>
   )
 }

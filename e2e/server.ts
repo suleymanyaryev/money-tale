@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import { test as base } from '@playwright/test'
@@ -25,7 +25,7 @@ export interface AppServer {
 
 async function startServer(): Promise<AppServer> {
   let version = 1
-  const server = createServer(async (request, response) => {
+  const serve = async (request: IncomingMessage, response: ServerResponse) => {
     const path = normalize(new URL(request.url!, 'http://localhost').pathname)
     const send = (body: Buffer | string, file: string) =>
       response
@@ -37,18 +37,21 @@ async function startServer(): Promise<AppServer> {
     try {
       const body = await readFile(join('dist', path === '/' ? 'index.html' : path))
       send(
-        path === '/sw.js' ? `${body}\n// release ${version}` : body,
+        path === '/sw.js' ? `${body.toString()}\n// release ${version}` : body,
         path === '/' ? 'index.html' : path,
       )
     } catch {
       if (extname(path)) response.writeHead(404).end()
       else send(await readFile('dist/index.html'), 'index.html')
     }
-  })
+  }
+  const server = createServer((request, response) => void serve(request, response))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}`,
-    release: () => void version++,
+    release: () => {
+      version++
+    },
     stop: () =>
       new Promise((resolve) => {
         server.close(() => resolve())
@@ -63,7 +66,6 @@ async function startServer(): Promise<AppServer> {
  * which is what Playwright opens by default.
  */
 export const test = base.extend<{ app: AppServer }>({
-  // eslint-disable-next-line no-empty-pattern
   app: async ({}, provide) => {
     const server = await startServer()
     await provide(server)

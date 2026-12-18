@@ -1,10 +1,22 @@
 import js from '@eslint/js'
 import prettier from 'eslint-config-prettier'
+import playwright from 'eslint-plugin-playwright'
 import reactHooks from 'eslint-plugin-react-hooks'
+import sonarjs from 'eslint-plugin-sonarjs'
+import unicorn from 'eslint-plugin-unicorn'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
+/** The Playwright preset warns about many things. Here every rule is an error or off. */
+const playwrightRules = Object.fromEntries(
+  Object.entries(playwright.configs['flat/recommended'].rules).map(([name, setting]) => [
+    name,
+    setting === 'warn' ? 'error' : setting,
+  ]),
+)
+
 export default defineConfig([
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   globalIgnores([
     'dist',
     'dev-dist',
@@ -14,7 +26,68 @@ export default defineConfig([
     'test-results',
   ]),
   js.configs.recommended,
-  tseslint.configs.recommended,
+  tseslint.configs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  // tsconfig does not compile .js files, so there is no type information for them
+  { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
+  sonarjs.configs.recommended,
+  unicorn.configs.recommended,
   reactHooks.configs.flat.recommended,
+  {
+    rules: {
+      // SQL and React use null, and the code follows them
+      'unicorn/no-null': 'off',
+      // props, ref, params and db are the names React and the libraries use
+      'unicorn/name-replacements': 'off',
+      // Fields such as open and saving read better than isOpen, and renaming store state changes its API
+      'unicorn/consistent-boolean-name': 'off',
+      // Promise chains are the way to run async work in React effects and event handlers
+      'unicorn/prefer-await': 'off',
+      'unicorn/prefer-then-catch': 'off',
+      // Top-level await would change how the app starts
+      'unicorn/prefer-top-level-await': 'off',
+      // Module-level singletons (the database, the service worker registration) are set up on first use
+      'unicorn/no-top-level-assignment-in-function': 'off',
+      // Iterator helpers are missing in older Safari and in the ES2023 TypeScript lib
+      'unicorn/prefer-iterator-to-array': 'off',
+      // Named imports from node:path are the style used everywhere
+      'unicorn/import-style': 'off',
+      // The key handler is an else-if chain that ends in a bare return, which a switch would only make longer
+      'unicorn/prefer-switch': 'off',
+      // A top-level type next to the component using it is the usual layout
+      'unicorn/prefer-smaller-scope': 'off',
+      // React components return null, strings or elements by design
+      'sonarjs/function-return-type': 'off',
+      // Readonly<> around every props type adds noise, since React props are never mutated
+      'sonarjs/prefer-read-only-props': 'off',
+      // Shortcut names what the string means
+      'sonarjs/redundant-type-aliases': 'off',
+      // Doc comments are written as /** ... */ so editors show them on hover
+      'unicorn/single-line-block-comment-style': 'off',
+      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
+    },
+  },
+  {
+    files: ['e2e/**'],
+    languageOptions: {
+      // Functions passed to page.evaluate run in the browser
+      globals: { document: 'readonly', navigator: 'readonly' },
+    },
+    plugins: { playwright },
+    rules: {
+      ...playwrightRules,
+      // test.skip(condition, reason) is how the private Safari test runs on WebKit only
+      'playwright/no-skipped-test': ['error', { allowConditional: true }],
+      // Conditional test.skip with a reason is deliberate here, and the Playwright rules cover skips
+      'sonarjs/no-skipped-tests': 'off',
+    },
+  },
   prettier,
 ])

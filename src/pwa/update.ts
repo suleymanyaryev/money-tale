@@ -39,13 +39,13 @@ export async function registerServiceWorker() {
   follow(reg.installing)
   reg.addEventListener('updatefound', () => follow(reg.installing))
 
-  setInterval(checkForUpdate, hourly)
+  setInterval(() => void checkForUpdate(), hourly)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void checkForUpdate()
   })
 }
 
-export async function checkForUpdate() {
+async function checkForUpdate() {
   // Fails without a connection, which is fine: the next check tries again.
   await registration?.update().catch(() => undefined)
 }

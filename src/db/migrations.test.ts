@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { DatabaseTooNewError, migrations, runMigrations, type Migration } from './migrations'
 import { testDb } from './test-db'
 
-const meta = async (tx: ReturnType<typeof testDb>, id: string) =>
-  (await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [id]))?.value
+const meta = async (tx: ReturnType<typeof testDb>, id: string) => {
+  const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
+    id,
+  ])
+  return row?.value
+}
 
 describe('runMigrations', () => {
   it('prepares a new database', async () => {
@@ -17,7 +21,10 @@ describe('runMigrations', () => {
     const ran: number[] = []
     const step = (version: number): Migration => ({
       version,
-      up: async () => void ran.push(version),
+      up: () => {
+        ran.push(version)
+        return Promise.resolve()
+      },
     })
     const tx = testDb()
     await runMigrations(tx, [step(1), step(2)])
@@ -36,6 +43,6 @@ describe('runMigrations', () => {
 
   it('has released versions in rising order', () => {
     const versions = migrations.map((migration) => migration.version)
-    expect(versions).toEqual([...new Set(versions)].sort((a, b) => a - b))
+    expect(versions).toEqual([...new Set(versions)].toSorted((a, b) => a - b))
   })
 })

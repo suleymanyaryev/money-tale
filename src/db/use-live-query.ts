@@ -12,9 +12,9 @@ export function useLiveQuery<T>(query: Compilable<T>): T[] | undefined {
     const stop = new AbortController()
     powerSync.watch(
       sql,
-      JSON.parse(params),
+      JSON.parse(params) as unknown[],
       {
-        onResult: (result) => setRows((result.rows?._array ?? []) as T[]),
+        onResult: (result) => setRows(result.array as T[]),
         onError: (error) => console.error('Live query failed', error),
       },
       { signal: stop.signal },

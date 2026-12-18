@@ -20,7 +20,8 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 export function shortcutLabel(shortcut: Shortcut) {
   const key = shortcut.replace('mod+', '')
   const name = key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1)
-  return shortcut.startsWith('mod+') ? `${isMac() ? '⌘' : 'Ctrl'} ${name}` : name
+  const mod = isMac() ? '⌘' : 'Ctrl'
+  return shortcut.startsWith('mod+') ? `${mod} ${name}` : name
 }
 
 /** True while keys belong to a text field, so single-key shortcuts must not run. */

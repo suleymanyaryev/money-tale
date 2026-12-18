@@ -41,7 +41,7 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
-export function handleShortcut(event: KeyboardEvent) {
+function handleShortcut(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.repeat) return
   const { groups, paletteOpen, setPaletteOpen } = useCommandStore.getState()
 
@@ -52,12 +52,12 @@ export function handleShortcut(event: KeyboardEvent) {
   }
   if (paletteOpen) return
 
-  const command = allCommands(groups)
-    .reverse()
-    .find(({ shortcut }) => {
-      if (!shortcut || !matchesShortcut(event, shortcut)) return false
-      return shortcut.startsWith('mod+') || !isTyping(event.target)
-    })
+  const command = allCommands(groups).findLast(
+    ({ shortcut }) =>
+      shortcut !== undefined &&
+      matchesShortcut(event, shortcut) &&
+      (shortcut.startsWith('mod+') || !isTyping(event.target)),
+  )
   if (!command) return
   event.preventDefault()
   command.run()
@@ -65,7 +65,7 @@ export function handleShortcut(event: KeyboardEvent) {
 
 export function useShortcutListener() {
   useEffect(() => {
-    window.addEventListener('keydown', handleShortcut)
-    return () => window.removeEventListener('keydown', handleShortcut)
+    globalThis.addEventListener('keydown', handleShortcut)
+    return () => globalThis.removeEventListener('keydown', handleShortcut)
   }, [])
 }

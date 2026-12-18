@@ -74,7 +74,10 @@ test('asks before updating and never interrupts typing', async ({ page, context,
   await other.getByRole('combobox').fill('half typed')
 
   app.release()
-  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    await registration?.update()
+  })
   await expect(page.getByText('A new version is ready.')).toBeVisible()
   await expect(other.getByRole('combobox')).toHaveValue('half typed')
 
@@ -96,7 +99,7 @@ test('shares changes between open tabs', async ({ page, context, app }) => {
   await expect(html(other)).toHaveAttribute('data-theme', 'dark')
   await chooseTheme(other, 'Light')
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
-  expect(await since(other).textContent()).toBe(await since(page).textContent())
+  await expect(since(other)).toHaveText((await since(page).textContent())!)
 })
 
 test('works by keyboard alone', async ({ page, app }) => {

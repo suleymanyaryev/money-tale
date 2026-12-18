@@ -1,0 +1,6 @@
+{
+  "path": ["src"],
+  "ignore": ["**/*.test.ts", "**/*.test.tsx", "src/routeTree.gen.ts"],
+  "reporters": ["console"],
+  "gitignore": true
+}

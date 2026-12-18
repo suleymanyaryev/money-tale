@@ -30,7 +30,7 @@ export class DatabaseTooNewError extends Error {
 }
 
 /** PowerSync tables are views, which do not support upserts. */
-export async function setMeta(tx: MigrationTx, key: string, value: string) {
+async function setMeta(tx: MigrationTx, key: string, value: string) {
   const row = await tx.getOptional('SELECT id FROM app_meta WHERE id = ?', [key])
   await (row
     ? tx.execute('UPDATE app_meta SET value = ? WHERE id = ?', [value, key])

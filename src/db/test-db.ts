@@ -9,9 +9,12 @@ export function testDb() {
     CREATE TABLE settings (id TEXT PRIMARY KEY, value TEXT);
   `)
   const tx: MigrationTx = {
-    execute: async (sql, params = []) => sqlite.prepare(sql).run(...(params as SQLInputValue[])),
-    getOptional: async <T>(sql: string, params: unknown[] = []) =>
-      (sqlite.prepare(sql).get(...(params as SQLInputValue[])) as T | undefined) ?? null,
+    execute: (sql, params = []) =>
+      Promise.resolve(sqlite.prepare(sql).run(...(params as SQLInputValue[]))),
+    getOptional: <T>(sql: string, params: unknown[] = []) =>
+      Promise.resolve(
+        (sqlite.prepare(sql).get(...(params as SQLInputValue[])) as T | undefined) ?? null,
+      ),
   }
   return tx
 }
