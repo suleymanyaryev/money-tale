@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { allCommands, useCommandStore } from '@/commands/commands'
 import { Button } from '@/components/button'
 import { Kbd } from '@/components/kbd'
@@ -8,18 +8,14 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { requestPersistentStorage, useStorage } from '@/pwa/storage'
 import { usePwa } from '@/pwa/update'
 import { themes, type Theme } from '@/theme/theme'
-import { saveTheme, useTheme } from '@/theme/use-theme'
+import { useThemeChoice } from '@/theme/use-theme'
 
 export const Route = createFileRoute('/settings')({ component: Settings })
 
 const themeNames: Record<Theme, string> = { system: 'Follow system', light: 'Light', dark: 'Dark' }
 
 function Settings() {
-  const saved = useTheme()
-  // Shows the choice at once, until the database reports a change.
-  const [chosen, setChosen] = useState<{ theme: Theme; replaces: Theme | undefined }>()
-  const saving = chosen !== undefined && chosen.replaces === saved
-  const theme = saving ? chosen.theme : saved
+  const { theme, saving, choose } = useThemeChoice()
   const createdAt = useLiveQuery(metaQuery('created_at'))?.[0]?.value
   const persisted = useStorage((state) => state.persisted)
   const offlineReady = usePwa((state) => state.offlineReady)
@@ -44,10 +40,7 @@ function Settings() {
                   name="theme"
                   className="accent-(--color-action) outline-none"
                   checked={theme === option}
-                  onChange={() => {
-                    setChosen({ theme: option, replaces: saved })
-                    void saveTheme(option)
-                  }}
+                  onChange={() => void choose(option)}
                 />
                 {themeNames[option]}
               </label>

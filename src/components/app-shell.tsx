@@ -9,6 +9,7 @@ import {
   type Command,
 } from '@/commands/commands'
 import { UpdatePrompt } from '@/pwa/update-prompt'
+import { ThemeError } from '@/theme/theme-error'
 import { saveTheme, useApplyTheme } from '@/theme/use-theme'
 import { Kbd } from './kbd'
 import { Logo } from './logo'
@@ -96,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
+      <ThemeError />
       <UpdatePrompt />
       <CommandPalette />
     </div>

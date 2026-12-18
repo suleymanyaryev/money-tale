@@ -1,6 +1,7 @@
-import { renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveTheme, useApplyTheme, useTheme } from './use-theme'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeError } from './theme-error'
+import { saveTheme, useApplyTheme, useTheme, useThemeChoice, useThemeError } from './use-theme'
 
 // The live query and the settings table need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({ rows: undefined as { value: string }[] | undefined }))
@@ -14,7 +15,15 @@ beforeEach(() => {
   saveSetting.mockReset().mockResolvedValue()
   delete document.documentElement.dataset.theme
   localStorage.clear()
+  useThemeError.setState({ failed: false })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const shown = () => document.documentElement.dataset.theme
 
 describe('useTheme', () => {
   it('is undefined until the database has answered', () => {
@@ -66,8 +75,55 @@ describe('saveTheme', () => {
     expect(saveSetting).toHaveBeenCalledExactlyOnceWith('theme', 'dark')
   })
 
-  it('hands the failure to the caller when saving fails', async () => {
+  it('goes back to the saved theme and says so when saving fails', async () => {
+    stored.rows = [{ value: 'light' }]
+    renderHook(() => useApplyTheme())
+    render(<ThemeError />)
+    expect(screen.queryByRole('alert')).toBeNull()
+
     saveSetting.mockRejectedValue(new Error('disk full'))
-    await expect(saveTheme('dark')).rejects.toThrow('disk full')
+    await act(async () => expect(await saveTheme('dark')).toBe(false))
+    expect(shown()).toBe('light')
+    expect(screen.getByRole('alert').textContent).toContain('could not be saved')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('clears the error when a later choice is saved', async () => {
+    saveSetting.mockRejectedValueOnce(new Error('disk full'))
+    await saveTheme('dark')
+    expect(useThemeError.getState().failed).toBe(true)
+    await saveTheme('dark')
+    expect(useThemeError.getState().failed).toBe(false)
+  })
+
+  it('keeps a newer choice on the page when an older one fails', async () => {
+    const first = Promise.withResolvers<void>()
+    saveSetting.mockReturnValueOnce(first.promise)
+    const older = saveTheme('dark')
+    await saveTheme('light')
+    first.reject(new Error('disk full'))
+    expect(await older).toBe(false)
+    expect(shown()).toBe('light')
+    expect(useThemeError.getState().failed).toBe(false)
+  })
+})
+
+describe('useThemeChoice', () => {
+  it('selects the choice at once, before it is saved', () => {
+    stored.rows = [{ value: 'light' }]
+    saveSetting.mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useThemeChoice())
+    act(() => void result.current.choose('dark'))
+    expect(result.current).toMatchObject({ theme: 'dark', saving: true })
+  })
+
+  it('selects the saved theme again when saving fails', async () => {
+    stored.rows = [{ value: 'light' }]
+    saveSetting.mockRejectedValue(new Error('disk full'))
+    const { result } = renderHook(() => useThemeChoice())
+    await act(() => result.current.choose('dark'))
+    expect(result.current).toMatchObject({ theme: 'light', saving: false })
   })
 })
