@@ -16,9 +16,9 @@ pnpm preview    # serves the build, with offline support
 ## Check it
 
 ```sh
-pnpm lint
-pnpm test
+pnpm check               # import cycles, unused code, types, tests, lint and story tests
 pnpm build && pnpm e2e   # needs Chrome, and `pnpm exec playwright install webkit` once
+pnpm storybook           # the components, in light and dark
 ```
 
 ## Host it

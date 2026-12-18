@@ -13,13 +13,15 @@ While working, check only what you touched:
 - `pnpm vitest run <test files>`
 - `pnpm eslint <files>`
 
-After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It runs dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, tests and lint, cheapest first, and stops at the first failure.
+After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests, lint, and the story tests. Do not run it after every edit, or again when nothing has changed since it passed.
 
-Do not run it after every edit, or again when nothing has changed since it passed.
+Other commands:
 
-`pnpm cpd` only reports copy-pasted code in `src`, always exits 0, and is not part of `pnpm check`. Run it when asked.
-
-Run `pnpm build && pnpm e2e` only when a change touches something that needs a real browser.
+- `pnpm test`: the fast unit and integration tests, with no browser.
+- `pnpm test:stories`: every story in headless Chrome, in both themes, with accessibility checks.
+- `pnpm storybook`: starts Storybook.
+- `pnpm build && pnpm e2e`: only when a change needs a real browser.
+- `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
 
 Fix the cause of a failure. Do not change lint config without asking the user. Disabling a rule needs a written reason beside it.
 
@@ -27,9 +29,15 @@ Fix the cause of a failure. Do not change lint config without asking the user. D
 
 Write many unit tests, some integration tests on real SQLite (`src/db/test-db.ts`), and few e2e tests. Use e2e only for what needs a real browser: offline, restart, updates, several tabs, and one main flow per milestone. Tests sit beside their code as `*.test.ts(x)`.
 
+## Stories
+
+Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual states. A feature component gets stories only when it has several visual states. Stories fail `pnpm check` on accessibility problems, so give icon-only buttons a name.
+
 ## Data
 
 - Money is whole minor units, never floating point.
 - Only `src/db` talks to PowerSync.
 - Never rename or remove a released table or column, or drop a table's `localOnly` flag. PowerSync then deletes data.
 - Never edit a released migration.
+- When a table or column is released, add it to the list in `src/db/schema.test.ts`. Never edit an entry there to make the test pass.
+- `src/db/test-db.ts` builds its tables from the schema, so a new table needs no test setup.

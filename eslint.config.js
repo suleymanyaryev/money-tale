@@ -3,6 +3,7 @@ import prettier from 'eslint-config-prettier'
 import playwright from 'eslint-plugin-playwright'
 import reactHooks from 'eslint-plugin-react-hooks'
 import sonarjs from 'eslint-plugin-sonarjs'
+import storybook from 'eslint-plugin-storybook'
 import unicorn from 'eslint-plugin-unicorn'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
@@ -15,6 +16,21 @@ const playwrightRules = Object.fromEntries(
   ]),
 )
 
+/** The Storybook preset warns about naming. Here every rule is an error or off. */
+const storybookConfigs = storybook.configs['flat/recommended'].map((config) =>
+  config.rules
+    ? {
+        ...config,
+        rules: Object.fromEntries(
+          Object.entries(config.rules).map(([name, setting]) => [
+            name,
+            setting === 'warn' ? 'error' : setting,
+          ]),
+        ),
+      }
+    : config,
+)
+
 export default defineConfig([
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   globalIgnores([
@@ -24,6 +40,7 @@ export default defineConfig([
     'src/routeTree.gen.ts',
     'playwright-report',
     'test-results',
+    'storybook-static',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -89,5 +106,7 @@ export default defineConfig([
       'sonarjs/no-skipped-tests': 'off',
     },
   },
+  // Rules for *.stories.tsx and .storybook/main.ts
+  ...storybookConfigs,
   prettier,
 ])

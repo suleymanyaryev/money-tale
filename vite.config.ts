@@ -49,5 +49,4 @@ export default defineConfig({
   // PowerSync ships web workers and WASM that break when Vite pre-bundles them.
   optimizeDeps: { exclude: ['@powersync/web'] },
   worker: { format: 'es' },
-  test: { environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}'] },
 })

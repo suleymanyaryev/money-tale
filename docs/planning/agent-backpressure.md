@@ -47,18 +47,18 @@ Each batch is done by one subagent, in order. Each step ends with passing checks
 
 ### Batch E: Storybook
 
-- [ ] 11. Add Storybook for React and Vite with the app's styles, font, and light and dark themes. Leave the PWA and router plugins out of its build.
-- [ ] 12. Add stories for the existing `Button` and `Kbd`.
-- [ ] 13. Run stories as Vitest browser tests with accessibility checks, and add them to `pnpm check`. `pnpm test` stays fast and browser-free.
+- [x] 11. Add Storybook for React and Vite with the app's styles, font, and light and dark themes. Leave the PWA and router plugins out of its build.
+- [x] 12. Add stories for the existing `Button` and `Kbd`.
+- [x] 13. Run stories as Vitest browser tests with accessibility checks, and add them to `pnpm check`. `pnpm test` stays fast and browser-free.
 
 ### Batch F: finish
 
-- [ ] 14. Update `AGENTS.md` and `README.md` to the final commands, including the rule that every new UI primitive gets a story.
-- [ ] 15. Run `pnpm check`, `pnpm build` and `pnpm e2e` on the result.
+- [x] 14. Update `AGENTS.md` and `README.md` to the final commands, including the rule that every new UI primitive gets a story.
+- [x] 15. Run `pnpm check`, `pnpm build` and `pnpm e2e` on the result.
 
 ## Done when
 
-- [ ] `pnpm check` passes on a clean tree and runs types, lint, unit, integration and story tests, knip and import cycles
-- [ ] `pnpm build` and `pnpm e2e` still pass
-- [ ] A deliberate mistake of each kind is caught: a forgotten `await`, an unused export, an import cycle, a removed table, an inaccessible story
-- [ ] `AGENTS.md` describes only what exists
+- [x] `pnpm check` passes on a clean tree and runs types, lint, unit, integration and story tests, knip and import cycles
+- [x] `pnpm build` and `pnpm e2e` still pass
+- [x] A deliberate mistake of each kind is caught: a forgotten `await`, an unused export, an import cycle, a removed table, an inaccessible story
+- [x] `AGENTS.md` describes only what exists
