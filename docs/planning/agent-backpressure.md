@@ -41,9 +41,9 @@ Each batch is done by one subagent, in order. Each step ends with passing checks
 
 ### Batch D: tests
 
-- [ ] 8. Build the test database's tables from `src/db/schema.ts`, so the two cannot drift apart.
-- [ ] 9. Add a test that fails when a released table or column disappears, is renamed, or a table loses `localOnly`.
-- [ ] 10. Add unit and integration tests for existing behaviour that has none, where a failure would matter. No tests that only repeat the code.
+- [x] 8. Build the test database's tables from `src/db/schema.ts`, so the two cannot drift apart.
+- [x] 9. Add a test that fails when a released table or column disappears, is renamed, or a table loses `localOnly`.
+- [x] 10. Add unit and integration tests for existing behaviour that has none, where a failure would matter. No tests that only repeat the code.
 
 ### Batch E: Storybook
 

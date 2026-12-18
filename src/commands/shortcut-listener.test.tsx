@@ -1,0 +1,185 @@
+import { cleanup, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  allCommands,
+  useCommands,
+  useCommandStore,
+  useShortcutListener,
+  type Command,
+} from './commands'
+
+const first = vi.fn()
+const second = vi.fn()
+const modified = vi.fn()
+
+const firstCommands: Command[] = [{ id: 'first', title: 'First', shortcut: 'g', run: first }]
+const secondCommands: Command[] = [{ id: 'second', title: 'Second', shortcut: 'g', run: second }]
+const modCommands: Command[] = [{ id: 'mod', title: 'Modified', shortcut: 'mod+s', run: modified }]
+
+function Group({ commands }: { commands: Command[] }) {
+  useCommands(commands)
+  return null
+}
+
+function Listener() {
+  useShortcutListener()
+  return null
+}
+
+/** Sends a key press to the window, as the browser does when nothing else handles it. */
+function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = globalThis) {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    code: `Key${key.toUpperCase()}`,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  })
+  target.dispatchEvent(event)
+  return event
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useCommandStore.setState({ groups: new Map(), paletteOpen: false })
+})
+afterEach(cleanup)
+
+describe('commands that share a shortcut', () => {
+  it('runs only the one added last', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+        <Group commands={secondCommands} />
+      </>,
+    )
+    press('g')
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('gives the shortcut back to the earlier command when the later one goes away', () => {
+    const { rerender } = render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+        <Group commands={secondCommands} />
+      </>,
+    )
+    rerender(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    press('g')
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).not.toHaveBeenCalled()
+  })
+})
+
+describe('command groups', () => {
+  it('lists commands of every mounted group, and forgets a group when it unmounts', () => {
+    const { rerender } = render(
+      <>
+        <Group commands={firstCommands} />
+        <Group commands={secondCommands} />
+      </>,
+    )
+    expect(allCommands(useCommandStore.getState().groups).map(({ id }) => id)).toEqual([
+      'first',
+      'second',
+    ])
+    rerender(<Group commands={secondCommands} />)
+    expect(allCommands(useCommandStore.getState().groups).map(({ id }) => id)).toEqual(['second'])
+  })
+
+  it('replaces a group instead of adding to it when its commands change', () => {
+    const { rerender } = render(<Group commands={firstCommands} />)
+    rerender(<Group commands={secondCommands} />)
+    expect(allCommands(useCommandStore.getState().groups).map(({ id }) => id)).toEqual(['second'])
+  })
+})
+
+describe('shortcut listener', () => {
+  it('stops listening when it unmounts', () => {
+    const { unmount } = render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    unmount()
+    press('g')
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('keeps the browser from also handling a key that ran a command', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    expect(press('g').defaultPrevented).toBe(true)
+    expect(press('x').defaultPrevented).toBe(false)
+  })
+
+  it('leaves a key alone when something else already handled it', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    const event = new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', cancelable: true })
+    event.preventDefault()
+    globalThis.dispatchEvent(event)
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('ignores a held key and keys of an input method', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    press('g', { repeat: true })
+    press('g', { isComposing: true })
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('runs a mod shortcut even while typing, but not a plain one', () => {
+    render(
+      <>
+        <Listener />
+        <input aria-label="Note" />
+        <Group commands={[...firstCommands, ...modCommands]} />
+      </>,
+    )
+    const field = document.querySelector('input')!
+    press('g', {}, field)
+    expect(first).not.toHaveBeenCalled()
+    press('s', { ctrlKey: true }, field)
+    expect(modified).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs no shortcut while the palette is open, and Cmd+K toggles the palette', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={firstCommands} />
+      </>,
+    )
+    press('k', { metaKey: true })
+    expect(useCommandStore.getState().paletteOpen).toBe(true)
+    press('g')
+    expect(first).not.toHaveBeenCalled()
+    press('k', { ctrlKey: true })
+    expect(useCommandStore.getState().paletteOpen).toBe(false)
+    press('g')
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+})

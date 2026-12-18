@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { appSchema } from './schema'
+import { testDb } from './test-db'
+
+describe('testDb', () => {
+  it('has a view and a stored table for every table in the schema', async () => {
+    const tx = testDb()
+    for (const table of appSchema.tables) {
+      await expect(
+        tx.getOptional('SELECT type FROM sqlite_master WHERE name = ?', [table.viewName]),
+      ).resolves.toEqual(expect.objectContaining({ type: 'view' }))
+      await expect(
+        tx.getOptional('SELECT type FROM sqlite_master WHERE name = ?', [table.name]),
+      ).resolves.toEqual(expect.objectContaining({ type: 'table' }))
+      const columns = ['id', ...table.columns.map((column) => column.name)].join(', ')
+      await expect(tx.getOptional(`SELECT ${columns} FROM ${table.viewName}`)).resolves.toBeNull()
+    }
+  })
+
+  it('rejects a bad statement instead of throwing at the call', async () => {
+    const tx = testDb()
+    let pending: Promise<unknown> | undefined
+    expect(() => (pending = tx.execute('INSERT INTO nowhere VALUES (1)'))).not.toThrow()
+    await expect(pending).rejects.toThrow('no such table')
+    let lookup: Promise<unknown> | undefined
+    expect(() => (lookup = tx.getOptional('SELECT * FROM nowhere'))).not.toThrow()
+    await expect(lookup).rejects.toThrow('no such table')
+  })
+
+  it('writes through the view like PowerSync, so it cannot upsert', async () => {
+    const tx = testDb()
+    await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['theme', 'dark'])
+    await tx.execute('UPDATE settings SET value = ? WHERE id = ?', ['light', 'theme'])
+    await expect(
+      tx.getOptional('SELECT value FROM settings WHERE id = ?', ['theme']),
+    ).resolves.toEqual(expect.objectContaining({ value: 'light' }))
+    await expect(
+      tx.execute(
+        'INSERT INTO settings (id, value) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value',
+        ['theme', 'dark'],
+      ),
+    ).rejects.toThrow('UPSERT')
+  })
+
+  it('rejects a second row with the same id', async () => {
+    const tx = testDb()
+    await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['theme', 'dark'])
+    await expect(
+      tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['theme', 'light']),
+    ).rejects.toThrow('UNIQUE')
+  })
+
+  it('deletes through the view', async () => {
+    const tx = testDb()
+    await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['theme', 'dark'])
+    await tx.execute('DELETE FROM settings WHERE id = ?', ['theme'])
+    await expect(tx.getOptional('SELECT id FROM settings')).resolves.toBeNull()
+  })
+})

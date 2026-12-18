@@ -41,6 +41,45 @@ describe('runMigrations', () => {
     expect(await meta(tx, 'schema_version')).toBe('9')
   })
 
+  it('does not mark the data as migrated when a migration fails midway, so the next start retries', async () => {
+    const tx = testDb()
+    const ran: number[] = []
+    const step = (version: number, fail = false): Migration => ({
+      version,
+      up: () => {
+        ran.push(version)
+        return fail ? Promise.reject(new Error(`step ${version} broke`)) : Promise.resolve()
+      },
+    })
+    await runMigrations(tx, [step(1)])
+    await expect(runMigrations(tx, [step(1), step(2), step(3, true), step(4)])).rejects.toThrow(
+      'step 3 broke',
+    )
+    expect(await meta(tx, 'schema_version')).toBe('1')
+    expect(ran).toEqual([1, 2, 3])
+
+    await runMigrations(tx, [step(1), step(2), step(3), step(4)])
+    expect(ran).toEqual([1, 2, 3, 2, 3, 4])
+    expect(await meta(tx, 'schema_version')).toBe('4')
+  })
+
+  it('keeps the creation date when it runs again', async () => {
+    const tx = testDb()
+    await runMigrations(tx)
+    await tx.execute('UPDATE app_meta SET value = ? WHERE id = ?', [
+      '2020-01-01T00:00:00.000Z',
+      'created_at',
+    ])
+    await runMigrations(tx, [...migrations, { version: 99, up: async () => {} }])
+    expect(await meta(tx, 'created_at')).toBe('2020-01-01T00:00:00.000Z')
+  })
+
+  it('has nothing to do without migrations', async () => {
+    const tx = testDb()
+    await runMigrations(tx, [])
+    expect(await meta(tx, 'schema_version')).toBeUndefined()
+  })
+
   it('has released versions in rising order', () => {
     const versions = migrations.map((migration) => migration.version)
     expect(versions).toEqual([...new Set(versions)].toSorted((a, b) => a - b))

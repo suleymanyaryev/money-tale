@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest'
+import { appSchema } from './schema'
+
+/**
+ * Everything that has been released, which PowerSync must never lose.
+ *
+ * Adding a table or column to schema.ts passes without touching this list. Add it here when it
+ * ships: in the change that releases it, not before, because until then it may still be changed.
+ * Never edit or delete an entry to make this test pass: the schema change is the mistake.
+ *
+ * Nothing is deployed yet, but every table in schema.ts today is treated as released.
+ *
+ * Keys are stored table names (`local_` prefix included). Each value gives the view name that
+ * queries use and the type of every column. `id` is implicit.
+ */
+const released: Record<string, { view: string; columns: Record<string, string> }> = {
+  local_app_meta: { view: 'app_meta', columns: { value: 'TEXT' } },
+  local_settings: { view: 'settings', columns: { value: 'TEXT' } },
+}
+
+interface SchemaTable {
+  name: string
+  viewName: string
+  localOnly: boolean
+  columns: { name: string; type?: string }[]
+}
+
+/** Lists every way the tables break a promise made by an earlier release. */
+function findBreakingChanges(promised: typeof released, tables: SchemaTable[]) {
+  const problems: string[] = []
+  for (const [name, table] of Object.entries(promised)) {
+    const current = tables.find((candidate) => candidate.name === name)
+    if (!current) {
+      problems.push(`Table ${name} is gone or was renamed.`)
+      continue
+    }
+    if (current.viewName !== table.view) {
+      problems.push(
+        `Table ${name} had the view name ${table.view} and now has ${current.viewName}.`,
+      )
+    }
+    if (!current.localOnly) problems.push(`Table ${name} lost its localOnly flag.`)
+    for (const [column, type] of Object.entries(table.columns)) {
+      const found = current.columns.find((candidate) => candidate.name === column)
+      if (!found) problems.push(`Column ${name}.${column} is gone or was renamed.`)
+      else if (found.type !== type) {
+        problems.push(`Column ${name}.${column} was ${type} and is now ${found.type}.`)
+      }
+    }
+  }
+  return problems
+}
+
+const danger = (problems: string[]) =>
+  [
+    'The schema breaks a released table or column:',
+    ...problems.map((problem) => `  - ${problem}`),
+    '',
+    'PowerSync deletes the stored data of anything that disappears from the schema or changes its',
+    'stored name, and it removes the data of a table that stops being localOnly. People would lose',
+    'their records, and nothing can bring them back.',
+    'Revert the change to src/db/schema.ts. To rename or reshape data, add a new table or column,',
+    'copy the rows across in a migration (src/db/migrations.ts), and keep the old one.',
+    'Do not edit the released list in schema.test.ts to make this pass.',
+  ].join('\n')
+
+const table = (changes: Partial<SchemaTable> = {}): SchemaTable => ({
+  name: 'local_notes',
+  viewName: 'notes',
+  localOnly: true,
+  columns: [
+    { name: 'title', type: 'TEXT' },
+    { name: 'size', type: 'INTEGER' },
+  ],
+  ...changes,
+})
+const promised = { local_notes: { view: 'notes', columns: { title: 'TEXT', size: 'INTEGER' } } }
+
+describe('released schema', () => {
+  it('keeps every released table and column as it was shipped', () => {
+    const problems = findBreakingChanges(released, appSchema.tables)
+    expect(problems, danger(problems)).toEqual([])
+  })
+
+  describe('the check itself', () => {
+    it('accepts the same table', () => {
+      expect(findBreakingChanges(promised, [table()])).toEqual([])
+    })
+
+    it('accepts new tables and new columns', () => {
+      const wider = table({ columns: [...table().columns, { name: 'extra', type: 'REAL' }] })
+      const other = table({ name: 'local_other', viewName: 'other' })
+      expect(findBreakingChanges(promised, [wider, other])).toEqual([])
+    })
+
+    it('reports a removed table', () => {
+      expect(findBreakingChanges(promised, [])).toEqual([
+        'Table local_notes is gone or was renamed.',
+      ])
+    })
+
+    it('reports a renamed table', () => {
+      const renamed = table({ name: 'local_memos' })
+      expect(findBreakingChanges(promised, [renamed])).toHaveLength(1)
+    })
+
+    it('reports a changed view name', () => {
+      expect(findBreakingChanges(promised, [table({ viewName: 'memos' })])).toEqual([
+        'Table local_notes had the view name notes and now has memos.',
+      ])
+    })
+
+    it('reports a table that lost localOnly', () => {
+      expect(findBreakingChanges(promised, [table({ localOnly: false })])).toEqual([
+        'Table local_notes lost its localOnly flag.',
+      ])
+    })
+
+    it('reports a removed or renamed column', () => {
+      const columns = [
+        { name: 'heading', type: 'TEXT' },
+        { name: 'size', type: 'INTEGER' },
+      ]
+      expect(findBreakingChanges(promised, [table({ columns })])).toEqual([
+        'Column local_notes.title is gone or was renamed.',
+      ])
+    })
+
+    it('reports a column whose type changed', () => {
+      const columns = [
+        { name: 'title', type: 'TEXT' },
+        { name: 'size', type: 'REAL' },
+      ]
+      expect(findBreakingChanges(promised, [table({ columns })])).toEqual([
+        'Column local_notes.size was INTEGER and is now REAL.',
+      ])
+    })
+  })
+})
