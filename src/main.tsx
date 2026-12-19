@@ -1,8 +1,7 @@
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { requestPersistentStorage } from './pwa/storage'
-import { registerServiceWorker } from './pwa/update'
+import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
 import { routeTree } from './routeTree.gen'
 import './styles.css'
 

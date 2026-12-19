@@ -5,7 +5,7 @@ import '../src/styles.css'
 export default definePreview({
   addons: [addonA11y()],
   initialGlobals: { theme: import.meta.env.STORYBOOK_THEME ?? 'light' },
-  // The switch sets data-theme on the html element, as applyTheme in src/theme/theme.ts does.
+  // The switch sets data-theme on the html element, as applyTheme in src/features/theme/utils/apply-theme.ts does.
   globalTypes: {
     theme: {
       description: 'Theme',

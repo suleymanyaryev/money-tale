@@ -1,6 +1,6 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
-import { AppShell } from '@/components/app-shell'
-import { DatabaseGate } from '@/components/database-gate'
+import { AppShell } from '@/app/app-shell'
+import { DatabaseGate } from '@/app/database-gate'
 
 export const Route = createRootRoute({
   component: () => (

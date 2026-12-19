@@ -14,7 +14,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // The new version waits until the user accepts it. Registration lives in src/pwa/update.ts.
+      // The new version waits until the user accepts it. Registration lives in src/features/pwa/utils/update.ts.
       registerType: 'prompt',
       injectRegister: false,
       manifest: {

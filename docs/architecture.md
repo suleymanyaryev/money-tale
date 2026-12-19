@@ -72,7 +72,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 ## What `shared` is
 
-`shared` is grouped by topic, not by the five feature folders:
+`shared` is grouped by topic, not by the six feature folders:
 
 - `shared/ui`: buttons, key labels, the logo, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts and the command palette

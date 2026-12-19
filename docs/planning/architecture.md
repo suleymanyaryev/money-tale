@@ -80,20 +80,20 @@ Each phase ends with the tests and lint for the touched files, and one commit. T
 
 No behaviour changes in this phase or the next. Here files only move and imports change. In phase 3 four files are also split, and their tests split with them.
 
-- [ ] 3. Move `components/button`, `kbd` and `logo` with their stories to `shared/ui/`. Fix the stories' relative import of `.storybook/preview`.
-- [ ] 4. Move `lib/cn.ts` to `shared/lib/`.
-- [ ] 5. Move `commands/*` to `shared/commands/`.
-- [ ] 6. Update every import of the moved files.
+- [x] 3. Move `components/button`, `kbd` and `logo` with their stories to `shared/ui/`. Fix the stories' relative import of `.storybook/preview`.
+- [x] 4. Move `lib/cn.ts` to `shared/lib/`.
+- [x] 5. Move `commands/*` to `shared/commands/`.
+- [x] 6. Update every import of the moved files.
 
 ### Phase 3: app and features
 
-- [ ] 7. Move `app-shell`, `sections` and `database-gate` with its test to `app/`.
-- [ ] 8. Build `features/theme`. Split `theme.ts` into `logic/theme.ts` and `utils/apply-theme.ts`. Split `use-theme.ts` into the hooks, `utils/save-theme.ts` and `stores/theme-error.ts`. Add `index.ts`.
-- [ ] 9. Build `features/pwa`. Split `update.ts` and `storage.ts`: each store goes to `stores/`, each function to `utils/`. `update-prompt.tsx` goes to `components/`. Add `index.ts`. Update the comment in `vite.config.ts` that names the old path.
-- [ ] 10. Build `features/settings`: the body of `routes/settings.tsx` becomes `pages/settings-page.tsx`, with its small helper components kept in the same file. The route file keeps only the route.
-- [ ] 11. Build `features/transactions` with the placeholder page.
-- [ ] 12. Change `main.tsx`, `routes` and `app` to import features only through `index.ts`.
-- [ ] 13. Search `docs/`, `AGENTS.md`, `README.md` and code comments for old paths and update them.
+- [x] 7. Move `app-shell`, `sections` and `database-gate` with its test to `app/`.
+- [x] 8. Build `features/theme`. Split `theme.ts` into `logic/theme.ts` and `utils/apply-theme.ts`. Split `use-theme.ts` into the hooks, `utils/save-theme.ts` and `stores/theme-error.ts`. Add `index.ts`.
+- [x] 9. Build `features/pwa`. Split `update.ts` and `storage.ts`: each store goes to `stores/`, each function to `utils/`. `update-prompt.tsx` goes to `components/`. Add `index.ts`. Update the comment in `vite.config.ts` that names the old path.
+- [x] 10. Build `features/settings`: the body of `routes/settings.tsx` becomes `pages/settings-page.tsx`, with its small helper components kept in the same file. The route file keeps only the route.
+- [x] 11. Build `features/transactions` with the placeholder page.
+- [x] 12. Change `main.tsx`, `routes` and `app` to import features only through `index.ts`.
+- [x] 13. Search `docs/`, `AGENTS.md`, `README.md` and code comments for old paths and update them.
 
 ### Phase 4: rules
 
