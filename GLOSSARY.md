@@ -4,6 +4,10 @@ Recording one person's money: what was bought, for whom, from which wallet.
 
 ## Language
 
+**Transaction**:
+One amount of money in or out of one wallet on one date, with exactly one **Category** and at most one **Item**. It never contains item lines.
+_Avoid_: Entry, record, operation
+
 **Category**:
 The kind of spending or income a transaction is, such as Pharmacy or Salary. A transaction has exactly one, and the list is short.
 _Avoid_: Group, type
@@ -21,11 +25,19 @@ A named occasion that transactions belong to, such as Ramadan 2026 or a renovati
 _Avoid_: Event tag, project
 
 **Receipt**:
-A group of transactions entered together from one purchase, sharing a date, wallet and **Shop**. It exists whether or not a paper receipt was scanned.
+An optional group of transactions entered together from one purchase, sharing a date and **Shop**. It exists whether or not a paper receipt was scanned, and a single transaction needs none.
 _Avoid_: Purchase, bill, order
 
+**Refund**:
+A transaction marked as money back, in the same **Category** as the original spending, lowering that category's total.
+_Avoid_: Return, reversal
+
+**Period**:
+The months a transaction is for, when they differ from its date, such as a salary paid in December for October.
+_Avoid_: For-period, billing period
+
 **Shop**:
-The place a receipt came from. Every transaction from one receipt has the same shop.
+The place a transaction was bought at. Every transaction from one receipt has the same shop.
 _Avoid_: Place, store, merchant
 
 **Tag**:

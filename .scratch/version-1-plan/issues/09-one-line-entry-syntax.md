@@ -14,3 +14,5 @@ Separate fields are the base way of entering (decided in "Kinds of labels"). The
 - What the app suggests while typing, and how a value that does not exist yet is created.
 - Is the typed line kept, or only the fields?
 - Where the shorthand is offered: in the keyboard multi-add grid, on the phone, or both.
+
+Already decided in "Transaction shape": the amount accepts a sum and stores the total. The syntax also has to cover the refund mark, the period (first and last month), a discount, and the "to finish" mark.

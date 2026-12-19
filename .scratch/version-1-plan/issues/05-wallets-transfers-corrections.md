@@ -14,3 +14,5 @@ How do wallets and money movement between them work?
 - Which rate is used for totals in TMT: the official rate, or the user's own rate (notes show `$1=18man` and `$1=18.15man`)? Is automatic fetching of rates needed at all?
 - Corrections: `Adjust Balance`, mistake expense and mistake income. Is there a "count the wallet, enter the real balance" action that creates the correction?
 - Opening balances, archiving a wallet.
+
+From "Transaction shape": for a receipt partly paid in another currency the user transfers first and records the whole receipt on one wallet, noting the real currency and rate in the note. Buying in another currency as one transaction is still open here.

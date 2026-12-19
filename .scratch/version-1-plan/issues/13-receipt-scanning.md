@@ -12,3 +12,5 @@ What does receipt scanning do in version 1, as its last recording milestone?
 - What is kept: the photo, the receipt's own fields (shop, date, total), the link from transactions.
 - How proposed rows get the user's category, tags, unit and product; whether the app learns from earlier receipts of the same shop.
 - Who reads the receipt (an AI service with the user's own key) and what happens offline. Receipts are in Turkmen and Russian.
+
+Already decided in "Transaction shape": a receipt is optional and stores the header date, wallet and shop, a printed total and a note; every line stores its own values. Scanning adds the photo to that.

@@ -12,3 +12,5 @@ How is the old history brought in, as the last step of version 1?
 - Notes become tags, quantity, unit and comment using the one-line syntax; what happens to notes that do not fit.
 - Outgoing and incoming transfer pairs become one transfer; loan, collection and repayment entries become debts; `Adjust Balance` and mistake entries become corrections.
 - Category mapping, tag variants cleaned or kept, checking wallet balances after import.
+
+Already decided in "Transaction shape": lists inside old notes (medicine, large jobs) become separate transactions in a receipt; `For <period>` becomes the period field; Other Income with `#refund` becomes a refund in the original category; `Amount` and `Discount` lines in a note become the price before discount.
