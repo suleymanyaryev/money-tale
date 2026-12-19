@@ -5,6 +5,7 @@
 /* Utility names for the brand tokens, such as bg-page and text-muted. Tailwind's own palette is off. */
 @theme inline {
   --color-*: initial;
+  --color-black: #000;
   --color-page: var(--color-bg);
   --color-tint: var(--color-bg-tint);
   --color-sunk: var(--color-bg-sunk);

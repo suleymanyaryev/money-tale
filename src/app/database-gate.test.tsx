@@ -47,9 +47,9 @@ afterEach(() => {
 describe('DatabaseGate', () => {
   it('shows nothing at first, so a fast start does not flash a message', async () => {
     const { container } = renderGate()
-    expect(container.firstChild).toBeNull()
+    expect(container.textContent).toBe('')
     await wait(599)
-    expect(container.firstChild).toBeNull()
+    expect(container.textContent).toBe('')
   })
 
   it('tells the user it is still opening when that takes a while', async () => {
@@ -116,6 +116,6 @@ describe('DatabaseGate', () => {
     unmount()
     await opened()
     await wait(5000)
-    expect(container.firstChild).toBeNull()
+    expect(container.textContent).toBe('')
   })
 })

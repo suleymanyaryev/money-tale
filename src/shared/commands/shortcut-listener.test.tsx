@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   allCommands,
@@ -159,7 +159,7 @@ describe('shortcut listener', () => {
         <Group commands={[...firstCommands, ...modCommands]} />
       </>,
     )
-    const field = document.querySelector('input')!
+    const field = screen.getByLabelText('Note')
     press('g', {}, field)
     expect(first).not.toHaveBeenCalled()
     press('s', { ctrlKey: true }, field)

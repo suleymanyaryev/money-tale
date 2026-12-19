@@ -7,18 +7,18 @@ import { allCommands, useCommandStore, type Command } from './commands'
 export function CommandPalette() {
   const open = useCommandStore((state) => state.paletteOpen)
   const setOpen = useCommandStore((state) => state.setPaletteOpen)
-  const input = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Popup
-          initialFocus={input}
+          initialFocus={inputRef}
           className="fixed inset-x-4 top-[12vh] z-50 mx-auto max-w-lg overflow-hidden rounded-xl border border-field bg-page"
         >
           <Dialog.Title className="sr-only">Commands</Dialog.Title>
-          <PaletteBody inputRef={input} close={() => setOpen(false)} />
+          <PaletteBody inputRef={inputRef} close={() => setOpen(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

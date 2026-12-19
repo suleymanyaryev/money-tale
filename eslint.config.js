@@ -1,23 +1,20 @@
+import eslintReact from '@eslint-react/eslint-plugin'
 import js from '@eslint/js'
+import tanstackRouter from '@tanstack/eslint-plugin-router'
 import prettier from 'eslint-config-prettier'
+import tailwindcss from 'eslint-plugin-better-tailwindcss'
 import playwright from 'eslint-plugin-playwright'
 import reactHooks from 'eslint-plugin-react-hooks'
+import unneededEffect from 'eslint-plugin-react-you-might-not-need-an-effect'
 import sonarjs from 'eslint-plugin-sonarjs'
 import storybook from 'eslint-plugin-storybook'
+import testingLibrary from 'eslint-plugin-testing-library'
 import unicorn from 'eslint-plugin-unicorn'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
-/** The Playwright preset warns about many things. Here every rule is an error or off. */
-const playwrightRules = Object.fromEntries(
-  Object.entries(playwright.configs['flat/recommended'].rules).map(([name, setting]) => [
-    name,
-    setting === 'warn' ? 'error' : setting,
-  ]),
-)
-
-/** The Storybook preset warns about naming. Here every rule is an error or off. */
-const storybookConfigs = storybook.configs['flat/recommended'].map((config) =>
+/** Some presets warn. Here every rule is an error or off. */
+const warningsAsErrors = (config) =>
   config.rules
     ? {
         ...config,
@@ -28,8 +25,7 @@ const storybookConfigs = storybook.configs['flat/recommended'].map((config) =>
           ]),
         ),
       }
-    : config,
-)
+    : config
 
 export default defineConfig([
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
@@ -57,6 +53,44 @@ export default defineConfig([
   sonarjs.configs.recommended,
   unicorn.configs.recommended,
   reactHooks.configs.flat.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      warningsAsErrors(eslintReact.configs['recommended-type-checked']),
+      warningsAsErrors(unneededEffect.configs.recommended),
+      tanstackRouter.configs['flat/recommended'].map((config) => warningsAsErrors(config)),
+    ],
+    rules: {
+      // eslint-plugin-react-hooks already checks these, and its rules come from React Compiler itself
+      '@eslint-react/error-boundaries': 'off',
+      '@eslint-react/exhaustive-deps': 'off',
+      '@eslint-react/purity': 'off',
+      '@eslint-react/rules-of-hooks': 'off',
+      '@eslint-react/set-state-in-effect': 'off',
+      '@eslint-react/set-state-in-render': 'off',
+      '@eslint-react/static-components': 'off',
+      '@eslint-react/unsupported-syntax': 'off',
+      '@eslint-react/use-memo': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    extends: [tailwindcss.configs['correctness-error']],
+    settings: { 'better-tailwindcss': { entryPoint: 'src/styles.css' } },
+  },
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    extends: [warningsAsErrors(testingLibrary.configs['flat/react'])],
+    rules: {
+      // Testing Library only cleans up by itself when Vitest globals are on, and they are off here
+      'testing-library/no-manual-cleanup': 'off',
+      // A file where every test needs the same component may render it once in beforeEach
+      'testing-library/no-render-in-lifecycle': [
+        'error',
+        { allowTestingFrameworkSetupHook: 'beforeEach' },
+      ],
+    },
+  },
   {
     rules: {
       // SQL and React use null, and the code follows them
@@ -115,7 +149,7 @@ export default defineConfig([
     },
     plugins: { playwright },
     rules: {
-      ...playwrightRules,
+      ...warningsAsErrors(playwright.configs['flat/recommended']).rules,
       // test.skip(condition, reason) is how the private Safari test runs on WebKit only
       'playwright/no-skipped-test': ['error', { allowConditional: true }],
       // Conditional test.skip with a reason is deliberate here, and the Playwright rules cover skips
@@ -123,6 +157,6 @@ export default defineConfig([
     },
   },
   // Rules for *.stories.tsx and .storybook/main.ts
-  ...storybookConfigs,
+  ...storybook.configs['flat/recommended'].map((config) => warningsAsErrors(config)),
   prettier,
 ])
