@@ -99,24 +99,24 @@ No behaviour changes in this phase or the next. Here files only move and imports
 
 Steps 14 to 19 are dependency-cruiser rules. Each gets a comment that tells an agent how to fix the violation, like the existing cycle rule.
 
-- [ ] 14. Layers: `shared` imports nothing above it, `db` imports only `shared`, `features` import no `app`, `routes` or `main.tsx`.
-- [ ] 15. Feature borders: a file outside `features/<name>` imports only `features/<name>/index.ts`.
-- [ ] 16. Order inside a feature: `pages → components → hooks → utils → stores → logic`.
-- [ ] 17. Purity: `logic` imports no `react`, `react-dom`, `zustand` or `@/db`. `stores` imports no `@/db`. Test files are exempt.
-- [ ] 18. PowerSync and Kysely only in `src/db`.
-- [ ] 19. Add an ESLint rule for `features/*/logic/` that forbids the browser globals `window`, `document`, `navigator`, `localStorage` and `sessionStorage`, with its reason beside it. Test files are exempt. The user agreed to this lint config change on 2026-12-19.
-- [ ] 20. Prove each rule works: add one breaking import or global, see the check fail with the right message, remove it.
+- [x] 14. Layers: `shared` imports nothing above it, `db` imports only `shared`, `features` import no `app`, `routes` or `main.tsx`.
+- [x] 15. Feature borders: a file outside `features/<name>` imports only `features/<name>/index.ts`.
+- [x] 16. Order inside a feature: `pages → components → hooks → utils → stores → logic`.
+- [x] 17. Purity: `logic` imports no `react`, `react-dom`, `zustand` or `@/db`. `stores` imports no `@/db`. Test files are exempt.
+- [x] 18. PowerSync and Kysely only in `src/db`.
+- [x] 19. Add an ESLint rule for `features/*/logic/` that forbids the browser globals `window`, `document`, `navigator`, `localStorage` and `sessionStorage`, with its reason beside it. Test files are exempt. The user agreed to this lint config change on 2026-12-19.
+- [x] 20. Prove each rule works: add one breaking import or global, see the check fail with the right message, remove it.
 
 ### Phase 5: finish
 
-- [ ] 21. Run `pnpm check`.
-- [ ] 22. Run `pnpm build && pnpm e2e`, because every path changed and the service worker is rebuilt.
-- [ ] 23. Squash to about three commits.
+- [x] 21. Run `pnpm check`.
+- [x] 22. Run `pnpm build && pnpm e2e`, because every path changed and the service worker is rebuilt.
+- [x] 23. Squash to about three commits.
 
 ## Done when
 
-- [ ] `src` matches the target tree and the old `components`, `commands`, `lib`, `pwa` and `theme` folders are gone.
-- [ ] `pnpm check` and `pnpm build && pnpm e2e` pass.
-- [ ] Every rule in phase 4 was seen to fail on a breaking import or global.
-- [ ] `docs/architecture.md` exists and `AGENTS.md` links to it.
-- [ ] The app behaves as before: no test was changed except for its imports and for moving with the code it covers in the four splits.
+- [x] `src` matches the target tree and the old `components`, `commands`, `lib`, `pwa` and `theme` folders are gone.
+- [x] `pnpm check` and `pnpm build && pnpm e2e` pass.
+- [x] Every rule in phase 4 was seen to fail on a breaking import or global.
+- [x] `docs/architecture.md` exists and `AGENTS.md` links to it.
+- [x] The app behaves as before: no test was changed except for its imports and for moving with the code it covers in the four splits.

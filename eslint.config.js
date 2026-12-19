@@ -92,6 +92,22 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/features/*/logic/**'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      // logic holds pure functions, so it must not reach for the browser. Move the code that does into the
+      // feature's utils and pass what logic needs in as parameters (see docs/architecture.md).
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'navigator', 'localStorage', 'sessionStorage'].map((name) => ({
+          name,
+          message:
+            "Logic must be pure, so it may not use browser globals. Do the side effect in the feature's utils and pass the value in as a parameter.",
+        })),
+      ],
+    },
+  },
+  {
     files: ['e2e/**'],
     languageOptions: {
       // Functions passed to page.evaluate run in the browser

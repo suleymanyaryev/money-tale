@@ -49,11 +49,12 @@ Two files sit at the feature root:
 ### Rules inside a feature
 
 - Imports go one way: `pages` → `components` → `hooks` → `utils` → `stores` → `logic`. A file may import from its own folder or from folders to the right of it.
-- `logic` is pure: no React, no `@/db`, no stores, no browser APIs. It imports only `shared`.
+- `logic` is pure: no React, no `@/db`, no stores, no browser APIs. It imports only `shared` and other files in its own `logic` folder.
 - `stores` may not import `@/db`. A store file contains only the store. The functions that change it live in `utils`.
 - `pages`, `components`, `hooks` and `utils` may import `@/db`.
 - There is no global store and there are no slices.
 - Imports inside a feature are relative. Imports across a border use `@/`.
+- A file inside a feature never imports its own feature's `index.ts`. It imports the file it needs directly.
 - Tests and stories stay beside their file.
 
 ## Importing a feature
