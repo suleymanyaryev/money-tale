@@ -1,0 +1,43 @@
+# Version 1 plan
+
+Label: wayfinder:map
+
+## Destination
+
+Three documents, made in this order, after which nothing is left to decide before building milestone 2:
+
+1. `docs/planning/feature-scope.md`: how the app is used, every feature with user stories, and the split into version 1 and later.
+2. `docs/planning/data-model.md`: every version 1 table down to columns and types, with proof that later features only add tables and columns.
+3. `docs/milestones/` rewritten from those two.
+
+Version 1 is the smallest app that replaces MoneyLover every day. Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 hours.
+
+## Notes
+
+- Domain: personal finance for one user. The real habits are in `docs/old-app/how-i-record-transactions.md`; read it before any ticket.
+- The old app is evidence of habits, not a model to copy. Keep a pattern only when it is still the best way; otherwise propose a better one, judged on two things: faster and clearer to use, and data that stays structurally sound (no meaning hidden in free text, no duplicated facts).
+- Every grilling ticket uses the `grilling` and `domain-modeling` skills. Resolved terms go into `GLOSSARY.md` as they are settled.
+- This effort ends in documents, so its last tickets write them. No application code and no implementation details (components, libraries, layouts). Behaviour is described as user stories and rules.
+- A released table or column can never be renamed or removed. Design columns for version 1 in full; for later versions only show what they add.
+- Questions to the user: one numbered list, each with a recommended default.
+- Settled while charting:
+  - In version 1: recording, transfers, keyboard multi-add, backup, products with quantity and price history, people and debts, reports, receipt scanning (after all other recording features), MoneyLover import (last).
+  - Later versions: sync between devices, event budgets and event pages, budgets, recurring entries. The phone holds its own data until sync exists; viewing on the phone is rare and optional.
+
+## Decisions so far
+
+- [PowerSync schema constraints](issues/02-powersync-schema-constraints.md): sync later means a second table per entity plus a copy; no constraints or foreign keys, only text, integer and real columns; photos live outside rows; balances are computed, not stored.
+- [Kinds of labels: tags, places, people, events](issues/03-kinds-of-labels.md): category, item, person, event, tag and shop are separate fields; the note is free text only; the event field and list are in version 1; the one-line form is a shorthand over the fields.
+
+## Not yet specified
+
+- Settings: main currency, own API key for scanning, theme. Likely falls out of other tickets.
+- How receipt scanning learns a shop's layout, and what a photo taken on the phone does without sync. Depends on "Receipt scanning".
+- What the sync backend is and who hosts it. Only its effect on the schema is in scope, through "PowerSync schema constraints" and "Room for later versions".
+- Whether the glossary needs an ADR for "one transaction per item" once "Transaction shape" is resolved.
+
+## Out of scope
+
+- Implementation details: components, libraries, screen layouts, code.
+- Building sync, event budgets and event pages, budgets and recurring entries. Only the room they need in the schema is in scope.
+- The iOS and desktop apps.

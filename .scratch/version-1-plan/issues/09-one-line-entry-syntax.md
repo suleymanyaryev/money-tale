@@ -1,0 +1,16 @@
+# One-line entry syntax
+
+Type: grilling
+Status: open
+Blocked by: 03, 04, 06
+
+## Question
+
+What is the one-line shorthand for a transaction, and how does it map to the separate fields?
+
+Separate fields are the base way of entering (decided in "Kinds of labels"). The one-line form is a shorthand over them with its own syntax, in the way the CSS `border` property is a shorthand for the separate border properties. The old habit, `#home-ag #washing-powder x1 3kg pack; Persil`, is only a starting point.
+
+- The grammar: how item, quantity and unit, amount, person, event, tag and note are each written and told apart; which can be left out; the order.
+- What the app suggests while typing, and how a value that does not exist yet is created.
+- Is the typed line kept, or only the fields?
+- Where the shorthand is offered: in the keyboard multi-add grid, on the phone, or both.

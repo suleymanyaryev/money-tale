@@ -1,0 +1,14 @@
+# Receipt scanning
+
+Type: grilling
+Status: open
+Blocked by: 04, 06, 10
+
+## Question
+
+What does receipt scanning do in version 1, as its last recording milestone?
+
+- The flow: photo (from phone or laptop, with no sync between them), proposed rows, review in the multi-add grid, add.
+- What is kept: the photo, the receipt's own fields (shop, date, total), the link from transactions.
+- How proposed rows get the user's category, tags, unit and product; whether the app learns from earlier receipts of the same shop.
+- Who reads the receipt (an AI service with the user's own key) and what happens offline. Receipts are in Turkmen and Russian.
