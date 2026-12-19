@@ -2,6 +2,13 @@
 
 Based on 2026 entries only (1 January to 16 December). App: MoneyLover. All examples are real entries.
 
+## How to use this document
+
+The old app is not a model for Money Tale. This document shows my habits, not a design to copy.
+
+- Take a pattern from here only when it is still the best way to do the thing.
+- Otherwise improve on it. An improvement has to be better in both ways: faster and clearer to use, and structurally sound data (no meaning hidden in free text, no duplicated facts).
+
 ## 1. Each entry
 
 | Field | How it is used |
