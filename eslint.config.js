@@ -93,6 +93,10 @@ export default defineConfig([
   },
   {
     rules: {
+      // Useful rules that the presets leave off
+      'sonarjs/no-commented-code': 'error',
+      'sonarjs/nested-control-flow': 'error',
+      'unicorn/no-async-promise-finally': 'error',
       // SQL and React use null, and the code follows them
       'unicorn/no-null': 'off',
       // props, ref, params and db are the names React and the libraries use
