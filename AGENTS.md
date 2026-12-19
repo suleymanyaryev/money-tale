@@ -5,6 +5,19 @@ An offline-first personal finance web app: React, Vite, TypeScript, PowerSync (l
 - Agreed product rules and milestone order: `docs/milestones/README.md`
 - Layouts: `docs/layouts/`. Colours and type: `docs/branding/tokens.css`
 - Tables: `src/db/schema.ts`
+- Code layout and import rules: `docs/architecture.md`
+
+## Architecture
+
+Read `docs/architecture.md` before adding a feature. The rules are checked by `pnpm check`.
+
+- Layers, top to bottom: `main.tsx`, `routes` and `app`, `features`, `db`, `shared`. Import only from your own layer or a lower one.
+- A feature lives in `src/features/<name>` with the folders `pages`, `components`, `hooks`, `utils`, `stores` and `logic`, made only when they have a file. Imports go one way, in that order.
+- `logic` is pure functions: no React, no `@/db`, no stores, no browser APIs. `stores` hold interface state only and do not import `@/db`.
+- Outside a feature, import it only through its `index.ts`. Inside a feature use relative imports.
+- All SQL and every `@powersync/*` or `kysely` import stays in `src/db`, one file per entity.
+- Code that two features share and that knows no feature goes in `src/shared`, by topic.
+- Routes only mount a page from a feature.
 
 ## Checks
 
