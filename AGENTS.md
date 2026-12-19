@@ -71,3 +71,13 @@ Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual s
 - Never edit a released migration.
 - When a table or column is released, add it to the list in `src/db/schema.test.ts`. Never edit an entry there to make the test pass.
 - `src/db/test-db.ts` builds its tables from the schema, so a new table needs no test setup.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
