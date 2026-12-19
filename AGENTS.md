@@ -27,6 +27,7 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 - Plain over clever; match the surrounding code.
 - No handling for rare edge cases the project ignores elsewhere.
 - No features, options or configurability the spec doesn't ask for.
+- React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, never for speed.
 - Style with Tailwind utility classes. Write CSS by hand only when Tailwind has no way to do it.
 
 ## Comments
