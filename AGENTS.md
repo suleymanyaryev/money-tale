@@ -19,6 +19,21 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 - Code that two features share and that knows no feature goes in `src/shared`, by topic.
 - Routes only mount a page from a feature.
 
+## Code rules
+
+- No abstraction, helper or generic layer used in only one place.
+- Inline abstractions that only fit today's cases and will likely leak later.
+- Keep one simple flow together; no jumping across files or functions.
+- Plain over clever; match the surrounding code.
+- No handling for rare edge cases the project ignores elsewhere.
+- No features, options or configurability the spec doesn't ask for.
+
+## Comments
+
+- Comment only non-obvious reasons: why the code is this way, not what it does.
+- Do not write a comment that describes what a function or method does. Make the names and the code say it.
+- Keep a needed comment short. Every comment has to be updated with the code, and a stale one misleads.
+
 ## Checks
 
 While working, check only what you touched:
