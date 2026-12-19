@@ -13,3 +13,5 @@ What is one transaction, and how do transactions from one purchase belong togeth
 - Refund: its own income transaction with `#refund`, or linked to the original?
 - "For period" on salary and fees (`For 2026-october`): a field or note text?
 - Time of day: is the date enough?
+
+Already decided in "Evening session and phone use": a receipt exists without scanning, as a group with shared date, wallet, shop and tags and an optional printed total; a line may override the wallet or a tag; a transaction may be saved with no category ("to finish") but never with no amount. What is left here is what a receipt stores and how an override is kept.

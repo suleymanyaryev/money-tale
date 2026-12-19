@@ -28,6 +28,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 
 - [PowerSync schema constraints](issues/02-powersync-schema-constraints.md): sync later means a second table per entity plus a copy; no constraints or foreign keys, only text, integer and real columns; photos live outside rows; balances are computed, not stored.
 - [Kinds of labels: tags, places, people, events](issues/03-kinds-of-labels.md): category, item, person, event, tag and shop are separate fields; the note is free text only; the event field and list are in version 1; the one-line form is a shorthand over the fields.
+- [Evening session and phone use](issues/01-evening-session-and-phone-use.md): a receipt is a group with shared date, wallet, shop and tags; one place for expenses, income and transfers; lines without a category are saved as "to finish"; optional balance check; search with a filter per field; phone quick add waits for sync.
 
 ## Not yet specified
 

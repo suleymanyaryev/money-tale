@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 01, 09
+Blocked by: 09
 
 ## Question
 

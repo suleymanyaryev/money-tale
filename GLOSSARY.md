@@ -20,6 +20,10 @@ _Avoid_: Contact, payee, person tag
 A named occasion that transactions belong to, such as Ramadan 2026 or a renovation. A transaction has at most one.
 _Avoid_: Event tag, project
 
+**Receipt**:
+A group of transactions entered together from one purchase, sharing a date, wallet and **Shop**. It exists whether or not a paper receipt was scanned.
+_Avoid_: Purchase, bill, order
+
 **Shop**:
 The place a receipt came from. Every transaction from one receipt has the same shop.
 _Avoid_: Place, store, merchant
