@@ -1,13 +1,23 @@
 import { CategoryIcon } from '@/shared/category/category-icon'
 import type { TreeRow } from '../logic/category-tree'
+import { CategoryForm, type CategoryFormProps } from './category-form'
 
-interface CategoryPaneProps {
-  category: TreeRow
+interface CategoryPaneProps extends CategoryFormProps {
   /** The name of the parent, for a child. */
   parentName?: string
 }
 
-export function CategoryPane({ category, parentName }: CategoryPaneProps) {
+/** Give it a new `key` for each category, so that the fields start again. */
+export function CategoryPane({ parentName, ...formProps }: CategoryPaneProps) {
+  const { category } = formProps
+  return category?.archived ? (
+    <ArchivedCategory category={category} parentName={parentName} />
+  ) : (
+    <CategoryForm {...formProps} />
+  )
+}
+
+function ArchivedCategory({ category, parentName }: { category: TreeRow; parentName?: string }) {
   const kind = category.kind === 'expense' ? 'Expense' : 'Income'
 
   return (
@@ -17,9 +27,7 @@ export function CategoryPane({ category, parentName }: CategoryPaneProps) {
         {category.name}
       </h2>
       <p className="text-muted">{parentName ? `${kind}, in ${parentName}` : kind}</p>
-      {category.archived ? (
-        <p className="text-muted">Archived. It keeps its name and history.</p>
-      ) : null}
+      <p className="text-muted">Archived. It keeps its name and history.</p>
     </div>
   )
 }

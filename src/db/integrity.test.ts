@@ -147,3 +147,38 @@ describe('unique within some rows', () => {
     ).rejects.toThrow('Not a valid table or column name')
   })
 })
+
+async function topLevelAndChild() {
+  const tx = testDb()
+  const insert = (id: string, name: string, parent: string | null) =>
+    tx.execute(
+      `INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at)
+       VALUES (?, ?, 'expense', ?, 'tag', NULL, 0, '', '')`,
+      [id, name, parent],
+    )
+  await insert('food', 'Food', null)
+  await insert('bread', 'Bread', 'food')
+  return tx
+}
+
+describe('unique within rows that have no value', () => {
+  it('finds a value among the rows whose column is null', async () => {
+    const tx = await topLevelAndChild()
+    await expect(
+      assertUnique(tx, 'categories', 'name', 'food', { scope: { parent_id: null } }),
+    ).rejects.toThrow(NameTakenError)
+    await expect(
+      assertUnique(tx, 'categories', 'name', 'bread', { scope: { parent_id: null } }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('does not mix them up with rows that have a value', async () => {
+    const tx = await topLevelAndChild()
+    await expect(
+      assertUnique(tx, 'categories', 'name', 'food', { scope: { parent_id: 'food' } }),
+    ).resolves.toBeUndefined()
+    await expect(
+      assertUnique(tx, 'categories', 'name', 'bread', { scope: { parent_id: 'food' } }),
+    ).rejects.toThrow(NameTakenError)
+  })
+})
