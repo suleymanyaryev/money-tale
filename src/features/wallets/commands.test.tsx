@@ -1,11 +1,10 @@
-import { render, renderHook, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, renderHook, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { useWalletCommands } from './commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from './stores/chosen-wallet'
 
-const navigate = vi.hoisted(() => vi.fn())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
 const route = vi.hoisted(() => ({ pathname: '/wallets' }))
 const stored = vi.hoisted(() => ({ wallets: [] as { id: string; archived: number }[] }))
@@ -13,7 +12,6 @@ const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => navigate,
   useRouterState: ({
     select,
   }: {
@@ -30,8 +28,9 @@ vi.mock('@/db/wallets', () => ({
   walletsQuery: {},
 }))
 
+afterEach(cleanup)
+
 beforeEach(() => {
-  navigate.mockReset()
   route.pathname = '/wallets'
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
@@ -45,7 +44,7 @@ beforeEach(() => {
   useChosenWallet.setState({ chosen: undefined })
 })
 
-it('offers New wallet on the n key, which opens the empty form on the Wallets page', () => {
+it('offers New wallet on the n key, which opens the empty form', () => {
   renderHook(() => useWalletCommands())
   const command = allCommands(useCommandStore.getState().groups).find(
     ({ title }) => title === 'New wallet',
@@ -54,7 +53,14 @@ it('offers New wallet on the n key, which opens the empty form on the Wallets pa
 
   command?.run()
   expect(useChosenWallet.getState().chosen).toBe('new')
-  expect(navigate).toHaveBeenCalledWith({ to: '/wallets' })
+})
+
+it('keeps New wallet listed on other pages, where it does nothing', () => {
+  route.pathname = '/settings'
+  const command = find('New wallet')
+  expect(command?.shortcut).toBe('n')
+  command?.run()
+  expect(useChosenWallet.getState().chosen).toBeUndefined()
 })
 
 const find = (title: string) => {

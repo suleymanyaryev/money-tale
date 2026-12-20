@@ -1,5 +1,11 @@
 import { IntegrityError, NameTakenError } from '@/db/integrity'
-import { archiveWallet, deleteWallet, restoreWallet, unarchiveWallet } from '@/db/wallets'
+import {
+  archiveWallet,
+  deleteWallet,
+  moveWallet,
+  restoreWallet,
+  unarchiveWallet,
+} from '@/db/wallets'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenWallet } from '../stores/chosen-wallet'
 
@@ -16,6 +22,9 @@ async function attempt(failure: string, work: () => Promise<void>) {
     }
   }
 }
+
+export const move = (id: string, direction: 'up' | 'down') =>
+  attempt('Could not move the wallet', () => moveWallet(id, direction))
 
 export const archiveWithUndo = (id: string) =>
   attempt('Could not archive the wallet', async () => {

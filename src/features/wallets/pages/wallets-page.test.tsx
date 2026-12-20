@@ -307,6 +307,14 @@ describe('moving a wallet with the buttons', () => {
     ])
   })
 
+  it('says so when the move fails', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    moveWallet.mockRejectedValueOnce(new Error('disk full'))
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Move up' }))
+    expect(useUndoStore.getState().message?.text).toBe('Could not move the wallet.')
+  })
+
   it('turns Move up off for the first wallet and Move down for the last', async () => {
     const first = await choose(/Cash/)
     expect(first.pane.getByRole('button', { name: 'Move up' }).hasAttribute('disabled')).toBe(true)

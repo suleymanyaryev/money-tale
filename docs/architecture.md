@@ -117,7 +117,7 @@ src/
         wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
-        wallet-actions.ts       archive, bring back and delete, each with its Undo message
+        wallet-actions.ts       move, archive, bring back and delete, reporting in the Undo message
       stores/
         chosen-wallet.ts        which wallet is chosen
       logic/

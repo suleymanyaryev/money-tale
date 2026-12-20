@@ -101,9 +101,9 @@ export function WalletForm({
             </option>
           ))}
         </Select>
+        {/* No `inputMode="decimal"`: that keypad has no minus key on an iPhone. */}
         <TextField
           label="Opening balance"
-          inputMode="decimal"
           autoComplete="off"
           placeholder="0.00"
           error={errors.balance?.message}

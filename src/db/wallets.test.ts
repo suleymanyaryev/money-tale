@@ -355,10 +355,10 @@ describe('currencies in use', () => {
     expect(await usedCurrencies()).toEqual(['TMT', 'USD'])
   })
 
-  it('leaves out a currency that only archived wallets hold', async () => {
+  it('includes a currency that only archived wallets hold', async () => {
     await saveWallet(wallet('Cash'))
     await saveWallet(wallet('Dollars', { currency: 'USD' }))
     await tx.execute("UPDATE wallets SET archived = 1 WHERE name = 'Dollars'")
-    expect(await usedCurrencies()).toEqual(['TMT'])
+    expect(await usedCurrencies()).toEqual(['TMT', 'USD'])
   })
 })

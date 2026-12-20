@@ -10,11 +10,7 @@ export const walletsQuery = db
   .select(['id', 'name', 'currency', 'opening_balance as balance', 'archived'])
   .orderBy('position')
 
-export const usedCurrenciesQuery = db
-  .selectFrom('wallets')
-  .select('currency')
-  .distinct()
-  .where('archived', '=', 0)
+export const usedCurrenciesQuery = db.selectFrom('wallets').select('currency').distinct()
 
 export interface WalletDraft {
   /** Missing for a new wallet. */

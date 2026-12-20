@@ -117,6 +117,12 @@ test('opens Wallets with w, and lists its keys in the palette and Settings', asy
 
   await page.keyboard.press('s')
   await expect(page.getByText('New wallet')).toBeVisible()
+  await expect(page.getByText('Choose the wallet above, in the list')).toBeVisible()
+  await page.keyboard.press('n')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await page.keyboard.press('w')
+  await expect(page.getByText('No wallets yet')).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeHidden()
   await page.keyboard.press('n')
   await expect(page.getByLabel('Name')).toBeFocused()
 

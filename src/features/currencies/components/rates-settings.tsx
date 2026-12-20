@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ratesQuery, saveRate } from '@/db/rates'
 import { useLiveQuery } from '@/db/use-live-query'
 import { usedCurrenciesQuery } from '@/db/wallets'
@@ -15,6 +15,13 @@ export function RatesSettings() {
   const used = useLiveQuery(usedCurrenciesQuery)
   const today = useToday()
   const [opened, setOpened] = useState<CurrencyCode[]>([])
+  const loaded = Boolean(main && rates && used)
+  // The router scrolls to the hash before the rates are read, when this section is not there yet.
+  useEffect(() => {
+    if (loaded && location.hash === '#rates') {
+      document.querySelector('#rates')?.scrollIntoView()
+    }
+  }, [loaded])
   if (!main || !rates || !used) {
     return null
   }
@@ -34,7 +41,7 @@ export function RatesSettings() {
   const others = currencies.filter(({ code }) => code !== main.code && !shown.includes(code))
 
   return (
-    <section aria-labelledby="rates-title">
+    <section id="rates" aria-labelledby="rates-title">
       <h2 id="rates-title" className="mb-2 font-semibold">
         Rates
       </h2>

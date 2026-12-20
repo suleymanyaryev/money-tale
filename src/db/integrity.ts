@@ -25,7 +25,7 @@ const safe = (name: string) => {
 export async function assertExists(tx: WriteTx, table: string, id: string) {
   const row = await tx.getOptional(`SELECT id FROM ${safe(table)} WHERE id = ?`, [id])
   if (!row) {
-    throw new IntegrityError(`No row in ${table} has the id ${id}`)
+    throw new IntegrityError('This no longer exists. It may have been deleted in another tab.')
   }
 }
 

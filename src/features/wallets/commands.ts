@@ -1,15 +1,14 @@
-import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
-import { moveWallet, walletsQuery } from '@/db/wallets'
+import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenWallet } from './stores/chosen-wallet'
 import { focusWallet } from './utils/focus-wallet'
-import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/wallet-actions'
+import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useWalletCommands() {
-  const navigate = useNavigate()
   // The chosen wallet is not visible on other pages.
   const onWalletsPage = useRouterState({
     select: (state) => state.location.pathname === '/wallets',
@@ -19,12 +18,12 @@ export function useWalletCommands() {
   const wallets = useLiveQuery(walletsQuery)
   const archived = wallets?.find(({ id }) => id === chosen)?.archived
   const commands = useMemo<Command[]>(() => {
-    const move = (direction: 'up' | 'down') => {
+    const moveChosen = (direction: 'up' | 'down') => {
       if (!chosen || archived !== 0) {
         return
       }
       // The palette closing takes the focus away from the list.
-      void moveWallet(chosen, direction).then(() => focusWallet(chosen))
+      void move(chosen, direction).then(() => focusWallet(chosen))
     }
     return [
       {
@@ -32,21 +31,22 @@ export function useWalletCommands() {
         title: 'New wallet',
         shortcut: 'n',
         run: () => {
-          useChosenWallet.setState({ chosen: 'new' })
-          void navigate({ to: '/wallets' })
+          if (onWalletsPage) {
+            useChosenWallet.setState({ chosen: 'new' })
+          }
         },
       },
       {
         id: 'move-wallet-up',
         title: 'Move wallet up',
         shortcut: 'alt+arrowup',
-        run: () => move('up'),
+        run: () => moveChosen('up'),
       },
       {
         id: 'move-wallet-down',
         title: 'Move wallet down',
         shortcut: 'alt+arrowdown',
-        run: () => move('down'),
+        run: () => moveChosen('down'),
       },
       // Only for a wallet that is in the list, so the palette never offers what cannot happen.
       ...(chosen && archived === 0
@@ -69,6 +69,6 @@ export function useWalletCommands() {
           ]
         : []),
     ]
-  }, [navigate, chosen, archived])
+  }, [onWalletsPage, chosen, archived])
   useCommands(commands)
 }

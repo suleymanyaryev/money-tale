@@ -79,6 +79,15 @@ export function SettingsPage() {
               <Kbd shortcut={shortcut!} />
             </Row>
           ))}
+          <Row name="Choose the wallet above, in the list">
+            <Kbd shortcut="arrowup" />
+          </Row>
+          <Row name="Choose the wallet below, in the list">
+            <Kbd shortcut="arrowdown" />
+          </Row>
+          <Row name="Save the form">
+            <Kbd shortcut="enter" />
+          </Row>
         </Group>
       </div>
     </div>

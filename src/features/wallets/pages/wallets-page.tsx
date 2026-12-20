@@ -1,6 +1,6 @@
 import { ArrowLeft, Plus } from 'lucide-react'
 import { ratesValidOnQuery } from '@/db/rates'
-import { moveWallet, saveWallet, walletsQuery } from '@/db/wallets'
+import { saveWallet, walletsQuery } from '@/db/wallets'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
 import { useToday } from '@/shared/date/use-today'
@@ -15,7 +15,7 @@ import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
 import { walletsTotal } from '../logic/wallet-total'
 import { useChosenWallet } from '../stores/chosen-wallet'
-import { archiveWithUndo, bringBack, deleteWithUndo } from '../utils/wallet-actions'
+import { archiveWithUndo, bringBack, deleteWithUndo, move } from '../utils/wallet-actions'
 
 export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
@@ -86,7 +86,7 @@ export function WalletsPage() {
               mainCurrency={main.code}
               canMoveUp={place > 0}
               canMoveDown={place !== -1 && place < shown.length - 1}
-              onMove={(direction) => void moveWallet(wallet!.id, direction)}
+              onMove={(direction) => void move(wallet!.id, direction)}
               onArchive={() => void archiveWithUndo(wallet!.id)}
               onBringBack={() => void bringBack(wallet!.id)}
               onDelete={() => void deleteWithUndo(wallet!.id)}
