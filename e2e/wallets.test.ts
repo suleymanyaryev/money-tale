@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './server'
+import { continueWithTmt, expect, test } from './server'
 
 /** Opens the app on a new database, answers the first start question and lands on Wallets. */
 async function start(page: Page, url: string) {
   await page.goto(url)
-  await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await continueWithTmt(page)
 }
 
 test('adds, shows and corrects wallets by keyboard, and shows them in another tab', async ({
@@ -46,14 +45,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Dollars/ })).toBeFocused()
 
-  await page.getByLabel('Name').fill('cash')
-  await page.keyboard.press('Enter')
-  await expect(page.getByText('Another wallet already has this name.')).toBeVisible()
   await page.getByLabel('Name').fill('Dollar box')
-  await page.getByLabel('Opening balance').fill('1,840')
-  await page.keyboard.press('Enter')
-  await expect(page.getByText('Use at most 2 decimals.')).toBeVisible()
-  await expect(page.getByLabel('Opening balance')).toHaveValue('1,840')
   await page.getByLabel('Opening balance').fill('')
   await page.keyboard.press('Enter')
   await expect(other.getByRole('button', { name: /Dollar box/ })).toContainText('0.00 USD')

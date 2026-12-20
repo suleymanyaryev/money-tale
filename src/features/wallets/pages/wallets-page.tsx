@@ -20,14 +20,16 @@ export function WalletsPage() {
   const today = useToday()
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
-  const chosen = useChosenWallet((state) => state.chosen)
+  const chosenId = useChosenWallet((state) => state.chosen)
   if (!wallets || !rates || !main) return null
 
   const { total, values, missing } = walletsTotal(wallets, rates, main.code)
   const priced = wallets.map((wallet, index) => ({ ...wallet, ...values[index] }))
   const shown = priced.filter(({ archived }) => !archived)
   const folded = priced.filter(({ archived }) => archived)
-  const wallet = wallets.find(({ id }) => id === chosen)
+  const wallet = wallets.find(({ id }) => id === chosenId)
+  // A wallet deleted in another tab is no longer chosen.
+  const chosen = wallet || chosenId === 'new' ? chosenId : undefined
   const place = shown.findIndex(({ id }) => id === chosen)
 
   return (
@@ -56,7 +58,7 @@ export function WalletsPage() {
             </Link>
           </p>
         )}
-        {wallets.length === 0 ? (
+        {shown.length === 0 ? (
           <div className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center">
             <p className="font-semibold">No wallets yet</p>
             <p className="mt-1 text-muted">Press N to add cash, a card or an envelope.</p>

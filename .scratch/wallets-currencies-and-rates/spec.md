@@ -1,6 +1,6 @@
 # Wallets, currencies and rates
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/02-wallets-currencies-and-rates.md`. Product rules: the Wallets, Currencies and rates, and Settings sections of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`. Words in **bold** are defined in `GLOSSARY.md`.
 

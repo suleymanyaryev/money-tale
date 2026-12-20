@@ -48,6 +48,7 @@ export function RatesSettings() {
             mainCurrency={main.code}
             rates={rates.filter(({ currency }) => currency === code)}
             today={today}
+            focusRate={opened.includes(code)}
             onDelete={(id) => void deleteRateWithUndo(id)}
             onSave={saveRate}
           />

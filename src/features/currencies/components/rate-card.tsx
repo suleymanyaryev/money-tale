@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
-import { checkRateForm } from '../logic/rate-form'
+import { checkRateForm, type RateDraft } from '../logic/rate-form'
 import { formatDate, ratesAround } from '../logic/rates'
 
 interface RateCardProps {
@@ -11,8 +11,10 @@ interface RateCardProps {
   /** Every rate of this currency. */
   rates: { id: string; startDate: string; rate: number }[]
   today: string
+  /** Moves the focus to the rate field when the card appears. */
+  focusRate?: boolean
   onDelete: (id: string) => void
-  onSave: (draft: { currency: CurrencyCode; rate: number; startDate: string }) => Promise<unknown>
+  onSave: (draft: RateDraft) => Promise<unknown>
 }
 
 export function RateCard({
@@ -20,6 +22,7 @@ export function RateCard({
   mainCurrency,
   rates,
   today,
+  focusRate,
   onDelete,
   onSave,
 }: RateCardProps) {
@@ -35,6 +38,14 @@ export function RateCard({
   // A currency with no rate valid today keeps its fields open, also when a later rate exists.
   const open = changing || !current
 
+  const close = () => {
+    setChanging(false)
+    setRate('')
+    setPickedDate(undefined)
+    setErrors({})
+    setFailed(false)
+  }
+
   const submit = async () => {
     const result = checkRateForm({ currency, rate, startDate })
     setErrors(result.ok ? {} : result.errors)
@@ -42,9 +53,7 @@ export function RateCard({
     if (!result.ok) return
     try {
       await onSave(result.draft)
-      setChanging(false)
-      setRate('')
-      setPickedDate(undefined)
+      close()
     } catch (error) {
       console.error('Could not save the rate', error)
       setFailed(true)
@@ -87,6 +96,7 @@ export function RateCard({
             inputMode="decimal"
             autoComplete="off"
             placeholder="19.5"
+            autoFocus={changing || focusRate}
             value={rate}
             error={errors.rate}
             onChange={(event) => setRate(event.target.value)}
@@ -102,7 +112,7 @@ export function RateCard({
             <Button primary type="submit">
               Save
             </Button>
-            {current && <Button onClick={() => setChanging(false)}>Cancel</Button>}
+            {current && <Button onClick={close}>Cancel</Button>}
           </div>
           {failed && (
             <p role="alert" className="text-danger sm:col-span-3">

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './server'
+import { continueWithTmt, expect, test } from './server'
 
 const question = (page: Page) => page.getByRole('heading', { name: 'Choose your main currency' })
 
@@ -43,8 +43,7 @@ test('opens the app in another tab when the question is answered', async ({
 
 test('changes the main currency in Settings', async ({ page, app }) => {
   await page.goto(`${app.url}/settings`)
-  await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await continueWithTmt(page)
   await page.keyboard.press('s')
   await expect(page.getByLabel(/^TMT/)).toBeChecked()
 

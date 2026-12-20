@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { useChosenWallet } from '../stores/chosen-wallet'
+import { focusWallet } from '../utils/focus-wallet'
 import { Amount } from './amount'
 
 interface WalletListProps {
@@ -26,7 +27,7 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
     const next = wallets[index + step]
     if (!next) return
     useChosenWallet.setState({ chosen: next.id })
-    document.querySelector<HTMLElement>(`#wallet-${next.id}`)?.focus()
+    focusWallet(next.id)
   }
 
   return (

@@ -1,35 +1,24 @@
-import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mainCurrencyQuery, setMainCurrency } from './data-settings'
 import { IntegrityError } from './integrity'
-import type { MigrationTx } from './migrations'
-import type { Database } from './schema'
+import type { WriteTx } from './migrations'
 import { saveSetting } from './settings'
 import { testDb } from './test-db'
 
-/** The real database cannot start under test, so its writes go to the test database instead. */
-const current = vi.hoisted(() => ({ tx: undefined as MigrationTx | undefined }))
+vi.mock('./database', async () => {
+  const { databaseMock } = await import('./test-db')
+  return databaseMock()
+})
 
-vi.mock('./database', () => ({
-  powerSync: { writeTransaction: <T>(work: (tx: MigrationTx) => Promise<T>) => work(current.tx!) },
-  // Compiles queries as the app does, without running them.
-  db: new Kysely<Database>({
-    dialect: {
-      createAdapter: () => new SqliteAdapter(),
-      createDriver: () => new DummyDriver(),
-      createIntrospector: (db) => new SqliteIntrospector(db),
-      createQueryCompiler: () => new SqliteQueryCompiler(),
-    },
-  }),
-}))
+let tx: WriteTx
 
 async function readMainCurrency() {
   const { sql, parameters } = mainCurrencyQuery.compile()
-  return current.tx!.getOptional<{ value: string }>(sql, [...parameters])
+  return tx.getOptional<{ value: string }>(sql, [...parameters])
 }
 
 beforeEach(() => {
-  current.tx = testDb()
+  tx = testDb()
 })
 
 describe('main currency', () => {
@@ -46,7 +35,7 @@ describe('main currency', () => {
     await setMainCurrency('TMT')
     await setMainCurrency('USD')
     expect(await readMainCurrency()).toEqual({ value: 'USD' })
-    expect(await current.tx!.getOptional('SELECT COUNT(*) AS total FROM data_settings')).toEqual({
+    expect(await tx.getOptional('SELECT COUNT(*) AS total FROM data_settings')).toEqual({
       total: 1,
     })
   })
@@ -56,7 +45,7 @@ describe('main currency', () => {
     expect(await readMainCurrency()).toBeNull()
 
     await setMainCurrency('EUR')
-    expect(await current.tx!.getOptional('SELECT id, value FROM settings')).toEqual({
+    expect(await tx.getOptional('SELECT id, value FROM settings')).toEqual({
       id: 'theme',
       value: 'dark',
     })
@@ -69,7 +58,7 @@ describe('main currency', () => {
 })
 
 const saveUsdRate = () =>
-  current.tx!.execute(
+  tx.execute(
     "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, 'USD', 19.5, '2026-11-01', 'now', 'now')",
     [crypto.randomUUID()],
   )
@@ -98,7 +87,7 @@ describe('main currency with rates', () => {
   it('can be changed again once the rates are gone', async () => {
     await setMainCurrency('TMT')
     await saveUsdRate()
-    await current.tx!.execute('DELETE FROM rates')
+    await tx.execute('DELETE FROM rates')
     await setMainCurrency('EUR')
     expect(await readMainCurrency()).toEqual({ value: 'EUR' })
   })

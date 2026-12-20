@@ -1,31 +1,20 @@
-import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setMainCurrency } from './data-settings'
 import { IntegrityError } from './integrity'
-import type { MigrationTx } from './migrations'
+import type { WriteTx } from './migrations'
 import { deleteRate, ratesQuery, ratesValidOnQuery, restoreRate, saveRate } from './rates'
-import type { Database } from './schema'
 import { testDb } from './test-db'
 
-/** The real database cannot start under test, so its writes go to the test database instead. */
-const current = vi.hoisted(() => ({ tx: undefined as MigrationTx | undefined }))
+vi.mock('./database', async () => {
+  const { databaseMock } = await import('./test-db')
+  return databaseMock()
+})
 
-vi.mock('./database', () => ({
-  powerSync: { writeTransaction: <T>(work: (tx: MigrationTx) => Promise<T>) => work(current.tx!) },
-  // Compiles queries as the app does, without running them.
-  db: new Kysely<Database>({
-    dialect: {
-      createAdapter: () => new SqliteAdapter(),
-      createDriver: () => new DummyDriver(),
-      createIntrospector: (db) => new SqliteIntrospector(db),
-      createQueryCompiler: () => new SqliteQueryCompiler(),
-    },
-  }),
-}))
+let tx: WriteTx
 
 async function read(query: { compile: () => { sql: string; parameters: readonly unknown[] } }) {
   const { sql, parameters } = query.compile()
-  return current.tx!.getAll<Record<string, unknown>>(sql, [...parameters])
+  return tx.getAll<Record<string, unknown>>(sql, [...parameters])
 }
 
 const validOn = async (date: string) => {
@@ -36,7 +25,7 @@ const validOn = async (date: string) => {
 }
 
 beforeEach(async () => {
-  current.tx = testDb()
+  tx = testDb()
   await setMainCurrency('TMT')
 })
 
@@ -51,7 +40,7 @@ describe('saving a rate', () => {
         startDate: '2026-11-01',
       },
     ])
-    const row = await current.tx!.getOptional<{ created_at: string; updated_at: string }>(
+    const row = await tx.getOptional<{ created_at: string; updated_at: string }>(
       'SELECT created_at, updated_at FROM rates',
     )
     expect(Number.isNaN(Date.parse(row!.created_at))).toBe(false)
@@ -152,7 +141,7 @@ describe('all rates', () => {
 })
 
 const rowOf = (id: string) =>
-  current.tx!.getOptional<Record<string, unknown>>('SELECT * FROM rates WHERE id = ?', [id])
+  tx.getOptional<Record<string, unknown>>('SELECT * FROM rates WHERE id = ?', [id])
 
 describe('deleting and undoing', () => {
   it('removes the rate, so an earlier one is valid again', async () => {
@@ -168,7 +157,7 @@ describe('deleting and undoing', () => {
 
   it('puts the same row back, with its id and times', async () => {
     const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
-    await current.tx!.execute(
+    await tx.execute(
       "UPDATE rates SET created_at = '2026-01-01T00:00:00.000Z', updated_at = '2026-02-02T00:00:00.000Z'",
     )
     const before = await rowOf(id)
@@ -197,6 +186,14 @@ describe('deleting and undoing', () => {
     const deleted = await deleteRate(id)
     await setMainCurrency('USD')
     await expect(restoreRate(deleted)).rejects.toThrow(IntegrityError)
+    expect(await read(ratesQuery)).toEqual([])
+  })
+
+  it('refuses to put it back when the main currency is not the one it was expressed in', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    const deleted = await deleteRate(id)
+    await setMainCurrency('EUR')
+    await expect(restoreRate(deleted)).rejects.toThrow('main currency has changed')
     expect(await read(ratesQuery)).toEqual([])
   })
 

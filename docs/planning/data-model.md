@@ -4,7 +4,7 @@ Every table version 1 stores, down to columns and types, and what later versions
 
 - What each feature does, and its rules, is in `docs/planning/feature-scope.md`. This document does not repeat them; it says how they are stored.
 - Words in **bold** are defined in `GLOSSARY.md`. Reasons for the hard-to-reverse choices are in `docs/adr/`.
-- The tables are defined in `src/db/schema.ts`. Today it holds only `app_meta` and `settings`.
+- The tables are defined in `src/db/schema.ts`, which holds the ones built so far. Each milestone adds its own.
 
 ## Why this is decided in full now
 

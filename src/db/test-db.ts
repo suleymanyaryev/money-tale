@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import type { MigrationTx } from './migrations'
-import { appSchema } from './schema'
+import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
+import type { WriteTx } from './migrations'
+import { appSchema, type Database } from './schema'
 
 /** SQLite types of the PowerSync column types. */
 const sqlTypes: Record<string, string> = { TEXT: 'TEXT', INTEGER: 'INTEGER', REAL: 'REAL' }
@@ -55,11 +56,16 @@ function createTables(sqlite: DatabaseSync) {
 /** A failing statement must reject the promise, as in the real database, not throw at the call. */
 const settle = <T>(run: () => T) => Promise.try(run)
 
-/** In-memory SQLite with the tables of `appSchema`, for tests. */
+let latest: WriteTx | undefined
+
+/**
+ * In-memory SQLite with the tables of `appSchema`, for tests. The database code under test writes
+ * to the last one made, see `databaseMock`.
+ */
 export function testDb() {
   const sqlite = new DatabaseSync(':memory:')
   createTables(sqlite)
-  const tx: MigrationTx = {
+  const tx: WriteTx = {
     execute: (sql, params = []) =>
       settle(() => sqlite.prepare(sql).run(...(params as SQLInputValue[]))),
     getOptional: <T>(sql: string, params: unknown[] = []) =>
@@ -69,5 +75,25 @@ export function testDb() {
     getAll: <T>(sql: string, params: unknown[] = []) =>
       settle(() => sqlite.prepare(sql).all(...(params as SQLInputValue[])) as T[]),
   }
+  latest = tx
   return tx
+}
+
+/**
+ * The real database cannot start under test, so the module './database' is replaced by this:
+ * `vi.mock('./database', async () => { const { databaseMock } = await import('./test-db'); return databaseMock() })`.
+ */
+export function databaseMock() {
+  return {
+    powerSync: { writeTransaction: <T>(work: (tx: WriteTx) => Promise<T>) => work(latest!) },
+    // Compiles queries as the app does, without running them.
+    db: new Kysely<Database>({
+      dialect: {
+        createAdapter: () => new SqliteAdapter(),
+        createDriver: () => new DummyDriver(),
+        createIntrospector: (db) => new SqliteIntrospector(db),
+        createQueryCompiler: () => new SqliteQueryCompiler(),
+      },
+    }),
+  }
 }

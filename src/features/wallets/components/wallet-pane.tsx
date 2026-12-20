@@ -6,7 +6,7 @@ import { editableAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
-import { checkWalletForm } from '../logic/wallet-form'
+import { checkWalletForm, type WalletDraft } from '../logic/wallet-form'
 import { Amount } from './amount'
 
 interface WalletPaneProps {
@@ -19,7 +19,7 @@ interface WalletPaneProps {
   onArchive?: () => void
   onBringBack?: () => void
   onDelete?: () => void
-  onSave: (draft: { name: string; currency: CurrencyCode; openingBalance: number }) => Promise<void>
+  onSave: (draft: WalletDraft) => Promise<void>
 }
 
 /** Give it a new `key` for each wallet, so that the fields start again. */
@@ -51,12 +51,14 @@ function WalletForm({
   onDelete,
   onSave,
 }: WalletPaneProps) {
-  const [name, setName] = useState(wallet?.name ?? '')
-  const [currency, setCurrency] = useState(wallet?.currency ?? mainCurrency)
-  // The balance is the opening balance until transactions exist.
-  const [balance, setBalance] = useState(() =>
-    wallet ? editableAmount(wallet.balance, wallet.currency) : '',
+  // A field the user has not touched follows the stored wallet, which another tab may change.
+  const [typed, setTyped] = useState<{ name?: string; currency?: CurrencyCode; balance?: string }>(
+    {},
   )
+  const name = typed.name ?? wallet?.name ?? ''
+  const currency = typed.currency ?? wallet?.currency ?? mainCurrency
+  // The balance is the opening balance until transactions exist.
+  const balance = typed.balance ?? (wallet ? editableAmount(wallet.balance, wallet.currency) : '')
   const [errors, setErrors] = useState<{ name?: string; balance?: string }>({})
   const [failed, setFailed] = useState<string>()
 
@@ -67,6 +69,7 @@ function WalletForm({
     if (!result.ok) return
     try {
       await onSave(result.draft)
+      setTyped({})
     } catch (error) {
       if (error instanceof NameTakenError) {
         setErrors({ name: 'Another wallet already has this name.' })
@@ -102,13 +105,13 @@ function WalletForm({
         autoComplete="off"
         value={name}
         error={errors.name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => setTyped({ ...typed, name: event.target.value })}
       />
       <div className="grid grid-cols-[190px_minmax(0,1fr)] items-start gap-3">
         <Select
           label="Currency"
           value={currency}
-          onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+          onChange={(event) => setTyped({ ...typed, currency: event.target.value as CurrencyCode })}
         >
           {currencies.map(({ code, name: currencyName }) => (
             <option key={code} value={code}>
@@ -123,7 +126,7 @@ function WalletForm({
           placeholder="0.00"
           value={balance}
           error={errors.balance}
-          onChange={(event) => setBalance(event.target.value)}
+          onChange={(event) => setTyped({ ...typed, balance: event.target.value })}
         />
       </div>
       <p className="text-sm text-muted">

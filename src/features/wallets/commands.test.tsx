@@ -7,11 +7,19 @@ import { useChosenWallet } from './stores/chosen-wallet'
 
 const navigate = vi.hoisted(() => vi.fn())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
+const route = vi.hoisted(() => ({ pathname: '/wallets' }))
 const stored = vi.hoisted(() => ({ wallets: [] as { id: string; archived: number }[] }))
 const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown
+  }) => select({ location: { pathname: route.pathname } }),
+}))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.wallets }))
 vi.mock('@/db/wallets', () => ({
   moveWallet,
@@ -24,6 +32,7 @@ vi.mock('@/db/wallets', () => ({
 
 beforeEach(() => {
   navigate.mockReset()
+  route.pathname = '/wallets'
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
   unarchiveWallet.mockReset().mockResolvedValue()
@@ -76,6 +85,25 @@ describe('moving the chosen wallet', () => {
     expect(useChosenWallet.getState().chosen).toBe('a')
   })
 
+  it('does nothing for an archived wallet', () => {
+    useChosenWallet.setState({ chosen: 'z' })
+    find('Move wallet up')?.run()
+    find('Move wallet down')?.run()
+    expect(moveWallet).not.toHaveBeenCalled()
+  })
+
+  it('stays listed with its keys on other pages, where it does nothing', () => {
+    route.pathname = '/settings'
+    useChosenWallet.setState({ chosen: 'a' })
+    const up = find('Move wallet up')
+    expect([up?.shortcut, find('Move wallet down')?.shortcut]).toEqual([
+      'alt+arrowup',
+      'alt+arrowdown',
+    ])
+    up?.run()
+    expect(moveWallet).not.toHaveBeenCalled()
+  })
+
   it.each([undefined, 'new'])('does nothing while the chosen wallet is %s', (chosen) => {
     useChosenWallet.setState({ chosen })
     find('Move wallet up')?.run()
@@ -93,6 +121,15 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
     expect(titles()).not.toContain('Bring wallet back')
     expect(find('Archive wallet')?.shortcut).toBeUndefined()
     expect(find('Delete wallet')?.shortcut).toBeUndefined()
+  })
+
+  it.each([['a'], ['z']])('offers none of them on other pages, for the wallet %s', (chosen) => {
+    route.pathname = '/settings'
+    useChosenWallet.setState({ chosen })
+    renderHook(() => useWalletCommands())
+    expect(titles()).not.toContain('Archive wallet')
+    expect(titles()).not.toContain('Bring wallet back')
+    expect(titles()).not.toContain('Delete wallet')
   })
 
   it('offers only Bring back for an archived wallet', () => {

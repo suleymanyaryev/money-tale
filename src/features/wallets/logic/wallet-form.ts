@@ -7,9 +7,14 @@ interface WalletForm {
   balance: string
 }
 
+export interface WalletDraft {
+  name: string
+  currency: CurrencyCode
+  openingBalance: number
+}
+
 export type WalletFormResult =
-  | { ok: true; draft: { name: string; currency: CurrencyCode; openingBalance: number } }
-  | { ok: false; errors: { name?: string; balance?: string } }
+  { ok: true; draft: WalletDraft } | { ok: false; errors: { name?: string; balance?: string } }
 
 export function checkWalletForm({ name, currency, balance }: WalletForm): WalletFormResult {
   const amount = parseAmount(balance, currency)

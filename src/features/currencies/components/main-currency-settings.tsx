@@ -10,15 +10,13 @@ export function MainCurrencySettings() {
   const saved = useMainCurrency()?.code
   const { failed, save } = useSaveMainCurrency()
   const locked = (useLiveQuery(ratesQuery)?.length ?? 0) > 0
-  const [chosen, setChosen] = useState<{ code: CurrencyCode; replaces: CurrencyCode | undefined }>()
-  // The choice stays on screen until the database reports a change, so the row does not jump back.
-  const pending = chosen?.replaces === saved ? chosen?.code : undefined
+  // Shown only while saving, so a change from another tab is not hidden behind it.
+  const [pending, setPending] = useState<CurrencyCode>()
 
   const choose = async (code: CurrencyCode) => {
-    const choice = { code, replaces: saved }
-    setChosen(choice)
-    const stored = await save(code)
-    if (!stored) setChosen((current) => (current === choice ? undefined : current))
+    setPending(code)
+    await save(code)
+    setPending((current) => (current === code ? undefined : current))
   }
 
   return (

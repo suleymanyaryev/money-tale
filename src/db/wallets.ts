@@ -1,15 +1,15 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
 import { assertExists, assertUnique, IntegrityError } from './integrity'
-import type { MigrationTx } from './migrations'
+import type { WriteTx } from './migrations'
+import type { Database } from './schema'
 
-/** Every wallet in the user's order. The balance is worked out here and never stored. */
+/** The balance is worked out here, never stored. */
 export const walletsQuery = db
   .selectFrom('wallets')
   .select(['id', 'name', 'currency', 'opening_balance as balance', 'archived'])
   .orderBy('position')
 
-/** The currencies of the wallets still in use, each once. */
 export const usedCurrenciesQuery = db
   .selectFrom('wallets')
   .select('currency')
@@ -24,7 +24,6 @@ export interface WalletDraft {
   openingBalance: number
 }
 
-/** Adds the wallet last in the list, or changes the one with `id`. Resolves to its id. */
 export async function saveWallet(draft: WalletDraft) {
   const name = draft.name.trim()
   if (!name) throw new IntegrityError('A wallet needs a name')
@@ -55,10 +54,10 @@ export async function saveWallet(draft: WalletDraft) {
   })
 }
 
-/** Swaps the wallet with its neighbour in the visible list, past any archived wallets between. */
 export async function moveWallet(id: string, direction: 'up' | 'down') {
   await powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
+    await assertNotArchived(tx, id)
     const here = (await tx.getOptional<{ position: number }>(
       'SELECT position FROM wallets WHERE id = ?',
       [id],
@@ -77,7 +76,7 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
   })
 }
 
-async function assertNotArchived(tx: MigrationTx, id: string) {
+async function assertNotArchived(tx: WriteTx, id: string) {
   const row = await tx.getOptional<{ archived: number }>(
     'SELECT archived FROM wallets WHERE id = ?',
     [id],
@@ -117,29 +116,18 @@ export async function unarchiveWallet(id: string) {
   })
 }
 
-export interface WalletRow {
-  id: string
-  name: string
-  currency: CurrencyCode
-  opening_balance: number
-  position: number
-  archived: number
-  created_at: string
-  updated_at: string
-}
-
-/** Resolves to the row that was removed, for `restoreWallet`. */
 export async function deleteWallet(id: string) {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
-    const row = await tx.getOptional<WalletRow>('SELECT * FROM wallets WHERE id = ?', [id])
+    const row = await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
+      id,
+    ])
     await tx.execute('DELETE FROM wallets WHERE id = ?', [id])
     return row!
   })
 }
 
-/** Puts a deleted wallet back as it was, unless its name has been taken since. */
-export async function restoreWallet(row: WalletRow) {
+export async function restoreWallet(row: Database['wallets']) {
   await powerSync.writeTransaction(async (tx) => {
     await assertUnique(tx, 'wallets', 'name', row.name, row.id)
     // A wallet added after the delete may hold this position; it and those after it move down.

@@ -1,28 +1,30 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { moveWallet, walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenWallet } from './stores/chosen-wallet'
+import { focusWallet } from './utils/focus-wallet'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/wallet-actions'
-
-function move(direction: 'up' | 'down') {
-  const { chosen } = useChosenWallet.getState()
-  if (!chosen || chosen === 'new') return
-  void moveWallet(chosen, direction).then(() =>
-    // The palette closing takes the focus away from the list.
-    document.querySelector<HTMLElement>(`#wallet-${chosen}`)?.focus(),
-  )
-}
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useWalletCommands() {
   const navigate = useNavigate()
-  const chosen = useChosenWallet((state) => state.chosen)
+  // The chosen wallet is not visible on other pages.
+  const onWalletsPage = useRouterState({
+    select: (state) => state.location.pathname === '/wallets',
+  })
+  const chosenWallet = useChosenWallet((state) => state.chosen)
+  const chosen = onWalletsPage ? chosenWallet : undefined
   const wallets = useLiveQuery(walletsQuery)
   const archived = wallets?.find(({ id }) => id === chosen)?.archived
-  const commands = useMemo<Command[]>(
-    () => [
+  const commands = useMemo<Command[]>(() => {
+    const move = (direction: 'up' | 'down') => {
+      if (!chosen || archived !== 0) return
+      // The palette closing takes the focus away from the list.
+      void moveWallet(chosen, direction).then(() => focusWallet(chosen))
+    }
+    return [
       {
         id: 'new-wallet',
         title: 'New wallet',
@@ -64,8 +66,7 @@ export function useWalletCommands() {
             },
           ]
         : []),
-    ],
-    [navigate, chosen, archived],
-  )
+    ]
+  }, [navigate, chosen, archived])
   useCommands(commands)
 }

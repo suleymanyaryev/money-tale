@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './server'
+import { continueWithTmt, expect, test } from './server'
 
 const since = (page: Page) =>
   page.getByText('Stored on this device since').locator('xpath=following-sibling::span')
@@ -15,8 +15,7 @@ async function chooseTheme(page: Page, name: 'Light' | 'Dark') {
 /** Opens the app on a new database and answers the first start question. */
 async function start(page: Page, url: string) {
   await page.goto(`${url}/settings`)
-  await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await continueWithTmt(page)
 }
 
 async function openSettings(page: Page, url: string) {

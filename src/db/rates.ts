@@ -1,15 +1,15 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
+import { readMainCurrency } from './data-settings'
 import { assertExists, IntegrityError } from './integrity'
+import type { Database } from './schema'
 
-/** Every rate, by currency and then by the date it starts. */
 export const ratesQuery = db
   .selectFrom('rates')
   .select(['id', 'currency', 'rate', 'start_date as startDate'])
   .orderBy('currency')
   .orderBy('start_date')
 
-/** One row per currency that has a rate on `date`: the one with the latest start date not after it. */
 export const ratesValidOnQuery = (date: string) =>
   db
     .selectFrom('rates as current')
@@ -30,15 +30,11 @@ export interface RateDraft {
   startDate: string
 }
 
-/** Adds the rate, or replaces the value of the one that has this currency and start date. Resolves to its id. */
 export async function saveRate({ currency, rate, startDate }: RateDraft) {
   if (!Number.isFinite(rate) || rate <= 0) throw new IntegrityError('A rate must be above zero')
 
   return powerSync.writeTransaction(async (tx) => {
-    const main = await tx.getOptional<{ value: string }>(
-      "SELECT value FROM data_settings WHERE id = 'main_currency'",
-    )
-    if (main?.value === currency) {
+    if ((await readMainCurrency(tx)) === currency) {
       throw new IntegrityError('The main currency has no rate of its own')
     }
 
@@ -65,33 +61,25 @@ export async function saveRate({ currency, rate, startDate }: RateDraft) {
   })
 }
 
-export interface RateRow {
-  id: string
-  currency: CurrencyCode
-  rate: number
-  start_date: string
-  created_at: string
-  updated_at: string
+export interface DeletedRate {
+  row: Database['rates']
+  /** The currency the rate was expressed in. */
+  mainCurrency: CurrencyCode | undefined
 }
 
-/** Resolves to the row that was removed, for `restoreRate`. */
-export async function deleteRate(id: string) {
+export async function deleteRate(id: string): Promise<DeletedRate> {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'rates', id)
-    const row = await tx.getOptional<RateRow>('SELECT * FROM rates WHERE id = ?', [id])
+    const row = await tx.getOptional<Database['rates']>('SELECT * FROM rates WHERE id = ?', [id])
     await tx.execute('DELETE FROM rates WHERE id = ?', [id])
-    return row!
+    return { row: row!, mainCurrency: await readMainCurrency(tx) }
   })
 }
 
-/** Puts a deleted rate back as it was, unless the rules of saving a rate now refuse it. */
-export async function restoreRate(row: RateRow) {
+export async function restoreRate({ row, mainCurrency }: DeletedRate) {
   await powerSync.writeTransaction(async (tx) => {
-    const main = await tx.getOptional<{ value: string }>(
-      "SELECT value FROM data_settings WHERE id = 'main_currency'",
-    )
-    if (main?.value === row.currency) {
-      throw new IntegrityError(`${row.currency} has become the main currency, so it has no rate`)
+    if ((await readMainCurrency(tx)) !== mainCurrency) {
+      throw new IntegrityError('The main currency has changed, so this rate cannot come back')
     }
     const same = await tx.getOptional(
       'SELECT id FROM rates WHERE currency = ? AND start_date = ?',

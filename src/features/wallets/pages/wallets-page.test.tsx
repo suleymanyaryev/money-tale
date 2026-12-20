@@ -260,6 +260,20 @@ describe('the form for an existing wallet', () => {
     })
   })
 
+  it('acts as if nothing is chosen when the chosen wallet is deleted in another tab', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0), wallet('2', 'Card', 'TMT', 0)]
+    const user = userEvent.setup()
+    const { rerender } = render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Card/ }))
+
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    rerender(<WalletsPage />)
+    const pane = screen.getByRole('region', { name: 'Wallet', hidden: true })
+    expect(within(pane).queryByLabelText('Name')).toBeNull()
+    expect(pane.textContent).toBe('Choose a wallet, or press N to add one.')
+    expect(screen.getByRole('region', { name: 'Wallets' }).className).not.toContain('hidden')
+  })
+
   it('goes back to the list on a phone', async () => {
     stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
     const user = userEvent.setup()
@@ -357,10 +371,13 @@ describe('archived wallets', () => {
     expect(screen.queryByText(/Archived/)).toBeNull()
   })
 
-  it('count as wallets, so the empty message is not shown', () => {
+  it('do not count as wallets, so the page says there are none and the section stays below', () => {
     stored.wallets = [archived('1', 'Old')]
     render(<WalletsPage />)
-    expect(screen.queryByText('No wallets yet')).toBeNull()
+    expect(screen.getByText('No wallets yet')).toBeTruthy()
+    expect(screen.getByText(/Press N to add/)).toBeTruthy()
+    expect(screen.getByText('Archived (1)')).toBeTruthy()
+    expect(screen.getAllByRole('list')).toHaveLength(1)
   })
 
   it('show only the name and Bring back, with no form to edit', async () => {

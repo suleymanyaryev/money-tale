@@ -1,4 +1,4 @@
-import type { MigrationTx } from './migrations'
+import type { WriteTx } from './migrations'
 
 /**
  * PowerSync tables have no foreign keys or unique constraints, so every write that depends on
@@ -20,7 +20,7 @@ const safe = (name: string) => {
 }
 
 /** Stands in for a foreign key. */
-export async function assertExists(tx: MigrationTx, table: string, id: string) {
+export async function assertExists(tx: WriteTx, table: string, id: string) {
   const row = await tx.getOptional(`SELECT id FROM ${safe(table)} WHERE id = ?`, [id])
   if (!row) throw new IntegrityError(`No row in ${table} has the id ${id}`)
 }
@@ -30,7 +30,7 @@ export async function assertExists(tx: MigrationTx, table: string, id: string) {
  * alphabet, which SQLite cannot do, so the values are compared here.
  */
 export async function assertUnique(
-  tx: MigrationTx,
+  tx: WriteTx,
   table: string,
   column: string,
   value: string,

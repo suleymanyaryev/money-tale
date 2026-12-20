@@ -3,7 +3,6 @@ import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 interface CurrencyOptionsProps {
   value: CurrencyCode | undefined
   onChange: (code: CurrencyCode) => void
-  /** Moves the focus to the chosen row when the page opens. */
   autoFocus?: boolean
   disabled?: boolean
 }
