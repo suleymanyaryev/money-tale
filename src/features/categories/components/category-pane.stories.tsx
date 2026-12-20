@@ -65,5 +65,9 @@ export const UsedName = meta.story({
 })
 
 export const Archived = meta.story({
-  args: { category: { ...bread, archived: 1 }, parentName: 'Food' },
+  args: { category: { ...bread, archived: 1 }, parentName: 'Food', onBringBack: fn() },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Bring back' }))
+    await expect(args.onBringBack).toHaveBeenCalled()
+  },
 })

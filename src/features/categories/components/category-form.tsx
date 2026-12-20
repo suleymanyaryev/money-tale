@@ -9,6 +9,7 @@ import { TextField } from '@/shared/ui/text-field'
 import { checkCategoryForm, type CategoryDraft, type CategoryValues } from '../logic/category-form'
 import type { CategoryKind, CategoryRow, TreeRow } from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
+import { CategoryActionBar } from './category-action-bar'
 import { ColorPicker } from './color-picker'
 import { IconPicker } from './icon-picker'
 
@@ -20,6 +21,7 @@ export interface CategoryFormProps {
   kind: CategoryKind
   /** The group a new category starts in. */
   parentId?: string
+  onArchive?: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
 }
 
@@ -30,6 +32,7 @@ export function CategoryForm({
   categories,
   kind,
   parentId = '',
+  onArchive,
   onSave,
 }: CategoryFormProps) {
   const stored: CategoryValues = {
@@ -166,6 +169,7 @@ export function CategoryForm({
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>
+      {category && <CategoryActionBar onArchive={onArchive} />}
     </form>
   )
 }

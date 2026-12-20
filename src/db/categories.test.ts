@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveCategory, type CategoryDraft } from './categories'
+import {
+  archiveCategory,
+  bringCategoryBack,
+  saveCategory,
+  unarchiveCategories,
+  type CategoryDraft,
+} from './categories'
 import { IntegrityError, NameTakenError } from './integrity'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
@@ -222,6 +228,74 @@ describe('changing a category', () => {
     const id = await add('Old')
     await archive(id)
     await expect(saveCategory(draft('New', { id }))).rejects.toThrow('Bring it back first')
+  })
+})
+
+const archivedFlags = async (...ids: string[]) => {
+  const rows = await Promise.all(ids.map((id) => read(id)))
+  return rows.map(({ archived }) => archived)
+}
+
+/** Food with the children Bread and Fruit, and Dairy that was archived on its own before. */
+const foodGroup = async () => {
+  const food = await add('Food')
+  const bread = await add('Bread', { parentId: food })
+  const fruit = await add('Fruit', { parentId: food })
+  const dairy = await add('Dairy', { parentId: food })
+  await archive(dairy)
+  return { food, bread, fruit, dairy }
+}
+
+describe('archiving a category', () => {
+  it('archives a group with its active children, and says which rows it changed', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    const changed = await archiveCategory(food)
+    expect(changed).toHaveLength(3)
+    expect(changed).toEqual(expect.arrayContaining([food, bread, fruit]))
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([1, 1, 1, 1])
+  })
+
+  it('archives a child alone', async () => {
+    const { food, bread, fruit } = await foodGroup()
+    expect(await archiveCategory(bread)).toEqual([bread])
+    expect(await archivedFlags(food, bread, fruit)).toEqual([0, 1, 0])
+  })
+
+  it('is undone for exactly the rows it changed, so a child archived earlier stays archived', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    const changed = await archiveCategory(food)
+    await unarchiveCategories(changed)
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([0, 0, 0, 1])
+  })
+
+  it('refuses a category that is gone', async () => {
+    await expect(archiveCategory('gone')).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('bringing a category back', () => {
+  it('brings back a group with all its children, also one archived earlier on its own', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    await archiveCategory(food)
+    await bringCategoryBack(food)
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([0, 0, 0, 0])
+  })
+
+  it('brings back a child whose parent is active', async () => {
+    const { bread, dairy } = await foodGroup()
+    await bringCategoryBack(dairy)
+    expect(await archivedFlags(bread, dairy)).toEqual([0, 0])
+  })
+
+  it('refuses a child whose parent is archived, and names the parent', async () => {
+    const { food, bread } = await foodGroup()
+    await archiveCategory(food)
+    await expect(bringCategoryBack(bread)).rejects.toThrow('“Food” is archived')
+    expect(await archivedFlags(bread)).toEqual([1])
+  })
+
+  it('refuses a category that is gone', async () => {
+    await expect(bringCategoryBack('gone')).rejects.toThrow('no longer exists')
   })
 })
 
