@@ -1,0 +1,255 @@
+import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError } from './integrity'
+import type { MigrationTx } from './migrations'
+import type { Database } from './schema'
+import { testDb } from './test-db'
+import { moveWallet, saveWallet, usedCurrenciesQuery, walletsQuery } from './wallets'
+
+/** The real database cannot start under test, so its writes go to the test database instead. */
+const current = vi.hoisted(() => ({ tx: undefined as MigrationTx | undefined }))
+
+vi.mock('./database', () => ({
+  powerSync: { writeTransaction: <T>(work: (tx: MigrationTx) => Promise<T>) => work(current.tx!) },
+  // Compiles queries as the app does, without running them.
+  db: new Kysely<Database>({
+    dialect: {
+      createAdapter: () => new SqliteAdapter(),
+      createDriver: () => new DummyDriver(),
+      createIntrospector: (db) => new SqliteIntrospector(db),
+      createQueryCompiler: () => new SqliteQueryCompiler(),
+    },
+  }),
+}))
+
+async function readWallets() {
+  const { sql, parameters } = walletsQuery.compile()
+  return current.tx!.getAll<{ name: string; currency: string; balance: number }>(sql, [
+    ...parameters,
+  ])
+}
+
+const names = async () => {
+  const rows = await readWallets()
+  return rows.map((row) => row.name)
+}
+const wallet = (name: string, extra = {}) => ({
+  name,
+  currency: 'TMT' as const,
+  openingBalance: 0,
+  ...extra,
+})
+
+beforeEach(() => {
+  current.tx = testDb()
+})
+
+const three = async () => [
+  await saveWallet(wallet('Cash')),
+  await saveWallet(wallet('Card')),
+  await saveWallet(wallet('Savings')),
+]
+
+describe('wallets', () => {
+  it('starts with none', async () => {
+    expect(await readWallets()).toEqual([])
+  })
+
+  it('shows a saved wallet with its balance, which is the opening balance for now', async () => {
+    await saveWallet(wallet('Cash', { currency: 'USD', openingBalance: 150_025 }))
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ name: 'Cash', currency: 'USD', balance: 150_025, archived: 0 }),
+    ])
+  })
+
+  it('keeps a negative opening balance as it is', async () => {
+    await saveWallet(wallet('Card', { openingBalance: -4000 }))
+    const [row] = await readWallets()
+    expect(row?.balance).toBe(-4000)
+  })
+
+  it('lists wallets in the order they were added, each last', async () => {
+    await saveWallet(wallet('Cash'))
+    await saveWallet(wallet('Card'))
+    await saveWallet(wallet('Savings'))
+    expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+  })
+
+  it('puts a new wallet after the highest position, also when earlier ones are gone', async () => {
+    await saveWallet(wallet('Cash'))
+    await saveWallet(wallet('Card'))
+    await current.tx!.execute("DELETE FROM wallets WHERE name = 'Cash'")
+    await saveWallet(wallet('Savings'))
+    expect(await names()).toEqual(['Card', 'Savings'])
+  })
+
+  it('makes an id, the times and an unarchived wallet for each one', async () => {
+    const first = await saveWallet(wallet('Cash'))
+    const second = await saveWallet(wallet('Card'))
+    expect(first).not.toBe(second)
+    const { created_at, updated_at, ...rest } = (await current.tx!.getOptional<
+      Record<string, unknown>
+    >('SELECT * FROM wallets WHERE id = ?', [first]))!
+    expect(rest).toEqual({
+      id: first,
+      name: 'Cash',
+      currency: 'TMT',
+      opening_balance: 0,
+      position: 0,
+      archived: 0,
+    })
+    expect(created_at).toMatch(/^\d{4}-\d\d-\d\dT/)
+    expect(updated_at).toBe(created_at)
+  })
+
+  it('trims the name', async () => {
+    await saveWallet(wallet('  Cash  '))
+    expect(await names()).toEqual(['Cash'])
+  })
+
+  describe('refusing', () => {
+    it.each(['', ' '.repeat(3)])('refuses the empty name %j', async (name) => {
+      await expect(saveWallet(wallet(name))).rejects.toThrow(IntegrityError)
+      expect(await readWallets()).toEqual([])
+    })
+
+    it.each([
+      ['Cash', 'Cash'],
+      ['Cash', 'cash'],
+      ['Cash', ' CASH '],
+      ['Наличные', 'наличные'],
+      ['наличные', 'НАЛИЧНЫЕ'],
+    ])('refuses %j when a wallet is already called %j', async (existing, again) => {
+      await saveWallet(wallet(existing))
+      await expect(saveWallet(wallet(again))).rejects.toThrow(IntegrityError)
+    })
+
+    it('leaves the list as it was after a refusal', async () => {
+      await saveWallet(wallet('Cash', { openingBalance: 100 }))
+      await expect(saveWallet(wallet('cash', { openingBalance: 999 }))).rejects.toThrow()
+      expect(await readWallets()).toEqual([expect.objectContaining({ name: 'Cash', balance: 100 })])
+    })
+
+    it('counts an archived wallet as using its name', async () => {
+      await saveWallet(wallet('Old'))
+      await current.tx!.execute("UPDATE wallets SET archived = 1 WHERE name = 'Old'")
+      await expect(saveWallet(wallet('old'))).rejects.toThrow(IntegrityError)
+    })
+
+    it('refuses to edit a wallet that is not there', async () => {
+      await expect(saveWallet({ ...wallet('Cash'), id: 'gone' })).rejects.toThrow(IntegrityError)
+    })
+  })
+
+  describe('editing', () => {
+    it('changes the name, currency and opening balance, and keeps the place and the first time', async () => {
+      await saveWallet(wallet('Cash'))
+      const id = await saveWallet(wallet('Card'))
+      await saveWallet(wallet('Savings'))
+      const before = await current.tx!.getOptional<{ created_at: string }>(
+        'SELECT created_at FROM wallets WHERE id = ?',
+        [id],
+      )
+
+      const saved = await saveWallet({
+        id,
+        name: 'Dollar card',
+        currency: 'USD',
+        openingBalance: 5000,
+      })
+
+      expect(saved).toBe(id)
+      expect(await readWallets()).toEqual([
+        expect.objectContaining({ name: 'Cash' }),
+        expect.objectContaining({ name: 'Dollar card', currency: 'USD', balance: 5000 }),
+        expect.objectContaining({ name: 'Savings' }),
+      ])
+      const after = await current.tx!.getOptional<{ created_at: string }>(
+        'SELECT created_at FROM wallets WHERE id = ?',
+        [id],
+      )
+      expect(after?.created_at).toBe(before?.created_at)
+    })
+
+    it('lets a wallet keep its own name, also in another case', async () => {
+      const id = await saveWallet(wallet('Cash'))
+      await saveWallet({ ...wallet('Cash', { openingBalance: 700 }), id })
+      await saveWallet({ ...wallet('CASH'), id })
+      expect(await readWallets()).toEqual([expect.objectContaining({ name: 'CASH', balance: 0 })])
+    })
+
+    it('refuses the name of another wallet', async () => {
+      await saveWallet(wallet('Cash'))
+      const id = await saveWallet(wallet('Card'))
+      await expect(saveWallet({ ...wallet('cash'), id })).rejects.toThrow(IntegrityError)
+      expect(await names()).toEqual(['Cash', 'Card'])
+    })
+  })
+
+  describe('moving', () => {
+    it('swaps a wallet with the one above or below it', async () => {
+      const [, card] = await three()
+      await moveWallet(card!, 'up')
+      expect(await names()).toEqual(['Card', 'Cash', 'Savings'])
+      await moveWallet(card!, 'down')
+      await moveWallet(card!, 'down')
+      expect(await names()).toEqual(['Cash', 'Savings', 'Card'])
+    })
+
+    it('does nothing at the ends', async () => {
+      const [cash, , savings] = await three()
+      await moveWallet(cash!, 'up')
+      await moveWallet(savings!, 'down')
+      expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+    })
+
+    it('swaps past an archived wallet and leaves it in its place', async () => {
+      const [cash, card, savings] = await three()
+      await current.tx!.execute('UPDATE wallets SET archived = 1 WHERE id = ?', [card])
+      await moveWallet(savings!, 'up')
+      expect(await names()).toEqual(['Savings', 'Card', 'Cash'])
+      await moveWallet(cash!, 'up')
+      expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+    })
+
+    it('does nothing when the only neighbours are archived', async () => {
+      const [cash] = await three()
+      await current.tx!.execute('UPDATE wallets SET archived = 1 WHERE id <> ?', [cash])
+      await moveWallet(cash!, 'down')
+      expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+    })
+
+    it('puts a new wallet last after moves', async () => {
+      const [cash] = await three()
+      await moveWallet(cash!, 'down')
+      await saveWallet(wallet('Jar'))
+      expect(await names()).toEqual(['Card', 'Cash', 'Savings', 'Jar'])
+    })
+
+    it('refuses a wallet that is not there', async () => {
+      await expect(moveWallet('gone', 'up')).rejects.toThrow(IntegrityError)
+    })
+  })
+})
+
+const usedCurrencies = async () => {
+  const { sql, parameters } = usedCurrenciesQuery.compile()
+  const rows = await current.tx!.getAll<{ currency: string }>(sql, [...parameters])
+  return rows.map((row) => row.currency).toSorted((a, b) => a.localeCompare(b))
+}
+
+describe('currencies in use', () => {
+  it('names each currency of a wallet once', async () => {
+    await saveWallet(wallet('Cash'))
+    await saveWallet(wallet('Card'))
+    await saveWallet(wallet('Dollars', { currency: 'USD' }))
+    expect(await usedCurrencies()).toEqual(['TMT', 'USD'])
+  })
+
+  it('leaves out a currency that only archived wallets hold', async () => {
+    await saveWallet(wallet('Cash'))
+    await saveWallet(wallet('Dollars', { currency: 'USD' }))
+    await current.tx!.execute("UPDATE wallets SET archived = 1 WHERE name = 'Dollars'")
+    expect(await usedCurrencies()).toEqual(['TMT'])
+  })
+})

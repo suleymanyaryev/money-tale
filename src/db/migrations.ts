@@ -2,6 +2,7 @@
 export interface MigrationTx {
   execute(sql: string, params?: unknown[]): Promise<unknown>
   getOptional<T>(sql: string, params?: unknown[]): Promise<T | null>
+  getAll<T>(sql: string, params?: unknown[]): Promise<T[]>
 }
 
 export interface Migration {

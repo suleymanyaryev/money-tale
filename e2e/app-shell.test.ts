@@ -16,7 +16,7 @@ async function chooseTheme(page: Page, name: 'Light' | 'Dark') {
 async function start(page: Page, url: string) {
   await page.goto(`${url}/settings`)
   await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
 }
 
 async function openSettings(page: Page, url: string) {
@@ -117,6 +117,8 @@ test('works by keyboard alone', async ({ page, app }) => {
   await page.goto(app.url)
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
   await page.keyboard.press('Enter')
+  await expect(page.getByText('No wallets yet')).toBeVisible()
+  await page.keyboard.press('t')
   await expect(page.getByText('No transactions yet')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('sett')

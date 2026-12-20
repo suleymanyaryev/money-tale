@@ -1,18 +1,23 @@
-import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
+import { createRootRoute, Link, Outlet, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '@/app/app-shell'
 import { DatabaseGate } from '@/app/database-gate'
 import { FirstStartGate } from '@/features/currencies'
 
-export const Route = createRootRoute({
-  component: () => (
+function Root() {
+  const navigate = useNavigate()
+  return (
     <DatabaseGate>
-      <FirstStartGate>
+      <FirstStartGate onStarted={() => void navigate({ to: '/wallets' })}>
         <AppShell>
           <Outlet />
         </AppShell>
       </FirstStartGate>
     </DatabaseGate>
-  ),
+  )
+}
+
+export const Route = createRootRoute({
+  component: Root,
   notFoundComponent: () => (
     <div className="grid h-full place-content-center justify-items-center gap-2 p-6">
       <h1 className="text-lg font-bold">This page doesn’t exist</h1>

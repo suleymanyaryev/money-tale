@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { useSaveMainCurrency } from '../hooks/use-save-main-currency'
 import { CurrencyOptions } from './currency-options'
 
-export function FirstStart() {
+export function FirstStart({ onStarted }: { onStarted: () => void }) {
   const [choice, setChoice] = useState<CurrencyCode>('TMT')
   const { saving, failed, save } = useSaveMainCurrency()
 
@@ -14,7 +14,7 @@ export function FirstStart() {
         className="mx-auto grid w-full max-w-sm gap-5 p-6 lg:my-[10vh]"
         onSubmit={(event) => {
           event.preventDefault()
-          void save(choice)
+          void save(choice).then((saved) => saved && onStarted())
         }}
       >
         <div>

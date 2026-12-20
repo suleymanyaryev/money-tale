@@ -1,4 +1,7 @@
-/** A single key such as "t" or "/", or one with Cmd (Ctrl on Windows and Linux) such as "mod+k". */
+/**
+ * A single key such as "t" or "/", or one with Cmd (Ctrl on Windows and Linux) such as "mod+k",
+ * or with Alt such as "alt+arrowup".
+ */
 export type Shortcut = string
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'>
@@ -11,17 +14,26 @@ function pressedKey({ key, code }: KeyInput) {
 
 export function matchesShortcut(event: KeyInput, shortcut: Shortcut) {
   const needsMod = shortcut.startsWith('mod+')
-  const key = needsMod ? shortcut.slice(4) : shortcut
-  return (event.metaKey || event.ctrlKey) === needsMod && !event.altKey && pressedKey(event) === key
+  const needsAlt = shortcut.startsWith('alt+')
+  const key = needsMod || needsAlt ? shortcut.slice(4) : shortcut
+  return (
+    (event.metaKey || event.ctrlKey) === needsMod &&
+    event.altKey === needsAlt &&
+    pressedKey(event) === key
+  )
 }
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 
 export function shortcutLabel(shortcut: Shortcut) {
-  const key = shortcut.replace('mod+', '')
-  const name = key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1)
-  const mod = isMac() ? '⌘' : 'Ctrl'
-  return shortcut.startsWith('mod+') ? `${mod} ${name}` : name
+  const key = shortcut.replace(/^(mod|alt)\+/, '')
+  const arrow = { arrowup: '↑', arrowdown: '↓' }[key]
+  const capital = key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1)
+  const name = arrow ?? capital
+  const mac = isMac()
+  if (shortcut.startsWith('alt+')) return `${mac ? '⌥' : 'Alt'} ${name}`
+  if (shortcut.startsWith('mod+')) return `${mac ? '⌘' : 'Ctrl'} ${name}`
+  return name
 }
 
 /** True while keys belong to a text field, so single-key shortcuts must not run. */

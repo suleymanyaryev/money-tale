@@ -13,7 +13,8 @@ test('asks for the main currency once, by keyboard, on any address', async ({ pa
   await expect(page.getByRole('button', { name: 'Continue with USD' })).toBeVisible()
   await page.keyboard.press('Enter')
 
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await page.keyboard.press('s')
   await expect(page.getByLabel(/^USD/)).toBeChecked()
 
   await page.reload()
@@ -36,14 +37,15 @@ test('opens the app in another tab when the question is answered', async ({
   await expect(question(other)).toBeVisible()
 
   await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No wallets yet')).toBeVisible()
   await expect(other.getByText('No transactions yet')).toBeVisible()
 })
 
 test('changes the main currency in Settings', async ({ page, app }) => {
   await page.goto(`${app.url}/settings`)
   await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await page.keyboard.press('s')
   await expect(page.getByLabel(/^TMT/)).toBeChecked()
 
   await page.getByLabel(/^EUR/).click()

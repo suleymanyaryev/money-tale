@@ -66,6 +66,8 @@ export function testDb() {
       settle(
         () => (sqlite.prepare(sql).get(...(params as SQLInputValue[])) as T | undefined) ?? null,
       ),
+    getAll: <T>(sql: string, params: unknown[] = []) =>
+      settle(() => sqlite.prepare(sql).all(...(params as SQLInputValue[])) as T[]),
   }
   return tx
 }

@@ -56,4 +56,15 @@ describe('testDb', () => {
     await tx.execute('DELETE FROM settings WHERE id = ?', ['theme'])
     await expect(tx.getOptional('SELECT id FROM settings')).resolves.toBeNull()
   })
+
+  it('reads several rows', async () => {
+    const tx = testDb()
+    await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['a', '1'])
+    await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['b', '2'])
+    await expect(tx.getAll('SELECT id FROM settings ORDER BY id')).resolves.toEqual([
+      { id: 'a' },
+      { id: 'b' },
+    ])
+    await expect(tx.getAll('SELECT id FROM settings WHERE id = ?', ['none'])).resolves.toEqual([])
+  })
 })

@@ -12,6 +12,7 @@ vi.mock('@/db/data-settings', () => ({ setMainCurrency, mainCurrencyQuery: {} })
 beforeEach(() => {
   stored.rows = []
   setMainCurrency.mockReset().mockResolvedValue()
+  started.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -19,9 +20,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const started = vi.fn()
 const renderGate = () =>
   render(
-    <FirstStartGate>
+    <FirstStartGate onStarted={started}>
       <p>The app</p>
     </FirstStartGate>,
   )
@@ -77,6 +79,21 @@ describe('FirstStartGate', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^EUR/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue with EUR' }))
     await waitFor(() => expect(setMainCurrency).toHaveBeenCalledWith('EUR'))
+  })
+
+  it('tells the app the question was answered, once the choice is saved', async () => {
+    renderGate()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with TMT' }))
+    await waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+    expect(setMainCurrency).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not say so when saving fails', async () => {
+    setMainCurrency.mockRejectedValueOnce(new Error('disk full'))
+    renderGate()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with TMT' }))
+    await screen.findByRole('alert')
+    expect(started).not.toHaveBeenCalled()
   })
 
   it('says saving failed, keeps the choice, and lets the user try again', async () => {

@@ -20,7 +20,10 @@ export async function assertExists(tx: MigrationTx, table: string, id: string) {
   if (!row) throw new IntegrityError(`No row in ${table} has the id ${id}`)
 }
 
-/** Stands in for a unique constraint. Text is compared without regard to ASCII letter case. */
+/**
+ * Stands in for a unique constraint. Text is compared without regard to letter case in any
+ * alphabet, which SQLite cannot do, so the values are compared here.
+ */
 export async function assertUnique(
   tx: MigrationTx,
   table: string,
@@ -28,9 +31,12 @@ export async function assertUnique(
   value: string,
   exceptId = '',
 ) {
-  const row = await tx.getOptional(
-    `SELECT id FROM ${safe(table)} WHERE ${safe(column)} = ? COLLATE NOCASE AND id <> ?`,
-    [value, exceptId],
+  const rows = await tx.getAll<{ taken: string }>(
+    `SELECT ${safe(column)} AS taken FROM ${safe(table)} WHERE id <> ?`,
+    [exceptId],
   )
-  if (row) throw new IntegrityError(`${table} already has "${value}" in ${column}`)
+  const wanted = value.toLowerCase()
+  if (rows.some(({ taken }) => taken.toLowerCase() === wanted)) {
+    throw new IntegrityError(`${table} already has "${value}" in ${column}`)
+  }
 }

@@ -10,6 +10,7 @@ import {
 } from '@/shared/commands/commands'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
+import { useWalletCommands } from '@/features/wallets'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { sections } from './sections'
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     [navigate],
   )
   useCommands(commands)
+  useWalletCommands()
   useShortcutListener()
   useApplyTheme()
 

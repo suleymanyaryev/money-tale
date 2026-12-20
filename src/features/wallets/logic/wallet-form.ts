@@ -1,0 +1,26 @@
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { parseAmount } from '@/shared/money/money'
+
+interface WalletForm {
+  name: string
+  currency: CurrencyCode
+  balance: string
+}
+
+export type WalletFormResult =
+  | { ok: true; draft: { name: string; currency: CurrencyCode; openingBalance: number } }
+  | { ok: false; errors: { name?: string; balance?: string } }
+
+export function checkWalletForm({ name, currency, balance }: WalletForm): WalletFormResult {
+  const amount = parseAmount(balance, currency)
+  if (name.trim() && amount.ok) {
+    return { ok: true, draft: { name: name.trim(), currency, openingBalance: amount.minor } }
+  }
+  return {
+    ok: false,
+    errors: {
+      name: name.trim() ? undefined : 'Type a name.',
+      balance: amount.ok ? undefined : amount.reason,
+    },
+  }
+}

@@ -166,6 +166,23 @@ describe('shortcut listener', () => {
     expect(modified).toHaveBeenCalledTimes(1)
   })
 
+  it('runs an Alt shortcut outside a field, but not while typing', () => {
+    const moved = vi.fn()
+    const altCommands: Command[] = [{ id: 'up', title: 'Up', shortcut: 'alt+arrowup', run: moved }]
+    render(
+      <>
+        <Listener />
+        <input aria-label="Note" />
+        <Group commands={altCommands} />
+      </>,
+    )
+    const alt = { altKey: true, code: 'ArrowUp' }
+    press('ArrowUp', alt, screen.getByLabelText('Note'))
+    expect(moved).not.toHaveBeenCalled()
+    press('ArrowUp', alt)
+    expect(moved).toHaveBeenCalledTimes(1)
+  })
+
   it('runs no shortcut while the palette is open, and Cmd+K toggles the palette', () => {
     render(
       <>
