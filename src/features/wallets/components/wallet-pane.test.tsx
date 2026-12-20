@@ -90,9 +90,8 @@ describe('a wallet form that is refused', () => {
     const user = userEvent.setup()
     render(pane(0, 'TMT', onSave))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'The wallet could not be saved. Try again.',
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The wallet could not be saved. Try again.')
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())

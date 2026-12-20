@@ -22,9 +22,8 @@ Routing & state
 - zustand (for global state, used only when necessary, other times localState is okay; no DB data in it)
 
 Forms & validation
-- react-hook-form
-- zod
-- @hookform/resolvers
+- react-hook-form (in use: the wallet and rate forms)
+- zod, @hookform/resolvers (not added yet: they wait for data from outside the app, such as an import or a sync. The rules of our own forms stay plain functions)
 
 Data (local-first)
 - SQLite compiled to WASM (via @powersync/web, local-only mode for now)

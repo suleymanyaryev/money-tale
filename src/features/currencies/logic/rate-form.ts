@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 
-interface RateForm {
+export interface RateValues {
   currency: CurrencyCode
   rate: string
   startDate: string
@@ -15,7 +15,7 @@ export interface RateDraft {
 export type RateFormResult =
   { ok: true; draft: RateDraft } | { ok: false; errors: { rate?: string; startDate?: string } }
 
-export function checkRateForm({ currency, rate, startDate }: RateForm): RateFormResult {
+export function checkRateForm({ currency, rate, startDate }: RateValues): RateFormResult {
   // A rate is the only decimal number in the data, so it is read as one.
   const typed = rate.replaceAll(/\s/g, '')
   const value = Number(typed.replace(',', '.'))

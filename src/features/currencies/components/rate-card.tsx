@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { checkResolver } from '@/shared/form/check-resolver'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
-import { checkRateForm, type RateDraft } from '../logic/rate-form'
+import { checkRateForm, type RateDraft, type RateValues } from '../logic/rate-form'
 import { formatDate, ratesAround } from '../logic/rates'
 
 interface RateCardProps {
@@ -28,37 +30,39 @@ export function RateCard({
 }: RateCardProps) {
   const { current, next } = ratesAround(rates, today)
   const [changing, setChanging] = useState(false)
-  const [rate, setRate] = useState('')
-  // Until the user picks a date it follows today, which moves on at midnight.
-  const [pickedDate, setPickedDate] = useState<string>()
-  let startDate = today
-  if (pickedDate !== undefined) startDate = pickedDate
-  const [errors, setErrors] = useState<{ rate?: string; startDate?: string }>({})
-  const [failed, setFailed] = useState(false)
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm<RateValues, unknown, RateDraft>({
+    // Until the user picks a date it follows today, which moves on at midnight.
+    values: { currency, rate: '', startDate: today },
+    resetOptions: { keepDirtyValues: true },
+    resolver: checkResolver(checkRateForm),
+    reValidateMode: 'onSubmit',
+  })
   // A currency with no rate valid today keeps its fields open, also when a later rate exists.
   const open = changing || !current
 
   const close = () => {
     setChanging(false)
-    setRate('')
-    setPickedDate(undefined)
-    setErrors({})
-    setFailed(false)
+    // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
+    // each field's `register` result, so the fields have to keep their refs.
+    reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
   }
 
-  const submit = async () => {
-    const result = checkRateForm({ currency, rate, startDate })
-    setErrors(result.ok ? {} : result.errors)
-    setFailed(false)
-    if (!result.ok) return
+  const submit = handleSubmit(async (draft) => {
     try {
-      await onSave(result.draft)
+      await onSave(draft)
       close()
     } catch (error) {
       console.error('Could not save the rate', error)
-      setFailed(true)
+      setError('root', { message: 'The rate could not be saved. Try again.' })
     }
-  }
+  })
 
   const sorted = rates.toSorted((a, b) => b.startDate.localeCompare(a.startDate))
 
@@ -85,11 +89,8 @@ export function RateCard({
         <form
           aria-label={`${currency} rate`}
           className="mt-3 grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-          onChange={() => setErrors({})}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void submit()
-          }}
+          onChange={() => clearErrors(['rate', 'startDate'])}
+          onSubmit={(event) => void submit(event)}
         >
           <TextField
             label={`${mainCurrency} for 1 ${currency}`}
@@ -97,16 +98,14 @@ export function RateCard({
             autoComplete="off"
             placeholder="19.5"
             autoFocus={changing || focusRate}
-            value={rate}
-            error={errors.rate}
-            onChange={(event) => setRate(event.target.value)}
+            error={errors.rate?.message}
+            {...register('rate')}
           />
           <TextField
             label="Starts on"
             type="date"
-            value={startDate}
-            error={errors.startDate}
-            onChange={(event) => setPickedDate(event.target.value)}
+            error={errors.startDate?.message}
+            {...register('startDate')}
           />
           <div className="flex gap-2 sm:mt-7">
             <Button primary type="submit">
@@ -114,9 +113,9 @@ export function RateCard({
             </Button>
             {current && <Button onClick={close}>Cancel</Button>}
           </div>
-          {failed && (
+          {errors.root && (
             <p role="alert" className="text-danger sm:col-span-3">
-              The rate could not be saved. Try again.
+              {errors.root.message}
             </p>
           )}
         </form>

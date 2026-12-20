@@ -53,13 +53,13 @@ describe('RateCard when the day changes', () => {
 })
 
 describe('RateCard cancelling', () => {
-  it('starts fresh when Change rate is pressed again, with today and no text or errors', () => {
+  it('starts fresh when Change rate is pressed again, with today and no text or errors', async () => {
     render(card('2026-12-20'))
     fireEvent.click(screen.getByRole('button', { name: 'Change rate' }))
     fireEvent.change(screen.getByLabelText('Starts on'), { target: { value: '2027-01-01' } })
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByText('Type a number, such as 19.5.')).toBeTruthy()
+    expect(await screen.findByText('Type a number, such as 19.5.')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change rate' }))
@@ -91,16 +91,18 @@ describe('RateCard saving', () => {
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '19,9' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(onSave).toHaveBeenCalledWith({ currency: 'USD', rate: 19.9, startDate: '2026-12-20' })
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({ currency: 'USD', rate: 19.9, startDate: '2026-12-20' }),
+    )
     await waitFor(() => expect(screen.queryByLabelText('TMT for 1 USD')).toBeNull())
   })
 
-  it('shows a refused rate at its field, linked to it, and drops it when the user types', () => {
+  it('shows a refused rate at its field, linked to it, and drops it when the user types', async () => {
     render(card('2026-12-20', []))
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    const reason = screen.getByText('A rate must be above zero.')
+    const reason = await screen.findByText('A rate must be above zero.')
     const input = screen.getByLabelText('TMT for 1 USD')
     expect(input.getAttribute('aria-describedby')).toBe(reason.id)
 
@@ -114,9 +116,8 @@ describe('RateCard saving', () => {
     render(card('2026-12-20', [], onSave))
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '19.5' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'The rate could not be saved. Try again.',
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The rate could not be saved. Try again.')
     expect(screen.getByLabelText<HTMLInputElement>('TMT for 1 USD').value).toBe('19.5')
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount } from '@/shared/money/money'
 
-interface WalletForm {
+export interface WalletValues {
   name: string
   currency: CurrencyCode
   balance: string
@@ -16,7 +16,7 @@ export interface WalletDraft {
 export type WalletFormResult =
   { ok: true; draft: WalletDraft } | { ok: false; errors: { name?: string; balance?: string } }
 
-export function checkWalletForm({ name, currency, balance }: WalletForm): WalletFormResult {
+export function checkWalletForm({ name, currency, balance }: WalletValues): WalletFormResult {
   const amount = parseAmount(balance, currency)
   if (name.trim() && amount.ok) {
     return { ok: true, draft: { name: name.trim(), currency, openingBalance: amount.minor } }

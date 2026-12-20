@@ -82,6 +82,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/date`: today's calendar date on the device, and a hook that moves it on at midnight
 - `shared/undo`: the one message with an Undo button, and its store
+- `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`
 
 Put code in `shared` when two or more features need it and it knows nothing about either of them. Code that one feature uses stays in that feature.
@@ -126,6 +127,15 @@ How the pieces connect:
 - `wallet-total.ts` and `wallet-form.ts` in `logic` import only from `@/shared/money` and each other. They can be tested with no setup.
 - `chosen-wallet.ts` in `stores` holds only the store.
 - `features/settings` mounts `MainCurrencySettings` and `RatesSettings` from `@/features/currencies`, never a file inside it.
+
+## Forms
+
+- A form with a Save button uses react-hook-form: it holds the values, the errors, which fields were edited, and the reset. A place that saves while typing, or on a click, does not use it.
+- The rules stay pure functions in the feature's `logic`, such as `checkWalletForm`. They return a draft or a reason for each field. `checkResolver` in `shared/form` connects such a function to `useForm`, so a rule is never copied into a component.
+- `useForm` gets `values` from the stored row and `resetOptions: { keepDirtyValues: true }`. A field the user has not edited follows the stored row, and typed text is never replaced.
+- React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.
+- A select with `register` also needs `defaultValue`, or on mount RHF reads its first option as an edit.
+- No validation library is added. See `docs/planning/preferred-tech-stack.md`.
 
 ## Checks
 
