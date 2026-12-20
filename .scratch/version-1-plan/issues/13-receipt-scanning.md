@@ -18,3 +18,5 @@ Already decided in "Transaction shape": a receipt is optional and stores the hea
 From "Products, quantity, units and price history": A scanned line is matched against products (name, item, usual unit and size) and items. A product has no barcode or shop article number in version 1; whether scanning needs them, or a per-shop printed name, is open here.
 
 From "One-line entry syntax": only fields are stored, so scanned lines are proposed as rows of fields, not as quick-line text.
+
+From "Keyboard multi-add grid": scanned lines land in the same grid as typed rows, under a receipt header, and are checked and fixed with the same cell navigation and the same total check.

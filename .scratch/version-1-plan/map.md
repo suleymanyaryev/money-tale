@@ -35,6 +35,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [People and debts](issues/07-people-and-debts.md): no debt record; a debt transaction is a normal transaction in the built-in category Debt with one person and a stored direction; the debt per person and currency is computed; forgiving and "someone paid for me" are pairs of ordinary transactions.
 - [Categories: structure and starting list](issues/08-categories.md): every category is an expense or an income category, fixed once used; two levels with an icon each and a colour per top level; four built-in categories outside the tree; created only on the categories page; the starting list and where the old categories go.
 - [One-line entry syntax](issues/09-one-line-entry-syntax.md): the quick line is one input whose text is not kept; a marker per frequent field, `name:value` for rare ones, bare text for the item and a bare number for the amount; a sign only for debts; `>` between wallets for a transfer; unreadable lines are not saved.
+- [Keyboard multi-add grid](issues/10-keyboard-multi-add.md): rows are a grid with the quick line fixed below; cells are selected with arrows or `hjkl` and edited on Enter; one key starts and closes a receipt; rare fields share one "More" field; every row saves at once and unsent quick-line text is kept.
 
 ## Not yet specified
 

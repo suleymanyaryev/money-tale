@@ -9,3 +9,5 @@ Blocked by: 01, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14
 Write `docs/planning/feature-scope.md` from the resolved tickets: how the app is used, every feature with its user stories and rules, and what is in version 1 or later. It replaces `docs/planning/version-1-scope.md`. The user reviews it.
 
 From "One-line entry syntax": the full marker table and examples are in that ticket's answer and go into the document as they are.
+
+From "Keyboard multi-add grid": the entering place (grid, quick line below it, receipt start and close, selected and edited cells, suggestions, total check, saving) goes into the document as user stories; shortcut keys are not named. The prototype is at `.scratch/version-1-plan/prototypes/keyboard-multi-add.html`.

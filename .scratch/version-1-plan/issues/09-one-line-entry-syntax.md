@@ -125,3 +125,5 @@ Single lines:
 /debt @ali -500
 $usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar
 ```
+
+From "Keyboard multi-add grid": when a marker's name is followed by more words, the longest known name wins and the rest is read as the item, so the item need not come first. Enter also takes a suggestion.
