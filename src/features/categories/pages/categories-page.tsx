@@ -11,7 +11,12 @@ import { CategoryTabs } from '../components/category-tabs'
 import { NoCategories } from '../components/no-categories'
 import { categoryTree } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
-import { deleteWithUndo, mergeWithUndo } from '../utils/category-actions'
+import {
+  archiveWithUndo,
+  bringBack,
+  deleteWithUndo,
+  mergeWithUndo,
+} from '../utils/category-actions'
 import { startNewCategory } from '../utils/start-new-category'
 
 export function CategoriesPage() {
@@ -75,6 +80,8 @@ export function CategoriesPage() {
               categories={categories}
               kind={tab}
               parentId={newParent}
+              onArchive={() => void archiveWithUndo(category!.id)}
+              onBringBack={() => void bringBack(category!.id)}
               onMerge={(keepId) =>
                 void mergeWithUndo(
                   category!.id,

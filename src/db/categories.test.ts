@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  archiveCategory,
+  bringCategoryBack,
   deleteCategory,
   mergeCategory,
   restoreCategory,
   saveCategory,
+  unarchiveCategories,
   type CategoryDraft,
 } from './categories'
 import { IntegrityError, NameTakenError } from './integrity'
@@ -175,9 +178,7 @@ describe('adding a child', () => {
 describe('changing a category', () => {
   it('changes the name, icon and colour of a top-level category and keeps its place', async () => {
     const id = await add('Food', { color: 'green' })
-    const saved = await saveCategory(
-      draft('Groceries', { id, icon: 'apple', color: 'red', kind: 'income' }),
-    )
+    const saved = await saveCategory(draft('Groceries', { id, icon: 'apple', color: 'red' }))
     expect(saved).toEqual({ id, kind: 'expense' })
     expect(await read(id)).toMatchObject({
       name: 'Groceries',
@@ -230,6 +231,223 @@ describe('changing a category', () => {
     const id = await add('Old')
     await archive(id)
     await expect(saveCategory(draft('New', { id }))).rejects.toThrow('Bring it back first')
+  })
+})
+
+const archivedFlags = async (...ids: string[]) => {
+  const rows = await Promise.all(ids.map((id) => read(id)))
+  return rows.map(({ archived }) => archived)
+}
+
+/** Food with the children Bread and Fruit, and Dairy that was archived on its own before. */
+const foodGroup = async () => {
+  const food = await add('Food')
+  const bread = await add('Bread', { parentId: food })
+  const fruit = await add('Fruit', { parentId: food })
+  const dairy = await add('Dairy', { parentId: food })
+  await archive(dairy)
+  return { food, bread, fruit, dairy }
+}
+
+describe('archiving a category', () => {
+  it('archives a group with its active children, and says which rows it changed', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    const changed = await archiveCategory(food)
+    expect(changed).toHaveLength(3)
+    expect(changed).toEqual(expect.arrayContaining([food, bread, fruit]))
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([1, 1, 1, 1])
+  })
+
+  it('archives a child alone', async () => {
+    const { food, bread, fruit } = await foodGroup()
+    expect(await archiveCategory(bread)).toEqual([bread])
+    expect(await archivedFlags(food, bread, fruit)).toEqual([0, 1, 0])
+  })
+
+  it('is undone for exactly the rows it changed, so a child archived earlier stays archived', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    const changed = await archiveCategory(food)
+    await unarchiveCategories(changed)
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([0, 0, 0, 1])
+  })
+
+  it('refuses a category that is gone', async () => {
+    await expect(archiveCategory('gone')).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('bringing a category back', () => {
+  it('brings back a group with all its children, also one archived earlier on its own', async () => {
+    const { food, bread, fruit, dairy } = await foodGroup()
+    await archiveCategory(food)
+    await bringCategoryBack(food)
+    expect(await archivedFlags(food, bread, fruit, dairy)).toEqual([0, 0, 0, 0])
+  })
+
+  it('brings back a child whose parent is active', async () => {
+    const { bread, dairy } = await foodGroup()
+    await bringCategoryBack(dairy)
+    expect(await archivedFlags(bread, dairy)).toEqual([0, 0])
+  })
+
+  it('refuses a child whose parent is archived, and names the parent', async () => {
+    const { food, bread } = await foodGroup()
+    await archiveCategory(food)
+    await expect(bringCategoryBack(bread)).rejects.toThrow('“Food” is archived')
+    expect(await archivedFlags(bread)).toEqual([1])
+  })
+
+  it('refuses a category that is gone', async () => {
+    await expect(bringCategoryBack('gone')).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('moving a category', () => {
+  it('moves a child to another parent of the same kind', async () => {
+    const food = await add('Food', { color: 'green' })
+    const home = await add('Home', { color: 'amber' })
+    const id = await add('Bread', { parentId: food })
+    await saveCategory(draft('Bread', { id, parentId: home }))
+    expect(await read(id)).toMatchObject({ parent_id: home, kind: 'expense', color: null })
+  })
+
+  it('moves a child to the top level and gives it the colour it was shown in', async () => {
+    const food = await add('Food', { color: 'green' })
+    const id = await add('Bread', { parentId: food })
+    await saveCategory(draft('Bread', { id, color: 'green' }))
+    expect(await read(id)).toMatchObject({ parent_id: null, kind: 'expense', color: 'green' })
+  })
+
+  it('gives a child that becomes top-level the colour picked in the same save', async () => {
+    const food = await add('Food', { color: 'green' })
+    const id = await add('Bread', { parentId: food })
+    await saveCategory(draft('Bread', { id, color: 'red' }))
+    expect(await read(id)).toMatchObject({ parent_id: null, color: 'red' })
+  })
+
+  it('keeps the kind of a child that becomes top-level, whatever was passed', async () => {
+    const income = await add('Income', { kind: 'income', color: 'teal' })
+    const id = await add('Salary', { parentId: income })
+    await saveCategory(draft('Salary', { id, kind: 'expense', color: 'teal' }))
+    expect(await read(id)).toMatchObject({ parent_id: null, kind: 'income' })
+  })
+
+  it('puts a childless top-level category under a parent and drops its colour', async () => {
+    const food = await add('Food')
+    const id = await add('Bread', { color: 'red' })
+    await saveCategory(draft('Bread', { id, parentId: food }))
+    expect(await read(id)).toMatchObject({ parent_id: food, kind: 'expense', color: null })
+  })
+
+  it('refuses a parent of the other kind', async () => {
+    const income = await add('Income', { kind: 'income' })
+    const id = await add('Bread')
+    await expect(saveCategory(draft('Bread', { id, parentId: income }))).rejects.toThrow(
+      IntegrityError,
+    )
+    expect(await read(id)).toMatchObject({ parent_id: null })
+  })
+
+  it('refuses to move a child under a parent of the other kind', async () => {
+    const food = await add('Food')
+    const income = await add('Income', { kind: 'income' })
+    const id = await add('Bread', { parentId: food })
+    await expect(saveCategory(draft('Bread', { id, parentId: income }))).rejects.toThrow(
+      IntegrityError,
+    )
+    expect(await read(id)).toMatchObject({ parent_id: food })
+  })
+
+  it('refuses a parent that is a child', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    const id = await add('Rye')
+    await expect(saveCategory(draft('Rye', { id, parentId: bread }))).rejects.toThrow(
+      'under a category that is itself under another',
+    )
+  })
+
+  it('refuses an archived parent', async () => {
+    const food = await add('Food')
+    await archive(food)
+    const id = await add('Bread')
+    await expect(saveCategory(draft('Bread', { id, parentId: food }))).rejects.toThrow(/archived/)
+  })
+
+  it('refuses the category itself as its parent', async () => {
+    const id = await add('Food')
+    await expect(saveCategory(draft('Food', { id, parentId: id }))).rejects.toThrow(
+      'cannot be its own parent',
+    )
+  })
+
+  it('refuses any parent for a category with children, archived ones included', async () => {
+    const food = await add('Food')
+    const home = await add('Home')
+    const bread = await add('Bread', { parentId: food })
+    await archive(bread)
+    await expect(saveCategory(draft('Food', { id: food, parentId: home }))).rejects.toThrow(
+      'has categories under it',
+    )
+    expect(await read(food)).toMatchObject({ parent_id: null })
+  })
+
+  it('refuses a name used in the new place', async () => {
+    const food = await add('Food')
+    const home = await add('Home')
+    await add('Other', { parentId: home })
+    const id = await add('other', { parentId: food })
+    await expect(saveCategory(draft('other', { id, parentId: home }))).rejects.toThrow(
+      NameTakenError,
+    )
+  })
+
+  it('refuses a name used at the top level when moving there', async () => {
+    const food = await add('Food')
+    await add('Bread')
+    const id = await add('bread', { parentId: food })
+    await expect(saveCategory(draft('bread', { id }))).rejects.toThrow(NameTakenError)
+  })
+
+  it('refuses a name used by an archived category in the new place, and says so', async () => {
+    const food = await add('Food')
+    const home = await add('Home')
+    const old = await add('Bread', { parentId: home })
+    await archive(old)
+    const id = await add('Bread', { parentId: food })
+    await expect(saveCategory(draft('Bread', { id, parentId: home }))).rejects.toThrow(/archived/)
+  })
+})
+
+describe('changing the kind of a category', () => {
+  it('changes the kind of a top-level category and of all its children, archived ones too', async () => {
+    const food = await add('Food', { color: 'green' })
+    const bread = await add('Bread', { parentId: food })
+    const old = await add('Old', { parentId: food })
+    await archive(old)
+    const other = await add('Other')
+
+    const saved = await saveCategory(draft('Food', { id: food, kind: 'income', color: 'green' }))
+    expect(saved).toEqual({ id: food, kind: 'income' })
+    expect(await read(food)).toMatchObject({ kind: 'income' })
+    expect(await read(bread)).toMatchObject({ kind: 'income', parent_id: food })
+    expect(await read(old)).toMatchObject({ kind: 'income', archived: 1 })
+    expect(await read(other)).toMatchObject({ kind: 'expense' })
+  })
+
+  it('refuses a new kind when another top-level category of it has the name', async () => {
+    await add('Gifts', { kind: 'income' })
+    const id = await add('Gifts')
+    await expect(saveCategory(draft('Gifts', { id, kind: 'income' }))).rejects.toThrow(
+      NameTakenError,
+    )
+  })
+
+  it('does not change the kind of a child that stays a child', async () => {
+    const food = await add('Food')
+    const id = await add('Bread', { parentId: food })
+    await saveCategory(draft('Bread', { id, parentId: food, kind: 'income' }))
+    expect(await read(id)).toMatchObject({ kind: 'expense' })
   })
 })
 

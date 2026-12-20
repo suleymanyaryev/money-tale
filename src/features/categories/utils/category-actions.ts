@@ -1,5 +1,12 @@
 import { IntegrityError } from '@/db/integrity'
-import { deleteCategory, mergeCategory, restoreCategory } from '@/db/categories'
+import {
+  archiveCategory,
+  bringCategoryBack,
+  deleteCategory,
+  mergeCategory,
+  restoreCategory,
+  unarchiveCategories,
+} from '@/db/categories'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenCategory } from '../stores/chosen-category'
 import { useMergeSelect } from '../stores/merge-select'
@@ -44,4 +51,16 @@ export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string
     useChosenCategory.setState({ chosen: keepId })
     useMergeSelect.setState({ categoryId: undefined })
     showMessage(`“${row.name}” merged into “${keptName}”.`, () => undoRemoval(row))
+  })
+
+export const archiveWithUndo = (id: string) =>
+  attempt('Could not archive the category', async () => {
+    const changed = await archiveCategory(id)
+    showMessage('Category archived.', () => unarchiveCategories(changed))
+  })
+
+export const bringBack = (id: string) =>
+  attempt('Could not bring the category back', async () => {
+    await bringCategoryBack(id)
+    showMessage('Category brought back.')
   })

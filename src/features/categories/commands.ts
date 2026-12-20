@@ -5,7 +5,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenCategory } from './stores/chosen-category'
 import { openMergeSelect } from './stores/merge-select'
-import { deleteWithUndo } from './utils/category-actions'
+import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
 import { startNewCategory } from './utils/start-new-category'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -13,13 +13,11 @@ export function useCategoryCommands() {
   const onCategoriesPage = useRouterState({
     select: (state) => state.location.pathname === '/categories',
   })
+  // The chosen category is not visible on other pages.
+  const chosenId = useChosenCategory((state) => state.chosen)
   const categories = useLiveQuery(categoriesQuery)
-  const chosenCategory = useChosenCategory((state) => state.chosen)
-  // Only an active category in the list can be merged or deleted, as in its pane.
-  const chosen =
-    onCategoriesPage && categories?.some(({ id, archived }) => id === chosenCategory && !archived)
-      ? chosenCategory
-      : undefined
+  const chosen = onCategoriesPage ? categories?.find(({ id }) => id === chosenId) : undefined
+  const parentArchived = categories?.find(({ id }) => id === chosen?.parent_id)?.archived
   const commands = useMemo<Command[]>(
     () => [
       {
@@ -33,22 +31,37 @@ export function useCategoryCommands() {
           }
         },
       },
-      ...(chosen
+      // Only for what can happen, so the palette never offers what cannot.
+      ...(chosen && !chosen.archived
         ? [
+            {
+              id: 'archive-category',
+              title: 'Archive category',
+              run: () => void archiveWithUndo(chosen.id),
+            },
             {
               id: 'merge-category',
               title: 'Merge category',
-              run: () => openMergeSelect(chosen),
+              run: () => openMergeSelect(chosen.id),
             },
             {
               id: 'delete-category',
               title: 'Delete category',
-              run: () => void deleteWithUndo(chosen),
+              run: () => void deleteWithUndo(chosen.id),
+            },
+          ]
+        : []),
+      ...(!parentArchived && chosen?.archived
+        ? [
+            {
+              id: 'bring-category-back',
+              title: 'Bring category back',
+              run: () => void bringBack(chosen.id),
             },
           ]
         : []),
     ],
-    [onCategoriesPage, categories, chosen],
+    [onCategoriesPage, categories, chosen, parentArchived],
   )
   useCommands(commands)
 }

@@ -175,6 +175,7 @@ const withActions = (onMerge = vi.fn(), onDelete = vi.fn()) => (
     categories={categories}
     kind="expense"
     onSave={vi.fn()}
+    onArchive={vi.fn()}
     onMerge={onMerge}
     onDelete={onDelete}
   />

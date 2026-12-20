@@ -1,4 +1,4 @@
-import { GitMerge, Trash2 } from 'lucide-react'
+import { Archive, GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
@@ -9,6 +9,7 @@ import { openMergeSelect, useMergeSelect } from '../stores/merge-select'
 interface CategoryActionBarProps {
   category: TreeRow
   categories: CategoryRow[]
+  onArchive: () => void
   onMerge: (keepId: string) => void
   onDelete: () => void
 }
@@ -16,6 +17,7 @@ interface CategoryActionBarProps {
 export function CategoryActionBar({
   category,
   categories,
+  onArchive,
   onMerge,
   onDelete,
 }: CategoryActionBarProps) {
@@ -35,6 +37,9 @@ export function CategoryActionBar({
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => openMergeSelect(category.id)}>
           <GitMerge size={14} aria-hidden /> Merge
+        </Button>
+        <Button onClick={onArchive}>
+          <Archive size={14} aria-hidden /> Archive
         </Button>
         <Button onClick={onDelete}>
           <Trash2 size={14} aria-hidden /> Delete

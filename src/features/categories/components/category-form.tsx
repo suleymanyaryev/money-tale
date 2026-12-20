@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/db/integrity'
 import { CategoryIcon } from '@/shared/category/category-icon'
@@ -8,8 +9,8 @@ import { TextField } from '@/shared/ui/text-field'
 import { checkCategoryForm, type CategoryDraft, type CategoryValues } from '../logic/category-form'
 import type { CategoryKind, CategoryRow, TreeRow } from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
-import { ColorPicker } from './color-picker'
 import { CategoryActionBar } from './category-action-bar'
+import { ColorPicker } from './color-picker'
 import { IconPicker } from './icon-picker'
 
 export interface CategoryFormProps {
@@ -20,6 +21,7 @@ export interface CategoryFormProps {
   kind: CategoryKind
   /** The group a new category starts in. */
   parentId?: string
+  onArchive?: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
   onMerge?: (keepId: string) => void
   onDelete?: () => void
@@ -32,6 +34,7 @@ export function CategoryForm({
   categories,
   kind,
   parentId = '',
+  onArchive,
   onSave,
   onMerge,
   onDelete,
@@ -61,6 +64,8 @@ export function CategoryForm({
   const [chosenParentId, icon, color] = useWatch({ control, name: ['parentId', 'icon', 'color'] })
 
   const parent = categories.find(({ id }) => id === chosenParentId)
+  const hasChildren = categories.some(({ parent_id }) => parent_id && parent_id === category?.id)
+  const reasonId = useId()
   // A child is shown in its parent's colour.
   const shownColor = parent?.color ?? color
 
@@ -99,28 +104,41 @@ export function CategoryForm({
         error={errors.name?.message}
         {...register('name')}
       />
-      {!category && (
-        // Without `defaultValue` the select reads as edited and keeps its first option on mount.
-        <Select label="Parent" defaultValue={stored.parentId} {...register('parentId')}>
+      <div className="grid gap-1">
+        {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
+        <Select
+          label="Parent"
+          defaultValue={stored.parentId}
+          disabled={hasChildren}
+          aria-describedby={hasChildren ? reasonId : undefined}
+          {...register('parentId')}
+        >
           <option value="">None (top level)</option>
-          {parentChoices(categories).map(({ kind: groupKind, parents }) => (
-            <optgroup key={groupKind} label={kindTitles[groupKind]}>
-              {parents.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          {parentChoices(categories, { kind: category?.kind, exceptId: category?.id }).map(
+            ({ kind: groupKind, parents }) => (
+              <optgroup key={groupKind} label={kindTitles[groupKind]}>
+                {parents.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+          )}
         </Select>
-      )}
+        {hasChildren && (
+          <p id={reasonId} className="text-sm text-muted">
+            {category?.name} has categories under it, so it cannot go under another one.
+          </p>
+        )}
+      </div>
       {parent ? (
         <p className="text-sm text-muted">
           {kindTitles[parent.kind]} and the colour come from {parent.name}.
         </p>
       ) : (
         <>
-          {!category && (
+          {!category?.parent_id && (
             <fieldset className="flex gap-5">
               <legend className="mb-1">Kind</legend>
               {(Object.keys(kindTitles) as CategoryKind[]).map((own) => (
@@ -155,10 +173,11 @@ export function CategoryForm({
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>
-      {category && onMerge && onDelete && (
+      {category && onArchive && onMerge && onDelete && (
         <CategoryActionBar
           category={category}
           categories={categories}
+          onArchive={onArchive}
           onMerge={onMerge}
           onDelete={onDelete}
         />
