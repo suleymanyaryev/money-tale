@@ -6,6 +6,8 @@ export interface Command {
   id: string
   title: string
   shortcut?: Shortcut
+  /** The path of the only page where the shortcut works. The palette and Settings list it everywhere. */
+  shortcutPage?: string
   run: () => void
 }
 
@@ -41,7 +43,7 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
-function handleShortcut(event: KeyboardEvent) {
+function handleShortcut(event: KeyboardEvent, openPath: string) {
   if (event.defaultPrevented || event.isComposing || event.repeat) {
     return
   }
@@ -57,8 +59,9 @@ function handleShortcut(event: KeyboardEvent) {
   }
 
   const command = allCommands(groups).findLast(
-    ({ shortcut }) =>
+    ({ shortcut, shortcutPage }) =>
       shortcut !== undefined &&
+      (shortcutPage === undefined || shortcutPage === openPath) &&
       matchesShortcut(event, shortcut) &&
       (shortcut.startsWith('mod+') || !isTyping(event.target)),
   )
@@ -69,9 +72,10 @@ function handleShortcut(event: KeyboardEvent) {
   command.run()
 }
 
-export function useShortcutListener() {
+export function useShortcutListener(openPath: string) {
   useEffect(() => {
-    globalThis.addEventListener('keydown', handleShortcut)
-    return () => globalThis.removeEventListener('keydown', handleShortcut)
-  }, [])
+    const listen = (event: KeyboardEvent) => handleShortcut(event, openPath)
+    globalThis.addEventListener('keydown', listen)
+    return () => globalThis.removeEventListener('keydown', listen)
+  }, [openPath])
 }

@@ -1,3 +1,5 @@
+import { insertStartingCategories } from './starting-categories'
+
 /** The part of a write transaction that the database code uses, so a test can pass its own. */
 export interface WriteTx {
   execute(sql: string, params?: unknown[]): Promise<unknown>
@@ -21,6 +23,7 @@ export const migrations: Migration[] = [
       await setMeta(tx, 'created_at', new Date().toISOString())
     },
   },
+  { version: 2, up: insertStartingCategories },
 ]
 
 export class DatabaseTooNewError extends Error {

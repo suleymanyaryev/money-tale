@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
@@ -8,6 +8,7 @@ import {
   useShortcutListener,
   type Command,
 } from '@/shared/commands/commands'
+import { useCategoryCommands } from '@/features/categories'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useWalletCommands } from '@/features/wallets'
@@ -36,7 +37,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
   useCommands(commands)
   useWalletCommands()
-  useShortcutListener()
+  useCategoryCommands()
+  useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
   useApplyTheme()
 
   return (

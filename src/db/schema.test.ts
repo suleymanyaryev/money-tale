@@ -39,6 +39,19 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
     },
   },
+  local_categories: {
+    view: 'categories',
+    columns: {
+      name: 'TEXT',
+      kind: 'TEXT',
+      parent_id: 'TEXT',
+      icon: 'TEXT',
+      color: 'TEXT',
+      archived: 'INTEGER',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
 }
 
 interface SchemaTable {

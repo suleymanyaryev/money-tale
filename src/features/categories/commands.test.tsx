@@ -1,0 +1,216 @@
+import { cleanup, render, renderHook, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUndoStore } from '@/shared/undo/undo-store'
+import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
+import { CategoryTabs } from './components/category-tabs'
+import { useCategoryCommands } from './commands'
+import { useChosenCategory } from './stores/chosen-category'
+import { useMergeSelect } from './stores/merge-select'
+
+const route = vi.hoisted(() => ({ pathname: '/categories' }))
+const navigate = vi.hoisted(() => vi.fn())
+const stored = vi.hoisted(() => ({ categories: [] as unknown[] }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown
+  }) => select({ location: { pathname: route.pathname } }),
+}))
+vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.categories }))
+const archiveCategory = vi.hoisted(() => vi.fn<(id: string) => Promise<string[]>>())
+const bringCategoryBack = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const deleteCategory = vi.hoisted(() => vi.fn())
+vi.mock('@/db/categories', () => ({
+  categoriesQuery: {},
+  archiveCategory,
+  bringCategoryBack,
+  unarchiveCategories: vi.fn(),
+  deleteCategory,
+  mergeCategory: vi.fn(),
+  restoreCategory: vi.fn(),
+}))
+
+afterEach(cleanup)
+
+beforeEach(() => {
+  route.pathname = '/categories'
+  stored.categories = [
+    { id: 'food', name: 'Food', kind: 'expense', parent_id: null, archived: 0 },
+    { id: 'bread', name: 'Bread', kind: 'expense', parent_id: 'food', archived: 0 },
+    { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
+  ]
+  archiveCategory.mockReset().mockResolvedValue(['food'])
+  bringCategoryBack.mockReset().mockResolvedValue()
+  deleteCategory.mockReset().mockResolvedValue({ id: 'bread', name: 'Bread' })
+  navigate.mockReset()
+  useUndoStore.setState({ message: undefined })
+  useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 })
+  useChosenCategory.setState({ tab: 'expense', chosen: undefined, newParent: undefined })
+})
+
+const newCategory = () => {
+  renderHook(() => useCategoryCommands())
+  return allCommands(useCommandStore.getState().groups).find(
+    ({ title }) => title === 'New category',
+  )
+}
+
+it('offers New category on the n key of the Categories page, which opens the empty form', () => {
+  const command = newCategory()
+  expect(command?.shortcut).toBe('n')
+  expect(command?.shortcutPage).toBe('/categories')
+
+  command?.run()
+  expect(useChosenCategory.getState()).toMatchObject({ chosen: 'new', newParent: undefined })
+})
+
+it('starts the new category in the group of the chosen one', () => {
+  useChosenCategory.setState({ chosen: 'bread' })
+  newCategory()?.run()
+  expect(useChosenCategory.getState()).toMatchObject({ chosen: 'new', newParent: 'food' })
+})
+
+it('takes the user to the Categories page with the empty form when run from another page', () => {
+  route.pathname = '/settings'
+  const command = newCategory()
+  expect(command?.shortcut).toBe('n')
+  command?.run()
+  expect(navigate).toHaveBeenCalledWith({ to: '/categories' })
+  expect(useChosenCategory.getState().chosen).toBe('new')
+})
+
+function Page() {
+  useCategoryCommands()
+  useShortcutListener('/categories')
+  return <CategoryTabs />
+}
+
+it('works while a tab has the focus', async () => {
+  const user = userEvent.setup()
+  render(<Page />)
+  screen.getByRole('radio', { name: 'Expense' }).focus()
+  await user.keyboard('n')
+  expect(useChosenCategory.getState().chosen).toBe('new')
+})
+
+const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+
+describe('archiving and bringing back the chosen category', () => {
+  beforeEach(() => {
+    stored.categories = [
+      { id: 'food', name: 'Food', kind: 'expense', parent_id: null, archived: 0 },
+      { id: 'bread', name: 'Bread', kind: 'expense', parent_id: 'food', archived: 0 },
+      { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
+      { id: 'old-child', name: 'Old child', kind: 'expense', parent_id: 'old', archived: 1 },
+      { id: 'lone', name: 'Lone', kind: 'expense', parent_id: 'food', archived: 1 },
+    ]
+  })
+
+  it('offers Archive, with no shortcut, for a category in the list', () => {
+    useChosenCategory.setState({ chosen: 'bread' })
+    renderHook(() => useCategoryCommands())
+    expect(titles()).toContain('Archive category')
+    expect(titles()).not.toContain('Bring category back')
+    expect(find('Archive category')?.shortcut).toBeUndefined()
+  })
+
+  it('offers only Bring back for an archived category', () => {
+    useChosenCategory.setState({ chosen: 'old' })
+    renderHook(() => useCategoryCommands())
+    expect(titles()).toContain('Bring category back')
+    expect(titles()).not.toContain('Archive category')
+  })
+
+  it('offers Bring back for a child whose parent is active, but not whose parent is archived', () => {
+    useChosenCategory.setState({ chosen: 'lone' })
+    renderHook(() => useCategoryCommands())
+    expect(titles()).toContain('Bring category back')
+
+    cleanup()
+    useChosenCategory.setState({ chosen: 'old-child' })
+    renderHook(() => useCategoryCommands())
+    expect(titles()).not.toContain('Bring category back')
+  })
+
+  it.each([undefined, 'new', 'gone'])(
+    'offers neither while the chosen category is %s',
+    (chosen) => {
+      useChosenCategory.setState({ chosen })
+      renderHook(() => useCategoryCommands())
+      expect(titles()).not.toContain('Archive category')
+      expect(titles()).not.toContain('Bring category back')
+    },
+  )
+
+  it('offers neither on other pages', () => {
+    route.pathname = '/settings'
+    useChosenCategory.setState({ chosen: 'bread' })
+    renderHook(() => useCategoryCommands())
+    expect(titles()).not.toContain('Archive category')
+  })
+
+  it('archives the chosen category with an Undo message, and brings one back', async () => {
+    useChosenCategory.setState({ chosen: 'food' })
+    find('Archive category')?.run()
+    await vi.waitFor(() => expect(archiveCategory).toHaveBeenCalledWith('food'))
+    await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Category archived.'))
+
+    useChosenCategory.setState({ chosen: 'old' })
+    find('Bring category back')?.run()
+    await vi.waitFor(() => expect(bringCategoryBack).toHaveBeenCalledWith('old'))
+  })
+})
+
+const find = (title: string) => {
+  renderHook(() => useCategoryCommands())
+  return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
+}
+
+it('opens the Merge into select of the chosen category with Merge category', () => {
+  useChosenCategory.setState({ chosen: 'bread' })
+  find('Merge category')?.run()
+  expect(useMergeSelect.getState().categoryId).toBe('bread')
+})
+
+it('deletes the chosen category with Delete category, and offers Undo', async () => {
+  useChosenCategory.setState({ chosen: 'bread' })
+  find('Delete category')?.run()
+  expect(deleteCategory).toHaveBeenCalledWith('bread')
+  await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Category deleted.'))
+})
+
+it('offers Archive but not Merge or Delete for a category with children', () => {
+  useChosenCategory.setState({ chosen: 'food' })
+  expect(find('Archive category')).toBeDefined()
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeUndefined()
+})
+
+it('does not offer Merge when no active category of the same kind is left to merge into', () => {
+  stored.categories = [
+    { id: 'solo', name: 'Solo', kind: 'expense', parent_id: null, archived: 0 },
+    { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
+    { id: 'pay', name: 'Pay', kind: 'income', parent_id: null, archived: 0 },
+  ]
+  useChosenCategory.setState({ chosen: 'solo' })
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeDefined()
+})
+
+it('does not offer Merge or Delete without a chosen, active category on the Categories page', () => {
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeUndefined()
+
+  useChosenCategory.setState({ chosen: 'new' })
+  expect(find('Delete category')).toBeUndefined()
+  useChosenCategory.setState({ chosen: 'old' })
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeUndefined()
+
+  useChosenCategory.setState({ chosen: 'bread' })
+  route.pathname = '/settings'
+  expect(find('Delete category')).toBeUndefined()
+})

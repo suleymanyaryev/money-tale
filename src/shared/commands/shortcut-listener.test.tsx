@@ -21,8 +21,8 @@ function Group({ commands }: { commands: Command[] }) {
   return null
 }
 
-function Listener() {
-  useShortcutListener()
+function Listener({ page = '/' }: { page?: string }) {
+  useShortcutListener(page)
   return null
 }
 
@@ -76,6 +76,75 @@ describe('commands that share a shortcut', () => {
     press('g')
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).not.toHaveBeenCalled()
+  })
+})
+
+describe('commands bound to a page', () => {
+  const walletsCommands: Command[] = [
+    { id: 'wallet', title: 'Wallet', shortcut: 'g', shortcutPage: '/wallets', run: first },
+  ]
+  const categoriesCommands: Command[] = [
+    { id: 'category', title: 'Category', shortcut: 'g', shortcutPage: '/categories', run: second },
+  ]
+  const both = (
+    <>
+      <Group commands={walletsCommands} />
+      <Group commands={categoriesCommands} />
+    </>
+  )
+
+  it('lets two commands share a key, each running on its own page', () => {
+    const { rerender } = render(
+      <>
+        <Listener page="/wallets" />
+        {both}
+      </>,
+    )
+    press('g')
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 0])
+
+    rerender(
+      <>
+        <Listener page="/categories" />
+        {both}
+      </>,
+    )
+    press('g')
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 1])
+  })
+
+  it('does nothing and does not swallow the key on another page', () => {
+    render(
+      <>
+        <Listener page="/settings" />
+        {both}
+      </>,
+    )
+    expect(press('g').defaultPrevented).toBe(false)
+    expect(first).not.toHaveBeenCalled()
+    expect(second).not.toHaveBeenCalled()
+  })
+
+  it('leaves the key to an unbound command added earlier when the bound one is on another page', () => {
+    render(
+      <>
+        <Listener page="/settings" />
+        <Group commands={firstCommands} />
+        <Group commands={walletsCommands} />
+      </>,
+    )
+    press('g')
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it('still lists the commands with their shortcut', () => {
+    render(both)
+    expect(
+      allCommands(useCommandStore.getState().groups).map(({ id, shortcut }) => [id, shortcut]),
+    ).toEqual([
+      ['wallet', 'g'],
+      ['category', 'g'],
+    ])
   })
 })
 

@@ -50,6 +50,7 @@ it('offers New wallet on the n key, which opens the empty form', () => {
     ({ title }) => title === 'New wallet',
   )
   expect(command?.shortcut).toBe('n')
+  expect(command?.shortcutPage).toBe('/wallets')
 
   command?.run()
   expect(useChosenWallet.getState().chosen).toBe('new')
