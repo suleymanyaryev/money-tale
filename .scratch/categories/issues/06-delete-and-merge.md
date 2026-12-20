@@ -8,11 +8,11 @@ Spec: `../spec.md` (Screen, Database functions: Merge, Delete, Undoing a delete 
 
 **Status:** ready-for-agent
 
-- [ ] Delete in the pane and in the palette removes the category; one with children, archived ones included, is refused with the reason
-- [ ] Merge opens a "Merge into" select in the pane with the active categories of the same kind, on either level; the button names the kept category; the palette command opens and focuses the select
-- [ ] The database code refuses a merge across kinds, into itself, into an archived category, and of a category with children; the message says to move or merge the children first
-- [ ] After a merge the kept category is chosen
-- [ ] Undo of a delete or a merge puts the same row back with its id and times
-- [ ] An undo is refused with a message when the name is used again, or the parent is gone, archived, no longer top-level or of another kind
-- [ ] Tests on real SQLite cover both actions, every refusal, the undo and each refused undo
-- [ ] The category pane has a story for merging
+- [x] Delete in the pane and in the palette removes the category; one with children, archived ones included, is refused with the reason
+- [x] Merge opens a "Merge into" select in the pane with the active categories of the same kind, on either level; the button names the kept category; the palette command opens and focuses the select
+- [x] The database code refuses a merge across kinds, into itself, into an archived category, and of a category with children; the message says to move or merge the children first
+- [x] After a merge the kept category is chosen
+- [x] Undo of a delete or a merge puts the same row back with its id and times
+- [x] An undo is refused with a message when the name is used again, or the parent is gone, archived, no longer top-level or of another kind
+- [x] Tests on real SQLite cover both actions, every refusal, the undo and each refused undo
+- [x] The category pane has a story for merging

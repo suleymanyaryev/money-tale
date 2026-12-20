@@ -30,7 +30,13 @@ const categories: CategoryRow[] = [
 
 const meta = preview.meta({
   component: CategoryPane,
-  args: { categories, kind: 'expense', onSave: fn(async () => {}) },
+  args: {
+    categories,
+    kind: 'expense',
+    onSave: fn(async () => {}),
+    onMerge: fn(),
+    onDelete: fn(),
+  },
   parameters: { layout: 'padded' },
 })
 
@@ -41,6 +47,16 @@ export const NewInAGroup = meta.story({ args: { parentId: 'food' } })
 export const ParentWithChildren = meta.story({ args: { category: food } })
 
 export const Child = meta.story({ args: { category: bread, parentName: 'Food' } })
+
+export const Merging = meta.story({
+  args: { category: bread, parentName: 'Food' },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Merge' }))
+    await userEvent.selectOptions(canvas.getByLabelText('Merge into'), 'home')
+    await userEvent.click(await canvas.findByRole('button', { name: 'Merge into Home' }))
+    await expect(args.onMerge).toHaveBeenCalledWith('home')
+  },
+})
 
 export const RefusedName = meta.story({
   play: async ({ canvas, userEvent }) => {

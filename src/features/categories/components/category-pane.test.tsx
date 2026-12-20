@@ -1,11 +1,13 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/db/integrity'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
+import { openMergeSelect, useMergeSelect } from '../stores/merge-select'
 import { CategoryPane } from './category-pane'
 
 afterEach(cleanup)
+beforeEach(() => useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 }))
 
 const food: TreeRow = {
   id: 'food',
@@ -24,7 +26,9 @@ const bread: TreeRow = {
   icon: 'croissant',
   color: 'green',
 }
-const categories: CategoryRow[] = [food, { ...bread, color: null }]
+const home: CategoryRow = { ...food, id: 'home', name: 'Home', icon: 'house', color: 'amber' }
+const salary: CategoryRow = { ...food, id: 'salary', name: 'Salary', kind: 'income', color: 'teal' }
+const categories: CategoryRow[] = [food, { ...bread, color: null }, home, salary]
 
 const pane = (category: TreeRow | undefined, onSave = vi.fn().mockResolvedValue(null)) => (
   <CategoryPane category={category} categories={categories} kind="expense" onSave={onSave} />
@@ -162,5 +166,80 @@ describe('the pane of an archived category', () => {
     render(pane({ ...food, archived: 1 }))
     expect(screen.getByText(/Archived\./)).toBeTruthy()
     expect(screen.queryByLabelText('Name')).toBeNull()
+  })
+})
+
+const withActions = (onMerge = vi.fn(), onDelete = vi.fn()) => (
+  <CategoryPane
+    category={bread}
+    categories={categories}
+    kind="expense"
+    onSave={vi.fn()}
+    onMerge={onMerge}
+    onDelete={onDelete}
+  />
+)
+
+// happy-dom's `:focus` does not match a select, so the document is asked instead.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: HTMLElement) => document.activeElement === element
+
+describe('the actions under the form', () => {
+  it('are not there for a new category', () => {
+    render(pane(undefined))
+    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  it('delete at once, with no question', async () => {
+    const onDelete = vi.fn()
+    const user = userEvent.setup()
+    render(withActions(vi.fn(), onDelete))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(onDelete).toHaveBeenCalledOnce()
+  })
+
+  it('open the "Merge into" select with the focus, listing the active categories of the same kind', async () => {
+    const user = userEvent.setup()
+    render(withActions())
+    expect(screen.queryByLabelText('Merge into')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    const select = screen.getByLabelText<HTMLSelectElement>('Merge into')
+    expect(hasFocus(select)).toBe(true)
+    expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+      'Choose a category',
+      'Food',
+      'Home',
+    ])
+  })
+
+  it('merge into the chosen category with a button that names it', async () => {
+    const onMerge = vi.fn()
+    const user = userEvent.setup()
+    render(withActions(onMerge))
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    expect(screen.queryByRole('button', { name: /^Merge into/ })).toBeNull()
+
+    await user.selectOptions(screen.getByLabelText('Merge into'), 'home')
+    await user.click(screen.getByRole('button', { name: 'Merge into Home' }))
+    expect(onMerge).toHaveBeenCalledWith('home')
+  })
+
+  it('open the select when the palette asks, and focus it again when asked twice', () => {
+    render(withActions())
+    act(() => openMergeSelect('bread'))
+    const select = screen.getByLabelText('Merge into')
+    expect(hasFocus(select)).toBe(true)
+
+    screen.getByRole('button', { name: 'Merge' }).focus()
+    act(() => openMergeSelect('bread'))
+    expect(hasFocus(select)).toBe(true)
+  })
+
+  it('keep the select closed for another category', () => {
+    render(withActions())
+    act(() => openMergeSelect('home'))
+    expect(screen.queryByLabelText('Merge into')).toBeNull()
   })
 })

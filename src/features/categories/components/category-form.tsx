@@ -9,6 +9,7 @@ import { checkCategoryForm, type CategoryDraft, type CategoryValues } from '../l
 import type { CategoryKind, CategoryRow, TreeRow } from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
 import { ColorPicker } from './color-picker'
+import { CategoryActionBar } from './category-action-bar'
 import { IconPicker } from './icon-picker'
 
 export interface CategoryFormProps {
@@ -20,6 +21,8 @@ export interface CategoryFormProps {
   /** The group a new category starts in. */
   parentId?: string
   onSave: (draft: CategoryDraft) => Promise<void>
+  onMerge?: (keepId: string) => void
+  onDelete?: () => void
 }
 
 const kindTitles: Record<CategoryKind, string> = { expense: 'Expense', income: 'Income' }
@@ -30,6 +33,8 @@ export function CategoryForm({
   kind,
   parentId = '',
   onSave,
+  onMerge,
+  onDelete,
 }: CategoryFormProps) {
   const stored: CategoryValues = {
     name: category?.name ?? '',
@@ -150,6 +155,14 @@ export function CategoryForm({
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>
+      {category && onMerge && onDelete && (
+        <CategoryActionBar
+          category={category}
+          categories={categories}
+          onMerge={onMerge}
+          onDelete={onDelete}
+        />
+      )}
     </form>
   )
 }
