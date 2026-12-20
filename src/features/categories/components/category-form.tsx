@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/db/integrity'
 import { CategoryIcon } from '@/shared/category/category-icon'
@@ -59,6 +60,8 @@ export function CategoryForm({
   const [chosenParentId, icon, color] = useWatch({ control, name: ['parentId', 'icon', 'color'] })
 
   const parent = categories.find(({ id }) => id === chosenParentId)
+  const hasChildren = categories.some(({ parent_id }) => parent_id && parent_id === category?.id)
+  const reasonId = useId()
   // A child is shown in its parent's colour.
   const shownColor = parent?.color ?? color
 
@@ -97,28 +100,41 @@ export function CategoryForm({
         error={errors.name?.message}
         {...register('name')}
       />
-      {!category && (
-        // Without `defaultValue` the select reads as edited and keeps its first option on mount.
-        <Select label="Parent" defaultValue={stored.parentId} {...register('parentId')}>
+      <div className="grid gap-1">
+        {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
+        <Select
+          label="Parent"
+          defaultValue={stored.parentId}
+          disabled={hasChildren}
+          aria-describedby={hasChildren ? reasonId : undefined}
+          {...register('parentId')}
+        >
           <option value="">None (top level)</option>
-          {parentChoices(categories).map(({ kind: groupKind, parents }) => (
-            <optgroup key={groupKind} label={kindTitles[groupKind]}>
-              {parents.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          {parentChoices(categories, { kind: category?.kind, exceptId: category?.id }).map(
+            ({ kind: groupKind, parents }) => (
+              <optgroup key={groupKind} label={kindTitles[groupKind]}>
+                {parents.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+          )}
         </Select>
-      )}
+        {hasChildren && (
+          <p id={reasonId} className="text-sm text-muted">
+            {category?.name} has categories under it, so it cannot go under another one.
+          </p>
+        )}
+      </div>
       {parent ? (
         <p className="text-sm text-muted">
           {kindTitles[parent.kind]} and the colour come from {parent.name}.
         </p>
       ) : (
         <>
-          {!category && (
+          {!category?.parent_id && (
             <fieldset className="flex gap-5">
               <legend className="mb-1">Kind</legend>
               {(Object.keys(kindTitles) as CategoryKind[]).map((own) => (
