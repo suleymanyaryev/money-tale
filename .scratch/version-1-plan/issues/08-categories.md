@@ -15,3 +15,5 @@ What is the category tree in version 1?
 - Renaming, merging, archiving and deleting a category that has transactions.
 
 From "Wallets, transfers, exchange and corrections": three built-in categories exist: Transfer (cannot be renamed, deleted or picked by hand; never income or expense), Commission (the fee of a transfer) and Correction (made by "count the wallet"; its own line in reports). Whether Commission and Correction can be renamed or picked by hand is open here.
+
+From "People and debts": Debt is a fourth built-in category, neither income nor expense, with a stored direction. The user wants every other category to be either an expense category or an income category, which decides the direction of the amount; a refund is a line in an expense category with the refund mark. Whether the kind can change, and the two lists, are open here.

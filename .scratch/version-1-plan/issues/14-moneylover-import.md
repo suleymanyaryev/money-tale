@@ -18,3 +18,5 @@ Already decided in "Transaction shape": lists inside old notes (medicine, large 
 From "Wallets, transfers, exchange and corrections": an outgoing and incoming pair becomes the two linked halves of one transfer (not one record); a Commission entry beside a withdrawal becomes that transfer's fee; `Adjust Balance` and mistake entries become transactions in the Correction category; `$50; Exchange rate $1=18man` in a note becomes the original amount, and the rates found in notes can fill the user's rate list. The three entries of a card subscription stay as imported unless the import can recognise them.
 
 From "Products, quantity, units and price history": `x<number> <unit>` in a note becomes quantity and unit, and `3kg pack`, `pack (40item)`, `20litr bottle` become a size. Text after `;` that is a brand may become a product; unit spellings such as `tetrepack` are merged.
+
+From "People and debts": Loan, Debt, Debt Collection and Repayment all become debt transactions in the category Debt, with the direction from the sign. The person is taken from the note ("Payment received from Babajan"); a loan with an empty note needs the user to pick the person.

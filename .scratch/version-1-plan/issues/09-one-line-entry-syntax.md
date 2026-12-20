@@ -20,3 +20,5 @@ Already decided in "Transaction shape": the amount accepts a sum and stores the 
 From "Wallets, transfers, exchange and corrections": the syntax also has to cover a transfer (from wallet, to wallet, amount, amount in or rate, fee), and on a transaction the original amount with its currency and a changed rate.
 
 From "Products, quantity, units and price history": The syntax must cover quantity, unit and size (`x2 pack (40item)`), picking a product or an item in one place, and typing quantity × price per unit to get the amount. Only the paid amount and the quantity are stored.
+
+From "People and debts": the syntax must cover a debt transaction: category Debt, one person and the direction (out to the person or in from the person).

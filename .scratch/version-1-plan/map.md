@@ -32,6 +32,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Transaction shape](issues/04-transaction-shape.md): no item lines inside a transaction; a receipt is an optional group and every line stores its own values; paid amount plus optional price before discount; refund mark; optional period; date without time.
 - [Wallets, transfers, exchange and corrections](issues/05-wallets-transfers-corrections.md): a wallet is a name, a currency and an opening balance; a transfer is two linked transactions entered once, with an optional fee; the user's own rates, no fetching; an optional original amount; "count the wallet" makes a correction.
 - [Products, quantity, units and price history](issues/06-products-quantity-price-history.md): optional quantity, unit and size on a transaction; built-in measures and a grown list of counted units; a product is an optional exact thing under one item; a shop is a name; price history is a page per item, compared per comparable unit.
+- [People and debts](issues/07-people-and-debts.md): no debt record; a debt transaction is a normal transaction in the built-in category Debt with one person and a stored direction; the debt per person and currency is computed; forgiving and "someone paid for me" are pairs of ordinary transactions.
 
 ## Not yet specified
 

@@ -64,6 +64,14 @@ _Avoid_: Price tracking, price list
 Someone a transaction is for or from, or who owes or is owed money: a single person, a group such as Guests, or an organisation such as an employer.
 _Avoid_: Contact, payee, person tag
 
+**Debt**:
+The amount between the user and a **Person**, in either direction and per currency, worked out from their **Debt transactions**.
+_Avoid_: Loan, liability
+
+**Debt transaction**:
+A transaction in the built-in **Category** Debt with exactly one **Person**: money out to them or money in from them.
+_Avoid_: Loan, debt collection, repayment (as separate kinds)
+
 **Event**:
 A named occasion that transactions belong to, such as Ramadan 2026 or a renovation. A transaction has at most one.
 _Avoid_: Event tag, project

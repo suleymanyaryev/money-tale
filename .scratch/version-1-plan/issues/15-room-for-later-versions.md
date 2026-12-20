@@ -13,3 +13,5 @@ Features: sync between devices, events, budgets, recurring entries. Sketch only 
 From "Wallets, transfers, exchange and corrections": wallet kinds and automatic rate fetching were left out of version 1 and would only add a column or a table.
 
 From "Products, quantity, units and price history": Barcode, shop article number and a brand list are left out of version 1 and would only add columns or a table.
+
+From "People and debts": due dates, reminders, interest, repayment schedules and separate loans per person are left out; check that each only adds columns or a table.
