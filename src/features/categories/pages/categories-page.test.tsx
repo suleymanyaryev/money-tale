@@ -128,7 +128,8 @@ describe('the tabs', () => {
     await user.click(screen.getByRole('button', { name: 'Food' }))
     expect(useChosenCategory.getState().chosen).toBe('food')
 
-    await user.click(screen.getByRole('radio', { name: 'Income' }))
+    const tabs = screen.getByRole('region', { name: 'Categories' })
+    await user.click(within(tabs).getByRole('radio', { name: 'Income' }))
     expect(useChosenCategory.getState().chosen).toBeUndefined()
   })
 })
@@ -297,5 +298,84 @@ describe('adding a category', () => {
     expect(saveCategory).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'bread', name: 'Breads', parentId: 'food' }),
     )
+  })
+})
+
+const options = () => [...parentField().options].map((option) => option.textContent)
+
+describe('moving a category', () => {
+  it('offers a child the top level and the active parents of its kind, in its own group', async () => {
+    stored.categories = [...stored.categories!, top('old', 'Old', 'blue', { archived: 1 })]
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    expect(options()).toEqual(['None (top level)', 'Food', 'Home'])
+    expect(parentField().value).toBe('food')
+  })
+
+  it('offers a childless top-level category the parents of its kind, never itself', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Home' }))
+    expect(options()).toEqual(['None (top level)', 'Food'])
+    expect(parentField().disabled).toBe(false)
+  })
+
+  it('saves the new parent of a child', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.selectOptions(parentField(), 'home')
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+    expect(saveCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bread', parentId: 'home' }),
+    )
+  })
+
+  it('shows the colour a child was shown in when it becomes top-level, and saves it', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.selectOptions(parentField(), '')
+    expect(within(pane()).getByRole('radio', { name: 'green' })).toHaveProperty('checked', true)
+    expect(within(pane()).queryByRole('radio', { name: 'Expense' })).toBeNull()
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+    expect(saveCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bread', parentId: null, color: 'green' }),
+    )
+  })
+
+  it('disables the parent field of a category with children and gives the reason', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Food' }))
+    expect(parentField().disabled).toBe(true)
+    const reason = within(pane()).getByText(/has categories under it/)
+    expect(parentField().getAttribute('aria-describedby')).toBe(reason.id)
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+    expect(saveCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'food', parentId: null }),
+    )
+  })
+
+  it('counts an archived child as a child', async () => {
+    stored.categories = [food, child('old', 'Old', 'food', { archived: 1 })]
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Food' }))
+    expect(parentField().disabled).toBe(true)
+  })
+
+  it('lets a top-level category change its kind, and opens the tab it lands in', async () => {
+    saveCategory.mockResolvedValue({ id: 'home', kind: 'income' })
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Home' }))
+    await user.click(within(pane()).getByRole('radio', { name: 'Income' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+    expect(saveCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'home', kind: 'income' }),
+    )
+    await waitFor(() => expect(useChosenCategory.getState().tab).toBe('income'))
   })
 })

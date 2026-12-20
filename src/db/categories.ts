@@ -57,13 +57,44 @@ async function updateCategory(tx: WriteTx, id: string, name: string, draft: Cate
   if (row.archived) {
     throw new IntegrityError('An archived category cannot be changed. Bring it back first.')
   }
-  await assertNameFree(tx, name, { kind: row.kind, parentId: row.parent_id }, id)
 
+  let kind = row.kind
+  if (draft.parentId && draft.parentId !== row.parent_id) {
+    if (draft.parentId === id) {
+      throw new IntegrityError('A category cannot be its own parent.')
+    }
+    const child = await tx.getOptional('SELECT id FROM categories WHERE parent_id = ? LIMIT 1', [
+      id,
+    ])
+    if (child) {
+      throw new IntegrityError(
+        `“${row.name}” has categories under it. Move or merge them first to put it under another.`,
+      )
+    }
+    const parent = await readParent(tx, draft.parentId)
+    if (parent.kind !== row.kind) {
+      throw new IntegrityError(
+        `“${row.name}” is ${row.kind} and “${parent.name}” is ${parent.kind}. A category goes only under one of its own kind.`,
+      )
+    }
+  } else if (!row.parent_id) {
+    kind = draft.kind
+  }
+  await assertNameFree(tx, name, { kind, parentId: draft.parentId }, id)
+
+  const now = new Date().toISOString()
   await tx.execute(
-    'UPDATE categories SET name = ?, icon = ?, color = ?, updated_at = ? WHERE id = ?',
-    [name, draft.icon, row.parent_id ? null : draft.color, new Date().toISOString(), id],
+    'UPDATE categories SET name = ?, kind = ?, parent_id = ?, icon = ?, color = ?, updated_at = ? WHERE id = ?',
+    [name, kind, draft.parentId, draft.icon, draft.parentId ? null : draft.color, now, id],
   )
-  return { id, kind: row.kind }
+  if (kind !== row.kind) {
+    await tx.execute('UPDATE categories SET kind = ?, updated_at = ? WHERE parent_id = ?', [
+      kind,
+      now,
+      id,
+    ])
+  }
+  return { id, kind }
 }
 
 async function readParent(tx: WriteTx, id: string) {
