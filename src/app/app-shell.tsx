@@ -8,6 +8,7 @@ import {
   useShortcutListener,
   type Command,
 } from '@/shared/commands/commands'
+import { useCategoryCommands } from '@/features/categories'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useWalletCommands } from '@/features/wallets'
@@ -36,6 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
   useCommands(commands)
   useWalletCommands()
+  useCategoryCommands()
   useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
   useApplyTheme()
 

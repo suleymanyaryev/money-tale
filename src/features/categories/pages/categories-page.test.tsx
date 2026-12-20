@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChosenCategory } from '../stores/chosen-category'
@@ -8,7 +8,8 @@ import { CategoriesPage } from './categories-page'
 // The live query needs the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({ categories: undefined as unknown[] | undefined }))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.categories }))
-vi.mock('@/db/categories', () => ({ categoriesQuery: {} }))
+const saveCategory = vi.hoisted(() => vi.fn())
+vi.mock('@/db/categories', () => ({ categoriesQuery: {}, saveCategory }))
 
 const top = (id: string, name: string, color: CategoryRow['color'], extra = {}): CategoryRow => ({
   id,
@@ -36,7 +37,8 @@ beforeEach(() => {
     salaryGroup,
     child('salary', 'Salary', 'income', { kind: 'income' }),
   ]
-  useChosenCategory.setState({ chosen: undefined, tab: 'expense' })
+  useChosenCategory.setState({ chosen: undefined, tab: 'expense', newParent: undefined })
+  saveCategory.mockReset().mockResolvedValue({ id: 'saved', kind: 'expense' })
 })
 afterEach(cleanup)
 
@@ -107,6 +109,7 @@ describe('the tabs', () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.tab()
+    await user.tab()
     expect(screen.getByRole('radio', { name: 'Expense' }).matches(':focus')).toBe(true)
 
     await user.keyboard('{ArrowRight}')
@@ -158,7 +161,8 @@ describe('choosing', () => {
     await user.click(screen.getByRole('button', { name: 'Bread' }))
     const pane = screen.getByRole('region', { name: 'Category' })
     expect(within(pane).getByRole('heading', { name: 'Bread' })).toBeTruthy()
-    expect(within(pane).getByText('Expense, in Food')).toBeTruthy()
+    expect(within(pane).getByLabelText('Name')).toHaveProperty('value', 'Bread')
+    expect(within(pane).getByText('Expense and the colour come from Food.')).toBeTruthy()
     expect(screen.queryByText(/Choose a category/)).toBeNull()
   })
 
@@ -186,5 +190,112 @@ describe('choosing', () => {
     stored.categories = [food]
     rerender(<CategoriesPage />)
     expect(screen.getByText('Choose a category, or press N to add one.')).toBeTruthy()
+  })
+})
+
+const pane = () => screen.getByRole('region', { name: 'Category' })
+
+const parentField = () => within(pane()).getByLabelText<HTMLSelectElement>('Parent')
+
+describe('adding a category', () => {
+  it("starts in a top-level category of the open tab's kind with the New button", async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('radio', { name: 'Income' }))
+    await user.click(screen.getByRole('button', { name: /New/ }))
+
+    expect(within(pane()).getByRole('heading', { name: 'New category' })).toBeTruthy()
+    expect(parentField().value).toBe('')
+    expect(within(pane()).getByRole('radio', { name: 'Income' })).toHaveProperty('checked', true)
+    expect(within(pane()).getByLabelText('Name').matches(':focus')).toBe(true)
+  })
+
+  it('starts in the chosen category when that is a top-level one', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Home' }))
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    expect(parentField().value).toBe('home')
+  })
+
+  it('starts in the parent of the chosen category when that is a child', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    expect(parentField().value).toBe('food')
+    expect(within(pane()).getByText('Expense and the colour come from Food.')).toBeTruthy()
+    expect(within(pane()).queryByRole('radio', { name: 'green' })).toBeNull()
+  })
+
+  it('offers the top level and the active parents of both kinds, grouped by kind', async () => {
+    stored.categories = [...stored.categories!, top('old', 'Old', 'blue', { archived: 1 })]
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    const groups = within(parentField())
+      .getAllByRole('group')
+      .map((group) => [
+        group.getAttribute('label'),
+        within(group)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ])
+    expect(groups).toEqual([
+      ['Expense', ['Food', 'Home']],
+      ['Income', ['Income']],
+    ])
+    expect(parentField().options[0]?.textContent).toBe('None (top level)')
+  })
+
+  it('shows the kind and the colour for a top-level category only', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    expect(within(pane()).getByRole('radio', { name: 'green' })).toBeTruthy()
+    expect(within(pane()).getByRole('radio', { name: 'Expense' })).toBeTruthy()
+
+    await user.selectOptions(parentField(), 'income')
+    expect(within(pane()).queryByRole('radio', { name: 'green' })).toBeNull()
+    expect(within(pane()).queryByRole('radio', { name: 'Expense' })).toBeNull()
+    expect(within(pane()).getByText('Income and the colour come from Income.')).toBeTruthy()
+  })
+
+  it('has an icon and a colour chosen already, so a name is enough', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    await user.type(within(pane()).getByLabelText('Name'), 'Pets{Enter}')
+    expect(saveCategory).toHaveBeenCalledWith({
+      name: 'Pets',
+      parentId: null,
+      kind: 'expense',
+      icon: 'tag',
+      color: 'slate',
+      id: undefined,
+    })
+  })
+
+  it('chooses the saved category and opens its tab', async () => {
+    saveCategory.mockResolvedValue({ id: 'bonus', kind: 'income' })
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    await user.selectOptions(parentField(), 'income')
+    await user.type(within(pane()).getByLabelText('Name'), 'Bonus{Enter}')
+
+    await waitFor(() => expect(useChosenCategory.getState().chosen).toBe('bonus'))
+    expect(useChosenCategory.getState().tab).toBe('income')
+  })
+
+  it('saves a change to an existing category under its id', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.type(within(pane()).getByLabelText('Name'), 's')
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+    expect(saveCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bread', name: 'Breads', parentId: 'food' }),
+    )
   })
 })
