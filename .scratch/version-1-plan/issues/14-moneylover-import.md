@@ -20,3 +20,5 @@ From "Wallets, transfers, exchange and corrections": an outgoing and incoming pa
 From "Products, quantity, units and price history": `x<number> <unit>` in a note becomes quantity and unit, and `3kg pack`, `pack (40item)`, `20litr bottle` become a size. Text after `;` that is a brand may become a product; unit spellings such as `tetrepack` are merged.
 
 From "People and debts": Loan, Debt, Debt Collection and Repayment all become debt transactions in the category Debt, with the direction from the sign. The person is taken from the note ("Payment received from Babajan"); a loan with an empty note needs the user to pick the person.
+
+From "Categories": the answer there has the starting list and a "Where old categories go" table. Several old categories split by what the entry was (person categories, Collect Interest, Internet Bill, Other Income refunds), so the import needs a rule per old category and the user's check for the rest.

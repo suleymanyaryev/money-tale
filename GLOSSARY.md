@@ -37,8 +37,16 @@ The amount and currency a price was named in, when they differ from what left or
 _Avoid_: Foreign amount
 
 **Category**:
-The kind of spending or income a transaction is, such as Pharmacy or Salary. A transaction has exactly one, and the list is short.
+The kind of spending or income a transaction is, such as Pharmacy or Salary. A transaction has exactly one, and the list is short. A category may have one parent category, one level only.
 _Avoid_: Group, type
+
+**Category kind**:
+Whether a **Category** is an expense category (money out) or an income category (money in). It gives the direction of every transaction in the category.
+_Avoid_: Category type, sign
+
+**Built-in category**:
+One of Transfer, Debt, Correction and Commission: a **Category** the app owns, outside the list the user manages.
+_Avoid_: System category, special category
 
 **Item**:
 The thing a transaction bought, such as Potato or Labneh cheese. A transaction has at most one, and an item may have one parent item.

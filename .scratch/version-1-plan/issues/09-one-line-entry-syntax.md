@@ -22,3 +22,5 @@ From "Wallets, transfers, exchange and corrections": the syntax also has to cove
 From "Products, quantity, units and price history": The syntax must cover quantity, unit and size (`x2 pack (40item)`), picking a product or an item in one place, and typing quantity × price per unit to get the amount. Only the paid amount and the quantity are stored.
 
 From "People and debts": the syntax must cover a debt transaction: category Debt, one person and the direction (out to the person or in from the person).
+
+From "Categories": the category gives the direction, so the syntax needs no sign; the refund mark is valid only with an expense category; a category cannot be created from the line, only picked; a line with no category is money out.

@@ -15,3 +15,5 @@ From "Wallets, transfers, exchange and corrections": wallet kinds and automatic 
 From "Products, quantity, units and price history": Barcode, shop article number and a brand list are left out of version 1 and would only add columns or a table.
 
 From "People and debts": due dates, reminders, interest, repayment schedules and separate loans per person are left out; check that each only adds columns or a table.
+
+From "Categories": left out are more than two levels, a hand-made order and custom icons. A category's kind is fixed once it has transactions.

@@ -15,3 +15,5 @@ From "Wallets, transfers, exchange and corrections": reports convert each transa
 From "Products, quantity, units and price history": Price history is a page per item with a list and the last, lowest and highest price, grouped by comparable unit. Only its charts are open here. Refunds are left out of it; other currencies use the transaction's own rate.
 
 From "People and debts": debt transactions are neither income nor expense. The totals "owed to you" and "owed by you" stand beside the wallets, converted with the current own rate. The debts list and the person page are settled there.
+
+From "Categories": two levels, and a parent's total includes its children and its own lines; the colour is per top-level category; archived categories stay in reports; Commission is an ordinary expense; Transfer, Debt and Correction are neither income nor expense; "to finish" lines with no category count as money out.
