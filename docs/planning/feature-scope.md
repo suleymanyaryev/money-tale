@@ -506,7 +506,7 @@ Stories:
 - I can download all my data as one file.
 - I can restore a backup file, after seeing what is in it.
 - The app reminds me when my last backup is old and something has changed.
-- The app offers a backup after an evening of entering.
+- The app offers a backup when I leave the entering place after adding or changing rows.
 - I can export the transactions I searched for as a CSV file.
 
 Rules:
@@ -519,7 +519,7 @@ Rules:
 - A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
 - Restore brings back the data settings and leaves the device settings as they are.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off.
-- After an evening of entering, the app offers "Back up now" when the last backup is older than a day. It is never forced.
+- When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced.
 - The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
 - The CSV has one row per transaction, with names instead of ids. It cannot be restored from.
 - There is no "delete everything" button.
@@ -545,7 +545,8 @@ Rules:
 - For each line the app first looks for an earlier transaction with the same printed text at the same shop and copies its item, product, category, unit and size. The newest one wins.
 - Only when there is none, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked.
 - Every transaction saved from a scan keeps its printed text. That is the whole memory: fixing a wrong match is fixing that transaction.
-- A scan never creates an item, product or shop by itself. A new name shows as "Create ..." and is created when the user confirms it.
+- Scanned rows are proposals. Nothing is saved until the user accepts the scanned receipt with one key; that saves every row, marked ones included, and from then on they behave like typed rows. Discarding the scan before that leaves nothing.
+- A scan never creates an item, product or shop by itself. A new name shows as "Create ..." and is created when the scanned receipt is accepted.
 - A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match, or when quantity times unit price does not equal the amount. Marked rows do not block saving.
 - The scanned receipt takes the wallet used last; the user changes it in the header.
 - The app warns when a scanned receipt has the same shop, date and printed total as a saved one, and lets the user continue.

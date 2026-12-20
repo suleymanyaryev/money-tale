@@ -33,3 +33,5 @@ Where two tickets disagreed, the document follows the later one:
 - Delete: a row is removed at once and undo is offered right after; there is no bin ("Room for later versions").
 - Saving: there is no Save button; a row is saved when its line is entered ("Keyboard multi-add grid"). "Backup and restore" and "Receipt scanning" still speak of "saving the grid"; the document says "after an evening of entering" and "when the user confirms". The exact moment for both is an open question put to the user.
 - The search filters also list the period and the "to finish" mark, which "Reports in version 1" and "Evening session and phone use" name outside the filter list.
+
+Settled with the user on 2026-12-20 and written into the document: scanned rows are proposals until the user accepts the scanned receipt with one key; "Back up now" is offered when the user leaves the entering place after adding or changing rows, if the last backup is older than a day; the period and the "to finish" mark stay in the search filters.
