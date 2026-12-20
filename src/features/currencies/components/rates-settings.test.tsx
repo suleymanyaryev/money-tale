@@ -15,7 +15,7 @@ vi.mock('@/db/use-live-query', () => ({
 vi.mock('@/db/rates', () => ({ ratesQuery, saveRate: vi.fn() }))
 vi.mock('@/db/wallets', () => ({ usedCurrenciesQuery: {} }))
 vi.mock('../hooks/use-main-currency', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
-vi.mock('@/shared/date/today', () => ({ useToday: () => '2026-12-20' }))
+vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-20' }))
 
 beforeEach(() => {
   stored.rates = []

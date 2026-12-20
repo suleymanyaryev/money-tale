@@ -1,18 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { calendarDate, useToday } from './today'
-
-describe('calendarDate', () => {
-  it('is the day on the device calendar, not the UTC day', () => {
-    // 02:00 in Ashgabat (UTC+5) is still the day before in UTC.
-    const lateNight = new Date(2026, 11, 21, 2, 0)
-    expect(calendarDate(lateNight)).toBe('2026-12-21')
-  })
-
-  it('pads the month and the day', () => {
-    expect(calendarDate(new Date(2027, 0, 5, 23, 59))).toBe('2027-01-05')
-  })
-})
+import { useToday } from './use-today'
 
 describe('useToday', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30) }))

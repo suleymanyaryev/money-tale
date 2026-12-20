@@ -80,7 +80,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts and the command palette
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
-- `shared/date`: today's calendar date on the device, and a hook that moves it on at midnight
+- `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
 - `shared/undo`: the one message with an Undo button, and its store
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`
@@ -107,8 +107,14 @@ src/
       pages/
         wallets-page.tsx        list and pane, mounted by routes/wallets.tsx
       components/
-        wallet-list.tsx
-        wallet-pane.tsx
+        no-wallets.tsx          the empty state
+        missing-rates.tsx       the message about currencies left out of the total
+        archived-wallets.tsx    the folded list of archived wallets
+        wallet-list.tsx         the list, and the arrow keys
+        wallet-row.tsx          one wallet in the list
+        wallet-pane.tsx         the archived view, or the form
+        wallet-form.tsx         the form of one wallet, with its state
+        wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
         wallet-actions.ts       archive, bring back and delete, each with its Undo message
@@ -131,6 +137,7 @@ How the pieces connect:
 ## Forms
 
 - A form with a Save button uses react-hook-form: it holds the values, the errors, which fields were edited, and the reset. A place that saves while typing, or on a click, does not use it.
+- A form is a component of its own (`rate-form.tsx`, `wallet-form.tsx`), so its state lives in it. When it is mounted only while it is open, closing it drops what was typed and Cancel needs no reset.
 - The rules stay pure functions in the feature's `logic`, such as `checkWalletForm`. They return a draft or a reason for each field. `checkResolver` in `shared/form` connects such a function to `useForm`, so a rule is never copied into a component.
 - `useForm` gets `values` from the stored row and `resetOptions: { keepDirtyValues: true }`. A field the user has not edited follows the stored row, and typed text is never replaced.
 - React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.

@@ -1,14 +1,16 @@
-import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { ratesValidOnQuery } from '@/db/rates'
 import { moveWallet, saveWallet, walletsQuery } from '@/db/wallets'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
-import { useToday } from '@/shared/date/today'
+import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { Amount } from '../components/amount'
+import { ArchivedWallets } from '../components/archived-wallets'
+import { MissingRates } from '../components/missing-rates'
+import { NoWallets } from '../components/no-wallets'
 import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
 import { walletsTotal } from '../logic/wallet-total'
@@ -50,32 +52,15 @@ export function WalletsPage() {
         <p className="mt-3 text-2xl font-bold" aria-label="Total">
           <Amount minor={total} currency={main.code} />
         </p>
-        {missing.length > 0 && (
-          <p className="text-sm text-caution">
-            {missing.join(', ')} not included, no rate.{' '}
-            <Link to="/settings" className="text-anchor underline">
-              Add a rate
-            </Link>
-          </p>
-        )}
+        {missing.length > 0 && <MissingRates currencies={missing} />}
         {shown.length === 0 ? (
-          <div className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center">
-            <p className="font-semibold">No wallets yet</p>
-            <p className="mt-1 text-muted">Press N to add cash, a card or an envelope.</p>
-          </div>
+          <NoWallets />
         ) : (
           <div className="mt-3">
             <WalletList wallets={shown} mainCurrency={main.code} />
           </div>
         )}
-        {folded.length > 0 && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-muted">Archived ({folded.length})</summary>
-            <div className="mt-2">
-              <WalletList wallets={folded} mainCurrency={main.code} />
-            </div>
-          </details>
-        )}
+        {folded.length > 0 && <ArchivedWallets wallets={folded} mainCurrency={main.code} />}
       </section>
 
       <section
