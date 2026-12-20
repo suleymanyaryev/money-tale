@@ -41,6 +41,20 @@
   --color-error-soft: #FBE3E6;
   --color-error-border: #E3A0AB;
 
+  /* category colours: the icon is light on them */
+  --color-cat-on: #FFFBF2;
+  --color-cat-green: #3B7A3A;
+  --color-cat-teal: #1F7A7A;
+  --color-cat-blue: #2F6FA8;
+  --color-cat-indigo: #4B55A8;
+  --color-cat-purple: #7A4B9E;
+  --color-cat-pink: #B03A74;
+  --color-cat-red: #B0333F;
+  --color-cat-orange: #C2500F;
+  --color-cat-amber: #8F6200;
+  --color-cat-brown: #7A4B2E;
+  --color-cat-slate: #566273;
+
   --font: Onest, Arial, sans-serif;
   --row-height: 32px;           /* tables on web and desktop */
   --row-height-touch: 44px;     /* phone */
@@ -79,6 +93,20 @@
   --color-error-text: #FFADB8;
   --color-error-soft: #47262E;
   --color-error-border: #9C4A58;
+
+  /* category colours: the icon is dark on them */
+  --color-cat-on: #1C1A1E;
+  --color-cat-green: #8CCB86;
+  --color-cat-teal: #7FD0CC;
+  --color-cat-blue: #8CC0F0;
+  --color-cat-indigo: #A9B1F5;
+  --color-cat-purple: #CFA6EE;
+  --color-cat-pink: #F59AC6;
+  --color-cat-red: #FF95A3;
+  --color-cat-orange: #FF9A5C;
+  --color-cat-amber: #F0BF55;
+  --color-cat-brown: #D3A78A;
+  --color-cat-slate: #B3BECC;
 }
 
 /* Follows the system unless data-theme is set to light or dark. */
@@ -115,6 +143,20 @@
     --color-error-text: #FFADB8;
     --color-error-soft: #47262E;
     --color-error-border: #9C4A58;
+
+    /* category colours: the icon is dark on them */
+    --color-cat-on: #1C1A1E;
+    --color-cat-green: #8CCB86;
+    --color-cat-teal: #7FD0CC;
+    --color-cat-blue: #8CC0F0;
+    --color-cat-indigo: #A9B1F5;
+    --color-cat-purple: #CFA6EE;
+    --color-cat-pink: #F59AC6;
+    --color-cat-red: #FF95A3;
+    --color-cat-orange: #FF9A5C;
+    --color-cat-amber: #F0BF55;
+    --color-cat-brown: #D3A78A;
+    --color-cat-slate: #B3BECC;
   }
 }
 
