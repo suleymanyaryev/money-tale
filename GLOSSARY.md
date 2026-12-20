@@ -107,3 +107,7 @@ _Avoid_: Hashtag, label
 **Note**:
 Free text on a transaction. It never holds a **Tag**, **Item**, **Person**, **Event** or quantity.
 _Avoid_: Description, comment
+
+**Quick line**:
+One typed line that fills the fields of one **Transaction** or **Transfer** at once. Only the fields are kept, never the typed text.
+_Avoid_: Shorthand, one-liner, command

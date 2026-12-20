@@ -34,6 +34,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Products, quantity, units and price history](issues/06-products-quantity-price-history.md): optional quantity, unit and size on a transaction; built-in measures and a grown list of counted units; a product is an optional exact thing under one item; a shop is a name; price history is a page per item, compared per comparable unit.
 - [People and debts](issues/07-people-and-debts.md): no debt record; a debt transaction is a normal transaction in the built-in category Debt with one person and a stored direction; the debt per person and currency is computed; forgiving and "someone paid for me" are pairs of ordinary transactions.
 - [Categories: structure and starting list](issues/08-categories.md): every category is an expense or an income category, fixed once used; two levels with an icon each and a colour per top level; four built-in categories outside the tree; created only on the categories page; the starting list and where the old categories go.
+- [One-line entry syntax](issues/09-one-line-entry-syntax.md): the quick line is one input whose text is not kept; a marker per frequent field, `name:value` for rare ones, bare text for the item and a bare number for the amount; a sign only for debts; `>` between wallets for a transfer; unreadable lines are not saved.
 
 ## Not yet specified
 
