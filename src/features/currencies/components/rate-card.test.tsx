@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RateCard } from './rate-card'
 
@@ -10,6 +10,7 @@ const card = (
     { id: 'a', startDate: '2026-11-01', rate: 19.5 },
     { id: 'b', startDate: '2026-12-21', rate: 19.8 },
   ],
+  onSave = vi.fn(),
 ) => (
   <RateCard
     currency="USD"
@@ -17,7 +18,7 @@ const card = (
     rates={rates}
     today={today}
     onDelete={vi.fn()}
-    onSave={vi.fn()}
+    onSave={onSave}
   />
 )
 
@@ -79,5 +80,47 @@ describe('RateCard focus', () => {
     render(card('2026-12-20', []))
     expect(screen.getByLabelText('TMT for 1 USD')).toBeTruthy()
     expect(screen.getByLabelText('TMT for 1 USD').matches(':focus')).toBe(false)
+  })
+})
+
+describe('RateCard saving', () => {
+  it('saves the typed rate with its start date and closes the fields', async () => {
+    const onSave = vi.fn().mockResolvedValue(null)
+    render(card('2026-12-20', undefined, onSave))
+    fireEvent.click(screen.getByRole('button', { name: 'Change rate' }))
+    fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '19,9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenCalledWith({ currency: 'USD', rate: 19.9, startDate: '2026-12-20' })
+    await waitFor(() => expect(screen.queryByLabelText('TMT for 1 USD')).toBeNull())
+  })
+
+  it('shows a refused rate at its field, linked to it, and drops it when the user types', () => {
+    render(card('2026-12-20', []))
+    fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const reason = screen.getByText('A rate must be above zero.')
+    const input = screen.getByLabelText('TMT for 1 USD')
+    expect(input.getAttribute('aria-describedby')).toBe(reason.id)
+
+    fireEvent.change(input, { target: { value: '1' } })
+    expect(screen.queryByText('A rate must be above zero.')).toBeNull()
+  })
+
+  it('says a failed save failed, keeps the text and saves on the next try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('disk full')).mockResolvedValue(null)
+    render(card('2026-12-20', [], onSave))
+    fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '19.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The rate could not be saved. Try again.',
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('TMT for 1 USD').value).toBe('19.5')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(onSave).toHaveBeenCalledTimes(2)
   })
 })
