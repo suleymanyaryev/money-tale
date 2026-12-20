@@ -30,6 +30,7 @@ export function useWalletCommands() {
         id: 'new-wallet',
         title: 'New wallet',
         shortcut: 'n',
+        shortcutPage: '/wallets',
         run: () => {
           if (onWalletsPage) {
             useChosenWallet.setState({ chosen: 'new' })

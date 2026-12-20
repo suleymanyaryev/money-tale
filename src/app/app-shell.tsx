@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
   useCommands(commands)
   useWalletCommands()
-  useShortcutListener()
+  useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
   useApplyTheme()
 
   return (
