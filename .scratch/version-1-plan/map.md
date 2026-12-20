@@ -43,6 +43,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Room for later versions](issues/15-room-for-later-versions.md): no later feature changes a version 1 table; link tables for people and tags, a table per kind, created time for day order, data settings apart from device settings, a locked main currency; budgets and recurring entries are new tables.
 - [Write the feature scope document](issues/16-feature-scope-document.md): `docs/planning/feature-scope.md` is written and replaces `version-1-scope.md`; where tickets disagreed it follows the later one.
 - [Write the data model document](issues/17-data-model-document.md): `docs/planning/data-model.md` lists every version 1 table with columns and types; the amount is signed, a transfer is a shared id with no table, and later features only add.
+- [Milestone order and rewrite](issues/18-milestones-rewrite.md): fifteen milestones in `docs/milestones/`; the entering place is built early and grows; daily use starts after milestone 11 (backup); then scanning, price history, reports and the import last.
 
 ## Not yet specified
 

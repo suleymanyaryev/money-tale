@@ -2,7 +2,7 @@
 
 An offline-first personal finance web app: React, Vite, TypeScript, PowerSync (local SQLite), pnpm.
 
-- Agreed product rules and milestone order: `docs/milestones/README.md`
+- Product rules: `docs/planning/feature-scope.md`. Planned tables: `docs/planning/data-model.md`. Milestone order: `docs/milestones/README.md`
 - Layouts: `docs/layouts/`. Colours and type: `docs/branding/tokens.css`
 - Tables: `src/db/schema.ts`
 - Code layout and import rules: `docs/architecture.md`
