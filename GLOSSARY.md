@@ -1,0 +1,141 @@
+# Money Tale
+
+Recording one person's money: what was bought, for whom, from which wallet.
+
+## Language
+
+**Transaction**:
+One amount of money in or out of one wallet on one date, with exactly one **Category** and at most one **Item**. It never contains item lines.
+_Avoid_: Entry, record, operation
+
+**Wallet**:
+A place money is kept, such as Cash TMT or a bank card, holding one currency. Its balance is its opening balance plus its transactions.
+_Avoid_: Account, pot
+
+**Transfer**:
+Money moved between two of the user's wallets, made of two linked transactions: one out and one in. It is never income or expense.
+_Avoid_: Exchange (a transfer between currencies is still a transfer), outgoing transfer, incoming transfer
+
+**Fee**:
+What a bank takes for a transfer, recorded as an expense that belongs to that transfer.
+_Avoid_: Commission (that is the fee's category)
+
+**Correction**:
+A transaction that makes a wallet's balance match the money really counted in it.
+_Avoid_: Adjust balance, mistake expense, mistake income
+
+**Main currency**:
+The currency all totals are shown in. It is TMT.
+_Avoid_: Base currency, home currency
+
+**Rate**:
+The user's own price of one unit of a currency in the **Main currency**, valid from a date. Every transaction keeps the rate it was saved with.
+_Avoid_: Exchange rate, official rate
+
+**Original amount**:
+The amount and currency a price was named in, when they differ from what left or entered the wallet, such as $50 for a gift paid as 900 TMT.
+_Avoid_: Foreign amount
+
+**Category**:
+The kind of spending or income a transaction is, such as Pharmacy or Salary. A transaction has exactly one, and the list is short. A category may have one parent category, one level only.
+_Avoid_: Group, type
+
+**Category kind**:
+Whether a **Category** is an expense category (money out) or an income category (money in). It gives the direction of every transaction in the category.
+_Avoid_: Category type, sign
+
+**Built-in category**:
+One of Transfer, Debt, Correction and Commission: a **Category** the app owns, outside the list the user manages.
+_Avoid_: System category, special category
+
+**Item**:
+The thing a transaction bought, such as Potato or Labneh cheese. A transaction has at most one, and an item may have one parent item.
+_Avoid_: Item tag, product (a **Product** is an exact thing under an item)
+
+**Product**:
+An exact thing that can be bought, such as Persil 3kg, belonging to one **Item**. A transaction has at most one, and bazaar goods have none.
+_Avoid_: Brand, article, SKU
+
+**Unit**:
+What a quantity is counted or measured in: a built-in measure such as kg or l, or a counted unit such as pack or bottle.
+_Avoid_: Measure unit, packaging
+
+**Size**:
+How much is inside one counted **Unit**, such as 3 kg in a pack or 40 pieces in a pack.
+_Avoid_: Pack size, volume, weight
+
+**Price history**:
+The prices paid per comparable **Unit** for an **Item** over time, by **Product** and **Shop**.
+_Avoid_: Price tracking, price list
+
+**Person**:
+Someone a transaction is for or from, or who owes or is owed money: a single person, a group such as Guests, or an organisation such as an employer.
+_Avoid_: Contact, payee, person tag
+
+**Debt**:
+The amount between the user and a **Person**, in either direction and per currency, worked out from their **Debt transactions**.
+_Avoid_: Loan, liability
+
+**Debt transaction**:
+A transaction in the built-in **Category** Debt with exactly one **Person**: money out to them or money in from them.
+_Avoid_: Loan, debt collection, repayment (as separate kinds)
+
+**Event**:
+A named occasion that transactions belong to, such as Ramadan 2026 or a renovation. A transaction has at most one.
+_Avoid_: Event tag, project
+
+**Receipt**:
+An optional group of transactions entered together from one purchase, sharing a date and **Shop**. It exists whether or not a paper receipt was scanned, and a single transaction needs none.
+_Avoid_: Purchase, bill, order
+
+**Scan**:
+Reading a photo of a paper receipt into proposed transactions, which the user checks and saves in the same grid as typed ones.
+_Avoid_: Import (that is bringing in data from another app), OCR, parse
+
+**Import**:
+Bringing the history from another app's file into Money Tale as ordinary transactions. Each imported transaction remembers the import that made it, so one import can be removed whole.
+_Avoid_: Migration, sync, restore
+
+**Data setting**:
+A setting that belongs to the money data and travels with it in a backup, such as the **Main currency**.
+_Avoid_: Preference, option.
+
+**Device setting**:
+A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
+_Avoid_: Preference, local setting.
+
+**Budget**:
+A planned amount of spending per month, for one category or for all spending. Not in version 1.
+_Avoid_: Limit, plan.
+
+**Recurring entry**:
+A template that proposes the same **Transaction** again on a schedule, for the user to confirm. Not in version 1.
+_Avoid_: Repeat, subscription, scheduled transaction.
+
+**Printed text**:
+The words a shop's receipt prints for one line, kept on the transaction a **Scan** made. The same printed text at the same **Shop** later proposes the same **Item** and **Product**.
+_Avoid_: Raw name, receipt name, alias
+
+**Refund**:
+A transaction marked as money back, in the same **Category** as the original spending, lowering that category's total.
+_Avoid_: Return, reversal
+
+**Period**:
+The months a transaction is for, when they differ from its date, such as a salary paid in December for October.
+_Avoid_: For-period, billing period
+
+**Shop**:
+The place a transaction was bought at. Every transaction from one receipt has the same shop.
+_Avoid_: Place, store, merchant
+
+**Tag**:
+A free label for what no other field says, such as home-ag or refund. A transaction has any number, and a tag never repeats its **Category**, **Item**, **Person**, **Event** or **Shop**.
+_Avoid_: Hashtag, label
+
+**Note**:
+Free text on a transaction. It never holds a **Tag**, **Item**, **Person**, **Event** or quantity.
+_Avoid_: Description, comment
+
+**Quick line**:
+One typed line that fills the fields of one **Transaction** or **Transfer** at once. Only the fields are kept, never the typed text.
+_Avoid_: Shorthand, one-liner, command

@@ -34,4 +34,4 @@
 - **Two tabs open at once:** both show the same data, and changes appear in the other tab.
 - **TypeScript 6, not 7:** typescript-eslint does not support 7 yet.
 - **Safari private windows:** the database cannot open there. The app explains this instead of showing an empty page. Normal windows work.
-- **Still open:** deployment to static hosting.
+- **Still open:** deployment to static hosting. It is finished in milestone 11.

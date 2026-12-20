@@ -29,7 +29,8 @@ Data belongs to the web address. Moving to another address starts empty, so choo
 
 ## Where things are
 
-- `docs/milestones/`: the plan and the agreed rules
+- `docs/milestones/`: the order version 1 is built in
+- `docs/planning/feature-scope.md` and `docs/planning/data-model.md`: the agreed rules and the tables
 - `docs/layouts/`: the layout prototype
 - `docs/branding/tokens.css`: colours and type, used directly by the app
 - `src/db/schema.ts`: tables. Read the warning there before changing one

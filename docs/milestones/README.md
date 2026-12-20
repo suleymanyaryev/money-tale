@@ -1,51 +1,66 @@
 # Money Tale web: milestones
 
-Each milestone delivers one complete feature. They are built in order. Daily use starts after milestone 6, so later milestones can change based on real use.
+Version 1 is built in these fifteen milestones, in order. What the app does and why is in [`feature-scope.md`](../planning/feature-scope.md). What it stores is in [`data-model.md`](../planning/data-model.md). A milestone file says which part of those two it delivers; it does not repeat their rules.
 
 | # | Milestone | Delivers |
 |---|---|---|
-| 1 | [App shell, offline and database](01-app-shell.md) | An installable app that opens without a connection |
-| 2 | [Wallets and currencies](02-wallets-and-currencies.md) | Wallets, balances and exchange rates |
-| 3 | [Categories and tags](03-categories-and-tags.md) | Two-level categories with icons, and tags |
-| 4 | [Transactions and transfers](04-transactions-and-transfers.md) | Day-card list, details, quick add, transfers |
-| 5 | [Keyboard multi-add](05-keyboard-multi-add.md) | Adding many transactions in one grid |
-| 6 | [Backup and restore](06-backup-and-restore.md) | Export and import of all data. **Daily use starts here** |
-| 7 | [Products and shops](07-products-and-shops.md) | Exact products and price history |
-| 8 | [Receipt scanning](08-receipt-scanning.md) | Photo to checked transactions |
-| 9 | [People and debts](09-people-and-debts.md) | Who owes what, with partial repayments |
-| 10 | [Events](10-events.md) | Named date ranges such as a trip |
-| 11 | [Reports](11-reports.md) | Spending by category, tag, event and time |
-| 12 | [Budgets, recurring and CSV import](12-budgets-recurring-import.md) | Monthly limits, repeating entries, old data |
+| 1 | [App shell, offline and database](01-app-shell.md) | An installable app that opens without a connection. Done |
+| 2 | [Wallets, currencies and rates](02-wallets-currencies-and-rates.md) | Wallets, opening balances, the main currency, own rates, balances |
+| 3 | [Categories](03-categories.md) | The category tree, the starting list, the categories page |
+| 4 | [Entering single lines](04-entering-single-lines.md) | The entering place, the quick line, the day's rows, items |
+| 5 | [People, events, tags and shops](05-people-events-tags-and-shops.md) | The four fields and their list pages |
+| 6 | [Receipts](06-receipts.md) | Receipts with a header, a total check and discounts |
+| 7 | [Quantity, units and products](07-quantity-units-and-products.md) | Quantity, unit, size, products, the last price hint |
+| 8 | [Transfers and money details](08-transfers-and-money-details.md) | Transfers with a fee, original amount and rate, refunds, periods |
+| 9 | [Debts, balance check and corrections](09-debts-balance-check-and-corrections.md) | Debt transactions, the debt per person, "count the wallet" |
+| 10 | [Finding and fixing](10-finding-and-fixing.md) | Search, filters, the "to finish" list, changing many at once |
+| 11 | [Backup, restore and CSV export](11-backup-restore-and-csv-export.md) | One backup file, restore, CSV, hosting. **Daily use starts here** |
+| 12 | [Receipt scanning](12-receipt-scanning.md) | A scan fills the grid |
+| 13 | [Price history](13-price-history.md) | A page per item with its prices over time |
+| 14 | [Reports](14-reports.md) | The report page and its charts |
+| 15 | [MoneyLover import](15-moneylover-import.md) | The whole old history |
 
-## Agreed rules
+## How the order was chosen
 
-**Data**
-- One transaction per bought item. A transaction never contains item lines. One kilogram of tomatoes is `Food & Beverage > Fruits & Veggies`, `#tomato`, 1 kg.
-- Every transaction has one category, one wallet and any number of tags. Quantity, unit, note and product are optional.
-- Items from one receipt stay separate transactions and share a receipt link, which is shown only in the details.
-- Tags are general (`#milk`). A product is exact ("Milk 2.5% 1 l") and optional. Picking one fills in category, tag and unit.
-- IDs are UUIDv7, created on the device.
-- Amounts are stored as whole minor units (tenge, cents), never as floating-point numbers.
+- **The entering place comes early and grows.** It is the heart of the app and the riskiest part, so milestone 4 builds it with the basic fields. Milestones 5 to 9 each add their fields to the row, to the quick line and to a list page.
+- **Daily use starts after milestone 11.** By then every typed recording feature exists, so nothing recorded in Money Tale is poorer than it was in MoneyLover, and nothing has to hide in the note. MoneyLover is used until that day.
+- **Backup is built once, just before daily use.** Built earlier, it would be reworked with every new table.
+- **Scanning comes right after daily use starts.** It serves the version 1 test most directly. Price history and reports need some weeks of data before they show anything.
+- **Milestones 12 to 15 can change with real use.** Two points stay fixed: receipt scanning comes after every typed recording feature, and the MoneyLover import is last.
 
-**Currencies**
-- TMT, USD, EUR, GBP, RUB, TRY and CNY. Totals are shown in TMT by default, changeable in settings.
-- Each wallet has one currency. A purchase in another currency stores both the original amount and the amount taken from the wallet.
-- Each transaction keeps the rate it was saved with.
+## When version 1 is finished
 
-**Interface**
-- Layout: `docs/layouts/index.html`. Colours and type: `docs/branding/tokens.css`.
-- Expenses are red, income is green, and every amount also has a minus or plus sign.
-- English only. Light and dark themes follow the system.
+The evening with 4 long receipts is timed twice: typed by hand when daily use starts (after milestone 11), and with scanning after milestone 12.
+
+Version 1 is finished when milestone 15 is done and the scanned evening takes about 15 minutes.
+
+## What a milestone file holds
+
+- **Goal:** one sentence.
+- **Stories:** the user stories it delivers, copied from the feature scope. They are the checklist.
+- **Rules:** links to the sections of the feature scope that hold the rules. The rules are not copied.
+- **Not included:** what a reader could expect here and gets in another milestone.
+- **Done when:** checks that are specific to this milestone.
+- **Tables released:** the tables and columns from the data model that this milestone creates.
+
+## Tables and columns
+
+- A milestone creates only the tables and columns its features need. `transactions` starts with ten columns in milestone 4 and gets the rest in later milestones. Adding a column later is safe.
+- A released table or column is never renamed or removed, so each is created exactly as `data-model.md` describes it.
+- When a milestone ships, its tables and columns are added to the released list in `src/db/schema.test.ts`.
+- Built-in rows with fixed ids (the four built-in categories and the six measures) are created by the first milestone that uses them.
 
 ## Every milestone is done only when
 
 - [ ] Everything new works by keyboard alone, and its shortcuts are listed in the command palette
 - [ ] Everything new works with the network off, unless the milestone says otherwise
-- [ ] It works at desktop and phone width, in light and dark
-- [ ] Deleting anything can be undone
+- [ ] Every page opens and is readable at phone width. Entering and editing are made good on the laptop only
+- [ ] It works in light and dark
+- [ ] A delete can be undone right after it
 - [ ] Data from the previous milestone still opens after the update
+- [ ] From milestone 12 on: new tables and columns are in the backup and come back on restore
 - [ ] Unit tests cover the money logic, and one Playwright test covers the main flow offline
 
-## Not planned for the web app yet
+## Not in version 1
 
-Sync, accounts and login, credit cards, loan interest, translations, location tracking. Sync with PowerSync comes after these milestones. The iOS and desktop apps have their own repositories and milestones.
+Sync between devices, phone quick add and scanning on the phone, event budgets and event pages, monthly budgets, recurring entries, automatic backup, saved reports, and the iOS and desktop apps. The full list, and what each adds to the tables, is in [Later versions](../planning/feature-scope.md#later-versions) and in [What later versions add](../planning/data-model.md#what-later-versions-add).
