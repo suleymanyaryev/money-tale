@@ -92,6 +92,10 @@ _Avoid_: Purchase, bill, order
 Reading a photo of a paper receipt into proposed transactions, which the user checks and saves in the same grid as typed ones.
 _Avoid_: Import (that is bringing in data from another app), OCR, parse
 
+**Import**:
+Bringing the history from another app's file into Money Tale as ordinary transactions. Each imported transaction remembers the import that made it, so one import can be removed whole.
+_Avoid_: Migration, sync, restore
+
 **Printed text**:
 The words a shop's receipt prints for one line, kept on the transaction a **Scan** made. The same printed text at the same **Shop** later proposes the same **Item** and **Product**.
 _Avoid_: Raw name, receipt name, alias

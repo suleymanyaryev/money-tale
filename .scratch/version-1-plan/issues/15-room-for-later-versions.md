@@ -23,3 +23,5 @@ From "Reports in version 1": version 1 reports need no stored field. Of the late
 From "Backup and restore": the backup file carries a format version and lists rows per table, so a later table or column is added to the file without breaking old files. Settings split into data settings (restored) and device settings (kept, with the last backup date).
 
 From "Receipt scanning": a transaction gains an optional printed text. A receipt can have several photos, kept outside rows and referenced by id, so they need their own rows. Products gain no barcode. The "keep receipt photos" setting and the API key are device settings.
+
+From "MoneyLover import": a transaction gains an optional reference to the import that made it, and each import is a row of its own (file name, date run, date range). The import's kept choices (tag table, category rules, pairs) stay on the device and are not synced data.
