@@ -8,7 +8,9 @@ const sqlTypes: Record<string, string> = { TEXT: 'TEXT', INTEGER: 'INTEGER', REA
 
 function sqlType(table: string, column: { name: string; type?: string }) {
   const type = column.type && sqlTypes[column.type]
-  if (!type) throw new Error(`Column ${table}.${column.name} has no usable type: ${column.type}`)
+  if (!type) {
+    throw new Error(`Column ${table}.${column.name} has no usable type: ${column.type}`)
+  }
   return type
 }
 

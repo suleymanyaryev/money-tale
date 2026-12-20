@@ -62,11 +62,14 @@ function findBreakingChanges(promised: typeof released, tables: SchemaTable[]) {
         `Table ${name} had the view name ${table.view} and now has ${current.viewName}.`,
       )
     }
-    if (!current.localOnly) problems.push(`Table ${name} lost its localOnly flag.`)
+    if (!current.localOnly) {
+      problems.push(`Table ${name} lost its localOnly flag.`)
+    }
     for (const [column, type] of Object.entries(table.columns)) {
       const found = current.columns.find((candidate) => candidate.name === column)
-      if (!found) problems.push(`Column ${name}.${column} is gone or was renamed.`)
-      else if (found.type !== type) {
+      if (!found) {
+        problems.push(`Column ${name}.${column} is gone or was renamed.`)
+      } else if (found.type !== type) {
         problems.push(`Column ${name}.${column} was ${type} and is now ${found.type}.`)
       }
     }

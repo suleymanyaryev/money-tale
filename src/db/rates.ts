@@ -31,7 +31,9 @@ export interface RateDraft {
 }
 
 export async function saveRate({ currency, rate, startDate }: RateDraft) {
-  if (!Number.isFinite(rate) || rate <= 0) throw new IntegrityError('A rate must be above zero')
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new IntegrityError('A rate must be above zero')
+  }
 
   return powerSync.writeTransaction(async (tx) => {
     if ((await readMainCurrency(tx)) === currency) {
@@ -85,7 +87,9 @@ export async function restoreRate({ row, mainCurrency }: DeletedRate) {
       'SELECT id FROM rates WHERE currency = ? AND start_date = ?',
       [row.currency, row.start_date],
     )
-    if (same) throw new IntegrityError('There is a rate for the same currency and date again')
+    if (same) {
+      throw new IntegrityError('There is a rate for the same currency and date again')
+    }
 
     await tx.execute(
       'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',

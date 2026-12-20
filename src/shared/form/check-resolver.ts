@@ -9,10 +9,14 @@ export function checkResolver<Values extends FieldValues, Draft>(
 ): Resolver<Values, unknown, Draft> {
   return (values) => {
     const result = check(values)
-    if (result.ok) return { values: result.draft, errors: {} }
+    if (result.ok) {
+      return { values: result.draft, errors: {} }
+    }
     const errors: Record<string, FieldError> = {}
     for (const [field, message] of Object.entries(result.errors)) {
-      if (message) errors[field] = { type: 'check', message }
+      if (message) {
+        errors[field] = { type: 'check', message }
+      }
     }
     return { values: {}, errors: errors as FieldErrors<Values> }
   }

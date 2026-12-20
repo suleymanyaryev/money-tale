@@ -22,11 +22,17 @@ export function walletsTotal(wallets: Balance[], rates: RateOn[], mainCurrency: 
   const values = wallets.map(({ currency, balance, archived }) => {
     const rate = rates.find((valid) => valid.currency === currency)?.rate
     let line: { value?: number; rate?: number } = {}
-    if (currency === mainCurrency) line = { value: balance }
-    else if (rate !== undefined) line = { value: convertMinor(balance, rate), rate }
+    if (currency === mainCurrency) {
+      line = { value: balance }
+    } else if (rate !== undefined) {
+      line = { value: convertMinor(balance, rate), rate }
+    }
     if (!archived) {
-      if (line.value !== undefined) total += line.value
-      else if (!missing.includes(currency)) missing.push(currency)
+      if (line.value !== undefined) {
+        total += line.value
+      } else if (!missing.includes(currency)) {
+        missing.push(currency)
+      }
     }
     return line
   })

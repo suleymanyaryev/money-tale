@@ -19,7 +19,9 @@ export async function setMainCurrency(code: CurrencyCode) {
     // Every rate is expressed in the main currency, so it can change only while there are none.
     if (current && current !== code) {
       const rate = await tx.getOptional('SELECT id FROM rates LIMIT 1')
-      if (rate) throw new IntegrityError('The main currency cannot change while rates are saved')
+      if (rate) {
+        throw new IntegrityError('The main currency cannot change while rates are saved')
+      }
     }
     await (current
       ? tx.execute('UPDATE data_settings SET value = ? WHERE id = ?', [code, mainCurrencyKey])

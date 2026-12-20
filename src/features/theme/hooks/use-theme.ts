@@ -7,7 +7,9 @@ import { saveTheme, setSavedTheme } from '../utils/save-theme'
 
 export function useTheme(): Theme | undefined {
   const rows = useLiveQuery(settingQuery('theme'))
-  if (!rows) return undefined
+  if (!rows) {
+    return undefined
+  }
   const value = rows[0]?.value
   return isTheme(value) ? value : 'system'
 }
@@ -16,7 +18,9 @@ export function useTheme(): Theme | undefined {
 export function useApplyTheme() {
   const theme = useTheme()
   useEffect(() => {
-    if (!theme) return
+    if (!theme) {
+      return
+    }
     setSavedTheme(theme)
     applyTheme(theme)
   }, [theme])
@@ -32,7 +36,9 @@ export function useThemeChoice() {
     const choice = { theme, replaces: saved }
     setChosen(choice)
     const stored = await saveTheme(theme)
-    if (!stored) setChosen((current) => (current === choice ? undefined : current))
+    if (!stored) {
+      setChosen((current) => (current === choice ? undefined : current))
+    }
   }
   return { theme: saving ? chosen.theme : saved, saving, choose }
 }

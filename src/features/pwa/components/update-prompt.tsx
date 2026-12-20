@@ -18,7 +18,9 @@ export function UpdatePrompt() {
     ),
   )
 
-  if (update === 'none' || update === dismissed) return null
+  if (update === 'none' || update === dismissed) {
+    return null
+  }
   return (
     <div
       role="status"

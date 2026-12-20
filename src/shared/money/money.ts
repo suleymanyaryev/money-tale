@@ -9,15 +9,23 @@ export type ParsedAmount = { ok: true; minor: number } | { ok: false; reason: st
 export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
   const decimals = decimalsOf(code)
   const typed = text.replaceAll(/\s/g, '')
-  if (typed === '') return { ok: true, minor: 0 }
+  if (typed === '') {
+    return { ok: true, minor: 0 }
+  }
 
   const match = /^(-?)(\d+)(?:[.,](\d+))?$/.exec(typed)
-  if (!match) return { ok: false, reason: 'Type a number, such as 1840.50.' }
+  if (!match) {
+    return { ok: false, reason: 'Type a number, such as 1840.50.' }
+  }
   const [, minus, whole, fraction = ''] = match
-  if (fraction.length > decimals) return { ok: false, reason: `Use at most ${decimals} decimals.` }
+  if (fraction.length > decimals) {
+    return { ok: false, reason: `Use at most ${decimals} decimals.` }
+  }
 
   const minor = Number(whole + fraction.padEnd(decimals, '0'))
-  if (!Number.isSafeInteger(minor)) return { ok: false, reason: 'That amount is too large.' }
+  if (!Number.isSafeInteger(minor)) {
+    return { ok: false, reason: 'That amount is too large.' }
+  }
   // 0 - minor, because -0 would not equal 0 when two amounts are compared.
   return { ok: true, minor: minus ? 0 - minor : minor }
 }

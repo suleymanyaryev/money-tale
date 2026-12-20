@@ -26,7 +26,9 @@ export interface WalletDraft {
 
 export async function saveWallet(draft: WalletDraft) {
   const name = draft.name.trim()
-  if (!name) throw new IntegrityError('A wallet needs a name')
+  if (!name) {
+    throw new IntegrityError('A wallet needs a name')
+  }
 
   return powerSync.writeTransaction(async (tx) => {
     await assertUnique(tx, 'wallets', 'name', name, draft.id)
@@ -67,7 +69,9 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
       `SELECT id, position FROM wallets WHERE archived = 0 AND position ${up ? '<' : '>'} ? ORDER BY position ${up ? 'DESC' : 'ASC'} LIMIT 1`,
       [here.position],
     )
-    if (!neighbour) return
+    if (!neighbour) {
+      return
+    }
 
     const now = new Date().toISOString()
     const update = 'UPDATE wallets SET position = ?, updated_at = ? WHERE id = ?'
@@ -81,8 +85,9 @@ async function assertNotArchived(tx: WriteTx, id: string) {
     'SELECT archived FROM wallets WHERE id = ?',
     [id],
   )
-  if (row?.archived)
+  if (row?.archived) {
     throw new IntegrityError('An archived wallet cannot be changed. Bring it back first.')
+  }
 }
 
 /** The wallet keeps its place, so it returns there when brought back. */

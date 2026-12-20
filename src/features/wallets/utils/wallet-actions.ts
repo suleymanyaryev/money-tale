@@ -32,12 +32,16 @@ export const bringBack = (id: string) =>
 export const deleteWithUndo = (id: string) =>
   attempt('Could not delete the wallet', async () => {
     const row = await deleteWallet(id)
-    if (useChosenWallet.getState().chosen === id) useChosenWallet.setState({ chosen: undefined })
+    if (useChosenWallet.getState().chosen === id) {
+      useChosenWallet.setState({ chosen: undefined })
+    }
     showMessage('Wallet deleted.', async () => {
       try {
         await restoreWallet(row)
       } catch (error) {
-        if (!(error instanceof NameTakenError)) throw error
+        if (!(error instanceof NameTakenError)) {
+          throw error
+        }
         showMessage(`Not undone. Another wallet is called “${row.name}” now.`)
       }
     })

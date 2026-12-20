@@ -15,7 +15,9 @@ export function RatesSettings() {
   const used = useLiveQuery(usedCurrenciesQuery)
   const today = useToday()
   const [opened, setOpened] = useState<CurrencyCode[]>([])
-  if (!main || !rates || !used) return null
+  if (!main || !rates || !used) {
+    return null
+  }
 
   const usedCodes = new Set(used.map(({ currency }) => currency))
   const shown = currencies

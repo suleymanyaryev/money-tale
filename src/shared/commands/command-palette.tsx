@@ -51,11 +51,18 @@ function PaletteBody({
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing || found.length === 0) return
-    if (event.key === 'ArrowDown') setActive((current + 1) % found.length)
-    else if (event.key === 'ArrowUp') setActive((current - 1 + found.length) % found.length)
-    else if (event.key === 'Enter') run(found[current]!)
-    else return
+    if (event.nativeEvent.isComposing || found.length === 0) {
+      return
+    }
+    if (event.key === 'ArrowDown') {
+      setActive((current + 1) % found.length)
+    } else if (event.key === 'ArrowUp') {
+      setActive((current - 1 + found.length) % found.length)
+    } else if (event.key === 'Enter') {
+      run(found[current]!)
+    } else {
+      return
+    }
     event.preventDefault()
   }
 
@@ -86,7 +93,9 @@ function PaletteBody({
             role="option"
             aria-selected={index === current}
             ref={(node) => {
-              if (index === current) node?.scrollIntoView({ block: 'nearest' })
+              if (index === current) {
+                node?.scrollIntoView({ block: 'nearest' })
+              }
             }}
             onClick={() => run(command)}
             className={cn(

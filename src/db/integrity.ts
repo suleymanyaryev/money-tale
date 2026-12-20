@@ -15,14 +15,18 @@ export class NameTakenError extends IntegrityError {
 
 const identifier = /^[a-z_]+$/
 const safe = (name: string) => {
-  if (!identifier.test(name)) throw new Error(`Not a valid table or column name: ${name}`)
+  if (!identifier.test(name)) {
+    throw new Error(`Not a valid table or column name: ${name}`)
+  }
   return name
 }
 
 /** Stands in for a foreign key. */
 export async function assertExists(tx: WriteTx, table: string, id: string) {
   const row = await tx.getOptional(`SELECT id FROM ${safe(table)} WHERE id = ?`, [id])
-  if (!row) throw new IntegrityError(`No row in ${table} has the id ${id}`)
+  if (!row) {
+    throw new IntegrityError(`No row in ${table} has the id ${id}`)
+  }
 }
 
 /**

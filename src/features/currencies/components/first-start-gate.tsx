@@ -12,6 +12,8 @@ export function FirstStartGate({
   onStarted: () => void
 }) {
   const mainCurrency = useMainCurrency()
-  if (mainCurrency === undefined) return null
+  if (mainCurrency === undefined) {
+    return null
+  }
   return mainCurrency ? children : <FirstStart onStarted={onStarted} />
 }

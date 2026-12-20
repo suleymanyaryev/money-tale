@@ -11,7 +11,9 @@ interface WalletPaneProps extends WalletFormProps {
 /** Give it a new `key` for each wallet, so that the fields start again. */
 export function WalletPane({ onBringBack, ...formProps }: WalletPaneProps) {
   const { wallet } = formProps
-  if (!wallet?.archived) return <WalletForm {...formProps} />
+  if (!wallet?.archived) {
+    return <WalletForm {...formProps} />
+  }
   return (
     <div className="grid max-w-md gap-5">
       <div>

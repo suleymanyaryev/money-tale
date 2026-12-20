@@ -31,14 +31,22 @@ export function shortcutLabel(shortcut: Shortcut) {
   const capital = key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1)
   const name = arrow ?? capital
   const mac = isMac()
-  if (shortcut.startsWith('alt+')) return `${mac ? '⌥' : 'Alt'} ${name}`
-  if (shortcut.startsWith('mod+')) return `${mac ? '⌘' : 'Ctrl'} ${name}`
+  if (shortcut.startsWith('alt+')) {
+    return `${mac ? '⌥' : 'Alt'} ${name}`
+  }
+  if (shortcut.startsWith('mod+')) {
+    return `${mac ? '⌘' : 'Ctrl'} ${name}`
+  }
   return name
 }
 
 /** True while keys belong to a text field, so single-key shortcuts must not run. */
 export function isTyping(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false
-  if (target instanceof HTMLInputElement) return !/^(radio|checkbox|button)$/.test(target.type)
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  if (target instanceof HTMLInputElement) {
+    return !/^(radio|checkbox|button)$/.test(target.type)
+  }
   return target.isContentEditable || /^(TEXTAREA|SELECT)$/.test(target.tagName)
 }

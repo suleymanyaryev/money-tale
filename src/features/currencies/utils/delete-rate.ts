@@ -15,7 +15,9 @@ export async function deleteRateWithUndo(id: string) {
     try {
       await restoreRate(row)
     } catch (error) {
-      if (!(error instanceof IntegrityError)) throw error
+      if (!(error instanceof IntegrityError)) {
+        throw error
+      }
       showMessage(`Not undone. ${error.message}.`)
     }
   })

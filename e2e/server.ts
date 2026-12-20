@@ -41,8 +41,11 @@ async function startServer(): Promise<AppServer> {
         path === '/' ? 'index.html' : path,
       )
     } catch {
-      if (extname(path)) response.writeHead(404).end()
-      else send(await readFile('dist/index.html'), 'index.html')
+      if (extname(path)) {
+        response.writeHead(404).end()
+      } else {
+        send(await readFile('dist/index.html'), 'index.html')
+      }
     }
   }
   const server = createServer((request, response) => void serve(request, response))

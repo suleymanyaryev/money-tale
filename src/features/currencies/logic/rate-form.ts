@@ -20,10 +20,15 @@ export function checkRateForm({ currency, rate, startDate }: RateValues): RateFo
   const typed = rate.replaceAll(/\s/g, '')
   const value = Number(typed.replace(',', '.'))
   let rateError
-  if (!/^-?\d+(?:[.,]\d+)?$/.test(typed)) rateError = 'Type a number, such as 19.5.'
-  else if (value <= 0) rateError = 'A rate must be above zero.'
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(typed)) {
+    rateError = 'Type a number, such as 19.5.'
+  } else if (value <= 0) {
+    rateError = 'A rate must be above zero.'
+  }
 
-  if (startDate && !rateError) return { ok: true, draft: { currency, rate: value, startDate } }
+  if (startDate && !rateError) {
+    return { ok: true, draft: { currency, rate: value, startDate } }
+  }
   return {
     ok: false,
     errors: {

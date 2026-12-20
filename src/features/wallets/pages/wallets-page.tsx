@@ -23,7 +23,9 @@ export function WalletsPage() {
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
-  if (!wallets || !rates || !main) return null
+  if (!wallets || !rates || !main) {
+    return null
+  }
 
   const { total, values, missing } = walletsTotal(wallets, rates, main.code)
   const priced = wallets.map((wallet, index) => ({ ...wallet, ...values[index] }))

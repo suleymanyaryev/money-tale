@@ -45,11 +45,17 @@ export async function runMigrations(tx: WriteTx, list: Migration[] = migrations)
   ])
   const current = row ? Number(row.value) : 0
   const latest = list.at(-1)?.version ?? 0
-  if (current > latest) throw new DatabaseTooNewError()
-  if (current === latest) return
+  if (current > latest) {
+    throw new DatabaseTooNewError()
+  }
+  if (current === latest) {
+    return
+  }
 
   for (const migration of list) {
-    if (migration.version > current) await migration.up(tx)
+    if (migration.version > current) {
+      await migration.up(tx)
+    }
   }
   await setMeta(tx, 'schema_version', String(latest))
 }

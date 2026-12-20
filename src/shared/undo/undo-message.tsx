@@ -22,7 +22,9 @@ export function UndoMessage() {
   const [focused, setFocused] = useState<typeof message>()
 
   useEffect(() => {
-    if (!message || focused === message) return
+    if (!message || focused === message) {
+      return
+    }
     const timer = setTimeout(() => useUndoStore.setState({ message: undefined }), showFor)
     return () => clearTimeout(timer)
   }, [message, focused])

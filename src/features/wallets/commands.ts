@@ -20,7 +20,9 @@ export function useWalletCommands() {
   const archived = wallets?.find(({ id }) => id === chosen)?.archived
   const commands = useMemo<Command[]>(() => {
     const move = (direction: 'up' | 'down') => {
-      if (!chosen || archived !== 0) return
+      if (!chosen || archived !== 0) {
+        return
+      }
       // The palette closing takes the focus away from the list.
       void moveWallet(chosen, direction).then(() => focusWallet(chosen))
     }
