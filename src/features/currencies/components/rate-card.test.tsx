@@ -13,6 +13,7 @@ const card = (today: string) => (
       { id: 'b', startDate: '2026-12-21', rate: 19.8 },
     ]}
     today={today}
+    onDelete={vi.fn()}
     onSave={vi.fn()}
   />
 )

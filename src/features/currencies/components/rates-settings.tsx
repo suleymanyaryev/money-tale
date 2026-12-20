@@ -6,6 +6,7 @@ import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { useToday } from '@/shared/date/today'
 import { Button } from '@/shared/ui/button'
 import { useMainCurrency } from '../hooks/use-main-currency'
+import { deleteRateWithUndo } from '../utils/delete-rate'
 import { RateCard } from './rate-card'
 
 export function RatesSettings() {
@@ -47,6 +48,7 @@ export function RatesSettings() {
             mainCurrency={main.code}
             rates={rates.filter(({ currency }) => currency === code)}
             today={today}
+            onDelete={(id) => void deleteRateWithUndo(id)}
             onSave={saveRate}
           />
         ))}

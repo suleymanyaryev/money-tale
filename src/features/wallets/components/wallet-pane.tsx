@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ArchiveRestore, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/db/integrity'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
@@ -11,21 +11,44 @@ import { Amount } from './amount'
 
 interface WalletPaneProps {
   /** Missing for a new wallet. */
-  wallet?: { name: string; currency: CurrencyCode; balance: number }
+  wallet?: { name: string; currency: CurrencyCode; balance: number; archived?: number }
   mainCurrency: CurrencyCode
   canMoveUp?: boolean
   canMoveDown?: boolean
   onMove?: (direction: 'up' | 'down') => void
+  onArchive?: () => void
+  onBringBack?: () => void
+  onDelete?: () => void
   onSave: (draft: { name: string; currency: CurrencyCode; openingBalance: number }) => Promise<void>
 }
 
 /** Give it a new `key` for each wallet, so that the fields start again. */
-export function WalletPane({
+export function WalletPane(props: WalletPaneProps) {
+  const { wallet, onBringBack } = props
+  if (!wallet?.archived) return <WalletForm {...props} />
+  return (
+    <div className="grid max-w-md gap-5">
+      <div>
+        <h2 className="text-lg font-bold">{wallet.name}</h2>
+        <p className="mt-1 text-muted">Archived. It keeps its name and history.</p>
+      </div>
+      <div>
+        <Button primary onClick={onBringBack}>
+          <ArchiveRestore size={14} aria-hidden /> Bring back
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function WalletForm({
   wallet,
   mainCurrency,
   canMoveUp,
   canMoveDown,
   onMove,
+  onArchive,
+  onDelete,
   onSave,
 }: WalletPaneProps) {
   const [name, setName] = useState(wallet?.name ?? '')
@@ -35,21 +58,23 @@ export function WalletPane({
     wallet ? editableAmount(wallet.balance, wallet.currency) : '',
   )
   const [errors, setErrors] = useState<{ name?: string; balance?: string }>({})
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
 
   const submit = async () => {
     const result = checkWalletForm({ name, currency, balance })
     setErrors(result.ok ? {} : result.errors)
-    setFailed(false)
+    setFailed(undefined)
     if (!result.ok) return
     try {
       await onSave(result.draft)
     } catch (error) {
-      if (error instanceof IntegrityError) {
+      if (error instanceof NameTakenError) {
         setErrors({ name: 'Another wallet already has this name.' })
+      } else if (error instanceof IntegrityError) {
+        setFailed(error.message)
       } else {
         console.error('Could not save the wallet', error)
-        setFailed(true)
+        setFailed('The wallet could not be saved. Try again.')
       }
     }
   }
@@ -106,7 +131,7 @@ export function WalletPane({
       </p>
       {failed && (
         <p role="alert" className="text-danger">
-          The wallet could not be saved. Try again.
+          {failed}
         </p>
       )}
       <div>
@@ -121,6 +146,12 @@ export function WalletPane({
           </Button>
           <Button disabled={!canMoveDown} onClick={() => onMove?.('down')}>
             <ArrowDown size={14} aria-hidden /> Move down
+          </Button>
+          <Button onClick={onArchive}>
+            <Archive size={14} aria-hidden /> Archive
+          </Button>
+          <Button onClick={onDelete}>
+            <Trash2 size={14} aria-hidden /> Delete
           </Button>
         </div>
       )}

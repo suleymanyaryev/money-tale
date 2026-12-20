@@ -1,10 +1,19 @@
 import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError } from './integrity'
+import { IntegrityError, NameTakenError } from './integrity'
 import type { MigrationTx } from './migrations'
 import type { Database } from './schema'
 import { testDb } from './test-db'
-import { moveWallet, saveWallet, usedCurrenciesQuery, walletsQuery } from './wallets'
+import {
+  archiveWallet,
+  deleteWallet,
+  moveWallet,
+  restoreWallet,
+  saveWallet,
+  unarchiveWallet,
+  usedCurrenciesQuery,
+  walletsQuery,
+} from './wallets'
 
 /** The real database cannot start under test, so its writes go to the test database instead. */
 const current = vi.hoisted(() => ({ tx: undefined as MigrationTx | undefined }))
@@ -24,9 +33,10 @@ vi.mock('./database', () => ({
 
 async function readWallets() {
   const { sql, parameters } = walletsQuery.compile()
-  return current.tx!.getAll<{ name: string; currency: string; balance: number }>(sql, [
-    ...parameters,
-  ])
+  return current.tx!.getAll<{ name: string; currency: string; balance: number; archived: number }>(
+    sql,
+    [...parameters],
+  )
 }
 
 const names = async () => {
@@ -229,6 +239,108 @@ describe('wallets', () => {
     it('refuses a wallet that is not there', async () => {
       await expect(moveWallet('gone', 'up')).rejects.toThrow(IntegrityError)
     })
+  })
+})
+
+const archivedNames = async () => {
+  const rows = await readWallets()
+  return rows.filter((row) => row.archived).map((row) => row.name)
+}
+
+describe('archiving', () => {
+  it('archives a wallet with no money and keeps it in the list for the page to fold', async () => {
+    const [, card] = await three()
+    await archiveWallet(card!)
+    expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+    expect(await archivedNames()).toEqual(['Card'])
+  })
+
+  it.each([100, -100])(
+    'refuses to archive a wallet with a balance of %i, with the reason',
+    async (openingBalance) => {
+      const id = await saveWallet(wallet('Cash', { openingBalance }))
+      const failure = archiveWallet(id)
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow('balance must be zero')
+      expect(await archivedNames()).toEqual([])
+    },
+  )
+
+  it('refuses a wallet that is not there', async () => {
+    await expect(archiveWallet('gone')).rejects.toThrow(IntegrityError)
+    await expect(unarchiveWallet('gone')).rejects.toThrow(IntegrityError)
+  })
+
+  it('brings a wallet back to its old place, also after others were moved around it', async () => {
+    const [, card, savings] = await three()
+    await archiveWallet(card!)
+    await moveWallet(savings!, 'up')
+    await saveWallet(wallet('Jar'))
+    await unarchiveWallet(card!)
+    expect(await archivedNames()).toEqual([])
+    expect(await names()).toEqual(['Savings', 'Card', 'Cash', 'Jar'])
+  })
+
+  it('refuses to change an archived wallet until it is brought back', async () => {
+    const id = await saveWallet(wallet('Cash'))
+    await archiveWallet(id)
+    const failure = saveWallet({ ...wallet('Cash', { openingBalance: 5 }), id })
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.not.toBeInstanceOf(NameTakenError)
+    expect(await readWallets()).toEqual([expect.objectContaining({ balance: 0 })])
+
+    await unarchiveWallet(id)
+    await expect(saveWallet({ ...wallet('Cash', { openingBalance: 5 }), id })).resolves.toBe(id)
+  })
+
+  it('reports a used name as its own kind of refusal', async () => {
+    await saveWallet(wallet('Cash'))
+    await expect(saveWallet(wallet('cash'))).rejects.toBeInstanceOf(NameTakenError)
+  })
+})
+
+const rowOf = (id: string) =>
+  current.tx!.getOptional<Record<string, unknown>>('SELECT * FROM wallets WHERE id = ?', [id])
+
+describe('deleting and undoing', () => {
+  it('removes the wallet at once', async () => {
+    const [, card] = await three()
+    await deleteWallet(card!)
+    expect(await names()).toEqual(['Cash', 'Savings'])
+  })
+
+  it('refuses a wallet that is not there', async () => {
+    await expect(deleteWallet('gone')).rejects.toThrow(IntegrityError)
+  })
+
+  it('puts the same row back, with its id, position and times', async () => {
+    const [, card] = await three()
+    await current.tx!.execute(
+      "UPDATE wallets SET created_at = '2026-01-01T00:00:00.000Z', updated_at = '2026-02-02T00:00:00.000Z' WHERE id = ?",
+      [card],
+    )
+    const before = await rowOf(card!)
+    const deleted = await deleteWallet(card!)
+    await restoreWallet(deleted)
+    expect(await rowOf(card!)).toEqual(before)
+    expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
+  })
+
+  it('refuses to put it back when another wallet has taken the name', async () => {
+    const [, card] = await three()
+    const deleted = await deleteWallet(card!)
+    await saveWallet(wallet('CARD'))
+    const failure = restoreWallet(deleted)
+    await expect(failure).rejects.toBeInstanceOf(NameTakenError)
+    expect(await names()).toEqual(['Cash', 'Savings', 'CARD'])
+  })
+
+  it('makes room when a wallet has taken its place at the end', async () => {
+    const ids = await three()
+    const deleted = await deleteWallet(ids[2]!)
+    await saveWallet(wallet('Jar'))
+    await restoreWallet(deleted)
+    expect(await names()).toEqual(['Cash', 'Card', 'Savings', 'Jar'])
   })
 })
 

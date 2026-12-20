@@ -80,6 +80,39 @@ test('shows a currency that only has a later rate with its fields open, at phone
   expect(overflow).toBe(0)
 })
 
+test('deletes a rate with Undo, unlocks the main currency with the last one, and refuses a stale Undo', async ({
+  page,
+  app,
+}) => {
+  await startWithDollarWallet(page, app.url)
+  const usd = page.getByRole('form', { name: 'USD rate' })
+  const message = page.getByRole('status')
+  await usd.getByLabel('TMT for 1 USD').fill('19.5')
+  await usd.getByLabel('Starts on').fill('2026-11-01')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
+
+  await page.getByText('All rates (1)').click()
+  await page.getByRole('button', { name: 'Delete the rate from 1 Nov 2026' }).click()
+  await expect(message).toContainText('Rate deleted.')
+  await expect(page.getByText('USD has no rate today')).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeEnabled()
+
+  await message.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('1 USD = 19.5 TMT')).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
+
+  await page.getByText('All rates (1)').click()
+  await page.getByRole('button', { name: 'Delete the rate from 1 Nov 2026' }).click()
+  await expect(message).toContainText('Rate deleted.')
+  await usd.getByLabel('TMT for 1 USD').fill('20')
+  await usd.getByLabel('Starts on').fill('2026-11-01')
+  await page.keyboard.press('Enter')
+  await message.getByRole('button', { name: 'Undo' }).click()
+  await expect(message).toContainText('Not undone. There is a rate for the same currency and date')
+  await expect(page.getByText('1 USD = 20 TMT')).toBeVisible()
+})
+
 test('totals the wallets at the rate valid today, also in another tab', async ({
   page,
   context,

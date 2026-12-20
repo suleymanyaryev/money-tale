@@ -9,6 +9,7 @@ const meta = preview.meta({
     mainCurrency: 'TMT',
     today: '2026-12-20',
     rates: [],
+    onDelete: fn(),
     onSave: fn(async () => {}),
   },
   parameters: { layout: 'padded' },
@@ -51,5 +52,14 @@ export const NotSaved = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByLabelText('TMT for 1 USD'), '19.5{Enter}')
     await expect(await canvas.findByRole('alert')).toBeVisible()
+  },
+})
+
+export const DeleteRate = meta.story({
+  args: { rates: [earlier, now] },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByText('All rates (2)'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Delete the rate from 1 Nov 2026' }))
+    await expect(args.onDelete).toHaveBeenCalledWith('b')
   },
 })

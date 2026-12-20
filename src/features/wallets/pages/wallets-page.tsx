@@ -13,6 +13,7 @@ import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
 import { walletsTotal } from '../logic/wallet-total'
 import { useChosenWallet } from '../stores/chosen-wallet'
+import { archiveWithUndo, bringBack, deleteWithUndo } from '../utils/wallet-actions'
 
 export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
@@ -24,8 +25,9 @@ export function WalletsPage() {
 
   const { total, values, missing } = walletsTotal(wallets, rates, main.code)
   const priced = wallets.map((wallet, index) => ({ ...wallet, ...values[index] }))
+  const shown = priced.filter(({ archived }) => !archived)
+  const folded = priced.filter(({ archived }) => archived)
   const wallet = wallets.find(({ id }) => id === chosen)
-  const shown = wallets.filter(({ archived }) => !archived)
   const place = shown.findIndex(({ id }) => id === chosen)
 
   return (
@@ -61,8 +63,16 @@ export function WalletsPage() {
           </div>
         ) : (
           <div className="mt-3">
-            <WalletList wallets={priced} mainCurrency={main.code} />
+            <WalletList wallets={shown} mainCurrency={main.code} />
           </div>
+        )}
+        {folded.length > 0 && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-muted">Archived ({folded.length})</summary>
+            <div className="mt-2">
+              <WalletList wallets={folded} mainCurrency={main.code} />
+            </div>
+          </details>
         )}
       </section>
 
@@ -88,6 +98,9 @@ export function WalletsPage() {
               canMoveUp={place > 0}
               canMoveDown={place !== -1 && place < shown.length - 1}
               onMove={(direction) => void moveWallet(wallet!.id, direction)}
+              onArchive={() => void archiveWithUndo(wallet!.id)}
+              onBringBack={() => void bringBack(wallet!.id)}
+              onDelete={() => void deleteWithUndo(wallet!.id)}
               onSave={async (draft) => {
                 const id = await saveWallet({ ...draft, id: wallet?.id })
                 useChosenWallet.setState({ chosen: id })

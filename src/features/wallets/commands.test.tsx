@@ -2,16 +2,37 @@ import { render, renderHook, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { useWalletCommands } from './commands'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from './stores/chosen-wallet'
 
 const navigate = vi.hoisted(() => vi.fn())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
+const stored = vi.hoisted(() => ({ wallets: [] as { id: string; archived: number }[] }))
+const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
-vi.mock('@/db/wallets', () => ({ moveWallet }))
+vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.wallets }))
+vi.mock('@/db/wallets', () => ({
+  moveWallet,
+  archiveWallet,
+  unarchiveWallet,
+  deleteWallet,
+  restoreWallet: vi.fn(),
+  walletsQuery: {},
+}))
 
 beforeEach(() => {
   navigate.mockReset()
   moveWallet.mockReset().mockResolvedValue()
+  archiveWallet.mockReset().mockResolvedValue()
+  unarchiveWallet.mockReset().mockResolvedValue()
+  deleteWallet.mockReset().mockResolvedValue({ id: 'a', name: 'Cash' })
+  stored.wallets = [
+    { id: 'a', archived: 0 },
+    { id: 'z', archived: 1 },
+  ]
+  useUndoStore.setState({ message: undefined })
   useChosenWallet.setState({ chosen: undefined })
 })
 
@@ -59,5 +80,55 @@ describe('moving the chosen wallet', () => {
     useChosenWallet.setState({ chosen })
     find('Move wallet up')?.run()
     expect(moveWallet).not.toHaveBeenCalled()
+  })
+})
+
+const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+
+describe('archiving, bringing back and deleting the chosen wallet', () => {
+  it('offers Archive and Delete for a wallet in the list, and no shortcut for either', () => {
+    useChosenWallet.setState({ chosen: 'a' })
+    renderHook(() => useWalletCommands())
+    expect(titles()).toEqual(expect.arrayContaining(['Archive wallet', 'Delete wallet']))
+    expect(titles()).not.toContain('Bring wallet back')
+    expect(find('Archive wallet')?.shortcut).toBeUndefined()
+    expect(find('Delete wallet')?.shortcut).toBeUndefined()
+  })
+
+  it('offers only Bring back for an archived wallet', () => {
+    useChosenWallet.setState({ chosen: 'z' })
+    renderHook(() => useWalletCommands())
+    expect(titles()).toContain('Bring wallet back')
+    expect(titles()).not.toContain('Archive wallet')
+    expect(titles()).not.toContain('Delete wallet')
+  })
+
+  it.each([undefined, 'new', 'gone'])(
+    'offers none of them while the chosen wallet is %s',
+    (chosen) => {
+      useChosenWallet.setState({ chosen })
+      renderHook(() => useWalletCommands())
+      expect(titles()).not.toContain('Archive wallet')
+      expect(titles()).not.toContain('Bring wallet back')
+      expect(titles()).not.toContain('Delete wallet')
+    },
+  )
+
+  it('archives, brings back and deletes the chosen wallet, each with a message', async () => {
+    useChosenWallet.setState({ chosen: 'a' })
+    find('Archive wallet')?.run()
+    await vi.waitFor(() => expect(archiveWallet).toHaveBeenCalledWith('a'))
+    await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Wallet archived.'))
+
+    find('Delete wallet')?.run()
+    await vi.waitFor(() => expect(deleteWallet).toHaveBeenCalledWith('a'))
+    await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Wallet deleted.'))
+    expect(useChosenWallet.getState().chosen).toBeUndefined()
+  })
+
+  it('brings the chosen archived wallet back', async () => {
+    useChosenWallet.setState({ chosen: 'z' })
+    find('Bring wallet back')?.run()
+    await vi.waitFor(() => expect(unarchiveWallet).toHaveBeenCalledWith('z'))
   })
 })

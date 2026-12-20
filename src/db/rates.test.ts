@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setMainCurrency } from './data-settings'
 import { IntegrityError } from './integrity'
 import type { MigrationTx } from './migrations'
-import { ratesQuery, ratesValidOnQuery, saveRate } from './rates'
+import { deleteRate, ratesQuery, ratesValidOnQuery, restoreRate, saveRate } from './rates'
 import type { Database } from './schema'
 import { testDb } from './test-db'
 
@@ -148,5 +148,64 @@ describe('all rates', () => {
       'USD 2026-06-01',
       'USD 2027-01-01',
     ])
+  })
+})
+
+const rowOf = (id: string) =>
+  current.tx!.getOptional<Record<string, unknown>>('SELECT * FROM rates WHERE id = ?', [id])
+
+describe('deleting and undoing', () => {
+  it('removes the rate, so an earlier one is valid again', async () => {
+    await saveRate({ currency: 'USD', rate: 19.2, startDate: '2026-06-01' })
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    await deleteRate(id)
+    expect(await validOn('2026-12-20')).toEqual(['USD 19.2'])
+  })
+
+  it('refuses a rate that is not there', async () => {
+    await expect(deleteRate('gone')).rejects.toThrow(IntegrityError)
+  })
+
+  it('puts the same row back, with its id and times', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    await current.tx!.execute(
+      "UPDATE rates SET created_at = '2026-01-01T00:00:00.000Z', updated_at = '2026-02-02T00:00:00.000Z'",
+    )
+    const before = await rowOf(id)
+    await restoreRate(await deleteRate(id))
+    expect(await rowOf(id)).toEqual(before)
+  })
+
+  it('refuses to put it back when its currency and date have a rate again, and keeps that one', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    const deleted = await deleteRate(id)
+    await saveRate({ currency: 'USD', rate: 20, startDate: '2026-11-01' })
+    await expect(restoreRate(deleted)).rejects.toThrow(IntegrityError)
+    expect(await read(ratesQuery)).toEqual([expect.objectContaining({ rate: 20 })])
+  })
+
+  it('puts it back next to a rate of the same currency on another date', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    const deleted = await deleteRate(id)
+    await saveRate({ currency: 'USD', rate: 20, startDate: '2027-01-01' })
+    await restoreRate(deleted)
+    expect(await read(ratesQuery)).toHaveLength(2)
+  })
+
+  it('refuses to put it back when its currency has become the main currency', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    const deleted = await deleteRate(id)
+    await setMainCurrency('USD')
+    await expect(restoreRate(deleted)).rejects.toThrow(IntegrityError)
+    expect(await read(ratesQuery)).toEqual([])
+  })
+
+  it('unlocks the main currency once the last rate is deleted, and locks it again on undo', async () => {
+    const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
+    await expect(setMainCurrency('EUR')).rejects.toThrow(IntegrityError)
+    const deleted = await deleteRate(id)
+    await setMainCurrency('TMT')
+    await restoreRate(deleted)
+    await expect(setMainCurrency('EUR')).rejects.toThrow(IntegrityError)
   })
 })

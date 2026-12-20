@@ -8,6 +8,11 @@ export class IntegrityError extends Error {
   override name = 'IntegrityError'
 }
 
+/** A value that must be unique is already taken, so the form can point at the field. */
+export class NameTakenError extends IntegrityError {
+  override name = 'NameTakenError'
+}
+
 const identifier = /^[a-z_]+$/
 const safe = (name: string) => {
   if (!identifier.test(name)) throw new Error(`Not a valid table or column name: ${name}`)
@@ -37,6 +42,6 @@ export async function assertUnique(
   )
   const wanted = value.toLowerCase()
   if (rows.some(({ taken }) => taken.toLowerCase() === wanted)) {
-    throw new IntegrityError(`${table} already has "${value}" in ${column}`)
+    throw new NameTakenError(`${table} already has "${value}" in ${column}`)
   }
 }

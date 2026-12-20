@@ -152,3 +152,106 @@ test('shows one pane at a time on a phone, without scrolling sideways', async ({
   )
   expect(overflow).toBe(0)
 })
+
+test('archives, brings back, deletes and undoes by keyboard, and keeps it after a restart', async ({
+  page,
+  app,
+}) => {
+  await start(page, app.url)
+  const add = async (name: string, balance = '') => {
+    await page.keyboard.press('n')
+    await page.keyboard.type(name)
+    await page.getByLabel('Opening balance').fill(balance)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+  }
+  await add('Cash', '10')
+  await add('Card')
+  await add('Jar')
+  const message = page.getByRole('status')
+
+  await page.getByRole('button', { name: 'Archive' }).click()
+  await expect(message).toContainText('Wallet archived.')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(message).toBeEmpty()
+
+  await page.getByRole('button', { name: /Cash/ }).click()
+  await page.getByRole('button', { name: 'Archive' }).click()
+  await expect(message).toContainText('A wallet with money in it cannot be archived')
+  await expect(page.getByText('Another wallet already has this name.')).toBeHidden()
+  await expect(message.getByRole('button', { name: 'Undo' })).toBeHidden()
+
+  await page.getByRole('button', { name: /Card/ }).click()
+  await page.getByRole('button', { name: 'Archive' }).click()
+  await expect(page.getByText('Archived (1)')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bring back' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeHidden()
+
+  await page.reload()
+  await expect(page.getByText('Archived (1)')).toBeVisible()
+  await page.getByText('Archived (1)').click()
+  await page.getByRole('button', { name: /Card/ }).click()
+  await expect(page.getByLabel('Name')).toBeHidden()
+
+  // The name still counts as used while the wallet is archived.
+  await page.keyboard.press('n')
+  await page.keyboard.type('card')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Another wallet already has this name.')).toBeVisible()
+
+  await page.getByRole('button', { name: /Card/ }).click()
+  await page.getByRole('button', { name: 'Bring back' }).click()
+  await expect(page.getByText('Archived (')).toBeHidden()
+  await expect(page.getByRole('list').getByRole('button')).toHaveCount(3)
+
+  // Delete and undo with the keyboard alone, through the palette.
+  await page.getByRole('button', { name: /Jar/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('delete wallet')
+  await page.keyboard.press('Enter')
+  await expect(message).toContainText('Wallet deleted.')
+  await expect(page.getByRole('button', { name: /Card/ })).toBeHidden()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('undo')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: /Card/ })).toBeVisible()
+  await expect(message).toBeEmpty()
+
+  await page.getByRole('button', { name: /Card/ }).click()
+  await page.getByRole('button', { name: 'Delete' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(message).toContainText('Wallet deleted.')
+  await message.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: /Card/ })).toBeVisible()
+
+  await page.getByRole('button', { name: /Card/ }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('button', { name: /Card/ })).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Jar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Card/ })).toBeHidden()
+})
+
+test('reaches Undo with Tab after a button deleted the wallet', async ({
+  page,
+  app,
+  browserName,
+}) => {
+  // WebKit starts Tab from the top of the page once the focused button is gone. The palette
+  // has an Undo command for it.
+  test.skip(browserName === 'webkit')
+  await start(page, app.url)
+  await page.keyboard.press('n')
+  await page.keyboard.type('Cash')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Delete' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toContainText('Wallet deleted.')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: /Cash/ })).toBeVisible()
+})

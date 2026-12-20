@@ -1,5 +1,5 @@
 import { expect, fn } from 'storybook/test'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/db/integrity'
 import preview from '../../../../.storybook/preview'
 import { WalletPane } from './wallet-pane'
 
@@ -42,10 +42,29 @@ export const RefusedName = meta.story({
 
 export const UsedName = meta.story({
   args: {
-    onSave: () => Promise.reject(new IntegrityError('wallets already has "Cash" in name')),
+    onSave: () => Promise.reject(new NameTakenError('wallets already has "Cash" in name')),
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByLabelText('Name'), 'Cash{Enter}')
     await expect(await canvas.findByText('Another wallet already has this name.')).toBeVisible()
+  },
+})
+
+export const Archived = meta.story({
+  args: { wallet: { name: 'Old card', currency: 'USD', balance: 0, archived: 1 } },
+})
+
+export const CannotBeChanged = meta.story({
+  args: {
+    wallet: { name: 'Cash', currency: 'TMT', balance: 0 },
+    onSave: () =>
+      Promise.reject(
+        new IntegrityError('An archived wallet cannot be changed. Bring it back first.'),
+      ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Name'), '2{Enter}')
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Bring it back first.')
+    await expect(canvas.queryByText('Another wallet already has this name.')).toBeNull()
   },
 })

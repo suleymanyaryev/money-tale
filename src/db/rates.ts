@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
-import { IntegrityError } from './integrity'
+import { assertExists, IntegrityError } from './integrity'
 
 /** Every rate, by currency and then by the date it starts. */
 export const ratesQuery = db
@@ -62,5 +62,46 @@ export async function saveRate({ currency, rate, startDate }: RateDraft) {
       [id, currency, rate, startDate, now, now],
     )
     return id
+  })
+}
+
+export interface RateRow {
+  id: string
+  currency: CurrencyCode
+  rate: number
+  start_date: string
+  created_at: string
+  updated_at: string
+}
+
+/** Resolves to the row that was removed, for `restoreRate`. */
+export async function deleteRate(id: string) {
+  return powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'rates', id)
+    const row = await tx.getOptional<RateRow>('SELECT * FROM rates WHERE id = ?', [id])
+    await tx.execute('DELETE FROM rates WHERE id = ?', [id])
+    return row!
+  })
+}
+
+/** Puts a deleted rate back as it was, unless the rules of saving a rate now refuse it. */
+export async function restoreRate(row: RateRow) {
+  await powerSync.writeTransaction(async (tx) => {
+    const main = await tx.getOptional<{ value: string }>(
+      "SELECT value FROM data_settings WHERE id = 'main_currency'",
+    )
+    if (main?.value === row.currency) {
+      throw new IntegrityError(`${row.currency} has become the main currency, so it has no rate`)
+    }
+    const same = await tx.getOptional(
+      'SELECT id FROM rates WHERE currency = ? AND start_date = ?',
+      [row.currency, row.start_date],
+    )
+    if (same) throw new IntegrityError('There is a rate for the same currency and date again')
+
+    await tx.execute(
+      'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [row.id, row.currency, row.rate, row.start_date, row.created_at, row.updated_at],
+    )
   })
 }

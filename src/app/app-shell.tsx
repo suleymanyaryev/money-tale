@@ -13,6 +13,7 @@ import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useWalletCommands } from '@/features/wallets'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
+import { UndoMessage } from '@/shared/undo/undo-message'
 import { sections } from './sections'
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -72,6 +73,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <main className="min-h-0 min-w-0">{children}</main>
+      {/*
+        The bottom messages stack, so none covers another. Undo comes first in the page, so it is
+        the next Tab stop after the page, and shows lowest.
+      */}
+      <div className="fixed inset-x-4 bottom-18 z-30 mx-auto flex max-w-md flex-col-reverse lg:inset-x-auto lg:right-4 lg:bottom-4 lg:mx-0 lg:w-md">
+        <UndoMessage />
+        <UpdatePrompt />
+      </div>
 
       <nav
         aria-label="Main"
@@ -99,7 +108,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <ThemeError />
-      <UpdatePrompt />
       <CommandPalette />
     </div>
   )

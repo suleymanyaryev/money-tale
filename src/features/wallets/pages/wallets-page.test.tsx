@@ -2,7 +2,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
 
@@ -13,12 +14,24 @@ const stored = vi.hoisted(() => ({
 }))
 const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
+const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const restoreWallet = vi.hoisted(() => vi.fn<(row: unknown) => Promise<void>>())
 
 const walletsQuery = vi.hoisted(() => ({}))
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: unknown) => (query === walletsQuery ? stored.wallets : stored.rates),
 }))
-vi.mock('@/db/wallets', () => ({ saveWallet, moveWallet, walletsQuery }))
+vi.mock('@/db/wallets', () => ({
+  saveWallet,
+  moveWallet,
+  archiveWallet,
+  unarchiveWallet,
+  deleteWallet,
+  restoreWallet,
+  walletsQuery,
+}))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => ({}) }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -38,6 +51,11 @@ beforeEach(() => {
   stored.rates = []
   saveWallet.mockReset().mockResolvedValue('saved-id')
   moveWallet.mockReset().mockResolvedValue()
+  archiveWallet.mockReset().mockResolvedValue()
+  unarchiveWallet.mockReset().mockResolvedValue()
+  deleteWallet.mockReset().mockResolvedValue({ id: '2', name: 'Card' })
+  restoreWallet.mockReset().mockResolvedValue()
+  useUndoStore.setState({ message: undefined })
   useChosenWallet.setState({ chosen: undefined })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -201,7 +219,7 @@ describe('the form for a new wallet', () => {
   })
 
   it('says when the name is used, and takes the reason away once typing goes on', async () => {
-    saveWallet.mockRejectedValueOnce(new IntegrityError('used'))
+    saveWallet.mockRejectedValueOnce(new NameTakenError('used'))
     const user = await openNewForm()
     await user.type(screen.getByLabelText('Name'), 'Cash{Enter}')
     expect(await screen.findByText('Another wallet already has this name.')).toBeTruthy()
@@ -303,5 +321,128 @@ describe('moving a wallet with the buttons', () => {
   it('has no move buttons in the form for a new wallet', async () => {
     await openNewForm()
     expect(screen.queryByRole('button', { name: 'Move up' })).toBeNull()
+  })
+})
+
+const archived = (id: string, name: string, currency = 'TMT') => ({
+  ...wallet(id, name, currency, 0),
+  archived: 1,
+})
+
+describe('archived wallets', () => {
+  it('leave the list and the total, and wait in a folded section with their count', () => {
+    stored.wallets = [
+      wallet('1', 'Cash', 'TMT', 1000),
+      archived('2', 'Old', 'USD'),
+      archived('3', 'Jar'),
+    ]
+    render(<WalletsPage />)
+    screen.getByText('Archived (2)')
+    const section = screen.getByRole('group')
+    expect(section.hasAttribute('open')).toBe(false)
+    expect(
+      within(section)
+        .getAllByRole('button', { pressed: false })
+        .map((b) => b.textContent),
+    ).toEqual(
+      expect.arrayContaining([expect.stringContaining('Old'), expect.stringContaining('Jar')]),
+    )
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+    expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('have no section when there are none', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000)]
+    render(<WalletsPage />)
+    expect(screen.queryByText(/Archived/)).toBeNull()
+  })
+
+  it('count as wallets, so the empty message is not shown', () => {
+    stored.wallets = [archived('1', 'Old')]
+    render(<WalletsPage />)
+    expect(screen.queryByText('No wallets yet')).toBeNull()
+  })
+
+  it('show only the name and Bring back, with no form to edit', async () => {
+    stored.wallets = [archived('1', 'Old')]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByText('Archived (1)'))
+    await user.click(screen.getByRole('button', { name: /Old/ }))
+
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByRole('heading', { name: 'Old' })).toBeTruthy()
+    expect(pane.queryByLabelText('Name')).toBeNull()
+    expect(pane.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(pane.queryByRole('button', { name: 'Archive' })).toBeNull()
+
+    await user.click(pane.getByRole('button', { name: 'Bring back' }))
+    expect(unarchiveWallet).toHaveBeenCalledWith('1')
+  })
+})
+
+describe('archiving from the pane', () => {
+  it('archives the chosen wallet and offers Undo, which brings it back', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Archive' }))
+    expect(archiveWallet).toHaveBeenCalledWith('2')
+    expect(useUndoStore.getState().message?.text).toBe('Wallet archived.')
+
+    await useUndoStore.getState().message?.undo?.()
+    expect(unarchiveWallet).toHaveBeenCalledWith('2')
+  })
+
+  it('says why when it is refused, without the text for a used name', async () => {
+    archiveWallet.mockRejectedValueOnce(
+      new IntegrityError('A wallet with money in it cannot be archived.'),
+    )
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Archive' }))
+    expect(useUndoStore.getState().message).toEqual({
+      text: 'A wallet with money in it cannot be archived.',
+      undo: undefined,
+    })
+    expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
+  })
+})
+
+describe('deleting from the pane', () => {
+  it('deletes at once with no question, shows the list again and offers Undo', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    expect(deleteWallet).toHaveBeenCalledWith('2')
+    expect(useChosenWallet.getState().chosen).toBeUndefined()
+    expect(useUndoStore.getState().message?.text).toBe('Wallet deleted.')
+  })
+
+  it('puts the same row back on Undo', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    await useUndoStore.getState().message?.undo?.()
+    expect(restoreWallet).toHaveBeenCalledWith({ id: '2', name: 'Card' })
+  })
+
+  it('says so when Undo is refused because the name is used again', async () => {
+    restoreWallet.mockRejectedValueOnce(new NameTakenError('used'))
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    await useUndoStore.getState().message?.undo?.()
+    expect(useUndoStore.getState().message?.text).toBe(
+      'Not undone. Another wallet is called “Card” now.',
+    )
+  })
+})
+
+describe('saving a wallet that cannot be changed', () => {
+  it('shows the reason, not the text for a used name', async () => {
+    saveWallet.mockRejectedValueOnce(new IntegrityError('An archived wallet cannot be changed.'))
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+    await user.type(screen.getByLabelText('Name'), 'x{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('An archived wallet cannot be changed.')
+    expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
   })
 })

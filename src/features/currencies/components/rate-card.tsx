@@ -11,10 +11,18 @@ interface RateCardProps {
   /** Every rate of this currency. */
   rates: { id: string; startDate: string; rate: number }[]
   today: string
+  onDelete: (id: string) => void
   onSave: (draft: { currency: CurrencyCode; rate: number; startDate: string }) => Promise<unknown>
 }
 
-export function RateCard({ currency, mainCurrency, rates, today, onSave }: RateCardProps) {
+export function RateCard({
+  currency,
+  mainCurrency,
+  rates,
+  today,
+  onDelete,
+  onSave,
+}: RateCardProps) {
   const { current, next } = ratesAround(rates, today)
   const [changing, setChanging] = useState(false)
   const [rate, setRate] = useState('')
@@ -111,7 +119,13 @@ export function RateCard({ currency, mainCurrency, rates, today, onSave }: RateC
             {sorted.map(({ id, rate: value, startDate: from }) => (
               <li key={id} className="flex gap-3 border-b border-edge py-2 last:border-0">
                 <span className="w-16 tabular-nums">{value}</span>
-                <span className="text-muted">from {formatDate(from)}</span>
+                <span className="flex-1 text-muted">from {formatDate(from)}</span>
+                <Button
+                  aria-label={`Delete the rate from ${formatDate(from)}`}
+                  onClick={() => onDelete(id)}
+                >
+                  Delete
+                </Button>
               </li>
             ))}
           </ul>

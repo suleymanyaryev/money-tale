@@ -1,8 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { moveWallet } from '@/db/wallets'
+import { useLiveQuery } from '@/db/use-live-query'
+import { moveWallet, walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenWallet } from './stores/chosen-wallet'
+import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/wallet-actions'
 
 function move(direction: 'up' | 'down') {
   const { chosen } = useChosenWallet.getState()
@@ -16,6 +18,9 @@ function move(direction: 'up' | 'down') {
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useWalletCommands() {
   const navigate = useNavigate()
+  const chosen = useChosenWallet((state) => state.chosen)
+  const wallets = useLiveQuery(walletsQuery)
+  const archived = wallets?.find(({ id }) => id === chosen)?.archived
   const commands = useMemo<Command[]>(
     () => [
       {
@@ -39,8 +44,28 @@ export function useWalletCommands() {
         shortcut: 'alt+arrowdown',
         run: () => move('down'),
       },
+      // Only for a wallet that is in the list, so the palette never offers what cannot happen.
+      ...(chosen && archived === 0
+        ? [
+            {
+              id: 'archive-wallet',
+              title: 'Archive wallet',
+              run: () => void archiveWithUndo(chosen),
+            },
+            { id: 'delete-wallet', title: 'Delete wallet', run: () => void deleteWithUndo(chosen) },
+          ]
+        : []),
+      ...(chosen && archived === 1
+        ? [
+            {
+              id: 'bring-wallet-back',
+              title: 'Bring wallet back',
+              run: () => void bringBack(chosen),
+            },
+          ]
+        : []),
     ],
-    [navigate],
+    [navigate, chosen, archived],
   )
   useCommands(commands)
 }
