@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/db/integrity'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
-import { openMergeSelect, useMergeSelect } from '../stores/merge-select'
+import { useMergeSelect } from '../stores/merge-select'
+import { openMergeSelect } from '../utils/open-merge-select'
 import { CategoryPane } from './category-pane'
 
 afterEach(cleanup)
@@ -31,7 +32,15 @@ const salary: CategoryRow = { ...food, id: 'salary', name: 'Salary', kind: 'inco
 const categories: CategoryRow[] = [food, { ...bread, color: null }, home, salary]
 
 const pane = (category: TreeRow | undefined, onSave = vi.fn().mockResolvedValue(null)) => (
-  <CategoryPane category={category} categories={categories} kind="expense" onSave={onSave} />
+  <CategoryPane
+    category={category}
+    categories={categories}
+    kind="expense"
+    onSave={onSave}
+    onArchive={vi.fn()}
+    onMerge={vi.fn()}
+    onDelete={vi.fn()}
+  />
 )
 
 const nameField = () => screen.getByLabelText<HTMLInputElement>('Name')
@@ -90,7 +99,7 @@ describe('the icon and colour pickers', () => {
     const user = userEvent.setup()
     render(pane(food))
     expect(screen.getByRole('radio', { name: 'green' })).toHaveProperty('checked', true)
-    expect(screen.getByRole('radio', { name: 'utensils' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: 'Fork and knife' })).toHaveProperty('checked', true)
 
     screen.getByRole('radio', { name: 'green' }).focus()
     await user.keyboard('{ArrowRight}')
@@ -102,7 +111,7 @@ describe('the icon and colour pickers', () => {
     const user = userEvent.setup()
     render(pane(food, onSave))
     await user.click(screen.getByRole('radio', { name: 'red' }))
-    await user.click(screen.getByRole('radio', { name: 'apple' }))
+    await user.click(screen.getByRole('radio', { name: 'Apple' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ icon: 'apple', color: 'red', name: 'Food' }),
@@ -114,8 +123,8 @@ describe('the icon and colour pickers', () => {
     const user = userEvent.setup()
     render(pane(food, onSave))
     await user.type(screen.getByRole('searchbox', { name: 'Search icons' }), 'haircut{Enter}')
-    expect(screen.getByRole('radio', { name: 'scissors' })).toBeTruthy()
-    expect(screen.queryByRole('radio', { name: 'utensils' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Scissors' })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: 'Fork and knife' })).toBeNull()
     expect(onSave).not.toHaveBeenCalled()
   })
 
@@ -153,6 +162,14 @@ describe('a category changed in another tab while its pane is open', () => {
   })
 })
 
+describe('the icon choices', () => {
+  it('are named in words, as a screen reader says them', () => {
+    render(pane(food))
+    expect(screen.getByRole('radio', { name: 'Fork and knife' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Taxi' })).toBeTruthy()
+  })
+})
+
 describe('the pane of a child', () => {
   it('says that the kind and the colour come from the parent, and offers no colour', () => {
     render(pane(bread))
@@ -166,6 +183,24 @@ describe('the pane of an archived category', () => {
     render(pane({ ...food, archived: 1 }))
     expect(screen.getByText(/Archived\./)).toBeTruthy()
     expect(screen.queryByLabelText('Name')).toBeNull()
+  })
+
+  it('shows only the name, a note and Bring back, without its kind or parent', () => {
+    render(
+      <CategoryPane
+        category={{ ...bread, archived: 1 }}
+        categories={categories}
+        kind="expense"
+        onSave={vi.fn()}
+        onArchive={vi.fn()}
+        onMerge={vi.fn()}
+        onDelete={vi.fn()}
+        onBringBack={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: 'Bread' })).toBeTruthy()
+    expect(screen.queryByText(/Expense/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Bring back' })).toBeTruthy()
   })
 })
 

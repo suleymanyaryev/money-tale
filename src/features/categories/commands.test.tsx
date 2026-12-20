@@ -9,8 +9,10 @@ import { useChosenCategory } from './stores/chosen-category'
 import { useMergeSelect } from './stores/merge-select'
 
 const route = vi.hoisted(() => ({ pathname: '/categories' }))
+const navigate = vi.hoisted(() => vi.fn())
 const stored = vi.hoisted(() => ({ categories: [] as unknown[] }))
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
   useRouterState: ({
     select,
   }: {
@@ -43,6 +45,7 @@ beforeEach(() => {
   archiveCategory.mockReset().mockResolvedValue(['food'])
   bringCategoryBack.mockReset().mockResolvedValue()
   deleteCategory.mockReset().mockResolvedValue({ id: 'bread', name: 'Bread' })
+  navigate.mockReset()
   useUndoStore.setState({ message: undefined })
   useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 })
   useChosenCategory.setState({ tab: 'expense', chosen: undefined, newParent: undefined })
@@ -70,12 +73,13 @@ it('starts the new category in the group of the chosen one', () => {
   expect(useChosenCategory.getState()).toMatchObject({ chosen: 'new', newParent: 'food' })
 })
 
-it('keeps New category listed on other pages, where it does nothing', () => {
+it('takes the user to the Categories page with the empty form when run from another page', () => {
   route.pathname = '/settings'
   const command = newCategory()
   expect(command?.shortcut).toBe('n')
   command?.run()
-  expect(useChosenCategory.getState().chosen).toBeUndefined()
+  expect(navigate).toHaveBeenCalledWith({ to: '/categories' })
+  expect(useChosenCategory.getState().chosen).toBe('new')
 })
 
 function Page() {
@@ -176,6 +180,24 @@ it('deletes the chosen category with Delete category, and offers Undo', async ()
   find('Delete category')?.run()
   expect(deleteCategory).toHaveBeenCalledWith('bread')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Category deleted.'))
+})
+
+it('offers Archive but not Merge or Delete for a category with children', () => {
+  useChosenCategory.setState({ chosen: 'food' })
+  expect(find('Archive category')).toBeDefined()
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeUndefined()
+})
+
+it('does not offer Merge when no active category of the same kind is left to merge into', () => {
+  stored.categories = [
+    { id: 'solo', name: 'Solo', kind: 'expense', parent_id: null, archived: 0 },
+    { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
+    { id: 'pay', name: 'Pay', kind: 'income', parent_id: null, archived: 0 },
+  ]
+  useChosenCategory.setState({ chosen: 'solo' })
+  expect(find('Merge category')).toBeUndefined()
+  expect(find('Delete category')).toBeDefined()
 })
 
 it('does not offer Merge or Delete without a chosen, active category on the Categories page', () => {

@@ -1,8 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { TreeRow } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
-import { focusCategory } from '../utils/focus-category'
-import { CategoryRow } from './category-row'
+import { CategoryListItem } from './category-list-item'
 
 export function CategoryList({ categories }: { categories: TreeRow[] }) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
@@ -16,13 +15,13 @@ export function CategoryList({ categories }: { categories: TreeRow[] }) {
       return
     }
     useChosenCategory.setState({ chosen: next.id })
-    focusCategory(next.id)
+    document.querySelector<HTMLElement>(`#category-${next.id}`)?.focus()
   }
 
   return (
     <ul className="overflow-hidden rounded-xl border border-edge bg-surface">
       {categories.map((category, index) => (
-        <CategoryRow
+        <CategoryListItem
           key={category.id}
           category={category}
           onKeyDown={(event) => onKeyDown(event, index)}

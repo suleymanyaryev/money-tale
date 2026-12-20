@@ -4,7 +4,8 @@ import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
 import { mergeChoices } from '../logic/merge-choices'
-import { openMergeSelect, useMergeSelect } from '../stores/merge-select'
+import { useMergeSelect } from '../stores/merge-select'
+import { openMergeSelect } from '../utils/open-merge-select'
 
 interface CategoryActionBarProps {
   category: TreeRow

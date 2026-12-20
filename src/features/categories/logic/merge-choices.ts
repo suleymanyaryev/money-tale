@@ -1,6 +1,5 @@
 import { categoryTree, type CategoryRow } from './category-tree'
 
-/** The categories the chosen one can be merged into, as the "Merge into" select lists them. */
 export function mergeChoices(rows: CategoryRow[], chosenId: string) {
   const chosen = rows.find(({ id }) => id === chosenId)!
   const names = new Map(rows.map(({ id, name }) => [id, name]))

@@ -43,7 +43,7 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
-function handleShortcut(event: KeyboardEvent, page: string) {
+function handleShortcut(event: KeyboardEvent, openPath: string) {
   if (event.defaultPrevented || event.isComposing || event.repeat) {
     return
   }
@@ -61,7 +61,7 @@ function handleShortcut(event: KeyboardEvent, page: string) {
   const command = allCommands(groups).findLast(
     ({ shortcut, shortcutPage }) =>
       shortcut !== undefined &&
-      (shortcutPage === undefined || shortcutPage === page) &&
+      (shortcutPage === undefined || shortcutPage === openPath) &&
       matchesShortcut(event, shortcut) &&
       (shortcut.startsWith('mod+') || !isTyping(event.target)),
   )
@@ -72,11 +72,10 @@ function handleShortcut(event: KeyboardEvent, page: string) {
   command.run()
 }
 
-/** `page` is the path of the page that is open. */
-export function useShortcutListener(page: string) {
+export function useShortcutListener(openPath: string) {
   useEffect(() => {
-    const listen = (event: KeyboardEvent) => handleShortcut(event, page)
+    const listen = (event: KeyboardEvent) => handleShortcut(event, openPath)
     globalThis.addEventListener('keydown', listen)
     return () => globalThis.removeEventListener('keydown', listen)
-  }, [page])
+  }, [openPath])
 }

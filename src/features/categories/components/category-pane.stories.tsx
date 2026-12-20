@@ -47,10 +47,10 @@ export const NewInAGroup = meta.story({ args: { parentId: 'food' } })
 
 export const ParentWithChildren = meta.story({ args: { category: food } })
 
-export const Child = meta.story({ args: { category: bread, parentName: 'Food' } })
+export const Child = meta.story({ args: { category: bread } })
 
 export const Merging = meta.story({
-  args: { category: bread, parentName: 'Food' },
+  args: { category: bread },
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Merge' }))
     await userEvent.selectOptions(canvas.getByLabelText('Merge into'), 'home')
@@ -82,7 +82,7 @@ export const UsedName = meta.story({
 })
 
 export const Archived = meta.story({
-  args: { category: { ...bread, archived: 1 }, parentName: 'Food', onBringBack: fn() },
+  args: { category: { ...bread, archived: 1 }, onBringBack: fn() },
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Bring back' }))
     await expect(args.onBringBack).toHaveBeenCalled()

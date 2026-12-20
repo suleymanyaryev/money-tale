@@ -17,3 +17,8 @@ export const categoryColors = [
 ] as const
 
 export type CategoryColor = (typeof categoryColors)[number]
+
+export const categoryColorStyle = (color: CategoryColor) => ({
+  background: `var(--color-cat-${color})`,
+  color: 'var(--color-cat-on)',
+})

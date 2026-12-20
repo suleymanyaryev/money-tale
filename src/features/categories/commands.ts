@@ -1,15 +1,17 @@
-import { useRouterState } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenCategory } from './stores/chosen-category'
-import { openMergeSelect } from './stores/merge-select'
+import { mergeChoices } from './logic/merge-choices'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
+import { openMergeSelect } from './utils/open-merge-select'
 import { startNewCategory } from './utils/start-new-category'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useCategoryCommands() {
+  const navigate = useNavigate()
   const onCategoriesPage = useRouterState({
     select: (state) => state.location.pathname === '/categories',
   })
@@ -18,6 +20,8 @@ export function useCategoryCommands() {
   const categories = useLiveQuery(categoriesQuery)
   const chosen = onCategoriesPage ? categories?.find(({ id }) => id === chosenId) : undefined
   const parentArchived = categories?.find(({ id }) => id === chosen?.parent_id)?.archived
+  const hasChildren = chosen && categories?.some(({ parent_id }) => parent_id === chosen.id)
+  const hasMergeTarget = chosen && categories && mergeChoices(categories, chosen.id).length > 0
   const commands = useMemo<Command[]>(
     () => [
       {
@@ -26,9 +30,11 @@ export function useCategoryCommands() {
         shortcut: 'n',
         shortcutPage: '/categories',
         run: () => {
-          if (onCategoriesPage && categories) {
-            startNewCategory(categories)
+          if (!categories) {
+            return
           }
+          void navigate({ to: '/categories' })
+          startNewCategory(categories)
         },
       },
       // Only for what can happen, so the palette never offers what cannot.
@@ -39,16 +45,24 @@ export function useCategoryCommands() {
               title: 'Archive category',
               run: () => void archiveWithUndo(chosen.id),
             },
-            {
-              id: 'merge-category',
-              title: 'Merge category',
-              run: () => openMergeSelect(chosen.id),
-            },
-            {
-              id: 'delete-category',
-              title: 'Delete category',
-              run: () => void deleteWithUndo(chosen.id),
-            },
+            ...(!hasChildren && hasMergeTarget
+              ? [
+                  {
+                    id: 'merge-category',
+                    title: 'Merge category',
+                    run: () => openMergeSelect(chosen.id),
+                  },
+                ]
+              : []),
+            ...(hasChildren
+              ? []
+              : [
+                  {
+                    id: 'delete-category',
+                    title: 'Delete category',
+                    run: () => void deleteWithUndo(chosen.id),
+                  },
+                ]),
           ]
         : []),
       ...(!parentArchived && chosen?.archived
@@ -61,7 +75,7 @@ export function useCategoryCommands() {
           ]
         : []),
     ],
-    [onCategoriesPage, categories, chosen, parentArchived],
+    [navigate, categories, chosen, hasChildren, hasMergeTarget, parentArchived],
   )
   useCommands(commands)
 }

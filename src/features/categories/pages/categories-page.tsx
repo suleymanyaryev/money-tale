@@ -29,8 +29,11 @@ export function CategoriesPage() {
   const { shown, archived } = categoryTree(categories, tab)
   // A category deleted in another tab is no longer chosen.
   const category = [...shown, ...archived].find(({ id }) => id === chosenId)
-  const parent = categories.find(({ id }) => id === category?.parent_id)
   const paneShown = category || chosenId === 'new'
+  const mergeInto = (keepId: string) => {
+    const kept = categories.find(({ id }) => id === keepId)!
+    void mergeWithUndo(category!.id, kept.id, kept.name)
+  }
 
   return (
     <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
@@ -76,19 +79,12 @@ export function CategoriesPage() {
             <CategoryPane
               key={category?.id ?? `new-${newParent}`}
               category={category}
-              parentName={parent?.name}
               categories={categories}
               kind={tab}
               parentId={newParent}
               onArchive={() => void archiveWithUndo(category!.id)}
               onBringBack={() => void bringBack(category!.id)}
-              onMerge={(keepId) =>
-                void mergeWithUndo(
-                  category!.id,
-                  keepId,
-                  categories.find(({ id }) => id === keepId)!.name,
-                )
-              }
+              onMerge={mergeInto}
               onDelete={() => void deleteWithUndo(category!.id)}
               onSave={async (draft) => {
                 const saved = await saveCategory({ ...draft, id: category?.id })

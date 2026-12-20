@@ -27,7 +27,7 @@ export const OnAnotherColor = meta.story({ args: { value: 'bus', color: 'indigo'
 export const Searched = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Search icons' }), 'haircut')
-    await expect(canvas.getByRole('radio', { name: 'scissors' })).toBeVisible()
+    await expect(canvas.getByRole('radio', { name: 'Scissors' })).toBeVisible()
   },
 })
 

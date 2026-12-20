@@ -1,7 +1,11 @@
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
 
-export type CategoryKind = 'expense' | 'income'
+export const kindTitles = { expense: 'Expense', income: 'Income' }
+
+export type CategoryKind = keyof typeof kindTitles
+
+export const categoryKinds = Object.keys(kindTitles) as CategoryKind[]
 
 export interface CategoryRow {
   id: string
@@ -21,7 +25,6 @@ export interface TreeRow extends CategoryRow {
 // Turkmen puts Ç, Ä, Ž, Ň, Ö, Ş, Ü and Ý where its alphabet does. Russian sorts as it should in it too.
 const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
 
-/** The categories of one kind in the order of the list: each parent followed by its children, all by name. */
 export function categoryTree(rows: CategoryRow[], kind: CategoryKind) {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const parentOf = (row: CategoryRow) => (row.parent_id ? byId.get(row.parent_id)! : undefined)
