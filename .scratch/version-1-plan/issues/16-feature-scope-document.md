@@ -19,3 +19,5 @@ From "Backup and restore": backup, restore (summary, safety copy, old and new fi
 From "Receipt scanning": scanning goes in as user stories (start from the grid, several images and receipts, matching by printed text, "check this" marks, the photo beside the grid, kept photos and their export, own key, what is sent). Phone scanning and a photo queue are later, with sync.
 
 From "MoneyLover import": the import goes in as user stories (date range, preview, the tag table, shop and product ticks, category rules, pairing transfers, picking people for debts, the balance check that sets opening balances, removing an import and running it again). It is built for the user's own note habits and is the last thing in version 1.
+
+From "Room for later versions": the settings page lists the main currency (locked once a transaction exists) and own rates as data, and the API key, "keep receipt photos", theme and backup reminder days as device settings. The later-versions part names sync (first device uploads, later devices replace their data), event budgets and pages, monthly budgets per category, and recurring entries that propose a transaction to confirm.

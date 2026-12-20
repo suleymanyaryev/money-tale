@@ -40,13 +40,13 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Backup and restore](issues/12-backup-and-restore.md): one readable JSON file with every table and the data settings, no API key and no photos; restore replaces everything after a summary and a downloaded safety copy; a reminder and an offer after the evening session; CSV export of the search result.
 - [Receipt scanning](issues/13-receipt-scanning.md): a scan fills the multi-add grid on the laptop from image files; a line is matched by its printed text at the same shop, kept on the transaction; the photo is kept and exported apart from the backup; an AI model with the user's own key, nothing offline.
 - [MoneyLover import](issues/14-moneylover-import.md): a page in the app that adds the whole old history after a preview; one table checked once turns old tags into items, people, events and tags; each transaction remembers its import, so an import can be removed and run again; balance differences become opening balances.
+- [Room for later versions](issues/15-room-for-later-versions.md): no later feature changes a version 1 table; link tables for people and tags, a table per kind, created time for day order, data settings apart from device settings, a locked main currency; budgets and recurring entries are new tables.
 
 ## Not yet specified
 
-- Settings: main currency, the list of own rates, own API key for scanning, "keep receipt photos", theme, backup reminder days. Likely falls out of other tickets.
-- What the sync backend is and who hosts it. Only its effect on the schema is in scope, through "PowerSync schema constraints" and "Room for later versions".
-
 ## Out of scope
+
+- What the sync backend is and who hosts it: a choice for the effort that builds sync. Its effect on the schema is settled in "PowerSync schema constraints" and "Room for later versions".
 
 - Implementation details: components, libraries, screen layouts, code.
 - Building sync, event budgets and event pages, budgets and recurring entries. Only the room they need in the schema is in scope.

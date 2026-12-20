@@ -96,6 +96,22 @@ _Avoid_: Import (that is bringing in data from another app), OCR, parse
 Bringing the history from another app's file into Money Tale as ordinary transactions. Each imported transaction remembers the import that made it, so one import can be removed whole.
 _Avoid_: Migration, sync, restore
 
+**Data setting**:
+A setting that belongs to the money data and travels with it in a backup, such as the **Main currency**.
+_Avoid_: Preference, option.
+
+**Device setting**:
+A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
+_Avoid_: Preference, local setting.
+
+**Budget**:
+A planned amount of spending per month, for one category or for all spending. Not in version 1.
+_Avoid_: Limit, plan.
+
+**Recurring entry**:
+A template that proposes the same **Transaction** again on a schedule, for the user to confirm. Not in version 1.
+_Avoid_: Repeat, subscription, scheduled transaction.
+
 **Printed text**:
 The words a shop's receipt prints for one line, kept on the transaction a **Scan** made. The same printed text at the same **Shop** later proposes the same **Item** and **Product**.
 _Avoid_: Raw name, receipt name, alias
