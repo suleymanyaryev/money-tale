@@ -1,4 +1,6 @@
 import { column, Schema, Table } from '@powersync/web'
+import type { CategoryColor } from '@/shared/category/category-colors'
+import type { CategoryIconName } from '@/shared/category/category-icons'
 import type { CurrencyCode } from '@/shared/money/currencies'
 
 /**
@@ -37,6 +39,20 @@ export const appSchema = new Schema({
     created_at: column.text,
     updated_at: column.text,
   }),
+  /**
+   * `kind` is expense or income. `parent_id` is empty on a top-level category. `color` is filled
+   * on top-level categories only; a child is shown in its parent's colour.
+   */
+  local_categories: local('categories', {
+    name: column.text,
+    kind: column.text,
+    parent_id: column.text,
+    icon: column.text,
+    color: column.text,
+    archived: column.integer,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
 })
 
 interface KeyValueRow {
@@ -64,6 +80,17 @@ export interface Database {
     currency: CurrencyCode
     rate: number
     start_date: string
+    created_at: string
+    updated_at: string
+  }
+  categories: {
+    id: string
+    name: string
+    kind: 'expense' | 'income'
+    parent_id: string | null
+    icon: CategoryIconName
+    color: CategoryColor | null
+    archived: number
     created_at: string
     updated_at: string
   }

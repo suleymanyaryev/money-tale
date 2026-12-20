@@ -21,7 +21,7 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are six, and they are small. Each later milestone adds its own, such as `categories`.
+A feature is one folder in `src/features`. Today there are seven, and they are small. Each later milestone adds its own.
 
 | Feature | Holds |
 |---|---|
@@ -30,6 +30,7 @@ A feature is one folder in `src/features`. Today there are six, and they are sma
 | `settings` | The settings page, which mounts sections from other features |
 | `transactions` | The transactions page (a placeholder for now) |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
+| `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
@@ -75,11 +76,12 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 ## What `shared` is
 
-`shared` is grouped by topic, not by the six feature folders:
+`shared` is grouped by topic, not by the seven feature folders:
 
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts and the command palette
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
+- `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
 - `shared/undo`: the one message with an Undo button, and its store
 - `shared/form`: the glue between a pure check function and react-hook-form
