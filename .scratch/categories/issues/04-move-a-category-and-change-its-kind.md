@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen, Database functions: Save).
 
 **Blocked by:** 03 (Add and edit a category)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] For an existing category the parent field offers the top level and the active parents of the same kind, never the category itself
 - [x] For a category with children, archived ones included, the parent field is disabled and the reason is beside it

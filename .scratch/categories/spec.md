@@ -1,6 +1,6 @@
 # Categories
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/03-categories.md`. Product rules: the Categories section of `docs/planning/feature-scope.md`. Table: `docs/planning/data-model.md`. Words in **bold** are defined in `GLOSSARY.md`.
 

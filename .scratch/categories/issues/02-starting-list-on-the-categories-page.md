@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen, Table, Starting list, Icons and colours, Where the c
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The `categories` table exists exactly as in the data model
 - [x] Migration 2 creates the starting list of the spec, with its icons and colours: once for a new database and once for one from milestone 2, never again, also after a category was deleted

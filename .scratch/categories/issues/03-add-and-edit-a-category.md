@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen, Database functions: Save, Keyboard).
 
 **Blocked by:** 01 (Page-bound shortcuts and a scoped name check), 02 (The starting list on the Categories page)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `n` and "New" start a category under the chosen category's group: the chosen one if top-level, else its parent; with nothing chosen, a top-level category of the open tab's kind
 - [x] `n` works while a tab has the focus, and starts a new wallet on the Wallets page as before

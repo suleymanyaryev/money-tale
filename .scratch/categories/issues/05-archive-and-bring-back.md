@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen, Database functions: Archive, Bring back).
 
 **Blocked by:** 03 (Add and edit a category)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Archive in the pane and in the palette archives the category and its active children
 - [x] Undo brings back exactly the categories that archive changed, so a child archived earlier stays archived

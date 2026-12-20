@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen, Database functions: Merge, Delete, Undoing a delete 
 
 **Blocked by:** 03 (Add and edit a category)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Delete in the pane and in the palette removes the category; one with children, archived ones included, is refused with the reason
 - [x] Merge opens a "Merge into" select in the pane with the active categories of the same kind, on either level; the button names the kept category; the palette command opens and focuses the select

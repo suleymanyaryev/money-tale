@@ -6,7 +6,7 @@ Spec: `../spec.md` (Keyboard, Database functions).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A shortcut bound to a page runs only on that page, and two commands can share a key on different pages
 - [x] Off its page, the key does nothing and is not swallowed
