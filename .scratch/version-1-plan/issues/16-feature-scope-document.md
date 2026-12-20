@@ -11,3 +11,5 @@ Write `docs/planning/feature-scope.md` from the resolved tickets: how the app is
 From "One-line entry syntax": the full marker table and examples are in that ticket's answer and go into the document as they are.
 
 From "Keyboard multi-add grid": the entering place (grid, quick line below it, receipt start and close, selected and edited cells, suggestions, total check, saving) goes into the document as user stories; shortcut keys are not named. The prototype is at `.scratch/version-1-plan/prototypes/keyboard-multi-add.html`.
+
+From "Reports in version 1": one report page (period, filters, one group-by field, expense or income switch) goes in as user stories, with the three charts and the list of what is later.

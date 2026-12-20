@@ -17,3 +17,5 @@ From "Products, quantity, units and price history": Barcode, shop article number
 From "People and debts": due dates, reminders, interest, repayment schedules and separate loans per person are left out; check that each only adds columns or a table.
 
 From "Categories": left out are more than two levels, a hand-made order and custom icons. A category's kind is fixed once it has transactions.
+
+From "Reports in version 1": version 1 reports need no stored field. Of the later report features only saved reports need a new table; spreading over a period, the balance chart, two group-by fields and export are worked out from existing data.
