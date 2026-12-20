@@ -1,743 +1,1964 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>PROTOTYPE: keyboard multi-add (throwaway)</title>
-<style>
-  :root { --ink:#1c1f23; --dim:#6b7280; --line:#d9dde3; --bg:#f7f8fa; --acc:#0b6bcb; --bad:#c62828; --ok:#1b7f3b; --warn:#a15c00; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:1500px; margin:0 auto; padding:16px 20px 220px; }
-  h1 { font-size:18px; margin:0 0 4px; }
-  .intro { color:var(--dim); max-width:980px; margin:0 0 10px; }
-  kbd { font:12px ui-monospace, monospace; background:#fff; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; }
-  .keys { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--dim); margin-bottom:12px; }
-  .bar { display:flex; gap:16px; align-items:center; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
-  .bar label { color:var(--dim); font-size:12px; }
-  .bar .stat { margin-left:auto; color:var(--dim); font-size:12.5px; }
-  input, textarea { font:13px ui-monospace, Menlo, monospace; color:var(--ink); border:1px solid transparent; background:transparent; padding:4px 6px; border-radius:4px; width:100%; }
-  input:focus, textarea:focus { outline:none; border-color:var(--acc); background:#fff; box-shadow:0 0 0 2px #0b6bcb22; }
-  td input[readonly] { caret-color:transparent; cursor:cell; }
-  td input[readonly]:focus { border-color:var(--ink); background:#fff8d6; box-shadow:0 0 0 2px #1c1f2333; }
-  input.bad { border-color:var(--bad); background:#fdecec; }
-  .bar input { width:150px; border-color:var(--line); background:#fff; }
-  .block { background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:12px; overflow:hidden; }
-  .block.open { border-color:var(--acc); box-shadow:0 0 0 2px #0b6bcb18; }
-  .head { display:grid; grid-template-columns:repeat(8, 1fr); gap:6px 10px; padding:8px 12px; background:#eef3f9; border-bottom:1px solid var(--line); }
-  .head label { display:block; font-size:11px; color:var(--dim); }
-  .head input { border-color:var(--line); background:#fff; }
-  .rtitle { grid-column:1 / -1; font-weight:600; font-size:12.5px; display:flex; gap:12px; align-items:center; }
-  .rtitle button { font:12px system-ui; margin-left:auto; }
-  .check { padding:6px 12px; font-size:12.5px; border-top:1px solid var(--line); color:var(--dim); }
-  .check b.ok { color:var(--ok); } .check b.off { color:var(--bad); }
-  table { border-collapse:collapse; width:100%; table-layout:fixed; }
-  th { text-align:left; font-size:11px; font-weight:500; color:var(--dim); padding:4px 6px; border-bottom:1px solid var(--line); }
-  td { border-bottom:1px solid #eef0f3; padding:1px 2px; vertical-align:middle; }
-  tr:last-child td { border-bottom:0; }
-  td.n { color:var(--dim); font-size:12px; text-align:right; padding-right:6px; }
-  td.st { font-size:12px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  td.tr { padding:6px 8px; font:13px ui-monospace, monospace; }
-  .amt.out { color:var(--ink); } .amt.in { color:var(--ok); }
-  .tag { display:inline-block; font-size:11px; border-radius:10px; padding:0 7px; margin-left:4px; border:1px solid var(--line); color:var(--dim); }
-  .tag.todo { color:var(--warn); border-color:#e6c78f; background:#fff7e8; }
-  .tag.ns { color:var(--bad); border-color:#efb3b3; background:#fdecec; }
-  .tag.sv { color:var(--ok); border-color:#b7dcc3; background:#eef8f1; }
-  .loose-title { padding:6px 12px; font-size:12.5px; font-weight:600; border-bottom:1px solid var(--line); }
-  #entry { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:2px solid var(--acc); padding:10px 20px 12px; box-shadow:0 -6px 20px #0000000f; }
-  #entry .in { max-width:1500px; margin:0 auto; }
-  #where { font-size:12px; color:var(--dim); margin-bottom:4px; }
-  #q { border-color:var(--line); background:#fff; font-size:15px; padding:8px 10px; resize:none; overflow:hidden; }
-  #chips { min-height:24px; margin-top:6px; font-size:12px; }
-  .cl { margin-bottom:3px; }
-  .chip { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:0 6px; margin:0 4px 2px 0; background:#f3f5f8; }
-  .chip i { font-style:normal; color:var(--dim); }
-  .chip.bad { background:#fdecec; border-color:var(--bad); color:var(--bad); }
-  .chip.bad i { color:var(--bad); }
-  #msg { color:var(--bad); font-size:12.5px; min-height:18px; }
-  #pop { position:fixed; z-index:20; background:#fff; border:1px solid var(--acc); border-radius:6px; box-shadow:0 8px 24px #0000002a; min-width:240px; display:none; font:13px ui-monospace, monospace; }
-  #pop div { padding:4px 10px; display:flex; gap:14px; justify-content:space-between; cursor:pointer; }
-  #pop div.sel { background:#e3effb; }
-  #pop span { color:var(--dim); font-size:11.5px; }
-  #pop .create { border-top:1px solid var(--line); color:var(--acc); }
-  #stored { background:#fff; border:1px dashed var(--line); border-radius:8px; padding:10px 14px; font-size:12.5px; }
-  #stored h3 { margin:0 0 6px; font-size:13px; }
-  #stored dl { display:grid; grid-template-columns:170px 1fr; gap:1px 10px; margin:0 0 8px; }
-  #stored dt { color:var(--dim); } #stored dd { margin:0; font-family:ui-monospace, monospace; }
-  button { cursor:pointer; }
-</style>
-</head>
-<body>
-<main>
-  <h1>Prototype: entering many transactions by keyboard</h1>
-  <p class="intro"><b>Question:</b> how does entering many transactions by keyboard behave, so that 4 long receipts take about 15 minutes?
-  This is a throwaway page. Nothing is kept: reloading the page empties it. Type in the quick line at the bottom, or fill a row field by field. The lists (items, categories, people and so on) are sample data.</p>
-  <div class="keys">
-    <span><kbd>Enter</kbd> quick line becomes a row</span>
-    <span><kbd>Tab</kbd> or <kbd>Enter</kbd> take the suggestion (<kbd>↑</kbd><kbd>↓</kbd> choose another)</span>
-    <span><kbd>Alt</kbd>+<kbd>R</kbd> start or close a receipt</span>
-    <span><kbd>↑</kbd> in an empty quick line: go to the last row</span>
-    <span><kbd>Alt</kbd>+<kbd>D</kbd> repeat the last row</span>
-    <span><kbd>Alt</kbd>+<kbd>N</kbd> empty row to fill by fields</span>
-    <span>In the grid (yellow cell = selected): <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd> move, <kbd>Enter</kbd> or <kbd>i</kbd> edit, a digit or <kbd>Backspace</kbd> retype, <kbd>Esc</kbd> back to the quick line</span>
-    <span>While editing a cell: <kbd>Enter</kbd> keep and go down, <kbd>Tab</kbd> keep and go right, <kbd>Esc</kbd> cancel</span>
-    <span><kbd>Alt</kbd>+<kbd>Backspace</kbd> delete row, <kbd>Alt</kbd>+<kbd>Z</kbd> undo delete</span>
-    <span><kbd>Alt</kbd>+<kbd>T</kbd> date, <kbd>Alt</kbd>+<kbd>W</kbd> wallet</span>
-    <span><kbd>Shift</kbd>+<kbd>Enter</kbd> second line in the quick line</span>
-  </div>
-  <div class="bar">
-    <div><label>Date for single lines</label><br><input data-k="s:date"></div>
-    <div><label>Wallet for single lines</label><br><input data-k="s:wallet"></div>
-    <button id="ex1">Put the example receipt lines in the quick line</button>
-    <button id="ex2">Put the example single lines in the quick line</button>
-    <div class="stat" id="stat"></div>
-  </div>
-  <div id="blocks"></div>
-  <div id="stored"></div>
-</main>
-
-<div id="entry"><div class="in">
-  <div id="where"></div>
-  <textarea id="q" data-k="q" rows="1" spellcheck="false" autocomplete="off" placeholder="potato x1.21 kg *9.62     /taxi 20+15+20     $cash > $home balance 520"></textarea>
-  <div id="chips"></div>
-  <div id="msg"></div>
-</div></div>
-<div id="pop"></div>
-
-<script id="logic">
-// ---------- Pure part: sample lists and reading one quick line. No page access here. ----------
-const DB = {
-  wallets: [{name:'home balance',cur:'TMT'},{name:'cash',cur:'TMT'},{name:'usd',cur:'USD'}],
-  cats: [
-    {name:'groceries',kind:'expense'},{name:'fruits & veggies',kind:'expense'},{name:'household',kind:'expense'},
-    {name:'baby',kind:'expense'},{name:'taxi',kind:'expense'},{name:'pharmacy',kind:'expense'},
-    {name:'barbershop',kind:'expense'},{name:'gifts',kind:'expense'},{name:'salary',kind:'income'},
-    {name:'debt',kind:'debt'},
-  ],
-  items: [
-    {name:'potato',cat:'fruits & veggies',unit:'kg'},{name:'kiwi',cat:'fruits & veggies',unit:'kg'},
-    {name:'water',cat:'groceries',unit:'bottle'},{name:'pepsi',cat:'groceries',unit:'bottle'},
-    {name:'juice',cat:'groceries',unit:'item'},{name:'labneh cheese',cat:'groceries',unit:'pack'},
-    {name:'bread',cat:'groceries',unit:'item'},{name:'milk',cat:'groceries',unit:'l'},
-    {name:'washing powder',cat:'household',unit:'pack'},{name:'diapers',cat:'baby',unit:'pack'},
-  ],
-  products: [
-    {name:'persil 3kg',item:'washing powder',cat:'household',unit:'pack',size:'3 kg'},
-    {name:'sleepy newborn',item:'diapers',cat:'baby',unit:'pack',size:'40 item'},
-  ],
-  people: [{name:'wife'},{name:'father'},{name:'ali'},{name:'guests'},{name:'sisters'},{name:'ykjam'}],
-  tags: [{name:'home-ag'},{name:'bribe'}],
-  events: [{name:'wife-birthday'},{name:'ramadan-2026'}],
-  shops: [{name:'ak gaya'},{name:'kamil market'}],
-  units: [{name:'kg'},{name:'g'},{name:'l'},{name:'ml'},{name:'item'},{name:'pack'},{name:'bottle'}],
-};
-
-const norm = s => s.toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();
-const find = (list, name) => { const n = norm(name); return n ? list.find(x => norm(x.name) === n) : undefined; };
-const toMinor = s => Math.round(parseFloat(s.replace(',', '.')) * 100);
-const fmt = m => (m / 100).toFixed(2);
-
-const NUM = '\\d+(?:[.,]\\d+)?';
-const RE = {
-  qty: new RegExp(`^x${NUM}$`, 'i'),
-  amount: new RegExp(`^\\*?${NUM}(?:\\+${NUM})*$`),
-  signed: new RegExp(`^[+-]${NUM}$`),
-  pct: new RegExp(`^-${NUM}%$`),
-  kv: /^(shop|date|period|orig|rate|was|fee):(.*)$/i,
-};
-const MARK = {'/':'category','@':'person','#':'tag','^':'event','$':'wallet'};
-
-function classify(t) {
-  if (t === '>') return 'arrow';
-  if (t === '=') return 'eq';
-  if (t === '?') return 'todo';
-  if (t.toLowerCase() === '!refund') return 'refund';
-  if (RE.kv.test(t)) return 'kv';
-  if (RE.pct.test(t)) return 'pct';
-  if (RE.signed.test(t)) return 'signed';
-  if (MARK[t[0]]) return 'mark';
-  if (RE.qty.test(t)) return 'qty';
-  if (RE.amount.test(t)) return 'amount';
-  if (t[0] === '(') return 'paren';
-  return 'word';
-}
-
-// Cuts the text before the note into pieces. A name runs until the next marker, name:value or number.
-function pieces(body) {
-  const toks = []; const re = /\S+/g; let m;
-  while ((m = re.exec(body))) toks.push({t:m[0], i:m.index, k:classify(m[0])});
-  const out = []; let i = 0;
-  const words = () => { const w = []; while (i < toks.length && toks[i].k === 'word') w.push(toks[i++].t); return w; };
-  while (i < toks.length) {
-    const tk = toks[i++]; const p = {start:tk.i, kind:tk.k, raw:tk.t};
-    if (tk.k === 'word') { p.kind = 'item'; p.text = [tk.t, ...words()].join(' '); }
-    else if (tk.k === 'mark') { p.kind = MARK[tk.t[0]]; p.mark = tk.t[0]; p.text = [tk.t.slice(1), ...words()].join(' ').trim(); }
-    else if (tk.k === 'kv') {
-      const mm = RE.kv.exec(tk.t); p.key = mm[1].toLowerCase(); p.text = mm[2];
-      if (p.key === 'shop') p.text = [p.text, ...words()].join(' ').trim();
-    }
-    else if (tk.k === 'qty') {
-      p.num = tk.t.slice(1);
-      if (i < toks.length && toks[i].k === 'word') { p.unitStart = toks[i].i; p.unit = toks[i++].t; }
-      if (i < toks.length && toks[i].k === 'paren') {
-        const s = []; while (i < toks.length) { s.push(toks[i].t); if (toks[i++].t.endsWith(')')) break; }
-        p.size = s.join(' ').replace(/^\(|\)$/g, '');
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE: keyboard multi-add (throwaway)</title>
+    <style>
+      :root {
+        --ink: #1c1f23;
+        --dim: #6b7280;
+        --line: #d9dde3;
+        --bg: #f7f8fa;
+        --acc: #0b6bcb;
+        --bad: #c62828;
+        --ok: #1b7f3b;
+        --warn: #a15c00;
       }
-    }
-    p.end = i < toks.length ? toks[i].i : body.length;
-    out.push(p);
-  }
-  return out;
-}
-
-function emptyRow(ctx) {
-  const H = ctx.receipt;
-  return {type:'tx', item:'', product:'', qty:null, unit:'', size:'', amount:null, before:null, cat:'', dir:0,
-    people: H ? [...H.people] : [], tags: H ? [...H.tags] : [], event: H ? H.event : '',
-    wallet: H ? H.wallet : ctx.wallet, shop: H ? H.shop : '', date: H ? H.date : ctx.date,
-    period:'', orig:'', rate:'', refund:false, todoMark:false, note:''};
-}
-
-function applyKv(r, p, inReceipt) {
-  const v = p.text;
-  if (!v) return 'value missing';
-  switch (p.key) {
-    case 'shop': { if (inReceipt) return 'the shop is set on the receipt'; const s = find(DB.shops, v); if (!s) return 'no such shop: pick or Create'; r.shop = s.name; return ''; }
-    case 'date': {
-      if (inReceipt) return 'the date is set on the receipt';
-      const m = /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})$/.exec(v); if (!m) return 'date is 12-18 or 2026-12-18';
-      r.date = `${m[1] || r.date.slice(0,4)}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`; return '';
-    }
-    case 'period': if (!/^\d{4}-\d{2}(\.\.\d{4}-\d{2})?$/.test(v)) return 'period is 2026-10 or 2026-06..2026-11'; r.period = v; return '';
-    case 'orig': if (!new RegExp(`^${NUM}[a-z]{3}$`, 'i').test(v)) return 'original amount is like 50usd'; r.orig = v.toLowerCase(); return '';
-    case 'rate': if (!new RegExp(`^${NUM}$`).test(v)) return 'rate is a number'; r.rate = v; return '';
-    case 'was': if (!new RegExp(`^${NUM}$`).test(v)) return 'price before discount is a number'; r.before = toMinor(v); return '';
-    case 'fee': return 'a fee belongs to a transfer';
-  }
-  return 'unknown';
-}
-
-// A known name followed by more words: the longest known name wins, the rest is handed back.
-function findName(list, text) {
-  let v = find(list, text); if (v) return {v, rest:''};
-  const w = text.split(' ');
-  for (let n = w.length - 1; n > 0; n--) { v = find(list, w.slice(0, n).join(' ')); if (v) return {v, rest:w.slice(n).join(' ')}; }
-  return {v:null, rest:''};
-}
-
-function checkRow(r) {
-  if (r.type !== 'tx') return '';
-  if (r.amount == null) return 'no amount';
-  const c = find(DB.cats, r.cat);
-  if (c && c.kind === 'debt') {
-    if (!r.dir) return 'a debt needs + or - before the amount';
-    if (r.people.length !== 1) return 'a debt needs exactly one person';
-  } else if (r.dir) return 'a sign is only for a debt';
-  if (r.refund && c && c.kind === 'income') return 'a refund cannot have an income category';
-  return '';
-}
-
-function parseLine(text, ctx) {
-  const si = text.indexOf(';');
-  const body = si < 0 ? text : text.slice(0, si);
-  const note = si < 0 ? '' : text.slice(si + 1).trim();
-  const ps = pieces(body);
-  for (const p of ps) p.shown = body.slice(p.start, p.end).trim();
-  if (note) ps.push({kind:'note', shown:'; ' + note});
-  const bad = (p, msg) => { if (!p.bad) p.bad = msg; };
-  const H = ctx.receipt;
-  let row;
-
-  if (ps.some(p => p.kind === 'arrow')) {
-    row = {type:'transfer', from:'', to:'', out:null, inn:null, fee:null, rate:'', tags:[], note, date:ctx.date};
-    let afterArrow = false, afterEq = false;
-    for (const p of ps) {
-      if (p.kind === 'wallet') {
-        const w = find(DB.wallets, p.text);
-        if (!w) bad(p, 'no such wallet');
-        else if (!afterArrow && !row.from) row.from = w.name;
-        else if (afterArrow && !row.to) row.to = w.name;
-        else bad(p, 'a transfer has two wallets');
+      * {
+        box-sizing: border-box;
       }
-      else if (p.kind === 'arrow') { if (afterArrow || !row.from) bad(p, 'write: $from > $to amount'); afterArrow = true; }
-      else if (p.kind === 'eq') { if (row.out == null || afterEq) bad(p, 'write: amount out = amount in'); afterEq = true; }
-      else if (p.kind === 'amount' && !p.raw.startsWith('*')) {
-        const v = p.raw.split('+').reduce((a, s) => a + toMinor(s), 0);
-        if (afterEq && row.inn == null) row.inn = v; else if (!afterEq && row.out == null) row.out = v; else bad(p, 'extra amount');
+      body {
+        margin: 0;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
       }
-      else if (p.kind === 'kv' && p.key === 'fee') { if (new RegExp(`^${NUM}$`).test(p.text)) row.fee = toMinor(p.text); else bad(p, 'fee is a number'); }
-      else if (p.kind === 'kv' && p.key === 'rate') { if (new RegExp(`^${NUM}$`).test(p.text)) row.rate = p.text; else bad(p, 'rate is a number'); }
-      else if (p.kind === 'tag') { const t = find(DB.tags, p.text); if (t) row.tags.push(t.name); else bad(p, 'no such tag: pick or Create'); }
-      else if (p.kind === 'note') {}
-      else bad(p, 'a transfer takes only wallets, amounts, fee, rate, tags and a note');
-    }
-    const tail = {kind:'missing', shown:''};
-    if (H) tail.bad = 'a transfer cannot be inside a receipt: close the receipt first';
-    else if (!row.from || !row.to) tail.bad = 'two wallets needed';
-    else if (row.from === row.to) tail.bad = 'the two wallets are the same';
-    else if (row.out == null) tail.bad = 'amount missing';
-    else {
-      const same = find(DB.wallets, row.from).cur === find(DB.wallets, row.to).cur;
-      if (same && (row.inn != null || row.rate)) tail.bad = 'same currency: no second amount or rate';
-      if (!same && row.inn == null) {
-        if (row.rate) row.inn = Math.round(row.out * parseFloat(row.rate.replace(',', '.')));
-        else tail.bad = 'two currencies: add "= amount in" or rate:';
+      main {
+        max-width: 1500px;
+        margin: 0 auto;
+        padding: 16px 20px 220px;
       }
-      if (same) row.inn = row.out;
-    }
-    if (tail.bad) ps.push(tail);
-  } else {
-    const r = row = emptyRow(ctx); r.note = note;
-    let defaults = null, explicitCat = false, explicitUnit = false, explicitSize = false, amt = null, perUnit = false, pct = null, hasItem = false;
-    const setItem = (p, text) => {
-      if (hasItem) return bad(p, 'a second item: one line is one item');
-      const pr = find(DB.products, text);
-      if (pr) { r.product = pr.name; r.item = pr.item; defaults = pr; hasItem = true; return; }
-      const it = find(DB.items, text);
-      if (!it) return bad(p, 'not in the items: pick with Tab or choose Create');
-      r.item = it.name; defaults = it; hasItem = true;
-    };
-    const named = (p, list, what, apply, canCreate) => {
-      const {v, rest} = findName(list, p.text);
-      if (!v) return bad(p, `no such ${what}${canCreate ? ': pick or Create' : ''}`);
-      apply(v.name);
-      if (rest) setItem(p, rest);
-    };
-    const listEdit = (p, list, what, arr) => {
-      if (p.text.startsWith('-')) {
-        const v = find(list, p.text.slice(1)); const at = v ? arr.indexOf(v.name) : -1;
-        if (at < 0) return bad(p, `this line has no such ${what} to drop`);
-        arr.splice(at, 1); return;
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
       }
-      named(p, list, what, n => { if (!arr.includes(n)) arr.push(n); }, true);
-    };
-    for (const p of ps) switch (p.kind) {
-      case 'item': setItem(p, p.text); break;
-      case 'category': named(p, DB.cats, 'category', n => { r.cat = n; explicitCat = true; }, false); break;
-      case 'person': listEdit(p, DB.people, 'person', r.people); break;
-      case 'tag': listEdit(p, DB.tags, 'tag', r.tags); break;
-      case 'event': named(p, DB.events, 'event', n => { r.event = n; }, true); break;
-      case 'wallet': named(p, DB.wallets, 'wallet', n => { r.wallet = n; }, false); break;
-      case 'qty':
-        if (r.qty != null) { bad(p, 'a second quantity'); break; }
-        r.qty = parseFloat(p.num.replace(',', '.'));
-        if (p.unit) { const u = find(DB.units, p.unit); if (u) { r.unit = u.name; explicitUnit = true; } else bad(p, 'no such unit: pick or Create'); }
-        if (p.size) { r.size = p.size; explicitSize = true; }
-        break;
-      case 'amount':
-        if (amt != null) { bad(p, 'a second amount'); break; }
-        perUnit = p.raw.startsWith('*');
-        amt = p.raw.replace('*', '').split('+').reduce((a, s) => a + toMinor(s), 0);
-        break;
-      case 'signed':
-        if (amt != null) { bad(p, 'a second amount'); break; }
-        amt = toMinor(p.raw.slice(1)); r.dir = p.raw[0] === '+' ? 1 : -1;
-        break;
-      case 'pct': pct = parseFloat(p.raw.slice(1).replace(',', '.')); break;
-      case 'kv': { const e = applyKv(r, p, !!H); if (e) bad(p, e); break; }
-      case 'refund': r.refund = true; break;
-      case 'todo': r.todoMark = true; break;
-      case 'note': break;
-      default: bad(p, 'cannot read this');
-    }
-    if (defaults) {
-      if (!explicitCat && defaults.cat) r.cat = defaults.cat;
-      if (r.qty != null && !explicitUnit && defaults.unit) r.unit = defaults.unit;
-      if (r.qty != null && !explicitSize && defaults.size) r.size = defaults.size;
-    }
-    if (amt != null) {
-      if (perUnit) { if (r.qty == null) ps.push({kind:'missing', shown:'', bad:'* is a price per unit: it needs a quantity (x...)'}); else amt = Math.round(amt * r.qty); }
-      if (pct != null) { r.before = amt; amt = Math.round(amt * (100 - pct) / 100); }
-      r.amount = amt;
-    }
-    const problem = checkRow(r);
-    if (problem) ps.push({kind:'missing', shown:'', bad: problem === 'no amount' ? 'amount missing' : problem});
-  }
-  return {pieces: ps, row, ok: !ps.some(p => p.bad)};
-}
-
-// A receipt-wide discount is spread over the lines by their share; the rounding leftover goes on the largest line.
-function paidByRow(block) {
-  const rows = block.rows.filter(r => r.type === 'tx' && r.amount != null);
-  const m = new Map(rows.map(r => [r, r.amount]));
-  const d = block.receipt && block.receipt.discount;
-  const sum = rows.reduce((a, r) => a + r.amount, 0);
-  if (d && sum > 0) {
-    const target = d.pct != null ? Math.round(sum * (100 - d.pct) / 100) : d.paid;
-    let acc = 0, big = rows[0];
-    for (const r of rows) { const v = Math.round(r.amount * target / sum); m.set(r, v); acc += v; if (r.amount > big.amount) big = r; }
-    m.set(big, m.get(big) + target - acc);
-  }
-  return m;
-}
-if (typeof module !== 'undefined') module.exports = {DB, parseLine, pieces, paidByRow, fmt};
-</script>
-
-<script>
-// ---------- Throwaway page around the pure part. ----------
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const today = new Date().toISOString().slice(0, 10);
-const S = {date: today, wallet: 'home balance', blocks: [], cur: null, nextId: 1, last: null, t0: null, trash: null};
-const q = $('#q'), pop = $('#pop');
-const COLS = [['item','Item or product',15],['qty','Quantity',11],['amount','Amount',7],['cat','Category',11],['people','People',8],['tags','Tags',8],['event','Event',9],['wallet','Wallet',9],['note','Note',12],['more','More',10]];
-const LABEL = {item:'item', category:'category', person:'person', tag:'tag', event:'event', wallet:'wallet', qty:'quantity', amount:'amount', signed:'amount', pct:'discount', kv:'', refund:'refund', todo:'to finish', note:'note', arrow:'to', eq:'gets', missing:'', paren:'?', mark:'?'};
-
-const curBlock = () => S.blocks.find(b => b.id === S.cur) || null;
-const ctx = () => { const b = curBlock(); return {receipt: b ? b.receipt : null, date: S.date, wallet: S.wallet}; };
-const findRow = id => { for (const b of S.blocks) { const i = b.rows.findIndex(r => r.id === id); if (i >= 0) return {b, i, r: b.rows[i]}; } return null; };
-const allRows = () => S.blocks.flatMap(b => b.rows);
-
-function addRow(row) {
-  row.id = S.nextId++;
-  let b = curBlock();
-  if (!b) { b = S.blocks[S.blocks.length - 1]; if (!b || b.receipt) { b = {id: S.nextId++, receipt: null, rows: []}; S.blocks.push(b); } }
-  b.rows.push(row); S.last = row.id; if (!S.t0) S.t0 = Date.now();
-  return row;
-}
-
-function sign(r) {
-  const c = find(DB.cats, r.cat);
-  if (c && c.kind === 'debt') return r.dir || -1;
-  const s = c && c.kind === 'income' ? 1 : -1;
-  return r.refund ? -s : s;
-}
-const fmtQty = r => r.qty == null ? '' : `${r.qty}${r.unit ? ' ' + r.unit : ''}${r.size ? ` (${r.size})` : ''}`;
-function moreText(r, inReceipt) {
-  return [!inReceipt && r.date !== S.date && 'date:' + r.date, !inReceipt && r.shop && 'shop:' + r.shop, r.period && 'period:' + r.period,
-    r.orig && 'orig:' + r.orig, r.rate && 'rate:' + r.rate, r.before != null && 'was:' + fmt(r.before), r.refund && '!refund', r.todoMark && '?'].filter(Boolean).join(' ');
-}
-function cellValue(r, c, inReceipt) {
-  switch (c) {
-    case 'item': return r.product || r.item;
-    case 'qty': return fmtQty(r);
-    case 'amount': return r.amount == null ? '' : (r.dir ? (r.dir > 0 ? '+' : '-') : '') + fmt(r.amount);
-    case 'people': return r.people.join(', ');
-    case 'tags': return r.tags.join(', ');
-    case 'more': return moreText(r, inReceipt);
-    default: return r[c];
-  }
-}
-
-function render() {
-  const out = [];
-  S.blocks.forEach(b => {
-    const H = b.receipt, paid = paidByRow(b);
-    out.push(`<div class="block ${b.id === S.cur ? 'open' : ''}">`);
-    if (H) {
-      const f = (k, label, v) => `<div><label>${label}</label><input data-k="h${b.id}:${k}" value="${esc(v)}"></div>`;
-      out.push(`<div class="head"><div class="rtitle">Receipt ${b.id === S.cur ? '<span style="color:var(--acc)">(open: quick lines go here, Alt+R closes it)</span>' : `<button data-reopen="${b.id}">Continue this receipt</button>`}</div>
-        ${f('date','Date',H.date)}${f('wallet','Wallet',H.wallet)}${f('shop','Shop',H.shop)}${f('tags','Tags',H.tags.join(', '))}${f('people','People',H.people.join(', '))}${f('event','Event',H.event)}${f('printed','Printed total',H.printed == null ? '' : fmt(H.printed))}${f('discount','Discount (10% or paid total)',H.discount ? (H.discount.pct != null ? H.discount.pct + '%' : fmt(H.discount.paid)) : '')}</div>`);
-    } else out.push('<div class="loose-title">Single lines (no receipt)</div>');
-    out.push(`<table><colgroup><col style="width:2.5%">${COLS.map(c => `<col style="width:${c[2] * 0.82}%">`).join('')}<col></colgroup>
-      <tr><th></th>${COLS.map(c => `<th>${c[1]}</th>`).join('')}<th>Stored as</th></tr>`);
-    b.rows.forEach((r, i) => {
-      if (r.type === 'transfer') {
-        const cf = find(DB.wallets, r.from).cur, ct = find(DB.wallets, r.to).cur;
-        out.push(`<tr><td class="n">${i + 1}</td><td class="tr" colspan="${COLS.length}"><input data-fixed="1" data-k="r${r.id}:transfer" readonly value="Transfer  ${esc(r.from)} → ${esc(r.to)}   ${fmt(r.out)} ${cf}${cf !== ct ? ` = ${fmt(r.inn)} ${ct}` : ''}${r.fee ? `   fee ${fmt(r.fee)}` : ''}${r.tags.length ? '   #' + r.tags.join(' #') : ''}${r.note ? '   ; ' + esc(r.note) : ''}"></td><td class="st"><span class="tag sv">saved</span><span class="tag">${r.date}</span></td></tr>`);
-        return;
+      .intro {
+        color: var(--dim);
+        max-width: 980px;
+        margin: 0 0 10px;
       }
-      const problem = checkRow(r), p = paid.get(r), cur = (find(DB.wallets, r.wallet) || {}).cur || '';
-      const st = problem ? `<span class="tag ns">not saved: ${esc(problem)}</span>`
-        : `<span class="amt ${sign(r) > 0 ? 'in' : 'out'}">${sign(r) > 0 ? '+' : '−'}${fmt(p)} ${cur}</span><span class="tag sv">saved</span>${r.todoMark || !r.cat ? '<span class="tag todo">to finish</span>' : ''}${r.refund ? '<span class="tag">refund</span>' : ''}`;
-      out.push(`<tr><td class="n">${i + 1}</td>${COLS.map(c => `<td><input readonly data-k="r${r.id}:${c[0]}" value="${esc(cellValue(r, c[0], !!H))}"></td>`).join('')}<td class="st">${st}</td></tr>`);
-    });
-    out.push('</table>');
-    if (H) {
-      const sum = [...paid.values()].reduce((a, v) => a + v, 0);
-      const diff = H.printed == null ? null : sum - H.printed;
-      out.push(`<div class="check">${b.rows.length} lines · paid ${fmt(sum)}${H.printed == null ? ' · no printed total typed' : ` · printed ${fmt(H.printed)} · ${diff === 0 ? '<b class="ok">matches</b>' : `<b class="off">off by ${diff > 0 ? '+' : ''}${fmt(diff)}</b>`}`}</div>`);
-    }
-    out.push('</div>');
-  });
-  $('#blocks').innerHTML = out.join('') || '<p style="color:var(--dim)">No rows yet. Type a line below and press Enter, or press Alt+R to start a receipt.</p>';
-  document.querySelector('[data-k="s:date"]').value = S.date;
-  document.querySelector('[data-k="s:wallet"]').value = S.wallet;
-  document.querySelectorAll('[data-k]').forEach(el => { el.dataset.v = el.value; });
-  const b = curBlock();
-  $('#where').textContent = b ? `Quick line → open receipt (${b.receipt.shop || 'no shop'}, ${b.receipt.date}, ${b.receipt.wallet})` : `Quick line → single line (${S.date}, ${S.wallet})`;
-  const n = allRows().length, min = S.t0 ? (Date.now() - S.t0) / 60000 : 0;
-  $('#stat').textContent = n ? `${n} rows · ${min.toFixed(1)} min since the first row` : '';
-  renderStored();
-  closePop();
-}
-
-function renderStored() {
-  const hit = S.last && findRow(S.last);
-  if (!hit) { $('#stored').innerHTML = '<h3>What is stored for the last row</h3><span style="color:var(--dim)">Nothing yet.</span>'; return; }
-  const {r, b} = hit; const dl = pairs => '<dl>' + pairs.filter(p => p[1] !== '' && p[1] != null && p[1] !== false).map(p => `<dt>${p[0]}</dt><dd>${esc(p[1])}</dd>`).join('') + '</dl>';
-  let h = '<h3>What is stored for the last row</h3>';
-  if (r.type === 'transfer') {
-    h += '<b>Transaction 1 (linked)</b>' + dl([['Date', r.date], ['Wallet', r.from], ['Amount', '−' + fmt(r.out)], ['Category', 'Transfer (built in)'], ['Tags', r.tags.join(', ')], ['Note', r.note]]);
-    h += '<b>Transaction 2 (linked)</b>' + dl([['Date', r.date], ['Wallet', r.to], ['Amount', '+' + fmt(r.inn)], ['Category', 'Transfer (built in)'], ['Rate typed', r.rate]]);
-    if (r.fee) h += '<b>Fee transaction</b>' + dl([['Wallet', r.from], ['Amount', '−' + fmt(r.fee)], ['Category', 'Commission (built in)']]);
-  } else {
-    const problem = checkRow(r), p = paidByRow(b).get(r);
-    h += problem ? `<span class="tag ns">not saved: ${esc(problem)}</span>` : dl([
-      ['Date', r.date], ['Wallet', r.wallet], ['Amount paid', (sign(r) > 0 ? '+' : '−') + fmt(p)],
-      ['Price before discount', r.before != null ? fmt(r.before) : (p !== r.amount ? fmt(r.amount) : '')],
-      ['Category', r.cat || '(none: to finish)'], ['Item', r.item], ['Product', r.product],
-      ['Quantity', r.qty], ['Unit', r.unit], ['Size', r.size], ['People', r.people.join(', ')], ['Tags', r.tags.join(', ')],
-      ['Event', r.event], ['Shop', r.shop], ['Period', r.period], ['Original amount', r.orig], ['Rate', r.rate],
-      ['Refund', r.refund && 'yes'], ['To finish', (r.todoMark || !r.cat) && 'yes'], ['Debt direction', r.dir ? (r.dir > 0 ? 'in' : 'out') : ''],
-      ['Note', r.note], ['Receipt', b.receipt ? `yes (${b.receipt.shop || 'no shop'})` : 'none'],
-    ]);
-  }
-  $('#stored').innerHTML = h;
-}
-
-function focusKey(k, edit) { const el = document.querySelector(`[data-k="${k}"]`) || q; el.focus(); if (el === q) return; if (k[0] === 'r') { if (edit) startEdit(el); else el.setSelectionRange(0, 0); } else el.select(); }
-function startEdit(el, replace) { if (el.dataset.fixed) return; el.readOnly = false; if (replace) el.value = ''; el.select(); }
-function colMove(k, d) { const [head, field] = k.split(':'), i = COLS.findIndex(c => c[0] === field); const c = COLS[i + d]; return i < 0 || !c ? k : `${head}:${c[0]}`; }
-function focusRel(k, d) { const list = [...document.querySelectorAll('[data-k]')]; const i = list.findIndex(e => e.dataset.k === k); focusKey((list[i + d] || q).dataset.k); }
-
-// ---------- Committing one field ----------
-function names(val, list, what) {
-  const out = [];
-  for (const part of val.split(',').map(s => s.trim()).filter(Boolean)) { const v = find(list, part); if (!v) return {err: `no such ${what}: ${part}`}; if (!out.includes(v.name)) out.push(v.name); }
-  return {out};
-}
-function commit(el) {
-  const k = el.dataset.k, val = el.value.trim();
-  if (el.readOnly || val === el.dataset.v.trim()) return '';
-  if (k === 's:date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'date is like 2026-12-18'; S.date = val; return ''; }
-  if (k === 's:wallet') { const w = find(DB.wallets, val); if (!w) return 'no such wallet'; S.wallet = w.name; return ''; }
-  const [head, field] = k.split(':');
-  if (head[0] === 'h') {
-    const b = S.blocks.find(x => x.id === +head.slice(1)), H = b.receipt;
-    const swap = (f, v) => { b.rows.forEach(r => { if (r[f] === H[f]) r[f] = v; }); H[f] = v; };
-    const swapList = (f, v) => { b.rows.forEach(r => { r[f] = r[f].filter(n => !H[f].includes(n) || v.includes(n)); v.forEach(n => { if (!H[f].includes(n) && !r[f].includes(n)) r[f].push(n); }); }); H[f] = v; };
-    switch (field) {
-      case 'date': if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'date is like 2026-12-18'; swap('date', val); return '';
-      case 'wallet': { const w = find(DB.wallets, val); if (!w) return 'no such wallet'; swap('wallet', w.name); return ''; }
-      case 'shop': { if (!val) { swap('shop', ''); return ''; } const s = find(DB.shops, val); if (!s) return 'no such shop: pick or Create'; swap('shop', s.name); return ''; }
-      case 'event': { if (!val) { swap('event', ''); return ''; } const s = find(DB.events, val); if (!s) return 'no such event: pick or Create'; swap('event', s.name); return ''; }
-      case 'tags': { const x = names(val, DB.tags, 'tag'); if (x.err) return x.err; swapList('tags', x.out); return ''; }
-      case 'people': { const x = names(val, DB.people, 'person'); if (x.err) return x.err; swapList('people', x.out); return ''; }
-      case 'printed': if (!val) { H.printed = null; return ''; } if (!/^\d+([.,]\d+)?$/.test(val)) return 'a number'; H.printed = toMinor(val); return '';
-      case 'discount': if (!val) { H.discount = null; return ''; } if (/^\d+([.,]\d+)?%$/.test(val)) { H.discount = {pct: parseFloat(val.replace(',', '.'))}; return ''; } if (/^\d+([.,]\d+)?$/.test(val)) { H.discount = {paid: toMinor(val)}; return ''; } return '10% or the paid total';
-    }
-  }
-  const hit = findRow(+head.slice(1)); const r = hit.r, inReceipt = !!hit.b.receipt; S.last = r.id;
-  switch (field) {
-    case 'item': {
-      if (!val) { r.item = r.product = ''; return ''; }
-      const pr = find(DB.products, val), it = pr || find(DB.items, val);
-      if (!it) return 'not in the items: pick or Create';
-      r.product = pr ? pr.name : ''; r.item = pr ? pr.item : it.name;
-      if (!r.cat && it.cat) r.cat = it.cat; if (!r.unit && it.unit) r.unit = it.unit; if (pr && !r.size) r.size = pr.size;
-      return '';
-    }
-    case 'qty': {
-      if (!val) { r.qty = null; r.unit = r.size = ''; return ''; }
-      const p = pieces('x' + val.replace(/^x/i, ''))[0];
-      if (!p || p.kind !== 'qty') return 'quantity is like 1.21 kg or 2 pack (40 item)';
-      const u = p.unit ? find(DB.units, p.unit) : null; if (p.unit && !u) return 'no such unit: pick or Create';
-      r.qty = parseFloat(p.num.replace(',', '.')); r.unit = u ? u.name : r.unit; r.size = p.size || ''; return '';
-    }
-    case 'amount': {
-      if (!val) { r.amount = null; r.dir = 0; return ''; }
-      const k2 = classify(val);
-      if (k2 === 'signed') { r.amount = toMinor(val.slice(1)); r.dir = val[0] === '+' ? 1 : -1; return ''; }
-      if (k2 !== 'amount') return 'amount is a number, a sum (20+15) or *price per unit';
-      let a = val.replace('*', '').split('+').reduce((x, s) => x + toMinor(s), 0);
-      if (val[0] === '*') { if (r.qty == null) return '* needs a quantity'; a = Math.round(a * r.qty); }
-      r.amount = a; r.dir = 0; return '';
-    }
-    case 'cat': { if (!val) { r.cat = ''; return ''; } const c = find(DB.cats, val); if (!c) return 'no such category (categories are made on the categories page)'; r.cat = c.name; return ''; }
-    case 'people': { const x = names(val, DB.people, 'person'); if (x.err) return x.err; r.people = x.out; return ''; }
-    case 'tags': { const x = names(val, DB.tags, 'tag'); if (x.err) return x.err; r.tags = x.out; return ''; }
-    case 'event': { if (!val) { r.event = ''; return ''; } const c = find(DB.events, val); if (!c) return 'no such event: pick or Create'; r.event = c.name; return ''; }
-    case 'wallet': { const c = find(DB.wallets, val); if (!c) return 'no such wallet'; r.wallet = c.name; return ''; }
-    case 'note': r.note = val; return '';
-    case 'more': {
-      const t = {...r, period:'', orig:'', rate:'', before:null, refund:false, todoMark:false};
-      if (!inReceipt) { t.shop = ''; t.date = S.date; }
-      for (const p of pieces(val)) {
-        if (p.kind === 'kv') { const e = applyKv(t, p, inReceipt); if (e) return e; }
-        else if (p.kind === 'refund') t.refund = true; else if (p.kind === 'todo') t.todoMark = true;
-        else return 'here only: period: orig: rate: was: date: shop: !refund ?';
+      kbd {
+        font:
+          12px ui-monospace,
+          monospace;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
       }
-      Object.assign(r, t); return '';
-    }
-  }
-  return '';
-}
-function tryCommit(el) {
-  const err = commit(el);
-  el.classList.toggle('bad', !!err); $('#msg').textContent = err;
-  return !err;
-}
+      .keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 12.5px;
+        color: var(--dim);
+        margin-bottom: 12px;
+      }
+      .bar {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-bottom: 12px;
+      }
+      .bar label {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .bar .stat {
+        margin-left: auto;
+        color: var(--dim);
+        font-size: 12.5px;
+      }
+      input,
+      textarea {
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--ink);
+        border: 1px solid transparent;
+        background: transparent;
+        padding: 4px 6px;
+        border-radius: 4px;
+        width: 100%;
+      }
+      input:focus,
+      textarea:focus {
+        outline: none;
+        border-color: var(--acc);
+        background: #fff;
+        box-shadow: 0 0 0 2px #0b6bcb22;
+      }
+      td input[readonly] {
+        caret-color: transparent;
+        cursor: cell;
+      }
+      td input[readonly]:focus {
+        border-color: var(--ink);
+        background: #fff8d6;
+        box-shadow: 0 0 0 2px #1c1f2333;
+      }
+      input.bad {
+        border-color: var(--bad);
+        background: #fdecec;
+      }
+      .bar input {
+        width: 150px;
+        border-color: var(--line);
+        background: #fff;
+      }
+      .block {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin-bottom: 12px;
+        overflow: hidden;
+      }
+      .block.open {
+        border-color: var(--acc);
+        box-shadow: 0 0 0 2px #0b6bcb18;
+      }
+      .head {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px 10px;
+        padding: 8px 12px;
+        background: #eef3f9;
+        border-bottom: 1px solid var(--line);
+      }
+      .head label {
+        display: block;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .head input {
+        border-color: var(--line);
+        background: #fff;
+      }
+      .rtitle {
+        grid-column: 1 / -1;
+        font-weight: 600;
+        font-size: 12.5px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .rtitle button {
+        font: 12px system-ui;
+        margin-left: auto;
+      }
+      .check {
+        padding: 6px 12px;
+        font-size: 12.5px;
+        border-top: 1px solid var(--line);
+        color: var(--dim);
+      }
+      .check b.ok {
+        color: var(--ok);
+      }
+      .check b.off {
+        color: var(--bad);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        table-layout: fixed;
+      }
+      th {
+        text-align: left;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--dim);
+        padding: 4px 6px;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        border-bottom: 1px solid #eef0f3;
+        padding: 1px 2px;
+        vertical-align: middle;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.n {
+        color: var(--dim);
+        font-size: 12px;
+        text-align: right;
+        padding-right: 6px;
+      }
+      td.st {
+        font-size: 12px;
+        padding: 2px 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      td.tr {
+        padding: 6px 8px;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      .amt.out {
+        color: var(--ink);
+      }
+      .amt.in {
+        color: var(--ok);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 10px;
+        padding: 0 7px;
+        margin-left: 4px;
+        border: 1px solid var(--line);
+        color: var(--dim);
+      }
+      .tag.todo {
+        color: var(--warn);
+        border-color: #e6c78f;
+        background: #fff7e8;
+      }
+      .tag.ns {
+        color: var(--bad);
+        border-color: #efb3b3;
+        background: #fdecec;
+      }
+      .tag.sv {
+        color: var(--ok);
+        border-color: #b7dcc3;
+        background: #eef8f1;
+      }
+      .loose-title {
+        padding: 6px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        border-bottom: 1px solid var(--line);
+      }
+      #entry {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #fff;
+        border-top: 2px solid var(--acc);
+        padding: 10px 20px 12px;
+        box-shadow: 0 -6px 20px #0000000f;
+      }
+      #entry .in {
+        max-width: 1500px;
+        margin: 0 auto;
+      }
+      #where {
+        font-size: 12px;
+        color: var(--dim);
+        margin-bottom: 4px;
+      }
+      #q {
+        border-color: var(--line);
+        background: #fff;
+        font-size: 15px;
+        padding: 8px 10px;
+        resize: none;
+        overflow: hidden;
+      }
+      #chips {
+        min-height: 24px;
+        margin-top: 6px;
+        font-size: 12px;
+      }
+      .cl {
+        margin-bottom: 3px;
+      }
+      .chip {
+        display: inline-block;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 6px;
+        margin: 0 4px 2px 0;
+        background: #f3f5f8;
+      }
+      .chip i {
+        font-style: normal;
+        color: var(--dim);
+      }
+      .chip.bad {
+        background: #fdecec;
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+      .chip.bad i {
+        color: var(--bad);
+      }
+      #msg {
+        color: var(--bad);
+        font-size: 12.5px;
+        min-height: 18px;
+      }
+      #pop {
+        position: fixed;
+        z-index: 20;
+        background: #fff;
+        border: 1px solid var(--acc);
+        border-radius: 6px;
+        box-shadow: 0 8px 24px #0000002a;
+        min-width: 240px;
+        display: none;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      #pop div {
+        padding: 4px 10px;
+        display: flex;
+        gap: 14px;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+      #pop div.sel {
+        background: #e3effb;
+      }
+      #pop span {
+        color: var(--dim);
+        font-size: 11.5px;
+      }
+      #pop .create {
+        border-top: 1px solid var(--line);
+        color: var(--acc);
+      }
+      #stored {
+        background: #fff;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 12.5px;
+      }
+      #stored h3 {
+        margin: 0 0 6px;
+        font-size: 13px;
+      }
+      #stored dl {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        gap: 1px 10px;
+        margin: 0 0 8px;
+      }
+      #stored dt {
+        color: var(--dim);
+      }
+      #stored dd {
+        margin: 0;
+        font-family: ui-monospace, monospace;
+      }
+      button {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Prototype: entering many transactions by keyboard</h1>
+      <p class="intro">
+        <b>Question:</b> how does entering many transactions by keyboard behave, so that 4 long
+        receipts take about 15 minutes? This is a throwaway page. Nothing is kept: reloading the
+        page empties it. Type in the quick line at the bottom, or fill a row field by field. The
+        lists (items, categories, people and so on) are sample data.
+      </p>
+      <div class="keys">
+        <span><kbd>Enter</kbd> quick line becomes a row</span>
+        <span
+          ><kbd>Tab</kbd> or <kbd>Enter</kbd> take the suggestion (<kbd>↑</kbd><kbd>↓</kbd> choose
+          another)</span
+        >
+        <span><kbd>Alt</kbd>+<kbd>R</kbd> start or close a receipt</span>
+        <span><kbd>↑</kbd> in an empty quick line: go to the last row</span>
+        <span><kbd>Alt</kbd>+<kbd>D</kbd> repeat the last row</span>
+        <span><kbd>Alt</kbd>+<kbd>N</kbd> empty row to fill by fields</span>
+        <span
+          >In the grid (yellow cell = selected): <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or
+          <kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd> move, <kbd>Enter</kbd> or
+          <kbd>i</kbd> edit, a digit or <kbd>Backspace</kbd> retype, <kbd>Esc</kbd> back to the
+          quick line</span
+        >
+        <span
+          >While editing a cell: <kbd>Enter</kbd> keep and go down, <kbd>Tab</kbd> keep and go
+          right, <kbd>Esc</kbd> cancel</span
+        >
+        <span
+          ><kbd>Alt</kbd>+<kbd>Backspace</kbd> delete row, <kbd>Alt</kbd>+<kbd>Z</kbd> undo
+          delete</span
+        >
+        <span><kbd>Alt</kbd>+<kbd>T</kbd> date, <kbd>Alt</kbd>+<kbd>W</kbd> wallet</span>
+        <span><kbd>Shift</kbd>+<kbd>Enter</kbd> second line in the quick line</span>
+      </div>
+      <div class="bar">
+        <div><label>Date for single lines</label><br /><input data-k="s:date" /></div>
+        <div><label>Wallet for single lines</label><br /><input data-k="s:wallet" /></div>
+        <button id="ex1">Put the example receipt lines in the quick line</button>
+        <button id="ex2">Put the example single lines in the quick line</button>
+        <div class="stat" id="stat"></div>
+      </div>
+      <div id="blocks"></div>
+      <div id="stored"></div>
+    </main>
 
-// ---------- Suggestions ----------
-const KINDS = {
-  item: () => [...DB.products.map(p => ({name: p.name, hint: `product of ${p.item}`})), ...DB.items.map(i => ({name: i.name, hint: i.cat || 'no category yet'}))],
-  category: () => DB.cats.map(c => ({name: c.name, hint: c.kind})),
-  person: () => DB.people, tag: () => DB.tags, event: () => DB.events, shop: () => DB.shops, unit: () => DB.units,
-  wallet: () => DB.wallets.map(w => ({name: w.name, hint: w.cur})),
-};
-const CREATE = {item: DB.items, person: DB.people, tag: DB.tags, event: DB.events, shop: DB.shops, unit: DB.units};
-const CELLKIND = {item:'item', cat:'category', people:'person', tags:'tag', event:'event', wallet:'wallet', shop:'shop'};
-let P = null; // {el, kind, start, end, prefix, opts, sel}
+    <div id="entry">
+      <div class="in">
+        <div id="where"></div>
+        <textarea
+          id="q"
+          data-k="q"
+          rows="1"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="potato x1.21 kg *9.62     /taxi 20+15+20     $cash > $home balance 520"
+        ></textarea>
+        <div id="chips"></div>
+        <div id="msg"></div>
+      </div>
+    </div>
+    <div id="pop"></div>
 
-function suggestCtx(el) {
-  const k = el.dataset.k;
-  if (k === 'q') {
-    const caret = el.selectionStart; if (caret !== el.selectionEnd) return null;
-    const ls = el.value.lastIndexOf('\n', caret - 1) + 1, before = el.value.slice(ls, caret);
-    if (before.includes(';')) return null;
-    const ps = pieces(before), p = ps[ps.length - 1]; if (!p) return null;
-    const at = i => ({start: ls + i, end: caret});
-    if (p.kind === 'item') return {kind:'item', query: p.text, prefix:'', ...at(p.start), settled: /\s$/.test(before)};
-    if (p.mark) return {kind: p.kind, query: p.text.replace(/^-/, ''), prefix: p.mark + (p.text.startsWith('-') ? '-' : ''), ...at(p.start), settled: /\s$/.test(before)};
-    if (p.kind === 'kv' && p.key === 'shop') return {kind:'shop', query: p.text, prefix:'shop:', ...at(p.start), settled: /\s$/.test(before)};
-    if (p.kind === 'qty' && p.unit && !p.size && !/\s$/.test(before)) return {kind:'unit', query: p.unit, prefix:'', ...at(p.unitStart)};
-    return null;
-  }
-  const field = k.split(':')[1], kind = CELLKIND[field]; if (!kind) return null;
-  const cut = el.value.lastIndexOf(',') + 1, lead = el.value.slice(cut).match(/^\s*/)[0].length;
-  return {kind, query: el.value.slice(cut).trim(), prefix:'', start: cut + lead, end: el.value.length, cell: true};
-}
-function updatePop(el) {
-  const c = suggestCtx(el);
-  if (!c || (c.kind === 'item' && !c.query)) return closePop();
-  const qn = norm(c.query), all = KINDS[c.kind]();
-  const exact = all.some(o => norm(o.name) === qn);
-  if (exact && (c.settled || c.cell && el.dataset.v === el.value)) return closePop();
-  const opts = [...all.filter(o => norm(o.name).startsWith(qn)), ...all.filter(o => !norm(o.name).startsWith(qn) && norm(o.name).includes(qn))].slice(0, 7);
-  if (CREATE[c.kind] && qn && !exact) opts.push({name: c.query.trim(), create: true});
-  if (!opts.length) return closePop();
-  P = {el, ...c, opts, sel: 0};
-  drawPop();
-}
-function drawPop() {
-  pop.innerHTML = P.opts.map((o, i) => `<div data-i="${i}" class="${i === P.sel ? 'sel' : ''} ${o.create ? 'create' : ''}">${o.create ? `Create ${P.kind} "${esc(o.name)}"` : esc(o.name)}<span>${esc(o.hint || '')}</span></div>`).join('');
-  pop.style.display = 'block';
-  const r = P.el.getBoundingClientRect(), h = pop.offsetHeight;
-  pop.style.left = Math.min(r.left, innerWidth - 280) + 'px';
-  pop.style.top = (P.el === q || r.bottom + h > innerHeight - 10 ? r.top - h - 4 : r.bottom + 2) + 'px';
-}
-function closePop() { P = null; pop.style.display = 'none'; }
-function pick(i) {
-  const o = P.opts[i], el = P.el;
-  if (o.create) CREATE[P.kind].push(P.kind === 'item' ? {name: o.name, cat: '', unit: ''} : {name: o.name});
-  const ins = P.prefix + o.name + (el === q ? ' ' : '');
-  el.value = el.value.slice(0, P.start) + ins + el.value.slice(P.end);
-  el.selectionStart = el.selectionEnd = P.start + ins.length;
-  closePop(); if (el === q) preview();
-}
+    <script id="logic">
+      // ---------- Pure part: sample lists and reading one quick line. No page access here. ----------
+      const DB = {
+        wallets: [
+          { name: 'home balance', cur: 'TMT' },
+          { name: 'cash', cur: 'TMT' },
+          { name: 'usd', cur: 'USD' },
+        ],
+        cats: [
+          { name: 'groceries', kind: 'expense' },
+          { name: 'fruits & veggies', kind: 'expense' },
+          { name: 'household', kind: 'expense' },
+          { name: 'baby', kind: 'expense' },
+          { name: 'taxi', kind: 'expense' },
+          { name: 'pharmacy', kind: 'expense' },
+          { name: 'barbershop', kind: 'expense' },
+          { name: 'gifts', kind: 'expense' },
+          { name: 'salary', kind: 'income' },
+          { name: 'debt', kind: 'debt' },
+        ],
+        items: [
+          { name: 'potato', cat: 'fruits & veggies', unit: 'kg' },
+          { name: 'kiwi', cat: 'fruits & veggies', unit: 'kg' },
+          { name: 'water', cat: 'groceries', unit: 'bottle' },
+          { name: 'pepsi', cat: 'groceries', unit: 'bottle' },
+          { name: 'juice', cat: 'groceries', unit: 'item' },
+          { name: 'labneh cheese', cat: 'groceries', unit: 'pack' },
+          { name: 'bread', cat: 'groceries', unit: 'item' },
+          { name: 'milk', cat: 'groceries', unit: 'l' },
+          { name: 'washing powder', cat: 'household', unit: 'pack' },
+          { name: 'diapers', cat: 'baby', unit: 'pack' },
+        ],
+        products: [
+          {
+            name: 'persil 3kg',
+            item: 'washing powder',
+            cat: 'household',
+            unit: 'pack',
+            size: '3 kg',
+          },
+          { name: 'sleepy newborn', item: 'diapers', cat: 'baby', unit: 'pack', size: '40 item' },
+        ],
+        people: [
+          { name: 'wife' },
+          { name: 'father' },
+          { name: 'ali' },
+          { name: 'guests' },
+          { name: 'sisters' },
+          { name: 'ykjam' },
+        ],
+        tags: [{ name: 'home-ag' }, { name: 'bribe' }],
+        events: [{ name: 'wife-birthday' }, { name: 'ramadan-2026' }],
+        shops: [{ name: 'ak gaya' }, { name: 'kamil market' }],
+        units: [
+          { name: 'kg' },
+          { name: 'g' },
+          { name: 'l' },
+          { name: 'ml' },
+          { name: 'item' },
+          { name: 'pack' },
+          { name: 'bottle' },
+        ],
+      }
 
-// ---------- Quick line ----------
-function preview() {
-  q.style.height = 'auto'; q.style.height = q.scrollHeight + 2 + 'px';
-  const lines = q.value.split('\n').filter(l => l.trim());
-  $('#chips').innerHTML = lines.map(l => {
-    const res = parseLine(l, ctx());
-    return '<div class="cl">' + res.pieces.map(p => {
-      const label = p.kind === 'kv' ? p.key : LABEL[p.kind] || '';
-      return `<span class="chip ${p.bad ? 'bad' : ''}">${label ? `<i>${label}</i> ` : ''}${esc(p.shown.replace(/^[\/@#^$]/, ''))}${p.bad ? ` <i>← ${esc(p.bad)}</i>` : ''}</span>`;
-    }).join('') + (res.ok ? `<span class="chip" style="background:#eef8f1;border-color:#b7dcc3">${res.row.type === 'transfer' ? `moves ${fmt(res.row.out)}` : `${fmt(res.row.amount)}${res.row.cat ? ' · ' + esc(res.row.cat) : ' · no category: to finish'}`}</span>` : '') + '</div>';
-  }).join('');
-}
-function submit() {
-  const keep = []; let added = 0;
-  for (const line of q.value.split('\n')) {
-    if (!line.trim()) continue;
-    const res = parseLine(line, ctx());
-    if (res.ok) { addRow(res.row); added++; } else keep.push(line);
-  }
-  q.value = keep.join('\n');
-  $('#msg').textContent = keep.length ? `${keep.length} line${keep.length > 1 ? 's' : ''} not saved: fix or remove the red piece${added ? ` (${added} saved)` : ''}` : '';
-  render(); preview(); q.focus(); window.scrollTo(0, document.body.scrollHeight);
-}
+      const norm = (s) => s.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim()
+      const find = (list, name) => {
+        const n = norm(name)
+        return n ? list.find((x) => norm(x.name) === n) : undefined
+      }
+      const toMinor = (s) => Math.round(parseFloat(s.replace(',', '.')) * 100)
+      const fmt = (m) => (m / 100).toFixed(2)
 
-// ---------- Commands ----------
-function toggleReceipt() {
-  const b = curBlock();
-  if (b) { if (!b.rows.length) S.blocks = S.blocks.filter(x => x !== b); S.cur = null; render(); preview(); q.focus(); return; }
-  const nb = {id: S.nextId++, receipt: {date: S.date, wallet: S.wallet, shop: '', tags: [], people: [], event: '', printed: null, discount: null}, rows: []};
-  S.blocks.push(nb); S.cur = nb.id; render(); preview(); focusKey(`h${nb.id}:shop`); window.scrollTo(0, document.body.scrollHeight);
-}
-function lastTx() { const b = curBlock() || S.blocks[S.blocks.length - 1]; return b && b.rows.length ? b.rows[b.rows.length - 1] : null; }
-function repeatLast() {
-  const r = lastTx(); if (!r || r.type !== 'tx') return;
-  const n = addRow({...r, people: [...r.people], tags: [...r.tags], amount: null, qty: null, note: ''});
-  render(); focusKey(`r${n.id}:${n.item ? 'qty' : 'amount'}`, true);
-}
-function blankRow() { const n = addRow(emptyRow(ctx())); render(); focusKey(`r${n.id}:item`, true); }
-function deleteRow(k) {
-  const hit = findRow(+k.split(':')[0].slice(1)); if (!hit) return;
-  S.trash = {bid: hit.b.id, i: hit.i, r: hit.r, block: hit.b};
-  hit.b.rows.splice(hit.i, 1);
-  if (!hit.b.rows.length && !hit.b.receipt) S.blocks = S.blocks.filter(x => x !== hit.b);
-  const next = hit.b.rows[hit.i] || hit.b.rows[hit.i - 1];
-  render(); $('#msg').textContent = 'Row deleted. Alt+Z brings it back.'; focusKey(next ? `r${next.id}:${k.split(':')[1]}` : 'q');
-}
-function undoDelete() {
-  const t = S.trash; if (!t) return; S.trash = null;
-  if (!S.blocks.includes(t.block)) S.blocks.push(t.block);
-  t.block.rows.splice(t.i, 0, t.r); render(); focusKey(`r${t.r.id}:${t.r.type === 'tx' ? 'amount' : 'transfer'}`);
-}
-function rowMove(k, d) {
-  const [head, field] = k.split(':'), rows = allRows(), i = rows.findIndex(r => r.id === +head.slice(1)), n = rows[i + d];
-  return n ? `r${n.id}:${n.type === 'transfer' ? 'transfer' : (field === 'transfer' ? 'amount' : field)}` : (d > 0 ? 'q' : k);
-}
+      const NUM = '\\d+(?:[.,]\\d+)?'
+      const RE = {
+        qty: new RegExp(`^x${NUM}$`, 'i'),
+        amount: new RegExp(`^\\*?${NUM}(?:\\+${NUM})*$`),
+        signed: new RegExp(`^[+-]${NUM}$`),
+        pct: new RegExp(`^-${NUM}%$`),
+        kv: /^(shop|date|period|orig|rate|was|fee):(.*)$/i,
+      }
+      const MARK = { '/': 'category', '@': 'person', '#': 'tag', '^': 'event', $: 'wallet' }
 
-document.addEventListener('keydown', e => {
-  const el = e.target, k = el.dataset && el.dataset.k, isRow = k && k[0] === 'r';
-  const stop = () => { e.preventDefault(); e.stopPropagation(); };
-  if (e.altKey) {
-    const go = {KeyR: toggleReceipt, KeyD: repeatLast, KeyN: blankRow, KeyZ: undoDelete, KeyT: () => focusKey('s:date'), KeyW: () => focusKey('s:wallet')}[e.code];
-    if (go) { stop(); if (k && k !== 'q' && !tryCommit(el)) return; go(); return; }
-    if (isRow && e.code === 'Backspace') { stop(); deleteRow(k); return; }
-    if (isRow && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { stop(); if (!tryCommit(el)) return; const t = rowMove(k, e.code === 'ArrowUp' ? -1 : 1); render(); focusKey(t); return; }
-    return;
-  }
-  if (!k) return;
-  if (P) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); P.sel = (P.sel + (e.key === 'ArrowDown' ? 1 : P.opts.length - 1)) % P.opts.length; P.moved = true; drawPop(); return; }
-    if (e.key === 'Enter' && !e.shiftKey && (P.moved || !P.opts[P.sel].create)) {
-      const exact = norm(P.opts[P.sel].name) === norm(P.query); pick(P.sel);
-      if (k === 'q' && !exact) { stop(); return; }
-    }
-    if (e.key === 'Tab' && !e.shiftKey) { stop(); pick(P.sel); return; }
-    if (e.key === 'Escape') { stop(); closePop(); return; }
-  }
-  if (k === 'q') {
-    if (e.key === 'Enter' && !e.shiftKey) { stop(); if (q.value.trim()) submit(); }
-    else if (e.key === 'Tab' && !e.shiftKey) stop();
-    else if (e.key === 'ArrowUp' && !q.value) { const r = allRows().pop(); if (r) { stop(); focusKey(`r${r.id}:${r.type === 'tx' ? 'amount' : 'transfer'}`); } }
-    return;
-  }
-  if (isRow && el.readOnly) {
-    const mv = {ArrowLeft:[0,-1], h:[0,-1], ArrowRight:[0,1], l:[0,1], ArrowUp:[-1,0], k:[-1,0], ArrowDown:[1,0], j:[1,0]}[e.key];
-    if (mv) { stop(); focusKey(mv[0] ? rowMove(k, mv[0]) : colMove(k, mv[1])); }
-    else if (e.key === 'Tab') { stop(); focusRel(k, e.shiftKey ? -1 : 1); }
-    else if (e.key === 'Enter' || e.key === 'F2' || e.key === 'i') { stop(); startEdit(el); }
-    else if (e.key === 'Backspace' || e.key === 'Delete') { stop(); startEdit(el, true); }
-    else if (e.key === 'Escape') { stop(); q.focus(); }
-    else if (/^\d$/.test(e.key)) startEdit(el, true);
-    return;
-  }
-  if (e.key === 'Enter' || e.key === 'Tab') {
-    stop(); if (!tryCommit(el)) return;
-    const target = isRow ? (e.key === 'Enter' ? rowMove(k, 1) : colMove(k, e.shiftKey ? -1 : 1)) : null;
-    render(); if (target) focusKey(target); else focusRel(k, e.shiftKey ? -1 : 1);
-  } else if (e.key === 'Escape') { stop(); render(); $('#msg').textContent = ''; if (isRow) focusKey(k); else q.focus(); }
-});
-document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.k) return; if (el === q) preview(); updatePop(el); });
-q.addEventListener('keyup', e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) updatePop(q); });
-document.addEventListener('focusout', e => {
-  const el = e.target; closePop();
-  if (!el.dataset || !el.dataset.k || el === q || el.value === el.dataset.v) return;
-  if (tryCommit(el)) setTimeout(() => { const a = document.activeElement, ak = a && a.dataset && a.dataset.k; render(); if (ak) focusKey(ak); }, 0);
-});
-document.addEventListener('dblclick', e => { const el = e.target; if (el.dataset && el.dataset.k && el.dataset.k[0] === 'r' && el.readOnly) startEdit(el); });
-pop.addEventListener('mousedown', e => { const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); pick(+d.dataset.i); } });
-document.addEventListener('click', e => { const id = e.target.dataset && e.target.dataset.reopen; if (id) { S.cur = +id; render(); preview(); q.focus(); } });
-$('#ex1').onclick = () => { q.value = ['potato x1.21 kg *9.62','sleepy newborn x2 pack (40 item) 300 -10%','persil 3kg x1 pack 185 was:210','water x1 bottle (20 l) 18 $cash','pepsi x1 bottle 5 @guests','kiwi x0.5 kg 14 /fruits & veggies','juice x1 item 12 !refund ; returned, was expired','halva x1 pack 22'].join('\n'); preview(); q.focus(); };
-$('#ex2').onclick = () => { q.value = ['/taxi 20+15+20','/pharmacy @father 86 ; blood pressure pills','/salary @ykjam 9000 period:2026-11','/gifts @sisters 900 orig:50usd ^wife-birthday','/barbershop 40 ?','/debt @ali -500','$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar'].join('\n'); preview(); q.focus(); };
+      function classify(t) {
+        if (t === '>') return 'arrow'
+        if (t === '=') return 'eq'
+        if (t === '?') return 'todo'
+        if (t.toLowerCase() === '!refund') return 'refund'
+        if (RE.kv.test(t)) return 'kv'
+        if (RE.pct.test(t)) return 'pct'
+        if (RE.signed.test(t)) return 'signed'
+        if (MARK[t[0]]) return 'mark'
+        if (RE.qty.test(t)) return 'qty'
+        if (RE.amount.test(t)) return 'amount'
+        if (t[0] === '(') return 'paren'
+        return 'word'
+      }
 
-render(); q.focus();
-</script>
-</body>
+      // Cuts the text before the note into pieces. A name runs until the next marker, name:value or number.
+      function pieces(body) {
+        const toks = []
+        const re = /\S+/g
+        let m
+        while ((m = re.exec(body))) toks.push({ t: m[0], i: m.index, k: classify(m[0]) })
+        const out = []
+        let i = 0
+        const words = () => {
+          const w = []
+          while (i < toks.length && toks[i].k === 'word') w.push(toks[i++].t)
+          return w
+        }
+        while (i < toks.length) {
+          const tk = toks[i++]
+          const p = { start: tk.i, kind: tk.k, raw: tk.t }
+          if (tk.k === 'word') {
+            p.kind = 'item'
+            p.text = [tk.t, ...words()].join(' ')
+          } else if (tk.k === 'mark') {
+            p.kind = MARK[tk.t[0]]
+            p.mark = tk.t[0]
+            p.text = [tk.t.slice(1), ...words()].join(' ').trim()
+          } else if (tk.k === 'kv') {
+            const mm = RE.kv.exec(tk.t)
+            p.key = mm[1].toLowerCase()
+            p.text = mm[2]
+            if (p.key === 'shop') p.text = [p.text, ...words()].join(' ').trim()
+          } else if (tk.k === 'qty') {
+            p.num = tk.t.slice(1)
+            if (i < toks.length && toks[i].k === 'word') {
+              p.unitStart = toks[i].i
+              p.unit = toks[i++].t
+            }
+            if (i < toks.length && toks[i].k === 'paren') {
+              const s = []
+              while (i < toks.length) {
+                s.push(toks[i].t)
+                if (toks[i++].t.endsWith(')')) break
+              }
+              p.size = s.join(' ').replace(/^\(|\)$/g, '')
+            }
+          }
+          p.end = i < toks.length ? toks[i].i : body.length
+          out.push(p)
+        }
+        return out
+      }
+
+      function emptyRow(ctx) {
+        const H = ctx.receipt
+        return {
+          type: 'tx',
+          item: '',
+          product: '',
+          qty: null,
+          unit: '',
+          size: '',
+          amount: null,
+          before: null,
+          cat: '',
+          dir: 0,
+          people: H ? [...H.people] : [],
+          tags: H ? [...H.tags] : [],
+          event: H ? H.event : '',
+          wallet: H ? H.wallet : ctx.wallet,
+          shop: H ? H.shop : '',
+          date: H ? H.date : ctx.date,
+          period: '',
+          orig: '',
+          rate: '',
+          refund: false,
+          todoMark: false,
+          note: '',
+        }
+      }
+
+      function applyKv(r, p, inReceipt) {
+        const v = p.text
+        if (!v) return 'value missing'
+        switch (p.key) {
+          case 'shop': {
+            if (inReceipt) return 'the shop is set on the receipt'
+            const s = find(DB.shops, v)
+            if (!s) return 'no such shop: pick or Create'
+            r.shop = s.name
+            return ''
+          }
+          case 'date': {
+            if (inReceipt) return 'the date is set on the receipt'
+            const m = /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})$/.exec(v)
+            if (!m) return 'date is 12-18 or 2026-12-18'
+            r.date = `${m[1] || r.date.slice(0, 4)}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+            return ''
+          }
+          case 'period':
+            if (!/^\d{4}-\d{2}(\.\.\d{4}-\d{2})?$/.test(v))
+              return 'period is 2026-10 or 2026-06..2026-11'
+            r.period = v
+            return ''
+          case 'orig':
+            if (!new RegExp(`^${NUM}[a-z]{3}$`, 'i').test(v)) return 'original amount is like 50usd'
+            r.orig = v.toLowerCase()
+            return ''
+          case 'rate':
+            if (!new RegExp(`^${NUM}$`).test(v)) return 'rate is a number'
+            r.rate = v
+            return ''
+          case 'was':
+            if (!new RegExp(`^${NUM}$`).test(v)) return 'price before discount is a number'
+            r.before = toMinor(v)
+            return ''
+          case 'fee':
+            return 'a fee belongs to a transfer'
+        }
+        return 'unknown'
+      }
+
+      // A known name followed by more words: the longest known name wins, the rest is handed back.
+      function findName(list, text) {
+        let v = find(list, text)
+        if (v) return { v, rest: '' }
+        const w = text.split(' ')
+        for (let n = w.length - 1; n > 0; n--) {
+          v = find(list, w.slice(0, n).join(' '))
+          if (v) return { v, rest: w.slice(n).join(' ') }
+        }
+        return { v: null, rest: '' }
+      }
+
+      function checkRow(r) {
+        if (r.type !== 'tx') return ''
+        if (r.amount == null) return 'no amount'
+        const c = find(DB.cats, r.cat)
+        if (c && c.kind === 'debt') {
+          if (!r.dir) return 'a debt needs + or - before the amount'
+          if (r.people.length !== 1) return 'a debt needs exactly one person'
+        } else if (r.dir) return 'a sign is only for a debt'
+        if (r.refund && c && c.kind === 'income') return 'a refund cannot have an income category'
+        return ''
+      }
+
+      function parseLine(text, ctx) {
+        const si = text.indexOf(';')
+        const body = si < 0 ? text : text.slice(0, si)
+        const note = si < 0 ? '' : text.slice(si + 1).trim()
+        const ps = pieces(body)
+        for (const p of ps) p.shown = body.slice(p.start, p.end).trim()
+        if (note) ps.push({ kind: 'note', shown: '; ' + note })
+        const bad = (p, msg) => {
+          if (!p.bad) p.bad = msg
+        }
+        const H = ctx.receipt
+        let row
+
+        if (ps.some((p) => p.kind === 'arrow')) {
+          row = {
+            type: 'transfer',
+            from: '',
+            to: '',
+            out: null,
+            inn: null,
+            fee: null,
+            rate: '',
+            tags: [],
+            note,
+            date: ctx.date,
+          }
+          let afterArrow = false,
+            afterEq = false
+          for (const p of ps) {
+            if (p.kind === 'wallet') {
+              const w = find(DB.wallets, p.text)
+              if (!w) bad(p, 'no such wallet')
+              else if (!afterArrow && !row.from) row.from = w.name
+              else if (afterArrow && !row.to) row.to = w.name
+              else bad(p, 'a transfer has two wallets')
+            } else if (p.kind === 'arrow') {
+              if (afterArrow || !row.from) bad(p, 'write: $from > $to amount')
+              afterArrow = true
+            } else if (p.kind === 'eq') {
+              if (row.out == null || afterEq) bad(p, 'write: amount out = amount in')
+              afterEq = true
+            } else if (p.kind === 'amount' && !p.raw.startsWith('*')) {
+              const v = p.raw.split('+').reduce((a, s) => a + toMinor(s), 0)
+              if (afterEq && row.inn == null) row.inn = v
+              else if (!afterEq && row.out == null) row.out = v
+              else bad(p, 'extra amount')
+            } else if (p.kind === 'kv' && p.key === 'fee') {
+              if (new RegExp(`^${NUM}$`).test(p.text)) row.fee = toMinor(p.text)
+              else bad(p, 'fee is a number')
+            } else if (p.kind === 'kv' && p.key === 'rate') {
+              if (new RegExp(`^${NUM}$`).test(p.text)) row.rate = p.text
+              else bad(p, 'rate is a number')
+            } else if (p.kind === 'tag') {
+              const t = find(DB.tags, p.text)
+              if (t) row.tags.push(t.name)
+              else bad(p, 'no such tag: pick or Create')
+            } else if (p.kind === 'note') {
+            } else bad(p, 'a transfer takes only wallets, amounts, fee, rate, tags and a note')
+          }
+          const tail = { kind: 'missing', shown: '' }
+          if (H) tail.bad = 'a transfer cannot be inside a receipt: close the receipt first'
+          else if (!row.from || !row.to) tail.bad = 'two wallets needed'
+          else if (row.from === row.to) tail.bad = 'the two wallets are the same'
+          else if (row.out == null) tail.bad = 'amount missing'
+          else {
+            const same = find(DB.wallets, row.from).cur === find(DB.wallets, row.to).cur
+            if (same && (row.inn != null || row.rate))
+              tail.bad = 'same currency: no second amount or rate'
+            if (!same && row.inn == null) {
+              if (row.rate) row.inn = Math.round(row.out * parseFloat(row.rate.replace(',', '.')))
+              else tail.bad = 'two currencies: add "= amount in" or rate:'
+            }
+            if (same) row.inn = row.out
+          }
+          if (tail.bad) ps.push(tail)
+        } else {
+          const r = (row = emptyRow(ctx))
+          r.note = note
+          let defaults = null,
+            explicitCat = false,
+            explicitUnit = false,
+            explicitSize = false,
+            amt = null,
+            perUnit = false,
+            pct = null,
+            hasItem = false
+          const setItem = (p, text) => {
+            if (hasItem) return bad(p, 'a second item: one line is one item')
+            const pr = find(DB.products, text)
+            if (pr) {
+              r.product = pr.name
+              r.item = pr.item
+              defaults = pr
+              hasItem = true
+              return
+            }
+            const it = find(DB.items, text)
+            if (!it) return bad(p, 'not in the items: pick with Tab or choose Create')
+            r.item = it.name
+            defaults = it
+            hasItem = true
+          }
+          const named = (p, list, what, apply, canCreate) => {
+            const { v, rest } = findName(list, p.text)
+            if (!v) return bad(p, `no such ${what}${canCreate ? ': pick or Create' : ''}`)
+            apply(v.name)
+            if (rest) setItem(p, rest)
+          }
+          const listEdit = (p, list, what, arr) => {
+            if (p.text.startsWith('-')) {
+              const v = find(list, p.text.slice(1))
+              const at = v ? arr.indexOf(v.name) : -1
+              if (at < 0) return bad(p, `this line has no such ${what} to drop`)
+              arr.splice(at, 1)
+              return
+            }
+            named(
+              p,
+              list,
+              what,
+              (n) => {
+                if (!arr.includes(n)) arr.push(n)
+              },
+              true,
+            )
+          }
+          for (const p of ps)
+            switch (p.kind) {
+              case 'item':
+                setItem(p, p.text)
+                break
+              case 'category':
+                named(
+                  p,
+                  DB.cats,
+                  'category',
+                  (n) => {
+                    r.cat = n
+                    explicitCat = true
+                  },
+                  false,
+                )
+                break
+              case 'person':
+                listEdit(p, DB.people, 'person', r.people)
+                break
+              case 'tag':
+                listEdit(p, DB.tags, 'tag', r.tags)
+                break
+              case 'event':
+                named(
+                  p,
+                  DB.events,
+                  'event',
+                  (n) => {
+                    r.event = n
+                  },
+                  true,
+                )
+                break
+              case 'wallet':
+                named(
+                  p,
+                  DB.wallets,
+                  'wallet',
+                  (n) => {
+                    r.wallet = n
+                  },
+                  false,
+                )
+                break
+              case 'qty':
+                if (r.qty != null) {
+                  bad(p, 'a second quantity')
+                  break
+                }
+                r.qty = parseFloat(p.num.replace(',', '.'))
+                if (p.unit) {
+                  const u = find(DB.units, p.unit)
+                  if (u) {
+                    r.unit = u.name
+                    explicitUnit = true
+                  } else bad(p, 'no such unit: pick or Create')
+                }
+                if (p.size) {
+                  r.size = p.size
+                  explicitSize = true
+                }
+                break
+              case 'amount':
+                if (amt != null) {
+                  bad(p, 'a second amount')
+                  break
+                }
+                perUnit = p.raw.startsWith('*')
+                amt = p.raw
+                  .replace('*', '')
+                  .split('+')
+                  .reduce((a, s) => a + toMinor(s), 0)
+                break
+              case 'signed':
+                if (amt != null) {
+                  bad(p, 'a second amount')
+                  break
+                }
+                amt = toMinor(p.raw.slice(1))
+                r.dir = p.raw[0] === '+' ? 1 : -1
+                break
+              case 'pct':
+                pct = parseFloat(p.raw.slice(1).replace(',', '.'))
+                break
+              case 'kv': {
+                const e = applyKv(r, p, !!H)
+                if (e) bad(p, e)
+                break
+              }
+              case 'refund':
+                r.refund = true
+                break
+              case 'todo':
+                r.todoMark = true
+                break
+              case 'note':
+                break
+              default:
+                bad(p, 'cannot read this')
+            }
+          if (defaults) {
+            if (!explicitCat && defaults.cat) r.cat = defaults.cat
+            if (r.qty != null && !explicitUnit && defaults.unit) r.unit = defaults.unit
+            if (r.qty != null && !explicitSize && defaults.size) r.size = defaults.size
+          }
+          if (amt != null) {
+            if (perUnit) {
+              if (r.qty == null)
+                ps.push({
+                  kind: 'missing',
+                  shown: '',
+                  bad: '* is a price per unit: it needs a quantity (x...)',
+                })
+              else amt = Math.round(amt * r.qty)
+            }
+            if (pct != null) {
+              r.before = amt
+              amt = Math.round((amt * (100 - pct)) / 100)
+            }
+            r.amount = amt
+          }
+          const problem = checkRow(r)
+          if (problem)
+            ps.push({
+              kind: 'missing',
+              shown: '',
+              bad: problem === 'no amount' ? 'amount missing' : problem,
+            })
+        }
+        return { pieces: ps, row, ok: !ps.some((p) => p.bad) }
+      }
+
+      // A receipt-wide discount is spread over the lines by their share; the rounding leftover goes on the largest line.
+      function paidByRow(block) {
+        const rows = block.rows.filter((r) => r.type === 'tx' && r.amount != null)
+        const m = new Map(rows.map((r) => [r, r.amount]))
+        const d = block.receipt && block.receipt.discount
+        const sum = rows.reduce((a, r) => a + r.amount, 0)
+        if (d && sum > 0) {
+          const target = d.pct != null ? Math.round((sum * (100 - d.pct)) / 100) : d.paid
+          let acc = 0,
+            big = rows[0]
+          for (const r of rows) {
+            const v = Math.round((r.amount * target) / sum)
+            m.set(r, v)
+            acc += v
+            if (r.amount > big.amount) big = r
+          }
+          m.set(big, m.get(big) + target - acc)
+        }
+        return m
+      }
+      if (typeof module !== 'undefined') module.exports = { DB, parseLine, pieces, paidByRow, fmt }
+    </script>
+
+    <script>
+      // ---------- Throwaway page around the pure part. ----------
+      const $ = (s) => document.querySelector(s)
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        )
+      const today = new Date().toISOString().slice(0, 10)
+      const S = {
+        date: today,
+        wallet: 'home balance',
+        blocks: [],
+        cur: null,
+        nextId: 1,
+        last: null,
+        t0: null,
+        trash: null,
+      }
+      const q = $('#q'),
+        pop = $('#pop')
+      const COLS = [
+        ['item', 'Item or product', 15],
+        ['qty', 'Quantity', 11],
+        ['amount', 'Amount', 7],
+        ['cat', 'Category', 11],
+        ['people', 'People', 8],
+        ['tags', 'Tags', 8],
+        ['event', 'Event', 9],
+        ['wallet', 'Wallet', 9],
+        ['note', 'Note', 12],
+        ['more', 'More', 10],
+      ]
+      const LABEL = {
+        item: 'item',
+        category: 'category',
+        person: 'person',
+        tag: 'tag',
+        event: 'event',
+        wallet: 'wallet',
+        qty: 'quantity',
+        amount: 'amount',
+        signed: 'amount',
+        pct: 'discount',
+        kv: '',
+        refund: 'refund',
+        todo: 'to finish',
+        note: 'note',
+        arrow: 'to',
+        eq: 'gets',
+        missing: '',
+        paren: '?',
+        mark: '?',
+      }
+
+      const curBlock = () => S.blocks.find((b) => b.id === S.cur) || null
+      const ctx = () => {
+        const b = curBlock()
+        return { receipt: b ? b.receipt : null, date: S.date, wallet: S.wallet }
+      }
+      const findRow = (id) => {
+        for (const b of S.blocks) {
+          const i = b.rows.findIndex((r) => r.id === id)
+          if (i >= 0) return { b, i, r: b.rows[i] }
+        }
+        return null
+      }
+      const allRows = () => S.blocks.flatMap((b) => b.rows)
+
+      function addRow(row) {
+        row.id = S.nextId++
+        let b = curBlock()
+        if (!b) {
+          b = S.blocks[S.blocks.length - 1]
+          if (!b || b.receipt) {
+            b = { id: S.nextId++, receipt: null, rows: [] }
+            S.blocks.push(b)
+          }
+        }
+        b.rows.push(row)
+        S.last = row.id
+        if (!S.t0) S.t0 = Date.now()
+        return row
+      }
+
+      function sign(r) {
+        const c = find(DB.cats, r.cat)
+        if (c && c.kind === 'debt') return r.dir || -1
+        const s = c && c.kind === 'income' ? 1 : -1
+        return r.refund ? -s : s
+      }
+      const fmtQty = (r) =>
+        r.qty == null ? '' : `${r.qty}${r.unit ? ' ' + r.unit : ''}${r.size ? ` (${r.size})` : ''}`
+      function moreText(r, inReceipt) {
+        return [
+          !inReceipt && r.date !== S.date && 'date:' + r.date,
+          !inReceipt && r.shop && 'shop:' + r.shop,
+          r.period && 'period:' + r.period,
+          r.orig && 'orig:' + r.orig,
+          r.rate && 'rate:' + r.rate,
+          r.before != null && 'was:' + fmt(r.before),
+          r.refund && '!refund',
+          r.todoMark && '?',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
+      function cellValue(r, c, inReceipt) {
+        switch (c) {
+          case 'item':
+            return r.product || r.item
+          case 'qty':
+            return fmtQty(r)
+          case 'amount':
+            return r.amount == null ? '' : (r.dir ? (r.dir > 0 ? '+' : '-') : '') + fmt(r.amount)
+          case 'people':
+            return r.people.join(', ')
+          case 'tags':
+            return r.tags.join(', ')
+          case 'more':
+            return moreText(r, inReceipt)
+          default:
+            return r[c]
+        }
+      }
+
+      function render() {
+        const out = []
+        S.blocks.forEach((b) => {
+          const H = b.receipt,
+            paid = paidByRow(b)
+          out.push(`<div class="block ${b.id === S.cur ? 'open' : ''}">`)
+          if (H) {
+            const f = (k, label, v) =>
+              `<div><label>${label}</label><input data-k="h${b.id}:${k}" value="${esc(v)}"></div>`
+            out.push(`<div class="head"><div class="rtitle">Receipt ${b.id === S.cur ? '<span style="color:var(--acc)">(open: quick lines go here, Alt+R closes it)</span>' : `<button data-reopen="${b.id}">Continue this receipt</button>`}</div>
+        ${f('date', 'Date', H.date)}${f('wallet', 'Wallet', H.wallet)}${f('shop', 'Shop', H.shop)}${f('tags', 'Tags', H.tags.join(', '))}${f('people', 'People', H.people.join(', '))}${f('event', 'Event', H.event)}${f('printed', 'Printed total', H.printed == null ? '' : fmt(H.printed))}${f('discount', 'Discount (10% or paid total)', H.discount ? (H.discount.pct != null ? H.discount.pct + '%' : fmt(H.discount.paid)) : '')}</div>`)
+          } else out.push('<div class="loose-title">Single lines (no receipt)</div>')
+          out.push(`<table><colgroup><col style="width:2.5%">${COLS.map((c) => `<col style="width:${c[2] * 0.82}%">`).join('')}<col></colgroup>
+      <tr><th></th>${COLS.map((c) => `<th>${c[1]}</th>`).join('')}<th>Stored as</th></tr>`)
+          b.rows.forEach((r, i) => {
+            if (r.type === 'transfer') {
+              const cf = find(DB.wallets, r.from).cur,
+                ct = find(DB.wallets, r.to).cur
+              out.push(
+                `<tr><td class="n">${i + 1}</td><td class="tr" colspan="${COLS.length}"><input data-fixed="1" data-k="r${r.id}:transfer" readonly value="Transfer  ${esc(r.from)} → ${esc(r.to)}   ${fmt(r.out)} ${cf}${cf !== ct ? ` = ${fmt(r.inn)} ${ct}` : ''}${r.fee ? `   fee ${fmt(r.fee)}` : ''}${r.tags.length ? '   #' + r.tags.join(' #') : ''}${r.note ? '   ; ' + esc(r.note) : ''}"></td><td class="st"><span class="tag sv">saved</span><span class="tag">${r.date}</span></td></tr>`,
+              )
+              return
+            }
+            const problem = checkRow(r),
+              p = paid.get(r),
+              cur = (find(DB.wallets, r.wallet) || {}).cur || ''
+            const st = problem
+              ? `<span class="tag ns">not saved: ${esc(problem)}</span>`
+              : `<span class="amt ${sign(r) > 0 ? 'in' : 'out'}">${sign(r) > 0 ? '+' : '−'}${fmt(p)} ${cur}</span><span class="tag sv">saved</span>${r.todoMark || !r.cat ? '<span class="tag todo">to finish</span>' : ''}${r.refund ? '<span class="tag">refund</span>' : ''}`
+            out.push(
+              `<tr><td class="n">${i + 1}</td>${COLS.map((c) => `<td><input readonly data-k="r${r.id}:${c[0]}" value="${esc(cellValue(r, c[0], !!H))}"></td>`).join('')}<td class="st">${st}</td></tr>`,
+            )
+          })
+          out.push('</table>')
+          if (H) {
+            const sum = [...paid.values()].reduce((a, v) => a + v, 0)
+            const diff = H.printed == null ? null : sum - H.printed
+            out.push(
+              `<div class="check">${b.rows.length} lines · paid ${fmt(sum)}${H.printed == null ? ' · no printed total typed' : ` · printed ${fmt(H.printed)} · ${diff === 0 ? '<b class="ok">matches</b>' : `<b class="off">off by ${diff > 0 ? '+' : ''}${fmt(diff)}</b>`}`}</div>`,
+            )
+          }
+          out.push('</div>')
+        })
+        $('#blocks').innerHTML =
+          out.join('') ||
+          '<p style="color:var(--dim)">No rows yet. Type a line below and press Enter, or press Alt+R to start a receipt.</p>'
+        document.querySelector('[data-k="s:date"]').value = S.date
+        document.querySelector('[data-k="s:wallet"]').value = S.wallet
+        document.querySelectorAll('[data-k]').forEach((el) => {
+          el.dataset.v = el.value
+        })
+        const b = curBlock()
+        $('#where').textContent = b
+          ? `Quick line → open receipt (${b.receipt.shop || 'no shop'}, ${b.receipt.date}, ${b.receipt.wallet})`
+          : `Quick line → single line (${S.date}, ${S.wallet})`
+        const n = allRows().length,
+          min = S.t0 ? (Date.now() - S.t0) / 60000 : 0
+        $('#stat').textContent = n ? `${n} rows · ${min.toFixed(1)} min since the first row` : ''
+        renderStored()
+        closePop()
+      }
+
+      function renderStored() {
+        const hit = S.last && findRow(S.last)
+        if (!hit) {
+          $('#stored').innerHTML =
+            '<h3>What is stored for the last row</h3><span style="color:var(--dim)">Nothing yet.</span>'
+          return
+        }
+        const { r, b } = hit
+        const dl = (pairs) =>
+          '<dl>' +
+          pairs
+            .filter((p) => p[1] !== '' && p[1] != null && p[1] !== false)
+            .map((p) => `<dt>${p[0]}</dt><dd>${esc(p[1])}</dd>`)
+            .join('') +
+          '</dl>'
+        let h = '<h3>What is stored for the last row</h3>'
+        if (r.type === 'transfer') {
+          h +=
+            '<b>Transaction 1 (linked)</b>' +
+            dl([
+              ['Date', r.date],
+              ['Wallet', r.from],
+              ['Amount', '−' + fmt(r.out)],
+              ['Category', 'Transfer (built in)'],
+              ['Tags', r.tags.join(', ')],
+              ['Note', r.note],
+            ])
+          h +=
+            '<b>Transaction 2 (linked)</b>' +
+            dl([
+              ['Date', r.date],
+              ['Wallet', r.to],
+              ['Amount', '+' + fmt(r.inn)],
+              ['Category', 'Transfer (built in)'],
+              ['Rate typed', r.rate],
+            ])
+          if (r.fee)
+            h +=
+              '<b>Fee transaction</b>' +
+              dl([
+                ['Wallet', r.from],
+                ['Amount', '−' + fmt(r.fee)],
+                ['Category', 'Commission (built in)'],
+              ])
+        } else {
+          const problem = checkRow(r),
+            p = paidByRow(b).get(r)
+          h += problem
+            ? `<span class="tag ns">not saved: ${esc(problem)}</span>`
+            : dl([
+                ['Date', r.date],
+                ['Wallet', r.wallet],
+                ['Amount paid', (sign(r) > 0 ? '+' : '−') + fmt(p)],
+                [
+                  'Price before discount',
+                  r.before != null ? fmt(r.before) : p !== r.amount ? fmt(r.amount) : '',
+                ],
+                ['Category', r.cat || '(none: to finish)'],
+                ['Item', r.item],
+                ['Product', r.product],
+                ['Quantity', r.qty],
+                ['Unit', r.unit],
+                ['Size', r.size],
+                ['People', r.people.join(', ')],
+                ['Tags', r.tags.join(', ')],
+                ['Event', r.event],
+                ['Shop', r.shop],
+                ['Period', r.period],
+                ['Original amount', r.orig],
+                ['Rate', r.rate],
+                ['Refund', r.refund && 'yes'],
+                ['To finish', (r.todoMark || !r.cat) && 'yes'],
+                ['Debt direction', r.dir ? (r.dir > 0 ? 'in' : 'out') : ''],
+                ['Note', r.note],
+                ['Receipt', b.receipt ? `yes (${b.receipt.shop || 'no shop'})` : 'none'],
+              ])
+        }
+        $('#stored').innerHTML = h
+      }
+
+      function focusKey(k, edit) {
+        const el = document.querySelector(`[data-k="${k}"]`) || q
+        el.focus()
+        if (el === q) return
+        if (k[0] === 'r') {
+          if (edit) startEdit(el)
+          else el.setSelectionRange(0, 0)
+        } else el.select()
+      }
+      function startEdit(el, replace) {
+        if (el.dataset.fixed) return
+        el.readOnly = false
+        if (replace) el.value = ''
+        el.select()
+      }
+      function colMove(k, d) {
+        const [head, field] = k.split(':'),
+          i = COLS.findIndex((c) => c[0] === field)
+        const c = COLS[i + d]
+        return i < 0 || !c ? k : `${head}:${c[0]}`
+      }
+      function focusRel(k, d) {
+        const list = [...document.querySelectorAll('[data-k]')]
+        const i = list.findIndex((e) => e.dataset.k === k)
+        focusKey((list[i + d] || q).dataset.k)
+      }
+
+      // ---------- Committing one field ----------
+      function names(val, list, what) {
+        const out = []
+        for (const part of val
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)) {
+          const v = find(list, part)
+          if (!v) return { err: `no such ${what}: ${part}` }
+          if (!out.includes(v.name)) out.push(v.name)
+        }
+        return { out }
+      }
+      function commit(el) {
+        const k = el.dataset.k,
+          val = el.value.trim()
+        if (el.readOnly || val === el.dataset.v.trim()) return ''
+        if (k === 's:date') {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'date is like 2026-12-18'
+          S.date = val
+          return ''
+        }
+        if (k === 's:wallet') {
+          const w = find(DB.wallets, val)
+          if (!w) return 'no such wallet'
+          S.wallet = w.name
+          return ''
+        }
+        const [head, field] = k.split(':')
+        if (head[0] === 'h') {
+          const b = S.blocks.find((x) => x.id === +head.slice(1)),
+            H = b.receipt
+          const swap = (f, v) => {
+            b.rows.forEach((r) => {
+              if (r[f] === H[f]) r[f] = v
+            })
+            H[f] = v
+          }
+          const swapList = (f, v) => {
+            b.rows.forEach((r) => {
+              r[f] = r[f].filter((n) => !H[f].includes(n) || v.includes(n))
+              v.forEach((n) => {
+                if (!H[f].includes(n) && !r[f].includes(n)) r[f].push(n)
+              })
+            })
+            H[f] = v
+          }
+          switch (field) {
+            case 'date':
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'date is like 2026-12-18'
+              swap('date', val)
+              return ''
+            case 'wallet': {
+              const w = find(DB.wallets, val)
+              if (!w) return 'no such wallet'
+              swap('wallet', w.name)
+              return ''
+            }
+            case 'shop': {
+              if (!val) {
+                swap('shop', '')
+                return ''
+              }
+              const s = find(DB.shops, val)
+              if (!s) return 'no such shop: pick or Create'
+              swap('shop', s.name)
+              return ''
+            }
+            case 'event': {
+              if (!val) {
+                swap('event', '')
+                return ''
+              }
+              const s = find(DB.events, val)
+              if (!s) return 'no such event: pick or Create'
+              swap('event', s.name)
+              return ''
+            }
+            case 'tags': {
+              const x = names(val, DB.tags, 'tag')
+              if (x.err) return x.err
+              swapList('tags', x.out)
+              return ''
+            }
+            case 'people': {
+              const x = names(val, DB.people, 'person')
+              if (x.err) return x.err
+              swapList('people', x.out)
+              return ''
+            }
+            case 'printed':
+              if (!val) {
+                H.printed = null
+                return ''
+              }
+              if (!/^\d+([.,]\d+)?$/.test(val)) return 'a number'
+              H.printed = toMinor(val)
+              return ''
+            case 'discount':
+              if (!val) {
+                H.discount = null
+                return ''
+              }
+              if (/^\d+([.,]\d+)?%$/.test(val)) {
+                H.discount = { pct: parseFloat(val.replace(',', '.')) }
+                return ''
+              }
+              if (/^\d+([.,]\d+)?$/.test(val)) {
+                H.discount = { paid: toMinor(val) }
+                return ''
+              }
+              return '10% or the paid total'
+          }
+        }
+        const hit = findRow(+head.slice(1))
+        const r = hit.r,
+          inReceipt = !!hit.b.receipt
+        S.last = r.id
+        switch (field) {
+          case 'item': {
+            if (!val) {
+              r.item = r.product = ''
+              return ''
+            }
+            const pr = find(DB.products, val),
+              it = pr || find(DB.items, val)
+            if (!it) return 'not in the items: pick or Create'
+            r.product = pr ? pr.name : ''
+            r.item = pr ? pr.item : it.name
+            if (!r.cat && it.cat) r.cat = it.cat
+            if (!r.unit && it.unit) r.unit = it.unit
+            if (pr && !r.size) r.size = pr.size
+            return ''
+          }
+          case 'qty': {
+            if (!val) {
+              r.qty = null
+              r.unit = r.size = ''
+              return ''
+            }
+            const p = pieces('x' + val.replace(/^x/i, ''))[0]
+            if (!p || p.kind !== 'qty') return 'quantity is like 1.21 kg or 2 pack (40 item)'
+            const u = p.unit ? find(DB.units, p.unit) : null
+            if (p.unit && !u) return 'no such unit: pick or Create'
+            r.qty = parseFloat(p.num.replace(',', '.'))
+            r.unit = u ? u.name : r.unit
+            r.size = p.size || ''
+            return ''
+          }
+          case 'amount': {
+            if (!val) {
+              r.amount = null
+              r.dir = 0
+              return ''
+            }
+            const k2 = classify(val)
+            if (k2 === 'signed') {
+              r.amount = toMinor(val.slice(1))
+              r.dir = val[0] === '+' ? 1 : -1
+              return ''
+            }
+            if (k2 !== 'amount') return 'amount is a number, a sum (20+15) or *price per unit'
+            let a = val
+              .replace('*', '')
+              .split('+')
+              .reduce((x, s) => x + toMinor(s), 0)
+            if (val[0] === '*') {
+              if (r.qty == null) return '* needs a quantity'
+              a = Math.round(a * r.qty)
+            }
+            r.amount = a
+            r.dir = 0
+            return ''
+          }
+          case 'cat': {
+            if (!val) {
+              r.cat = ''
+              return ''
+            }
+            const c = find(DB.cats, val)
+            if (!c) return 'no such category (categories are made on the categories page)'
+            r.cat = c.name
+            return ''
+          }
+          case 'people': {
+            const x = names(val, DB.people, 'person')
+            if (x.err) return x.err
+            r.people = x.out
+            return ''
+          }
+          case 'tags': {
+            const x = names(val, DB.tags, 'tag')
+            if (x.err) return x.err
+            r.tags = x.out
+            return ''
+          }
+          case 'event': {
+            if (!val) {
+              r.event = ''
+              return ''
+            }
+            const c = find(DB.events, val)
+            if (!c) return 'no such event: pick or Create'
+            r.event = c.name
+            return ''
+          }
+          case 'wallet': {
+            const c = find(DB.wallets, val)
+            if (!c) return 'no such wallet'
+            r.wallet = c.name
+            return ''
+          }
+          case 'note':
+            r.note = val
+            return ''
+          case 'more': {
+            const t = {
+              ...r,
+              period: '',
+              orig: '',
+              rate: '',
+              before: null,
+              refund: false,
+              todoMark: false,
+            }
+            if (!inReceipt) {
+              t.shop = ''
+              t.date = S.date
+            }
+            for (const p of pieces(val)) {
+              if (p.kind === 'kv') {
+                const e = applyKv(t, p, inReceipt)
+                if (e) return e
+              } else if (p.kind === 'refund') t.refund = true
+              else if (p.kind === 'todo') t.todoMark = true
+              else return 'here only: period: orig: rate: was: date: shop: !refund ?'
+            }
+            Object.assign(r, t)
+            return ''
+          }
+        }
+        return ''
+      }
+      function tryCommit(el) {
+        const err = commit(el)
+        el.classList.toggle('bad', !!err)
+        $('#msg').textContent = err
+        return !err
+      }
+
+      // ---------- Suggestions ----------
+      const KINDS = {
+        item: () => [
+          ...DB.products.map((p) => ({ name: p.name, hint: `product of ${p.item}` })),
+          ...DB.items.map((i) => ({ name: i.name, hint: i.cat || 'no category yet' })),
+        ],
+        category: () => DB.cats.map((c) => ({ name: c.name, hint: c.kind })),
+        person: () => DB.people,
+        tag: () => DB.tags,
+        event: () => DB.events,
+        shop: () => DB.shops,
+        unit: () => DB.units,
+        wallet: () => DB.wallets.map((w) => ({ name: w.name, hint: w.cur })),
+      }
+      const CREATE = {
+        item: DB.items,
+        person: DB.people,
+        tag: DB.tags,
+        event: DB.events,
+        shop: DB.shops,
+        unit: DB.units,
+      }
+      const CELLKIND = {
+        item: 'item',
+        cat: 'category',
+        people: 'person',
+        tags: 'tag',
+        event: 'event',
+        wallet: 'wallet',
+        shop: 'shop',
+      }
+      let P = null // {el, kind, start, end, prefix, opts, sel}
+
+      function suggestCtx(el) {
+        const k = el.dataset.k
+        if (k === 'q') {
+          const caret = el.selectionStart
+          if (caret !== el.selectionEnd) return null
+          const ls = el.value.lastIndexOf('\n', caret - 1) + 1,
+            before = el.value.slice(ls, caret)
+          if (before.includes(';')) return null
+          const ps = pieces(before),
+            p = ps[ps.length - 1]
+          if (!p) return null
+          const at = (i) => ({ start: ls + i, end: caret })
+          if (p.kind === 'item')
+            return {
+              kind: 'item',
+              query: p.text,
+              prefix: '',
+              ...at(p.start),
+              settled: /\s$/.test(before),
+            }
+          if (p.mark)
+            return {
+              kind: p.kind,
+              query: p.text.replace(/^-/, ''),
+              prefix: p.mark + (p.text.startsWith('-') ? '-' : ''),
+              ...at(p.start),
+              settled: /\s$/.test(before),
+            }
+          if (p.kind === 'kv' && p.key === 'shop')
+            return {
+              kind: 'shop',
+              query: p.text,
+              prefix: 'shop:',
+              ...at(p.start),
+              settled: /\s$/.test(before),
+            }
+          if (p.kind === 'qty' && p.unit && !p.size && !/\s$/.test(before))
+            return { kind: 'unit', query: p.unit, prefix: '', ...at(p.unitStart) }
+          return null
+        }
+        const field = k.split(':')[1],
+          kind = CELLKIND[field]
+        if (!kind) return null
+        const cut = el.value.lastIndexOf(',') + 1,
+          lead = el.value.slice(cut).match(/^\s*/)[0].length
+        return {
+          kind,
+          query: el.value.slice(cut).trim(),
+          prefix: '',
+          start: cut + lead,
+          end: el.value.length,
+          cell: true,
+        }
+      }
+      function updatePop(el) {
+        const c = suggestCtx(el)
+        if (!c || (c.kind === 'item' && !c.query)) return closePop()
+        const qn = norm(c.query),
+          all = KINDS[c.kind]()
+        const exact = all.some((o) => norm(o.name) === qn)
+        if (exact && (c.settled || (c.cell && el.dataset.v === el.value))) return closePop()
+        const opts = [
+          ...all.filter((o) => norm(o.name).startsWith(qn)),
+          ...all.filter((o) => !norm(o.name).startsWith(qn) && norm(o.name).includes(qn)),
+        ].slice(0, 7)
+        if (CREATE[c.kind] && qn && !exact) opts.push({ name: c.query.trim(), create: true })
+        if (!opts.length) return closePop()
+        P = { el, ...c, opts, sel: 0 }
+        drawPop()
+      }
+      function drawPop() {
+        pop.innerHTML = P.opts
+          .map(
+            (o, i) =>
+              `<div data-i="${i}" class="${i === P.sel ? 'sel' : ''} ${o.create ? 'create' : ''}">${o.create ? `Create ${P.kind} "${esc(o.name)}"` : esc(o.name)}<span>${esc(o.hint || '')}</span></div>`,
+          )
+          .join('')
+        pop.style.display = 'block'
+        const r = P.el.getBoundingClientRect(),
+          h = pop.offsetHeight
+        pop.style.left = Math.min(r.left, innerWidth - 280) + 'px'
+        pop.style.top =
+          (P.el === q || r.bottom + h > innerHeight - 10 ? r.top - h - 4 : r.bottom + 2) + 'px'
+      }
+      function closePop() {
+        P = null
+        pop.style.display = 'none'
+      }
+      function pick(i) {
+        const o = P.opts[i],
+          el = P.el
+        if (o.create)
+          CREATE[P.kind].push(
+            P.kind === 'item' ? { name: o.name, cat: '', unit: '' } : { name: o.name },
+          )
+        const ins = P.prefix + o.name + (el === q ? ' ' : '')
+        el.value = el.value.slice(0, P.start) + ins + el.value.slice(P.end)
+        el.selectionStart = el.selectionEnd = P.start + ins.length
+        closePop()
+        if (el === q) preview()
+      }
+
+      // ---------- Quick line ----------
+      function preview() {
+        q.style.height = 'auto'
+        q.style.height = q.scrollHeight + 2 + 'px'
+        const lines = q.value.split('\n').filter((l) => l.trim())
+        $('#chips').innerHTML = lines
+          .map((l) => {
+            const res = parseLine(l, ctx())
+            return (
+              '<div class="cl">' +
+              res.pieces
+                .map((p) => {
+                  const label = p.kind === 'kv' ? p.key : LABEL[p.kind] || ''
+                  return `<span class="chip ${p.bad ? 'bad' : ''}">${label ? `<i>${label}</i> ` : ''}${esc(p.shown.replace(/^[\/@#^$]/, ''))}${p.bad ? ` <i>← ${esc(p.bad)}</i>` : ''}</span>`
+                })
+                .join('') +
+              (res.ok
+                ? `<span class="chip" style="background:#eef8f1;border-color:#b7dcc3">${res.row.type === 'transfer' ? `moves ${fmt(res.row.out)}` : `${fmt(res.row.amount)}${res.row.cat ? ' · ' + esc(res.row.cat) : ' · no category: to finish'}`}</span>`
+                : '') +
+              '</div>'
+            )
+          })
+          .join('')
+      }
+      function submit() {
+        const keep = []
+        let added = 0
+        for (const line of q.value.split('\n')) {
+          if (!line.trim()) continue
+          const res = parseLine(line, ctx())
+          if (res.ok) {
+            addRow(res.row)
+            added++
+          } else keep.push(line)
+        }
+        q.value = keep.join('\n')
+        $('#msg').textContent = keep.length
+          ? `${keep.length} line${keep.length > 1 ? 's' : ''} not saved: fix or remove the red piece${added ? ` (${added} saved)` : ''}`
+          : ''
+        render()
+        preview()
+        q.focus()
+        window.scrollTo(0, document.body.scrollHeight)
+      }
+
+      // ---------- Commands ----------
+      function toggleReceipt() {
+        const b = curBlock()
+        if (b) {
+          if (!b.rows.length) S.blocks = S.blocks.filter((x) => x !== b)
+          S.cur = null
+          render()
+          preview()
+          q.focus()
+          return
+        }
+        const nb = {
+          id: S.nextId++,
+          receipt: {
+            date: S.date,
+            wallet: S.wallet,
+            shop: '',
+            tags: [],
+            people: [],
+            event: '',
+            printed: null,
+            discount: null,
+          },
+          rows: [],
+        }
+        S.blocks.push(nb)
+        S.cur = nb.id
+        render()
+        preview()
+        focusKey(`h${nb.id}:shop`)
+        window.scrollTo(0, document.body.scrollHeight)
+      }
+      function lastTx() {
+        const b = curBlock() || S.blocks[S.blocks.length - 1]
+        return b && b.rows.length ? b.rows[b.rows.length - 1] : null
+      }
+      function repeatLast() {
+        const r = lastTx()
+        if (!r || r.type !== 'tx') return
+        const n = addRow({
+          ...r,
+          people: [...r.people],
+          tags: [...r.tags],
+          amount: null,
+          qty: null,
+          note: '',
+        })
+        render()
+        focusKey(`r${n.id}:${n.item ? 'qty' : 'amount'}`, true)
+      }
+      function blankRow() {
+        const n = addRow(emptyRow(ctx()))
+        render()
+        focusKey(`r${n.id}:item`, true)
+      }
+      function deleteRow(k) {
+        const hit = findRow(+k.split(':')[0].slice(1))
+        if (!hit) return
+        S.trash = { bid: hit.b.id, i: hit.i, r: hit.r, block: hit.b }
+        hit.b.rows.splice(hit.i, 1)
+        if (!hit.b.rows.length && !hit.b.receipt) S.blocks = S.blocks.filter((x) => x !== hit.b)
+        const next = hit.b.rows[hit.i] || hit.b.rows[hit.i - 1]
+        render()
+        $('#msg').textContent = 'Row deleted. Alt+Z brings it back.'
+        focusKey(next ? `r${next.id}:${k.split(':')[1]}` : 'q')
+      }
+      function undoDelete() {
+        const t = S.trash
+        if (!t) return
+        S.trash = null
+        if (!S.blocks.includes(t.block)) S.blocks.push(t.block)
+        t.block.rows.splice(t.i, 0, t.r)
+        render()
+        focusKey(`r${t.r.id}:${t.r.type === 'tx' ? 'amount' : 'transfer'}`)
+      }
+      function rowMove(k, d) {
+        const [head, field] = k.split(':'),
+          rows = allRows(),
+          i = rows.findIndex((r) => r.id === +head.slice(1)),
+          n = rows[i + d]
+        return n
+          ? `r${n.id}:${n.type === 'transfer' ? 'transfer' : field === 'transfer' ? 'amount' : field}`
+          : d > 0
+            ? 'q'
+            : k
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const el = e.target,
+          k = el.dataset && el.dataset.k,
+          isRow = k && k[0] === 'r'
+        const stop = () => {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        if (e.altKey) {
+          const go = {
+            KeyR: toggleReceipt,
+            KeyD: repeatLast,
+            KeyN: blankRow,
+            KeyZ: undoDelete,
+            KeyT: () => focusKey('s:date'),
+            KeyW: () => focusKey('s:wallet'),
+          }[e.code]
+          if (go) {
+            stop()
+            if (k && k !== 'q' && !tryCommit(el)) return
+            go()
+            return
+          }
+          if (isRow && e.code === 'Backspace') {
+            stop()
+            deleteRow(k)
+            return
+          }
+          if (isRow && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+            stop()
+            if (!tryCommit(el)) return
+            const t = rowMove(k, e.code === 'ArrowUp' ? -1 : 1)
+            render()
+            focusKey(t)
+            return
+          }
+          return
+        }
+        if (!k) return
+        if (P) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            stop()
+            P.sel = (P.sel + (e.key === 'ArrowDown' ? 1 : P.opts.length - 1)) % P.opts.length
+            P.moved = true
+            drawPop()
+            return
+          }
+          if (e.key === 'Enter' && !e.shiftKey && (P.moved || !P.opts[P.sel].create)) {
+            const exact = norm(P.opts[P.sel].name) === norm(P.query)
+            pick(P.sel)
+            if (k === 'q' && !exact) {
+              stop()
+              return
+            }
+          }
+          if (e.key === 'Tab' && !e.shiftKey) {
+            stop()
+            pick(P.sel)
+            return
+          }
+          if (e.key === 'Escape') {
+            stop()
+            closePop()
+            return
+          }
+        }
+        if (k === 'q') {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            stop()
+            if (q.value.trim()) submit()
+          } else if (e.key === 'Tab' && !e.shiftKey) stop()
+          else if (e.key === 'ArrowUp' && !q.value) {
+            const r = allRows().pop()
+            if (r) {
+              stop()
+              focusKey(`r${r.id}:${r.type === 'tx' ? 'amount' : 'transfer'}`)
+            }
+          }
+          return
+        }
+        if (isRow && el.readOnly) {
+          const mv = {
+            ArrowLeft: [0, -1],
+            h: [0, -1],
+            ArrowRight: [0, 1],
+            l: [0, 1],
+            ArrowUp: [-1, 0],
+            k: [-1, 0],
+            ArrowDown: [1, 0],
+            j: [1, 0],
+          }[e.key]
+          if (mv) {
+            stop()
+            focusKey(mv[0] ? rowMove(k, mv[0]) : colMove(k, mv[1]))
+          } else if (e.key === 'Tab') {
+            stop()
+            focusRel(k, e.shiftKey ? -1 : 1)
+          } else if (e.key === 'Enter' || e.key === 'F2' || e.key === 'i') {
+            stop()
+            startEdit(el)
+          } else if (e.key === 'Backspace' || e.key === 'Delete') {
+            stop()
+            startEdit(el, true)
+          } else if (e.key === 'Escape') {
+            stop()
+            q.focus()
+          } else if (/^\d$/.test(e.key)) startEdit(el, true)
+          return
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          stop()
+          if (!tryCommit(el)) return
+          const target = isRow
+            ? e.key === 'Enter'
+              ? rowMove(k, 1)
+              : colMove(k, e.shiftKey ? -1 : 1)
+            : null
+          render()
+          if (target) focusKey(target)
+          else focusRel(k, e.shiftKey ? -1 : 1)
+        } else if (e.key === 'Escape') {
+          stop()
+          render()
+          $('#msg').textContent = ''
+          if (isRow) focusKey(k)
+          else q.focus()
+        }
+      })
+      document.addEventListener('input', (e) => {
+        const el = e.target
+        if (!el.dataset || !el.dataset.k) return
+        if (el === q) preview()
+        updatePop(el)
+      })
+      q.addEventListener('keyup', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updatePop(q)
+      })
+      document.addEventListener('focusout', (e) => {
+        const el = e.target
+        closePop()
+        if (!el.dataset || !el.dataset.k || el === q || el.value === el.dataset.v) return
+        if (tryCommit(el))
+          setTimeout(() => {
+            const a = document.activeElement,
+              ak = a && a.dataset && a.dataset.k
+            render()
+            if (ak) focusKey(ak)
+          }, 0)
+      })
+      document.addEventListener('dblclick', (e) => {
+        const el = e.target
+        if (el.dataset && el.dataset.k && el.dataset.k[0] === 'r' && el.readOnly) startEdit(el)
+      })
+      pop.addEventListener('mousedown', (e) => {
+        const d = e.target.closest('[data-i]')
+        if (d) {
+          e.preventDefault()
+          pick(+d.dataset.i)
+        }
+      })
+      document.addEventListener('click', (e) => {
+        const id = e.target.dataset && e.target.dataset.reopen
+        if (id) {
+          S.cur = +id
+          render()
+          preview()
+          q.focus()
+        }
+      })
+      $('#ex1').onclick = () => {
+        q.value = [
+          'potato x1.21 kg *9.62',
+          'sleepy newborn x2 pack (40 item) 300 -10%',
+          'persil 3kg x1 pack 185 was:210',
+          'water x1 bottle (20 l) 18 $cash',
+          'pepsi x1 bottle 5 @guests',
+          'kiwi x0.5 kg 14 /fruits & veggies',
+          'juice x1 item 12 !refund ; returned, was expired',
+          'halva x1 pack 22',
+        ].join('\n')
+        preview()
+        q.focus()
+      }
+      $('#ex2').onclick = () => {
+        q.value = [
+          '/taxi 20+15+20',
+          '/pharmacy @father 86 ; blood pressure pills',
+          '/salary @ykjam 9000 period:2026-11',
+          '/gifts @sisters 900 orig:50usd ^wife-birthday',
+          '/barbershop 40 ?',
+          '/debt @ali -500',
+          '$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar',
+        ].join('\n')
+        preview()
+        q.focus()
+      }
+
+      render()
+      q.focus()
+    </script>
+  </body>
 </html>

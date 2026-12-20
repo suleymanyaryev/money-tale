@@ -3,7 +3,9 @@ import { useThemeError } from '../stores/theme-error'
 
 export function ThemeError() {
   const failed = useThemeError((state) => state.failed)
-  if (!failed) return null
+  if (!failed) {
+    return null
+  }
   return (
     <div
       role="alert"

@@ -17,7 +17,9 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
         (error: unknown) => {
           console.error('Could not open the database', error)
           const message = error instanceof Error ? error.message : String(error)
-          if (active) setState({ status: 'failed', message })
+          if (active) {
+            setState({ status: 'failed', message })
+          }
         },
       )
       .finally(() => clearTimeout(slow))
@@ -27,8 +29,12 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  if (state.status === 'ready') return children
-  if (state.status === 'opening') return null
+  if (state.status === 'ready') {
+    return children
+  }
+  if (state.status === 'opening') {
+    return null
+  }
   return (
     <div className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center">
       {state.status === 'failed' ? (

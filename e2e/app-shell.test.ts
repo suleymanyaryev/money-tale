@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './server'
+import { continueWithTmt, expect, test } from './server'
 
 const since = (page: Page) =>
   page.getByText('Stored on this device since').locator('xpath=following-sibling::span')
@@ -12,6 +12,12 @@ async function chooseTheme(page: Page, name: 'Light' | 'Dark') {
   await expect(page.getByRole('group', { name: 'Theme' })).toHaveAttribute('aria-busy', 'false')
 }
 
+/** Opens the app on a new database and answers the first start question. */
+async function start(page: Page, url: string) {
+  await page.goto(`${url}/settings`)
+  await continueWithTmt(page)
+}
+
 async function openSettings(page: Page, url: string) {
   await page.goto(`${url}/settings`)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
@@ -22,6 +28,7 @@ async function openSettings(page: Page, url: string) {
 }
 
 test('opens and saves with no connection', async ({ page, app }) => {
+  await start(page, app.url)
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
   const firstDate = await since(page).textContent()
@@ -47,6 +54,7 @@ test('keeps data after the browser restarts', async ({ browserName, playwright, 
     })
   let context = await launch()
   let page = context.pages()[0]!
+  await start(page, app.url)
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
   const firstDate = await since(page).textContent()
@@ -62,6 +70,7 @@ test('keeps data after the browser restarts', async ({ browserName, playwright, 
 })
 
 test('asks before updating and never interrupts typing', async ({ page, context, app }) => {
+  await start(page, app.url)
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
   const other = await context.newPage()
@@ -92,6 +101,7 @@ test('asks before updating and never interrupts typing', async ({ page, context,
 })
 
 test('shares changes between open tabs', async ({ page, context, app }) => {
+  await start(page, app.url)
   await openSettings(page, app.url)
   const other = await context.newPage()
   await openSettings(other, app.url)
@@ -104,6 +114,10 @@ test('shares changes between open tabs', async ({ page, context, app }) => {
 
 test('works by keyboard alone', async ({ page, app }) => {
   await page.goto(app.url)
+  await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('No wallets yet')).toBeVisible()
+  await page.keyboard.press('t')
   await expect(page.getByText('No transactions yet')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('sett')
@@ -119,6 +133,7 @@ test('works by keyboard alone', async ({ page, app }) => {
 
 test('fits a phone', async ({ page, app }) => {
   await page.setViewportSize({ width: 375, height: 700 })
+  await start(page, app.url)
   await openSettings(page, app.url)
   await page.getByRole('link', { name: 'Transactions' }).click()
   await expect(page.getByText('No transactions yet')).toBeVisible()

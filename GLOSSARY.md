@@ -25,7 +25,7 @@ A transaction that makes a wallet's balance match the money really counted in it
 _Avoid_: Adjust balance, mistake expense, mistake income
 
 **Main currency**:
-The currency all totals are shown in. It is TMT.
+The currency all totals are shown in. The user chooses it at first start; TMT is only the suggested choice.
 _Avoid_: Base currency, home currency
 
 **Rate**:

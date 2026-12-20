@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { test as base } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -41,8 +41,11 @@ async function startServer(): Promise<AppServer> {
         path === '/' ? 'index.html' : path,
       )
     } catch {
-      if (extname(path)) response.writeHead(404).end()
-      else send(await readFile('dist/index.html'), 'index.html')
+      if (extname(path)) {
+        response.writeHead(404).end()
+      } else {
+        send(await readFile('dist/index.html'), 'index.html')
+      }
     }
   }
   const server = createServer((request, response) => void serve(request, response))
@@ -82,3 +85,9 @@ export const test = base.extend<{ app: AppServer }>({
 })
 
 export { expect } from '@playwright/test'
+
+/** Answers the first start question with the main currency chosen already, and waits for Wallets. */
+export async function continueWithTmt(page: Page) {
+  await page.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+}

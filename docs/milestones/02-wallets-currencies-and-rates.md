@@ -25,12 +25,12 @@
 
 ## Done when
 
-- [ ] The first start asks for the main currency before anything else
-- [ ] Wallets in the main currency and in another currency show correct balances and a correct total
-- [ ] The total uses the rate valid today
-- [ ] A rate with a later start date takes over on that date and not before
-- [ ] A wallet with a balance other than zero cannot be archived
-- [ ] The order of the wallets survives a restart
+- [x] The first start asks for the main currency before anything else
+- [x] Wallets in the main currency and in another currency show correct balances and a correct total
+- [x] The total uses the rate valid today
+- [x] A rate with a later start date takes over on that date and not before
+- [x] A wallet with a balance other than zero cannot be archived
+- [x] The order of the wallets survives a restart
 
 ## Tables released
 

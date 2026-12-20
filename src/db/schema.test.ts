@@ -16,6 +16,29 @@ import { appSchema } from './schema'
 const released: Record<string, { view: string; columns: Record<string, string> }> = {
   local_app_meta: { view: 'app_meta', columns: { value: 'TEXT' } },
   local_settings: { view: 'settings', columns: { value: 'TEXT' } },
+  local_data_settings: { view: 'data_settings', columns: { value: 'TEXT' } },
+  local_wallets: {
+    view: 'wallets',
+    columns: {
+      name: 'TEXT',
+      currency: 'TEXT',
+      opening_balance: 'INTEGER',
+      position: 'INTEGER',
+      archived: 'INTEGER',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
+  local_rates: {
+    view: 'rates',
+    columns: {
+      currency: 'TEXT',
+      rate: 'REAL',
+      start_date: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
 }
 
 interface SchemaTable {
@@ -39,11 +62,14 @@ function findBreakingChanges(promised: typeof released, tables: SchemaTable[]) {
         `Table ${name} had the view name ${table.view} and now has ${current.viewName}.`,
       )
     }
-    if (!current.localOnly) problems.push(`Table ${name} lost its localOnly flag.`)
+    if (!current.localOnly) {
+      problems.push(`Table ${name} lost its localOnly flag.`)
+    }
     for (const [column, type] of Object.entries(table.columns)) {
       const found = current.columns.find((candidate) => candidate.name === column)
-      if (!found) problems.push(`Column ${name}.${column} is gone or was renamed.`)
-      else if (found.type !== type) {
+      if (!found) {
+        problems.push(`Column ${name}.${column} is gone or was renamed.`)
+      } else if (found.type !== type) {
         problems.push(`Column ${name}.${column} was ${type} and is now ${found.type}.`)
       }
     }

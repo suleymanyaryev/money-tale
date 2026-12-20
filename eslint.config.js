@@ -163,4 +163,6 @@ export default defineConfig([
   // Rules for *.stories.tsx and .storybook/main.ts
   ...storybook.configs['flat/recommended'].map((config) => warningsAsErrors(config)),
   prettier,
+  // Prettier turns this rule off, so it comes after it
+  { rules: { curly: ['error', 'all'] } },
 ])

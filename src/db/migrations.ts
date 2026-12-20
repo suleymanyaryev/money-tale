@@ -1,12 +1,13 @@
-/** The part of a database transaction that migrations need. */
-export interface MigrationTx {
+/** The part of a write transaction that the database code uses, so a test can pass its own. */
+export interface WriteTx {
   execute(sql: string, params?: unknown[]): Promise<unknown>
   getOptional<T>(sql: string, params?: unknown[]): Promise<T | null>
+  getAll<T>(sql: string, params?: unknown[]): Promise<T[]>
 }
 
 export interface Migration {
   version: number
-  up(tx: MigrationTx): Promise<void>
+  up(tx: WriteTx): Promise<void>
 }
 
 /**
@@ -30,7 +31,7 @@ export class DatabaseTooNewError extends Error {
 }
 
 /** PowerSync tables are views, which do not support upserts. */
-async function setMeta(tx: MigrationTx, key: string, value: string) {
+async function setMeta(tx: WriteTx, key: string, value: string) {
   const row = await tx.getOptional('SELECT id FROM app_meta WHERE id = ?', [key])
   await (row
     ? tx.execute('UPDATE app_meta SET value = ? WHERE id = ?', [value, key])
@@ -38,17 +39,23 @@ async function setMeta(tx: MigrationTx, key: string, value: string) {
 }
 
 /** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
-export async function runMigrations(tx: MigrationTx, list: Migration[] = migrations) {
+export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
   const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
     'schema_version',
   ])
   const current = row ? Number(row.value) : 0
   const latest = list.at(-1)?.version ?? 0
-  if (current > latest) throw new DatabaseTooNewError()
-  if (current === latest) return
+  if (current > latest) {
+    throw new DatabaseTooNewError()
+  }
+  if (current === latest) {
+    return
+  }
 
   for (const migration of list) {
-    if (migration.version > current) await migration.up(tx)
+    if (migration.version > current) {
+      await migration.up(tx)
+    }
   }
   await setMeta(tx, 'schema_version', String(latest))
 }

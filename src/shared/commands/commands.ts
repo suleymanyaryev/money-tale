@@ -42,7 +42,9 @@ export function useCommands(commands: Command[]) {
 }
 
 function handleShortcut(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.isComposing || event.repeat) return
+  if (event.defaultPrevented || event.isComposing || event.repeat) {
+    return
+  }
   const { groups, paletteOpen, setPaletteOpen } = useCommandStore.getState()
 
   if (matchesShortcut(event, 'mod+k')) {
@@ -50,7 +52,9 @@ function handleShortcut(event: KeyboardEvent) {
     setPaletteOpen(!paletteOpen)
     return
   }
-  if (paletteOpen) return
+  if (paletteOpen) {
+    return
+  }
 
   const command = allCommands(groups).findLast(
     ({ shortcut }) =>
@@ -58,7 +62,9 @@ function handleShortcut(event: KeyboardEvent) {
       matchesShortcut(event, shortcut) &&
       (shortcut.startsWith('mod+') || !isTyping(event.target)),
   )
-  if (!command) return
+  if (!command) {
+    return
+  }
   event.preventDefault()
   command.run()
 }

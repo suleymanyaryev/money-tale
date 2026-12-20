@@ -21,14 +21,16 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are four, and they are small. Each later milestone adds its own, such as `wallets` or `categories`.
+A feature is one folder in `src/features`. Today there are six, and they are small. Each later milestone adds its own, such as `categories`.
 
 | Feature | Holds |
 |---|---|
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
-| `settings` | The settings page |
+| `settings` | The settings page, which mounts sections from other features |
 | `transactions` | The transactions page (a placeholder for now) |
+| `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
+| `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
 
@@ -75,56 +77,72 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 `shared` is grouped by topic, not by the six feature folders:
 
-- `shared/ui`: buttons, key labels, the logo, other primitives with their stories
+- `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts and the command palette
-- `shared/money`: pure money maths (added in milestone 2)
+- `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
+- `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
+- `shared/undo`: the one message with an Undo button, and its store
+- `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`
 
 Put code in `shared` when two or more features need it and it knows nothing about either of them. Code that one feature uses stays in that feature.
 
-## Worked example: a `wallets` feature
+## Worked example: the `wallets` feature
 
-Milestone 2 adds wallets. The files would be:
+Milestone 2 added wallets. The files are:
 
 ```
 src/
   db/
-    wallets.ts                  SQL: wallet queries, saveWallet, archiveWallet
+    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, archiveWallet, deleteWallet
   shared/
     money/
-      money.ts                  pure maths on whole minor units: add, split, format
+      currencies.ts             the seven currencies
+      money.ts                  pure maths on whole minor units: parse, format, convert
       money.test.ts
   features/
     wallets/
-      index.ts                  exports WalletsPage, useWallets, walletCommands
-      commands.ts               "New wallet" command
+      index.ts                  exports WalletsPage, useWalletCommands
+      commands.ts               new wallet, move, archive, delete: the wallet commands
       pages/
-        wallets-page.tsx        lists wallets, mounted by routes/wallets.tsx
+        wallets-page.tsx        list and pane, mounted by routes/wallets.tsx
       components/
-        wallet-card.tsx
-        wallet-form.tsx
-        wallet-form.stories.tsx  several visual states, so it has stories
-      hooks/
-        use-wallets.ts          reads wallets with useLiveQuery(walletsQuery)
-        use-wallet-form.ts
+        no-wallets.tsx          the empty state
+        missing-rates.tsx       the message about currencies left out of the total
+        archived-wallets.tsx    the folded list of archived wallets
+        wallet-list.tsx         the list, and the arrow keys
+        wallet-row.tsx          one wallet in the list
+        wallet-pane.tsx         the archived view, or the form
+        wallet-form.tsx         the form of one wallet, with its state
+        wallet-action-bar.tsx   move, archive and delete
+        wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
-        create-wallet.ts        validates with logic, then calls saveWallet from @/db
-        save-wallet-draft.ts    keeps the draft in the store
+        wallet-actions.ts       move, archive, bring back and delete, reporting in the Undo message
       stores/
-        wallet-form.ts          useWalletFormStore: the open dialog and the draft
+        chosen-wallet.ts        which wallet is chosen
       logic/
-        wallet.ts               rules: valid name, one currency, balance from entries
-        wallet.test.ts
+        wallet-form.ts          checks the typed form: a draft or a reason
+        wallet-total.ts         the total, each wallet's value and the currencies left out
 ```
 
 How the pieces connect:
 
 - `routes/wallets.tsx` imports `WalletsPage` from `@/features/wallets` and mounts it.
-- `wallets-page.tsx` uses `wallet-card.tsx` and `use-wallets.ts`.
-- `use-wallets.ts` reads through `@/db/wallets`. `create-wallet.ts` writes through it.
-- `wallet.ts` in `logic` imports from `@/shared/money` and nothing else. It can be tested with no setup.
-- `wallet-form.ts` in `stores` holds only the store. `save-wallet-draft.ts` in `utils` changes it.
-- A later `transactions` feature that needs wallets imports `@/features/wallets`, never a file inside it.
+- `wallets-page.tsx` reads `walletsQuery` and the rates through `@/db`, gets the main currency from `@/features/currencies`, and gives them to `wallet-total.ts`.
+- `wallet-actions.ts` in `utils` writes through `@/db/wallets` and shows the Undo message through `@/shared/undo`.
+- `wallet-total.ts` and `wallet-form.ts` in `logic` import only from `@/shared/money` and each other. They can be tested with no setup.
+- `chosen-wallet.ts` in `stores` holds only the store.
+- `features/settings` mounts `MainCurrencySettings` and `RatesSettings` from `@/features/currencies`, never a file inside it.
+
+## Forms
+
+- A form with a Save button uses react-hook-form: it holds the values, the errors, which fields were edited, and the reset. A place that saves while typing, or on a click, does not use it.
+- A form is a component of its own (`rate-form.tsx`, `wallet-form.tsx`), so its state lives in it. When it is mounted only while it is open, closing it drops what was typed and Cancel needs no reset.
+- The rules stay pure functions in the feature's `logic`, such as `checkWalletForm`. They return a draft or a reason for each field. `checkResolver` in `shared/form` connects such a function to `useForm`, so a rule is never copied into a component.
+- `useForm` gets `values` from the stored row and `resetOptions: { keepDirtyValues: true }`. A field the user has not edited follows the stored row, and typed text is never replaced.
+- React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.
+- A select with `register` also needs `defaultValue`, or on mount RHF reads its first option as an edit.
+- No validation library is added. See `docs/planning/preferred-tech-stack.md`.
 
 ## Checks
 

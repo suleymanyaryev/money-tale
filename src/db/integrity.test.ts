@@ -21,11 +21,9 @@ it('refuses names that are not plain identifiers', async () => {
   await expect(assertExists(testDb(), 'settings; DROP TABLE settings', 'a')).rejects.toThrow()
 })
 
-it('names the missing row in the error', async () => {
+it('says in plain words that the row is gone', async () => {
   const tx = testDb()
-  await expect(assertExists(tx, 'settings', 'gone')).rejects.toThrow(
-    'No row in settings has the id gone',
-  )
+  await expect(assertExists(tx, 'settings', 'gone')).rejects.toThrow('This no longer exists.')
 })
 
 it('names the taken value in the error', async () => {
@@ -36,11 +34,16 @@ it('names the taken value in the error', async () => {
   )
 })
 
-it('compares letters without case only for ASCII, as documented', async () => {
+it('compares letters without regard to case in every alphabet', async () => {
   const tx = testDb()
   await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['a', 'Éclair'])
-  await expect(assertUnique(tx, 'settings', 'value', 'éclair')).resolves.toBeUndefined()
+  await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['b', 'Наличные'])
   await expect(assertUnique(tx, 'settings', 'value', 'ÉCLAIR')).rejects.toThrow(IntegrityError)
+  await expect(assertUnique(tx, 'settings', 'value', 'éclair')).rejects.toThrow(IntegrityError)
+  await expect(assertUnique(tx, 'settings', 'value', 'наличные')).rejects.toThrow(IntegrityError)
+  await expect(assertUnique(tx, 'settings', 'value', 'НАЛИЧНЫЕ')).rejects.toThrow(IntegrityError)
+  await expect(assertUnique(tx, 'settings', 'value', 'Наличные', 'b')).resolves.toBeUndefined()
+  await expect(assertUnique(tx, 'settings', 'value', 'Безналичные')).resolves.toBeUndefined()
 })
 
 it('treats the value as data, so SQL wildcards and quotes only match themselves', async () => {

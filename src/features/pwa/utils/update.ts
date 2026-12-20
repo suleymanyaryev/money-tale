@@ -8,31 +8,45 @@ const hourly = 60 * 60 * 1000
  * other: it only shows a prompt, so nothing being typed is lost.
  */
 export async function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return
+  if (!('serviceWorker' in navigator)) {
+    return
+  }
   const container = navigator.serviceWorker
   let controlled = Boolean(container.controller)
 
   container.addEventListener('controllerchange', () => {
-    if (controlled) usePwa.setState({ update: 'replaced' })
+    if (controlled) {
+      usePwa.setState({ update: 'replaced' })
+    }
     controlled = true
   })
 
   registration = await container.register('/sw.js')
   const reg = registration
-  if (reg.active) usePwa.setState({ offlineReady: true })
-  if (reg.waiting && reg.active) usePwa.setState({ update: 'waiting' })
+  if (reg.active) {
+    usePwa.setState({ offlineReady: true })
+  }
+  if (reg.waiting && reg.active) {
+    usePwa.setState({ update: 'waiting' })
+  }
 
   const follow = (worker: ServiceWorker | null) =>
     worker?.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && reg.active) usePwa.setState({ update: 'waiting' })
-      if (worker.state === 'activated') usePwa.setState({ offlineReady: true })
+      if (worker.state === 'installed' && reg.active) {
+        usePwa.setState({ update: 'waiting' })
+      }
+      if (worker.state === 'activated') {
+        usePwa.setState({ offlineReady: true })
+      }
     })
   follow(reg.installing)
   reg.addEventListener('updatefound', () => follow(reg.installing))
 
   setInterval(() => void checkForUpdate(), hourly)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void checkForUpdate()
+    if (document.visibilityState === 'visible') {
+      void checkForUpdate()
+    }
   })
 }
 
@@ -44,9 +58,13 @@ async function checkForUpdate() {
 /** Called only when the user accepts the update. */
 export function applyUpdate() {
   const waiting = registration?.waiting
-  if (!waiting) return location.reload()
+  if (!waiting) {
+    return location.reload()
+  }
   waiting.addEventListener('statechange', () => {
-    if (waiting.state === 'activated') location.reload()
+    if (waiting.state === 'activated') {
+      location.reload()
+    }
   })
   waiting.postMessage({ type: 'SKIP_WAITING' })
 }

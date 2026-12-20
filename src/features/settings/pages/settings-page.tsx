@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
+import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
@@ -21,6 +22,9 @@ export function SettingsPage() {
     <div className="h-full overflow-auto">
       <div className="grid max-w-2xl gap-8 p-5 lg:p-8">
         <h1 className="text-xl font-bold">Settings</h1>
+
+        <MainCurrencySettings />
+        <RatesSettings />
 
         <fieldset aria-busy={saving}>
           <legend className="mb-2 font-semibold">Theme</legend>
@@ -75,6 +79,15 @@ export function SettingsPage() {
               <Kbd shortcut={shortcut!} />
             </Row>
           ))}
+          <Row name="Choose the wallet above, in the list">
+            <Kbd shortcut="arrowup" />
+          </Row>
+          <Row name="Choose the wallet below, in the list">
+            <Kbd shortcut="arrowdown" />
+          </Row>
+          <Row name="Save the form">
+            <Kbd shortcut="enter" />
+          </Row>
         </Group>
       </div>
     </div>
@@ -100,8 +113,12 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function PersistedStatus({ persisted }: { persisted: boolean | undefined }) {
-  if (persisted === undefined) return 'Checking…'
-  if (persisted) return <span className="text-good">Yes</span>
+  if (persisted === undefined) {
+    return 'Checking…'
+  }
+  if (persisted) {
+    return <span className="text-good">Yes</span>
+  }
   return (
     <span className="flex flex-wrap items-center gap-3">
       <span className="text-caution">No, the browser may clear it</span>

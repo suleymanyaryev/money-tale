@@ -18,11 +18,13 @@ export function UpdatePrompt() {
     ),
   )
 
-  if (update === 'none' || update === dismissed) return null
+  if (update === 'none' || update === dismissed) {
+    return null
+  }
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-18 z-30 mx-auto flex max-w-md flex-wrap items-center gap-3 rounded-xl border border-field bg-surface p-3 shadow-lg lg:right-4 lg:bottom-4 lg:mx-0 lg:ml-auto"
+      className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-field bg-surface p-3 shadow-lg"
     >
       <p className="min-w-40 flex-1">
         {update === 'waiting'

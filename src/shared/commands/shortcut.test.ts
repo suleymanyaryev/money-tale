@@ -36,6 +36,18 @@ describe('matchesShortcut', () => {
     )
   })
 
+  it('matches Alt with a named key, and nothing else', () => {
+    expect(matchesShortcut(press('ArrowUp', 'ArrowUp', { altKey: true }), 'alt+arrowup')).toBe(true)
+    expect(matchesShortcut(press('ArrowUp', 'ArrowUp'), 'alt+arrowup')).toBe(false)
+    expect(matchesShortcut(press('ArrowDown', 'ArrowDown', { altKey: true }), 'alt+arrowup')).toBe(
+      false,
+    )
+    expect(
+      matchesShortcut(press('ArrowUp', 'ArrowUp', { altKey: true, ctrlKey: true }), 'alt+arrowup'),
+    ).toBe(false)
+    expect(matchesShortcut(press('ArrowUp', 'ArrowUp', { altKey: true }), 'arrowup')).toBe(false)
+  })
+
   it('is not case sensitive, so Shift or Caps Lock do not hide a shortcut', () => {
     expect(matchesShortcut(press('T', 'KeyT'), 't')).toBe(true)
   })
@@ -65,6 +77,13 @@ describe('shortcutLabel', () => {
   it('writes the Cmd key on Apple devices', () => {
     vi.stubGlobal('navigator', { platform: 'MacIntel' })
     expect(shortcutLabel('mod+k')).toBe('⌘ K')
+  })
+
+  it('writes Alt with an arrow, as Option on Apple devices', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel' })
+    expect(shortcutLabel('alt+arrowup')).toBe('⌥ ↑')
+    vi.stubGlobal('navigator', { platform: 'Win32' })
+    expect(shortcutLabel('alt+arrowdown')).toBe('Alt ↓')
   })
 
   it('writes Ctrl elsewhere', () => {

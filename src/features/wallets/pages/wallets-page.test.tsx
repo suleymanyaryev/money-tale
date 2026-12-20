@@ -1,0 +1,473 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { useUndoStore } from '@/shared/undo/undo-store'
+import { useChosenWallet } from '../stores/chosen-wallet'
+import { WalletsPage } from './wallets-page'
+
+// The live queries and the wallets table need the real database, which cannot start under test.
+const stored = vi.hoisted(() => ({
+  wallets: undefined as unknown[] | undefined,
+  rates: [] as { currency: string; rate: number }[],
+}))
+const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
+const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
+const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const restoreWallet = vi.hoisted(() => vi.fn<(row: unknown) => Promise<void>>())
+
+const walletsQuery = vi.hoisted(() => ({}))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: (query: unknown) => (query === walletsQuery ? stored.wallets : stored.rates),
+}))
+vi.mock('@/db/wallets', () => ({
+  saveWallet,
+  moveWallet,
+  archiveWallet,
+  unarchiveWallet,
+  deleteWallet,
+  restoreWallet,
+  walletsQuery,
+}))
+vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => ({}) }))
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}))
+vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
+
+const wallet = (id: string, name: string, currency: string, balance: number) => ({
+  id,
+  name,
+  currency,
+  balance,
+  archived: 0,
+})
+
+beforeEach(() => {
+  stored.wallets = []
+  stored.rates = []
+  saveWallet.mockReset().mockResolvedValue('saved-id')
+  moveWallet.mockReset().mockResolvedValue()
+  archiveWallet.mockReset().mockResolvedValue()
+  unarchiveWallet.mockReset().mockResolvedValue()
+  deleteWallet.mockReset().mockResolvedValue({ id: '2', name: 'Card' })
+  restoreWallet.mockReset().mockResolvedValue()
+  useUndoStore.setState({ message: undefined })
+  useChosenWallet.setState({ chosen: undefined })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('the list', () => {
+  it('shows nothing until the database has answered', () => {
+    stored.wallets = undefined
+    const { container } = render(<WalletsPage />)
+    expect(container.textContent).toBe('')
+  })
+
+  it('says there are no wallets and how to begin', () => {
+    render(<WalletsPage />)
+    expect(screen.getByText('No wallets yet')).toBeTruthy()
+    expect(screen.getByText(/Press N to add/)).toBeTruthy()
+    expect(screen.getByLabelText('Total').textContent).toBe('0.00 TMT')
+  })
+
+  it('shows each balance in its currency, negative ones with a minus sign', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 184_050), wallet('2', 'Card', 'TMT', -2500)]
+    render(<WalletsPage />)
+    const rows = screen.getAllByRole('button', { pressed: false })
+    expect(rows.map((row) => row.textContent)).toEqual(['Cash1,840.50 TMT', 'Card−25.00 TMT'])
+    expect(screen.getByLabelText('Total').textContent).toBe('1,815.50 TMT')
+  })
+
+  it('says a wallet in another currency has no rate, and names it as left out of the total', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000), wallet('2', 'Savings', 'USD', 5000)]
+    render(<WalletsPage />)
+    expect(screen.getByRole('button', { name: /Savings/ }).textContent).toContain('no rate')
+    expect(screen.getByRole('button', { name: /Cash/ }).textContent).not.toContain('no rate')
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+    expect(screen.getByText('USD not included, no rate.')).toBeTruthy()
+  })
+
+  it('shows what a wallet is worth in the main currency and the rate used, and counts it', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000), wallet('2', 'Savings', 'USD', 31_240)]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    render(<WalletsPage />)
+    expect(screen.getByRole('button', { name: /Savings/ }).textContent).toBe(
+      'Savings312.40 USD6,091.80 TMT at 19.5',
+    )
+    expect(screen.getByLabelText('Total').textContent).toBe('6,101.80 TMT')
+    expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('leads from the message about a missing rate to the rates in Settings', () => {
+    stored.wallets = [wallet('2', 'Savings', 'USD', 5000)]
+    render(<WalletsPage />)
+    expect(screen.getByRole('link', { name: 'Add a rate' }).getAttribute('href')).toBe('/settings')
+  })
+
+  it('leaves archived wallets out of the total and the message', () => {
+    stored.wallets = [
+      wallet('1', 'Cash', 'TMT', 1000),
+      { ...wallet('2', 'Old', 'TMT', 400), archived: 1 },
+      { ...wallet('3', 'Old dollars', 'USD', 400), archived: 1 },
+    ]
+    render(<WalletsPage />)
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+    expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('shows a negative total in red', () => {
+    stored.wallets = [wallet('1', 'Card', 'TMT', -2500)]
+    render(<WalletsPage />)
+    expect(screen.getByLabelText('Total').textContent).toBe('−25.00 TMT')
+    expect(within(screen.getByLabelText('Total')).getByText('−25.00 TMT').className).toContain(
+      'text-danger',
+    )
+  })
+
+  it('does not warn when every wallet counts', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000)]
+    render(<WalletsPage />)
+    expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('chooses the wallet above or below with the arrow keys, and moves the focus', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0), wallet('2', 'Card', 'TMT', 0)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+    expect(useChosenWallet.getState().chosen).toBe('1')
+
+    await user.keyboard('{ArrowDown}')
+    expect(useChosenWallet.getState().chosen).toBe('2')
+    expect(screen.getByRole('button', { name: /Card/ }).matches(':focus')).toBe(true)
+
+    await user.keyboard('{ArrowDown}')
+    expect(useChosenWallet.getState().chosen).toBe('2')
+    await user.keyboard('{ArrowUp}')
+    expect(useChosenWallet.getState().chosen).toBe('1')
+  })
+
+  it('leaves Alt and the arrows to the command that moves a wallet', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0), wallet('2', 'Card', 'TMT', 0)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    expect(useChosenWallet.getState().chosen).toBe('1')
+  })
+})
+
+async function openNewForm() {
+  const user = userEvent.setup()
+  render(<WalletsPage />)
+  await user.click(screen.getByRole('button', { name: /New/ }))
+  return user
+}
+
+describe('the form for a new wallet', () => {
+  it('opens focused on the name, with the main currency chosen', async () => {
+    await openNewForm()
+    expect(screen.getByLabelText('Name').matches(':focus')).toBe(true)
+    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('TMT')
+  })
+
+  it('saves with Enter, and shows the new wallet as chosen', async () => {
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Name'), 'Cash{Enter}')
+    expect(saveWallet).toHaveBeenCalledWith({
+      id: undefined,
+      name: 'Cash',
+      currency: 'TMT',
+      openingBalance: 0,
+    })
+    await waitFor(() => expect(useChosenWallet.getState().chosen).toBe('saved-id'))
+  })
+
+  it('reads the balance with a comma and a minus, in the chosen currency', async () => {
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Name'), 'Card')
+    await user.selectOptions(screen.getByLabelText('Currency'), 'USD')
+    await user.type(screen.getByLabelText('Opening balance'), '-12,5{Enter}')
+    expect(saveWallet).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'USD', openingBalance: -1250 }),
+    )
+  })
+
+  it('refuses an empty name with a reason and saves nothing', async () => {
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Opening balance'), '5{Enter}')
+    expect(screen.getByText('Type a name.')).toBeTruthy()
+    expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true')
+    expect(saveWallet).not.toHaveBeenCalled()
+  })
+
+  it.each(['1,840', 'abc'])('refuses the balance %j and keeps it in the field', async (text) => {
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Name'), 'Cash')
+    await user.type(screen.getByLabelText('Opening balance'), text + '{Enter}')
+    expect(screen.getByLabelText('Opening balance').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByLabelText<HTMLInputElement>('Opening balance').value).toBe(text)
+    expect(saveWallet).not.toHaveBeenCalled()
+  })
+
+  it('says when the name is used, and takes the reason away once typing goes on', async () => {
+    saveWallet.mockRejectedValueOnce(new NameTakenError('used'))
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Name'), 'Cash{Enter}')
+    expect(await screen.findByText('Another wallet already has this name.')).toBeTruthy()
+
+    await user.type(screen.getByLabelText('Name'), '2')
+    expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
+  })
+
+  it('says when saving failed for another reason', async () => {
+    saveWallet.mockRejectedValueOnce(new Error('disk full'))
+    const user = await openNewForm()
+    await user.type(screen.getByLabelText('Name'), 'Cash{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('could not be saved')
+  })
+})
+
+describe('the form for an existing wallet', () => {
+  it('shows its values and balance, and saves a correction to the same wallet', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'USD', -184_050)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByRole('heading', { name: 'Cash' })).toBeTruthy()
+    expect(pane.getByLabelText<HTMLInputElement>('Name').value).toBe('Cash')
+    expect(pane.getByLabelText<HTMLSelectElement>('Currency').value).toBe('USD')
+    expect(pane.getByLabelText<HTMLInputElement>('Opening balance').value).toBe('-1840.50')
+
+    await user.clear(pane.getByLabelText('Opening balance'))
+    await user.type(pane.getByLabelText('Opening balance'), '20{Enter}')
+    expect(saveWallet).toHaveBeenCalledWith({
+      id: '1',
+      name: 'Cash',
+      currency: 'USD',
+      openingBalance: 2000,
+    })
+  })
+
+  it('acts as if nothing is chosen when the chosen wallet is deleted in another tab', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0), wallet('2', 'Card', 'TMT', 0)]
+    const user = userEvent.setup()
+    const { rerender } = render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Card/ }))
+
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    rerender(<WalletsPage />)
+    const pane = screen.getByRole('region', { name: 'Wallet', hidden: true })
+    expect(within(pane).queryByLabelText('Name')).toBeNull()
+    expect(pane.textContent).toBe('Choose a wallet, or press N to add one.')
+    expect(screen.getByRole('region', { name: 'Wallets' }).className).not.toContain('hidden')
+  })
+
+  it('goes back to the list on a phone', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+    await user.click(screen.getByRole('button', { name: 'Wallets' }))
+    expect(useChosenWallet.getState().chosen).toBeUndefined()
+  })
+})
+
+const choose = async (name: RegExp) => {
+  stored.wallets = [
+    wallet('1', 'Cash', 'TMT', 0),
+    wallet('2', 'Card', 'TMT', 0),
+    wallet('3', 'Savings', 'TMT', 0),
+  ]
+  const user = userEvent.setup()
+  render(<WalletsPage />)
+  await user.click(screen.getByRole('button', { name }))
+  return { user, pane: within(screen.getByRole('region', { name: 'Wallet' })) }
+}
+
+describe('moving a wallet with the buttons', () => {
+  it('moves the chosen wallet up or down', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Move up' }))
+    await user.click(pane.getByRole('button', { name: 'Move down' }))
+    expect(moveWallet.mock.calls).toEqual([
+      ['2', 'up'],
+      ['2', 'down'],
+    ])
+  })
+
+  it('says so when the move fails', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    moveWallet.mockRejectedValueOnce(new Error('disk full'))
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Move up' }))
+    expect(useUndoStore.getState().message?.text).toBe('Could not move the wallet.')
+  })
+
+  it('turns Move up off for the first wallet and Move down for the last', async () => {
+    const first = await choose(/Cash/)
+    expect(first.pane.getByRole('button', { name: 'Move up' }).hasAttribute('disabled')).toBe(true)
+    expect(first.pane.getByRole('button', { name: 'Move down' }).hasAttribute('disabled')).toBe(
+      false,
+    )
+    cleanup()
+    const last = await choose(/Savings/)
+    expect(last.pane.getByRole('button', { name: 'Move down' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('counts only wallets that are not archived as neighbours', async () => {
+    stored.wallets = [
+      wallet('1', 'Cash', 'TMT', 0),
+      { ...wallet('2', 'Old', 'TMT', 0), archived: 1 },
+      wallet('3', 'Savings', 'TMT', 0),
+    ]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Savings/ }))
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByRole('button', { name: 'Move up' }).hasAttribute('disabled')).toBe(false)
+    expect(pane.getByRole('button', { name: 'Move down' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('has no move buttons in the form for a new wallet', async () => {
+    await openNewForm()
+    expect(screen.queryByRole('button', { name: 'Move up' })).toBeNull()
+  })
+})
+
+const archived = (id: string, name: string, currency = 'TMT') => ({
+  ...wallet(id, name, currency, 0),
+  archived: 1,
+})
+
+describe('archived wallets', () => {
+  it('leave the list and the total, and wait in a folded section with their count', () => {
+    stored.wallets = [
+      wallet('1', 'Cash', 'TMT', 1000),
+      archived('2', 'Old', 'USD'),
+      archived('3', 'Jar'),
+    ]
+    render(<WalletsPage />)
+    screen.getByText('Archived (2)')
+    const section = screen.getByRole('group')
+    expect(section.hasAttribute('open')).toBe(false)
+    expect(
+      within(section)
+        .getAllByRole('button', { pressed: false })
+        .map((b) => b.textContent),
+    ).toEqual(
+      expect.arrayContaining([expect.stringContaining('Old'), expect.stringContaining('Jar')]),
+    )
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+    expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('have no section when there are none', () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000)]
+    render(<WalletsPage />)
+    expect(screen.queryByText(/Archived/)).toBeNull()
+  })
+
+  it('do not count as wallets, so the page says there are none and the section stays below', () => {
+    stored.wallets = [archived('1', 'Old')]
+    render(<WalletsPage />)
+    expect(screen.getByText('No wallets yet')).toBeTruthy()
+    expect(screen.getByText(/Press N to add/)).toBeTruthy()
+    expect(screen.getByText('Archived (1)')).toBeTruthy()
+    expect(screen.getAllByRole('list')).toHaveLength(1)
+  })
+
+  it('show only the name and Bring back, with no form to edit', async () => {
+    stored.wallets = [archived('1', 'Old')]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByText('Archived (1)'))
+    await user.click(screen.getByRole('button', { name: /Old/ }))
+
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByRole('heading', { name: 'Old' })).toBeTruthy()
+    expect(pane.queryByLabelText('Name')).toBeNull()
+    expect(pane.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(pane.queryByRole('button', { name: 'Archive' })).toBeNull()
+
+    await user.click(pane.getByRole('button', { name: 'Bring back' }))
+    expect(unarchiveWallet).toHaveBeenCalledWith('1')
+  })
+})
+
+describe('archiving from the pane', () => {
+  it('archives the chosen wallet and offers Undo, which brings it back', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Archive' }))
+    expect(archiveWallet).toHaveBeenCalledWith('2')
+    expect(useUndoStore.getState().message?.text).toBe('Wallet archived.')
+
+    await useUndoStore.getState().message?.undo?.()
+    expect(unarchiveWallet).toHaveBeenCalledWith('2')
+  })
+
+  it('says why when it is refused, without the text for a used name', async () => {
+    archiveWallet.mockRejectedValueOnce(
+      new IntegrityError('A wallet with money in it cannot be archived.'),
+    )
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Archive' }))
+    expect(useUndoStore.getState().message).toEqual({
+      text: 'A wallet with money in it cannot be archived.',
+      undo: undefined,
+    })
+    expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
+  })
+})
+
+describe('deleting from the pane', () => {
+  it('deletes at once with no question, shows the list again and offers Undo', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    expect(deleteWallet).toHaveBeenCalledWith('2')
+    expect(useChosenWallet.getState().chosen).toBeUndefined()
+    expect(useUndoStore.getState().message?.text).toBe('Wallet deleted.')
+  })
+
+  it('puts the same row back on Undo', async () => {
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    await useUndoStore.getState().message?.undo?.()
+    expect(restoreWallet).toHaveBeenCalledWith({ id: '2', name: 'Card' })
+  })
+
+  it('says so when Undo is refused because the name is used again', async () => {
+    restoreWallet.mockRejectedValueOnce(new NameTakenError('used'))
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    await useUndoStore.getState().message?.undo?.()
+    expect(useUndoStore.getState().message?.text).toBe(
+      'Not undone. Another wallet is called “Card” now.',
+    )
+  })
+})
+
+describe('saving a wallet that cannot be changed', () => {
+  it('shows the reason, not the text for a used name', async () => {
+    saveWallet.mockRejectedValueOnce(new IntegrityError('An archived wallet cannot be changed.'))
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+    await user.type(screen.getByLabelText('Name'), 'x{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('An archived wallet cannot be changed.')
+    expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
+  })
+})
