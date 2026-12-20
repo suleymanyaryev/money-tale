@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CategoryColor } from '@/shared/category/category-colors'
+import { categoryColorStyle, type CategoryColor } from '@/shared/category/category-colors'
 import { categoryIcons, type CategoryIconName } from '@/shared/category/category-icons'
 import { searchIcons } from '../logic/icon-search'
 
@@ -35,18 +35,14 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
           return (
             <label
               key={name}
-              title={name}
+              title={categoryIcons[name].name}
               className="grid h-10 place-content-center rounded-ui hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-accent"
-              style={
-                chosen
-                  ? { background: `var(--color-cat-${color})`, color: 'var(--color-cat-on)' }
-                  : undefined
-              }
+              style={chosen ? categoryColorStyle(color) : undefined}
             >
               <input
                 type="radio"
                 name="category-icon"
-                aria-label={name.replaceAll('-', ' ')}
+                aria-label={categoryIcons[name].name}
                 className="sr-only"
                 checked={chosen}
                 onChange={() => onChange(name)}

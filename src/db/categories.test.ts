@@ -129,8 +129,10 @@ describe('adding a child', () => {
     })
   })
 
-  it('refuses a parent that does not exist', async () => {
-    await expect(saveCategory(draft('Bread', { parentId: 'gone' }))).rejects.toThrow(IntegrityError)
+  it('refuses a parent that does not exist, and says it is the parent', async () => {
+    await expect(saveCategory(draft('Bread', { parentId: 'gone' }))).rejects.toThrow(
+      'The parent no longer exists',
+    )
   })
 
   it('refuses a parent that is a child', async () => {
@@ -274,6 +276,14 @@ describe('archiving a category', () => {
   it('refuses a category that is gone', async () => {
     await expect(archiveCategory('gone')).rejects.toThrow('no longer exists')
   })
+
+  it('is not undone for a child whose parent has been archived since', async () => {
+    const { food, bread } = await foodGroup()
+    const changed = await archiveCategory(bread)
+    await archive(food)
+    await expect(unarchiveCategories(changed)).rejects.toThrow('“Food” is archived')
+    expect(await archivedFlags(bread)).toEqual([1])
+  })
 })
 
 describe('bringing a category back', () => {
@@ -311,10 +321,10 @@ describe('moving a category', () => {
     expect(await read(id)).toMatchObject({ parent_id: home, kind: 'expense', color: null })
   })
 
-  it('moves a child to the top level and gives it the colour it was shown in', async () => {
+  it('moves a child to the top level and gives it the colour its old parent had', async () => {
     const food = await add('Food', { color: 'green' })
     const id = await add('Bread', { parentId: food })
-    await saveCategory(draft('Bread', { id, color: 'green' }))
+    await saveCategory(draft('Bread', { id, color: null }))
     expect(await read(id)).toMatchObject({ parent_id: null, kind: 'expense', color: 'green' })
   })
 
@@ -356,6 +366,13 @@ describe('moving a category', () => {
       IntegrityError,
     )
     expect(await read(id)).toMatchObject({ parent_id: food })
+  })
+
+  it('refuses a parent that is gone, and says it is the parent', async () => {
+    const id = await add('Bread')
+    await expect(saveCategory(draft('Bread', { id, parentId: 'gone' }))).rejects.toThrow(
+      'The parent no longer exists',
+    )
   })
 
   it('refuses a parent that is a child', async () => {
@@ -604,7 +621,7 @@ describe('undoing a delete or a merge', () => {
     it('is gone', async () => {
       const { food, row } = await deletedChild()
       await deleteCategory(food)
-      await expect(restoreCategory(row)).rejects.toThrow('no longer exists')
+      await expect(restoreCategory(row)).rejects.toThrow('The parent no longer exists')
     })
 
     it('is archived', async () => {

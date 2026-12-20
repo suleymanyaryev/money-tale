@@ -22,10 +22,12 @@ const safe = (name: string) => {
 }
 
 /** Stands in for a foreign key. */
-export async function assertExists(tx: WriteTx, table: string, id: string) {
+export async function assertExists(tx: WriteTx, table: string, id: string, subject = 'This') {
   const row = await tx.getOptional(`SELECT id FROM ${safe(table)} WHERE id = ?`, [id])
   if (!row) {
-    throw new IntegrityError('This no longer exists. It may have been deleted in another tab.')
+    throw new IntegrityError(
+      `${subject} no longer exists. It may have been deleted in another tab.`,
+    )
   }
 }
 
@@ -45,9 +47,9 @@ export async function assertUnique(
     scope = {},
   }: { exceptId?: string; scope?: Record<string, string | number | null> } = {},
 ) {
-  const limits = Object.keys(scope).map((name) => ` AND ${safe(name)} IS ?`)
+  const conditions = Object.keys(scope).map((name) => ` AND ${safe(name)} IS ?`)
   const rows = await tx.getAll<{ taken: string }>(
-    `SELECT ${safe(column)} AS taken FROM ${safe(table)} WHERE id <> ?${limits.join('')}`,
+    `SELECT ${safe(column)} AS taken FROM ${safe(table)} WHERE id <> ?${conditions.join('')}`,
     [exceptId, ...Object.values(scope)],
   )
   const wanted = value.toLowerCase()

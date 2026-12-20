@@ -7,7 +7,13 @@ import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkCategoryForm, type CategoryDraft, type CategoryValues } from '../logic/category-form'
-import type { CategoryKind, CategoryRow, TreeRow } from '../logic/category-tree'
+import {
+  categoryKinds,
+  kindTitles,
+  type CategoryKind,
+  type CategoryRow,
+  type TreeRow,
+} from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
 import { CategoryActionBar } from './category-action-bar'
 import { ColorPicker } from './color-picker'
@@ -21,13 +27,11 @@ export interface CategoryFormProps {
   kind: CategoryKind
   /** The group a new category starts in. */
   parentId?: string
-  onArchive?: () => void
+  onArchive: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
-  onMerge?: (keepId: string) => void
-  onDelete?: () => void
+  onMerge: (keepId: string) => void
+  onDelete: () => void
 }
-
-const kindTitles: Record<CategoryKind, string> = { expense: 'Expense', income: 'Income' }
 
 export function CategoryForm({
   category,
@@ -64,7 +68,8 @@ export function CategoryForm({
   const [chosenParentId, icon, color] = useWatch({ control, name: ['parentId', 'icon', 'color'] })
 
   const parent = categories.find(({ id }) => id === chosenParentId)
-  const hasChildren = categories.some(({ parent_id }) => parent_id && parent_id === category?.id)
+  const hasChildren =
+    category !== undefined && categories.some(({ parent_id }) => parent_id === category.id)
   const reasonId = useId()
   // A child is shown in its parent's colour.
   const shownColor = parent?.color ?? color
@@ -141,10 +146,10 @@ export function CategoryForm({
           {!category?.parent_id && (
             <fieldset className="flex gap-5">
               <legend className="mb-1">Kind</legend>
-              {(Object.keys(kindTitles) as CategoryKind[]).map((own) => (
-                <label key={own} className="flex items-center gap-2">
-                  <input type="radio" value={own} {...register('kind')} />
-                  {kindTitles[own]}
+              {categoryKinds.map((groupKind) => (
+                <label key={groupKind} className="flex items-center gap-2">
+                  <input type="radio" value={groupKind} {...register('kind')} />
+                  {kindTitles[groupKind]}
                 </label>
               ))}
             </fieldset>
@@ -173,7 +178,7 @@ export function CategoryForm({
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>
-      {category && onArchive && onMerge && onDelete && (
+      {category && (
         <CategoryActionBar
           category={category}
           categories={categories}

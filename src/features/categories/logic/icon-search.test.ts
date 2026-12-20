@@ -13,6 +13,11 @@ describe('searching the icons', () => {
     expect(searchIcons(' basket ')).toContain('shopping-basket')
   })
 
+  it('finds an icon by its readable name, not by its id', () => {
+    expect(searchIcons('fork and')).toEqual(['utensils'])
+    expect(searchIcons('car-taxi')).toEqual([])
+  })
+
   it('finds an icon by one of its words', () => {
     expect(searchIcons('haircut')).toEqual(['scissors'])
   })

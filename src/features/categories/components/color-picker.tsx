@@ -1,4 +1,8 @@
-import { categoryColors, type CategoryColor } from '@/shared/category/category-colors'
+import {
+  categoryColors,
+  categoryColorStyle,
+  type CategoryColor,
+} from '@/shared/category/category-colors'
 import { cn } from '@/shared/lib/cn'
 
 interface ColorPickerProps {
@@ -19,7 +23,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
               'size-8 rounded-full border-3 border-page has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
               color === value && 'ring-2 ring-ink',
             )}
-            style={{ background: `var(--color-cat-${color})` }}
+            style={categoryColorStyle(color)}
           >
             <input
               type="radio"

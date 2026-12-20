@@ -11,6 +11,3 @@ export const useMergeSelect = create<MergeSelect>(() => ({
   categoryId: undefined,
   focusRequest: 0,
 }))
-
-export const openMergeSelect = (categoryId: string) =>
-  useMergeSelect.setState(({ focusRequest }) => ({ categoryId, focusRequest: focusRequest + 1 }))

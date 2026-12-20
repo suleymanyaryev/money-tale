@@ -4,15 +4,15 @@ import { cn } from '@/shared/lib/cn'
 import type { TreeRow } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
 
-interface CategoryRowProps {
+interface CategoryListItemProps {
   category: TreeRow
   onKeyDown: (event: KeyboardEvent) => void
 }
 
-export function CategoryRow({
+export function CategoryListItem({
   category: { id, name, icon, color, parent_id },
   onKeyDown,
-}: CategoryRowProps) {
+}: CategoryListItemProps) {
   const chosen = useChosenCategory((state) => state.chosen === id)
 
   return (

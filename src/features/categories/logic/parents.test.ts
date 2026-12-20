@@ -45,19 +45,24 @@ describe('the parents offered', () => {
 })
 
 describe('where a new category starts', () => {
+  it('stays in the group of the new form that is already open', () => {
+    expect(newCategoryParent(rows, 'new', 'food')).toBe('food')
+    expect(newCategoryParent(rows, 'new', undefined)).toBeUndefined()
+  })
+
   it('is in the chosen category when that is a top-level one', () => {
-    expect(newCategoryParent(rows, 'food')).toBe('food')
+    expect(newCategoryParent(rows, 'food', undefined)).toBe('food')
   })
 
   it('is in the parent of the chosen category when that is a child', () => {
-    expect(newCategoryParent(rows, 'bread')).toBe('food')
+    expect(newCategoryParent(rows, 'bread', undefined)).toBe('food')
   })
 
   it.each([undefined, 'new', 'gone'])('is the top level when %s is chosen', (chosen) => {
-    expect(newCategoryParent(rows, chosen)).toBeUndefined()
+    expect(newCategoryParent(rows, chosen, undefined)).toBeUndefined()
   })
 
   it('is the top level when the chosen category is archived', () => {
-    expect(newCategoryParent(rows, 'old')).toBeUndefined()
+    expect(newCategoryParent(rows, 'old', undefined)).toBeUndefined()
   })
 })

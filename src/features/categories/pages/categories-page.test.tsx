@@ -340,6 +340,17 @@ describe('archiving and bringing back', () => {
     expect(unarchiveCategories).toHaveBeenCalledWith(['food', 'bread'])
   })
 
+  it('says when the undo of an archive is refused, with the reason', async () => {
+    unarchiveCategories.mockRejectedValue(new IntegrityError('“Food” is archived.'))
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Archive' }))
+    await useUndoStore.getState().message?.undo?.()
+
+    expect(useUndoStore.getState().message?.text).toBe('Not undone. “Food” is archived.')
+  })
+
   it('offers no Archive for a new category', async () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)

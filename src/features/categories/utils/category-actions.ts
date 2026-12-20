@@ -11,7 +11,6 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenCategory } from '../stores/chosen-category'
 import { useMergeSelect } from '../stores/merge-select'
 
-/** Says what went wrong in the shared message, so the pane and the palette report alike. */
 async function attempt(failure: string, work: () => Promise<void>) {
   try {
     await work()
@@ -25,9 +24,9 @@ async function attempt(failure: string, work: () => Promise<void>) {
   }
 }
 
-async function undoRemoval(row: Awaited<ReturnType<typeof deleteCategory>>) {
+async function undo(work: () => Promise<void>) {
   try {
-    await restoreCategory(row)
+    await work()
   } catch (error) {
     if (!(error instanceof IntegrityError)) {
       throw error
@@ -42,7 +41,7 @@ export const deleteWithUndo = (id: string) =>
     if (useChosenCategory.getState().chosen === id) {
       useChosenCategory.setState({ chosen: undefined })
     }
-    showMessage('Category deleted.', () => undoRemoval(row))
+    showMessage('Category deleted.', () => undo(() => restoreCategory(row)))
   })
 
 export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string) =>
@@ -50,13 +49,13 @@ export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string
     const row = await mergeCategory(mergedId, keepId)
     useChosenCategory.setState({ chosen: keepId })
     useMergeSelect.setState({ categoryId: undefined })
-    showMessage(`“${row.name}” merged into “${keptName}”.`, () => undoRemoval(row))
+    showMessage(`“${row.name}” merged into “${keptName}”.`, () => undo(() => restoreCategory(row)))
   })
 
 export const archiveWithUndo = (id: string) =>
   attempt('Could not archive the category', async () => {
     const changed = await archiveCategory(id)
-    showMessage('Category archived.', () => unarchiveCategories(changed))
+    showMessage('Category archived.', () => undo(() => unarchiveCategories(changed)))
   })
 
 export const bringBack = (id: string) =>
