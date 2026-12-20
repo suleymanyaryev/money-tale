@@ -13,3 +13,5 @@ What is the category tree in version 1?
 - No category is named after a person (decided in "Kinds of labels"): where do today's entries under Father, Mother, Wifey, Sisters and Family & Friends go?
 - Does picking an item fill in the category?
 - Renaming, merging, archiving and deleting a category that has transactions.
+
+From "Wallets, transfers, exchange and corrections": three built-in categories exist: Transfer (cannot be renamed, deleted or picked by hand; never income or expense), Commission (the fee of a transfer) and Correction (made by "count the wallet"; its own line in reports). Whether Commission and Correction can be renamed or picked by hand is open here.

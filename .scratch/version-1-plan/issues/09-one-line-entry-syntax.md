@@ -16,3 +16,5 @@ Separate fields are the base way of entering (decided in "Kinds of labels"). The
 - Where the shorthand is offered: in the keyboard multi-add grid, on the phone, or both.
 
 Already decided in "Transaction shape": the amount accepts a sum and stores the total. The syntax also has to cover the refund mark, the period (first and last month), a discount, and the "to finish" mark.
+
+From "Wallets, transfers, exchange and corrections": the syntax also has to cover a transfer (from wallet, to wallet, amount, amount in or rate, fee), and on a transaction the original amount with its currency and a changed rate.

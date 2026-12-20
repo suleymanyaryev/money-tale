@@ -8,6 +8,34 @@ Recording one person's money: what was bought, for whom, from which wallet.
 One amount of money in or out of one wallet on one date, with exactly one **Category** and at most one **Item**. It never contains item lines.
 _Avoid_: Entry, record, operation
 
+**Wallet**:
+A place money is kept, such as Cash TMT or a bank card, holding one currency. Its balance is its opening balance plus its transactions.
+_Avoid_: Account, pot
+
+**Transfer**:
+Money moved between two of the user's wallets, made of two linked transactions: one out and one in. It is never income or expense.
+_Avoid_: Exchange (a transfer between currencies is still a transfer), outgoing transfer, incoming transfer
+
+**Fee**:
+What a bank takes for a transfer, recorded as an expense that belongs to that transfer.
+_Avoid_: Commission (that is the fee's category)
+
+**Correction**:
+A transaction that makes a wallet's balance match the money really counted in it.
+_Avoid_: Adjust balance, mistake expense, mistake income
+
+**Main currency**:
+The currency all totals are shown in. It is TMT.
+_Avoid_: Base currency, home currency
+
+**Rate**:
+The user's own price of one unit of a currency in the **Main currency**, valid from a date. Every transaction keeps the rate it was saved with.
+_Avoid_: Exchange rate, official rate
+
+**Original amount**:
+The amount and currency a price was named in, when they differ from what left or entered the wallet, such as $50 for a gift paid as 900 TMT.
+_Avoid_: Foreign amount
+
 **Category**:
 The kind of spending or income a transaction is, such as Pharmacy or Salary. A transaction has exactly one, and the list is short.
 _Avoid_: Group, type

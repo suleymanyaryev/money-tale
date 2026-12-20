@@ -30,10 +30,11 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Kinds of labels: tags, places, people, events](issues/03-kinds-of-labels.md): category, item, person, event, tag and shop are separate fields; the note is free text only; the event field and list are in version 1; the one-line form is a shorthand over the fields.
 - [Evening session and phone use](issues/01-evening-session-and-phone-use.md): a receipt is a group with shared date, wallet, shop and tags; one place for expenses, income and transfers; lines without a category are saved as "to finish"; optional balance check; search with a filter per field; phone quick add waits for sync.
 - [Transaction shape](issues/04-transaction-shape.md): no item lines inside a transaction; a receipt is an optional group and every line stores its own values; paid amount plus optional price before discount; refund mark; optional period; date without time.
+- [Wallets, transfers, exchange and corrections](issues/05-wallets-transfers-corrections.md): a wallet is a name, a currency and an opening balance; a transfer is two linked transactions entered once, with an optional fee; the user's own rates, no fetching; an optional original amount; "count the wallet" makes a correction.
 
 ## Not yet specified
 
-- Settings: main currency, own API key for scanning, theme. Likely falls out of other tickets.
+- Settings: main currency, the list of own rates, own API key for scanning, theme. Likely falls out of other tickets.
 - How receipt scanning learns a shop's layout, and what a photo taken on the phone does without sync. Depends on "Receipt scanning".
 - What the sync backend is and who hosts it. Only its effect on the schema is in scope, through "PowerSync schema constraints" and "Room for later versions".
 
