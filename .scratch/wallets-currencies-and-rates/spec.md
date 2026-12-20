@@ -1,6 +1,6 @@
 # Wallets, currencies and rates
 
-Status: resolved
+Status: ready-for-agent
 
 Milestone: `docs/milestones/02-wallets-currencies-and-rates.md`. Product rules: the Wallets, Currencies and rates, and Settings sections of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`. Words in **bold** are defined in `GLOSSARY.md`.
 
@@ -176,7 +176,7 @@ One module per entity: wallets, rates and data settings. Each checks its rules i
 - The first start sits between the database gate and the app shell, so no page has to handle a missing main currency. It reads the main currency live, shows nothing until the answer is known, and does not flash on a normal start. The theme saved for the first paint already reaches it without the shell.
 - The undo message is one shared component with one small store that holds the text and what to do on undo. It shows the latest message only and goes away after a few seconds. Wallets and rates both use it, and later milestones will too.
 - Text fields and selects become shared primitives in the style of the existing button, because both features need them.
-- Forms use plain React state. No form or validation library is added.
+- Forms with a Save button use react-hook-form. Their rules stay pure functions in the feature's `logic`, and the form calls them. No validation library is added: zod waits for data that comes from outside the app. (Changed 2026-12-20, ticket 08. It said plain React state before.)
 
 ### Keyboard
 
