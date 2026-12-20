@@ -16,6 +16,8 @@ export const appSchema = new Schema({
   local_app_meta: local('app_meta', { value: column.text }),
   /** The user's preferences. The id is the key. */
   local_settings: local('settings', { value: column.text }),
+  /** Settings that belong to the money data and travel with a backup, such as the main currency. The id is the key. */
+  local_data_settings: local('data_settings', { value: column.text }),
 })
 
 interface KeyValueRow {
@@ -27,4 +29,5 @@ interface KeyValueRow {
 export interface Database {
   app_meta: KeyValueRow
   settings: KeyValueRow
+  data_settings: KeyValueRow
 }

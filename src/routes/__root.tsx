@@ -1,13 +1,16 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
 import { AppShell } from '@/app/app-shell'
 import { DatabaseGate } from '@/app/database-gate'
+import { FirstStartGate } from '@/features/currencies'
 
 export const Route = createRootRoute({
   component: () => (
     <DatabaseGate>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <FirstStartGate>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </FirstStartGate>
     </DatabaseGate>
   ),
   notFoundComponent: () => (

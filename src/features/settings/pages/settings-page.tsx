@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
+import { MainCurrencySettings } from '@/features/currencies'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
@@ -21,6 +22,8 @@ export function SettingsPage() {
     <div className="h-full overflow-auto">
       <div className="grid max-w-2xl gap-8 p-5 lg:p-8">
         <h1 className="text-xl font-bold">Settings</h1>
+
+        <MainCurrencySettings />
 
         <fieldset aria-busy={saving}>
           <legend className="mb-2 font-semibold">Theme</legend>
