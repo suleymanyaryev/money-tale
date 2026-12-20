@@ -21,8 +21,7 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 
 ## Code rules
 
-- No abstraction, helper or generic layer used in only one place.
-- That rule is against overengineering, not against small components. Split a long component into well-named ones when it reads better or lets state move down, even when each is used once.
+- No abstraction, helper or generic layer used in only one place. This is against overengineering, not against organizing code: split a long component or hook into well-named components and hooks when it reads better or keeps state close to where it is used, even when each is used once.
 - Inline abstractions that only fit today's cases and will likely leak later.
 - Keep one simple flow together; no jumping across files or functions.
 - Plain over clever; match the surrounding code.
