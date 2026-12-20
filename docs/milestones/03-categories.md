@@ -20,12 +20,12 @@
 
 ## Done when
 
-- [ ] A new database starts with the starting list, each category with an icon and each top-level one with a colour
-- [ ] An expense category cannot be moved under an income category or merged with one
-- [ ] A name is refused when it is already used under the same parent, without regard to upper and lower case
-- [ ] A category with children cannot become a child
-- [ ] Archiving a parent archives its children
-- [ ] Every action on the page works by keyboard
+- [x] A new database starts with the starting list, each category with an icon and each top-level one with a colour
+- [x] An expense category cannot be moved under an income category or merged with one
+- [x] A name is refused when it is already used under the same parent, without regard to upper and lower case
+- [x] A category with children cannot become a child
+- [x] Archiving a parent archives its children
+- [x] Every action on the page works by keyboard
 
 ## Tables released
 
