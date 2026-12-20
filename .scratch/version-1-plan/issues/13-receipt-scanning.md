@@ -14,3 +14,5 @@ What does receipt scanning do in version 1, as its last recording milestone?
 - Who reads the receipt (an AI service with the user's own key) and what happens offline. Receipts are in Turkmen and Russian.
 
 Already decided in "Transaction shape": a receipt is optional and stores the header date, wallet and shop, a printed total and a note; every line stores its own values. Scanning adds the photo to that.
+
+From "Products, quantity, units and price history": A scanned line is matched against products (name, item, usual unit and size) and items. A product has no barcode or shop article number in version 1; whether scanning needs them, or a per-shop printed name, is open here.

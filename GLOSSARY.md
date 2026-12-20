@@ -42,7 +42,23 @@ _Avoid_: Group, type
 
 **Item**:
 The thing a transaction bought, such as Potato or Labneh cheese. A transaction has at most one, and an item may have one parent item.
-_Avoid_: Item tag, product (a product is an exact branded thing)
+_Avoid_: Item tag, product (a **Product** is an exact thing under an item)
+
+**Product**:
+An exact thing that can be bought, such as Persil 3kg, belonging to one **Item**. A transaction has at most one, and bazaar goods have none.
+_Avoid_: Brand, article, SKU
+
+**Unit**:
+What a quantity is counted or measured in: a built-in measure such as kg or l, or a counted unit such as pack or bottle.
+_Avoid_: Measure unit, packaging
+
+**Size**:
+How much is inside one counted **Unit**, such as 3 kg in a pack or 40 pieces in a pack.
+_Avoid_: Pack size, volume, weight
+
+**Price history**:
+The prices paid per comparable **Unit** for an **Item** over time, by **Product** and **Shop**.
+_Avoid_: Price tracking, price list
 
 **Person**:
 Someone a transaction is for or from, or who owes or is owed money: a single person, a group such as Guests, or an organisation such as an employer.
