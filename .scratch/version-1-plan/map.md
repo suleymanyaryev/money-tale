@@ -41,6 +41,7 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Receipt scanning](issues/13-receipt-scanning.md): a scan fills the multi-add grid on the laptop from image files; a line is matched by its printed text at the same shop, kept on the transaction; the photo is kept and exported apart from the backup; an AI model with the user's own key, nothing offline.
 - [MoneyLover import](issues/14-moneylover-import.md): a page in the app that adds the whole old history after a preview; one table checked once turns old tags into items, people, events and tags; each transaction remembers its import, so an import can be removed and run again; balance differences become opening balances.
 - [Room for later versions](issues/15-room-for-later-versions.md): no later feature changes a version 1 table; link tables for people and tags, a table per kind, created time for day order, data settings apart from device settings, a locked main currency; budgets and recurring entries are new tables.
+- [Write the feature scope document](issues/16-feature-scope-document.md): `docs/planning/feature-scope.md` is written and replaces `version-1-scope.md`; where tickets disagreed it follows the later one.
 
 ## Not yet specified
 

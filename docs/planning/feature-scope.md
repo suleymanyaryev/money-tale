@@ -1,0 +1,644 @@
+# Feature scope
+
+What Money Tale does, feature by feature, and which features are in version 1.
+
+- This document says what the app does for the user. It names no screens, components or libraries, and no shortcut keys except where the key is the decision.
+- Tables and columns are in `docs/planning/data-model.md`. The build order is in `docs/milestones/`.
+- Words in **bold** are defined in `GLOSSARY.md`. Reasons for the hard-to-reverse choices are in `docs/adr/`.
+- "I" in a user story is the one user of the app.
+
+## Version 1
+
+Version 1 is the smallest app that replaces MoneyLover every day.
+
+Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 hours.
+
+| In version 1 | Later versions |
+|---|---|
+| Wallets, currencies and the user's own rates | Sync between devices |
+| Categories, items, products, people, events, tags, shops | Phone quick add and scanning on the phone |
+| Transactions, receipts, refunds, discounts, periods | Event budgets and event pages |
+| Transfers with fees, debts, corrections | Monthly budgets |
+| Entering by keyboard: the grid and the quick line | Recurring entries |
+| Search, edit, delete, change many at once | Automatic backup, a password on the backup |
+| Price history | Saved reports and the other report extras |
+| Reports | The iOS and desktop apps |
+| Backup, restore, CSV export | |
+| Receipt scanning (built after every other recording feature) | |
+| MoneyLover import (built last) | |
+
+The app shell (works offline, installs, light and dark theme) is already built.
+
+## How the app is used
+
+The laptop is the main device. Recording happens once a day, in the evening.
+
+1. I open the app. It shows the day I last worked on, that day's entries, each wallet's balance, and the cursor ready for a new line.
+2. For each paper receipt I start a receipt, set its date, wallet, shop and tags once, and type one line per bought thing. Or I scan the receipt and check the proposed lines.
+3. I add what I remember without a receipt as single lines: a taxi, a salary, money given to someone.
+4. I add the money I moved between wallets as transfers.
+5. I count the wallets I want to check and type the real amounts. The app offers a correction for each difference.
+6. The app offers a backup when the last one is old.
+
+Everything in these steps is done by keyboard.
+
+## The parts of a transaction
+
+Every kind of information has its own field. The **Note** is free text and never holds structure.
+
+| Field | Per transaction | Example |
+|---|---|---|
+| Date | exactly one, no time of day | 2026-12-18 |
+| Wallet | exactly one | Home Balance |
+| Amount | exactly one, the amount really paid | 11.64 |
+| **Category** | exactly one (none while "to finish") | Pharmacy |
+| **Item** | at most one | Potato |
+| **Product** | at most one, always under its item | Persil 3kg |
+| Quantity, **Unit**, **Size** | optional | 2 pack (40 item) |
+| **Person** | any number | Father, Guests |
+| **Event** | at most one | Ramadan 2026 |
+| **Tag** | any number | home-ag, bribe |
+| **Shop** | at most one; one per receipt | Ak gaya |
+| **Note** | free text | paid at the door |
+| Price before discount | optional | 25 |
+| **Refund** mark | optional, expense categories only | |
+| **Period** | optional first and last month | 2026-10 |
+| **Original amount** and currency | optional | 50 USD |
+| **Rate** to the main currency | kept on every transaction | 19.5 |
+| "To finish" mark | optional | |
+| **Printed text** | set by a scan | KARTOSKA 1KG |
+
+Rules:
+
+- A transaction is one amount, one category and at most one item. It never has item lines inside it. What MoneyLover kept as a list in the note becomes separate transactions.
+- A list written in a note is plain text. Reports ignore it.
+- The category gives the direction: an expense category is money out, an income category is money in. A minus sign is never typed, except for a debt.
+- Within a day, transactions keep the order in which they were entered.
+- To be saved, a transaction needs a date, a wallet and an amount. With no category it is saved and marked "to finish", and counts as money out until it gets a category.
+- The "to finish" mark can also be set by hand on a complete line, for example for a guessed amount. It can be cleared only once the line has a category.
+
+## Wallets
+
+Stories:
+
+- I can add a wallet with a name, a currency and an opening balance.
+- I can see each wallet's balance and the total of all wallets in the main currency.
+- I can order the wallets in the list.
+- I can archive a wallet I no longer use and bring it back later.
+
+Rules:
+
+- There are no wallet kinds (cash, bank card, savings). `Home Balance` is an ordinary wallet.
+- The currency is locked once the wallet has a transaction.
+- The opening balance is the money in the wallet before its first transaction. It is not a transaction and not income.
+- A wallet's balance is its opening balance plus all its transactions. It is worked out, never stored.
+- A negative balance is allowed and shown in red.
+- A wallet can be archived only at zero balance. It leaves the pickers and keeps its history.
+- A wallet can be deleted only when it has no transactions.
+
+## Currencies and rates
+
+Stories:
+
+- I choose the **Main currency** when I first start the app.
+- I can keep my own **Rate** for each other currency, each with a start date.
+- I can pay from a wallet in another currency as one transaction in that wallet's currency.
+- I can record the amount a price was named in when it differs from what left the wallet (a gift paid as 900 TMT that was priced at $50).
+- I can change the rate on one transaction.
+
+Rules:
+
+- The main currency is locked once any transaction exists.
+- Rates are never fetched. The official rate is far from the rate the user really gets.
+- A new transaction takes the rate valid on its date. It keeps that rate; changing a rate later never changes old transactions.
+- Saving an exchange transfer offers to make its rate the current one.
+- Reports convert each transaction with its own stored rate. The total of all wallet balances, and the debt totals, use today's rate.
+
+## Categories
+
+Stories:
+
+- I start with a ready list of categories and can change all of it.
+- I can add, rename, move, merge, archive and delete categories on the categories page.
+- I can give every category an icon, and every top-level category a colour.
+
+Rules:
+
+- Every category is an expense category or an income category (**Category kind**). The kind is chosen at creation and can change only while the category has no transactions.
+- Two levels, no more. A child has the kind of its parent. A transaction may sit on a parent directly, and reports add the children into the parent.
+- The colour belongs to the top-level category; its children share it.
+- There is no hand-made order. The picker ranks by what is typed and by how often a category is used. The categories page and reports sort by name or amount.
+- No category is named after a person. Father's medicine is category Pharmacy, person Father.
+- Add: only on the categories page, never while typing a line. A name is used once under the same parent, and once among top-level categories of the same kind.
+- Move: a child can go to another parent of the same kind or become top-level. A category with children cannot become a child.
+- Merge: same kind only. Every transaction moves to the kept category.
+- Archive: hidden from the picker, kept on old transactions and in reports. Archiving a parent archives its children.
+- Delete: only with no transactions and no children.
+
+**Built-in categories** sit outside the tree and cannot be renamed, moved, merged, archived or deleted:
+
+| Built-in | Made by | Counts as |
+|---|---|---|
+| Transfer | a transfer | neither income nor expense |
+| Debt | a debt transaction | neither income nor expense |
+| Correction | "count the wallet" | its own line in reports |
+| Commission | the fee of a transfer, or picked by hand for a fee paid elsewhere | expense |
+
+Starting list:
+
+| Group | Categories |
+|---|---|
+| Food | Fruits & veggies; Dairy & eggs; Meat, poultry & fish; Bread; Water; Other food; Snacks & drinks; Takeaway; Restaurants & cafe |
+| Home | Cleaning & hygiene; Household goods; Furniture; Appliances; Repairs; Services |
+| Bills | Electricity; Water bill; TV; Internet; Phone; Subscriptions |
+| Transport | Taxi; Tickets |
+| Personal | Clothing; Barbershop; Personal care |
+| Health | Pharmacy; Doctor & tests |
+| Family | Baby; Family support |
+| Giving | Gifts; Charity |
+| No group (expense) | Documents; Other expense |
+| Income | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
+
+## Items, products and quantity
+
+Stories:
+
+- I can say what a transaction bought by picking an **Item** (Potato) or an exact **Product** (Persil 3kg) in one field.
+- I can record how much I bought: a quantity, a **Unit** and the **Size** of one unit.
+- I can type the quantity and the price per unit and let the app work out the amount.
+- When I pick an item or product, the app fills in what I used with it last time and shows the last price as a hint.
+- I can rename, merge and delete items and products, and move a product to another item.
+
+Rules:
+
+- The item list is separate from the categories and grows as the user types. An item may have one parent item, one level only (Cheese > Labneh cheese).
+- A product has a name, belongs to exactly one item, and remembers its usual unit and size. The brand is part of the name. Product names are unique. There is no brand list, barcode or shop article number.
+- A transaction with a product always has that product's item. Bazaar goods have an item and no product.
+- Quantity, unit and size are all optional and empty by default. The quantity may have decimals.
+- Units are of two kinds:
+  - Measures, built in and fixed: `kg`, `g`, `l`, `ml`, `m`, `m2`. The app converts between measures of the same kind.
+  - Counted units, a list the user grows: `item`, `pack`, `bottle`, `can`, `tetrapack`, `bar`, `bunch`, `pair`. They can be renamed and merged.
+- The size says how much is inside one counted unit: "2 packs of 40" is quantity 2, unit pack, size 40 item.
+- The price per unit is never stored. It is the paid amount divided by the quantity.
+- A transaction may have a quantity and no item (3 taxi rides). It takes no part in price history.
+- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount.
+- The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. For a counted unit the app proposes quantity times last price, which the user accepts or types over.
+- Each transaction stores its own quantity, unit and size. Changing a product's usual unit and size never changes old transactions.
+- Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it.
+
+## People, events, tags and shops
+
+Stories:
+
+- I can say who a transaction is for or from by picking one or more people.
+- I can put a transaction under one **Event**, such as Ramadan 2026.
+- I can add tags for what no other field says, such as `home-ag`.
+- I can say where I bought something by picking a **Shop**.
+- I pick each of these from suggestions, so I do not make spelling variants.
+- I can rename and merge entries in each list.
+
+Rules:
+
+- **Person** is one list for "for whom" on an expense, "from whom" on an income, and debts. An entry may be a single person, a group (Guests, Sisters) or an organisation (an employer).
+- An **Event** has a name and an optional start and end date. Version 1 has the event list, the event field and filtering by event. Event budgets and an event page are later.
+- **Tags** are flat, with no parent. A tag never repeats the category, item, person, event or shop.
+- The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
+- A **Shop** is a name only. Two branches are two shops only if the user names them so.
+- A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions.
+- A merge moves every transaction to the kept entry. An entry can be deleted only when nothing uses it.
+
+## Receipts
+
+Stories:
+
+- I can group the lines of one purchase in a **Receipt** and set its date, wallet, shop, tags, people and event once.
+- I can change one line's wallet, tags, people or event without changing the others.
+- I can type the printed total and see the difference from the sum of my lines.
+- I can type a discount once for the whole receipt.
+- I can reopen a saved receipt to add a line or change what the lines share.
+- I can take a line out of a receipt, or add a single transaction to one.
+
+Rules:
+
+- A receipt is optional and made only on purpose. A spend from memory is a single transaction with its own date, wallet and optional shop. A receipt of one line is never needed.
+- The header holds date, wallet, shop, tags, people and event. The printed total, a note and photos are optional.
+- Every line stores its own values and is complete without the receipt.
+- Date and shop are always the same on every line. Wallet, tags, people and event may differ on a line.
+- Changing a header value changes every line that still had the old value.
+- Lines keep the order on the paper.
+- A line taken out becomes a single transaction and keeps its date, wallet and shop. A transaction added to a receipt takes the receipt's date and shop. A receipt with no lines left disappears.
+- The total check compares the printed total with the sum of the paid amounts. A receipt can be closed while the two differ.
+- A transaction stores the amount really paid and an optional price before discount. A receipt discount is typed as a percent or as the paid total; the app spreads it over the lines by their share and puts the rounding leftover on the largest line.
+- Balances and reports use the paid amount. The price before discount is for showing and for price history.
+- A receipt is paid from one wallet. For a receipt paid from two wallets, or partly in another currency, the user transfers between the wallets first and enters the whole receipt on one wallet.
+- A transfer or a debt transaction is never a receipt line.
+
+## Refunds and periods
+
+- A **Refund** is a transaction in the same expense category as the original, with the refund mark. It counts as money back and lowers that category's total. It is not linked to the original transaction.
+- A **Period** is an optional first and last month on any transaction, for a salary, fee or bill paid for other months than its date. A report can filter by it.
+
+## The entering place
+
+One place for expenses, income, transfers and debts, used entirely by keyboard.
+
+Stories:
+
+- I type one line per transaction in the **Quick line** and it becomes a row of fields.
+- I can also fill or fix any row field by field.
+- I move between cells in any direction, as in a spreadsheet, with the arrows or `h` `j` `k` `l`.
+- I start a receipt with one key, type its lines, and close it with the same key.
+- I can repeat the last row with a new quantity and amount.
+- I can paste several lines at once.
+- I see how the app reads my line while I type it, and which piece it cannot read.
+- I never press Save, and closing the app loses nothing.
+- When I catch up on earlier days, the date stays where I set it.
+
+Layout:
+
+- The rows are a grid of fields. The quick line is fixed below the grid, and new rows are added below the last one, in typing order.
+- A row's fields: item or product, quantity (number, unit, size), amount, category, people, tags, event, wallet, note, and one "More" field.
+- The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
+- Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
+- A transfer is one row that shows both wallets, both amounts and the fee.
+
+Shared and per row:
+
+- Single lines use the date and wallet shown at the top. Both stay as set until changed; the date does not jump back to today.
+- Starting a receipt shows its header with the date and wallet prefilled and the cursor on the shop. While it is open, quick lines become its lines. After it is closed, lines are single lines again. A closed receipt can be continued.
+- The header fields (date, wallet, shop, tags, people, event, printed total, discount) are plain fields with suggestions. They have no shorthand and are not part of the arrow grid.
+- Every line shows its own full values.
+- A transfer is refused inside an open receipt.
+- The receipt's footer shows the number of lines, the paid sum, the printed total and the difference. There is no total for the whole evening.
+
+Moving and editing:
+
+- A cell is either selected or being edited.
+- Selected: the arrows or `h` `j` `k` `l` move one cell, across rows and across receipts. Enter or `i` starts editing. Other letters do not start an edit. A digit or Backspace clears the cell and starts a retype.
+- From an empty quick line, Up selects the last row. Esc goes back to the quick line.
+- Editing: Enter keeps the change and selects the same field one row down. Tab keeps it and selects the next field. Esc cancels.
+- A value the app cannot read stays in the cell, marked, and is not kept.
+- "Repeat the last row" adds a row with everything copied except quantity, amount and note, with the cursor in the quantity.
+- "Empty row" adds a row to fill field by field.
+- A row is deleted at once, and one key brings it back.
+
+Suggestions:
+
+- Suggestions show while typing, in the quick line and in a cell. Up and Down choose; Tab or Enter takes the chosen one.
+- In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
+- Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
+
+Saving:
+
+- A row is saved when its line is entered, and again whenever a field is changed.
+- A row with no amount, or a debt with no direction or not exactly one person, is shown as "not saved" until fixed.
+- Text still in the quick line is kept on the device until it is entered or cleared.
+
+## Quick line
+
+The quick line is a shorthand over the fields, in the way the CSS `border` property is a shorthand for the separate border properties. Only the fields are stored; the typed text is thrown away, and a saved transaction is edited in its fields.
+
+There is no separator between fields. A piece ends where the next marker, `name:value` or bare number starts. Frequent fields have a one-character marker, rare fields are `name:value`, and the item has no marker.
+
+| Field | Written as | Example |
+|---|---|---|
+| Item or product | bare text | `potato`, `persil 3kg` |
+| Category | `/` | `/taxi` |
+| Person | `@` | `@wife` |
+| Tag | `#` | `#bribe` |
+| Event | `^` | `^ramadan-2026` |
+| Wallet | `$` | `$cash` |
+| Quantity | `x` | `x1.21 kg` |
+| Amount | bare number | `11.64` |
+| Refund mark | `!refund` | |
+| "To finish" mark | a lone `?` | `taxi 20 ?` |
+| Note | `;` then anything, always last | `; paid at the door` |
+| Shop | `shop:` | `shop:ak gaya` |
+| Date | `date:` | `date:12-18` |
+| Period | `period:` | `period:2026-10`, `period:2026-06..2026-11` |
+| Original amount | `orig:` | `orig:50usd` |
+| Rate | `rate:` | `rate:19.5` |
+| Price before discount | `was:` | `was:25` |
+| Transfer fee | `fee:` | `fee:5` |
+
+Names:
+
+- A name runs until the next marker or until it is picked from the suggestions, so `labneh cheese x1 pack 32` needs no quotes or dashes.
+- When a marker's name is followed by more words, the longest known name wins and the rest is read as the item, so `@wife potato 5` works.
+- The bare text searches items and products together.
+- A category can only be picked, never created from the line.
+
+Order and what may be left out:
+
+- Any order, except that the note is last. The usual order is item, quantity, amount, the rest, note.
+- Only the amount is required. An item fills its last category, so `/` is typed only when there is no item, the item is new, or the category should differ.
+
+Quantity and amount:
+
+- Quantity: `x`, a number, an optional unit, an optional size in brackets: `x2`, `x1.21 kg`, `x2 pack (40 item)`, `x1 bottle (20 l)`. A number with no `x` is never a quantity.
+- Amount: a bare number with `.` or `,` as the decimal mark and no thousands separator. A sum works (`20+15+20`); only the total is stored.
+- `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64.
+- Discount on one line: `was:25` gives the price before discount. `-10%` after the amount means the typed amount is the price before discount.
+- `!refund` is refused with an income category.
+- A period is months only, with no season words.
+
+Debt and transfer:
+
+- Debt: `/debt @ali -500` is money out to Ali, `/debt @ali +500` is money in from Ali. This is the only place a sign is typed. Exactly one person is required.
+- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. Only tags and a note may follow.
+
+On a receipt line:
+
+- `#` and `@` add to the header's tags and people. `$` and `^` replace the header's wallet and event.
+- A header tag or person is dropped on one line with a minus: `#-home-ag`.
+
+A line the app cannot read:
+
+- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed. Nothing is guessed, and unknown text is never pushed into the note.
+- Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line.
+
+Receipt lines (header: Home Balance, Ak gaya, home-ag):
+
+```
+potato x1.21 kg *9.62
+sleepy newborn x2 pack (40 item) 300 -10%
+persil 3kg x1 pack 185 was:210
+water x1 bottle (20 l) 18 $cash
+pepsi x1 bottle 5 @guests
+kiwi x0.5 kg 14 /fruits & veggies
+juice x1 item 12 !refund ; returned, was expired
+```
+
+Single lines:
+
+```
+/taxi 20+15+20
+/pharmacy @father 86 ; blood pressure pills
+/salary @ykjam 9000 period:2026-11
+/gifts @sisters 900 orig:50usd ^wife-birthday
+/barbershop 40 ?
+/debt @ali -500
+$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar
+```
+
+## Transfers and fees
+
+Stories:
+
+- I enter money moved between two wallets once: from wallet, to wallet, amount.
+- For an exchange I add the amount that arrived or the rate.
+- I can add the bank's fee to the transfer.
+- I see a transfer as one line in the day list.
+
+Rules:
+
+- A **Transfer** is two linked transactions: one out of the from wallet, one into the to wallet. The app creates both; a half is never created alone.
+- The halves change only together. Changing the date, amount or note on one changes the other, and deleting one deletes both.
+- Same currency: the two amounts are always equal. Exchange: each half holds its own amount in its wallet's currency, and the rate is shown from the two amounts.
+- A transfer has a note and tags, equal on both halves. It has no item, shop, person, event, refund mark, discount or period.
+- A list filtered to one wallet shows that wallet's half.
+- A **Fee** is saved as a third transaction: an expense in the built-in Commission category on the from wallet, linked to the transfer and deleted with it. Its amount can be changed on its own. Reports and search see it like any expense.
+- Reports never count a transfer as income or expense.
+
+## Debts
+
+Stories:
+
+- I record money lent, borrowed, got back or paid back as one kind of entry: money out to a person or money in from a person.
+- I see who owes me and whom I owe, per person and per currency.
+- I see the totals "owed to you" and "owed by you" beside the wallets.
+- On a person's page I can settle what is left or forgive the rest.
+
+Rules:
+
+- There is no debt record. A **Debt transaction** is a normal transaction in the built-in category Debt with exactly one person. The **Debt** with a person is worked out from these transactions.
+- Only the direction is stored. The words "lent", "got back", "borrowed" and "paid back" are worked out from the balance before the line. One line may cross zero.
+- One balance per person, not per loan. The note says what each loan was for. A partial repayment is another debt transaction.
+- Its fields: date, wallet, amount, direction, person, note, tags, and the optional original amount and currency. Nothing else.
+- Any entry of the person list can have a debt: a single person, a group or an organisation.
+- The balance is kept per person per currency, in the currency of the wallet the money moved through. A repayment in another currency holds the amount received and the original amount it settles; the debt counts the original amount.
+- The two totals convert other currencies with today's rate.
+- A debt transaction changes the wallet balance and is neither income nor expense.
+- The debts list shows people whose balance is not zero. A person's page lists their debt transactions with a running balance, and the other transactions for or from them.
+- "Settle" is a repayment prefilled with what is left.
+- "Forgive the rest" writes two transactions in one wallet: a debt transaction that closes the balance and an expense of the same amount with that person (an income when the user is the one forgiven). The wallet does not change.
+- Someone pays for the user: two lines, the amount received from the person as debt, then the expense from the same wallet.
+- A debt from before the app is the first transaction with that person; the wallet's opening balance is set so that it ends up right.
+- Merging two people adds their balances.
+
+## Balance check and corrections
+
+Stories:
+
+- At the end of the evening I can count a wallet, type the real amount, and let the app record the difference.
+- If I later remember what the difference was, I can turn the correction into a normal transaction.
+
+Rules:
+
+- The check is optional and per wallet.
+- A **Correction** is a transaction in the built-in Correction category for the difference.
+- When a correction gets a real category, a minus correction can move only to an expense category, and a plus correction only to an income category or to an expense category as a refund. The amount never changes sign.
+
+## Finding and fixing
+
+Stories:
+
+- I can find past transactions with text search over notes and a filter per field.
+- I can see the total of what matches.
+- I can list the lines still marked "to finish".
+- I can edit a transaction in place by keyboard.
+- I can select several transactions and change one field for all.
+- I can delete without a confirm dialog and undo it right away.
+
+Rules:
+
+- The filters: date range, wallet, category, item, person, event, tag, shop, amount range, period and the "to finish" mark. Filters combine.
+- A delete removes the transaction. Undo is offered right after the delete; there is no bin to bring it back from later.
+
+## Price history
+
+Stories:
+
+- I can open a page for an item and see every purchase with its date, shop, product, quantity and price per comparable unit.
+- I see the last, lowest and highest price.
+- I can narrow the page to one product or one shop.
+- I see a line chart of the price over time.
+
+Rules:
+
+- A parent item shows all its child items together.
+- With a size, the comparable unit is what is inside (per kg, litre or piece: 2 packs of 40 for 300 is 3.75 per piece). Without a size it is the counted unit (per pack).
+- Purchases are grouped by comparable unit and never compared across groups.
+- The price is the paid price per unit, with the price before discount beside it when there is one.
+- Refunds are left out. A purchase in another currency is shown in the main currency with that transaction's own rate.
+- The chart is one line of price per comparable unit, with a point per purchase.
+
+## Reports
+
+Stories:
+
+- I can see income, expense and the difference for a period, beside the previous period.
+- I can group spending or income by one field and see a bar per row.
+- I can narrow a report with the same filters as the search.
+- I can open the transactions behind any row.
+- I can compare the two homes, or see what one home cost by category.
+
+Rules:
+
+- There is one report page. A report is a period, any of the search filters, one "group by" field, and a switch between expense (default) and income.
+- Group by is one of: category (default), item, person, event, tag, shop, wallet, month. Categories and items group by the parent, and a parent row opens to show its children.
+- The period opens on the current month, with a step to the previous and the next one. The other choices are a year, a custom date range and "all time". There is no week view and no group by day.
+- A transaction counts in the month of its date. Amounts are not spread over a period.
+- The top shows income, expense and the difference. Corrections are a fourth line, shown only when there are any. The top always shows both sides, and group by month shows both.
+- Transfers and debt transactions are left out entirely. Fees count as expenses in Commission. A refund stays on the expense side and lowers it.
+- "To finish" lines with no category count under a row "No category". Grouping by item, person, event, tag or shop has a last row "None".
+- A transaction with several tags or people counts in full under each. Such rows can add up to more than the total, so they show no share of it, and the page says so.
+- Every total is in the main currency, each transaction converted with its own stored rate. The transaction list still shows each amount in its own currency.
+- Each total and row also shows the amount of the previous period of the same length. "All time" has none. There are no averages and no forecasts.
+- Group by item shows the total quantity of a row when all its lines share one comparable unit.
+- Charts: horizontal bars beside the rows; a bar per month for income and expense when grouped by month. No pie charts.
+- Reports are worked out from the transactions. Nothing is stored for them.
+
+## Backup, restore and CSV export
+
+Stories:
+
+- I can download all my data as one file.
+- I can restore a backup file, after seeing what is in it.
+- The app reminds me when my last backup is old and something has changed.
+- The app offers a backup after an evening of entering.
+- I can export the transactions I searched for as a CSV file.
+
+Rules:
+
+- A backup is one readable JSON file with every table and the data settings, named like `money-tale-2026-12-20.json`. It has no password.
+- It never holds the scanning key or receipt photos.
+- Restore replaces everything on the device. Nothing is merged.
+- Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
+- Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
+- A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
+- Restore brings back the data settings and leaves the device settings as they are.
+- The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off.
+- After an evening of entering, the app offers "Back up now" when the last backup is older than a day. It is never forced.
+- The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
+- The CSV has one row per transaction, with names instead of ids. It cannot be restored from.
+- There is no "delete everything" button.
+
+## Receipt scanning
+
+Built after every other recording feature.
+
+Stories:
+
+- From the entering place I can scan a receipt from an image file, the clipboard or the laptop camera.
+- The proposed lines appear in the grid under a new receipt, and I check and fix them like typed rows.
+- I can scan a long receipt from several images, and several receipts at once.
+- The app remembers how I named a printed line at a shop and proposes the same next time.
+- I see which rows to check, and the photo beside the grid while I check.
+- I can look at a receipt's photo later.
+- I can export the photos apart from the backup.
+
+Rules:
+
+- A **Scan** reads the shop name, date and printed total, and per line the **Printed text**, quantity, unit, size, paid amount, and the price before discount when one is printed.
+- A receipt-wide discount and lines the reader cannot place are listed as a warning, not spread over lines.
+- For each line the app first looks for an earlier transaction with the same printed text at the same shop and copies its item, product, category, unit and size. The newest one wins.
+- Only when there is none, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked.
+- Every transaction saved from a scan keeps its printed text. That is the whole memory: fixing a wrong match is fixing that transaction.
+- A scan never creates an item, product or shop by itself. A new name shows as "Create ..." and is created when the user confirms it.
+- A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match, or when quantity times unit price does not equal the amount. Marked rows do not block saving.
+- The scanned receipt takes the wallet used last; the user changes it in the header.
+- The app warns when a scanned receipt has the same shop, date and printed total as a saved one, and lets the user continue.
+- The photo is kept on the device in a reduced size and linked to the receipt. A device setting "keep receipt photos" is on by default.
+- "Export photos" downloads them as one archive. Restore accepts that archive as an optional second step.
+- The reader is an AI model called from the app with the user's own key, kept only on that device. One provider, chosen when the feature is built, after testing about ten real receipts in Turkmen and Russian.
+- Only the photo and the names of the user's items, products and categories are sent. Amounts, people and notes are never sent. Settings says this and shows the rough cost per receipt.
+- Without a connection or a key the app says why. The receipt can then be typed by hand in the same grid.
+- Photos taken on the phone are moved to the laptop by the user and opened as files.
+
+## MoneyLover import
+
+Built last. It is made for the user's own note habits, not as a general MoneyLover importer.
+
+Stories:
+
+- I can bring my whole MoneyLover history into the app from its export file, with an optional first and last date.
+- Before anything is saved I see a preview: counts per kind, what will be created, and what could not be read.
+- I check one table that says what each old hashtag becomes: an item, a person, an event, a tag, or nothing.
+- I can point several old spellings at one name.
+- I tick whether each text after `;` is a shop, a product or a note.
+- I can change the rules that say where each old category goes.
+- I pair the transfers the app could not pair, and pick the person for loans with an empty note.
+- I type each wallet's real balance, and the app sets the opening balances.
+- I can remove an import and run it again with my choices kept.
+
+Rules:
+
+- The import adds to what is in the app. A safety backup is downloaded first.
+- Every imported transaction remembers its **Import**. Each import is kept as a record: file name, date run, date range.
+- Two item tags on one entry: the last is the item and the first is its parent. `x<number> <unit>` becomes quantity and unit; `3kg pack` and the like become a size. `For <period>` becomes the period. `$50; Exchange rate $1=18man` becomes the original amount and the rate, and adds a rate to the rate list.
+- A list in a note becomes separate transactions in a receipt when its amounts add up to the entry's amount. Otherwise it stays one transaction with the list in the note. Nothing else is grouped into receipts.
+- Text that fits no rule stays in the note as written. The untouched old note is not kept.
+- "To finish" is set only when something required is missing or guessed.
+- The import creates missing categories. This is the one exception to "categories are created only on the categories page".
+- An old category with no rule needs the user's choice before the import can run. An old category that splits uses rules of "old category plus a tag", with a fallback.
+- An outgoing and an incoming entry on the same day, with the wallet named in the note and a matching amount or rate, become one transfer. A Commission entry beside it becomes its fee. An entry left unpaired is imported as a correction.
+- Loan, Debt, Debt Collection and Repayment become debt transactions. `Adjust Balance` and the mistake entries become corrections. Other Income with `#refund` becomes a refund in the expense category that entries with the same item use most.
+- Wallets are created from the names in the file; a wallet with the same name is reused. A difference between the computed and the real balance becomes the wallet's opening balance.
+- The user's choices are kept on the device and can be downloaded as a file.
+- Removing an import deletes its transactions, including edited ones, and what it created that nothing else uses, after a count and a confirmation. Rates added to the rate list stay.
+- A file whose date range overlaps an import still in the app gives a warning.
+
+Where the old categories go (the starting rules, changeable in the preview):
+
+| Old category | Becomes |
+|---|---|
+| Father, Mother, Wifey, Sisters, Family & Friends, Friends | what the entry was, with the person in the person field: allowance to Family support; gifts to Gifts; phone balance to Phone; groceries to the food category with the home tag; money from the wife to From family |
+| Children & Babies | Baby |
+| Others | Household goods |
+| Other Expense | Services |
+| Collect Interest | Service fees or Cashback & interest; "rounding" entries become corrections |
+| Marriage, Birthdays | Gifts, with a tag or event for the occasion |
+| Internet Bill | Internet or Subscriptions |
+| Other Income with `#refund` | a refund in the expense category |
+| Mistake expense, Mistake income, Adjust Balance | corrections |
+| Loan, Debt, Debt Collection, Repayment | Debt |
+
+## Settings
+
+| Setting | Kind | Notes |
+|---|---|---|
+| Main currency | **Data setting** | locked once a transaction exists |
+| Own rates | data | a list per currency with start dates |
+| Theme | **Device setting** | already built |
+| Scanning key | device | never in a backup |
+| Keep receipt photos | device | on by default |
+| Backup reminder days | device | 7 by default, or off |
+
+Data settings travel in a backup and are restored. Device settings stay on the device.
+
+## Phone
+
+- The app opens on a phone and holds its own separate data there.
+- Restoring a laptop backup on the phone is the way to look at the data on the phone. It is a one-way copy that goes stale.
+- There is no phone quick add, no phone "to finish" inbox and no scanning on the phone in version 1. They come with sync.
+
+## Later versions
+
+None of these changes what version 1 stores; each only adds to it.
+
+| Feature | What it does |
+|---|---|
+| Sync | For one person's devices. The first device uploads its data; every later device downloads a safety backup and replaces its own data. Nothing is merged. The same name made on two devices shows as duplicates, fixed with merge. |
+| Phone quick add and scanning | A quick entry "before I forget" and a queue of receipt photos, picked up in the evening session. |
+| Event budgets and pages | An event gets a budget amount and a page with its totals. |
+| Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
+| Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
+| Backup | Automatic backup to a chosen folder, a password on the file, photos in the backup. |
+| Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
+| Wallets and rates | Wallet kinds, fetched rates. |
+| Products | Barcode, shop article number, a brand list. |
+| Debts | Due dates, reminders, interest, repayment schedules, separate loans per person. |
+| Categories | More than two levels, a hand-made order, custom icons. |
+| Transactions | Time of day, a photo on a transaction with no receipt. |
+| Other apps | The iOS and desktop apps. |
