@@ -101,3 +101,55 @@ async function assertNameFree(
     refuse('Another category here already has this name.'),
   )
 }
+
+/** Returns the ids it changed, so that undo can bring back exactly those. */
+export async function archiveCategory(id: string) {
+  return powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'categories', id)
+    const rows = await tx.getAll<{ id: string }>(
+      'SELECT id FROM categories WHERE archived = 0 AND (id = ? OR parent_id = ?)',
+      [id, id],
+    )
+    const ids = rows.map((row) => row.id)
+    await setArchived(tx, ids, 1)
+    return ids
+  })
+}
+
+export async function unarchiveCategories(ids: string[]) {
+  await powerSync.writeTransaction((tx) => setArchived(tx, ids, 0))
+}
+
+/** A group comes back with all its children, also one archived earlier on its own. */
+export async function bringCategoryBack(id: string) {
+  await powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'categories', id)
+    const row = (await tx.getOptional<CategoryRow>('SELECT * FROM categories WHERE id = ?', [id]))!
+    if (row.parent_id) {
+      const parent = (await tx.getOptional<CategoryRow>('SELECT * FROM categories WHERE id = ?', [
+        row.parent_id,
+      ]))!
+      if (parent.archived) {
+        throw new IntegrityError(
+          `“${parent.name}” is archived. Bring it back to bring this category back.`,
+        )
+      }
+    }
+    const children = await tx.getAll<{ id: string }>(
+      'SELECT id FROM categories WHERE parent_id = ?',
+      [id],
+    )
+    await setArchived(tx, [id, ...children.map((child) => child.id)], 0)
+  })
+}
+
+async function setArchived(tx: WriteTx, ids: string[], archived: 0 | 1) {
+  const now = new Date().toISOString()
+  for (const id of ids) {
+    await tx.execute('UPDATE categories SET archived = ?, updated_at = ? WHERE id = ?', [
+      archived,
+      now,
+      id,
+    ])
+  }
+}
