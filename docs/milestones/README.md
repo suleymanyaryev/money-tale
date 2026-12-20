@@ -2,6 +2,8 @@
 
 Version 1 is built in these fifteen milestones, in order. What the app does and why is in [`feature-scope.md`](../planning/feature-scope.md). What it stores is in [`data-model.md`](../planning/data-model.md). A milestone file says which part of those two it delivers; it does not repeat their rules.
 
+On GitHub, the milestone `v1` holds one issue per milestone here. The issues only track status: the plan and its checks stay in these files.
+
 | # | Milestone | Delivers |
 |---|---|---|
 | 1 | [App shell, offline and database](01-app-shell.md) | An installable app that opens without a connection. Done |

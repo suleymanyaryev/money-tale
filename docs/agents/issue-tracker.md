@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 
+The exception is the GitHub milestone `v1`, with one issue per file in `docs/milestones/`. Those issues only track status. The plan and its checkboxes stay in the files, and smaller tickets stay in `.scratch/`.
+
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`
