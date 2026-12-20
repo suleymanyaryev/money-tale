@@ -19,3 +19,5 @@ From "People and debts": due dates, reminders, interest, repayment schedules and
 From "Categories": left out are more than two levels, a hand-made order and custom icons. A category's kind is fixed once it has transactions.
 
 From "Reports in version 1": version 1 reports need no stored field. Of the later report features only saved reports need a new table; spreading over a period, the balance chart, two group-by fields and export are worked out from existing data.
+
+From "Backup and restore": the backup file carries a format version and lists rows per table, so a later table or column is added to the file without breaking old files. Settings split into data settings (restored) and device settings (kept, with the last backup date).
