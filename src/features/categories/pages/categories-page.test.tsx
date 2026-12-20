@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/db/integrity'
 import { useUndoStore } from '@/shared/undo/undo-store'
+import { useMergeSelect } from '../stores/merge-select'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
 import { CategoriesPage } from './categories-page'
@@ -14,12 +15,18 @@ const saveCategory = vi.hoisted(() => vi.fn())
 const archiveCategory = vi.hoisted(() => vi.fn<(id: string) => Promise<string[]>>())
 const unarchiveCategories = vi.hoisted(() => vi.fn<(ids: string[]) => Promise<void>>())
 const bringCategoryBack = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
+const mergeCategory = vi.hoisted(() => vi.fn())
+const deleteCategory = vi.hoisted(() => vi.fn())
+const restoreCategory = vi.hoisted(() => vi.fn())
 vi.mock('@/db/categories', () => ({
   categoriesQuery: {},
   saveCategory,
   archiveCategory,
   unarchiveCategories,
   bringCategoryBack,
+  mergeCategory,
+  deleteCategory,
+  restoreCategory,
 }))
 
 const top = (id: string, name: string, color: CategoryRow['color'], extra = {}): CategoryRow => ({
@@ -53,7 +60,11 @@ beforeEach(() => {
   archiveCategory.mockReset().mockResolvedValue(['food', 'bread'])
   unarchiveCategories.mockReset().mockResolvedValue()
   bringCategoryBack.mockReset().mockResolvedValue()
+  mergeCategory.mockReset()
+  deleteCategory.mockReset()
+  restoreCategory.mockReset().mockResolvedValue(undefined)
   useUndoStore.setState({ message: undefined })
+  useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 })
 })
 afterEach(cleanup)
 
@@ -444,5 +455,120 @@ describe('moving a category', () => {
       expect.objectContaining({ id: 'home', kind: 'income' }),
     )
     await waitFor(() => expect(useChosenCategory.getState().tab).toBe('income'))
+  })
+})
+
+const storedBread = () => stored.categories!.find((row) => (row as { id: string }).id === 'bread')
+
+describe('deleting', () => {
+  it('deletes the chosen category at once, shows the list again and offers Undo that puts the row back', async () => {
+    deleteCategory.mockResolvedValue(storedBread())
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
+
+    expect(deleteCategory).toHaveBeenCalledWith('bread')
+    await waitFor(() => expect(useChosenCategory.getState().chosen).toBeUndefined())
+    expect(useUndoStore.getState().message?.text).toBe('Category deleted.')
+    await useUndoStore.getState().message?.undo?.()
+    expect(restoreCategory).toHaveBeenCalledWith(storedBread())
+  })
+
+  it('says why a category with children is not deleted and keeps it chosen', async () => {
+    deleteCategory.mockRejectedValue(
+      new IntegrityError('“Food” has children. Move or delete its children first.'),
+    )
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Food' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(useUndoStore.getState().message).toEqual({
+        text: '“Food” has children. Move or delete its children first.',
+        undo: undefined,
+      }),
+    )
+    expect(useChosenCategory.getState().chosen).toBe('food')
+  })
+
+  it('says it could not delete when something else fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    deleteCategory.mockRejectedValue(new Error('disk'))
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
+    await waitFor(() =>
+      expect(useUndoStore.getState().message?.text).toBe('Could not delete the category.'),
+    )
+  })
+
+  it('says when an undo is refused, with the reason', async () => {
+    deleteCategory.mockResolvedValue(storedBread())
+    restoreCategory.mockRejectedValue(
+      new IntegrityError('Another category here already has this name.'),
+    )
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(useUndoStore.getState().message?.undo).toBeDefined())
+    await useUndoStore.getState().message?.undo?.()
+
+    expect(useUndoStore.getState().message).toEqual({
+      text: 'Not undone. Another category here already has this name.',
+      undo: undefined,
+    })
+  })
+})
+
+const merge = async (user: ReturnType<typeof userEvent.setup>, from: string, into: string) => {
+  await user.click(screen.getByRole('button', { name: from }))
+  await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+  const select = within(pane()).getByLabelText('Merge into')
+  await user.selectOptions(select, within(select).getByRole('option', { name: into }))
+  await user.click(within(pane()).getByRole('button', { name: `Merge into ${into}` }))
+}
+
+describe('merging', () => {
+  it('merges into the chosen category, chooses the kept one and offers Undo that puts the row back', async () => {
+    const removed = { id: 'apples', name: 'Apples' }
+    mergeCategory.mockResolvedValue(removed)
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await merge(user, 'Apples', 'Home')
+
+    expect(mergeCategory).toHaveBeenCalledWith('apples', 'home')
+    await waitFor(() => expect(useChosenCategory.getState().chosen).toBe('home'))
+    expect(useUndoStore.getState().message?.text).toBe('“Apples” merged into “Home”.')
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+    await useUndoStore.getState().message?.undo?.()
+    expect(restoreCategory).toHaveBeenCalledWith(removed)
+  })
+
+  it('names a child by its parent in the select', async () => {
+    mergeCategory.mockResolvedValue({ id: 'home', name: 'Home' })
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await merge(user, 'Home', 'Food / Bread')
+    expect(mergeCategory).toHaveBeenCalledWith('home', 'bread')
+  })
+
+  it('says why a merge is refused and keeps the category chosen', async () => {
+    mergeCategory.mockRejectedValue(
+      new IntegrityError('“Food” has children. Move or merge its children first.'),
+    )
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await merge(user, 'Food', 'Home')
+
+    await waitFor(() =>
+      expect(useUndoStore.getState().message?.text).toBe(
+        '“Food” has children. Move or merge its children first.',
+      ),
+    )
+    expect(useChosenCategory.getState().chosen).toBe('food')
   })
 })

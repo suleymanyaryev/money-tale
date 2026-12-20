@@ -11,7 +11,12 @@ import { CategoryTabs } from '../components/category-tabs'
 import { NoCategories } from '../components/no-categories'
 import { categoryTree } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
-import { archiveWithUndo, bringBack } from '../utils/category-actions'
+import {
+  archiveWithUndo,
+  bringBack,
+  deleteWithUndo,
+  mergeWithUndo,
+} from '../utils/category-actions'
 import { startNewCategory } from '../utils/start-new-category'
 
 export function CategoriesPage() {
@@ -77,6 +82,14 @@ export function CategoriesPage() {
               parentId={newParent}
               onArchive={() => void archiveWithUndo(category!.id)}
               onBringBack={() => void bringBack(category!.id)}
+              onMerge={(keepId) =>
+                void mergeWithUndo(
+                  category!.id,
+                  keepId,
+                  categories.find(({ id }) => id === keepId)!.name,
+                )
+              }
+              onDelete={() => void deleteWithUndo(category!.id)}
               onSave={async (draft) => {
                 const saved = await saveCategory({ ...draft, id: category?.id })
                 useChosenCategory.setState({ chosen: saved.id, tab: saved.kind })

@@ -184,3 +184,73 @@ async function setArchived(tx: WriteTx, ids: string[], archived: 0 | 1) {
     ])
   }
 }
+
+async function readActive(tx: WriteTx, id: string) {
+  await assertExists(tx, 'categories', id)
+  const row = (await tx.getOptional<CategoryRow>('SELECT * FROM categories WHERE id = ?', [id]))!
+  if (row.archived) {
+    throw new IntegrityError(`“${row.name}” is archived. Bring it back first.`)
+  }
+  return row
+}
+
+async function assertNoChildren(tx: WriteTx, row: CategoryRow, advice: string) {
+  const child = await tx.getOptional('SELECT id FROM categories WHERE parent_id = ?', [row.id])
+  if (child) {
+    throw new IntegrityError(`“${row.name}” has children. ${advice}`)
+  }
+}
+
+/** The removed row, so that `restoreCategory` can put it back. */
+export async function mergeCategory(mergedId: string, keepId: string) {
+  return powerSync.writeTransaction(async (tx) => {
+    const removed = await readActive(tx, mergedId)
+    const kept = await readActive(tx, keepId)
+    if (removed.id === kept.id) {
+      throw new IntegrityError('A category cannot be merged into itself.')
+    }
+    if (removed.kind !== kept.kind) {
+      throw new IntegrityError('Only categories of the same kind can be merged.')
+    }
+    await assertNoChildren(tx, removed, 'Move or merge its children first.')
+    await tx.execute('DELETE FROM categories WHERE id = ?', [removed.id])
+    return removed
+  })
+}
+
+export async function deleteCategory(id: string) {
+  return powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'categories', id)
+    const row = (await tx.getOptional<CategoryRow>('SELECT * FROM categories WHERE id = ?', [id]))!
+    await assertNoChildren(tx, row, 'Move or delete its children first.')
+    await tx.execute('DELETE FROM categories WHERE id = ?', [id])
+    return row
+  })
+}
+
+/** Puts back a row that `deleteCategory` or `mergeCategory` returned, unless the tree has changed under it. */
+export async function restoreCategory(row: CategoryRow) {
+  await powerSync.writeTransaction(async (tx) => {
+    if (row.parent_id) {
+      const parent = await readParent(tx, row.parent_id)
+      if (parent.kind !== row.kind) {
+        throw new IntegrityError(`“${parent.name}” is of another kind now.`)
+      }
+    }
+    await assertNameFree(tx, row.name, { kind: row.kind, parentId: row.parent_id }, row.id)
+    await tx.execute(
+      'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        row.id,
+        row.name,
+        row.kind,
+        row.parent_id,
+        row.icon,
+        row.color,
+        row.archived,
+        row.created_at,
+        row.updated_at,
+      ],
+    )
+  })
+}

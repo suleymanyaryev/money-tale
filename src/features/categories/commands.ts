@@ -4,7 +4,8 @@ import { categoriesQuery } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenCategory } from './stores/chosen-category'
-import { archiveWithUndo, bringBack } from './utils/category-actions'
+import { openMergeSelect } from './stores/merge-select'
+import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
 import { startNewCategory } from './utils/start-new-category'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -37,6 +38,16 @@ export function useCategoryCommands() {
               id: 'archive-category',
               title: 'Archive category',
               run: () => void archiveWithUndo(chosen.id),
+            },
+            {
+              id: 'merge-category',
+              title: 'Merge category',
+              run: () => openMergeSelect(chosen.id),
+            },
+            {
+              id: 'delete-category',
+              title: 'Delete category',
+              run: () => void deleteWithUndo(chosen.id),
             },
           ]
         : []),

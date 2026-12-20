@@ -23,6 +23,8 @@ export interface CategoryFormProps {
   parentId?: string
   onArchive?: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
+  onMerge?: (keepId: string) => void
+  onDelete?: () => void
 }
 
 const kindTitles: Record<CategoryKind, string> = { expense: 'Expense', income: 'Income' }
@@ -34,6 +36,8 @@ export function CategoryForm({
   parentId = '',
   onArchive,
   onSave,
+  onMerge,
+  onDelete,
 }: CategoryFormProps) {
   const stored: CategoryValues = {
     name: category?.name ?? '',
@@ -169,7 +173,15 @@ export function CategoryForm({
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>
-      {category && <CategoryActionBar onArchive={onArchive} />}
+      {category && onArchive && onMerge && onDelete && (
+        <CategoryActionBar
+          category={category}
+          categories={categories}
+          onArchive={onArchive}
+          onMerge={onMerge}
+          onDelete={onDelete}
+        />
+      )}
     </form>
   )
 }

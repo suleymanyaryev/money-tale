@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   archiveCategory,
   bringCategoryBack,
+  deleteCategory,
+  mergeCategory,
+  restoreCategory,
   saveCategory,
   unarchiveCategories,
   type CategoryDraft,
@@ -445,5 +448,184 @@ describe('changing the kind of a category', () => {
     const id = await add('Bread', { parentId: food })
     await saveCategory(draft('Bread', { id, parentId: food, kind: 'income' }))
     expect(await read(id)).toMatchObject({ kind: 'expense' })
+  })
+})
+
+const deletedChild = async () => {
+  const food = await add('Food')
+  const row = await deleteCategory(await add('Bread', { parentId: food }))
+  return { food, row }
+}
+
+const readAll = (id: string) =>
+  tx.getAll<Row & { created_at: string; updated_at: string }>(
+    'SELECT * FROM categories WHERE id = ?',
+    [id],
+  )
+
+describe('merging a category', () => {
+  it('removes the first and leaves the kept one as it was, returning the removed row', async () => {
+    const food = await add('Food', { color: 'green' })
+    const eating = await add('Eating out', { color: 'red' })
+    const [keptBefore] = await readAll(food)
+    const [removedBefore] = await readAll(eating)
+
+    expect(await mergeCategory(eating, food)).toEqual(removedBefore)
+    expect(await readAll(eating)).toEqual([])
+    expect(await readAll(food)).toEqual([keptBefore])
+  })
+
+  it('merges across levels, either way', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    const snacks = await add('Snacks')
+    await expect(mergeCategory(bread, snacks)).resolves.toBeDefined()
+    const rye = await add('Rye', { parentId: food })
+    await expect(mergeCategory(snacks, rye)).resolves.toBeDefined()
+  })
+
+  it('refuses another kind', async () => {
+    const food = await add('Food')
+    const salary = await add('Salary', { kind: 'income' })
+    await expect(mergeCategory(food, salary)).rejects.toThrow('same kind')
+    expect(await readAll(food)).toHaveLength(1)
+  })
+
+  it('refuses a category into itself', async () => {
+    const food = await add('Food')
+    await expect(mergeCategory(food, food)).rejects.toThrow('into itself')
+  })
+
+  it('refuses an archived category on either side', async () => {
+    const old = await add('Old')
+    const food = await add('Food')
+    await archive(old)
+    await expect(mergeCategory(food, old)).rejects.toThrow(/archived/)
+    await expect(mergeCategory(old, food)).rejects.toThrow(/archived/)
+  })
+
+  it('refuses a category with children, also archived ones, and says to move or merge them first', async () => {
+    const food = await add('Food')
+    const home = await add('Home')
+    const bread = await add('Bread', { parentId: food })
+    await expect(mergeCategory(food, home)).rejects.toThrow('Move or merge its children first.')
+    await archive(bread)
+    await expect(mergeCategory(food, home)).rejects.toThrow('children')
+    expect(await readAll(food)).toHaveLength(1)
+  })
+
+  it('refuses a category that is gone', async () => {
+    const food = await add('Food')
+    await expect(mergeCategory('gone', food)).rejects.toThrow('no longer exists')
+    await expect(mergeCategory(food, 'gone')).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('deleting a category', () => {
+  it('removes it and returns the row', async () => {
+    const id = await add('Food', { color: 'green' })
+    const [before] = await readAll(id)
+    expect(await deleteCategory(id)).toEqual(before)
+    expect(await readAll(id)).toEqual([])
+  })
+
+  it('refuses a category with children, also archived ones', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    await expect(deleteCategory(food)).rejects.toThrow('Move or delete its children first.')
+    await archive(bread)
+    await expect(deleteCategory(food)).rejects.toThrow('children')
+    expect(await readAll(food)).toHaveLength(1)
+  })
+
+  it('deletes a child and an archived category', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    await archive(bread)
+    await expect(deleteCategory(bread)).resolves.toBeDefined()
+  })
+
+  it('refuses a category that is gone', async () => {
+    await expect(deleteCategory('gone')).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('undoing a delete or a merge', () => {
+  it('puts the same row back with its id, times and colour', async () => {
+    const id = await add('Food', { color: 'green', icon: 'apple' })
+    await tx.execute("UPDATE categories SET created_at = '2026-01-01', updated_at = '2026-02-02'")
+    const [before] = await readAll(id)
+    const row = await deleteCategory(id)
+    await restoreCategory(row)
+    expect(await readAll(id)).toEqual([before])
+  })
+
+  it('puts a merged child back under its parent', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    const home = await add('Home')
+    const [before] = await readAll(bread)
+    const row = await mergeCategory(bread, home)
+    await restoreCategory(row)
+    expect(await readAll(bread)).toEqual([before])
+  })
+
+  it('puts back an archived category', async () => {
+    const id = await add('Old')
+    await archive(id)
+    const [before] = await readAll(id)
+    await restoreCategory(await deleteCategory(id))
+    expect(await readAll(id)).toEqual([before])
+  })
+
+  it('is refused when the name is used again in the same place, in any case', async () => {
+    const id = await add('Taxi')
+    const row = await deleteCategory(id)
+    await add('TAXI')
+    await expect(restoreCategory(row)).rejects.toThrow(NameTakenError)
+    expect(await readAll(id)).toEqual([])
+  })
+
+  it('is refused when an archived category now has the name', async () => {
+    const row = await deleteCategory(await add('Taxi'))
+    await archive(await add('Taxi'))
+    await expect(restoreCategory(row)).rejects.toThrow(NameTakenError)
+  })
+
+  it('puts back a name that only another parent uses', async () => {
+    const food = await add('Food')
+    const home = await add('Home')
+    const row = await deleteCategory(await add('Other', { parentId: food }))
+    await add('Other', { parentId: home })
+    await expect(restoreCategory(row)).resolves.toBeUndefined()
+  })
+
+  describe('of a child, is refused when the parent', () => {
+    it('is gone', async () => {
+      const { food, row } = await deletedChild()
+      await deleteCategory(food)
+      await expect(restoreCategory(row)).rejects.toThrow('no longer exists')
+    })
+
+    it('is archived', async () => {
+      const { food, row } = await deletedChild()
+      await archive(food)
+      await expect(restoreCategory(row)).rejects.toThrow(/archived/)
+    })
+
+    it('is no longer top-level', async () => {
+      const { food, row } = await deletedChild()
+      await tx.execute('UPDATE categories SET parent_id = ? WHERE id = ?', [
+        await add('Home'),
+        food,
+      ])
+      await expect(restoreCategory(row)).rejects.toThrow('itself under another')
+    })
+
+    it('is of another kind now', async () => {
+      const { food, row } = await deletedChild()
+      await tx.execute("UPDATE categories SET kind = 'income' WHERE id = ?", [food])
+      await expect(restoreCategory(row)).rejects.toThrow('another kind')
+    })
   })
 })
