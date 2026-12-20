@@ -14,7 +14,7 @@ const commands: Command[] = [
 
 function Harness() {
   useCommands(commands)
-  useShortcutListener()
+  useShortcutListener('/')
   return (
     <>
       <input aria-label="Note" />

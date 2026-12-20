@@ -8,9 +8,9 @@ Spec: `../spec.md` (Keyboard, Database functions).
 
 **Status:** ready-for-agent
 
-- [ ] A shortcut bound to a page runs only on that page, and two commands can share a key on different pages
-- [ ] Off its page, the key does nothing and is not swallowed
-- [ ] The palette and Settings still list both commands with their shortcut
-- [ ] The new wallet command uses this, and `n` on the Wallets page works as before
-- [ ] The unique-name check accepts a limit to some rows; without one it behaves as today
-- [ ] Tests cover both: the shortcut tests for the page rule, real SQLite for the limited check (same name allowed outside the limit, refused inside it, with different case and in Cyrillic)
+- [x] A shortcut bound to a page runs only on that page, and two commands can share a key on different pages
+- [x] Off its page, the key does nothing and is not swallowed
+- [x] The palette and Settings still list both commands with their shortcut
+- [x] The new wallet command uses this, and `n` on the Wallets page works as before
+- [x] The unique-name check accepts a limit to some rows; without one it behaves as today
+- [x] Tests cover both: the shortcut tests for the page rule, real SQLite for the limited check (same name allowed outside the limit, refused inside it, with different case and in Cyrillic)

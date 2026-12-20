@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { assertExists, assertUnique, IntegrityError } from './integrity'
+import { describe, expect, it } from 'vitest'
+import { assertExists, assertUnique, IntegrityError, NameTakenError } from './integrity'
 import { testDb } from './test-db'
 
 it('accepts an existing row and rejects a missing one', async () => {
@@ -13,7 +13,9 @@ it('rejects a taken value but lets a row keep its own', async () => {
   const tx = testDb()
   await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', ['a', 'Cash'])
   await expect(assertUnique(tx, 'settings', 'value', 'cash')).rejects.toThrow(IntegrityError)
-  await expect(assertUnique(tx, 'settings', 'value', 'cash', 'a')).resolves.toBeUndefined()
+  await expect(
+    assertUnique(tx, 'settings', 'value', 'cash', { exceptId: 'a' }),
+  ).resolves.toBeUndefined()
   await expect(assertUnique(tx, 'settings', 'value', 'Card')).resolves.toBeUndefined()
 })
 
@@ -42,7 +44,9 @@ it('compares letters without regard to case in every alphabet', async () => {
   await expect(assertUnique(tx, 'settings', 'value', 'éclair')).rejects.toThrow(IntegrityError)
   await expect(assertUnique(tx, 'settings', 'value', 'наличные')).rejects.toThrow(IntegrityError)
   await expect(assertUnique(tx, 'settings', 'value', 'НАЛИЧНЫЕ')).rejects.toThrow(IntegrityError)
-  await expect(assertUnique(tx, 'settings', 'value', 'Наличные', 'b')).resolves.toBeUndefined()
+  await expect(
+    assertUnique(tx, 'settings', 'value', 'Наличные', { exceptId: 'b' }),
+  ).resolves.toBeUndefined()
   await expect(assertUnique(tx, 'settings', 'value', 'Безналичные')).resolves.toBeUndefined()
 })
 
@@ -87,4 +91,59 @@ it('reports a table that does not exist as a database error, not as missing data
   const failure = assertExists(tx, 'nowhere', 'x')
   await expect(failure).rejects.toThrow('no such table')
   await expect(failure).rejects.not.toBeInstanceOf(IntegrityError)
+})
+
+async function twoWallets() {
+  const tx = testDb()
+  const insert = (id: string, name: string, currency: string) =>
+    tx.execute(
+      `INSERT INTO wallets (id, name, currency, opening_balance, position, archived, created_at, updated_at)
+       VALUES (?, ?, ?, 0, 0, 0, '', '')`,
+      [id, name, currency],
+    )
+  await insert('a', 'Такси', 'TMT')
+  await insert('b', 'Cash', 'USD')
+  return tx
+}
+
+describe('unique within some rows', () => {
+  it('allows a value used outside the limit and refuses it inside', async () => {
+    const tx = await twoWallets()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'Cash', { scope: { currency: 'TMT' } }),
+    ).resolves.toBeUndefined()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'Cash', { scope: { currency: 'USD' } }),
+    ).rejects.toThrow(NameTakenError)
+  })
+
+  it('ignores case in every alphabet inside the limit', async () => {
+    const tx = await twoWallets()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'такси', { scope: { currency: 'USD' } }),
+    ).resolves.toBeUndefined()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'ТАКСИ', { scope: { currency: 'TMT' } }),
+    ).rejects.toThrow(NameTakenError)
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'CASH', { scope: { currency: 'USD' } }),
+    ).rejects.toThrow(NameTakenError)
+  })
+
+  it('lets a row keep its own value inside the limit', async () => {
+    const tx = await twoWallets()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'Такси', {
+        exceptId: 'a',
+        scope: { currency: 'TMT' },
+      }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('refuses a limit column that could carry SQL', async () => {
+    const tx = await twoWallets()
+    await expect(
+      assertUnique(tx, 'wallets', 'name', 'x', { scope: { 'currency; --': 'TMT' } }),
+    ).rejects.toThrow('Not a valid table or column name')
+  })
 })
