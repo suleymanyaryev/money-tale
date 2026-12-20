@@ -27,7 +27,7 @@ export async function saveWallet(draft: WalletDraft) {
   }
 
   return powerSync.writeTransaction(async (tx) => {
-    await assertUnique(tx, 'wallets', 'name', name, draft.id)
+    await assertUnique(tx, 'wallets', 'name', name, { exceptId: draft.id })
     const now = new Date().toISOString()
 
     if (draft.id) {
@@ -130,7 +130,7 @@ export async function deleteWallet(id: string) {
 
 export async function restoreWallet(row: Database['wallets']) {
   await powerSync.writeTransaction(async (tx) => {
-    await assertUnique(tx, 'wallets', 'name', row.name, row.id)
+    await assertUnique(tx, 'wallets', 'name', row.name, { exceptId: row.id })
     // A wallet added after the delete may hold this position; it and those after it move down.
     const taken = await tx.getOptional('SELECT id FROM wallets WHERE position = ?', [row.position])
     if (taken) {

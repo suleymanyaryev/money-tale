@@ -32,17 +32,19 @@ export async function assertExists(tx: WriteTx, table: string, id: string) {
 /**
  * Stands in for a unique constraint. Text is compared without regard to letter case in any
  * alphabet, which SQLite cannot do, so the values are compared here.
+ * `scope` limits the check to rows whose columns equal the given values, such as one parent.
  */
 export async function assertUnique(
   tx: WriteTx,
   table: string,
   column: string,
   value: string,
-  exceptId = '',
+  { exceptId = '', scope = {} }: { exceptId?: string; scope?: Record<string, string> } = {},
 ) {
+  const limits = Object.keys(scope).map((name) => ` AND ${safe(name)} = ?`)
   const rows = await tx.getAll<{ taken: string }>(
-    `SELECT ${safe(column)} AS taken FROM ${safe(table)} WHERE id <> ?`,
-    [exceptId],
+    `SELECT ${safe(column)} AS taken FROM ${safe(table)} WHERE id <> ?${limits.join('')}`,
+    [exceptId, ...Object.values(scope)],
   )
   const wanted = value.toLowerCase()
   if (rows.some(({ taken }) => taken.toLowerCase() === wanted)) {
