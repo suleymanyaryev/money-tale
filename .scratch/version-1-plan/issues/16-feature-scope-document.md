@@ -15,3 +15,5 @@ From "Keyboard multi-add grid": the entering place (grid, quick line below it, r
 From "Reports in version 1": one report page (period, filters, one group-by field, expense or income switch) goes in as user stories, with the three charts and the list of what is later.
 
 From "Backup and restore": backup, restore (summary, safety copy, old and new files), the reminder, the offer after saving the grid and CSV export of the search result go in as user stories; automatic backup, a password and photos in the backup are later.
+
+From "Receipt scanning": scanning goes in as user stories (start from the grid, several images and receipts, matching by printed text, "check this" marks, the photo beside the grid, kept photos and their export, own key, what is sent). Phone scanning and a photo queue are later, with sync.

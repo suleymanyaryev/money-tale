@@ -38,11 +38,11 @@ Version 1 is the smallest app that replaces MoneyLover every day. Its test: an e
 - [Keyboard multi-add grid](issues/10-keyboard-multi-add.md): rows are a grid with the quick line fixed below; cells are selected with arrows or `hjkl` and edited on Enter; one key starts and closes a receipt; rare fields share one "More" field; every row saves at once and unsent quick-line text is kept.
 - [Reports in version 1](issues/11-reports.md): one report page with a period, the search filters, one group-by field and an expense or income switch; totals in the main currency beside the previous period; three charts; nothing new is stored.
 - [Backup and restore](issues/12-backup-and-restore.md): one readable JSON file with every table and the data settings, no API key and no photos; restore replaces everything after a summary and a downloaded safety copy; a reminder and an offer after the evening session; CSV export of the search result.
+- [Receipt scanning](issues/13-receipt-scanning.md): a scan fills the multi-add grid on the laptop from image files; a line is matched by its printed text at the same shop, kept on the transaction; the photo is kept and exported apart from the backup; an AI model with the user's own key, nothing offline.
 
 ## Not yet specified
 
-- Settings: main currency, the list of own rates, own API key for scanning, theme, backup reminder days. Likely falls out of other tickets.
-- How receipt scanning learns a shop's layout, and what a photo taken on the phone does without sync. Depends on "Receipt scanning".
+- Settings: main currency, the list of own rates, own API key for scanning, "keep receipt photos", theme, backup reminder days. Likely falls out of other tickets.
 - What the sync backend is and who hosts it. Only its effect on the schema is in scope, through "PowerSync schema constraints" and "Room for later versions".
 
 ## Out of scope

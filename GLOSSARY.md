@@ -88,6 +88,14 @@ _Avoid_: Event tag, project
 An optional group of transactions entered together from one purchase, sharing a date and **Shop**. It exists whether or not a paper receipt was scanned, and a single transaction needs none.
 _Avoid_: Purchase, bill, order
 
+**Scan**:
+Reading a photo of a paper receipt into proposed transactions, which the user checks and saves in the same grid as typed ones.
+_Avoid_: Import (that is bringing in data from another app), OCR, parse
+
+**Printed text**:
+The words a shop's receipt prints for one line, kept on the transaction a **Scan** made. The same printed text at the same **Shop** later proposes the same **Item** and **Product**.
+_Avoid_: Raw name, receipt name, alias
+
 **Refund**:
 A transaction marked as money back, in the same **Category** as the original spending, lowering that category's total.
 _Avoid_: Return, reversal

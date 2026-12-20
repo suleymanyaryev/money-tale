@@ -21,3 +21,5 @@ From "Categories": left out are more than two levels, a hand-made order and cust
 From "Reports in version 1": version 1 reports need no stored field. Of the later report features only saved reports need a new table; spreading over a period, the balance chart, two group-by fields and export are worked out from existing data.
 
 From "Backup and restore": the backup file carries a format version and lists rows per table, so a later table or column is added to the file without breaking old files. Settings split into data settings (restored) and device settings (kept, with the last backup date).
+
+From "Receipt scanning": a transaction gains an optional printed text. A receipt can have several photos, kept outside rows and referenced by id, so they need their own rows. Products gain no barcode. The "keep receipt photos" setting and the API key are device settings.

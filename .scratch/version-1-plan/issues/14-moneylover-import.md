@@ -22,3 +22,5 @@ From "Products, quantity, units and price history": `x<number> <unit>` in a note
 From "People and debts": Loan, Debt, Debt Collection and Repayment all become debt transactions in the category Debt, with the direction from the sign. The person is taken from the note ("Payment received from Babajan"); a loan with an empty note needs the user to pick the person.
 
 From "Categories": the answer there has the starting list and a "Where old categories go" table. Several old categories split by what the entry was (person categories, Collect Interest, Internet Bill, Other Income refunds), so the import needs a rule per old category and the user's check for the rest.
+
+From "Receipt scanning": imported transactions have no printed text, so they do not feed scan matching; the reader still suggests from the imported items, products and categories.
