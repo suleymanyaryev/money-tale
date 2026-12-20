@@ -4,7 +4,6 @@ type Check<Values, Draft> = (
   values: Values,
 ) => { ok: true; draft: Draft } | { ok: false; errors: Partial<Record<keyof Values, string>> }
 
-/** Lets a pure check function do the form's validating: the draft goes to `handleSubmit`, the reasons to the fields. */
 export function checkResolver<Values extends FieldValues, Draft>(
   check: Check<Values, Draft>,
 ): Resolver<Values, unknown, Draft> {
