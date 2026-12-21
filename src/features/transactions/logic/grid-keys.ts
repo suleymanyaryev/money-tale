@@ -93,7 +93,7 @@ function nextField(row: number, col: number, size: Size): GridMove {
   if (col + 1 < size.cols) {
     return { row, col: col + 1 }
   }
-  return row + 1 < size.rows ? { row: row + 1, col: 0 } : 'quick-line'
+  return row + 1 < size.rows ? { row: row + 1, col: 0 } : { row, col }
 }
 
 function previousField(row: number, col: number, size: Size): GridMove {
