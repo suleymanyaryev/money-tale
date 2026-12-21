@@ -24,7 +24,7 @@ function leaveBatch(id: string) {
 }
 
 /** The same for the grid and the list. An empty row is only dropped. */
-export async function deleteWithUndo(id: string) {
+async function deleteWithUndo(id: string) {
   if (Object.hasOwn(useBatch.getState().empty, id)) {
     leaveBatch(id)
     return
