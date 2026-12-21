@@ -594,6 +594,10 @@ describe('reading tags', () => {
     expect(unreadable('# 20')[0]?.reason).toBe('Type a tag name after #.')
   })
 
+  it('warns once for a person typed three times, so that the warnings can be keys', () => {
+    expect(read('@wife @wife @wife 20').warnings).toEqual(['@wife twice, kept once'])
+  })
+
   it('keeps a tag typed twice once, warns, and still saves', () => {
     const reading = read('#gift #Gift 20')
     expect(reading.draft?.tagIds).toEqual(['gift'])

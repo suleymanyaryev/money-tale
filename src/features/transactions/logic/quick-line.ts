@@ -208,7 +208,9 @@ export function readQuickLine({
     text,
     pieces.filter((piece) => piece.kind === 'tag').map((piece) => ({ ...piece, id: piece.tagId })),
   )
-  const warnings = [...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]
+  const warnings = [
+    ...new Set([...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]),
+  ]
   const amount = first(pieces, 'amount')
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
