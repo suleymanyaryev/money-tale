@@ -19,6 +19,7 @@ const queries = vi.hoisted(() => ({
   rates: {},
   items: {},
   people: {},
+  tags: {},
   lastCategories: {},
 }))
 const stored = vi.hoisted(() => ({
@@ -27,6 +28,7 @@ const stored = vi.hoisted(() => ({
   rates: [] as unknown[],
   items: [] as unknown[],
   people: [] as unknown[],
+  tags: [] as unknown[],
   lastCategories: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
@@ -79,6 +81,9 @@ vi.mock('@/db/use-live-query', async () => {
       if (query === queries.people) {
         return stored.people
       }
+      if (query === queries.tags) {
+        return stored.tags
+      }
       if (query === queries.lastCategories) {
         return stored.lastCategories
       }
@@ -115,6 +120,8 @@ const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
 const addPerson = vi.hoisted(() => vi.fn())
 vi.mock('@/db/people', () => ({ peopleQuery: queries.people, addPerson }))
+const addTag = vi.hoisted(() => vi.fn())
+vi.mock('@/db/tags', () => ({ tagsQuery: queries.tags, addTag }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
@@ -152,6 +159,7 @@ function saved(
     categoryId: string | null
     itemId?: string | null
     personIds?: string[]
+    tagIds?: string[]
     date: string
     walletId: string
   },
@@ -167,6 +175,7 @@ function saved(
     itemId: input.itemId ?? null,
     // A live query returns the ids as JSON text.
     personIds: JSON.stringify(input.personIds ?? []),
+    tagIds: JSON.stringify(input.tagIds ?? []),
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     createdAt: id,
@@ -185,6 +194,11 @@ beforeEach(() => {
     { id: 'wife', name: 'Wife' },
     { id: 'my-son', name: 'My son' },
   ]
+  stored.tags = [
+    { id: 'home-ag', name: 'home-ag' },
+    { id: 'gift', name: 'gift' },
+    { id: 'my-tag', name: 'My tag' },
+  ]
   stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
   stored.rows = []
   addItem.mockReset().mockImplementation((name: string) => {
@@ -194,6 +208,11 @@ beforeEach(() => {
   })
   addPerson.mockReset().mockImplementation((name: string) => {
     stored.people = [...stored.people, { id: `new-${name}`, name }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  addTag.mockReset().mockImplementation((name: string) => {
+    stored.tags = [...stored.tags, { id: `new-${name}`, name }]
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
@@ -378,6 +397,7 @@ describe('entering a line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      tagIds: [],
       note: '',
       toFinish: false,
     })
@@ -498,6 +518,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   rate: 1,
   categoryId: null,
   personIds: '[]',
+  tagIds: '[]',
   note: '',
   toFinish: 0,
   createdAt: id,
@@ -835,6 +856,7 @@ describe('entering the whole line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      tagIds: [],
       note: 'at the door',
       toFinish: false,
     })
@@ -1210,6 +1232,109 @@ describe('people', () => {
   })
 })
 
+describe('tags', () => {
+  it('shows the tags typed in Reads as, with their source', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#home-ag #my_tag 20')
+
+    expect(box().getByText('Tags').nextSibling?.textContent).toBe('#home-ag #My_tagtyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('warns of a tag typed twice above the red lines, and still saves', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#gift #Gift 20')
+    expect(box().getByText('#Gift twice, kept once')).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ tagIds: ['gift'] }))
+  })
+
+  it('says to pick or create for a tag that is not known, and saves nothing', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#bribe 20{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Nothing saved. No tag “bribe”. Pick one, or choose Create …',
+    )
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addTag).not.toHaveBeenCalled()
+  })
+
+  it('suggests from the tags list after #, and writes the taken name with _', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #my')
+
+    expect(options()).toEqual(['My tag', 'Create “my”'])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', '20 #My_tag ')
+    expect(addTag).not.toHaveBeenCalled()
+  })
+
+  it('takes "Create …" for a tag on Tab, keeping the letter case typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #Bribe_Fee{Tab}')
+
+    expect(addTag).toHaveBeenCalledWith('Bribe Fee')
+    expect(addPerson).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '20 #Bribe_Fee ')
+    expect(box().getByText('Tags').nextSibling?.textContent).toBe('#Bribe_Feetyped')
+  })
+
+  it('never takes "Create …" for a tag on a plain Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #bribe{Enter}')
+
+    expect(addTag).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('says why when the tag cannot be created', async () => {
+    addTag.mockRejectedValue(new IntegrityError('Another tag already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #bribe{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain('Another tag already has this name.')
+  })
+
+  it('saves a line with two people and two tags, and shows both in its row, the grid and the details pane', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@wife @my_son #home-ag #gift /taxi 20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ personIds: ['wife', 'my-son'], tagIds: ['home-ag', 'gift'] }),
+    )
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('@Wife @My_son · #home-ag #gift · Cash')).toBeTruthy()
+    expect(
+      within(screen.getByRole('grid', { name: 'Batch' })).getByText('#home-ag #gift'),
+    ).toBeTruthy()
+
+    await user.click(within(card).getByRole('button'))
+    expect(storedOf('Tags')).toBe('2 linked')
+    expect(within(valueOf('Tags')).getByText('#home-ag #gift')).toBeTruthy()
+    expect(
+      within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son #home-ag #gift date:2026-12-18'),
+    ).toBeTruthy()
+  })
+})
+
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
 describe('the example lines', () => {
@@ -1472,6 +1597,7 @@ describe('the batch grid', () => {
       categoryId: null,
       itemId: null,
       personIds: [],
+      tagIds: [],
       note: '',
       toFinish: false,
     })
@@ -1641,7 +1767,7 @@ describe('the batch grid', () => {
     render(<TransactionsPage />)
     await enterTwo(user)
 
-    await user.keyboard('{ArrowUp}llllll')
+    await user.keyboard('{ArrowUp}lllllll')
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
@@ -1792,12 +1918,23 @@ describe('the details pane', () => {
       within(fields())
         .getAllByRole('rowheader')
         .map((header) => header.textContent),
-    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'People', 'Date', 'Note', 'To finish'])
+    ).toEqual([
+      'Item',
+      'Category',
+      'Amount',
+      'Wallet',
+      'People',
+      'Tags',
+      'Date',
+      'Note',
+      'To finish',
+    ])
     expect(storedOf('Item')).toBe('none')
     expect(storedOf('Category')).toBe('expense category')
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
     expect(storedOf('Wallet')).toBe('TMT, rate 1')
     expect(storedOf('People')).toBe('none')
+    expect(storedOf('Tags')).toBe('none')
     expect(storedOf('Date')).toBe('2026-12-18')
     expect(storedOf('Note')).toBe('kept as typed, 7 characters')
     expect(storedOf('To finish')).toBe('to finish: no')
@@ -1913,7 +2050,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -1978,7 +2115,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -1998,7 +2135,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

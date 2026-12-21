@@ -12,6 +12,7 @@ const row: ListedTransaction = {
   categoryId: 'taxi',
   itemId: 'potato',
   personIds: [],
+  tagIds: [],
   note: 'airport',
   toFinish: 0,
   createdAt: 't1',
@@ -44,6 +45,8 @@ describe('stored as', () => {
     expect(stored('date')).toBe('2026-12-18')
     expect(stored('people')).toBe('none')
     expect(stored('people', { personIds: ['wife', 'son'] })).toBe('2 linked')
+    expect(stored('tags')).toBe('none')
+    expect(stored('tags', { tagIds: ['home-ag', 'gift', 'bribe'] })).toBe('3 linked')
     expect(stored('note')).toBe('kept as typed, 7 characters')
     expect(stored('note', { note: '' })).toBe('none')
     expect(stored('finish')).toBe('to finish: no')
@@ -68,6 +71,10 @@ describe('as a quick line', () => {
     people: [
       { id: 'wife', name: 'Wife' },
       { id: 'my-wife', name: 'My wife' },
+    ],
+    tags: [
+      { id: 'home-ag', name: 'home-ag' },
+      { id: 'my-tag', name: 'My tag' },
     ],
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
@@ -102,9 +109,18 @@ describe('as a quick line', () => {
       categoryId: 'taxi',
       itemId: 'potato',
       personIds: [],
+      tagIds: [],
       note: 'airport',
       toFinish: false,
     })
+  })
+
+  it('writes the tags after the people, and reads back to the same tags', () => {
+    const { text, reading } = readBack({ personIds: ['wife'], tagIds: ['my-tag', 'home-ag'] })
+
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @Wife #My_tag #home-ag date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft?.tagIds).toEqual(['my-tag', 'home-ag'])
   })
 
   it('writes the people before the date and the note, and reads back to the same people', () => {
@@ -134,6 +150,7 @@ describe('as a quick line', () => {
       categoryId: 'fruits-veggies',
       itemId: 'labneh',
       personIds: [],
+      tagIds: [],
       note: 'a; b',
       toFinish: true,
     })

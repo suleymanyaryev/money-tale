@@ -26,12 +26,19 @@ const personIds =
     'personIds',
   )
 
+/** The ids of the tags, as JSON text, like `personIds`. */
+const tagIds =
+  sql<string>`(SELECT json_group_array(tag_id) FROM transaction_tags WHERE transaction_id = transactions.id)`.as(
+    'tagIds',
+  )
+
 /** Inside a day the rows keep the order they were entered in. */
 export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
   const query = db
     .selectFrom('transactions')
     .select(transactionColumns)
     .select(personIds)
+    .select(tagIds)
     .where('date', '>=', `${month}-01`)
     .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
@@ -42,7 +49,12 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
 export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)
 
 export const transactionsByIdsQuery = (ids: string[]) =>
-  db.selectFrom('transactions').select(transactionColumns).select(personIds).where('id', 'in', ids)
+  db
+    .selectFrom('transactions')
+    .select(transactionColumns)
+    .select(personIds)
+    .select(tagIds)
+    .where('id', 'in', ids)
 
 /** The newest transaction by `created_at` that has the item and a category decides. */
 export const lastCategoryOfItemsQuery = db
@@ -68,6 +80,8 @@ export interface TransactionDraft {
   itemId: string | null
   /** A repeated id is stored once. */
   personIds: string[]
+  /** A repeated id is stored once. */
+  tagIds: string[]
   note: string
   toFinish: boolean
 }
@@ -93,6 +107,10 @@ export async function addTransaction(draft: TransactionDraft) {
     for (const personId of personIds) {
       await assertExists(tx, 'people', personId, 'The person')
     }
+    const tagIds = [...new Set(draft.tagIds)]
+    for (const tagId of tagIds) {
+      await assertExists(tx, 'tags', tagId, 'The tag')
+    }
 
     const rate = await rateOn(tx, wallet.currency, draft.date)
     const now = new Date().toISOString()
@@ -117,6 +135,9 @@ export async function addTransaction(draft: TransactionDraft) {
         person_id: personId,
       })
     }
+    for (const tagId of tagIds) {
+      await insertTagLink(tx, { id: crypto.randomUUID(), transaction_id: row.id, tag_id: tagId })
+    }
     return row
   })
 }
@@ -124,7 +145,7 @@ export async function addTransaction(draft: TransactionDraft) {
 /** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
 export async function changeTransaction(
   id: string,
-  changes: Partial<Omit<TransactionDraft, 'personIds'>>,
+  changes: Partial<Omit<TransactionDraft, 'personIds' | 'tagIds'>>,
 ) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
@@ -197,6 +218,7 @@ export async function changeTransaction(
 export interface DeletedTransaction {
   row: Database['transactions']
   personLinks: Database['transaction_people'][]
+  tagLinks: Database['transaction_tags'][]
 }
 
 export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
@@ -210,14 +232,19 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
       'SELECT * FROM transaction_people WHERE transaction_id = ?',
       [id],
     )
+    const tagLinks = await tx.getAll<Database['transaction_tags']>(
+      'SELECT * FROM transaction_tags WHERE transaction_id = ?',
+      [id],
+    )
     await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
+    await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return { row, personLinks }
+    return { row, personLinks, tagLinks }
   })
 }
 
 /** Puts the row and its links back as they were, unless something they point at has gone or been archived since. */
-export async function restoreTransaction({ row, personLinks }: DeletedTransaction) {
+export async function restoreTransaction({ row, personLinks, tagLinks }: DeletedTransaction) {
   await powerSync.writeTransaction(async (tx) => {
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
@@ -229,9 +256,15 @@ export async function restoreTransaction({ row, personLinks }: DeletedTransactio
     for (const link of personLinks) {
       await assertExists(tx, 'people', link.person_id, 'The person')
     }
+    for (const link of tagLinks) {
+      await assertExists(tx, 'tags', link.tag_id, 'The tag')
+    }
     await insertRow(tx, row)
     for (const link of personLinks) {
       await insertPersonLink(tx, link)
+    }
+    for (const link of tagLinks) {
+      await insertTagLink(tx, link)
     }
   })
 }
@@ -287,6 +320,14 @@ function insertPersonLink(tx: WriteTx, link: Database['transaction_people']) {
     'INSERT INTO transaction_people (id, transaction_id, person_id) VALUES (?, ?, ?)',
     [link.id, link.transaction_id, link.person_id],
   )
+}
+
+function insertTagLink(tx: WriteTx, link: Database['transaction_tags']) {
+  return tx.execute('INSERT INTO transaction_tags (id, transaction_id, tag_id) VALUES (?, ?, ?)', [
+    link.id,
+    link.transaction_id,
+    link.tag_id,
+  ])
 }
 
 async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {

@@ -19,6 +19,7 @@ const row: ListedTransaction = {
   categoryId: 'taxi',
   itemId: 'ride',
   personIds: [],
+  tagIds: [],
   note: 'airport',
   toFinish: 0,
   createdAt: 'a',
@@ -34,6 +35,10 @@ const meta = preview.meta({
     people: [
       { id: 'wife', name: 'Wife' },
       { id: 'my-son', name: 'My son' },
+    ],
+    tags: [
+      { id: 'home-ag', name: 'home-ag' },
+      { id: 'my-tag', name: 'My tag' },
     ],
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
@@ -68,6 +73,16 @@ export const WithPeople = meta.story({
     await expect(canvas.getByText('2 linked')).toBeVisible()
     await expect(
       canvas.getByText('Ride 20.00 /Taxi $Cash @Wife @My_son date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
+export const WithTags = meta.story({
+  args: { row: { ...row, tagIds: ['home-ag', 'my-tag'] } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#home-ag #My_tag')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 /Taxi $Cash #home-ag #My_tag date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })

@@ -101,6 +101,18 @@ export const appSchema = new Schema({
     { transaction_id: column.text, person_id: column.text },
     { transaction_id: ['transaction_id'], person_id: ['person_id'] },
   ),
+  /** A flat label for what no other field says, such as `home-ag`. */
+  local_tags: local('tags', {
+    name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** One row per transaction and tag, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_transaction_tags: local(
+    'transaction_tags',
+    { transaction_id: column.text, tag_id: column.text },
+    { transaction_id: ['transaction_id'], tag_id: ['tag_id'] },
+  ),
 })
 
 interface KeyValueRow {
@@ -172,5 +184,16 @@ export interface Database {
     id: string
     transaction_id: string
     person_id: string
+  }
+  tags: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+  }
+  transaction_tags: {
+    id: string
+    transaction_id: string
+    tag_id: string
   }
 }

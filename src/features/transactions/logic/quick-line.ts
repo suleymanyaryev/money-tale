@@ -8,6 +8,7 @@ type Piece =
   | { kind: 'category'; start: number; end: number; categoryId: string }
   | { kind: 'wallet'; start: number; end: number; walletId: string }
   | { kind: 'person'; start: number; end: number; personId: string }
+  | { kind: 'tag'; start: number; end: number; tagId: string }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -21,6 +22,7 @@ export interface TransactionLine {
   categoryId: string | null
   itemId: string | null
   personIds: string[]
+  tagIds: string[]
   note: string
   toFinish: boolean
 }
@@ -38,6 +40,8 @@ interface ReadFields {
   walletSource: 'typed' | 'top'
   /** Each once, in the order typed. */
   personIds: string[]
+  /** Each once, in the order typed. */
+  tagIds: string[]
   date: string
   dateSource: 'typed' | 'top'
   /** Missing when no note is typed. */
@@ -48,7 +52,7 @@ interface ReadFields {
 
 /** The name at the end of the text, which the suggestions are for. */
 interface TypingName {
-  list: 'item' | 'category' | 'wallet' | 'person'
+  list: 'item' | 'category' | 'wallet' | 'person' | 'tag'
   /** After the marker. */
   start: number
   end: number
@@ -81,6 +85,7 @@ interface QuickLineInput {
   /** All of them. */
   items: Named[]
   people: Named[]
+  tags: Named[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
   /** The add pane's day and wallet, which a line uses unless it says otherwise. */
@@ -105,7 +110,6 @@ const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
-  { is: (word) => word.startsWith('#'), reason: 'Tags come in milestone 5.' },
   { is: (word) => word.startsWith('^'), reason: 'Events come in milestone 5.' },
   { is: (word) => word.startsWith('shop:'), reason: 'Shops come in milestone 5.' },
   { is: (word) => quantityWord.test(word), reason: 'Quantity comes in milestone 7.' },
@@ -135,6 +139,7 @@ export function readQuickLine({
   wallets,
   items,
   people,
+  tags,
   lastCategories,
   date,
   walletId,
@@ -150,7 +155,12 @@ export function readQuickLine({
     start: match.index,
     end: match.index + match[0].length,
   }))
-  const { slots, typing } = readSlots(text, words, { categories, wallets, items, people }, today)
+  const { slots, typing } = readSlots(
+    text,
+    words,
+    { categories, wallets, items, people, tags },
+    today,
+  )
 
   const typedWallet = slots
     .flat()
@@ -180,7 +190,17 @@ export function readQuickLine({
       return piece
     })
 
-  const { personIds, warnings } = readPeople(text, pieces)
+  const typedPeople = keepOnce(
+    text,
+    pieces
+      .filter((piece) => piece.kind === 'person')
+      .map((piece) => ({ ...piece, id: piece.personId })),
+  )
+  const typedTags = keepOnce(
+    text,
+    pieces.filter((piece) => piece.kind === 'tag').map((piece) => ({ ...piece, id: piece.tagId })),
+  )
+  const warnings = [...typedPeople.warnings, ...typedTags.warnings]
   const amount = first(pieces, 'amount')
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
@@ -202,7 +222,8 @@ export function readQuickLine({
     itemId: item?.itemId ?? null,
     walletId: wallet?.walletId ?? walletId,
     walletSource: wallet ? 'typed' : 'top',
-    personIds,
+    personIds: typedPeople.ids,
+    tagIds: typedTags.ids,
     date: typedDate?.date ?? date,
     dateSource: typedDate ? 'typed' : 'top',
     note: note?.text,
@@ -224,26 +245,24 @@ export function readQuickLine({
     categoryId: fields.categoryId,
     itemId: fields.itemId,
     personIds: fields.personIds,
+    tagIds: fields.tagIds,
     note: fields.note ?? '',
     toFinish: fields.toFinish,
   }
   return { pieces, typing, fields, draft, warnings }
 }
 
-function readPeople(text: string, pieces: Piece[]) {
-  const personIds: string[] = []
+function keepOnce(text: string, found: { id: string; start: number; end: number }[]) {
+  const ids: string[] = []
   const warnings: string[] = []
-  for (const piece of pieces) {
-    if (piece.kind !== 'person') {
-      continue
-    }
-    if (personIds.includes(piece.personId)) {
-      warnings.push(`${text.slice(piece.start, piece.end)} twice, kept once`)
+  for (const { id, start, end } of found) {
+    if (ids.includes(id)) {
+      warnings.push(`${text.slice(start, end)} twice, kept once`)
     } else {
-      personIds.push(piece.personId)
+      ids.push(id)
     }
   }
-  return { personIds, warnings }
+  return { ids, warnings }
 }
 
 /** An amount stays a word here, because it takes its decimals from the wallet, wherever that is typed. */
@@ -326,6 +345,7 @@ interface Lists {
   wallets: Named[]
   items: Named[]
   people: Named[]
+  tags: Named[]
 }
 
 interface ReadRun {
@@ -351,6 +371,9 @@ function readRun(run: Word[], lists: Lists): ReadRun {
   }
   if (first.startsWith('@')) {
     return readName(run, lists.people, 'person', lists.items, (personId) => ({ personId }))
+  }
+  if (first.startsWith('#')) {
+    return readName(run, lists.tags, 'tag', lists.items, (tagId) => ({ tagId }))
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -388,9 +411,11 @@ function readItem(run: Word[], items: Named[]): ReadRun {
 function readName(
   run: Word[],
   list: Named[],
-  kind: 'category' | 'wallet' | 'person',
+  kind: 'category' | 'wallet' | 'person' | 'tag',
   items: Named[],
-  idOf: (id: string) => { categoryId: string } | { walletId: string } | { personId: string },
+  idOf: (
+    id: string,
+  ) => { categoryId: string } | { walletId: string } | { personId: string } | { tagId: string },
 ): ReadRun {
   const marker = run[0]!
   const nameStart = marker.start + 1
@@ -407,6 +432,7 @@ function readName(
     category: `No category “${name}”. Categories are added on the Categories page.`,
     wallet: `No wallet “${name}”.`,
     person: `No person “${name}”. Pick one, or choose Create …`,
+    tag: `No tag “${name}”. Pick one, or choose Create …`,
   }[kind]
   const piece: Piece = found
     ? ({ kind, start: marker.start, end: marker.end, ...idOf(found.id) } as Piece)
