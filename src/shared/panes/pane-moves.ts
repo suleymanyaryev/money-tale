@@ -102,7 +102,7 @@ export function noteFocus(id: string, number: number, target: HTMLElement) {
   usePaneStore.setState({ active: id, activeNumber: number })
 }
 
-export function showPane(id: string, pane: MountedPane) {
+export function registerPane(id: string, pane: MountedPane) {
   const was = panes.get(id)
   panes.set(id, pane)
   const { active, pending } = usePaneStore.getState()

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
-import { forgetPane, noteFocus, showPane, usePaneStore } from './pane-moves'
+import { forgetPane, noteFocus, registerPane, usePaneStore } from './pane-moves'
 
 interface PaneProps {
   /** Missing on a page of one pane, which shows no number and takes the keyboard as pane 1. */
@@ -52,7 +52,7 @@ export function Pane({ number, usable = true, start, open, className, children }
   const ref = useRef<HTMLDivElement>(null)
   const active = usePaneStore((state) => state.active === id)
   const armed = useCommandStore((state) => state.armed)
-  useEffect(() => showPane(id, { number: moveNumber, usable, start, open, element: ref.current! }))
+  useEffect(() => registerPane(id, { number: moveNumber, usable, start, open, element: ref.current! }))
   useEffect(() => () => forgetPane(id), [id])
 
   return (
