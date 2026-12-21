@@ -31,7 +31,7 @@ export function useTransactionsCommands() {
       {
         id: 'add-transactions',
         title: 'Add transactions',
-        shortcut: 'n',
+        shortcut: 'prefix n',
         shortcutPage: '/',
         run: () => {
           void navigate({ to: '/' })

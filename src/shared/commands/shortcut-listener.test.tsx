@@ -160,15 +160,15 @@ describe('the prefix', () => {
     expect(first).toHaveBeenCalledTimes(1)
   })
 
-  it('works from inside a text field, where the field sees neither key', () => {
+  it.each(['input', 'select'])('works from inside a %s, which sees neither key', (tag) => {
     render(
       <>
         <Listener />
-        <input aria-label="Note" />
+        {tag === 'input' ? <input aria-label="Field" /> : <select aria-label="Field" />}
         <Group commands={commands} />
       </>,
     )
-    const field = screen.getByLabelText('Note')
+    const field = screen.getByLabelText('Field')
     const fieldSaw = vi.fn()
     field.addEventListener('keydown', fieldSaw)
     expect(pressAfterPrefix('g', {}, field).defaultPrevented).toBe(true)

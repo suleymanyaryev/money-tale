@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import { useCommands, useShortcutListener } from '@/shared/commands/commands'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
@@ -744,12 +744,14 @@ describe('the list', () => {
       expect(chosen()).toEqual(['transaction-a'])
     })
 
-    it('goes back to the add pane with n', async () => {
+    it('goes back to the add pane with prefix n, and not with n alone', async () => {
       const user = userEvent.setup()
       render(<WithCommands />)
 
       await user.click(rowOf('Today 18 December 2026', /Taxi/))
       await user.keyboard('n')
+      expect(chosen()).toEqual(['transaction-a'])
+      await user.keyboard('{Control>}b{/Control}n')
 
       expect(chosen()).toEqual([])
       expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
@@ -765,18 +767,6 @@ describe('the list', () => {
 
       expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
       expect(quickLine().matches(':focus')).toBe(true)
-    })
-
-    it('keeps the keys it owns from the section shortcuts', async () => {
-      const section = vi.fn()
-      const user = userEvent.setup()
-      render(<WithCommands onJ={section} />)
-
-      await user.click(rowOf('Today 18 December 2026', /Taxi/))
-      await user.keyboard('j')
-
-      expect(section).not.toHaveBeenCalled()
-      expect(chosen()).toEqual(['transaction-b'])
     })
   })
 
@@ -830,8 +820,7 @@ describe('the list', () => {
   })
 })
 
-function WithCommands({ onJ }: { onJ?: () => void }) {
-  useCommands(useMemo(() => [{ id: 'j', title: 'J', shortcut: 'j', run: () => onJ?.() }], [onJ]))
+function WithCommands() {
   useTransactionsCommands()
   useShortcutListener('/')
   return <TransactionsPage />
@@ -1637,17 +1626,24 @@ describe('the batch grid', () => {
     expect(quickLine().matches(':focus')).toBe(true)
   })
 
-  it('does nothing with other letters, and keeps them from the section shortcuts', async () => {
-    const section = vi.fn()
+  it('does nothing with other letters', async () => {
     const user = userEvent.setup()
-    render(<WithCommands onJ={section} />)
+    render(<TransactionsPage />)
     await enterTwo(user)
 
     await user.keyboard('{ArrowUp}xtn')
     expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
     expect(selectedRow().textContent).toContain('9,000.00')
-    await user.keyboard('jk')
-    expect(section).not.toHaveBeenCalled()
+  })
+
+  it('types nothing into a cell being edited when the prefix and a key follow', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kll{Enter}')
+    await user.keyboard('{Control>}b{/Control}x')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
   })
 
   it('edits a cell with Enter, keeps it, saves it and selects the same field one row down', async () => {
@@ -2292,10 +2288,9 @@ describe('the details pane', () => {
     expect(within(fields()).getByText('Potato')).toBeTruthy()
   })
 
-  it('moves between fields with the arrows and j k, and keeps the letters from the section shortcuts', async () => {
-    const section = vi.fn()
+  it('moves between fields with the arrows and j k, and does nothing with other letters', async () => {
     const user = userEvent.setup()
-    render(<WithCommands onJ={section} />)
+    render(<TransactionsPage />)
     await choose(user, /Taxi/)
     await user.keyboard('{Enter}')
 
@@ -2309,7 +2304,6 @@ describe('the details pane', () => {
     expect(current()).toBe(valueOf('Item'))
     await user.keyboard('ix')
 
-    expect(section).not.toHaveBeenCalled()
     expect(current().matches(':focus')).toBe(true)
     expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
   })

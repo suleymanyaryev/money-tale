@@ -58,9 +58,9 @@ const newCategory = () => {
   )
 }
 
-it('offers New category on the n key of the Categories page, which opens the empty form', () => {
+it('offers New category on prefix n of the Categories page, which opens the empty form', () => {
   const command = newCategory()
-  expect(command?.shortcut).toBe('n')
+  expect(command?.shortcut).toBe('prefix n')
   expect(command?.shortcutPage).toBe('/categories')
 
   command?.run()
@@ -76,7 +76,7 @@ it('starts the new category in the group of the chosen one', () => {
 it('takes the user to the Categories page with the empty form when run from another page', () => {
   route.pathname = '/settings'
   const command = newCategory()
-  expect(command?.shortcut).toBe('n')
+  expect(command?.shortcut).toBe('prefix n')
   command?.run()
   expect(navigate).toHaveBeenCalledWith({ to: '/categories' })
   expect(useChosenCategory.getState().chosen).toBe('new')
@@ -92,7 +92,7 @@ it('works while a tab has the focus', async () => {
   const user = userEvent.setup()
   render(<Page />)
   screen.getByRole('radio', { name: 'Expense' }).focus()
-  await user.keyboard('n')
+  await user.keyboard('{Control>}b{/Control}n')
   expect(useChosenCategory.getState().chosen).toBe('new')
 })
 

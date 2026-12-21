@@ -49,7 +49,7 @@ it('offers New wallet on the n key, which opens the empty form', () => {
   const command = allCommands(useCommandStore.getState().groups).find(
     ({ title }) => title === 'New wallet',
   )
-  expect(command?.shortcut).toBe('n')
+  expect(command?.shortcut).toBe('prefix n')
   expect(command?.shortcutPage).toBe('/wallets')
 
   command?.run()
@@ -59,7 +59,7 @@ it('offers New wallet on the n key, which opens the empty form', () => {
 it('keeps New wallet listed on other pages, where it does nothing', () => {
   route.pathname = '/settings'
   const command = find('New wallet')
-  expect(command?.shortcut).toBe('n')
+  expect(command?.shortcut).toBe('prefix n')
   command?.run()
   expect(useChosenWallet.getState().chosen).toBeUndefined()
 })

@@ -29,7 +29,7 @@ export function useWalletCommands() {
       {
         id: 'new-wallet',
         title: 'New wallet',
-        shortcut: 'n',
+        shortcut: 'prefix n',
         shortcutPage: '/wallets',
         run: () => {
           if (onWalletsPage) {
