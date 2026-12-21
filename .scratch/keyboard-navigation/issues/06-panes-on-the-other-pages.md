@@ -32,4 +32,4 @@ Decisions the spec left open, taken in the build:
 - "New category" run from the palette on another page opens Categories with the new form, but the keyboard lands in pane 1, as every page opens there. `prefix n` on Categories itself goes into the form.
 - After adding a wallet or category the form of the saved row replaces the new one, and the keyboard goes to its first field.
 - The e2e test that reached Undo with Tab after a deleted wallet now checks that the list takes the keyboard: Tab stays in the pane (ticket 05), and `prefix u` is not built yet.
-- The rows of Wallets, Categories, Items and the lists are still one Tab stop each; making a list one stop is ticket 05's.
+- Each row of Wallets, Categories, Items and the lists is still its own Tab stop; this ticket does not make those lists one stop.
