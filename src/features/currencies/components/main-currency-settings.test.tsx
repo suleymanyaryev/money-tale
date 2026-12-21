@@ -1,24 +1,37 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError } from '@/db/integrity'
 import { MainCurrencySettings } from './main-currency-settings'
 
 // The live queries and the data settings table need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   main: 'TMT',
   rates: [] as unknown[],
+  transactions: [] as unknown[],
 }))
+const transactionsExistQuery = vi.hoisted(() => ({}))
 const mainQuery = vi.hoisted(() => ({}))
 const setMainCurrency = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>())
 
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: unknown) => (query === mainQuery ? [{ value: stored.main }] : stored.rates),
+  useLiveQuery: (query: unknown) => {
+    if (query === mainQuery) {
+      return [{ value: stored.main }]
+    }
+    return query === transactionsExistQuery ? stored.transactions : stored.rates
+  },
 }))
-vi.mock('@/db/data-settings', () => ({ setMainCurrency, mainCurrencyQuery: mainQuery }))
+vi.mock('@/db/data-settings', () => ({
+  setMainCurrency,
+  mainCurrencyQuery: mainQuery,
+  transactionsExistQuery,
+}))
 vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 
 beforeEach(() => {
   stored.main = 'TMT'
   stored.rates = []
+  stored.transactions = []
   setMainCurrency.mockReset().mockResolvedValue()
 })
 afterEach(cleanup)
@@ -45,6 +58,21 @@ describe('the main currency in Settings', () => {
     render(<MainCurrencySettings />)
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /EUR/ }).disabled).toBe(true)
     expect(screen.getByText(/Locked while rates are saved/)).toBeTruthy()
+  })
+
+  it('is locked, with the reason, once a transaction exists', () => {
+    stored.transactions = [{}]
+    render(<MainCurrencySettings />)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /EUR/ }).disabled).toBe(true)
+    expect(screen.getByText(/Locked because transactions are saved/)).toBeTruthy()
+  })
+
+  it('says why a save was refused', async () => {
+    setMainCurrency.mockRejectedValueOnce(new IntegrityError('Not while transactions exist.'))
+    render(<MainCurrencySettings />)
+    fireEvent.click(screen.getByRole('radio', { name: /EUR/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Not while transactions exist.')
   })
 
   it('can be changed while no rates are saved', () => {
