@@ -84,10 +84,9 @@ function selectedKey(
       },
     }
   }
-  if (/^\d$/.test(press.key)) {
-    return { kind: 'edit', text: press.key }
-  }
-  return edits.find(([key]) => matchesShortcut(press, key))?.[1]
+  return /^\d$/.test(press.key)
+    ? { kind: 'edit', text: press.key }
+    : edits.find(([key]) => matchesShortcut(press, key))?.[1]
 }
 
 function nextField(row: number, col: number, size: Size): GridMove {
