@@ -1,31 +1,21 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
-import { cellText, rejectionKey, type CellField } from '../logic/cell-value'
+import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
-import {
-  asQuickLine,
-  detailDate,
-  detailFields,
-  signedAmount,
-  storedAs,
-  type DetailField,
-} from '../logic/details'
+import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
 import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
-import { useGrid } from '../stores/grid'
 import { selectField } from '../utils/details-selection'
 import { deleteWithUndo } from '../utils/delete-transaction'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
 import { focusList, focusListBox } from '../utils/focus-list'
 import { openAdd } from '../utils/open-add'
-import { CategoryLabel } from './category-label'
-import { CellEditor } from './cell-editor'
+import { DetailsRow } from './details-row'
 
 interface DetailsPaneProps {
   row: ListedTransaction
@@ -35,16 +25,6 @@ interface DetailsPaneProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
-}
-
-const titles: Record<DetailField, string> = {
-  item: 'Item',
-  category: 'Category',
-  amount: 'Amount',
-  wallet: 'Wallet',
-  date: 'Date',
-  note: 'Note',
-  finish: 'To finish',
 }
 
 export function DetailsPane({ row, today, looks, items, categories, wallets }: DetailsPaneProps) {
@@ -58,7 +38,6 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
       focusRef.current?.focus()
     }
   }, [focus, at, editing])
-  const rejected = useGrid((state) => state.rejected)
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const saved = savedRow(row)
@@ -147,58 +126,22 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
           </tr>
         </thead>
         <tbody>
-          {detailFields.map((field, index) => {
-            const current = index === at
-            const rejection = rejected[rejectionKey(row.id, field)]
-            return (
-              <tr key={field} className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
-                <th scope="row" className="px-2 font-normal text-muted">
-                  {titles[field]}
-                </th>
-                <td
-                  ref={current && editing === undefined ? focusRef : undefined}
-                  role="gridcell"
-                  tabIndex={current ? 0 : -1}
-                  aria-selected={current}
-                  aria-invalid={rejection ? true : undefined}
-                  onClick={() => useDetails.setState({ at: index })}
-                  onFocus={() => !current && useDetails.setState({ at: index })}
-                  className={cn(
-                    'border-x border-edge px-2 outline-none',
-                    current && 'ring-2 ring-accent ring-inset',
-                    rejection && 'bg-danger-soft text-danger',
-                  )}
-                >
-                  {current && editing !== undefined && field !== 'finish' ? (
-                    <CellEditor
-                      field={field}
-                      initial={editing}
-                      lists={active}
-                      onEnd={(end, key) => onEnd(field, end, key)}
-                    />
-                  ) : (
-                    <Value
-                      field={field}
-                      row={row}
-                      text={field === 'finish' ? '' : cellText(saved, field, lists)}
-                      look={looks.get(row.categoryId ?? '')}
-                      currency={wallet.currency}
-                      rejection={rejection}
-                    />
-                  )}
-                </td>
-                <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted">
-                  {rejection
-                    ? 'not kept'
-                    : storedAs(field, row, {
-                        currency: wallet.currency,
-                        categoryKind: category?.kind,
-                        itemName: items.find(({ id }) => id === row.itemId)?.name,
-                      })}
-                </td>
-              </tr>
-            )
-          })}
+          {detailFields.map((field, index) => (
+            <DetailsRow
+              key={field}
+              field={field}
+              index={index}
+              row={row}
+              saved={saved}
+              lists={lists}
+              editorLists={active}
+              look={looks.get(row.categoryId ?? '')}
+              categoryKind={category?.kind}
+              itemName={items.find(({ id }) => id === row.itemId)?.name}
+              onEnd={onEnd}
+              focusRef={focusRef}
+            />
+          ))}
         </tbody>
       </table>
 
@@ -214,41 +157,5 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
         back to adding · <Kbd shortcut="h" /> list · <Kbd shortcut="d" /> delete
       </p>
     </div>
-  )
-}
-
-interface ValueProps {
-  field: DetailField
-  row: ListedTransaction
-  text: string
-  look: CategoryLook | undefined
-  currency: CurrencyCode
-  rejection: { text: string; reason: string } | undefined
-}
-
-function Value({ field, row, text, look, currency, rejection }: ValueProps) {
-  if (rejection) {
-    return (
-      <span className="block truncate">
-        {rejection.text} · {rejection.reason}
-      </span>
-    )
-  }
-  if (field === 'category') {
-    return <CategoryLabel look={look} size={18} />
-  }
-  if (field === 'finish') {
-    return row.toFinish ? 'yes' : 'no'
-  }
-  if (field === 'amount') {
-    return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
-  }
-  if (field === 'date') {
-    return detailDate(row.date)
-  }
-  return text ? (
-    <span className="block truncate">{text}</span>
-  ) : (
-    <span className="text-muted">none</span>
   )
 }
