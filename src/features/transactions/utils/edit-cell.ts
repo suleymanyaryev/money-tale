@@ -10,7 +10,7 @@ import {
 } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { createItem } from './create-item'
+import { createName } from './create-name'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
@@ -54,7 +54,7 @@ export async function editCell(
   }
   let change: CellChange
   if (create) {
-    const created = await createItem(text.trim())
+    const created = await createName('item', text.trim())
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
@@ -114,6 +114,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
+    personIds: [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })

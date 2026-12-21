@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
@@ -19,11 +20,18 @@ const transactionColumns = [
   'created_at as createdAt',
 ] as const
 
+/** The ids of the people, as JSON text, because a live query returns plain rows. */
+const personIds =
+  sql<string>`(SELECT json_group_array(person_id) FROM transaction_people WHERE transaction_id = transactions.id)`.as(
+    'personIds',
+  )
+
 /** Inside a day the rows keep the order they were entered in. */
 export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
   const query = db
     .selectFrom('transactions')
     .select(transactionColumns)
+    .select(personIds)
     .where('date', '>=', `${month}-01`)
     .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
@@ -34,7 +42,7 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
 export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)
 
 export const transactionsByIdsQuery = (ids: string[]) =>
-  db.selectFrom('transactions').select(transactionColumns).where('id', 'in', ids)
+  db.selectFrom('transactions').select(transactionColumns).select(personIds).where('id', 'in', ids)
 
 /** The newest transaction by `created_at` that has the item and a category decides. */
 export const lastCategoryOfItemsQuery = db
@@ -58,6 +66,8 @@ export interface TransactionDraft {
   amount: number
   categoryId: string | null
   itemId: string | null
+  /** A repeated id is stored once. */
+  personIds: string[]
   note: string
   toFinish: boolean
 }
@@ -79,6 +89,10 @@ export async function addTransaction(draft: TransactionDraft) {
     if (draft.itemId) {
       await assertExists(tx, 'items', draft.itemId, 'The item')
     }
+    const personIds = [...new Set(draft.personIds)]
+    for (const personId of personIds) {
+      await assertExists(tx, 'people', personId, 'The person')
+    }
 
     const rate = await rateOn(tx, wallet.currency, draft.date)
     const now = new Date().toISOString()
@@ -96,12 +110,22 @@ export async function addTransaction(draft: TransactionDraft) {
       updated_at: now,
     }
     await insertRow(tx, row)
+    for (const personId of personIds) {
+      await insertPersonLink(tx, {
+        id: crypto.randomUUID(),
+        transaction_id: row.id,
+        person_id: personId,
+      })
+    }
     return row
   })
 }
 
 /** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
-export async function changeTransaction(id: string, changes: Partial<TransactionDraft>) {
+export async function changeTransaction(
+  id: string,
+  changes: Partial<Omit<TransactionDraft, 'personIds'>>,
+) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -169,20 +193,31 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
   })
 }
 
-export async function deleteTransaction(id: string) {
+/** What `deleteTransaction` removed, which `restoreTransaction` puts back. */
+export interface DeletedTransaction {
+  row: Database['transactions']
+  personLinks: Database['transaction_people'][]
+}
+
+export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'transactions', id, 'The transaction')
     const row = (await tx.getOptional<Database['transactions']>(
       'SELECT * FROM transactions WHERE id = ?',
       [id],
     ))!
+    const personLinks = await tx.getAll<Database['transaction_people']>(
+      'SELECT * FROM transaction_people WHERE transaction_id = ?',
+      [id],
+    )
+    await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return row
+    return { row, personLinks }
   })
 }
 
-/** Puts the row back as it was, unless something it points at has gone or been archived since. */
-export async function restoreTransaction(row: Database['transactions']) {
+/** Puts the row and its links back as they were, unless something they point at has gone or been archived since. */
+export async function restoreTransaction({ row, personLinks }: DeletedTransaction) {
   await powerSync.writeTransaction(async (tx) => {
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
@@ -191,7 +226,13 @@ export async function restoreTransaction(row: Database['transactions']) {
     if (row.item_id) {
       await assertExists(tx, 'items', row.item_id, 'The item')
     }
+    for (const link of personLinks) {
+      await assertExists(tx, 'people', link.person_id, 'The person')
+    }
     await insertRow(tx, row)
+    for (const link of personLinks) {
+      await insertPersonLink(tx, link)
+    }
   })
 }
 
@@ -238,6 +279,13 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.created_at,
       row.updated_at,
     ],
+  )
+}
+
+function insertPersonLink(tx: WriteTx, link: Database['transaction_people']) {
+  return tx.execute(
+    'INSERT INTO transaction_people (id, transaction_id, person_id) VALUES (?, ?, ?)',
+    [link.id, link.transaction_id, link.person_id],
   )
 }
 

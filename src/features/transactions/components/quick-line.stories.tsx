@@ -16,6 +16,7 @@ const meta = preview.meta({
       { id: 'card', name: 'Card', currency: 'TMT' },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
+    people: [{ id: 'wife', name: 'Wife' }],
     lastCategories: {},
     date: '2026-12-18',
     walletId: 'cash',

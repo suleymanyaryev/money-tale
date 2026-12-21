@@ -18,6 +18,7 @@ const queries = vi.hoisted(() => ({
   categories: {},
   rates: {},
   items: {},
+  people: {},
   lastCategories: {},
 }))
 const stored = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ const stored = vi.hoisted(() => ({
   categories: [] as unknown[],
   rates: [] as unknown[],
   items: [] as unknown[],
+  people: [] as unknown[],
   lastCategories: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
@@ -74,6 +76,9 @@ vi.mock('@/db/use-live-query', async () => {
       if (query === queries.items) {
         return stored.items
       }
+      if (query === queries.people) {
+        return stored.people
+      }
       if (query === queries.lastCategories) {
         return stored.lastCategories
       }
@@ -108,6 +113,8 @@ vi.mock('@/db/transactions', () => ({
 }))
 const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
+const addPerson = vi.hoisted(() => vi.fn())
+vi.mock('@/db/people', () => ({ peopleQuery: queries.people, addPerson }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
@@ -144,6 +151,7 @@ function saved(
     amount: number
     categoryId: string | null
     itemId?: string | null
+    personIds?: string[]
     date: string
     walletId: string
   },
@@ -157,6 +165,8 @@ function saved(
     rate: 1,
     categoryId: input.categoryId,
     itemId: input.itemId ?? null,
+    // A live query returns the ids as JSON text.
+    personIds: JSON.stringify(input.personIds ?? []),
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     createdAt: id,
@@ -171,10 +181,19 @@ beforeEach(() => {
     { id: 'potato', name: 'Potato', parentId: null },
     { id: 'bread', name: 'Bread', parentId: null },
   ]
+  stored.people = [
+    { id: 'wife', name: 'Wife' },
+    { id: 'my-son', name: 'My son' },
+  ]
   stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
   stored.rows = []
   addItem.mockReset().mockImplementation((name: string) => {
     stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  addPerson.mockReset().mockImplementation((name: string) => {
+    stored.people = [...stored.people, { id: `new-${name}`, name }]
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
@@ -358,6 +377,7 @@ describe('entering a line', () => {
       amount: 5500,
       categoryId: 'taxi',
       itemId: null,
+      personIds: [],
       note: '',
       toFinish: false,
     })
@@ -477,6 +497,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   amount,
   rate: 1,
   categoryId: null,
+  personIds: '[]',
   note: '',
   toFinish: 0,
   createdAt: id,
@@ -790,12 +811,12 @@ describe('the Reads as box', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'mango 20 @wife')
+    await user.type(quickLine(), 'mango 20 @ali')
 
     const mango = box().getByText('mango')
     expect(mango.parentElement?.textContent).toContain('No item “mango”')
     expect(mango.parentElement?.className).toContain('text-danger')
-    expect(box().getByText('@wife')).toBeTruthy()
+    expect(box().getByText('@ali')).toBeTruthy()
     expect(box().queryByText('ready, Enter saves')).toBeNull()
   })
 })
@@ -813,6 +834,7 @@ describe('entering the whole line', () => {
       amount: 2000,
       categoryId: 'taxi',
       itemId: null,
+      personIds: [],
       note: 'at the door',
       toFinish: false,
     })
@@ -1075,13 +1097,126 @@ describe('suggestions', () => {
   })
 })
 
+describe('people', () => {
+  it('shows the people typed in Reads as, with their source', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@wife @my_son 20')
+
+    expect(box().getByText('People').nextSibling?.textContent).toBe('@Wife @My_sontyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('warns of a person typed twice above the red lines, and still saves', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@wife @Wife 20')
+    expect(box().getByText('@Wife twice, kept once')).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ personIds: ['wife'] }))
+  })
+
+  it('says to pick or create for a person that is not known, and saves nothing', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@ali 20{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Nothing saved. No person “ali”. Pick one, or choose Create …',
+    )
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addPerson).not.toHaveBeenCalled()
+  })
+
+  it('suggests from the people list after @, and writes the taken name with _', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 @my')
+
+    expect(options()).toEqual(['My son', 'Create “my”'])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', '20 @My_son ')
+    expect(addPerson).not.toHaveBeenCalled()
+  })
+
+  it('takes "Create …" for a person on Tab, keeping the letter case typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 @Aunt_Zara{Tab}')
+
+    expect(addPerson).toHaveBeenCalledWith('Aunt Zara')
+    expect(addItem).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '20 @Aunt_Zara ')
+    expect(box().getByText('People').nextSibling?.textContent).toBe('@Aunt_Zaratyped')
+  })
+
+  it('takes "Create …" for a person on Enter only after the arrows moved onto it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 @ali{ArrowDown}{Enter}')
+
+    expect(addPerson).toHaveBeenCalledWith('ali')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('never takes "Create …" for a person on a plain Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 @ali{Enter}')
+
+    expect(addPerson).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('says why when the person cannot be created', async () => {
+    addPerson.mockRejectedValue(new IntegrityError('Another person already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 @ali{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Another person already has this name.',
+    )
+  })
+
+  it('shows a saved line with two people in its day-card row, in the grid and in the details pane', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@wife @my_son /taxi 20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ personIds: ['wife', 'my-son'] }),
+    )
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('@Wife @My_son · Cash')).toBeTruthy()
+    expect(
+      within(screen.getByRole('grid', { name: 'Batch' })).getByText('@Wife @My_son'),
+    ).toBeTruthy()
+
+    await user.click(within(card).getByRole('button'))
+    expect(storedOf('People')).toBe('2 linked')
+    expect(within(valueOf('People')).getByText('@Wife @My_son')).toBeTruthy()
+    expect(within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son date:2026-12-18')).toBeTruthy()
+  })
+})
+
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
 describe('the example lines', () => {
-  it('show four lines while the batch is empty and nothing is typed', () => {
+  it('show five lines while the batch is empty and nothing is typed', () => {
     render(<TransactionsPage />)
 
-    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(5)
     expect(within(examples()!).getByText('potato 11.64')).toBeTruthy()
   })
 
@@ -1336,6 +1471,7 @@ describe('the batch grid', () => {
       amount: 500,
       categoryId: null,
       itemId: null,
+      personIds: [],
       note: '',
       toFinish: false,
     })
@@ -1505,7 +1641,7 @@ describe('the batch grid', () => {
     render(<TransactionsPage />)
     await enterTwo(user)
 
-    await user.keyboard('{ArrowUp}lllll')
+    await user.keyboard('{ArrowUp}llllll')
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
@@ -1656,11 +1792,12 @@ describe('the details pane', () => {
       within(fields())
         .getAllByRole('rowheader')
         .map((header) => header.textContent),
-    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'Date', 'Note', 'To finish'])
+    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'People', 'Date', 'Note', 'To finish'])
     expect(storedOf('Item')).toBe('none')
     expect(storedOf('Category')).toBe('expense category')
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
     expect(storedOf('Wallet')).toBe('TMT, rate 1')
+    expect(storedOf('People')).toBe('none')
     expect(storedOf('Date')).toBe('2026-12-18')
     expect(storedOf('Note')).toBe('kept as typed, 7 characters')
     expect(storedOf('To finish')).toBe('to finish: no')
@@ -1776,7 +1913,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -1841,7 +1978,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjj')
+    await user.keyboard('{Enter}jjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -1861,7 +1998,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

@@ -9,6 +9,7 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   rate,
   categoryId: null,
   itemId: null,
+  personIds: [],
   note: '',
   toFinish: 0,
   createdAt: id,

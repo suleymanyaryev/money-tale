@@ -11,22 +11,29 @@ interface Lists {
   categories: { name: string }[]
   /** The active ones. */
   wallets: { name: string }[]
+  people: { name: string }[]
 }
+
+type ListName = 'item' | 'category' | 'wallet' | 'person'
+
+/** Only these are made from the line, by choosing "Create …". */
+const creatable = new Set<ListName>(['item', 'person'])
 
 const shown = 6
 
-/** A category or a wallet is never created from the line, only an item. */
-export function suggestionsFor(
-  list: 'item' | 'category' | 'wallet',
-  text: string,
-  lists: Lists,
-): Suggestion[] {
+/** A category or a wallet is never created from the line. */
+export function suggestionsFor(list: ListName, text: string, lists: Lists): Suggestion[] {
   const typed = text.trim()
   if (!typed && list === 'item') {
     return []
   }
   const wanted = typed.toLowerCase()
-  const sources = { item: lists.items, category: lists.categories, wallet: lists.wallets }
+  const sources = {
+    item: lists.items,
+    category: lists.categories,
+    wallet: lists.wallets,
+    person: lists.people,
+  }
   const rank = (name: string) => {
     const lower = name.toLowerCase()
     if (lower === wanted) {
@@ -39,15 +46,14 @@ export function suggestionsFor(
     .toSorted((a, b) => rank(a.name) - rank(b.name))
     .slice(0, shown)
     .map(({ name }): Suggestion => ({ name }))
-  if (list === 'item' && typed && found.every(({ name }) => name.toLowerCase() !== wanted)) {
+  if (typed && creatable.has(list) && found.every(({ name }) => name.toLowerCase() !== wanted)) {
     found.push({ name: typed, create: true })
   }
   return found
 }
 
 /** What goes into the line for a taken suggestion. */
-export const takenText = (list: 'item' | 'category' | 'wallet', name: string) =>
-  list === 'item' ? name : oneWord(name)
+export const takenText = (list: ListName, name: string) => (list === 'item' ? name : oneWord(name))
 
 /**
  * What Enter would take. `moved` is where the arrows put it. Without arrows "Create …" is never

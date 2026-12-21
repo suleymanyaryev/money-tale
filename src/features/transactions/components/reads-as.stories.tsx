@@ -8,6 +8,10 @@ const categories = [
   { id: 'salary', name: 'Salary' },
 ]
 const items = [{ id: 'potato', name: 'Potato' }]
+const people = [
+  { id: 'wife', name: 'Wife' },
+  { id: 'my-son', name: 'My son' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -18,11 +22,13 @@ const args = (text: string) => ({
   categories,
   wallets,
   items,
+  people,
   reading: readQuickLine({
     text,
     categories,
     wallets,
     items,
+    people,
     lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
@@ -63,10 +69,25 @@ export const NoCategory = meta.story({
   args: args('20'),
 })
 
+export const WithPeople = meta.story({
+  args: args('@wife @my_son chocolate 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+  },
+})
+
+export const APersonTypedTwice = meta.story({
+  args: args('@wife @Wife 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife twice, kept once')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
 export const Unreadable = meta.story({
-  args: args('mango 20 @wife'),
+  args: args('mango 20 @ali'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('mango')).toBeVisible()
-    await expect(canvas.getByText(/People come in milestone 5/)).toBeVisible()
+    await expect(canvas.getByText(/No person “ali”. Pick one, or choose Create/)).toBeVisible()
   },
 })

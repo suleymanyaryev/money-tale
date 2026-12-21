@@ -9,6 +9,7 @@ const saved = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  personIds: ['wife'],
   note: 'x',
   toFinish: 1,
   createdAt: 'a',
@@ -42,6 +43,7 @@ describe('the rows of the batch grid', () => {
         amount: -500,
         categoryId: 'taxi',
         walletId: 'card',
+        personIds: ['wife'],
         note: 'x',
         toFinish: true,
       },
@@ -59,6 +61,10 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a'], [], { a: { ...empty, date: '2026-12-01', toFinish: true } }, top)
 
     expect(rows[0]).toMatchObject({ date: '2026-12-01', toFinish: true })
+  })
+
+  it('give an empty row no people', () => {
+    expect(gridRows(['a'], [], { a: empty }, top)[0]?.personIds).toEqual([])
   })
 
   it('leave out an id that is not found yet', () => {

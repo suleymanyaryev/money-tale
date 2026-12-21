@@ -17,6 +17,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   amount: -2000,
   categoryId: 'taxi',
   walletId: 'cash',
+  personIds: [],
   note: 'airport',
   toFinish: false,
   ...extra,
@@ -34,6 +35,10 @@ const meta = preview.meta({
     ],
     looks,
     items: [{ id: 'ride', name: 'Ride' }],
+    people: [
+      { id: 'wife', name: 'Wife' },
+      { id: 'my-son', name: 'My son' },
+    ],
     categories: [
       { id: 'taxi', name: 'Taxi', archived: 0 },
       { id: 'salary', name: 'Salary', archived: 0 },
@@ -59,6 +64,13 @@ export const SavedRows = meta.story({
     await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()
     await expect(canvas.queryByText('date:2026-12-18')).toBeNull()
     await expect(canvas.getByText('to finish')).toBeVisible()
+  },
+})
+
+export const WithPeople = meta.story({
+  args: { rows: [row('a', { personIds: ['wife', 'my-son'] })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
   },
 })
 

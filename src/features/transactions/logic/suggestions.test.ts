@@ -5,9 +5,10 @@ const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
   categories: [{ name: 'Taxi' }, { name: 'Fruits' }, { name: 'Fruits & veggies' }],
   wallets: [{ name: 'Cash' }, { name: 'Dollars' }],
+  people: [{ name: 'Wife' }, { name: 'Son' }, { name: 'My wife' }],
 }
 
-const names = (list: 'item' | 'category' | 'wallet', text: string) =>
+const names = (list: 'item' | 'category' | 'wallet' | 'person', text: string) =>
   suggestionsFor(list, text, lists).map(({ name, create }) => (create ? `+${name}` : name))
 
 describe('suggestions for a name', () => {
@@ -44,6 +45,25 @@ describe('suggestions for a name', () => {
     expect(names('category', '')).toEqual(['Taxi', 'Fruits', 'Fruits & veggies'])
     const many = Array.from({ length: 9 }, (_, index) => ({ name: `Item ${index}` }))
     expect(suggestionsFor('item', 'item', { ...lists, items: many })).toHaveLength(7)
+  })
+})
+
+describe('suggestions for a person', () => {
+  it('offers the people that hold the typed text, whatever its letter case', () => {
+    expect(names('person', 'WI')).toEqual(['Wife', 'My wife', '+WI'])
+  })
+
+  it('offers "Create …" for an unknown person, keeping the letter case typed', () => {
+    expect(names('person', 'Ali')).toEqual(['+Ali'])
+    expect(names('person', 'my cousin')).toEqual(['+my cousin'])
+  })
+
+  it('does not offer "Create …" when a person has that name', () => {
+    expect(names('person', 'wife')).toEqual(['Wife', 'My wife'])
+  })
+
+  it('lists every person right after the @, without "Create …"', () => {
+    expect(names('person', '')).toEqual(['Wife', 'Son', 'My wife'])
   })
 })
 
@@ -102,6 +122,10 @@ describe('the text a taken suggestion writes', () => {
   it('writes a category or wallet name as one word, with _ for a space', () => {
     expect(takenText('category', 'Fruits & veggies')).toBe('Fruits_&_veggies')
     expect(takenText('wallet', 'Home safe')).toBe('Home_safe')
+  })
+
+  it('writes a person name as one word', () => {
+    expect(takenText('person', 'My wife')).toBe('My_wife')
   })
 
   it('writes an item name as it is, because an item runs over spaces', () => {

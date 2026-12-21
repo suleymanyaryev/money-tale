@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
 import { signedAmount } from '../logic/details'
+import { rowDetails } from '../logic/row-details'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { CategoryLabel } from './category-label'
 import { FinishMark } from './finish-mark'
@@ -11,6 +12,7 @@ interface TransactionRowProps {
   row: ListedTransaction
   look: CategoryLook | undefined
   itemName: string | undefined
+  people: { id: string; name: string }[]
   currency: CurrencyCode
   /** Set when all wallets are shown. */
   walletName: string | undefined
@@ -26,6 +28,7 @@ export function TransactionRow({
   row,
   look,
   itemName,
+  people,
   currency,
   walletName,
   chosen,
@@ -33,7 +36,7 @@ export function TransactionRow({
   inGrid,
   tabbable,
 }: TransactionRowProps) {
-  const details = [itemName && look?.name, row.note, walletName].filter(Boolean).join(' · ')
+  const details = rowDetails(row, { categoryName: itemName && look?.name, people, walletName })
   return (
     <li>
       <button

@@ -2,6 +2,7 @@ import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
+import { peopleText } from './marker-text'
 import { oneWord } from './quick-line'
 
 export const detailFields = [
@@ -9,6 +10,7 @@ export const detailFields = [
   'category',
   'amount',
   'wallet',
+  'people',
   'date',
   'note',
   'finish',
@@ -52,6 +54,9 @@ export function storedAs(
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
     }
+    case 'people': {
+      return row.personIds.length > 0 ? `${row.personIds.length} linked` : 'none'
+    }
     case 'date': {
       return row.date
     }
@@ -68,13 +73,14 @@ interface Names {
   items: { id: string; name: string }[]
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
+  people: { id: string; name: string }[]
 }
 
 /**
  * The transaction in the quick line's shorthand. The order keeps every name apart from the next:
  * an amount ends the item, and a marker ends a category or a wallet.
  */
-export function asQuickLine(row: ListedTransaction, { items, categories, wallets }: Names) {
+export function asQuickLine(row: ListedTransaction, { items, categories, wallets, people }: Names) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   return [
@@ -82,6 +88,7 @@ export function asQuickLine(row: ListedTransaction, { items, categories, wallets
     editableAmount(Math.abs(row.amount), wallet.currency),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
+    peopleText(row.personIds, people),
     // The whole date, because a short one reads as the latest such day, which may be another year.
     `date:${row.date}`,
     row.toFinish === 1 && '?',

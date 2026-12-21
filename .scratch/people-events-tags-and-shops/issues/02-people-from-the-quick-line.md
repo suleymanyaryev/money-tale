@@ -6,16 +6,16 @@ Spec: `../spec.md` (Tables; Database functions: Every list, Transactions; The qu
 
 **Blocked by:** 01 (Marker names are one word, with `_` for a space)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The `people` table (`name`, `created_at`, `updated_at`) and the `transaction_people` table (`transaction_id`, `person_id`, own id) exist, local-only, with indexes on both link columns; both are in the released list of the schema test
-- [ ] Adding a person trims the name and refuses an empty one or one used already in any letter case
-- [ ] Adding a transaction takes person ids, writes one link row per person in the same write transaction, stores a repeated id once, and refuses a person that does not exist
-- [ ] Deleting a transaction deletes its links in the same write transaction; restoring puts them back with their ids, and is refused, naming the person, when one was deleted since
-- [ ] The month and batch queries return each transaction's people
-- [ ] The reader reads `@` with `_` for spaces, any number per line; an unknown name is unreadable with "Pick one, or choose Create …"; a repeat is kept once with the warning "@wife twice, kept once"
-- [ ] `@` no longer says it comes in milestone 5
-- [ ] Suggestions after `@` come from the people list, with "Create …" for an unknown name; taking one writes the name with `_`
-- [ ] "Reads as" shows People with the source "typed", and the warning line above the red lines
-- [ ] The day-card row, the batch grid's People column and the details pane show the people in quick-line notation; "Stored as" says how many are linked; "As a quick line" includes them and reads back to the same fields
-- [ ] Tests on real SQLite cover names, add with people, a repeat, an unknown person, delete and restore with links; pure tests cover the reader, suggestions and write-back; a page test covers "Create …" for a person by Tab and by moving onto it, never by a plain Enter
+- [x] The `people` table (`name`, `created_at`, `updated_at`) and the `transaction_people` table (`transaction_id`, `person_id`, own id) exist, local-only, with indexes on both link columns; both are in the released list of the schema test
+- [x] Adding a person trims the name and refuses an empty one or one used already in any letter case
+- [x] Adding a transaction takes person ids, writes one link row per person in the same write transaction, stores a repeated id once, and refuses a person that does not exist
+- [x] Deleting a transaction deletes its links in the same write transaction; restoring puts them back with their ids, and is refused, naming the person, when one was deleted since
+- [x] The month and batch queries return each transaction's people
+- [x] The reader reads `@` with `_` for spaces, any number per line; an unknown name is unreadable with "Pick one, or choose Create …"; a repeat is kept once with the warning "@wife twice, kept once"
+- [x] `@` no longer says it comes in milestone 5
+- [x] Suggestions after `@` come from the people list, with "Create …" for an unknown name; taking one writes the name with `_`
+- [x] "Reads as" shows People with the source "typed", and the warning line above the red lines
+- [x] The day-card row, the batch grid's People column and the details pane show the people in quick-line notation; "Stored as" says how many are linked; "As a quick line" includes them and reads back to the same fields
+- [x] Tests on real SQLite cover names, add with people, a repeat, an unknown person, delete and restore with links; pure tests cover the reader, suggestions and write-back; a page test covers "Create …" for a person by Tab and by moving onto it, never by a plain Enter

@@ -7,6 +7,7 @@ const lists = {
   items: [{ name: 'Labneh cheese' }, { name: 'Bread' }],
   categories: [{ name: 'Food' }, { name: 'Taxi' }],
   wallets: [{ name: 'Cash' }],
+  people: [{ name: 'Wife' }],
 }
 
 afterEach(cleanup)

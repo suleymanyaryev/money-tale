@@ -31,6 +31,7 @@ interface TransactionsListProps {
   mainCurrency: CurrencyCode
   looks: Map<string, CategoryLook>
   itemNames: Map<string, string>
+  people: { id: string; name: string }[]
   month: string
   cards: DayCardData[]
   /** The date of the add pane, while it shows. */
@@ -52,6 +53,7 @@ export function TransactionsList({
   mainCurrency,
   looks,
   itemNames,
+  people,
   month,
   cards,
   addingDate,
@@ -163,6 +165,7 @@ export function TransactionsList({
             card={card}
             looks={looks}
             itemNames={itemNames}
+            people={people}
             wallets={allWallets}
             currency={currency}
             showWallet={!walletId}

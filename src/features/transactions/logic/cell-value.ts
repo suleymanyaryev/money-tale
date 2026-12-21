@@ -1,9 +1,18 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
+import { peopleText } from './marker-text'
 import { sumAmount } from './sum-amount'
 
-export const gridFields = ['item', 'amount', 'category', 'wallet', 'note', 'more'] as const
+export const gridFields = [
+  'item',
+  'amount',
+  'category',
+  'wallet',
+  'people',
+  'note',
+  'more',
+] as const
 export type GridField = (typeof gridFields)[number]
 /** The grid's fields, and the date, which the details pane edits on its own. */
 export type CellField = GridField | 'date'
@@ -18,6 +27,7 @@ export interface GridRow {
   amount: number | null
   categoryId: string | null
   walletId: string
+  personIds: string[]
   note: string
   toFinish: boolean
 }
@@ -32,6 +42,7 @@ interface NamedLists {
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
   wallets: { id: string; name: string; archived?: number }[]
+  people: { id: string; name: string }[]
 }
 
 /** What is stored for the field, as the fields of a change. */
@@ -90,6 +101,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
     }
+    case 'people': {
+      return { ok: false, reason: 'People cannot be changed here yet.' }
+    }
     case 'date': {
       return readDate(typed, lists.today)
     }
@@ -147,6 +161,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'wallet': {
       return lists.wallets.find(({ id }) => id === row.walletId)?.name ?? ''
+    }
+    case 'people': {
+      return peopleText(row.personIds, lists.people)
     }
     case 'date': {
       return row.date

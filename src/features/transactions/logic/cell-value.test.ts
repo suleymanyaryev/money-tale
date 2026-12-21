@@ -16,6 +16,10 @@ const lists = {
     { id: 'cash', name: 'Cash' },
     { id: 'card', name: 'Card' },
   ],
+  people: [
+    { id: 'wife', name: 'Wife' },
+    { id: 'my-wife', name: 'My wife' },
+  ],
 }
 
 const baseRow: GridRow = {
@@ -26,6 +30,7 @@ const baseRow: GridRow = {
   amount: -100,
   categoryId: null,
   walletId: 'cash',
+  personIds: [],
   note: '',
   toFinish: false,
 }
@@ -127,6 +132,13 @@ describe('reading a cell', () => {
     expect(readCell('more', '? ?', lists)).toMatchObject({ ok: false })
   })
 
+  it('does not change people from a cell yet', () => {
+    expect(readCell('people', '@wife', lists)).toEqual({
+      ok: false,
+      reason: 'People cannot be changed here yet.',
+    })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
@@ -144,6 +156,7 @@ describe('the text of a cell', () => {
     amount: -1164,
     categoryId: 'taxi',
     walletId: 'cash',
+    personIds: ['wife', 'my-wife'],
     note: 'x',
     toFinish: false,
   }
@@ -153,6 +166,7 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'amount', lists)).toBe('11.64')
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
+    expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
     expect(cellText(row, 'more', lists)).toBe('date:2026-12-18')
@@ -170,9 +184,10 @@ describe('the text of a cell', () => {
   })
 
   it('is empty for a field that has no value', () => {
-    const empty = { ...row, itemId: null, categoryId: null, amount: null }
+    const empty = { ...row, itemId: null, categoryId: null, amount: null, personIds: [] }
     expect(cellText(empty, 'item', lists)).toBe('')
     expect(cellText(empty, 'category', lists)).toBe('')
     expect(cellText(empty, 'amount', lists)).toBe('')
+    expect(cellText(empty, 'people', lists)).toBe('')
   })
 })

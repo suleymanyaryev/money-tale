@@ -11,6 +11,7 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  personIds: [],
   note: 'airport',
   toFinish: 0,
   createdAt: 't1',
@@ -41,6 +42,8 @@ describe('stored as', () => {
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
+    expect(stored('people')).toBe('none')
+    expect(stored('people', { personIds: ['wife', 'son'] })).toBe('2 linked')
     expect(stored('note')).toBe('kept as typed, 7 characters')
     expect(stored('note', { note: '' })).toBe('none')
     expect(stored('finish')).toBe('to finish: no')
@@ -61,6 +64,10 @@ describe('as a quick line', () => {
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT' as const },
       { id: 'home-safe', name: 'Home safe', currency: 'USD' as const },
+    ],
+    people: [
+      { id: 'wife', name: 'Wife' },
+      { id: 'my-wife', name: 'My wife' },
     ],
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
@@ -94,9 +101,18 @@ describe('as a quick line', () => {
       amount: 2000,
       categoryId: 'taxi',
       itemId: 'potato',
+      personIds: [],
       note: 'airport',
       toFinish: false,
     })
+  })
+
+  it('writes the people before the date and the note, and reads back to the same people', () => {
+    const { text, reading } = readBack({ personIds: ['my-wife', 'wife'] })
+
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @My_wife @Wife date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft?.personIds).toEqual(['my-wife', 'wife'])
   })
 
   it('reads back money in, names of several words, to finish and a year ago', () => {
@@ -117,6 +133,7 @@ describe('as a quick line', () => {
       amount: 123_456,
       categoryId: 'fruits-veggies',
       itemId: 'labneh',
+      personIds: [],
       note: 'a; b',
       toFinish: true,
     })

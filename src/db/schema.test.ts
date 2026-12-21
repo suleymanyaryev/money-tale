@@ -76,6 +76,14 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
     },
   },
+  local_people: {
+    view: 'people',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
+  },
+  local_transaction_people: {
+    view: 'transaction_people',
+    columns: { transaction_id: 'TEXT', person_id: 'TEXT' },
+  },
 }
 
 interface SchemaTable {
@@ -208,5 +216,15 @@ describe('transactions table', () => {
     )
     const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
     expect(new Set(indexed)).toEqual(new Set(['category_id', 'date', 'item_id', 'wallet_id']))
+  })
+})
+
+describe('transaction_people table', () => {
+  it('is indexed by both of its columns, for the people of a transaction and the transactions of a person', () => {
+    const links = appSchema.tables.find(
+      (candidate) => candidate.name === 'local_transaction_people',
+    )
+    const indexed = links?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['transaction_id', 'person_id']))
   })
 })

@@ -2,6 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
+import { peopleText } from '../logic/marker-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
 interface ReadsAsProps {
@@ -10,9 +11,10 @@ interface ReadsAsProps {
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
+  people: { id: string; name: string }[]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsProps) {
+export function ReadsAs({ text, reading, wallets, categories, items, people }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
@@ -45,6 +47,12 @@ export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsPr
         field: 'Wallet',
         value: wallet?.name ?? '—',
         source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
+      },
+      {
+        field: 'People',
+        value: peopleText(fields.personIds, people) || '—',
+        source: fields.personIds.length > 0 ? 'typed' : '',
+        muted: fields.personIds.length === 0,
       },
       {
         field: 'Date',
@@ -91,6 +99,11 @@ export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsPr
           </div>
         ))}
       </dl>
+      {reading.warnings.map((warning) => (
+        <p key={warning} className="mt-1 rounded-ui bg-notice-soft px-2 py-1 text-xs text-caution">
+          {warning}
+        </p>
+      ))}
       {unreadable.map((piece) => (
         <p
           key={piece.start}

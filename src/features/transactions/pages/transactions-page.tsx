@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { categoriesQuery } from '@/db/categories'
 import { itemsQuery } from '@/db/items'
+import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
 import {
   lastCategoryOfItemsQuery,
@@ -21,6 +22,7 @@ import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 
@@ -37,6 +39,7 @@ export function TransactionsPage() {
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
+  const people = useLiveQuery(peopleQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -49,13 +52,14 @@ export function TransactionsPage() {
   const newId = useBatch((state) => state.ids.at(-1))
   const month = listMonth ?? date.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
-  const rows = useLiveQuery(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useLiveQuery(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+  const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
+  const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
 
   if (
     !wallets ||
     !categories ||
     !items ||
+    !people ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -97,6 +101,7 @@ export function TransactionsPage() {
           mainCurrency={main.code}
           looks={looks}
           itemNames={itemNames}
+          people={people}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -119,6 +124,7 @@ export function TransactionsPage() {
                 wallets={wallets}
                 categories={categories}
                 items={items}
+                people={people}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -146,6 +152,7 @@ export function TransactionsPage() {
               today={today}
               looks={looks}
               items={items}
+              people={people}
               categories={categories}
               wallets={wallets}
             />

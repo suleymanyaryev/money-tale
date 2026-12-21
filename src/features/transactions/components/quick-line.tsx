@@ -14,7 +14,7 @@ import {
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
-import { createItem } from '../utils/create-item'
+import { createName } from '../utils/create-name'
 import { enterLine } from '../utils/enter-line'
 import { focusList } from '../utils/focus-list'
 import { selectLastRow } from '../utils/grid-selection'
@@ -25,6 +25,7 @@ interface QuickLineProps {
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   items: { id: string; name: string }[]
+  people: { id: string; name: string }[]
   lastCategories: Record<string, string>
   date: string
   walletId: string
@@ -37,12 +38,14 @@ const examples = [
   ['/taxi 20+15+20', 'Taxi, with the sum 55 stored'],
   ['$card 30 ; paid at the door', 'Wallet Card for this line, with a note'],
   ['bread 6 ? date:12-17', 'To finish, on another day'],
+  ['@wife chocolate 20', 'For the person Wife'],
 ]
 
 export function QuickLine({
   categories,
   wallets,
   items,
+  people,
   lastCategories,
   date,
   walletId,
@@ -60,6 +63,7 @@ export function QuickLine({
     categories,
     wallets,
     items,
+    people,
     lastCategories,
     date,
     walletId,
@@ -67,7 +71,7 @@ export function QuickLine({
   })
   const { typing } = reading
   const suggestions = typing
-    ? suggestionsFor(typing.list, typing.text, { items, categories, wallets })
+    ? suggestionsFor(typing.list, typing.text, { items, categories, wallets, people })
     : []
   const highlight = highlighted(suggestions, moved)
 
@@ -98,7 +102,9 @@ export function QuickLine({
   }
 
   async function take(suggestion: Suggestion) {
-    const created = suggestion.create ? await createItem(suggestion.name) : undefined
+    const created = suggestion.create
+      ? await createName(typing!.list as 'item' | 'person', suggestion.name)
+      : undefined
     if (created && 'refusal' in created) {
       setRefusal(created.refusal)
       return
@@ -187,6 +193,7 @@ export function QuickLine({
           wallets={wallets}
           categories={categories}
           items={items}
+          people={people}
         />
       </div>
     </div>

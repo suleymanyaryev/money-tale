@@ -15,6 +15,7 @@ const titles: Record<DetailField, string> = {
   category: 'Category',
   amount: 'Amount',
   wallet: 'Wallet',
+  people: 'People',
   date: 'Date',
   note: 'Note',
   finish: 'To finish',

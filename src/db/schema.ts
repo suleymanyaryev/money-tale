@@ -89,6 +89,18 @@ export const appSchema = new Schema({
     created_at: column.text,
     updated_at: column.text,
   }),
+  /** A person, a group such as Guests, or an organisation. */
+  local_people: local('people', {
+    name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** One row per transaction and person, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_transaction_people: local(
+    'transaction_people',
+    { transaction_id: column.text, person_id: column.text },
+    { transaction_id: ['transaction_id'], person_id: ['person_id'] },
+  ),
 })
 
 interface KeyValueRow {
@@ -149,5 +161,16 @@ export interface Database {
     parent_id: string | null
     created_at: string
     updated_at: string
+  }
+  people: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+  }
+  transaction_people: {
+    id: string
+    transaction_id: string
+    person_id: string
   }
 }

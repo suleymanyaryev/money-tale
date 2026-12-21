@@ -64,12 +64,22 @@ beforeEach(async () => {
   await insertCategory(seed.income, 'income')
 })
 
+async function insertPerson(id: string) {
+  await tx.execute('INSERT INTO people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    id,
+    id,
+    'now',
+    'now',
+  ])
+}
+
 const draft = (extra = {}) => ({
   date: '2026-12-18',
   walletId: seed.tmtWallet,
   amount: 1500,
   categoryId: seed.expense as string | null,
   itemId: null as string | null,
+  personIds: [] as string[],
   note: '',
   toFinish: false,
   ...extra,
@@ -77,6 +87,17 @@ const draft = (extra = {}) => ({
 
 const stored = (id: string) =>
   tx.getOptional<Record<string, unknown>>('SELECT * FROM transactions WHERE id = ?', [id])
+
+const links = (transactionId: string) =>
+  tx.getAll<{ id: string; person_id: string }>(
+    'SELECT id, person_id FROM transaction_people WHERE transaction_id = ?',
+    [transactionId],
+  )
+const byName = (a: string, b: string) => a.localeCompare(b)
+const peopleOf = async (transactionId: string) => {
+  const rows = await links(transactionId)
+  return rows.map((link) => link.person_id).toSorted(byName)
+}
 
 describe('adding a transaction', () => {
   it('stores an expense as minus and an income as plus', async () => {
@@ -182,6 +203,40 @@ const compiled = (query: { compile: () => { sql: string; parameters: readonly un
   return tx.getAll<Record<string, unknown>>(sql, [...parameters])
 }
 
+describe('adding a transaction with people', () => {
+  beforeEach(async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+  })
+
+  it('writes one link row per person', async () => {
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+
+    const rows = await links(row.id)
+    expect(await peopleOf(row.id)).toEqual(['son', 'wife'])
+    expect(new Set(rows.map((link) => link.id)).size).toBe(2)
+  })
+
+  it('stores a person typed twice once', async () => {
+    const row = await addTransaction(draft({ personIds: ['wife', 'wife'] }))
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+  })
+
+  it('stores no link for a transaction with no people', async () => {
+    const row = await addTransaction(draft())
+    expect(await links(row.id)).toEqual([])
+  })
+
+  it('refuses a person that is gone and stores nothing', async () => {
+    const failure = addTransaction(draft({ personIds: ['wife', 'nobody'] }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The person no longer exists')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+    expect(await tx.getAll('SELECT id FROM transaction_people')).toEqual([])
+  })
+})
+
 describe('reading transactions', () => {
   it('lists a month, newest day first and in entering order within a day', async () => {
     const first = await addTransaction(draft({ date: '2026-12-02' }))
@@ -209,6 +264,24 @@ describe('reading transactions', () => {
 
     const rows = await compiled(transactionsOfMonthQuery('2026-12', seed.usdWallet))
     expect(rows.map((row) => row.id)).toEqual([dollars.id])
+  })
+
+  it('returns the people of each transaction, as a JSON list of ids', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const both = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const none = await addTransaction(draft())
+
+    const month = await compiled(transactionsOfMonthQuery('2026-12'))
+    const byId = Object.fromEntries(
+      month.map((row) => [row.id as string, JSON.parse(row.personIds as string) as string[]]),
+    )
+    expect(byId[both.id]!.toSorted(byName)).toEqual(['son', 'wife'])
+    expect(byId[none.id]).toEqual([])
+
+    const chosen = await compiled(transactionsByIdsQuery([both.id]))
+    const chosenIds = JSON.parse(chosen[0]!.personIds as string) as string[]
+    expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
   })
 
   it('lists the transactions with the given ids', async () => {
@@ -428,11 +501,47 @@ describe('deleting and restoring a transaction', () => {
     const before = await stored(row.id)
 
     const deleted = await deleteTransaction(row.id)
-    expect(deleted).toEqual(before)
+    expect(deleted.row).toEqual(before)
     expect(await stored(row.id)).toBeNull()
 
     await restoreTransaction(deleted)
     expect(await stored(row.id)).toEqual(before)
+  })
+
+  it('deletes its people links with it, and restore brings them back with their ids', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const before = await links(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    expect(await links(row.id)).toEqual([])
+
+    await restoreTransaction(deleted)
+    expect(new Set(await links(row.id))).toEqual(new Set(before))
+  })
+
+  it('leaves the links of other transactions alone', async () => {
+    await insertPerson('wife')
+    const kept = await addTransaction(draft({ personIds: ['wife'] }))
+    const gone = await addTransaction(draft({ personIds: ['wife'] }))
+
+    await deleteTransaction(gone.id)
+    expect(await peopleOf(kept.id)).toEqual(['wife'])
+  })
+
+  it('refuses to restore, naming the person, when one was deleted since', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute('DELETE FROM people WHERE id = ?', ['son'])
+
+    const failure = restoreTransaction(deleted)
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The person no longer exists')
+    expect(await stored(row.id)).toBeNull()
+    expect(await links(row.id)).toEqual([])
   })
 
   it('refuses to delete a transaction that is gone', async () => {
