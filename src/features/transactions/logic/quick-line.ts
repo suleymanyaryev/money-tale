@@ -2,15 +2,13 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
+type Marked<Kind extends string> = Kind extends unknown
+  ? { kind: Kind; start: number; end: number; id: string }
+  : never
+
 type Piece =
-  | { kind: 'item'; start: number; end: number; itemId: string }
+  | Marked<'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
   | { kind: 'amount'; start: number; end: number; minor: number }
-  | { kind: 'category'; start: number; end: number; categoryId: string }
-  | { kind: 'wallet'; start: number; end: number; walletId: string }
-  | { kind: 'person'; start: number; end: number; personId: string }
-  | { kind: 'event'; start: number; end: number; eventId: string }
-  | { kind: 'shop'; start: number; end: number; shopId: string }
-  | { kind: 'tag'; start: number; end: number; tagId: string }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -130,6 +128,15 @@ const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
 ]
 
+const namedMarkers = [
+  { kind: 'category', prefix: '/', list: 'categories' },
+  { kind: 'wallet', prefix: '$', list: 'wallets' },
+  { kind: 'person', prefix: '@', list: 'people' },
+  { kind: 'event', prefix: '^', list: 'events' },
+  { kind: 'shop', prefix: 'shop:', list: 'shops' },
+  { kind: 'tag', prefix: '#', list: 'tags' },
+] as const
+
 const oneOf: Partial<Record<Piece['kind'], string>> = {
   item: 'item',
   amount: 'amount',
@@ -173,8 +180,7 @@ export function readQuickLine({
       (slot): slot is Extract<Piece, { kind: 'wallet' }> =>
         'kind' in slot && slot.kind === 'wallet',
     )
-  const currency =
-    wallets.find((wallet) => wallet.id === typedWallet?.walletId)?.currency ?? topCurrency
+  const currency = wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topCurrency
   const earlier = new Map<Piece['kind'], Piece>()
   const pieces = slots
     .flatMap((slot) => ('text' in slot ? [readAmount(slot, currency)] : slot))
@@ -198,16 +204,8 @@ export function readQuickLine({
       return piece
     })
 
-  const typedPeople = keepOnce(
-    text,
-    pieces
-      .filter((piece) => piece.kind === 'person')
-      .map((piece) => ({ ...piece, id: piece.personId })),
-  )
-  const typedTags = keepOnce(
-    text,
-    pieces.filter((piece) => piece.kind === 'tag').map((piece) => ({ ...piece, id: piece.tagId })),
-  )
+  const typedPeople = keepOnce(text, pieces, 'person')
+  const typedTags = keepOnce(text, pieces, 'tag')
   const warnings = [
     ...new Set([...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
@@ -220,10 +218,10 @@ export function readQuickLine({
   const shop = first(pieces, 'shop')
   const note = first(pieces, 'note')
   const typedFinish = first(pieces, 'finish')
-  const lastCategoryId = item && lastCategories[item.itemId]
+  const lastCategoryId = item && lastCategories[item.id]
   // The category last used with the item may have been archived since.
   const filled = categories.find(({ id }) => id === lastCategoryId)?.id
-  const categoryId = category?.categoryId ?? filled ?? null
+  const categoryId = category?.id ?? filled ?? null
   const noCategory = categoryId ? undefined : ('no category' as const)
   const filledFrom = filled ? ('item' as const) : undefined
   const fields: ReadFields = {
@@ -231,13 +229,13 @@ export function readQuickLine({
     amount: amount?.minor,
     categoryId,
     categorySource: category ? 'typed' : filledFrom,
-    itemId: item?.itemId ?? null,
-    walletId: wallet?.walletId ?? walletId,
+    itemId: item?.id ?? null,
+    walletId: wallet?.id ?? walletId,
     walletSource: wallet ? 'typed' : 'top',
     personIds: typedPeople.ids,
     tagIds: typedTags.ids,
-    eventId: event?.eventId ?? null,
-    shopId: shop?.shopId ?? null,
+    eventId: event?.id ?? null,
+    shopId: shop?.id ?? null,
     date: typedDate?.date ?? date,
     dateSource: typedDate ? 'typed' : 'top',
     note: note?.text,
@@ -282,33 +280,6 @@ const cellMarkers = {
   shop: { prefix: 'shop:', only: 'Only shop: goes here.' },
 }
 
-function markerId(piece: Piece) {
-  switch (piece.kind) {
-    case 'person': {
-      return piece.personId
-    }
-    case 'tag': {
-      return piece.tagId
-    }
-    case 'event': {
-      return piece.eventId
-    }
-    case 'shop': {
-      return piece.shopId
-    }
-    case 'item':
-    case 'amount':
-    case 'category':
-    case 'wallet':
-    case 'finish':
-    case 'note':
-    case 'date':
-    case 'unreadable': {
-      return undefined
-    }
-  }
-}
-
 /**
  * What a grid cell or a details row of one marker holds, read as the line reads it, so a cell and
  * the line never disagree. Each id once, in the order typed. A piece of any other kind is refused.
@@ -335,7 +306,7 @@ export function readMarkerCell(
     }
     for (const piece of slot) {
       if (piece.kind === marker) {
-        ids.add(markerId(piece)!)
+        ids.add(piece.id)
       } else if (piece.kind === 'unreadable' && text.startsWith(prefix, piece.start)) {
         return refused(piece.reason)
       } else {
@@ -347,14 +318,17 @@ export function readMarkerCell(
   return oneOnly ? refused(`Only one ${marker} goes here.`) : { ids: [...ids], typing }
 }
 
-function keepOnce(text: string, found: { id: string; start: number; end: number }[]) {
+function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {
   const ids: string[] = []
   const warnings: string[] = []
-  for (const { id, start, end } of found) {
-    if (ids.includes(id)) {
-      warnings.push(`${text.slice(start, end)} twice, kept once`)
+  for (const piece of pieces) {
+    if (piece.kind !== kind) {
+      continue
+    }
+    if (ids.includes(piece.id)) {
+      warnings.push(`${text.slice(piece.start, piece.end)} twice, kept once`)
     } else {
-      ids.push(id)
+      ids.push(piece.id)
     }
   }
   return { ids, warnings }
@@ -362,8 +336,9 @@ function keepOnce(text: string, found: { id: string; start: number; end: number 
 
 /** The same event or shop typed again, which a line keeps once. */
 const repeats = (earlier: Piece, piece: Piece) =>
-  (earlier.kind === 'event' && piece.kind === 'event' && earlier.eventId === piece.eventId) ||
-  (earlier.kind === 'shop' && piece.kind === 'shop' && earlier.shopId === piece.shopId)
+  (piece.kind === 'event' || piece.kind === 'shop') &&
+  earlier.kind === piece.kind &&
+  earlier.id === piece.id
 
 function repeatWarnings(text: string, pieces: Piece[]) {
   return pieces
@@ -469,25 +444,9 @@ function readRun(run: Word[], lists: Lists): ReadRun {
   if (later) {
     return { pieces: [{ kind: 'unreadable', start, end, reason: later.reason }] }
   }
-  if (first.startsWith('/')) {
-    return readName(run, lists.categories, 'category', lists.items, (categoryId) => ({
-      categoryId,
-    }))
-  }
-  if (first.startsWith('$')) {
-    return readName(run, lists.wallets, 'wallet', lists.items, (walletId) => ({ walletId }))
-  }
-  if (first.startsWith('@')) {
-    return readName(run, lists.people, 'person', lists.items, (personId) => ({ personId }))
-  }
-  if (first.startsWith('^')) {
-    return readName(run, lists.events, 'event', lists.items, (eventId) => ({ eventId }))
-  }
-  if (first.startsWith('shop:')) {
-    return readName(run, lists.shops, 'shop', lists.items, (shopId) => ({ shopId }))
-  }
-  if (first.startsWith('#')) {
-    return readName(run, lists.tags, 'tag', lists.items, (tagId) => ({ tagId }))
+  const named = namedMarkers.find(({ prefix }) => first.startsWith(prefix))
+  if (named) {
+    return readName(run, lists[named.list], named.kind, named.prefix, lists.items)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -516,7 +475,7 @@ function readItem(run: Word[], items: Named[]): ReadRun {
     text: typed,
   }
   const piece: Piece = found
-    ? { kind: 'item', start: typing.start, end: typing.end, itemId: found.id }
+    ? { kind: 'item', start: typing.start, end: typing.end, id: found.id }
     : unread(run, `No item “${typed}”. Pick one, or choose Create …`)
   return { pieces: [piece], typing }
 }
@@ -525,20 +484,11 @@ function readItem(run: Word[], items: Named[]): ReadRun {
 function readName(
   run: Word[],
   list: Named[],
-  kind: 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop',
+  kind: (typeof namedMarkers)[number]['kind'],
+  prefix: string,
   items: Named[],
-  idOf: (
-    id: string,
-  ) =>
-    | { categoryId: string }
-    | { walletId: string }
-    | { personId: string }
-    | { tagId: string }
-    | { eventId: string }
-    | { shopId: string },
 ): ReadRun {
   const marker = run[0]!
-  const prefix = kind === 'shop' ? 'shop:' : marker.text[0]!
   const nameStart = marker.start + prefix.length
   const name = marker.text.slice(prefix.length).replaceAll('_', ' ')
   const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
@@ -558,7 +508,7 @@ function readName(
     tag: `No tag “${name}”. Pick one, or choose Create …`,
   }[kind]
   const piece: Piece = found
-    ? ({ kind, start: marker.start, end: marker.end, ...idOf(found.id) } as Piece)
+    ? { kind, start: marker.start, end: marker.end, id: found.id }
     : unread([marker], unknown)
   return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
 }

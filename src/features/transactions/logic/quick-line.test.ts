@@ -126,7 +126,7 @@ describe('reading a category', () => {
   it('reads / and a known name, whatever its letter case', () => {
     const reading = read('/taxi 20')
     expect(reading.pieces).toEqual([
-      { kind: 'category', start: 0, end: 5, categoryId: 'taxi' },
+      { kind: 'category', start: 0, end: 5, id: 'taxi' },
       { kind: 'amount', start: 6, end: 8, minor: 2000 },
     ])
     expect(reading.draft?.categoryId).toBe('taxi')
@@ -148,8 +148,8 @@ describe('reading a category', () => {
   it('reads the words after the name as the item', () => {
     const reading = read('/fruits_&_veggies kiwi 14')
     expect(reading.pieces.slice(0, 2)).toEqual([
-      { kind: 'category', start: 0, end: 17, categoryId: 'fruits-veggies' },
-      { kind: 'item', start: 18, end: 22, itemId: 'kiwi' },
+      { kind: 'category', start: 0, end: 17, id: 'fruits-veggies' },
+      { kind: 'item', start: 18, end: 22, id: 'kiwi' },
     ])
     expect(reading.draft).toMatchObject({ categoryId: 'fruits-veggies', itemId: 'kiwi' })
   })
@@ -163,7 +163,7 @@ describe('reading a category', () => {
   it('reads spaces in the name as the end of the name', () => {
     const reading = read('/fruits & veggies kiwi 14')
     expect(reading.pieces.slice(0, 2)).toEqual([
-      { kind: 'category', start: 0, end: 7, categoryId: 'fruits' },
+      { kind: 'category', start: 0, end: 7, id: 'fruits' },
       {
         kind: 'unreadable',
         start: 8,
@@ -193,14 +193,14 @@ describe('reading a category', () => {
 describe('reading an item', () => {
   it('reads bare text as a known item, whatever its letter case', () => {
     const reading = read('POTATO 11.64')
-    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, itemId: 'potato' })
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, id: 'potato' })
     expect(reading.draft).toMatchObject({ itemId: 'potato', amount: 1164 })
     expect(read('хлеб 3').draft?.itemId).toBe('bread')
   })
 
   it('lets a name run until the next marker or number', () => {
     const reading = read('labneh cheese 32 /taxi')
-    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, itemId: 'labneh' })
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, id: 'labneh' })
     expect(reading.draft).toMatchObject({ itemId: 'labneh', amount: 3200, categoryId: 'taxi' })
   })
 
@@ -332,7 +332,7 @@ describe('the name being typed at the end', () => {
 describe('reading a wallet', () => {
   it('reads $ and a known name for this line only, whatever its letter case', () => {
     const reading = read('$DOLLARS 20')
-    expect(reading.pieces[0]).toEqual({ kind: 'wallet', start: 0, end: 8, walletId: 'dollars' })
+    expect(reading.pieces[0]).toEqual({ kind: 'wallet', start: 0, end: 8, id: 'dollars' })
     expect(reading.draft).toMatchObject({ walletId: 'dollars', amount: 2000 })
   })
 
@@ -479,8 +479,8 @@ describe('reading people', () => {
   it('reads @ and a known name, whatever its letter case', () => {
     const reading = read('@wife potato 5')
     expect(reading.pieces).toEqual([
-      { kind: 'person', start: 0, end: 5, personId: 'wife' },
-      { kind: 'item', start: 6, end: 12, itemId: 'potato' },
+      { kind: 'person', start: 0, end: 5, id: 'wife' },
+      { kind: 'item', start: 6, end: 12, id: 'potato' },
       { kind: 'amount', start: 13, end: 14, minor: 500 },
     ])
     expect(reading.draft).toMatchObject({ personIds: ['wife'], itemId: 'potato', amount: 500 })
@@ -549,8 +549,8 @@ describe('reading tags', () => {
   it('reads # and a known name, whatever its letter case', () => {
     const reading = read('#home-ag potato 5')
     expect(reading.pieces).toEqual([
-      { kind: 'tag', start: 0, end: 8, tagId: 'home-ag' },
-      { kind: 'item', start: 9, end: 15, itemId: 'potato' },
+      { kind: 'tag', start: 0, end: 8, id: 'home-ag' },
+      { kind: 'item', start: 9, end: 15, id: 'potato' },
       { kind: 'amount', start: 16, end: 17, minor: 500 },
     ])
     expect(reading.draft).toMatchObject({ tagIds: ['home-ag'], itemId: 'potato', amount: 500 })
@@ -635,8 +635,8 @@ describe('reading an event', () => {
   it('reads ^ and a known name, with _ for a space and whatever its letter case', () => {
     const reading = read('^Ramadan_2026 potato 40')
     expect(reading.pieces).toEqual([
-      { kind: 'event', start: 0, end: 13, eventId: 'ramadan' },
-      { kind: 'item', start: 14, end: 20, itemId: 'potato' },
+      { kind: 'event', start: 0, end: 13, id: 'ramadan' },
+      { kind: 'item', start: 14, end: 20, id: 'potato' },
       { kind: 'amount', start: 21, end: 23, minor: 4000 },
     ])
     expect(reading.draft).toMatchObject({ eventId: 'ramadan', itemId: 'potato', amount: 4000 })
@@ -696,8 +696,8 @@ describe('reading a shop', () => {
   it('reads shop: and a known name, with _ for a space and whatever its letter case', () => {
     const reading = read('shop:Ak_gaya potato 40')
     expect(reading.pieces).toEqual([
-      { kind: 'shop', start: 0, end: 12, shopId: 'ak-gaya' },
-      { kind: 'item', start: 13, end: 19, itemId: 'potato' },
+      { kind: 'shop', start: 0, end: 12, id: 'ak-gaya' },
+      { kind: 'item', start: 13, end: 19, id: 'potato' },
       { kind: 'amount', start: 20, end: 22, minor: 4000 },
     ])
     expect(reading.draft).toMatchObject({ shopId: 'ak-gaya', itemId: 'potato', amount: 4000 })
