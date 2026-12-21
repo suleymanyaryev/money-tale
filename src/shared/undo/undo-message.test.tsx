@@ -149,7 +149,6 @@ describe('undoing with a key', () => {
     await flush()
     expect(undo).toHaveBeenCalledOnce()
   })
-
 })
 
 describe('the place of the message', () => {
