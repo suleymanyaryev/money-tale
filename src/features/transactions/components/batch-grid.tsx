@@ -1,5 +1,4 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
-import { undoLatest } from '@/shared/undo/undo-store'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
@@ -10,9 +9,8 @@ import { gridFields, rejectionKey, type GridField, type GridRow } from '../logic
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
 import { clearBatch } from '../utils/batch-actions'
-import { deleteWithUndo } from '../utils/delete-transaction'
 import { editCell, editStart } from '../utils/edit-cell'
-import { goToQuickLine, selectCell } from '../utils/grid-selection'
+import { selectCell } from '../utils/grid-selection'
 import { BatchRow } from './batch-row'
 
 interface BatchGridProps {
@@ -110,24 +108,10 @@ export function BatchGrid({
     event.preventDefault()
     const row = rows[selectedRow]!
     if (action.kind === 'select') {
-      if (action.to === 'quick-line') {
-        goToQuickLine()
-      } else {
-        selectCell(rows[action.to.row]!.id, action.to.col)
-      }
+      selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
       const field = gridFields[selected.col]!
       useGrid.setState({ editing: action.text ?? editStart(row, field, listsFor(row)) })
-    } else if (action.kind === 'delete') {
-      const next = rows[selectedRow + 1] ?? rows[selectedRow - 1]
-      if (next) {
-        selectCell(next.id, selected.col)
-      } else {
-        goToQuickLine()
-      }
-      void deleteWithUndo(row.id)
-    } else if (action.kind === 'undo') {
-      void undoLatest()
     }
   }
 
@@ -148,11 +132,7 @@ export function BatchGrid({
       cols: gridFields.length,
     })
     if (action?.kind === 'keep') {
-      if (action.to === 'quick-line') {
-        goToQuickLine()
-      } else {
-        selectCell(rows[action.to.row]!.id, action.to.col)
-      }
+      selectCell(rows[action.to.row]!.id, action.to.col)
       await editCell(row, field, end.text, listsFor(row), end.create)
     } else {
       useGrid.setState({ editing: undefined })

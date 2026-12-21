@@ -2,7 +2,6 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
-import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CreatableList } from '../logic/suggestions'
@@ -13,10 +12,8 @@ import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
-import { deleteWithUndo } from '../utils/delete-transaction'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
-import { focusList, focusListBox } from '../utils/focus-list'
-import { openAdd } from '../utils/open-add'
+import { focusList } from '../utils/focus-list'
 import { DetailsRow } from './details-row'
 
 interface DetailsPaneProps {
@@ -80,15 +77,8 @@ export function DetailsPane({
       useDetails.setState({ editing: editStart(saved, place.field as CellField, lists) })
     } else if (action.kind === 'switch') {
       void switchFinish(saved)
-    } else if (action.kind === 'add') {
-      openAdd()
     } else if (action.kind === 'list') {
       focusList()
-    } else if (action.kind === 'delete') {
-      void deleteWithUndo(row.id)
-      focusListBox()
-    } else if (action.kind === 'undo') {
-      void undoLatest()
     }
   }
 
@@ -177,8 +167,13 @@ export function DetailsPane({
       </div>
 
       <p className="mt-4 text-xs text-muted">
-        <Kbd shortcut="j" /> <Kbd shortcut="k" /> field · Enter edits · Tab keeps and goes on · Esc
-        back to adding · <Kbd shortcut="h" /> list · <Kbd shortcut="d" /> delete
+        <Kbd shortcut="j" /> <Kbd shortcut="k" /> field · Enter edits · Tab keeps and goes on ·{' '}
+        <Kbd shortcut="h" /> list ·{' '}
+        {/* Muted, a key cap longer than one letter is too faint to read. */}
+        <span className="text-ink">
+          <Kbd shortcut="prefix d" />
+        </span>{' '}
+        delete
       </p>
     </div>
   )

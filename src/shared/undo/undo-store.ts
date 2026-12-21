@@ -29,11 +29,3 @@ export async function runUndo(undo: () => Promise<void>) {
     showMessage('Could not undo.')
   }
 }
-
-/** For a key that does what the Undo button of the message on screen does. */
-export async function undoLatest() {
-  const undo = useUndoStore.getState().message?.undo
-  if (undo) {
-    await runUndo(undo)
-  }
-}
