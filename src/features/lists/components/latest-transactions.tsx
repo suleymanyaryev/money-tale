@@ -1,0 +1,34 @@
+import { cn } from '@/shared/lib/cn'
+import { formatAmount } from '@/shared/money/money'
+import { dayText, type LatestTransaction } from '../logic/entries'
+
+export function LatestTransactions({ transactions }: { transactions: LatestTransaction[] }) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold">Latest transactions</h3>
+      {transactions.length === 0 ? (
+        <p className="mt-1 rounded-xl border border-edge bg-surface px-3 py-2 text-muted">
+          None, so it can be deleted
+        </p>
+      ) : (
+        <ul
+          aria-label="Latest transactions"
+          className="mt-1 overflow-hidden rounded-xl border border-edge bg-surface text-sm"
+        >
+          {transactions.map(({ id, date, amount, currency, label }) => (
+            <li
+              key={id}
+              className="flex items-baseline justify-between gap-3 border-b border-edge px-3 py-1.5 last:border-0"
+            >
+              <span className="min-w-0 truncate">{label ?? 'No category'}</span>
+              <span className="text-xs text-muted">{dayText(date)}</span>
+              <span className={cn('tabular-nums', amount < 0 && 'text-danger')}>
+                {formatAmount(amount, currency)} {currency}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
