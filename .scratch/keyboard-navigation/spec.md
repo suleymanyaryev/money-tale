@@ -113,7 +113,7 @@ Hints:
 
 65. As the user, I want a number in the corner of each pane while the app is armed, highlighted but quiet, so that I can see which number is which.
 66. As the user, I want the letter of each page beside its link while the app is armed, so that I can see the page keys.
-67. As the user, I want a strip at the bottom listing the action keys of the page while the app is armed, so that I can see what else I can press.
+67. As the user, I want a strip in the navigation, under the page links, listing the action keys of the page while the app is armed, so that I can see what else I can press.
 68. As the user, I want those hints gone when the app is not armed, so that the pages are quieter than today.
 69. As the user, I want one permanent `⌃B` hint in the navigation beside the `⌘K` one, so that the prefix can be found.
 70. As the user, I want the texts that name a key ("press N to add one", the hint under the details, the hint under the quick line) to say what is now true, so that no hint lies.
@@ -170,7 +170,7 @@ Keys without the prefix, by pane:
 
 - Transactions list: `j` `k` and the arrows move and choose; `[` `]` change the month; Enter moves into the details. Removed: `l` and `→` (into the details), `d`, `u`.
 - Details: `j` `k` and the arrows move between fields; Enter edits; `h` moves to the list. Removed: Esc and `n` (to adding), `←` (to the list), `d`, `u`. Editing a field is unchanged: Esc cancels, Enter keeps, Tab and Shift+Tab keep and go on.
-- Batch grid: moving, `i`, a digit, Backspace and Enter are unchanged. Removed: Esc to the quick line, `d`, `u`, and every step from the grid into the quick line (Down past the last row, Enter after the last row, Tab after the last field). Enter or Tab there keeps the edit and stays on the cell.
+- Batch grid: moving, `i`, a digit, Backspace and Enter are unchanged. Removed: Esc to the quick line, `d`, `u`, and every step from the grid into the quick line (Down past the last row, Enter after the last row, Tab after the last field). Enter or Tab there keeps the edit and stays on the cell. No key in the grid, Enter, Tab or Down, while editing a cell or not, ever moves the keyboard to the quick line (pane 3); only the prefix does.
 - Quick line: Esc clears the text and does nothing on an empty line. Removed: Esc to the list, Up to the last row.
 - Lists of wallets, categories, items and the four lists: the arrows as today, and new: Enter moves into the form of the row.
 - The panes no longer need to swallow plain letters to hide them from the page shortcuts, as there are none. That code goes.
@@ -178,10 +178,15 @@ Keys without the prefix, by pane:
 Hints and texts:
 
 - The key label beside each page link, beside the New and Add buttons and beside the month buttons shows only while armed (the month keys are plain keys of pane 1, so their label can stay; the build decides with the prototype). The navigation gets one permanent `⌃B` hint beside the `⌘K` one.
-- While armed, a strip at the bottom of the window lists the action keys that work on this page now.
+- While armed, a strip in the navigation, under the page links, lists the action keys that work on this page now.
 - A key label for a prefix key reads as the prefix and the key, in the palette and in Settings. Settings also says in one line what the prefix is.
 - Rewritten texts: the empty right-hand panes of Wallets and Categories, the hint under the details, the hints under the quick line.
-- The look of the number badge, the mark of the active pane and the strip is not decided here. A throwaway prototype on the Transactions page settles it before the build.
+- The look, chosen with the prototype (ticket 01):
+  - The number badge is a small tab hanging from the pane's top-right corner, over the pane's edge and not its content: `absolute top-0 right-0 h-3.5 min-w-6 rounded-bl-md border-b border-l px-1.5 text-center text-[11px] leading-3.5 font-semibold border-accent bg-tint text-anchor`, with `pointer-events-none`.
+  - A pane that cannot be used shows the same tab dimmed: `border-dashed border-field bg-page text-muted opacity-60` in place of the colours.
+  - The active pane is marked by a 3px orange line along its top, drawn over the pane so nothing moves: `pointer-events-none absolute inset-0 shadow-[inset_0_3px_0_0_var(--color-action)]`.
+  - The strip is a box in the empty part of the navigation, under the page links: `rounded-xl border border-edge bg-tint px-2.5 py-2`, headed by the prefix label and "then" (`mb-1.5 text-xs text-muted`), and below it a two-column list of key caps and what each does (`grid grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-1.5 text-[13px]`).
+  - The permanent hint is the one ticket 02 built: "Go by key" with the prefix label, in the muted row above "Commands" at the foot of the navigation.
 - Nothing here shows or changes below the desktop breakpoint, apart from keys doing what this spec says if a keyboard is attached.
 
 Documents:
@@ -238,6 +243,7 @@ Stories: the pane (active, not active, armed with its number, armed and dimmed),
 
 - Answers taken as given, to correct if wrong: Enter on a row of the wallets, categories, items and lists pages moves into its form (the last question of the grilling, not answered in words), and `←` in the details goes together with `l` and `→`.
 - In a browser tab on Windows and Linux, `Ctrl+T`, `Ctrl+W` and `Ctrl+N` belong to the browser, so there Ctrl has to be released before the second key. In any browser tab, Tab pressed with Ctrl still held switches browser tabs. Neither can be changed by the app, and neither applies to the installed app window.
-- Not yet tried in a browser: that every browser lets the page take `Ctrl+B`. Firefox uses it for the bookmarks sidebar on Windows and Linux. The end-to-end test covers Chrome; the prototype is the place to try the others.
+- `Ctrl+B` tried with the prototype (branch `prototype/armed-state`, `pnpm prototype:armed-state`) on macOS in headless Playwright: Chrome 159, Firefox 162 and WebKit 27.2 (Safari's engine). In all three the page receives `Ctrl+B` in a text field and outside one, `preventDefault` keeps it from typing or moving the caret, the second key works with and without Ctrl held, and no tab, window or address change follows. Without the page's handler, `Ctrl+B` in a text field moves the caret one back in Chrome and WebKit, not in Firefox.
+- What headless Playwright cannot show: it hands keys to the page, not to the browser's own menus, so shortcuts of the browser window are not tried. Firefox's bookmarks sidebar (`Ctrl+B` on Windows and Linux; `Cmd+B` on a Mac, so not in the way there) and any Safari menu key are untested. Firefox normally lets a page that prevents the default take a key it has not reserved, and its reserved keys are ones like `Ctrl+T`, `Ctrl+W` and `Ctrl+N`, but that is from memory, not tried. Still to try by hand: Firefox on Windows or Linux, and real Safari on a Mac, each once in a text field and once outside one.
 - `Ctrl+B` in a text field on a Mac moves the caret one character back. That is lost.
 - Order of work: the prototype for the look, then the prefix in the listener with the page keys moved behind it, then panes page by page starting with Transactions, then the hints and texts, then the end-to-end tests.

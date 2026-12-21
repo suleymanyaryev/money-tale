@@ -14,6 +14,7 @@ Spec: `../spec.md` (Keys without the prefix, by pane; user stories 42 to 44, 47 
 - [ ] List: `j`, `k`, the arrows, `[`, `]` and Enter work as before; `l` and `→` no longer move into the details
 - [ ] Details: `j`, `k`, the arrows, Enter and `h` work as before; Esc and `n` on a field that is not being edited do nothing; `←` no longer moves to the list; editing a field is unchanged
 - [ ] Batch grid: Esc with no cell being edited does nothing; Enter or Tab on the last field of the last row keeps the edit and stays on that cell; Down stops at the last row
+- [ ] No key in the batch grid, Enter, Tab or Down, while editing a cell or not, moves the keyboard to the quick line (pane 3); only the prefix does
 - [ ] Quick line: Esc clears the text and does nothing on an empty line; Up on an empty line does nothing
 - [ ] Deleting the open transaction puts the keyboard in the list
 - [ ] The hint under the details and the hints under the quick line are rewritten; no hint names a key that no longer works
