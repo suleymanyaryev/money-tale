@@ -48,9 +48,9 @@ describe('the keys of the details pane', () => {
     expect(detailsKey(press('u'), at(2))).toEqual({ kind: 'undo' })
   })
 
-  it('takes every other letter, of any alphabet, so it never reaches the section shortcuts', () => {
-    expect(detailsKey(press('i'), at(2))).toEqual({ kind: 'ignore' })
-    expect(detailsKey(press('ф'), at(2))).toEqual({ kind: 'ignore' })
+  it('leaves every other letter, of any alphabet, alone', () => {
+    expect(detailsKey(press('i'), at(2))).toBeUndefined()
+    expect(detailsKey(press('ф'), at(2))).toBeUndefined()
   })
 
   it('leaves keys with a modifier, and keys that are not letters, to the app', () => {

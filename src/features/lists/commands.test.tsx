@@ -77,17 +77,20 @@ it.each([
   ['Events', 'e', '/lists/events'],
   ['Tags', 'g', '/lists/tags'],
   ['Shops', 'o', '/lists/shops'],
-])('opens the %s tab from any page, with %s only on the Lists pages', (title, key, to) => {
-  route.pathname = '/settings'
-  const anywhere = find(title)
-  expect(anywhere?.shortcut).toBeUndefined()
-  anywhere?.run()
-  expect(route.navigate).toHaveBeenCalledWith({ to })
-  cleanup()
+])(
+  'opens the %s tab from any page, with the prefix and %s only on the Lists pages',
+  (title, key, to) => {
+    route.pathname = '/settings'
+    const anywhere = find(title)
+    expect(anywhere?.shortcut).toBeUndefined()
+    anywhere?.run()
+    expect(route.navigate).toHaveBeenCalledWith({ to })
+    cleanup()
 
-  route.pathname = '/lists/shops'
-  expect(find(title)).toMatchObject({ shortcut: key })
-})
+    route.pathname = '/lists/shops'
+    expect(find(title)).toMatchObject({ shortcut: `prefix ${key}` })
+  },
+)
 
 it('opens the Merge into select of the chosen person with Merge person', () => {
   useChosenEntry.setState({ chosen: 'wife' })

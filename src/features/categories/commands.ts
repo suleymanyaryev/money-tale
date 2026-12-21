@@ -27,7 +27,7 @@ export function useCategoryCommands() {
       {
         id: 'new-category',
         title: 'New category',
-        shortcut: 'n',
+        shortcut: 'prefix n',
         shortcutPage: '/categories',
         run: () => {
           if (!categories) {

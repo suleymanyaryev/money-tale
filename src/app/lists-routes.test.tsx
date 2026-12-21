@@ -120,11 +120,11 @@ it.each([
   ['g', '/lists/people', '/lists/tags'],
   ['o', '/lists/people', '/lists/shops'],
   ['p', '/lists/shops', '/lists/people'],
-])('opens the tab with the key %s while on the Lists page', async (key, from, to) => {
+])('opens the tab with the prefix and %s while on the Lists page', async (key, from, to) => {
   const user = userEvent.setup()
   const router = await open(from)
   await screen.findByRole('heading', { name: 'Lists' })
-  await user.keyboard(key)
+  await user.keyboard(`{Control>}b{/Control}${key}`)
 
   await waitFor(() => expect(router.state.location.pathname).toBe(to))
 })

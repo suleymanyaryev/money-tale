@@ -82,9 +82,9 @@ describe('a selected cell', () => {
     expect(gridKey(selected(0, 1), press('u'), size)).toEqual({ kind: 'undo' })
   })
 
-  it('takes every other letter in any alphabet and does nothing with it', () => {
+  it('leaves every other letter, in any alphabet, alone', () => {
     for (const key of ['t', 'n', 'x', 'Я', 'ñ']) {
-      expect(gridKey(selected(0, 1), press(key), size)).toEqual({ kind: 'ignore' })
+      expect(gridKey(selected(0, 1), press(key), size)).toBeUndefined()
     }
   })
 

@@ -24,6 +24,7 @@ async function createItem(page: Page, name: string) {
 }
 
 async function addWallet(page: Page, name: string, opening: string) {
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type(name)
   await page.getByLabel('Opening balance').fill(opening)
@@ -54,6 +55,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await continueWithTmt(page)
   await addWallet(page, 'Cash', '100')
   await addWallet(page, 'Card', '500')
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('t')
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible()
   await expect(quickLine(page)).toBeFocused()
@@ -127,6 +129,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeVisible()
 
   // Leave text, an earlier date and another wallet behind, then restart the browser.
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(quickLine(page)).toBeFocused()
   await page.keyboard.type('tea 5')

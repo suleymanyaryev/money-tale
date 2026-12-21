@@ -8,7 +8,7 @@ import { matchesShortcut } from './shortcut'
 const go = vi.fn()
 const dark = vi.fn()
 const commands: Command[] = [
-  { id: 'go', title: 'Go to Transactions', shortcut: 't', run: go },
+  { id: 'go', title: 'Go to Transactions', shortcut: 'prefix t', run: go },
   { id: 'dark', title: 'Use dark theme', run: dark },
 ]
 
@@ -25,7 +25,7 @@ function Harness() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useCommandStore.setState({ paletteOpen: false })
+  useCommandStore.setState({ paletteOpen: false, armed: false })
   render(<Harness />)
 })
 afterEach(cleanup)
@@ -39,12 +39,20 @@ const key = (key: string, code: string, extra = {}) => ({
   ...extra,
 })
 
-it('runs a shortcut, but not while typing', async () => {
+it('runs a prefix shortcut from inside a field without typing into it', async () => {
   const user = userEvent.setup()
-  await user.keyboard('t')
+  const field = screen.getByLabelText<HTMLInputElement>('Note')
+  await user.type(field, 'tea{Control>}b{/Control}t')
   expect(go).toHaveBeenCalledTimes(1)
-  await user.type(screen.getByLabelText('Note'), 'tea at ten')
-  expect(go).toHaveBeenCalledTimes(1)
+  expect(field.value).toBe('tea')
+})
+
+it('types a letter into a field and runs nothing without the prefix', async () => {
+  const user = userEvent.setup()
+  const field = screen.getByLabelText<HTMLInputElement>('Note')
+  await user.type(field, 'tea at ten')
+  expect(go).not.toHaveBeenCalled()
+  expect(field.value).toBe('tea at ten')
 })
 
 it('opens, filters and runs commands by keyboard', async () => {
@@ -71,4 +79,11 @@ it('matches letters by position on a Russian layout, and by letter on Latin ones
   expect(matchesShortcut(key('a', 'KeyQ'), 'a')).toBe(true)
   expect(matchesShortcut(key('a', 'KeyQ'), 'q')).toBe(false)
   expect(matchesShortcut(key('t', 'KeyT', { metaKey: true }), 't')).toBe(false)
+})
+
+it('lists a prefix shortcut as the prefix and the key', async () => {
+  const user = userEvent.setup()
+  await user.keyboard('{Control>}k{/Control}')
+  const option = await screen.findByRole('option', { name: /Go to Transactions/ })
+  expect(option.textContent).toBe('Go to TransactionsCtrl+B T')
 })

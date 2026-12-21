@@ -14,6 +14,7 @@ test('asks for the main currency once, by keyboard, on any address', async ({ pa
   await page.keyboard.press('Enter')
 
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
   await expect(page.getByLabel(/^USD/)).toBeChecked()
 
@@ -44,6 +45,7 @@ test('opens the app in another tab when the question is answered', async ({
 test('changes the main currency in Settings', async ({ page, app }) => {
   await page.goto(`${app.url}/settings`)
   await continueWithTmt(page)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
   await expect(page.getByLabel(/^TMT/)).toBeChecked()
 

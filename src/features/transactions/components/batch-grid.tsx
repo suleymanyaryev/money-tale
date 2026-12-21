@@ -99,9 +99,7 @@ export function BatchGrid({
     if (!action) {
       return
     }
-    // The section shortcuts of the app must not see the keys the grid owns.
     event.preventDefault()
-    event.stopPropagation()
     const row = rows[selectedRow]!
     if (action.kind === 'select') {
       if (action.to === 'quick-line') {

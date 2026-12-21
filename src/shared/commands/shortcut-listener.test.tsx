@@ -12,8 +12,10 @@ const first = vi.fn()
 const second = vi.fn()
 const modified = vi.fn()
 
-const firstCommands: Command[] = [{ id: 'first', title: 'First', shortcut: 'g', run: first }]
-const secondCommands: Command[] = [{ id: 'second', title: 'Second', shortcut: 'g', run: second }]
+const firstCommands: Command[] = [{ id: 'first', title: 'First', shortcut: 'prefix g', run: first }]
+const secondCommands: Command[] = [
+  { id: 'second', title: 'Second', shortcut: 'prefix g', run: second },
+]
 const modCommands: Command[] = [{ id: 'mod', title: 'Modified', shortcut: 'mod+s', run: modified }]
 
 function Group({ commands }: { commands: Command[] }) {
@@ -39,11 +41,178 @@ function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = 
   return event
 }
 
+const armed = () => useCommandStore.getState().armed
+
+/** Presses the prefix, then the key. */
+function pressAfterPrefix(key: string, init: KeyboardEventInit = {}, target?: EventTarget) {
+  press('b', { ctrlKey: true }, target)
+  return press(key, init, target)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
-  useCommandStore.setState({ groups: new Map(), paletteOpen: false })
+  useCommandStore.setState({ groups: new Map(), paletteOpen: false, armed: false })
 })
 afterEach(cleanup)
+
+describe('the prefix', () => {
+  const commands: Command[] = [{ id: 'go', title: 'Go', shortcut: 'prefix g', run: first }]
+
+  it('arms the app, and the next key runs its command and disarms', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    expect(press('b', { ctrlKey: true }).defaultPrevented).toBe(true)
+    expect(armed()).toBe(true)
+    expect(press('g').defaultPrevented).toBe(true)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(armed()).toBe(false)
+  })
+
+  it('stays armed for as long as it takes', () => {
+    vi.useFakeTimers()
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    press('b', { ctrlKey: true })
+    vi.advanceTimersByTime(60_000)
+    press('g')
+    expect(first).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['Esc', () => press('Escape', { code: 'Escape' })],
+    ['a second prefix', () => press('b', { ctrlKey: true })],
+    ['a key with no meaning', () => press('x')],
+  ])('disarms on %s, and passes no key on', (_, disarm) => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    press('b', { ctrlKey: true })
+    const keyPassedOn = vi.fn()
+    globalThis.addEventListener('keydown', keyPassedOn)
+    disarm()
+    globalThis.removeEventListener('keydown', keyPassedOn)
+    expect(keyPassedOn).not.toHaveBeenCalled()
+    expect(armed()).toBe(false)
+    press('g')
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('disarms when the window loses focus', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    press('b', { ctrlKey: true })
+    globalThis.dispatchEvent(new FocusEvent('blur'))
+    expect(armed()).toBe(false)
+  })
+
+  it('stays armed while a modifier is pressed alone, and while a key is held', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    press('b', { ctrlKey: true })
+    press('b', { ctrlKey: true, repeat: true })
+    for (const key of ['Shift', 'Control', 'Alt', 'Meta']) {
+      expect(press(key, { code: `${key}Left` }).defaultPrevented).toBe(true)
+    }
+    press('g')
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the second key with Ctrl still held', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    pressAfterPrefix('g', { ctrlKey: true })
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the prefix and the second key by key position in a Russian layout', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    press('и', { ctrlKey: true, code: 'KeyB' })
+    press('п', { code: 'KeyG' })
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['input', 'select'])('works from inside a %s, which sees neither key', (tag) => {
+    render(
+      <>
+        <Listener />
+        {tag === 'input' ? <input aria-label="Field" /> : <select aria-label="Field" />}
+        <Group commands={commands} />
+      </>,
+    )
+    const field = screen.getByLabelText('Field')
+    const fieldSaw = vi.fn()
+    field.addEventListener('keydown', fieldSaw)
+    expect(pressAfterPrefix('g', {}, field).defaultPrevented).toBe(true)
+    expect(fieldSaw).not.toHaveBeenCalled()
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs nothing for the key pressed without the prefix', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    expect(press('g').defaultPrevented).toBe(false)
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while the palette is open', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    useCommandStore.setState({ paletteOpen: true })
+    expect(press('b', { ctrlKey: true }).defaultPrevented).toBe(false)
+    expect(armed()).toBe(false)
+    press('g')
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('disarms and opens the palette on Cmd+K', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={commands} />
+      </>,
+    )
+    pressAfterPrefix('k', { metaKey: true })
+    expect(armed()).toBe(false)
+    expect(useCommandStore.getState().paletteOpen).toBe(true)
+  })
+})
 
 describe('commands that share a shortcut', () => {
   it('runs only the one added last', () => {
@@ -54,7 +223,7 @@ describe('commands that share a shortcut', () => {
         <Group commands={secondCommands} />
       </>,
     )
-    press('g')
+    pressAfterPrefix('g')
     expect(second).toHaveBeenCalledTimes(1)
     expect(first).not.toHaveBeenCalled()
   })
@@ -73,7 +242,7 @@ describe('commands that share a shortcut', () => {
         <Group commands={firstCommands} />
       </>,
     )
-    press('g')
+    pressAfterPrefix('g')
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).not.toHaveBeenCalled()
   })
@@ -81,10 +250,16 @@ describe('commands that share a shortcut', () => {
 
 describe('commands bound to a page', () => {
   const walletsCommands: Command[] = [
-    { id: 'wallet', title: 'Wallet', shortcut: 'g', shortcutPage: '/wallets', run: first },
+    { id: 'wallet', title: 'Wallet', shortcut: 'prefix g', shortcutPage: '/wallets', run: first },
   ]
   const categoriesCommands: Command[] = [
-    { id: 'category', title: 'Category', shortcut: 'g', shortcutPage: '/categories', run: second },
+    {
+      id: 'category',
+      title: 'Category',
+      shortcut: 'prefix g',
+      shortcutPage: '/categories',
+      run: second,
+    },
   ]
   const both = (
     <>
@@ -100,7 +275,7 @@ describe('commands bound to a page', () => {
         {both}
       </>,
     )
-    press('g')
+    pressAfterPrefix('g')
     expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 0])
 
     rerender(
@@ -109,18 +284,18 @@ describe('commands bound to a page', () => {
         {both}
       </>,
     )
-    press('g')
+    pressAfterPrefix('g')
     expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 1])
   })
 
-  it('does nothing and does not swallow the key on another page', () => {
+  it('does nothing on another page', () => {
     render(
       <>
         <Listener page="/settings" />
         {both}
       </>,
     )
-    expect(press('g').defaultPrevented).toBe(false)
+    pressAfterPrefix('g')
     expect(first).not.toHaveBeenCalled()
     expect(second).not.toHaveBeenCalled()
   })
@@ -133,7 +308,7 @@ describe('commands bound to a page', () => {
         <Group commands={walletsCommands} />
       </>,
     )
-    press('g')
+    pressAfterPrefix('g')
     expect(first).toHaveBeenCalledTimes(1)
   })
 
@@ -142,8 +317,8 @@ describe('commands bound to a page', () => {
     expect(
       allCommands(useCommandStore.getState().groups).map(({ id, shortcut }) => [id, shortcut]),
     ).toEqual([
-      ['wallet', 'g'],
-      ['category', 'g'],
+      ['wallet', 'prefix g'],
+      ['category', 'prefix g'],
     ])
   })
 })
@@ -180,7 +355,7 @@ describe('shortcut listener', () => {
       </>,
     )
     unmount()
-    press('g')
+    pressAfterPrefix('g')
     expect(first).not.toHaveBeenCalled()
   })
 
@@ -188,10 +363,10 @@ describe('shortcut listener', () => {
     render(
       <>
         <Listener />
-        <Group commands={firstCommands} />
+        <Group commands={modCommands} />
       </>,
     )
-    expect(press('g').defaultPrevented).toBe(true)
+    expect(press('s', { metaKey: true }).defaultPrevented).toBe(true)
     expect(press('x').defaultPrevented).toBe(false)
   })
 
@@ -199,39 +374,41 @@ describe('shortcut listener', () => {
     render(
       <>
         <Listener />
-        <Group commands={firstCommands} />
+        <Group commands={modCommands} />
       </>,
     )
-    const event = new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', cancelable: true })
+    const event = new KeyboardEvent('keydown', {
+      key: 's',
+      code: 'KeyS',
+      metaKey: true,
+      cancelable: true,
+    })
     event.preventDefault()
     globalThis.dispatchEvent(event)
-    expect(first).not.toHaveBeenCalled()
+    expect(modified).not.toHaveBeenCalled()
   })
 
   it('ignores a held key and keys of an input method', () => {
     render(
       <>
         <Listener />
-        <Group commands={firstCommands} />
+        <Group commands={modCommands} />
       </>,
     )
-    press('g', { repeat: true })
-    press('g', { isComposing: true })
-    expect(first).not.toHaveBeenCalled()
+    press('s', { metaKey: true, repeat: true })
+    press('s', { metaKey: true, isComposing: true })
+    expect(modified).not.toHaveBeenCalled()
   })
 
-  it('runs a mod shortcut even while typing, but not a plain one', () => {
+  it('runs a mod shortcut even while typing', () => {
     render(
       <>
         <Listener />
         <input aria-label="Note" />
-        <Group commands={[...firstCommands, ...modCommands]} />
+        <Group commands={modCommands} />
       </>,
     )
-    const field = screen.getByLabelText('Note')
-    press('g', {}, field)
-    expect(first).not.toHaveBeenCalled()
-    press('s', { ctrlKey: true }, field)
+    press('s', { ctrlKey: true }, screen.getByLabelText('Note'))
     expect(modified).toHaveBeenCalledTimes(1)
   })
 
@@ -272,16 +449,16 @@ describe('shortcut listener', () => {
     render(
       <>
         <Listener />
-        <Group commands={firstCommands} />
+        <Group commands={modCommands} />
       </>,
     )
     press('k', { metaKey: true })
     expect(useCommandStore.getState().paletteOpen).toBe(true)
-    press('g')
-    expect(first).not.toHaveBeenCalled()
+    press('s', { metaKey: true })
+    expect(modified).not.toHaveBeenCalled()
     press('k', { ctrlKey: true })
     expect(useCommandStore.getState().paletteOpen).toBe(false)
-    press('g')
-    expect(first).toHaveBeenCalledTimes(1)
+    press('s', { metaKey: true })
+    expect(modified).toHaveBeenCalledTimes(1)
   })
 })
