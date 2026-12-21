@@ -12,8 +12,8 @@ interface MountedPane {
 const panes = new Map<string, MountedPane>()
 
 /**
- * Where the focus was last in each pane. An element that goes when its edit ends, such as a cell
- * editor, leaves behind the element around it that can take the focus.
+ * Where the focus was last in each pane. A field that goes when its edit ends, such as a cell
+ * editor, leaves behind the element around it that holds the focus between edits.
  */
 const places = new Map<string, { last: HTMLElement; holder: Element | null }>()
 
@@ -86,7 +86,10 @@ export function giveKeyboardBack() {
 }
 
 export function noteFocus(id: string, target: HTMLElement) {
-  places.set(id, { last: target, holder: target.parentElement?.closest('[tabindex]') ?? null })
+  const holder = target.hasAttribute('tabindex')
+    ? null
+    : (target.parentElement?.closest('[tabindex]') ?? null)
+  places.set(id, { last: target, holder })
   usePaneStore.setState({ active: id })
 }
 

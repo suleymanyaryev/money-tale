@@ -55,7 +55,15 @@ export function BatchGrid({
   const rejected = useGrid((state) => state.rejected)
   // Held by the selected cell while it is not edited, so the keys go to it.
   const focusRef = useRef<HTMLTableCellElement>(null)
-  useEffect(() => focusRef.current?.focus(), [selected, editing])
+  // An edit kept because the focus moved elsewhere must not pull the focus back.
+  const leftRef = useRef(false)
+  useEffect(() => {
+    if (leftRef.current) {
+      leftRef.current = false
+      return
+    }
+    focusRef.current?.focus()
+  }, [selected, editing])
 
   if (rows.length === 0) {
     return (
@@ -127,8 +135,14 @@ export function BatchGrid({
     row: GridRow,
     field: GridField,
     end: { text: string; create?: CreatableList },
-    key: Parameters<typeof gridKey>[1],
+    key: Parameters<typeof gridKey>[1] | undefined,
   ) {
+    if (!key) {
+      leftRef.current = true
+      useGrid.setState({ editing: undefined })
+      await editCell(row, field, end.text, listsFor(row), end.create)
+      return
+    }
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {
       rows: rows.length,
       cols: gridFields.length,

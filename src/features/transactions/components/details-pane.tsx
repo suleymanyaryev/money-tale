@@ -95,8 +95,14 @@ export function DetailsPane({
   function onEnd(
     field: CellField,
     end: { text: string; create?: CreatableList },
-    key: Parameters<typeof detailsEditKey>[0],
+    key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) {
+    if (!key) {
+      // The focus moved elsewhere, and stays there.
+      useDetails.setState({ editing: undefined, focus: false })
+      void editCell(saved, field, end.text, lists, end.create)
+      return
+    }
     const action = detailsEditKey(key, place)
     if (action?.kind !== 'keep') {
       selectField(at)

@@ -2564,7 +2564,6 @@ describe('panes', () => {
     useDetails.setState({ at: 0, editing: undefined, focus: false })
   })
 
-
   it('moves to the list with prefix 1, to the add pane with 2 and to the quick line with 3, keeping what is typed', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -2577,5 +2576,168 @@ describe('panes', () => {
     await prefix(user, '3')
     expect(quickLine().matches(':focus')).toBe(true)
     expect(quickLine()).toHaveProperty('value', 'bread')
+  })
+
+  it('moves to the selected cell of the batch with prefix 2, and back to it after another pane', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await prefix(user, '2')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedRow().textContent).toContain('20.00')
+    await user.keyboard('jl')
+    await prefix(user, '1')
+    await prefix(user, '2')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedCell().textContent).toContain('9,000.00')
+  })
+
+  it('goes back to the row the list was left on with prefix 1', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await prefix(user, '1')
+    await user.keyboard('jj')
+    await prefix(user, '2')
+    expect(current().matches(':focus')).toBe(true)
+    await prefix(user, '1')
+    expect(focusedButton()).toBe('transaction-b')
+  })
+
+  it('moves to the current field of the open transaction with prefix 2', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+
+    await prefix(user, '2')
+    expect(current().matches(':focus')).toBe(true)
+    await user.keyboard('jj')
+    await prefix(user, '1')
+    await prefix(user, '2')
+    expect(current()).toBe(valueOf('Amount'))
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('closes the details and returns to adding with prefix 3', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'bread')
+    await choose(user, /Taxi/)
+
+    await prefix(user, '3')
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(chosen()).toEqual([])
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(quickLine()).toHaveProperty('value', 'bread')
+  })
+
+  it('steps through 1, 2 and 3 with prefix Tab while adding, and back with Shift+Tab, wrapping', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await prefix(user, '{Tab}')
+    expect(focusedButton()).toBe('transaction-a')
+    await prefix(user, '{Tab}')
+    expect(dateField().matches(':focus')).toBe(true)
+    await prefix(user, '{Tab}')
+    expect(quickLine().matches(':focus')).toBe(true)
+    await prefix(user, '{Shift>}{Tab}{/Shift}')
+    expect(dateField().matches(':focus')).toBe(true)
+    await prefix(user, '{Shift>}{Tab}{/Shift}')
+    await prefix(user, '{Shift>}{Tab}{/Shift}')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('steps through 1 and 2 only with a transaction open', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+
+    await prefix(user, '{Tab}')
+    expect(current().matches(':focus')).toBe(true)
+    await prefix(user, '{Tab}')
+    expect(focusedButton()).toBe('transaction-a')
+    await prefix(user, '{Shift>}{Tab}{/Shift}')
+    expect(current().matches(':focus')).toBe(true)
+    expect(screen.getByRole('region', { name: 'Transaction' })).toBeTruthy()
+  })
+
+  it('keeps a cell being edited when the prefix moves away, as Tab does', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    await prefix(user, '2')
+
+    await user.keyboard('l{Enter}{Control>}a{/Control}35')
+    await prefix(user, '3')
+
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 3500 })
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    await prefix(user, '2')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedCell().textContent).toContain('35.00')
+  })
+
+  it('keeps a field of the details being edited when the prefix moves away', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await prefix(user, '2')
+
+    await user.keyboard('jj{Enter}{Control>}a{/Control}35')
+    await prefix(user, '1')
+
+    expect(focusedButton()).toBe('transaction-a')
+    expect(changeTransaction).toHaveBeenCalledWith('a', { amount: 3500 })
+    await prefix(user, '2')
+    expect(current()).toBe(valueOf('Amount'))
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('gives the keyboard back to the active pane on the next key when the focus is on nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, '1')
+    await user.keyboard('jj')
+
+    act(() => (document.activeElement as HTMLElement).blur())
+    await user.keyboard('x')
+
+    expect(focusedButton()).toBe('transaction-b')
+  })
+
+  it('makes a pane active when it is clicked, so the next key goes there', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.click(screen.getByText('Date for all'))
+    act(() => (document.activeElement as HTMLElement).blur())
+    await user.keyboard('x')
+
+    expect(dateField().matches(':focus')).toBe(true)
+  })
+
+  it('puts the keyboard in the list when the open transaction goes away', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await prefix(user, '2')
+
+    act(() => {
+      stored.rows = stored.rows!.filter(({ id }) => id !== 'a')
+      live.changed()
+    })
+
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(focusedButton()).toBe('transaction-b')
+  })
+
+  it('opens in the list, on the chosen row, when a transaction is chosen', () => {
+    useList.setState({ chosen: 'b' })
+    render(<WithCommands />)
+
+    expect(focusedButton()).toBe('transaction-b')
   })
 })
