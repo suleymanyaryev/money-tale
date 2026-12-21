@@ -1,5 +1,5 @@
-import { convertMinor } from '@/shared/money/money'
 import { dateOf, shiftDay } from './days'
+import { rowValue } from './row-value'
 
 export interface ListedTransaction {
   id: string
@@ -20,7 +20,7 @@ export interface DayCard {
   /** Today, Yesterday or the weekday. */
   title: string
   monthYear: string
-  /** In the main currency, each row at its own stored rate. */
+  /** In the main currency at each row's own stored rate, or in the wallet's currency. */
   total: number
   rows: ListedTransaction[]
 }
@@ -36,7 +36,7 @@ function titleOf(date: string, today: string) {
 }
 
 /** Groups rows that are already in order. A day is where its first row is. */
-export function dayCards(rows: ListedTransaction[], today: string): DayCard[] {
+export function dayCards(rows: ListedTransaction[], today: string, inMain: boolean): DayCard[] {
   const cards: DayCard[] = []
   for (const row of rows) {
     let card = cards.find((candidate) => candidate.date === row.date)
@@ -53,7 +53,7 @@ export function dayCards(rows: ListedTransaction[], today: string): DayCard[] {
       cards.push(card)
     }
     card.rows.push(row)
-    card.total += convertMinor(row.amount, row.rate)
+    card.total += rowValue(row, inMain)
   }
   return cards
 }
