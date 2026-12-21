@@ -626,6 +626,20 @@ describe('panes', () => {
     expect(hasFocus(nameField())).toBe(true)
   })
 
+  it('makes the list one Tab stop, which the arrows move through', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.tab()
+    expect(hasFocus(screen.getByRole('button', { name: 'Apples' }))).toBe(false)
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: 'Food' }))).toBe(true)
+    await user.keyboard('{ArrowDown}')
+    await user.tab()
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: 'Apples' }))).toBe(true)
+  })
+
   it('moves between the list and the form with prefix 1 and prefix 2', async () => {
     useChosenCategory.setState({ chosen: 'bread' })
     const user = userEvent.setup()

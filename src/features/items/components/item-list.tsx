@@ -6,6 +6,8 @@ import { useChosenItem } from '../stores/chosen-item'
 
 export function ItemList({ items }: { items: ItemRow[] }) {
   const chosenId = useChosenItem((state) => state.chosen)
+  // The list is one Tab stop: the chosen row, or the first.
+  const tabbableId = items.some(({ id }) => id === chosenId) ? chosenId : items[0]?.id
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = items[index]!
@@ -35,6 +37,7 @@ export function ItemList({ items }: { items: ItemRow[] }) {
             id={`item-${id}`}
             type="button"
             aria-pressed={chosenId === id}
+            tabIndex={id === tabbableId ? 0 : -1}
             onClick={(event) => {
               // Safari does not focus a button when it is clicked, and the arrows need the focus.
               event.currentTarget.focus()

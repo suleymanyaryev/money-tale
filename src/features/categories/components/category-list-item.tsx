@@ -6,11 +6,13 @@ import { useChosenCategory } from '../stores/chosen-category'
 
 interface CategoryListItemProps {
   category: TreeRow
+  tabbable: boolean
   onKeyDown: (event: KeyboardEvent) => void
 }
 
 export function CategoryListItem({
   category: { id, name, icon, color, parent_id },
+  tabbable,
   onKeyDown,
 }: CategoryListItemProps) {
   const chosen = useChosenCategory((state) => state.chosen === id)
@@ -21,6 +23,7 @@ export function CategoryListItem({
         id={`category-${id}`}
         type="button"
         aria-pressed={chosen}
+        tabIndex={tabbable ? 0 : -1}
         onClick={(event) => {
           // Safari does not focus a button when it is clicked, and the arrows need the focus.
           event.currentTarget.focus()

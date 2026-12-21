@@ -559,6 +559,20 @@ describe('panes', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Cash')
   })
 
+  it('makes the list one Tab stop, which the arrows move through', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.tab()
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(false)
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: /Cash/ }))).toBe(true)
+    await user.keyboard('{ArrowDown}')
+    await user.tab()
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
   it('opens the form for a new wallet with prefix n, with the keyboard in it', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
