@@ -28,10 +28,13 @@ function keepTabInside(event: KeyboardEvent<HTMLElement>) {
     return
   }
   event.preventDefault()
-  // A list or a grid gives only its current row or cell a tab index, so it is one stop.
+  // A list or a grid gives only its current row or cell a tab index, so it is one stop. A group
+  // of radio buttons is one stop too, its checked one, as the browser would make it.
   const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('*')].filter(
     (element) =>
-      element.tabIndex >= 0 && !element.matches(':disabled') && element.checkVisibility(),
+      element.tabIndex >= 0 &&
+      !element.matches(':disabled, input[type="radio"]:not(:checked)') &&
+      element.checkVisibility(),
   )
   const from = event.target as Node
   // happy-dom, which the tests run in, says a node comes before itself.
