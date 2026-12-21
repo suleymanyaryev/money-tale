@@ -1,3 +1,5 @@
+import { oneWord } from './quick-line'
+
 export interface Suggestion {
   name: string
   create?: boolean
@@ -42,6 +44,10 @@ export function suggestionsFor(
   }
   return found
 }
+
+/** What goes into the line for a taken suggestion. */
+export const takenText = (list: 'item' | 'category' | 'wallet', name: string) =>
+  list === 'item' ? name : oneWord(name)
 
 /**
  * What Enter would take. `moved` is where the arrows put it. Without arrows "Create …" is never

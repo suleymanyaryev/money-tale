@@ -113,13 +113,14 @@ describe('reading a category', () => {
     expect(read('/taxi 20+15+20').draft).toMatchObject({ amount: 5500, categoryId: 'taxi' })
   })
 
-  it('lets the longest known name win', () => {
-    expect(read('/fruits & veggies 14').draft?.categoryId).toBe('fruits-veggies')
+  it('reads the name as one word, with _ for a space, whatever its letter case', () => {
+    expect(read('/fruits_&_veggies 14').draft?.categoryId).toBe('fruits-veggies')
+    expect(read('/FRUITS_&_Veggies 14').draft?.categoryId).toBe('fruits-veggies')
     expect(read('/fruits 14').draft?.categoryId).toBe('fruits')
   })
 
-  it('reads the words after the longest known name as the item', () => {
-    const reading = read('/fruits & veggies kiwi 14')
+  it('reads the words after the name as the item', () => {
+    const reading = read('/fruits_&_veggies kiwi 14')
     expect(reading.pieces.slice(0, 2)).toEqual([
       { kind: 'category', start: 0, end: 17, categoryId: 'fruits-veggies' },
       { kind: 'item', start: 18, end: 22, itemId: 'kiwi' },
@@ -127,9 +128,23 @@ describe('reading a category', () => {
     expect(reading.draft).toMatchObject({ categoryId: 'fruits-veggies', itemId: 'kiwi' })
   })
 
-  it('cannot read words after the known name that are no item', () => {
-    const reading = read('/fruits & veggies mango 14')
-    expect(unreadable('/fruits & veggies mango 14')).toHaveLength(1)
+  it('cannot read words after the name that are no item', () => {
+    const reading = read('/fruits_&_veggies mango 14')
+    expect(unreadable('/fruits_&_veggies mango 14')).toHaveLength(1)
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('reads spaces in the name as the end of the name', () => {
+    const reading = read('/fruits & veggies kiwi 14')
+    expect(reading.pieces.slice(0, 2)).toEqual([
+      { kind: 'category', start: 0, end: 7, categoryId: 'fruits' },
+      {
+        kind: 'unreadable',
+        start: 8,
+        end: 22,
+        reason: 'No item “& veggies kiwi”. Pick one, or choose Create …',
+      },
+    ])
     expect(reading.draft).toBeUndefined()
   })
 
@@ -254,8 +269,23 @@ describe('the name being typed at the end', () => {
     expect(read('5 /').typing).toEqual({ list: 'category', start: 3, end: 3, text: '' })
   })
 
+  it('is the name with spaces, though it is typed with _', () => {
+    expect(read('5 /fruits_&_ve').typing).toEqual({
+      list: 'category',
+      start: 3,
+      end: 14,
+      text: 'fruits & ve',
+    })
+    expect(read('5 $home_sa').typing).toEqual({
+      list: 'wallet',
+      start: 3,
+      end: 10,
+      text: 'home sa',
+    })
+  })
+
   it('is the item after a known category name', () => {
-    expect(read('/fruits & veggies ki').typing).toEqual({
+    expect(read('/fruits_&_veggies ki').typing).toEqual({
       list: 'item',
       start: 18,
       end: 20,
@@ -280,8 +310,16 @@ describe('reading a wallet', () => {
     expect(reading.draft).toMatchObject({ walletId: 'dollars', amount: 2000 })
   })
 
-  it('lets the longest known name win', () => {
-    expect(read('$home safe 20').draft?.walletId).toBe('home safe')
+  it('reads the name as one word, with _ for a space', () => {
+    expect(read('$home_safe 20').draft?.walletId).toBe('home safe')
+    expect(read('$HOME_safe potato 20').draft).toMatchObject({
+      walletId: 'home safe',
+      itemId: 'potato',
+    })
+  })
+
+  it('reads spaces in the name as the end of the name', () => {
+    expect(unreadable('$home safe 20')).toHaveLength(2)
   })
 
   it('takes the decimals of the typed wallet, wherever in the line it stands', () => {

@@ -88,6 +88,9 @@ interface Word {
   end: number
 }
 
+/** A name after a marker is one word, so `_` stands for each space. */
+export const oneWord = (name: string) => name.replaceAll(' ', '_')
+
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
 const discountWord = /^-\d+%$/
@@ -351,7 +354,7 @@ function readItem(run: Word[], items: Named[]): ReadRun {
   return { pieces: [piece], typing }
 }
 
-/** The longest known name wins; the words after it are read as the item. */
+/** The name after the marker is its word, with `_` for a space; the words after it are the item. */
 function readName(
   run: Word[],
   list: Named[],
@@ -359,46 +362,23 @@ function readName(
   items: Named[],
   idOf: (id: string) => { categoryId: string } | { walletId: string },
 ): ReadRun {
-  const start = run[0]!.start
-  const marker = kind === 'category' ? '/' : '$'
-  const names = run
-    .map((word, index) =>
-      index === 0 ? { ...word, text: word.text.slice(1), start: word.start + 1 } : word,
-    )
-    .filter((word) => word.text)
-  if (names.length === 0) {
-    const at = start + marker.length
-    return {
-      pieces: [unread(run, `Type a ${kind} name after ${marker}.`)],
-      typing: { list: kind, start: at, end: at, text: '' },
-    }
-  }
+  const marker = run[0]!
+  const nameStart = marker.start + 1
+  const name = marker.text.slice(1).replaceAll('_', ' ')
+  const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
+  const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text: name }
 
-  const name = (words: Word[]) => words.map((word) => word.text).join(' ')
-  for (let count = names.length; count > 0; count--) {
-    const found = list.find(
-      (candidate) => candidate.name.toLowerCase() === name(names.slice(0, count)).toLowerCase(),
-    )
-    if (found) {
-      const known = { kind, start, end: names[count - 1]!.end, ...idOf(found.id) } as Piece
-      if (count === names.length) {
-        return { pieces: [known], typing: typingOf(kind, names) }
-      }
-      const rest = readItem(names.slice(count), items)
-      return { pieces: [known, ...rest.pieces], typing: rest.typing }
-    }
+  if (!name) {
+    const reason = `Type a ${kind} name after ${marker.text[0]}.`
+    return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
   }
-
-  const reason =
+  const found = list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  const unknown =
     kind === 'category'
-      ? `No category “${name(names)}”. Categories are added on the Categories page.`
-      : `No wallet “${name(names)}”.`
-  return { pieces: [unread(run, reason)], typing: typingOf(kind, names) }
+      ? `No category “${name}”. Categories are added on the Categories page.`
+      : `No wallet “${name}”.`
+  const piece: Piece = found
+    ? ({ kind, start: marker.start, end: marker.end, ...idOf(found.id) } as Piece)
+    : unread([marker], unknown)
+  return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
 }
-
-const typingOf = (list: 'category' | 'wallet', names: Word[]): TypingName => ({
-  list,
-  start: names[0]!.start,
-  end: names.at(-1)!.end,
-  text: names.map((word) => word.text).join(' '),
-})

@@ -100,7 +100,7 @@ describe('as a quick line', () => {
   })
 
   it('reads back money in, names of several words, to finish and a year ago', () => {
-    const { reading } = readBack({
+    const { text, reading } = readBack({
       amount: 123_456,
       itemId: 'labneh',
       categoryId: 'fruits-veggies',
@@ -110,6 +110,7 @@ describe('as a quick line', () => {
       note: 'a; b',
     })
 
+    expect(text).toContain('/Fruits_&_veggies $Home_safe ')
     expect(reading.draft).toEqual({
       date: '2025-02-03',
       walletId: 'home-safe',

@@ -4,7 +4,13 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import { readQuickLine } from '../logic/quick-line'
-import { highlighted, suggestionKey, suggestionsFor, type Suggestion } from '../logic/suggestions'
+import {
+  highlighted,
+  suggestionKey,
+  suggestionsFor,
+  takenText,
+  type Suggestion,
+} from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
@@ -97,7 +103,7 @@ export function QuickLine({
       setRefusal(created.refusal)
       return
     }
-    change(`${text.slice(0, typing!.start)}${suggestion.name} `)
+    change(`${text.slice(0, typing!.start)}${takenText(typing!.list, suggestion.name)} `)
     inputRef.current?.focus()
   }
 

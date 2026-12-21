@@ -2,6 +2,7 @@ import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
+import { oneWord } from './quick-line'
 
 export const detailFields = [
   'item',
@@ -79,8 +80,8 @@ export function asQuickLine(row: ListedTransaction, { items, categories, wallets
   return [
     items.find(({ id }) => id === row.itemId)?.name,
     editableAmount(Math.abs(row.amount), wallet.currency),
-    category && `/${category.name}`,
-    `$${wallet.name}`,
+    category && `/${oneWord(category.name)}`,
+    `$${oneWord(wallet.name)}`,
     // The whole date, because a short one reads as the latest such day, which may be another year.
     `date:${row.date}`,
     row.toFinish === 1 && '?',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highlighted, moveHighlight, suggestionKey, suggestionsFor } from './suggestions'
+import { highlighted, moveHighlight, suggestionKey, suggestionsFor, takenText } from './suggestions'
 
 const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
@@ -95,5 +95,16 @@ describe('the keys of the suggestions', () => {
     expect(suggestionKey('Enter', list, 0)).toBeUndefined()
     expect(suggestionKey('Tab', [], undefined)).toBeUndefined()
     expect(suggestionKey('ArrowDown', [], undefined)).toBeUndefined()
+  })
+})
+
+describe('the text a taken suggestion writes', () => {
+  it('writes a category or wallet name as one word, with _ for a space', () => {
+    expect(takenText('category', 'Fruits & veggies')).toBe('Fruits_&_veggies')
+    expect(takenText('wallet', 'Home safe')).toBe('Home_safe')
+  })
+
+  it('writes an item name as it is, because an item runs over spaces', () => {
+    expect(takenText('item', 'Sweet potato')).toBe('Sweet potato')
   })
 })
