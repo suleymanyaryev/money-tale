@@ -9,9 +9,8 @@ import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
-import { deleteChosen } from './utils/delete-transaction'
+import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
-import { deleteSelectedRow } from './utils/grid-selection'
 import { openAdd } from './utils/open-add'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
