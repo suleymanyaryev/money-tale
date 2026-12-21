@@ -1,6 +1,6 @@
 import { IntegrityError } from '@/db/integrity'
 import { addTransaction, changeTransaction } from '@/db/transactions'
-import { readCell, type CellChange, type GridField, type GridRow } from '../logic/cell-value'
+import { readCell, type CellChange, type CellField, type GridRow } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { createItem } from './create-item'
@@ -8,15 +8,17 @@ import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
 
-const rejection = (rowId: string, field: GridField) => `${rowId}:${field}`
+type KeptField = CellField | 'finish'
 
-function reject(rowId: string, field: GridField, text: string, reason: string) {
+const rejection = (rowId: string, field: KeptField) => `${rowId}:${field}`
+
+function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
     rejected: { ...rejected, [rejection(rowId, field)]: { text, reason } },
   }))
 }
 
-function keep(rowId: string, field: GridField) {
+function keep(rowId: string, field: KeptField) {
   useGrid.setState(({ rejected }) => ({ rejected: withoutKey(rejected, rejection(rowId, field)) }))
 }
 
@@ -26,7 +28,7 @@ function keep(rowId: string, field: GridField) {
  */
 export async function editCell(
   row: GridRow,
-  field: GridField,
+  field: CellField,
   text: string,
   lists: Lists,
   create = false,
@@ -48,15 +50,33 @@ export async function editCell(
     change = reading.change
   }
 
+  await keepOrReject(row.id, field, text, () =>
+    row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change),
+  )
+}
+
+/** "To finish" is a yes or no, so it is switched and not typed. */
+export async function switchFinish(row: GridRow) {
+  await keepOrReject(row.id, 'finish', row.toFinish ? 'no' : 'yes', () =>
+    changeTransaction(row.id, { toFinish: !row.toFinish }),
+  )
+}
+
+async function keepOrReject(
+  rowId: string,
+  field: KeptField,
+  text: string,
+  save: () => Promise<unknown>,
+) {
   try {
-    await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
-    keep(row.id, field)
+    await save()
+    keep(rowId, field)
   } catch (error) {
     if (error instanceof IntegrityError) {
-      reject(row.id, field, text, error.message)
+      reject(rowId, field, text, error.message)
     } else {
       console.error('Could not save the change', error)
-      reject(row.id, field, text, 'Could not save the change.')
+      reject(rowId, field, text, 'Could not save the change.')
     }
   }
 }
