@@ -10,7 +10,7 @@ On GitHub, the milestone `v1` holds one issue per milestone here. The issues onl
 | 2 | [Wallets, currencies and rates](02-wallets-currencies-and-rates.md) | Wallets, opening balances, the main currency, own rates, balances. Done |
 | 3 | [Categories](03-categories.md) | The category tree, the starting list, the categories page |
 | 4 | [Entering single lines](04-entering-single-lines.md) | The entering place, the quick line, the day's rows, items |
-| 5 | [People, events, tags and shops](05-people-events-tags-and-shops.md) | The four fields and their list pages |
+| 5 | [People, events, tags and shops](05-people-events-tags-and-shops.md) | The four fields and the Lists page |
 | 6 | [Receipts](06-receipts.md) | Receipts with a header, a total check and discounts |
 | 7 | [Quantity, units and products](07-quantity-units-and-products.md) | Quantity, unit, size, products, the last price hint |
 | 8 | [Transfers and money details](08-transfers-and-money-details.md) | Transfers with a fee, original amount and rate, refunds, periods |

@@ -200,8 +200,8 @@ Stories:
 Rules:
 
 - **Person** is one list for "for whom" on an expense, "from whom" on an income, and debts. An entry may be a single person, a group (Guests, Sisters) or an organisation (an employer).
-- An **Event** has a name and an optional start and end date. Version 1 has the event list, the event field and filtering by event. Event budgets and an event page are later.
-- **Tags** are flat, with no parent. A tag never repeats the category, item, person, event or shop.
+- An **Event** has a name and an optional start date and end date, each on its own, so an event that has started can have no end yet. The end is never before the start. Version 1 has the event list, the event field and filtering by event. Event budgets and an event page are later.
+- **Tags** are flat, with no parent. A tag should not repeat the category, item, person, event or shop; this is advice to the user, and the app does not refuse such a tag.
 - The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
 - A **Shop** is a name only. Two branches are two shops only if the user names them so.
 - A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions.
@@ -299,7 +299,7 @@ Saving:
 
 The quick line is a shorthand over the fields, in the way the CSS `border` property is a shorthand for the separate border properties. Only the fields are stored; the typed text is thrown away, and a saved transaction is edited in its fields.
 
-There is no separator between fields. A piece ends where the next marker, `name:value` or bare number starts. Frequent fields have a one-character marker, rare fields are `name:value`, and the item has no marker.
+There is no separator between fields. A marker's name is one word, and the bare text (the item) runs until the next marker, `name:value` or bare number starts. Frequent fields have a one-character marker, rare fields are `name:value`, and the item has no marker.
 
 | Field | Written as | Example |
 |---|---|---|
@@ -307,14 +307,14 @@ There is no separator between fields. A piece ends where the next marker, `name:
 | Category | `/` | `/taxi` |
 | Person | `@` | `@wife` |
 | Tag | `#` | `#bribe` |
-| Event | `^` | `^ramadan-2026` |
+| Event | `^` | `^Ramadan_2026` |
 | Wallet | `$` | `$cash` |
 | Quantity | `x` | `x1.21 kg` |
 | Amount | bare number | `11.64` |
 | Refund mark | `!refund` | |
 | "To finish" mark | a lone `?` | `taxi 20 ?` |
 | Note | `;` then anything, always last | `; paid at the door` |
-| Shop | `shop:` | `shop:ak gaya` |
+| Shop | `shop:` | `shop:Ak_gaya` |
 | Date | `date:` | `date:12-18` |
 | Period | `period:` | `period:2026-10`, `period:2026-06..2026-11` |
 | Original amount | `orig:` | `orig:50usd` |
@@ -324,8 +324,11 @@ There is no separator between fields. A piece ends where the next marker, `name:
 
 Names:
 
-- A name runs until the next marker or until it is picked from the suggestions, so `labneh cheese x1 pack 32` needs no quotes or dashes.
-- When a marker's name is followed by more words, the longest known name wins and the rest is read as the item, so `@wife potato 5` works.
+- A marker's name (`/`, `$`, `@`, `#`, `^`, `shop:`) is one word, and `_` in it stands for a space, as in Tailwind's arbitrary values: `^Ramadan_2026` is the event "Ramadan 2026", `/fruits_&_veggies` the category "Fruits & veggies". So `@wife potato 5` is the person Wife and the item Potato. Names never contain `_`.
+- Names are found ignoring letter case. "Create …" keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
+- Picking a suggestion writes the name with `_` for its spaces.
+- The item has no marker and runs until the next marker or number, so `labneh cheese x1 pack 32` needs no quotes or dashes.
+- The same person, tag, event or shop typed twice is kept once, with a warning. Two different events or shops on one line cannot be read.
 - The bare text searches items and products together.
 - A category can only be picked, never created from the line.
 
@@ -366,7 +369,7 @@ sleepy newborn x2 pack (40 item) 300 -10%
 persil 3kg x1 pack 185 was:210
 water x1 bottle (20 l) 18 $cash
 pepsi x1 bottle 5 @guests
-kiwi x0.5 kg 14 /fruits & veggies
+kiwi x0.5 kg 14 /fruits_&_veggies
 juice x1 item 12 !refund ; returned, was expired
 ```
 
@@ -376,7 +379,7 @@ Single lines:
 /taxi 20+15+20
 /pharmacy @father 86 ; blood pressure pills
 /salary @ykjam 9000 period:2026-11
-/gifts @sisters 900 orig:50usd ^wife-birthday
+/gifts @sisters 900 orig:50usd ^wife_birthday
 /barbershop 40 ?
 /debt @ali -500
 $usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar

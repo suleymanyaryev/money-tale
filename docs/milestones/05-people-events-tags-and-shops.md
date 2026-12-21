@@ -15,7 +15,7 @@
 
 [People, events, tags and shops](../planning/feature-scope.md#people-events-tags-and-shops).
 
-The rows get the fields people, tags and event, and a single line's shop goes in the "More" field. The quick line now also reads `@` person, `#` tag, `^` event and `shop:`.
+The rows get the fields people, tags and event, and a single line's shop goes in the "More" field. The quick line now also reads `@` person, `#` tag, `^` event and `shop:`. Every marker's name is one word with `_` for a space (`^Ramadan_2026`), also for `/` and `$`.
 
 ## Not included
 
@@ -31,7 +31,7 @@ The rows get the fields people, tags and event, and a single line's shop goes in
 - [ ] A new person, event, tag or shop is created only through "Create ..."
 - [ ] Merging two people leaves one link on a transaction that had both
 - [ ] An entry that a transaction uses cannot be deleted
-- [ ] An event can have a start date and an end date, or neither
+- [ ] An event can have a start date, an end date, both or neither, and the end is never before the start
 
 ## Tables released
 
