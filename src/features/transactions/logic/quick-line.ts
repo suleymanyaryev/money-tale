@@ -432,7 +432,6 @@ function readItem(run: Word[], items: Named[]): ReadRun {
   return { pieces: [piece], typing }
 }
 
-/** The name after the marker is its word, with `_` for a space; the words after it are the item. */
 function readName(
   run: Word[],
   list: Named[],

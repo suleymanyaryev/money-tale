@@ -18,7 +18,6 @@ interface Lists {
   shops: { name: string }[]
 }
 
-/** Only these are made from the line, by choosing "Create …". */
 export type CreatableList = 'item' | 'person' | 'tag' | 'event' | 'shop'
 
 export type ListName = CreatableList | 'category' | 'wallet'
@@ -29,7 +28,6 @@ const isCreatable = (list: ListName): list is CreatableList => creatable.has(lis
 
 const shown = 6
 
-/** A category or a wallet is never created from the line. */
 export function suggestionsFor(list: ListName, text: string, lists: Lists): Suggestion[] {
   const typed = text.trim()
   if (!typed && list === 'item') {
@@ -63,7 +61,6 @@ export function suggestionsFor(list: ListName, text: string, lists: Lists): Sugg
   return found
 }
 
-/** What goes into the line for a taken suggestion. */
 export const takenText = (list: ListName, name: string) => (list === 'item' ? name : oneWord(name))
 
 /**
