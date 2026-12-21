@@ -109,7 +109,7 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
     .toEqual(['Cash', 'Savings', 'Card', 'Jar'])
 })
 
-test('opens Wallets with w, and lists its keys in the palette and Settings', async ({
+test('opens Wallets with the prefix and w, and lists its keys in the palette and Settings', async ({
   page,
   app,
 }) => {
