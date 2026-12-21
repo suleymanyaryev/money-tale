@@ -1,0 +1,98 @@
+import { expect, userEvent } from 'storybook/test'
+import preview from '../../../../.storybook/preview'
+import type { CategoryLook } from '../logic/category-looks'
+import type { GridRow } from '../logic/cell-value'
+import { useGrid } from '../stores/grid'
+import { BatchGrid } from './batch-grid'
+
+const looks = new Map<string, CategoryLook>([
+  ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
+  ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+])
+const row = (id: string, extra: Partial<GridRow>): GridRow => ({
+  id,
+  saved: true,
+  date: '2026-12-18',
+  itemId: 'ride',
+  amount: -2000,
+  categoryId: 'taxi',
+  walletId: 'cash',
+  note: 'airport',
+  toFinish: false,
+  ...extra,
+})
+
+const meta = preview.meta({
+  component: BatchGrid,
+  args: {
+    today: '2026-12-21',
+    date: '2026-12-18',
+    rows: [
+      row('a', {}),
+      row('b', { amount: 900_000, categoryId: 'salary', itemId: null, note: '' }),
+      row('c', { categoryId: null, toFinish: true, date: '2026-12-17' }),
+    ],
+    looks,
+    items: [{ id: 'ride', name: 'Ride' }],
+    categories: [
+      { id: 'taxi', name: 'Taxi', archived: 0 },
+      { id: 'salary', name: 'Salary', archived: 0 },
+    ],
+    wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 }],
+  },
+  beforeEach: () => {
+    useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
+  },
+  decorators: [(Story) => <div className="w-[860px]">{Story()}</div>],
+  parameters: { layout: 'fullscreen' },
+})
+
+export const Empty = meta.story({
+  args: { rows: [] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Nothing in this batch yet')).toBeVisible()
+  },
+})
+
+export const SavedRows = meta.story({
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()
+    await expect(canvas.queryByText('date:2026-12-18')).toBeNull()
+    await expect(canvas.getByText('to finish')).toBeVisible()
+  },
+})
+
+export const ARowNotSavedYet = meta.story({
+  args: {
+    rows: [
+      row('empty-1', { saved: false, amount: null, itemId: null, categoryId: null, note: '' }),
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('not saved')).toBeVisible()
+  },
+})
+
+export const ARefusedValue = meta.story({
+  beforeEach: () => {
+    useGrid.setState({
+      selected: { rowId: 'a', col: 1 },
+      rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Not kept. Use at most 2 decimals.')).toBeVisible()
+    await expect(canvas.getByText('not kept')).toBeVisible()
+  },
+})
+
+export const EditingWithSuggestions = meta.story({
+  beforeEach: () => {
+    useGrid.setState({ selected: { rowId: 'a', col: 2 }, editing: 'Taxi' })
+  },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Edit category' })
+    await userEvent.type(input, '{Control>}a{/Control}sal')
+    await expect(canvas.getByRole('option', { name: 'Salary' })).toBeVisible()
+  },
+})

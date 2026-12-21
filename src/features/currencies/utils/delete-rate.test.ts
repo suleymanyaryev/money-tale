@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { deleteRateWithUndo } from './delete-rate'
 
@@ -29,7 +29,7 @@ describe('deleting a rate', () => {
 
   it('says why Undo was refused', async () => {
     restoreRate.mockRejectedValueOnce(
-      new IntegrityError('There is a rate for the same currency and date again'),
+      new IntegrityError('There is a rate for the same currency and date again.'),
     )
     await deleteRateWithUndo('r1')
     await message()?.undo?.()

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mainCurrencyQuery, setMainCurrency } from './data-settings'
-import { IntegrityError } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { saveSetting } from './settings'
 import { testDb } from './test-db'
@@ -90,5 +90,32 @@ describe('main currency with rates', () => {
     await tx.execute('DELETE FROM rates')
     await setMainCurrency('EUR')
     expect(await readMainCurrency()).toEqual({ value: 'EUR' })
+  })
+})
+
+const addTransaction = async () => {
+  await tx.execute(
+    "INSERT INTO wallets (id, name, currency, opening_balance, position, archived, created_at, updated_at) VALUES ('w', 'Cash', 'TMT', 0, 0, 0, 'now', 'now')",
+  )
+  await tx.execute(
+    "INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES ('t', '2026-12-18', 'w', -100, 1, NULL, NULL, '', 0, 'now', 'now')",
+  )
+}
+
+describe('main currency with transactions', () => {
+  it('cannot be changed, and says why', async () => {
+    await setMainCurrency('TMT')
+    await addTransaction()
+    const failure = setMainCurrency('EUR')
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('transactions')
+    expect(await readMainCurrency()).toEqual({ value: 'TMT' })
+  })
+
+  it('accepts the same currency again', async () => {
+    await setMainCurrency('TMT')
+    await addTransaction()
+    await setMainCurrency('TMT')
+    expect(await readMainCurrency()).toEqual({ value: 'TMT' })
   })
 })

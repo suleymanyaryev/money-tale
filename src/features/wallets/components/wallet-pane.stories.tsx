@@ -1,5 +1,5 @@
 import { expect, fn } from 'storybook/test'
-import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import preview from '../../../../.storybook/preview'
 import { WalletPane } from './wallet-pane'
 

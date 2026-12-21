@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
 import { useMergeSelect } from '../stores/merge-select'
 import { openMergeSelect } from '../utils/open-merge-select'

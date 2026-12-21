@@ -1,13 +1,30 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
-import { assertExists, assertUnique, IntegrityError } from './integrity'
+import { assertExists, assertUnique } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
-/** The balance is worked out here, never stored. */
+/** The balance is the opening balance plus the wallet's transactions, worked out here, never stored. */
 export const walletsQuery = db
   .selectFrom('wallets')
-  .select(['id', 'name', 'currency', 'opening_balance as balance', 'archived'])
+  .select((eb) => [
+    'id',
+    'name',
+    'currency',
+    eb(
+      'opening_balance',
+      '+',
+      eb.fn.coalesce(
+        eb
+          .selectFrom('transactions')
+          .select((inner) => inner.fn.sum<number>('amount').as('total'))
+          .whereRef('transactions.wallet_id', '=', 'wallets.id'),
+        eb.lit(0),
+      ),
+    ).as('balance'),
+    'archived',
+  ])
   .orderBy('position')
 
 export const usedCurrenciesQuery = db.selectFrom('wallets').select('currency').distinct()
@@ -33,6 +50,13 @@ export async function saveWallet(draft: WalletDraft) {
     if (draft.id) {
       await assertExists(tx, 'wallets', draft.id)
       await assertNotArchived(tx, draft.id)
+      const before = await tx.getOptional<{ currency: string }>(
+        'SELECT currency FROM wallets WHERE id = ?',
+        [draft.id],
+      )
+      if (before!.currency !== draft.currency && (await hasTransactions(tx, draft.id))) {
+        throw new IntegrityError('The currency cannot change, because the wallet has transactions.')
+      }
       await tx.execute(
         'UPDATE wallets SET name = ?, currency = ?, opening_balance = ?, updated_at = ? WHERE id = ?',
         [name, draft.currency, draft.openingBalance, now, draft.id],
@@ -76,6 +100,12 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
   })
 }
 
+async function hasTransactions(tx: WriteTx, walletId: string) {
+  return Boolean(
+    await tx.getOptional('SELECT id FROM transactions WHERE wallet_id = ? LIMIT 1', [walletId]),
+  )
+}
+
 async function assertNotArchived(tx: WriteTx, id: string) {
   const row = await tx.getOptional<{ archived: number }>(
     'SELECT archived FROM wallets WHERE id = ?',
@@ -90,9 +120,8 @@ async function assertNotArchived(tx: WriteTx, id: string) {
 export async function archiveWallet(id: string) {
   await powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
-    // The balance is the opening balance until transactions exist.
     const row = await tx.getOptional<{ balance: number }>(
-      'SELECT opening_balance AS balance FROM wallets WHERE id = ?',
+      'SELECT opening_balance + COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = wallets.id), 0) AS balance FROM wallets WHERE id = ?',
       [id],
     )
     if (row!.balance !== 0) {
@@ -120,6 +149,9 @@ export async function unarchiveWallet(id: string) {
 export async function deleteWallet(id: string) {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
+    if (await hasTransactions(tx, id)) {
+      throw new IntegrityError('This wallet has transactions, so it cannot be deleted.')
+    }
     const row = await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
       id,
     ])

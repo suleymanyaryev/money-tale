@@ -1,0 +1,80 @@
+import type { RefObject } from 'react'
+import { cn } from '@/shared/lib/cn'
+import { formatAmount } from '@/shared/money/money'
+import type { CategoryLook } from '../logic/category-looks'
+import {
+  cellText,
+  gridFields,
+  rejectionKey,
+  type GridField,
+  type GridRow,
+} from '../logic/cell-value'
+import { gridKey } from '../logic/grid-keys'
+import { useGrid } from '../stores/grid'
+import { CellEditor } from './cell-editor'
+import { FinishMark } from './finish-mark'
+import { GridCell } from './grid-cell'
+
+interface BatchRowProps {
+  row: GridRow
+  /** With nothing selected, the first cell of the first row is where Tab lands. */
+  first: boolean
+  look: CategoryLook | undefined
+  lists: Parameters<typeof cellText>[2]
+  editorLists: Parameters<typeof CellEditor>[0]['lists']
+  onEnd: (
+    field: GridField,
+    end: { text: string; create: boolean },
+    key: Parameters<typeof gridKey>[1],
+  ) => void
+  /** For the selected cell, which takes the focus when it is not edited. */
+  focusRef: RefObject<HTMLTableCellElement | null>
+}
+
+export function BatchRow({ row, first, look, lists, editorLists, onEnd, focusRef }: BatchRowProps) {
+  const selected = useGrid((state) => state.selected)
+  const editing = useGrid((state) => state.editing)
+  const rejected = useGrid((state) => state.rejected)
+  const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
+  return (
+    <tr className="h-10 border-b border-edge">
+      {gridFields.map((field, col) => (
+        <GridCell
+          key={field}
+          row={row}
+          field={field}
+          col={col}
+          tabbable={
+            selected ? selected.rowId === row.id && selected.col === col : first && col === 0
+          }
+          selected={selected?.rowId === row.id && selected.col === col}
+          editing={selected?.rowId === row.id && selected.col === col ? editing : undefined}
+          rejection={rejected[rejectionKey(row.id, field)]}
+          text={cellText(row, field, lists)}
+          look={look}
+          currency={lists.currency}
+          lists={editorLists}
+          onEnd={(end, key) => onEnd(field, end, key)}
+          focusRef={focusRef}
+        />
+      ))}
+      <td className="px-2">
+        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          {refused && (
+            <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
+          )}
+          {row.saved ? (
+            <>
+              {row.toFinish && <FinishMark />}
+              <span className={cn('tabular-nums', row.amount! > 0 && 'text-good')}>
+                {formatAmount(row.amount!, lists.currency)} {lists.currency}
+              </span>
+            </>
+          ) : (
+            <span className="rounded-sm bg-tint px-1 text-xs text-muted">not saved</span>
+          )}
+        </span>
+      </td>
+    </tr>
+  )
+}

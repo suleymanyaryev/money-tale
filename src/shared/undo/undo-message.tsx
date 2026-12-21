@@ -1,23 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { Button } from '@/shared/ui/button'
-import { showMessage, useUndoStore } from './undo-store'
+import { runUndo, useUndoStore } from './undo-store'
 
 const showFor = 6000
-
-async function runUndo(undo: () => Promise<void>) {
-  useUndoStore.setState({ message: undefined })
-  try {
-    await undo()
-  } catch (error) {
-    console.error('Could not undo', error)
-    showMessage('Could not undo.')
-  }
-}
 
 /** Mount once in the app shell. */
 export function UndoMessage() {
   const message = useUndoStore((state) => state.message)
+  const place = useUndoStore((state) => state.place)
   // Remembers which message has the focus, so that a later message does not inherit the pause.
   const [focused, setFocused] = useState<typeof message>()
 
@@ -36,7 +28,7 @@ export function UndoMessage() {
   )
   useCommands(commands)
 
-  return (
+  const box = (
     <div role="status">
       {message && (
         <div
@@ -50,4 +42,5 @@ export function UndoMessage() {
       )}
     </div>
   )
+  return place ? createPortal(box, place) : box
 }

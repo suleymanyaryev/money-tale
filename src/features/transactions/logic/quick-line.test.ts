@@ -1,0 +1,455 @@
+import { describe, expect, it } from 'vitest'
+import { readQuickLine } from './quick-line'
+
+const categories = [
+  { id: 'taxi', name: 'Taxi' },
+  { id: 'fruits', name: 'Fruits' },
+  { id: 'fruits-veggies', name: 'Fruits & veggies' },
+  { id: 'cafe', name: 'Кафе' },
+]
+const items = [
+  { id: 'potato', name: 'Potato' },
+  { id: 'labneh', name: 'Labneh cheese' },
+  { id: 'kiwi', name: 'Kiwi' },
+  { id: 'bread', name: 'Хлеб' },
+]
+const lastCategories = { potato: 'fruits', labneh: 'archived-category', bread: 'cafe' }
+const wallets = [
+  { id: 'cash', name: 'Cash', currency: 'TMT' as const },
+  { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
+  { id: 'home safe', name: 'Home safe', currency: 'TMT' as const },
+]
+
+const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
+  readQuickLine({
+    text,
+    categories,
+    wallets,
+    items,
+    lastCategories,
+    date: '2026-12-10',
+    walletId,
+    today,
+  })
+
+const unreadable = (text: string) =>
+  read(text).pieces.filter((piece) => piece.kind === 'unreadable')
+
+describe('reading an amount', () => {
+  it('reads a bare number into minor units of the wallet currency', () => {
+    expect(read('20').draft).toEqual({
+      date: '2026-12-10',
+      walletId: 'cash',
+      amount: 2000,
+      categoryId: null,
+      itemId: null,
+      note: '',
+      toFinish: true,
+    })
+  })
+
+  it.each([
+    ['11.64', 1164],
+    ['11,64', 1164],
+    ['7.5', 750],
+  ])('reads %s with either decimal mark', (text, minor) => {
+    expect(read(text).draft?.amount).toBe(minor)
+  })
+
+  it('adds the parts of a sum and stores only the total', () => {
+    const reading = read('20+15+20.50')
+    expect(reading.draft?.amount).toBe(5550)
+    expect(reading.pieces).toEqual([{ kind: 'amount', start: 0, end: 11, minor: 5550 }])
+  })
+
+  it('adds a sum without floating point drift', () => {
+    expect(read('0.1+0.2').draft?.amount).toBe(30)
+  })
+
+  it('cannot read more decimals than the currency has, and says so', () => {
+    const reading = read('1.234')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces).toEqual([
+      { kind: 'unreadable', start: 0, end: 5, reason: 'Use at most 2 decimals.' },
+    ])
+    expect(reading.cannotSave).toBe('Use at most 2 decimals.')
+  })
+
+  it('reads a second amount as unreadable', () => {
+    const reading = read('20 15')
+    expect(reading.draft).toBeUndefined()
+    expect(unreadable('20 15')).toEqual([
+      { kind: 'unreadable', start: 3, end: 5, reason: 'A line has one amount.' },
+    ])
+  })
+
+  it('needs an amount to save anything', () => {
+    for (const text of ['', ' ', '/taxi']) {
+      const reading = read(text)
+      expect(reading.draft).toBeUndefined()
+      expect(reading.cannotSave).toBe('Add an amount')
+    }
+  })
+
+  it('cannot save without a wallet', () => {
+    expect(read('20', 'nowhere').cannotSave).toBe('Choose a wallet')
+  })
+})
+
+describe('reading a category', () => {
+  it('reads / and a known name, whatever its letter case', () => {
+    const reading = read('/taxi 20')
+    expect(reading.pieces).toEqual([
+      { kind: 'category', start: 0, end: 5, categoryId: 'taxi' },
+      { kind: 'amount', start: 6, end: 8, minor: 2000 },
+    ])
+    expect(reading.draft?.categoryId).toBe('taxi')
+    expect(read('/TAXI 20').draft?.categoryId).toBe('taxi')
+    expect(read('/кафе 20').draft?.categoryId).toBe('cafe')
+  })
+
+  it('reads the pieces in any order', () => {
+    expect(read('20 /taxi').draft).toMatchObject({ amount: 2000, categoryId: 'taxi' })
+    expect(read('/taxi 20+15+20').draft).toMatchObject({ amount: 5500, categoryId: 'taxi' })
+  })
+
+  it('lets the longest known name win', () => {
+    expect(read('/fruits & veggies 14').draft?.categoryId).toBe('fruits-veggies')
+    expect(read('/fruits 14').draft?.categoryId).toBe('fruits')
+  })
+
+  it('reads the words after the longest known name as the item', () => {
+    const reading = read('/fruits & veggies kiwi 14')
+    expect(reading.pieces.slice(0, 2)).toEqual([
+      { kind: 'category', start: 0, end: 17, categoryId: 'fruits-veggies' },
+      { kind: 'item', start: 18, end: 22, itemId: 'kiwi' },
+    ])
+    expect(reading.draft).toMatchObject({ categoryId: 'fruits-veggies', itemId: 'kiwi' })
+  })
+
+  it('cannot read words after the known name that are no item', () => {
+    const reading = read('/fruits & veggies mango 14')
+    expect(unreadable('/fruits & veggies mango 14')).toHaveLength(1)
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('says that categories are added on the Categories page when the name is unknown', () => {
+    const reading = read('/groceries 14')
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 10,
+      reason: 'No category “groceries”. Categories are added on the Categories page.',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('refuses an empty name after /', () => {
+    expect(unreadable('/ 20')[0]?.reason).toBe('Type a category name after /.')
+  })
+})
+
+describe('reading an item', () => {
+  it('reads bare text as a known item, whatever its letter case', () => {
+    const reading = read('POTATO 11.64')
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, itemId: 'potato' })
+    expect(reading.draft).toMatchObject({ itemId: 'potato', amount: 1164 })
+    expect(read('хлеб 3').draft?.itemId).toBe('bread')
+  })
+
+  it('lets a name run until the next marker or number', () => {
+    const reading = read('labneh cheese 32 /taxi')
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, itemId: 'labneh' })
+    expect(reading.draft).toMatchObject({ itemId: 'labneh', amount: 3200, categoryId: 'taxi' })
+  })
+
+  it('reads an item after the amount and between other pieces', () => {
+    expect(read('11.64 potato').draft).toMatchObject({ itemId: 'potato', amount: 1164 })
+    expect(read('/taxi potato 5 $dollars').draft).toMatchObject({ itemId: 'potato' })
+  })
+
+  it('cannot read an unknown item, offers to create it, and saves nothing', () => {
+    const reading = read('mango 11.64')
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 5,
+      reason: 'No item “mango”. Pick one, or choose Create …',
+    })
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('No item “mango”. Pick one, or choose Create …')
+  })
+
+  it('does not take only the first words of a longer name', () => {
+    expect(unreadable('labneh 32')).toHaveLength(1)
+    expect(unreadable('potato chips 5')).toHaveLength(1)
+  })
+
+  it('reads a second item as unreadable', () => {
+    expect(unreadable('potato 5 kiwi')[0]?.reason).toBe('A line has one item.')
+  })
+
+  it('reads a line with no item as no item', () => {
+    expect(read('/taxi 20').fields).toMatchObject({ itemId: null })
+  })
+})
+
+describe('filling the category from the item', () => {
+  it('takes the category last used with the item, and says so', () => {
+    const reading = read('potato 11.64')
+    expect(reading.draft).toMatchObject({ itemId: 'potato', categoryId: 'fruits', toFinish: false })
+    expect(reading.fields).toMatchObject({
+      categoryId: 'fruits',
+      categorySource: 'item',
+      toFinish: false,
+    })
+  })
+
+  it('prefers the typed category', () => {
+    const reading = read('potato 11.64 /taxi')
+    expect(reading.draft?.categoryId).toBe('taxi')
+    expect(reading.fields?.categorySource).toBe('typed')
+  })
+
+  it('leaves the category empty for an item that was never used with one', () => {
+    const reading = read('kiwi 5')
+    expect(reading.draft).toMatchObject({ categoryId: null, toFinish: true })
+    expect(reading.fields?.categorySource).toBeUndefined()
+  })
+
+  it('does not take a category that is no longer active', () => {
+    expect(read('labneh cheese 5').draft).toMatchObject({ itemId: 'labneh', categoryId: null })
+  })
+
+  it('reads the typed category after the item as the typed one', () => {
+    expect(read('/кафе potato 5').draft?.categoryId).toBe('cafe')
+  })
+})
+
+describe('the name being typed at the end', () => {
+  it('is an item typed at the end of the text', () => {
+    expect(read('potato 5 kiw').typing).toEqual({ list: 'item', start: 9, end: 12, text: 'kiw' })
+    expect(read('pot').typing).toEqual({ list: 'item', start: 0, end: 3, text: 'pot' })
+  })
+
+  it('is a known item too, so that Enter can take it', () => {
+    expect(read('potato').typing).toEqual({ list: 'item', start: 0, end: 6, text: 'potato' })
+  })
+
+  it('runs over several words of a name', () => {
+    expect(read('5 labneh che').typing).toEqual({
+      list: 'item',
+      start: 2,
+      end: 12,
+      text: 'labneh che',
+    })
+  })
+
+  it('starts after the / or $ of a category or wallet', () => {
+    expect(read('5 /ta').typing).toEqual({ list: 'category', start: 3, end: 5, text: 'ta' })
+    expect(read('5 $dol').typing).toEqual({ list: 'wallet', start: 3, end: 6, text: 'dol' })
+  })
+
+  it('is empty right after the / or $', () => {
+    expect(read('5 /').typing).toEqual({ list: 'category', start: 3, end: 3, text: '' })
+  })
+
+  it('is the item after a known category name', () => {
+    expect(read('/fruits & veggies ki').typing).toEqual({
+      list: 'item',
+      start: 18,
+      end: 20,
+      text: 'ki',
+    })
+  })
+
+  it('is none once a space, amount, note or date follows', () => {
+    expect(read('potato ').typing).toBeUndefined()
+    expect(read('potato 5').typing).toBeUndefined()
+    expect(read('5 ; pot').typing).toBeUndefined()
+    expect(read('5 date:12-01').typing).toBeUndefined()
+    expect(read('5 ?').typing).toBeUndefined()
+    expect(read('').typing).toBeUndefined()
+  })
+})
+
+describe('reading a wallet', () => {
+  it('reads $ and a known name for this line only, whatever its letter case', () => {
+    const reading = read('$DOLLARS 20')
+    expect(reading.pieces[0]).toEqual({ kind: 'wallet', start: 0, end: 8, walletId: 'dollars' })
+    expect(reading.draft).toMatchObject({ walletId: 'dollars', amount: 2000 })
+  })
+
+  it('lets the longest known name win', () => {
+    expect(read('$home safe 20').draft?.walletId).toBe('home safe')
+  })
+
+  it('takes the decimals of the typed wallet, wherever in the line it stands', () => {
+    expect(read('1.234 $cash').cannotSave).toBe('Use at most 2 decimals.')
+    expect(read('20 $dollars').draft?.amount).toBe(2000)
+  })
+
+  it('says which wallet is unknown', () => {
+    expect(unreadable('$bank 20')[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 5,
+      reason: 'No wallet “bank”.',
+    })
+    expect(unreadable('$ 20')[0]?.reason).toBe('Type a wallet name after $.')
+  })
+
+  it('reads a second wallet as unreadable', () => {
+    expect(unreadable('$cash $dollars 20')[0]?.reason).toBe('A line has one wallet.')
+  })
+})
+
+describe('where the values come from', () => {
+  it('takes the date and wallet at the top unless the line says otherwise', () => {
+    expect(read('20').fields).toMatchObject({
+      walletId: 'cash',
+      walletSource: 'top',
+      date: '2026-12-10',
+      dateSource: 'top',
+    })
+    expect(read('20 $dollars date:12-01').fields).toMatchObject({
+      walletId: 'dollars',
+      walletSource: 'typed',
+      date: '2026-12-01',
+      dateSource: 'typed',
+    })
+  })
+
+  it('shows the fields of a line that cannot be saved yet', () => {
+    expect(read('/taxi').fields).toMatchObject({ categoryId: 'taxi', amount: undefined })
+  })
+})
+
+describe('reading to finish', () => {
+  it('reads a lone ? as the mark', () => {
+    const reading = read('/taxi 20 ?')
+    expect(reading.pieces[2]).toEqual({ kind: 'finish', start: 9, end: 10 })
+    expect(reading.draft).toMatchObject({ categoryId: 'taxi', toFinish: true })
+    expect(reading.fields).toMatchObject({ toFinish: true, toFinishSource: 'typed' })
+  })
+
+  it('does not mark a line that has a category', () => {
+    expect(read('/taxi 20').draft?.toFinish).toBe(false)
+  })
+
+  it('marks a line with no category, and says why', () => {
+    expect(read('20').fields).toMatchObject({ toFinish: true, toFinishSource: 'no category' })
+  })
+
+  it('reads a second ? as unreadable', () => {
+    expect(unreadable('20 ? ?')[0]?.reason).toBe('A line has one ? mark.')
+  })
+})
+
+describe('reading a note', () => {
+  it('runs from ; to the end, whatever it holds', () => {
+    const reading = read('/taxi 20 ; paid at the door $x 5 ?')
+    expect(reading.pieces.at(-1)).toEqual({
+      kind: 'note',
+      start: 9,
+      end: 34,
+      text: 'paid at the door $x 5 ?',
+    })
+    expect(reading.draft).toMatchObject({ note: 'paid at the door $x 5 ?', toFinish: false })
+  })
+
+  it('needs no space after the ;', () => {
+    expect(read('20 ;cash for the door').draft?.note).toBe('cash for the door')
+  })
+
+  it('starts at a ; in the middle of a word', () => {
+    expect(read('20;fresh today').draft).toMatchObject({ amount: 2000, note: 'fresh today' })
+  })
+
+  it('keeps unknown text out of the note', () => {
+    expect(read('20 mango').draft).toBeUndefined()
+    expect(read('20 mango').fields?.note).toBeUndefined()
+  })
+})
+
+describe('reading a date', () => {
+  it('reads MM-DD as the latest such day not after today', () => {
+    expect(read('20 date:12-01').draft?.date).toBe('2026-12-01')
+    expect(read('20 date:12-18').draft?.date).toBe('2026-12-18')
+    expect(read('20 date:12-19').draft?.date).toBe('2025-12-19')
+  })
+
+  it('reaches last December early in January', () => {
+    expect(read('20 date:12-18', 'cash', '2027-01-03').draft?.date).toBe('2026-12-18')
+    expect(read('20 date:01-02', 'cash', '2027-01-03').draft?.date).toBe('2027-01-02')
+  })
+
+  it('finds the latest 29 February', () => {
+    expect(read('20 date:02-29', 'cash', '2026-12-18').draft?.date).toBe('2024-02-29')
+  })
+
+  it('reads YYYY-MM-DD as it is', () => {
+    expect(read('20 date:2026-11-30').draft?.date).toBe('2026-11-30')
+  })
+
+  it.each(['date:', 'date:13-01', 'date:02-30', 'date:2026-02-30', 'date:tomorrow', 'date:12-1'])(
+    'cannot read %s',
+    (word) => {
+      const reading = read(`20 ${word}`)
+      expect(reading.draft).toBeUndefined()
+      expect(reading.pieces[1]).toEqual({
+        kind: 'unreadable',
+        start: 3,
+        end: 3 + word.length,
+        reason: 'Type a real day, such as date:12-18 or date:2026-12-18.',
+      })
+    },
+  )
+
+  it('reads a second date as unreadable', () => {
+    expect(unreadable('20 date:12-01 date:12-02')[0]?.reason).toBe('A line has one date.')
+  })
+})
+
+describe('reading pieces of later milestones', () => {
+  it.each([
+    ['@wife', 'People come in milestone 5.'],
+    ['#bribe', 'Tags come in milestone 5.'],
+    ['^ramadan', 'Events come in milestone 5.'],
+    ['shop:ak gaya', 'Shops come in milestone 5.'],
+    ['x2', 'Quantity comes in milestone 7.'],
+    ['x1.21 kg', 'Quantity comes in milestone 7.'],
+    ['*9.62', 'Price per unit comes in milestone 7.'],
+    ['was:25', 'Discounts come in milestone 6.'],
+    ['-10%', 'Discounts come in milestone 6.'],
+    ['!refund', 'Refunds come in milestone 8.'],
+    ['>', 'Transfers come in milestone 8.'],
+    ['period:2026-10', 'Periods come in milestone 8.'],
+    ['orig:50usd', 'The original amount comes in milestone 8.'],
+    ['rate:19.5', 'A rate on a line comes in milestone 8.'],
+    ['fee:5', 'A transfer fee comes in milestone 8.'],
+  ])('names the milestone of %s', (piece, reason) => {
+    const reading = read(`20 ${piece}`)
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[1]).toEqual({
+      kind: 'unreadable',
+      start: 3,
+      end: 3 + piece.length,
+      reason,
+    })
+  })
+
+  it('says an unknown name: is not a field', () => {
+    expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')
+  })
+
+  it('does not take a word that only starts with x for a quantity', () => {
+    expect(unreadable('20 xylophone')[0]?.reason).toBe(
+      'No item “xylophone”. Pick one, or choose Create …',
+    )
+  })
+
+  it('reads a negative number as no amount at all', () => {
+    expect(read('-20').draft).toBeUndefined()
+  })
+})

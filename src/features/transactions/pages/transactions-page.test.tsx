@@ -1,0 +1,1928 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useMemo, type ReactNode } from 'react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError } from '@/shared/errors/integrity-error'
+import { useCommands, useShortcutListener } from '@/shared/commands/commands'
+import { UndoMessage } from '@/shared/undo/undo-message'
+import { useUndoStore } from '@/shared/undo/undo-store'
+import { useTransactionsCommands } from '../commands'
+import { useBatch } from '../stores/batch'
+import { useDetails } from '../stores/details'
+import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
+import { TransactionsPage } from './transactions-page'
+
+const queries = vi.hoisted(() => ({
+  wallets: {},
+  categories: {},
+  rates: {},
+  items: {},
+  lastCategories: {},
+}))
+const stored = vi.hoisted(() => ({
+  wallets: [] as unknown[],
+  categories: [] as unknown[],
+  rates: [] as unknown[],
+  items: [] as unknown[],
+  lastCategories: [] as unknown[],
+  /** Every transaction. The month and by-id queries pick from it, as the database would. */
+  rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
+  settings: Object.fromEntries<string>([]),
+}))
+// A live query rerenders its component when the stored rows change, which the mock imitates.
+const live = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const state = { version: 0 }
+  return {
+    state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    changed: () => {
+      state.version++
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+  }
+})
+interface RowQuery {
+  month?: string
+  walletId?: string
+  ids?: string[]
+}
+vi.mock('@/db/use-live-query', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    useLiveQuery: (query: object) => {
+      useSyncExternalStore(live.subscribe, () => live.state.version)
+      if (query instanceof Object && 'setting' in query) {
+        const value = stored.settings[query.setting as string]
+        return value === undefined ? [] : [{ value }]
+      }
+      if (query === queries.wallets) {
+        return stored.wallets
+      }
+      if (query === queries.categories) {
+        return stored.categories
+      }
+      if (query === queries.rates) {
+        return stored.rates
+      }
+      if (query === queries.items) {
+        return stored.items
+      }
+      if (query === queries.lastCategories) {
+        return stored.lastCategories
+      }
+      const { month, walletId, ids } = query as RowQuery
+      return stored.rows?.filter((row) =>
+        ids
+          ? ids.includes(row.id)
+          : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
+      )
+    },
+  }
+})
+const saveSetting = vi.hoisted(() => vi.fn())
+const changeSetting = vi.hoisted(() => vi.fn())
+vi.mock('@/db/settings', () => ({
+  settingQuery: (setting: string) => ({ setting }),
+  saveSetting,
+  changeSetting,
+}))
+const addTransaction = vi.hoisted(() => vi.fn())
+const changeTransaction = vi.hoisted(() => vi.fn())
+const deleteTransaction = vi.hoisted(() => vi.fn())
+const restoreTransaction = vi.hoisted(() => vi.fn())
+vi.mock('@/db/transactions', () => ({
+  transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
+  transactionsByIdsQuery: (ids: string[]) => ({ ids }),
+  lastCategoryOfItemsQuery: queries.lastCategories,
+  addTransaction,
+  changeTransaction,
+  deleteTransaction,
+  restoreTransaction,
+}))
+const addItem = vi.hoisted(() => vi.fn())
+vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
+vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
+vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
+vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
+vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
+vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  useNavigate: () => vi.fn(),
+}))
+
+const wallet = (id: string, name: string, balance: number, extra = {}) => ({
+  id,
+  name,
+  currency: 'TMT',
+  balance,
+  archived: 0,
+  ...extra,
+})
+const category = (id: string, name: string, extra = {}) => ({
+  id,
+  name,
+  kind: 'expense',
+  parent_id: null,
+  icon: 'car',
+  color: 'blue',
+  archived: 0,
+  ...extra,
+})
+
+/** What addTransaction would store and the live queries would then show. */
+function saved(
+  id: string,
+  input: {
+    amount: number
+    categoryId: string | null
+    itemId?: string | null
+    date: string
+    walletId: string
+  },
+) {
+  const sign = input.categoryId === 'salary' ? 1 : -1
+  return {
+    id,
+    date: input.date,
+    walletId: input.walletId,
+    amount: sign * input.amount,
+    rate: 1,
+    categoryId: input.categoryId,
+    itemId: input.itemId ?? null,
+    note: '',
+    toFinish: input.categoryId ? 0 : 1,
+    createdAt: id,
+  }
+}
+
+beforeEach(() => {
+  stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
+  stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
+  stored.rates = []
+  stored.items = [
+    { id: 'potato', name: 'Potato', parentId: null },
+    { id: 'bread', name: 'Bread', parentId: null },
+  ]
+  stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
+  stored.rows = []
+  addItem.mockReset().mockImplementation((name: string) => {
+    stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  let count = 0
+  addTransaction.mockReset().mockImplementation((draft: Parameters<typeof saved>[1]) => {
+    const row = saved(`t${++count}`, draft)
+    stored.rows = [...stored.rows!, row]
+    live.changed()
+    return Promise.resolve({ id: row.id })
+  })
+  changeTransaction
+    .mockReset()
+    .mockImplementation((id: string, change: Record<string, unknown>) => {
+      stored.rows = stored.rows!.map((row) => {
+        if (row.id !== id) {
+          return row
+        }
+        // The sign is the database's work and is tested there. Here it only has to be plausible.
+        const sign =
+          (change.categoryId ?? (row as { categoryId?: string }).categoryId) === 'salary' ? 1 : -1
+        const amount =
+          sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
+        const toFinish = typeof change.toFinish === 'boolean' && {
+          toFinish: Number(change.toFinish),
+        }
+        return { ...row, ...change, amount, ...toFinish }
+      })
+      live.changed()
+      return Promise.resolve({})
+    })
+  deleteTransaction.mockReset().mockImplementation((id: string) => {
+    const row = stored.rows!.find((found) => found.id === id)
+    stored.rows = stored.rows!.filter((found) => found.id !== id)
+    live.changed()
+    return Promise.resolve(row)
+  })
+  restoreTransaction
+    .mockReset()
+    .mockImplementation((row: (typeof stored.rows & object)[number]) => {
+      stored.rows = [...stored.rows!, row]
+      live.changed()
+      return Promise.resolve()
+    })
+  stored.settings = {}
+  saveSetting.mockReset().mockImplementation((key: string, value: string) => {
+    stored.settings = { ...stored.settings, [key]: value }
+    live.changed()
+    return Promise.resolve()
+  })
+  changeSetting
+    .mockReset()
+    .mockImplementation((key: string, change: (old: string | undefined) => string) => {
+      void saveSetting(key, change(stored.settings[key]))
+      return Promise.resolve()
+    })
+  useBatch.setState({ ids: [], empty: {} })
+  useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
+  useUndoStore.setState({ message: undefined })
+})
+afterEach(cleanup)
+
+const quickLine = () => screen.getByRole('textbox', { name: 'Quick line' })
+
+describe('opening', () => {
+  it('shows nothing until the database has answered', () => {
+    stored.rows = undefined
+    render(<TransactionsPage />)
+    expect(screen.queryByRole('textbox', { name: 'Quick line' })).toBeNull()
+  })
+
+  it('has the cursor in the quick line, on today and the first wallet, with an empty batch', () => {
+    render(<TransactionsPage />)
+
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'cash',
+    )
+    expect(screen.getByText('Balance 1,000.00 TMT')).toBeTruthy()
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(screen.getByText('No transactions this month.')).toBeTruthy()
+  })
+
+  it('falls back to the first active wallet when the remembered one is archived', () => {
+    stored.wallets = [wallet('old', 'Old', 0, { archived: 1 }), wallet('card', 'Card', 5000)]
+    stored.settings = { 'add-pane-wallet': 'old' }
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'card',
+    )
+  })
+
+  it('lists only active wallets to choose from', () => {
+    stored.wallets = [wallet('old', 'Old', 0, { archived: 1 }), wallet('card', 'Card', 5000)]
+    render(<TransactionsPage />)
+
+    const options = within(screen.getByLabelText('Wallet, unless changed on a line')).getAllByRole(
+      'option',
+    )
+    expect(options.map((option) => option.textContent)).toEqual(['Card'])
+  })
+})
+
+describe('remembering', () => {
+  it('opens on the remembered date, wallet and unsent text', () => {
+    stored.settings = {
+      'add-pane-date': '2026-12-03',
+      'add-pane-wallet': 'card',
+      'quick-line-text': '/taxi 20',
+    }
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-03')
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'card',
+    )
+    expect(quickLine()).toHaveProperty('value', '/taxi 20')
+  })
+
+  it('saves the text on every change, and an empty text when it is cleared', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '/ta')
+    await user.keyboard('{Escape}')
+    expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '')
+  })
+
+  it('clears the saved text when a line is entered', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    expect(stored.settings['quick-line-text']).toBe('')
+  })
+
+  it('keeps the unsent text when the line is refused', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi{Enter}')
+
+    expect(stored.settings['quick-line-text']).toBe('/taxi')
+  })
+
+  it('saves the date and the wallet when they are changed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    await user.selectOptions(screen.getByLabelText('Wallet, unless changed on a line'), 'card')
+
+    expect(stored.settings['add-pane-date']).toBe('2026-12-19')
+    expect(stored.settings['add-pane-wallet']).toBe('card')
+  })
+
+  it('keeps the remembered date when today has moved on', () => {
+    stored.settings = { 'add-pane-date': '2026-11-02' }
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-11-02')
+  })
+})
+
+describe('entering a line', () => {
+  it('saves it with the date and wallet of the pane, clears the line and shows it in the batch and the day card', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20+15+20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 5500,
+      categoryId: 'taxi',
+      itemId: null,
+      note: '',
+      toFinish: false,
+    })
+    expect(quickLine()).toHaveProperty('value', '')
+    const batch = screen.getByRole('grid', { name: 'Batch' })
+    expect(within(batch).getByText('Taxi')).toBeTruthy()
+    expect(within(batch).getByText('−55.00 TMT')).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('Taxi')).toBeTruthy()
+    const row = within(card).getByRole('listitem')
+    expect(within(row).getByText('−55.00 TMT').className).toContain('text-danger')
+    // The day's total is the same, as it is the only line.
+    expect(within(card).getAllByText('−55.00 TMT')).toHaveLength(2)
+    expect(screen.getByText('1', { selector: 'b' })).toBeTruthy()
+  })
+
+  it('shows an income line as money in', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/salary 9000{Enter}')
+
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('+9,000.00 TMT').className).toContain('text-good')
+  })
+
+  it('marks a line with no category to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('No category')).toBeTruthy()
+    expect(within(card).getByText('to finish')).toBeTruthy()
+  })
+
+  it('counts the lines and the money out of the batch', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/salary 100{Enter}')
+    await user.type(quickLine(), '/taxi 5{Enter}')
+
+    expect(screen.getByText('3', { selector: 'b' })).toBeTruthy()
+    expect(screen.getByText('25.00 TMT out')).toBeTruthy()
+  })
+
+  it('says how many lines in another currency the money out leaves out', async () => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/taxi 5 $dollars{Enter}')
+
+    expect(screen.getByText('20.00 TMT out')).toBeTruthy()
+    expect(screen.getByText('1 in another currency, not counted')).toBeTruthy()
+  })
+
+  it('saves on the date the pane was set to', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(screen.getByText('Thursday 17 December', { selector: 'b' })).toBeTruthy()
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-17' }))
+  })
+
+  it('refuses a line it cannot read and says why, saving nothing', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi{Enter}')
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. Add an amount')
+
+    await user.type(quickLine(), ' /groceries 20{Enter}')
+    expect(screen.getByRole('status').textContent).toContain(
+      'Categories are added on the Categories page',
+    )
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '/taxi /groceries 20')
+  })
+
+  it('keeps the line and shows the reason when saving is refused', async () => {
+    addTransaction.mockRejectedValue(new IntegrityError('No USD rate on 18 Dec'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. No USD rate on 18 Dec')
+    expect(quickLine()).toHaveProperty('value', '20')
+  })
+
+  it('clears the line on Esc', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Escape}')
+
+    expect(quickLine()).toHaveProperty('value', '')
+  })
+})
+
+const entry = (id: string, date: string, walletId: string, amount: number, extra = {}) => ({
+  id,
+  date,
+  walletId,
+  amount,
+  rate: 1,
+  categoryId: null,
+  note: '',
+  toFinish: 0,
+  createdAt: id,
+  ...extra,
+})
+const wallets = () => screen.getByRole('combobox', { name: 'Wallet shown' })
+const day = (name: string) => screen.getByRole('region', { name })
+const rowOf = (name: string, text: RegExp) => within(day(name)).getByRole('button', { name: text })
+const chosen = () =>
+  screen
+    .getAllByRole('button', { pressed: true })
+    .map((button) => button.id)
+    .filter((id) => id.startsWith('transaction-'))
+const scrollIntoView = vi.fn()
+
+describe('the list', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('card', 'Card', 5000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+      wallet('old', 'Old', 700, { archived: 1 }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+      entry('c', '2026-12-17', 'usd', -1000, { rate: 19.5, note: 'lunch', toFinish: 1 }),
+      entry('d', '2026-11-30', 'cash', -500, { categoryId: 'taxi' }),
+    ]
+    scrollIntoView.mockClear()
+    Element.prototype.scrollIntoView = scrollIntoView
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('offers all wallets and each active wallet with its balance', () => {
+    render(<TransactionsPage />)
+
+    const options = within(wallets()).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'All wallets',
+      'Cash · 1,000.00 TMT',
+      'Card · 50.00 TMT',
+      'Dollars · 100.00 USD',
+    ])
+  })
+
+  it('shows the balance of all wallets in the main currency at today’s rates', () => {
+    render(<TransactionsPage />)
+
+    // 1,000.00 + 50.00 + 100.00 USD at 19.50
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('3,000.00 TMT')
+    expect(screen.queryByText(/no rate/)).toBeNull()
+  })
+
+  it('says which currencies have no rate', () => {
+    stored.rates = []
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('1,050.00 TMT')
+    expect(screen.getByText(/USD not included, no rate/)).toBeTruthy()
+  })
+
+  it('shows one wallet’s balance in its currency and lists only its transactions', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('100.00 USD')
+    expect(screen.queryByText(/no rate/)).toBeNull()
+    expect(day('Yesterday 17 December 2026')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Today 18 December 2026' })).toBeNull()
+  })
+
+  it('writes the day, its weekday and its total in the currency of the card above', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    // Each row at its stored rate: -20.00 + 9,000.00
+    expect(within(day('Today 18 December 2026')).getAllByText('8,980.00 TMT')).toHaveLength(1)
+    expect(within(day('Yesterday 17 December 2026')).getAllByText('−195.00 TMT')).toHaveLength(1)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+    expect(within(day('Yesterday 17 December 2026')).getAllByText('−10.00 USD')).toHaveLength(2)
+  })
+
+  it('shows the month before last, last month and this month, and steps with the keys beyond them', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    const tab = (name: string) => screen.getByRole('button', { name })
+
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('true')
+    expect(tab('October')).toBeTruthy()
+
+    await user.click(tab('Last month'))
+    expect(day('Monday 30 November 2026')).toBeTruthy()
+
+    await user.keyboard(']')
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('true')
+    await user.keyboard(']')
+    expect(screen.getByText('No transactions this month.')).toBeTruthy()
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('false')
+    await user.keyboard('[[')
+    await user.keyboard('[[')
+    expect(tab('Last month').getAttribute('aria-pressed')).toBe('true')
+    await user.keyboard('[[')
+    expect(tab('October').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('shows the month’s inflow, outflow and net, in the main currency at each stored rate for all wallets', () => {
+    render(<TransactionsPage />)
+
+    // out: -20.00 and -10.00 USD at 19.50
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getByText('+9,000.00')).toBeTruthy()
+    expect(within(flows).getByText('−215.00')).toBeTruthy()
+    expect(within(flows).getByText('+8,785.00')).toBeTruthy()
+    expect(flows.textContent).toContain('TMT')
+  })
+
+  it('shows them in the wallet’s currency for one wallet', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getByText('0.00')).toBeTruthy()
+    expect(within(flows).getAllByText('−10.00')).toHaveLength(2)
+    expect(flows.textContent).toContain('USD')
+  })
+
+  it('shows a row with its category, note, wallet, amount and the finish mark', () => {
+    render(<TransactionsPage />)
+
+    const taxi = rowOf('Today 18 December 2026', /Taxi/)
+    expect(taxi.textContent).toContain('airport · Cash')
+    expect(within(taxi).getByText('−20.00 TMT').className).toContain('text-danger')
+    const open = rowOf('Yesterday 17 December 2026', /No category/)
+    expect(open.textContent).toContain('lunch · Dollars')
+    expect(within(open).getByText('to finish')).toBeTruthy()
+  })
+
+  it('names the wallet only when all wallets are shown', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Cash · 1,000.00 TMT')
+
+    const taxi = rowOf('Today 18 December 2026', /Taxi/)
+    expect(taxi.textContent).toContain('airport')
+    expect(taxi.textContent).not.toContain('Cash')
+  })
+
+  describe('by keyboard', () => {
+    it('moves through the transactions across days and shows the chosen one in the pane', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      const pane = screen.getByRole('region', { name: 'Transaction' })
+      expect(within(pane).getByText('airport')).toBeTruthy()
+
+      await user.keyboard('j')
+      expect(chosen()).toEqual(['transaction-b'])
+      expect(within(pane).getByText('+9,000.00 TMT')).toBeTruthy()
+      await user.keyboard('{ArrowDown}')
+      expect(chosen()).toEqual(['transaction-c'])
+      expect(within(pane).getByText('lunch')).toBeTruthy()
+      expect(screen.getByRole('button', { name: /No category/ }).matches(':focus')).toBe(true)
+      await user.keyboard('{ArrowDown}')
+      expect(chosen()).toEqual(['transaction-c'])
+      await user.keyboard('k')
+      expect(chosen()).toEqual(['transaction-b'])
+      await user.keyboard('{ArrowUp}')
+      expect(chosen()).toEqual(['transaction-a'])
+    })
+
+    it('goes back to the add pane with n', async () => {
+      const user = userEvent.setup()
+      render(<WithCommands />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.keyboard('n')
+
+      expect(chosen()).toEqual([])
+      expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+      expect(quickLine().matches(':focus')).toBe(true)
+    })
+
+    it('goes back to the add pane with the Add button', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.click(screen.getByRole('button', { name: /^Add/ }))
+
+      expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+      expect(quickLine().matches(':focus')).toBe(true)
+    })
+
+    it('keeps the keys it owns from the section shortcuts', async () => {
+      const section = vi.fn()
+      const user = userEvent.setup()
+      render(<WithCommands onJ={section} />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.keyboard('j')
+
+      expect(section).not.toHaveBeenCalled()
+      expect(chosen()).toEqual(['transaction-b'])
+    })
+  })
+
+  describe('while adding', () => {
+    it('shows the month of the add pane’s date and scrolls to its day', () => {
+      stored.settings = { 'add-pane-date': '2026-11-30' }
+      render(<TransactionsPage />)
+
+      const card = day('Monday 30 November 2026')
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(scrollIntoView.mock.contexts).toContain(card)
+    })
+
+    it('follows the add pane’s date to another month, also after the list stepped away', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(screen.getByRole('button', { name: 'October' }))
+      fireEvent.change(screen.getByLabelText('Date for all'), { target: { value: '2026-11-30' } })
+
+      expect(day('Monday 30 November 2026')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
+        'true',
+      )
+    })
+
+    it('highlights a new line where it lands', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.type(quickLine(), '/taxi 5{Enter}')
+
+      const rows = within(day('Today 18 December 2026')).getAllByRole('button')
+      expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, null, 'true'])
+    })
+  })
+
+  describe('on a phone', () => {
+    it('opens the pane over the list when a row is chosen and comes back with Back', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      const list = screen.getByRole('region', { name: 'Transactions' })
+      expect(list.className).not.toMatch(/(^| )hidden/)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      expect(list.className).toMatch(/(^| )hidden/)
+
+      await user.click(screen.getByRole('button', { name: 'Back to the list' }))
+      expect(list.className).not.toMatch(/(^| )hidden/)
+    })
+  })
+})
+
+function WithCommands({ onJ }: { onJ?: () => void }) {
+  useCommands(useMemo(() => [{ id: 'j', title: 'J', shortcut: 'j', run: () => onJ?.() }], [onJ]))
+  useTransactionsCommands()
+  useShortcutListener('/')
+  return <TransactionsPage />
+}
+
+const box = () => within(screen.getByRole('region', { name: 'Reads as' }))
+
+describe('the Reads as box', () => {
+  it('shows each field with where it came from while the line is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20+15 $card date:12-17 ?')
+
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Taxityped')
+    expect(box().getByText('Amount').nextSibling?.textContent).toBe('35.00 TMTtyped')
+    expect(box().getByText('Wallet').nextSibling?.textContent).toBe('Cardtyped, this line')
+    expect(box().getByText('Date').nextSibling?.textContent).toBe('Thursday 17 Decembertyped')
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('yestyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('shows the date and wallet set at the top, and no category as to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20')
+
+    expect(box().getByText('Wallet').nextSibling?.textContent).toBe('Cashset at the top')
+    expect(box().getByText('Date').nextSibling?.textContent).toBe(
+      'Friday 18 Decemberset at the top',
+    )
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('yesno category')
+  })
+
+  it('is empty before anything is typed', () => {
+    render(<TransactionsPage />)
+
+    expect(box().getByText('Amount').nextSibling?.textContent).toBe('—')
+    expect(box().queryByText('ready, Enter saves')).toBeNull()
+  })
+
+  it('marks a piece it cannot read in red with the reason', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango 20 @wife')
+
+    const mango = box().getByText('mango')
+    expect(mango.parentElement?.textContent).toContain('No item “mango”')
+    expect(mango.parentElement?.className).toContain('text-danger')
+    expect(box().getByText('@wife')).toBeTruthy()
+    expect(box().queryByText('ready, Enter saves')).toBeNull()
+  })
+})
+
+describe('entering the whole line', () => {
+  it('saves a line wallet for that line only, and keeps the wallet at the top', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 $card ; at the door{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith({
+      date: '2026-12-18',
+      walletId: 'card',
+      amount: 2000,
+      categoryId: 'taxi',
+      itemId: null,
+      note: 'at the door',
+      toFinish: false,
+    })
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'cash',
+    )
+  })
+
+  it('saves a line with no category as to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: null, toFinish: true }),
+    )
+  })
+
+  it('saves a line dated away from the top on its own day and names that day', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 date:12-01{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-01' }))
+    expect(useUndoStore.getState().message?.text).toBe('Saved on Tuesday 1 December 2026.')
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
+  })
+
+  it('says nothing about the day when the line is on the day at the top', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 date:12-18{Enter}')
+
+    expect(useUndoStore.getState().message).toBeUndefined()
+  })
+
+  it('saves nothing for an unreadable piece, and says which', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 date:2026-02-30{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. Type a real day')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('items', () => {
+  it('reads a known item, fills its last category and says where it came from', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 11.64')
+
+    expect(box().getByText('Item').nextSibling?.textContent).toBe('Potatotyped')
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Taxilast with Potato')
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('no')
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'potato', categoryId: 'taxi', amount: 1164 }),
+    )
+  })
+
+  it('keeps a category that is typed over the one filled in', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 5 /salary')
+
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Salarytyped')
+  })
+
+  it('refuses an item that is not known and does not create it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango 5{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. No item “mango”')
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addItem).not.toHaveBeenCalled()
+  })
+
+  it('shows the item as the title of its row, with the category under it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 11.64{Enter}')
+
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('Potato')).toBeTruthy()
+    expect(within(card).getByText('Taxi · Cash')).toBeTruthy()
+  })
+})
+
+const suggestions = () => screen.queryByRole('listbox', { name: 'Suggestions' })
+const options = () =>
+  within(suggestions()!)
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+const picked = () =>
+  within(suggestions()!)
+    .queryAllByRole('option', { selected: true })
+    .map((option) => option.textContent)
+
+describe('suggestions', () => {
+  it('show the items for the name at the end of the line, with "Create …" last', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 br')
+
+    expect(options()).toEqual(['Bread', 'Create “br”'])
+    expect(picked()).toEqual(['Bread'])
+  })
+
+  it('show active categories after / and active wallets after $, and never create them', async () => {
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('old', 'Taxi old', { archived: 1 }),
+      category('child', 'Taxi night', { parent_id: 'taxi' }),
+    ]
+    stored.wallets = [wallet('cash', 'Cash', 0), wallet('old', 'Old', 0, { archived: 1 })]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    expect(options()).toEqual(['Taxi', 'Taxi night'])
+    await user.clear(quickLine())
+    await user.type(quickLine(), '$o')
+    expect(suggestions()).toBeNull()
+    await user.clear(quickLine())
+    await user.type(quickLine(), '$c')
+    expect(options()).toEqual(['Cash'])
+  })
+
+  it('are gone once the name is followed by a space or an amount', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'bread ')
+    expect(suggestions()).toBeNull()
+    await user.type(quickLine(), '5')
+    expect(suggestions()).toBeNull()
+  })
+
+  it('are chosen with Up and Down, and Tab takes the chosen one', async () => {
+    stored.items = [
+      { id: 'potato', name: 'Potato', parentId: null },
+      { id: 'roast', name: 'Pot roast', parentId: null },
+    ]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 po')
+    expect(picked()).toEqual(['Potato'])
+    await user.keyboard('{ArrowDown}')
+    expect(picked()).toEqual(['Pot roast'])
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(picked()).toEqual(['Create “po”'])
+    await user.keyboard('{ArrowDown}{ArrowDown}{Tab}')
+
+    expect(quickLine()).toHaveProperty('value', '5 Pot roast ')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('are taken by a click', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    await user.click(screen.getByRole('option', { name: 'Taxi' }))
+
+    expect(quickLine()).toHaveProperty('value', '/Taxi ')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('take the chosen one on Enter, which does not save the line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 br{Enter}')
+
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('enter the line in one press when the chosen one equals what was typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 BREAD{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'bread', amount: 500 }),
+    )
+    expect(quickLine()).toHaveProperty('value', '')
+  })
+
+  it('never take "Create …" on Enter unless the arrows chose it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Enter}')
+
+    expect(addItem).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 mango')
+    expect(screen.getByRole('status').textContent).toContain('No item “mango”')
+  })
+
+  it('take "Create …" on Enter after the arrows chose it, and then read the new item', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{ArrowDown}{Enter}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 mango ')
+    expect(box().getByText('Item').nextSibling?.textContent).toBe('mangotyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('take "Create …" directly on Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(quickLine()).toHaveProperty('value', '5 mango ')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('take the chosen one, not "Create …", on Tab when there is another', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 br{Tab}')
+
+    expect(addItem).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+  })
+
+  it('say why when the item cannot be created', async () => {
+    addItem.mockRejectedValue(new IntegrityError('Another item already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain('Another item already has this name.')
+    expect(quickLine()).toHaveProperty('value', '5 mango')
+  })
+})
+
+const examples = () => screen.queryByRole('list', { name: 'Example lines' })
+
+describe('the example lines', () => {
+  it('show four lines while the batch is empty and nothing is typed', () => {
+    render(<TransactionsPage />)
+
+    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(examples()!).getByText('potato 11.64')).toBeTruthy()
+  })
+
+  it('go away once something is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '2')
+
+    expect(examples()).toBeNull()
+  })
+
+  it('stay away once the batch has a line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(examples()).toBeNull()
+  })
+})
+
+const grid = () => screen.getByRole('grid', { name: 'Batch' })
+const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
+const selectedRow = () =>
+  within(grid())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByRole('gridcell', { selected: true }))!
+const inGrid = () =>
+  screen
+    .getAllByRole('button')
+    .filter((button) => button.dataset.inGrid)
+    .map((button) => button.id)
+const focusedButton = () =>
+  screen.getAllByRole('button').find((button) => button.matches(':focus'))?.id
+const undoNow = () => useUndoStore.getState().message!
+
+/** Two lines in the batch, a taxi for 20 and a salary of 9,000, entered by the quick line. */
+async function enterTwo(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(quickLine(), '/taxi 20{Enter}/salary 9000{Enter}')
+}
+
+describe('the batch grid', () => {
+  it('is entered with Up from an empty quick line, on the last row, and the list shows the same one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}')
+
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(inGrid()).toEqual(['transaction-t2'])
+  })
+
+  it('is not entered with Up while something is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.type(quickLine(), 'x{ArrowUp}')
+
+    expect(within(grid()).queryByRole('gridcell', { selected: true })).toBeNull()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('moves one cell with the arrows and h j k l, and the list follows the row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}ll')
+    expect(selectedCell().textContent).toContain('Salary')
+    await user.keyboard('k')
+    expect(selectedCell().textContent).toContain('Taxi')
+    expect(inGrid()).toEqual(['transaction-t1'])
+    await user.keyboard('{ArrowRight}h{ArrowLeft}')
+    expect(selectedCell().textContent).toContain('20.00')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}')
+    expect(selectedCell().textContent).toBe('')
+  })
+
+  it('goes back to the quick line with Esc, and down from the last row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}{Escape}')
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(inGrid()).toEqual([])
+
+    await user.keyboard('{ArrowUp}{ArrowDown}')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('does nothing with other letters, and keeps them from the section shortcuts', async () => {
+    const section = vi.fn()
+    const user = userEvent.setup()
+    render(<WithCommands onJ={section} />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}xtn')
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(selectedRow().textContent).toContain('9,000.00')
+    await user.keyboard('jk')
+    expect(section).not.toHaveBeenCalled()
+  })
+
+  it('edits a cell with Enter, keeps it, saves it and selects the same field one row down', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kll{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
+    await user.keyboard('sal')
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    // The first Enter completes the name, as in the quick line, and the second keeps it.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Salary')
+    await user.keyboard('{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { categoryId: 'salary' })
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    // The list and the grid agree about the stored change.
+    const first = within(grid()).getAllByRole('row')[1]!
+    expect(first.textContent).toContain('Salary')
+  })
+
+  it('edits with i, and retypes with a digit or Backspace, as a number of the wallet’s currency', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl')
+    await user.keyboard('7.5{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 750 })
+
+    await user.keyboard('{ArrowUp}i')
+    expect(screen.getByRole('textbox', { name: 'Edit amount' })).toHaveProperty('value', '7.50')
+    await user.keyboard('{Escape}')
+    await user.keyboard('{Backspace}')
+    expect(screen.getByRole('textbox', { name: 'Edit amount' })).toHaveProperty('value', '')
+    await user.keyboard('12+3{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 1500 })
+  })
+
+  it('keeps nothing and selects the cell again when editing is cancelled with Esc, or the text is unchanged', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Enter}99{Escape}')
+    expect(selectedCell().textContent).toContain('20.00')
+    await user.keyboard('{Enter}{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('selects the next field with Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Enter}5{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 500 })
+    expect(selectedRow().textContent).toContain('Taxi')
+    expect(within(selectedCell()).getByText('Taxi')).toBeTruthy()
+  })
+
+  it('takes "Create …" for an item, makes the item and puts it on the row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{Enter}mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'new-mango' })
+  })
+
+  it('keeps a value it cannot read in the cell, marked with its reason, and does not store it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{Enter}mango{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(addItem).not.toHaveBeenCalled()
+    const reason = 'No item “mango”. Pick one, or choose Create “mango”.'
+    const marked = screen.getByTitle(reason)
+    expect(marked.textContent).toBe('mango')
+    expect(marked.getAttribute('aria-invalid')).toBe('true')
+    const markedRow = within(grid())
+      .getAllByRole('row')
+      .find((row) => within(row).queryByTitle(reason))!
+    expect(within(markedRow).getByText('not kept')).toBeTruthy()
+    // The cell can be fixed from what was typed.
+    await user.keyboard('{ArrowUp}k{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+  })
+
+  it('shows the reason under the grid while the marked cell is selected', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Backspace}{Enter}')
+    expect(screen.queryByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeNull()
+    await user.keyboard('{ArrowUp}')
+
+    expect(screen.getByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeTruthy()
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('does not keep what the database refuses, and marks it with the database’s words', async () => {
+    changeTransaction.mockRejectedValue(new IntegrityError('No USD rate on 18 Dec'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{ArrowRight}{ArrowRight}{ArrowRight}{Enter}Card{Enter}')
+
+    expect(screen.getByTitle('No USD rate on 18 Dec')).toBeTruthy()
+    expect(within(grid()).getAllByText('not kept')).toHaveLength(1)
+  })
+
+  it('adds an empty row, marked "not saved", and saves it once it has an amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.keyboard('{Alt>}r{/Alt}')
+
+    expect(within(grid()).getAllByRole('row')).toHaveLength(3)
+    expect(within(grid()).getByText('not saved')).toBeTruthy()
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedRow().textContent).toContain('not saved')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}card{Enter}')
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(within(grid()).getByText('not saved')).toBeTruthy()
+
+    await user.keyboard('{ArrowUp}{ArrowRight}5{Enter}')
+
+    expect(addTransaction).toHaveBeenLastCalledWith({
+      date: '2026-12-18',
+      walletId: 'card',
+      amount: 500,
+      categoryId: null,
+      itemId: null,
+      note: '',
+      toFinish: false,
+    })
+    expect(within(grid()).queryByText('not saved')).toBeNull()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+    expect(useBatch.getState().empty).toEqual({})
+  })
+
+  it('deletes the selected row at once with d and brings it back with u, in the grid and the list', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kd')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('t1')
+    expect(within(grid()).getAllByRole('row')).toHaveLength(2)
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(1)
+    expect(undoNow().text).toBe('Transaction deleted.')
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(useBatch.getState().ids).toEqual(['t2'])
+
+    await user.keyboard('u')
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+    expect(within(grid()).getAllByRole('row')).toHaveLength(3)
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('goes to the quick line when the last row is deleted', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.keyboard('{ArrowUp}d')
+
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('brings a deleted row back with the Undo button of the message, in its old place', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+    await user.keyboard('{ArrowUp}kd')
+
+    await act(() => undoNow().undo!())
+
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
+  it('brings a deleted row back when the Undo button in the message is clicked', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <TransactionsPage />
+        <UndoMessage />
+      </>,
+    )
+    await enterTwo(user)
+    await user.keyboard('{ArrowUp}kd')
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
+  it('says why when a deleted row cannot come back, and leaves it deleted', async () => {
+    restoreTransaction.mockRejectedValue(
+      new IntegrityError('“Cash” is archived. Bring it back to use it.'),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kdu')
+
+    expect(undoNow().text).toBe('Not undone. “Cash” is archived. Bring it back to use it.')
+    expect(useBatch.getState().ids).toEqual(['t2'])
+  })
+
+  it('shows what is deleted with no message undone when the database refuses to delete', async () => {
+    deleteTransaction.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}d')
+
+    expect(undoNow()).toMatchObject({ text: 'The transaction no longer exists.' })
+  })
+
+  it('clears the batch with Alt+C and leaves the transactions saved and listed', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{Alt>}c{/Alt}')
+
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+    expect(stored.rows).toHaveLength(2)
+  })
+
+  it('keeps the batch when the date changes', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{Alt>}[[{/Alt}')
+
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
+  it('steps the date with Alt+[ and Alt+] while a cell is edited, and each press counts', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toBeTruthy()
+    await user.keyboard('{Alt>}[[[[{/Alt}')
+
+    expect(stored.settings['add-pane-date']).toBe('2026-12-16')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toBeTruthy()
+  })
+
+  it('keeps the month the list was browsed to when a line leaves the batch', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.click(screen.getByRole('button', { name: 'Last month' }))
+    await user.keyboard('{Alt>}c{/Alt}')
+
+    expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+  })
+
+  it('brings the list back to the month of the date when a line is entered', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Last month' }))
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    expect(screen.getByRole('button', { name: 'This month' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+  })
+
+  it('leaves a category empty when its text is deleted and Enter is pressed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}ll{Enter}{Control>}a{/Control}{Backspace}{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { categoryId: null })
+  })
+
+  it('holds the finish mark, and the day when it is not the day of the add pane, in the More cell, and edits them as in the quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}lllll')
+    expect(selectedCell().textContent).toBe('')
+    await user.keyboard('{Enter}date:12-17 ?{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { date: '2026-12-17', toFinish: true })
+  })
+
+  it('has the help text for Esc and Up on an empty quick line', () => {
+    render(<TransactionsPage />)
+
+    expect(screen.getByText('Esc on an empty line goes to the list · ↑ the last row')).toBeTruthy()
+  })
+})
+
+describe('the list from the quick line, and deleting there', () => {
+  beforeEach(() => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+    ]
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('goes to the list with Esc on an empty quick line, on the row the arrows start from', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.keyboard('{Escape}')
+
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('clears the line first, and goes to the list only with Esc on an empty line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'x{Escape}')
+    expect(quickLine().matches(':focus')).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('deletes the chosen transaction with d, moves on to the next, and brings it back with u', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.keyboard('d')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(1)
+    expect(chosen()).toEqual(['transaction-b'])
+    expect(focusedButton()).toBe('transaction-b')
+    expect(undoNow().text).toBe('Transaction deleted.')
+
+    await user.keyboard('u')
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('goes back to the add pane after the only transaction is deleted', async () => {
+    stored.rows = [stored.rows![0]!]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.keyboard('d')
+
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(quickLine()).toBeTruthy()
+  })
+
+  it('removes a deleted transaction from the batch and puts it back in its place with u', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+    await user.click(
+      screen.getAllByRole('button').find((button) => button.id === 'transaction-t2')!,
+    )
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+
+    await user.keyboard('d')
+
+    expect(useBatch.getState().ids).toEqual(['t1'])
+    expect(within(grid()).getAllByRole('row')).toHaveLength(2)
+    await user.keyboard('u')
+    expect(useBatch.getState().ids).toHaveLength(2)
+  })
+
+  it('does nothing with d when no transaction is chosen', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.keyboard('{Escape}d')
+
+    expect(deleteTransaction).not.toHaveBeenCalled()
+  })
+})
+
+const pane = () => screen.getByRole('region', { name: 'Transaction' })
+const fields = () => within(pane()).getByRole('grid', { name: 'Fields' })
+const fieldRow = (name: string) =>
+  within(fields())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByRole('rowheader', { name }))!
+const valueOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[0]!
+const storedOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[1]!.textContent
+const current = () => within(fields()).getByRole('gridcell', { selected: true })
+const choose = (
+  user: ReturnType<typeof userEvent.setup>,
+  text: RegExp,
+  date = 'Today 18 December 2026',
+) => user.click(rowOf(date, text))
+
+describe('the details pane', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('card', 'Card', 5000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary', itemId: 'potato' }),
+      entry('c', '2026-12-17', 'usd', -1000, { rate: 19.5, note: 'lunch', toFinish: 1 }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ at: 0, editing: undefined, focus: false })
+  })
+
+  it('shows the transaction as a title, a table of field, value and what is stored, and a quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await choose(user, /Taxi/)
+
+    expect(within(pane()).getByRole('heading', { name: 'Transaction' })).toBeTruthy()
+    expect(within(pane()).getByText(/Fri,? 18 Dec 2026 · Cash/)).toBeTruthy()
+    expect(within(pane()).getByText('−20.00 TMT')).toBeTruthy()
+    expect(
+      within(fields())
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Field', 'Value', 'Stored as'])
+    expect(
+      within(fields())
+        .getAllByRole('rowheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'Date', 'Note', 'To finish'])
+    expect(storedOf('Item')).toBe('none')
+    expect(storedOf('Category')).toBe('expense category')
+    expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
+    expect(storedOf('Wallet')).toBe('TMT, rate 1')
+    expect(storedOf('Date')).toBe('2026-12-18')
+    expect(storedOf('Note')).toBe('kept as typed, 7 characters')
+    expect(storedOf('To finish')).toBe('to finish: no')
+    expect(within(pane()).getByText('20.00 /Taxi $Cash date:2026-12-18 ; airport')).toBeTruthy()
+  })
+
+  it('shows the currency and rate of another wallet, and a transaction to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await choose(user, /lunch/, 'Yesterday 17 December 2026')
+
+    expect(storedOf('Wallet')).toBe('USD, rate 19.5')
+    expect(storedOf('Category')).toBe('none, counts as money out')
+    expect(storedOf('To finish')).toBe('to finish: yes')
+    expect(valueOf('To finish').textContent).toBe('yes')
+  })
+
+  it('is entered from the list with Enter, l or Right, and left with h or Left', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    for (const key of ['{Enter}', 'l', '{ArrowRight}']) {
+      await user.keyboard(key)
+      expect(current().matches(':focus')).toBe(true)
+      expect(chosen()).toEqual(['transaction-a'])
+      await user.keyboard('h')
+      expect(focusedButton()).toBe('transaction-a')
+    }
+    await user.keyboard('{ArrowRight}{ArrowLeft}')
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('shows the row the arrows start from when the list has the cursor but nothing is chosen', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.keyboard('{Escape}{Enter}')
+
+    expect(chosen()).toEqual(['transaction-a'])
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('does not take the cursor while j and k show one transaction after another', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('j')
+
+    expect(chosen()).toEqual(['transaction-b'])
+    expect(focusedButton()).toBe('transaction-b')
+    expect(within(fields()).getByText('Potato')).toBeTruthy()
+  })
+
+  it('moves between fields with the arrows and j k, and keeps the letters from the section shortcuts', async () => {
+    const section = vi.fn()
+    const user = userEvent.setup()
+    render(<WithCommands onJ={section} />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}')
+
+    await user.keyboard('j')
+    expect(current()).toBe(valueOf('Category'))
+    await user.keyboard('{ArrowDown}')
+    expect(current()).toBe(valueOf('Amount'))
+    await user.keyboard('k')
+    expect(current()).toBe(valueOf('Category'))
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(current()).toBe(valueOf('Item'))
+    await user.keyboard('ix')
+
+    expect(section).not.toHaveBeenCalled()
+    expect(current().matches(':focus')).toBe(true)
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+  })
+
+  it('edits a field with Enter and the same suggestions as a grid cell, and keeps it with Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}j{Enter}')
+
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
+    await user.keyboard('sal')
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    // The first Enter completes the name, as in the quick line, and the second keeps it.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Salary')
+    await user.keyboard('{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { categoryId: 'salary' })
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(storedOf('Category')).toBe('income category')
+    expect(storedOf('Amount')).toBe('+20.00 TMT, money in')
+    expect(current()).toBe(valueOf('Category'))
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('keeps the field and goes on to the next with Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jj{Enter}7.5{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { amount: 750 })
+    expect(current()).toBe(valueOf('Wallet'))
+  })
+
+  it('edits the date, as a whole date or as month and day', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjj{Enter}12-17{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
+    expect(storedOf('Date')).toBe('2026-12-17')
+  })
+
+  it('keeps nothing when editing is cancelled with Esc or the text is unchanged', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jj{Enter}99{Escape}')
+    expect(current()).toBe(valueOf('Amount'))
+    expect(valueOf('Amount').textContent).toBe('20.00')
+    await user.keyboard('{Enter}{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps a value it cannot read in the field, marked with its reason, and does not store it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}{Enter}mango{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(valueOf('Item').textContent).toBe(
+      'mango · No item “mango”. Pick one, or choose Create “mango”.',
+    )
+    expect(valueOf('Item').getAttribute('aria-invalid')).toBe('true')
+    expect(storedOf('Item')).toBe('not kept')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+  })
+
+  it('does not keep what the database refuses, and shows the database’s words', async () => {
+    changeTransaction.mockRejectedValue(new IntegrityError('No USD rate on 18 Dec'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjj{Enter}Dollars{Enter}')
+
+    expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
+    expect(storedOf('Wallet')).toBe('not kept')
+    expect(storedOf('Wallet')).not.toBe('USD, rate 1')
+  })
+
+  it('takes "Create …" for an item, makes the item and puts it on the transaction', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}{Enter}mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(changeTransaction).toHaveBeenCalledWith('a', { itemId: 'new-mango' })
+  })
+
+  it('switches "to finish" with Enter, without an editor', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjjj')
+    expect(current()).toBe(valueOf('To finish'))
+    await user.keyboard('{Enter}')
+
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(changeTransaction).toHaveBeenCalledWith('a', { toFinish: true })
+    expect(storedOf('To finish')).toBe('to finish: yes')
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { toFinish: false })
+    expect(storedOf('To finish')).toBe('to finish: no')
+  })
+
+  it('shows why "to finish" cannot be cleared when there is no category', async () => {
+    changeTransaction.mockRejectedValue(
+      new IntegrityError('“To finish” can be cleared only with a category.'),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /lunch/, 'Yesterday 17 December 2026')
+
+    await user.keyboard('{Enter}jjjjjj{Enter}')
+
+    expect(valueOf('To finish').textContent).toBe(
+      'no · “To finish” can be cleared only with a category.',
+    )
+    expect(storedOf('To finish')).toBe('not kept')
+  })
+
+  it('goes back to the add pane with Esc, and with n', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}j{Escape}')
+
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(chosen()).toEqual([])
+    expect(quickLine().matches(':focus')).toBe(true)
+
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}n')
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('deletes with d and brings it back with u, in the list and the batch', async () => {
+    const user = userEvent.setup()
+    useBatch.setState({ ids: ['a'] })
+    render(<TransactionsPage />)
+    await choose(user, /airport/)
+
+    await user.keyboard('{Enter}d')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    // The cursor is in the list, so u still undoes.
+    expect(screen.getByRole('region', { name: 'Transactions' }).matches(':focus')).toBe(true)
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(
+      within(day('Today 18 December 2026')).queryByRole('button', { name: /airport/ }),
+    ).toBeNull()
+    expect(useBatch.getState().ids).not.toContain('a')
+    expect(undoNow().text).toBe('Transaction deleted.')
+
+    await user.keyboard('u')
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(
+      within(day('Today 18 December 2026')).getByRole('button', { name: /airport/ }),
+    ).toBeTruthy()
+    expect(useBatch.getState().ids).toContain('a')
+  })
+})
+
+describe('the place of the undo message', () => {
+  it('is at the bottom of the list column, and is let go when the page goes', () => {
+    const { unmount } = render(<TransactionsPage />)
+
+    const place = useUndoStore.getState().place!
+    // The place is a plain element with no role, so it can only be found by where it sits.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(place.previousElementSibling).toBe(screen.getByRole('region', { name: 'Transactions' }))
+
+    unmount()
+    expect(useUndoStore.getState().place).toBeUndefined()
+  })
+})

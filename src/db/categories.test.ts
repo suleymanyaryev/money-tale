@@ -9,7 +9,7 @@ import {
   unarchiveCategories,
   type CategoryDraft,
 } from './categories'
-import { IntegrityError, NameTakenError } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 
@@ -436,6 +436,57 @@ describe('moving a category', () => {
   })
 })
 
+describe('changing the kind of a category with transactions', () => {
+  it('is refused when the category has transactions', async () => {
+    await addWallet()
+    const food = await add('Food', { color: 'green' })
+    await addTransaction(food)
+    const failure = saveCategory(draft('Food', { id: food, kind: 'income', color: 'green' }))
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('has transactions')
+    expect(await read(food)).toMatchObject({ kind: 'expense' })
+  })
+
+  it('is refused when a child has transactions', async () => {
+    await addWallet()
+    const food = await add('Food', { color: 'green' })
+    const bread = await add('Bread', { parentId: food })
+    await addTransaction(bread)
+    await expect(
+      saveCategory(draft('Food', { id: food, kind: 'income', color: 'green' })),
+    ).rejects.toThrow('has transactions')
+    expect(await read(bread)).toMatchObject({ kind: 'expense' })
+  })
+
+  it('still saves the name and icon of a category that keeps its kind', async () => {
+    await addWallet()
+    const food = await add('Food', { color: 'green' })
+    await addTransaction(food)
+    await saveCategory(draft('Eating', { id: food, color: 'green' }))
+    expect(await read(food)).toMatchObject({ name: 'Eating' })
+  })
+
+  it('is allowed while only another category has transactions', async () => {
+    await addWallet()
+    const food = await add('Food', { color: 'green' })
+    await addTransaction(await add('Other'))
+    await saveCategory(draft('Food', { id: food, kind: 'income', color: 'green' }))
+    expect(await read(food)).toMatchObject({ kind: 'income' })
+  })
+})
+
+describe('archiving a category with transactions', () => {
+  it('is allowed, and the transactions keep it', async () => {
+    await addWallet()
+    const food = await add('Food')
+    await addTransaction(food)
+    await archiveCategory(food)
+    expect(await read(food)).toMatchObject({ archived: 1 })
+    const [stored] = await categoryOfTransactions()
+    expect(stored?.category_id).toBe(food)
+  })
+})
+
 describe('changing the kind of a category', () => {
   it('changes the kind of a top-level category and of all its children, archived ones too', async () => {
     const food = await add('Food', { color: 'green' })
@@ -474,6 +525,26 @@ const deletedChild = async () => {
   return { food, row }
 }
 
+const addTransaction = (categoryId: string) => {
+  const id = crypto.randomUUID()
+  return tx
+    .execute(
+      "INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, '2026-12-18', 'w', -100, 1, ?, NULL, '', 0, 'now', 'now')",
+      [id, categoryId],
+    )
+    .then(() => id)
+}
+
+const addWallet = () =>
+  tx.execute(
+    "INSERT INTO wallets (id, name, currency, opening_balance, position, archived, created_at, updated_at) VALUES ('w', 'Cash', 'TMT', 0, 0, 0, 'now', 'now')",
+  )
+
+const categoryOfTransactions = () =>
+  tx.getAll<{ id: string; category_id: string }>(
+    'SELECT id, category_id FROM transactions ORDER BY id',
+  )
+
 const readAll = (id: string) =>
   tx.getAll<Row & { created_at: string; updated_at: string }>(
     'SELECT * FROM categories WHERE id = ?',
@@ -487,7 +558,8 @@ describe('merging a category', () => {
     const [keptBefore] = await readAll(food)
     const [removedBefore] = await readAll(eating)
 
-    expect(await mergeCategory(eating, food)).toEqual(removedBefore)
+    const { row } = await mergeCategory(eating, food)
+    expect(row).toEqual(removedBefore)
     expect(await readAll(eating)).toEqual([])
     expect(await readAll(food)).toEqual([keptBefore])
   })
@@ -538,7 +610,66 @@ describe('merging a category', () => {
   })
 })
 
+describe('merging a category with transactions', () => {
+  it('moves every transaction to the kept one and returns their ids', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const eating = await add('Eating out')
+    const a = await addTransaction(eating)
+    const b = await addTransaction(eating)
+    await addTransaction(food)
+    const { movedIds } = await mergeCategory(eating, food)
+    expect(movedIds).toHaveLength(2)
+    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
+    const stored = await categoryOfTransactions()
+    expect(stored.every((row) => row.category_id === food)).toBe(true)
+  })
+
+  it('returns no ids when nothing was in the category', async () => {
+    const food = await add('Food')
+    const eating = await add('Eating out')
+    const { movedIds } = await mergeCategory(eating, food)
+    expect(movedIds).toEqual([])
+  })
+
+  it('undoes by moving exactly the same transactions back, not the kept ones own', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const eating = await add('Eating out')
+    const moved = await addTransaction(eating)
+    const own = await addTransaction(food)
+    const { row, movedIds } = await mergeCategory(eating, food)
+    // Entered after the merge, so it belongs to the kept category.
+    const later = await addTransaction(food)
+
+    await restoreCategory(row, movedIds)
+    const stored = await categoryOfTransactions()
+    const categories = Object.fromEntries(stored.map((r) => [r.id, r.category_id]))
+    expect(categories).toEqual({ [moved]: eating, [own]: food, [later]: food })
+  })
+
+  it('does not move transactions back when the undo is refused', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const eating = await add('Eating out')
+    const moved = await addTransaction(eating)
+    const { row, movedIds } = await mergeCategory(eating, food)
+    await add('Eating out')
+    await expect(restoreCategory(row, movedIds)).rejects.toThrow(NameTakenError)
+    const [stored] = await categoryOfTransactions()
+    expect(stored).toEqual({ id: moved, category_id: food })
+  })
+})
+
 describe('deleting a category', () => {
+  it('refuses a category with transactions', async () => {
+    await addWallet()
+    const id = await add('Food')
+    await addTransaction(id)
+    await expect(deleteCategory(id)).rejects.toThrow('has transactions')
+    expect(await readAll(id)).toHaveLength(1)
+  })
+
   it('removes it and returns the row', async () => {
     const id = await add('Food', { color: 'green' })
     const [before] = await readAll(id)
@@ -582,8 +713,8 @@ describe('undoing a delete or a merge', () => {
     const bread = await add('Bread', { parentId: food })
     const home = await add('Home')
     const [before] = await readAll(bread)
-    const row = await mergeCategory(bread, home)
-    await restoreCategory(row)
+    const { row, movedIds } = await mergeCategory(bread, home)
+    await restoreCategory(row, movedIds)
     expect(await readAll(bread)).toEqual([before])
   })
 

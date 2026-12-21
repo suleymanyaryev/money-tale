@@ -1,0 +1,97 @@
+import { expect } from 'storybook/test'
+import preview from '../../../../.storybook/preview'
+import type { CategoryLook } from '../logic/category-looks'
+import type { ListedTransaction } from '../logic/day-cards'
+import { useDetails } from '../stores/details'
+import { useGrid } from '../stores/grid'
+import { DetailsPane } from './details-pane'
+
+const looks = new Map<string, CategoryLook>([
+  ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
+  ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+])
+const row: ListedTransaction = {
+  id: 'a',
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: -2000,
+  rate: 1,
+  categoryId: 'taxi',
+  itemId: 'ride',
+  note: 'airport',
+  toFinish: 0,
+  createdAt: 'a',
+}
+
+const meta = preview.meta({
+  component: DetailsPane,
+  args: {
+    row,
+    today: '2026-12-21',
+    looks,
+    items: [{ id: 'ride', name: 'Ride' }],
+    categories: [
+      { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
+      { id: 'salary', name: 'Salary', kind: 'income', archived: 0 },
+    ],
+    wallets: [
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
+      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
+    ],
+  },
+  beforeEach: () => {
+    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
+  },
+  decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],
+  parameters: { layout: 'fullscreen' },
+})
+
+export const Expense = meta.story({
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Transaction' })).toBeVisible()
+    await expect(canvas.getByText('expense category')).toBeVisible()
+    await expect(canvas.getByText('−20.00 TMT, money out')).toBeVisible()
+    await expect(canvas.getByText('Ride 20.00 /Taxi $Cash date:2026-12-18 ; airport')).toBeVisible()
+  },
+})
+
+export const Income = meta.story({
+  args: {
+    row: { ...row, amount: 900_000, categoryId: 'salary', itemId: null, note: '' },
+  },
+})
+
+export const ToFinishWithNoCategory = meta.story({
+  args: { row: { ...row, categoryId: null, itemId: null, toFinish: 1 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none, counts as money out')).toBeVisible()
+    await expect(canvas.getByText('to finish: yes')).toBeVisible()
+  },
+})
+
+export const OtherCurrency = meta.story({
+  args: { row: { ...row, walletId: 'dollars', rate: 19.5 } },
+})
+
+export const EditingAField = meta.story({
+  beforeEach: () => {
+    useDetails.setState({ at: 1, editing: 'Taxi' })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('textbox', { name: 'Edit category' })).toHaveValue('Taxi')
+  },
+})
+
+export const ARefusedValue = meta.story({
+  beforeEach: () => {
+    useDetails.setState({ at: 2, editing: undefined })
+    useGrid.setState({
+      rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1.234 · Use at most 2 decimals.')).toBeVisible()
+    await expect(canvas.getByText('not kept')).toBeVisible()
+  },
+})

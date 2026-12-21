@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { ratesQuery } from '@/db/rates'
+import { transactionsExistQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '../hooks/use-main-currency'
 import { useSaveMainCurrency } from '../hooks/use-save-main-currency'
@@ -8,8 +9,14 @@ import { CurrencyOptions } from './currency-options'
 
 export function MainCurrencySettings() {
   const saved = useMainCurrency()?.code
-  const { failed, save } = useSaveMainCurrency()
-  const locked = (useLiveQuery(ratesQuery)?.length ?? 0) > 0
+  const {
+    failed,
+    message = 'The main currency could not be saved. Try again.',
+    save,
+  } = useSaveMainCurrency()
+  const hasRates = (useLiveQuery(ratesQuery)?.length ?? 0) > 0
+  const hasTransactions = (useLiveQuery(transactionsExistQuery)?.length ?? 0) > 0
+  const locked = hasRates || hasTransactions
   // Shown only while saving, so a change from another tab is not hidden behind it.
   const [pending, setPending] = useState<CurrencyCode>()
 
@@ -27,15 +34,21 @@ export function MainCurrencySettings() {
         disabled={locked}
         onChange={(code) => void choose(code)}
       />
-      {locked && (
+      {hasTransactions ? (
         <p className="text-sm text-muted">
-          Locked while rates are saved, because every rate is counted in {saved}. Delete the rates
-          first to change it.
+          Locked because transactions are saved, and each keeps its amount in {saved}.
         </p>
+      ) : (
+        hasRates && (
+          <p className="text-sm text-muted">
+            Locked while rates are saved, because every rate is counted in {saved}. Delete the rates
+            first to change it.
+          </p>
+        )
       )}
       {failed && (
         <p role="alert" className="text-danger">
-          The main currency could not be saved. Try again.
+          {message}
         </p>
       )}
     </fieldset>

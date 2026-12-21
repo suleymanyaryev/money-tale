@@ -1,0 +1,50 @@
+import { expect, fn } from 'storybook/test'
+import { NameTakenError } from '@/shared/errors/integrity-error'
+import preview from '../../../../.storybook/preview'
+import type { ItemRow } from '../logic/item-tree'
+import { ItemPane } from './item-pane'
+
+const cheese: ItemRow = { id: 'cheese', name: 'Cheese', parentId: null }
+const labneh: ItemRow = { id: 'labneh', name: 'Labneh cheese', parentId: 'cheese' }
+const potato: ItemRow = { id: 'potato', name: 'Potato', parentId: null }
+const items = [cheese, labneh, potato]
+
+const meta = preview.meta({
+  component: ItemPane,
+  args: {
+    items,
+    item: potato,
+    onSave: fn(async () => {}),
+    onMerge: fn(),
+    onDelete: fn(),
+  },
+  parameters: { layout: 'padded' },
+})
+
+export const TopLevel = meta.story()
+
+export const Child = meta.story({ args: { item: labneh } })
+
+export const ParentWithChildren = meta.story({ args: { item: cheese } })
+
+export const Merging = meta.story({
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Merge' }))
+    await userEvent.selectOptions(canvas.getByLabelText('Merge into'), 'labneh')
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Merge into Cheese / Labneh cheese' }),
+    )
+    await expect(args.onMerge).toHaveBeenCalledWith('labneh')
+  },
+})
+
+export const NameTaken = meta.story({
+  args: {
+    onSave: fn(() => Promise.reject(new NameTakenError('Another item already has this name.'))),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Name'), 's')
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
+    await expect(await canvas.findByText('Another item already has this name.')).toBeVisible()
+  },
+})

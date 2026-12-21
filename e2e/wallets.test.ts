@@ -111,7 +111,7 @@ test('opens Wallets with w, and lists its keys in the palette and Settings', asy
 }) => {
   await start(page, app.url)
   await page.keyboard.press('t')
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await page.keyboard.press('w')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
 

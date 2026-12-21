@@ -1,4 +1,3 @@
-import { IntegrityError } from '@/db/integrity'
 import {
   archiveCategory,
   bringCategoryBack,
@@ -7,33 +6,10 @@ import {
   restoreCategory,
   unarchiveCategories,
 } from '@/db/categories'
+import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenCategory } from '../stores/chosen-category'
 import { useMergeSelect } from '../stores/merge-select'
-
-async function attempt(failure: string, work: () => Promise<void>) {
-  try {
-    await work()
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      showMessage(error.message)
-    } else {
-      console.error(failure, error)
-      showMessage(`${failure}.`)
-    }
-  }
-}
-
-async function undo(work: () => Promise<void>) {
-  try {
-    await work()
-  } catch (error) {
-    if (!(error instanceof IntegrityError)) {
-      throw error
-    }
-    showMessage(`Not undone. ${error.message}`)
-  }
-}
 
 export const deleteWithUndo = (id: string) =>
   attempt('Could not delete the category', async () => {
@@ -46,10 +22,12 @@ export const deleteWithUndo = (id: string) =>
 
 export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the category', async () => {
-    const row = await mergeCategory(mergedId, keepId)
+    const { row, movedIds } = await mergeCategory(mergedId, keepId)
     useChosenCategory.setState({ chosen: keepId })
     useMergeSelect.setState({ categoryId: undefined })
-    showMessage(`“${row.name}” merged into “${keptName}”.`, () => undo(() => restoreCategory(row)))
+    showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
+      undo(() => restoreCategory(row, movedIds)),
+    )
   })
 
 export const archiveWithUndo = (id: string) =>

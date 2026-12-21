@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError, NameTakenError } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 import {
@@ -38,6 +38,12 @@ const wallet = (name: string, extra = {}) => ({
   ...extra,
 })
 
+const addTransaction = (walletId: string, amount: number) =>
+  tx.execute(
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, ?, ?, ?, 1, NULL, NULL, ?, 0, ?, ?)',
+    [crypto.randomUUID(), '2026-12-18', walletId, amount, '', 'now', 'now'],
+  )
+
 beforeEach(() => {
   tx = testDb()
 })
@@ -57,6 +63,19 @@ describe('wallets', () => {
     await saveWallet(wallet('Cash', { currency: 'USD', openingBalance: 150_025 }))
     expect(await readWallets()).toEqual([
       expect.objectContaining({ name: 'Cash', currency: 'USD', balance: 150_025, archived: 0 }),
+    ])
+  })
+
+  it('works out the balance as the opening balance plus its own transactions', async () => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 10_000 }))
+    const card = await saveWallet(wallet('Card'))
+    await addTransaction(cash, -2500)
+    await addTransaction(cash, 700)
+    await addTransaction(card, -300)
+
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ name: 'Cash', balance: 8200 }),
+      expect.objectContaining({ name: 'Card', balance: -300 }),
     ])
   })
 
@@ -104,6 +123,34 @@ describe('wallets', () => {
   it('trims the name', async () => {
     await saveWallet(wallet('  Cash  '))
     expect(await names()).toEqual(['Cash'])
+  })
+
+  describe('the currency of a wallet with transactions', () => {
+    it('is refused when it changes', async () => {
+      const id = await saveWallet(wallet('Cash'))
+      await addTransaction(id, -100)
+      const failure = saveWallet(wallet('Cash', { id, currency: 'USD' }))
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow('currency cannot change')
+      const stored = await rowOf(id)
+      expect(stored?.currency).toBe('TMT')
+    })
+
+    it('stays as it is while the name and opening balance change', async () => {
+      const id = await saveWallet(wallet('Cash'))
+      await addTransaction(id, -100)
+      await saveWallet(wallet('Purse', { id, openingBalance: 900 }))
+      expect(await names()).toEqual(['Purse'])
+    })
+
+    it('changes freely while there are no transactions', async () => {
+      const id = await saveWallet(wallet('Cash'))
+      const other = await saveWallet(wallet('Card'))
+      await addTransaction(other, -100)
+      await saveWallet(wallet('Cash', { id, currency: 'USD' }))
+      const stored = await rowOf(id)
+      expect(stored?.currency).toBe('USD')
+    })
   })
 
   describe('refusing', () => {
@@ -263,6 +310,17 @@ describe('archiving', () => {
     },
   )
 
+  it('works out the balance with the transactions before archiving', async () => {
+    const id = await saveWallet(wallet('Cash', { openingBalance: 500 }))
+    await addTransaction(id, -500)
+    await archiveWallet(id)
+    expect(await archivedNames()).toEqual(['Cash'])
+
+    const other = await saveWallet(wallet('Card'))
+    await addTransaction(other, -100)
+    await expect(archiveWallet(other)).rejects.toThrow('balance must be zero')
+  })
+
   it('refuses a wallet that is not there', async () => {
     await expect(archiveWallet('gone')).rejects.toThrow(IntegrityError)
     await expect(unarchiveWallet('gone')).rejects.toThrow(IntegrityError)
@@ -308,6 +366,13 @@ describe('deleting and undoing', () => {
 
   it('refuses a wallet that is not there', async () => {
     await expect(deleteWallet('gone')).rejects.toThrow(IntegrityError)
+  })
+
+  it('refuses a wallet with transactions, and keeps it', async () => {
+    const [, card] = await three()
+    await addTransaction(card!, -100)
+    await expect(deleteWallet(card!)).rejects.toThrow('has transactions')
+    expect(await names()).toEqual(['Cash', 'Card', 'Savings'])
   })
 
   it('puts the same row back, with its id, position and times', async () => {

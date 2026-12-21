@@ -256,7 +256,8 @@ Stories:
 
 Layout:
 
-- The rows are a grid of fields. The quick line is fixed below the grid, and new rows are added below the last one, in typing order.
+- The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
+- The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is only for adding; saved transactions are listed in the day cards.
 - A row's fields: item or product, quantity (number, unit, size), amount, category, people, tags, event, wallet, note, and one "More" field.
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
 - Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.

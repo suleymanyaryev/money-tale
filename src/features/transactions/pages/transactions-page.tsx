@@ -1,16 +1,157 @@
-export function TransactionsPage() {
+import { ArrowLeft } from 'lucide-react'
+import { categoriesQuery } from '@/db/categories'
+import { itemsQuery } from '@/db/items'
+import { ratesValidOnQuery } from '@/db/rates'
+import {
+  lastCategoryOfItemsQuery,
+  transactionsByIdsQuery,
+  transactionsOfMonthQuery,
+} from '@/db/transactions'
+import { useLiveQuery } from '@/db/use-live-query'
+import { walletsQuery } from '@/db/wallets'
+import { useMainCurrency } from '@/features/currencies'
+import { walletsTotal } from '@/features/wallets'
+import { useToday } from '@/shared/date/use-today'
+import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/button'
+import { placeMessageHere } from '@/shared/undo/undo-store'
+import { AddPane } from '../components/add-pane'
+import { DetailsPane } from '../components/details-pane'
+import { TransactionsList } from '../components/transactions-list'
+import { categoryLooks } from '../logic/category-looks'
+import { dayCards } from '../logic/day-cards'
+import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useBatch } from '../stores/batch'
+import { useList } from '../stores/list'
+
+function BackToList() {
   return (
-    <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-      <section className="overflow-auto border-edge bg-sunk p-3.5 lg:border-r">
-        <h1 className="text-xl font-bold">Transactions</h1>
-        <div className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center">
-          <p className="font-semibold">No transactions yet</p>
-          <p className="mt-1 text-muted">Wallets and categories come first, then transactions.</p>
+    <Button className="m-3 lg:hidden" onClick={() => useList.setState({ paneOpen: false })}>
+      <ArrowLeft size={14} aria-hidden /> Back to the list
+    </Button>
+  )
+}
+
+export function TransactionsPage() {
+  const today = useToday()
+  const wallets = useLiveQuery(walletsQuery)
+  const categories = useLiveQuery(categoriesQuery)
+  const items = useLiveQuery(itemsQuery)
+  const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
+  const rates = useLiveQuery(ratesValidOnQuery(today))
+  const main = useMainCurrency()
+  const remembered = useAddPaneSettings()
+  const date = remembered?.date ?? today
+  const listWallet = useList((state) => state.walletId)
+  const listMonth = useList((state) => state.month)
+  const chosenId = useList((state) => state.chosen)
+  const paneOpen = useList((state) => state.paneOpen)
+  const newId = useBatch((state) => state.ids.at(-1))
+  const month = listMonth ?? date.slice(0, 7)
+  const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
+  const rows = useLiveQuery(transactionsOfMonthQuery(month, shownWallet?.id))
+  const chosenRows = useLiveQuery(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+
+  if (
+    !wallets ||
+    !categories ||
+    !items ||
+    !lastCategoryRows ||
+    !rates ||
+    !main ||
+    !rows ||
+    !chosenRows ||
+    !remembered
+  ) {
+    return null
+  }
+
+  const active = wallets.filter(({ archived }) => !archived)
+  // A remembered wallet that is archived or gone falls back to the first active one.
+  const walletId = active.find(({ id }) => id === remembered.walletId)?.id ?? active[0]?.id
+  const looks = categoryLooks(categories)
+  const itemNames = new Map(items.map(({ id, name }) => [id, name]))
+  const lastCategories = Object.fromEntries(
+    lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
+  )
+  const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
+  const { total, missing } = walletsTotal(wallets, rates, main.code)
+  // The rows of the last choice stay until the new ones are read, so no row means none chosen.
+  const chosen = chosenId ? chosenRows[0] : undefined
+  const adding = !chosen
+
+  return (
+    <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
+      {/*
+        The undo message sits under the list at laptop width, so it never covers the quick line.
+        On a phone the list may be hidden, so there the place is fixed above the bottom bar.
+      */}
+      <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
+        <TransactionsList
+          today={today}
+          wallets={active}
+          allWallets={walletsById}
+          walletId={shownWallet?.id}
+          balance={shownWallet ? shownWallet.balance : total}
+          missingRates={shownWallet ? [] : missing}
+          mainCurrency={main.code}
+          looks={looks}
+          itemNames={itemNames}
+          month={month}
+          cards={dayCards(rows, today, !shownWallet)}
+          addingDate={adding ? date : undefined}
+          newId={adding ? newId : undefined}
+        />
+        <div
+          ref={placeMessageHere}
+          className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5"
+        />
+      </div>
+      <section
+        aria-label="Add"
+        className={cn('min-h-0 min-w-0', adding ? !paneOpen && 'hidden lg:block' : 'hidden')}
+      >
+        <div className="flex h-full flex-col">
+          {adding && <BackToList />}
+          <div className="min-h-0 flex-1">
+            {walletId ? (
+              <AddPane
+                wallets={wallets}
+                categories={categories}
+                items={items}
+                lastCategories={lastCategories}
+                looks={looks}
+                date={date}
+                walletId={walletId}
+                today={today}
+                text={remembered.text}
+              />
+            ) : (
+              <p className="grid h-full place-content-center text-muted">
+                Add a wallet to enter transactions.
+              </p>
+            )}
+          </div>
         </div>
       </section>
-      <section aria-label="Details" className="hidden place-content-center p-6 text-muted lg:grid">
-        Select a transaction to see its details.
-      </section>
+      {chosen && (
+        <section
+          aria-label="Transaction"
+          className={cn('min-h-0 min-w-0 overflow-auto', !paneOpen && 'hidden lg:block')}
+        >
+          <BackToList />
+          <div className="px-5 pt-4 pb-5">
+            <DetailsPane
+              row={chosen}
+              today={today}
+              looks={looks}
+              items={items}
+              categories={categories}
+              wallets={wallets}
+            />
+          </div>
+        </section>
+      )}
     </div>
   )
 }

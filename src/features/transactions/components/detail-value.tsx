@@ -1,0 +1,42 @@
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { formatAmount } from '@/shared/money/money'
+import type { CategoryLook } from '../logic/category-looks'
+import type { ListedTransaction } from '../logic/day-cards'
+import { detailDate, type DetailField } from '../logic/details'
+import { CategoryLabel } from './category-label'
+
+interface DetailValueProps {
+  field: DetailField
+  row: ListedTransaction
+  text: string
+  look: CategoryLook | undefined
+  currency: CurrencyCode
+  rejection: { text: string; reason: string } | undefined
+}
+
+export function DetailValue({ field, row, text, look, currency, rejection }: DetailValueProps) {
+  if (rejection) {
+    return (
+      <span className="block truncate">
+        {rejection.text} · {rejection.reason}
+      </span>
+    )
+  }
+  if (field === 'category') {
+    return <CategoryLabel look={look} size={18} />
+  }
+  if (field === 'finish') {
+    return row.toFinish ? 'yes' : 'no'
+  }
+  if (field === 'amount') {
+    return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
+  }
+  if (field === 'date') {
+    return detailDate(row.date)
+  }
+  return text ? (
+    <span className="block truncate">{text}</span>
+  ) : (
+    <span className="text-muted">none</span>
+  )
+}

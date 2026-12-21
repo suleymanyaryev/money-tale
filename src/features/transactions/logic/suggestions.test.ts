@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { highlighted, moveHighlight, suggestionKey, suggestionsFor } from './suggestions'
+
+const lists = {
+  items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
+  categories: [{ name: 'Taxi' }, { name: 'Fruits' }, { name: 'Fruits & veggies' }],
+  wallets: [{ name: 'Cash' }, { name: 'Dollars' }],
+}
+
+const names = (list: 'item' | 'category' | 'wallet', text: string) =>
+  suggestionsFor(list, text, lists).map(({ name, create }) => (create ? `+${name}` : name))
+
+describe('suggestions for a name', () => {
+  it('offers the items that hold the typed text, whatever its letter case', () => {
+    expect(names('item', 'BRE')).toEqual(['Bread', '+BRE'])
+  })
+
+  it('puts the name that equals the text first, then those that start with it', () => {
+    expect(names('item', 'pot')).toEqual(['Pot', 'Potato', 'Sweet potato'])
+  })
+
+  it('offers "Create …" for an item that is not known yet, last', () => {
+    expect(names('item', 'mango')).toEqual(['+mango'])
+    expect(names('item', 'potat')).toEqual(['Potato', 'Sweet potato', '+potat'])
+  })
+
+  it('does not offer "Create …" when an item has that name', () => {
+    expect(names('item', 'POTATO')).toEqual(['Potato', 'Sweet potato'])
+  })
+
+  it('offers "Create …" with the typed text trimmed, and only when there is some', () => {
+    expect(names('item', 'mango ')).toEqual(['+mango'])
+    expect(names('item', '')).toEqual([])
+  })
+
+  it('offers categories and wallets from their own list and never creates them', () => {
+    expect(names('category', 'fru')).toEqual(['Fruits', 'Fruits & veggies'])
+    expect(names('wallet', 'doll')).toEqual(['Dollars'])
+    expect(names('category', 'groceries')).toEqual([])
+    expect(names('wallet', 'bank')).toEqual([])
+  })
+
+  it('lists every category or wallet right after the marker, up to six', () => {
+    expect(names('category', '')).toEqual(['Taxi', 'Fruits', 'Fruits & veggies'])
+    const many = Array.from({ length: 9 }, (_, index) => ({ name: `Item ${index}` }))
+    expect(suggestionsFor('item', 'item', { ...lists, items: many })).toHaveLength(7)
+  })
+})
+
+describe('the chosen suggestion', () => {
+  const list = suggestionsFor('item', 'pot', lists)
+  const onlyCreate = suggestionsFor('item', 'mango', lists)
+
+  it('is the first one that is not "Create …" until an arrow moves it', () => {
+    expect(highlighted(list)).toBe(0)
+    expect(highlighted(suggestionsFor('item', 'potat', lists))).toBe(0)
+  })
+
+  it('is none when "Create …" is all there is, until an arrow moves onto it', () => {
+    expect(highlighted(onlyCreate)).toBeUndefined()
+    expect(highlighted(onlyCreate, 0)).toBe(0)
+  })
+
+  it('follows the arrows, around the ends', () => {
+    expect(moveHighlight(4, 0, 'ArrowDown')).toBe(1)
+    expect(moveHighlight(4, 3, 'ArrowDown')).toBe(0)
+    expect(moveHighlight(4, 0, 'ArrowUp')).toBe(3)
+    expect(moveHighlight(1, undefined, 'ArrowDown')).toBe(0)
+    expect(moveHighlight(3, undefined, 'ArrowUp')).toBe(2)
+  })
+})
+
+describe('the keys of the suggestions', () => {
+  const list = suggestionsFor('item', 'pot', lists)
+  const withCreate = suggestionsFor('item', 'potat', lists)
+
+  it('moves the choice with the arrows', () => {
+    expect(suggestionKey('ArrowDown', list, 0)).toEqual({ kind: 'move', to: 1 })
+    expect(suggestionKey('ArrowUp', list, undefined)).toEqual({ kind: 'move', to: 2 })
+  })
+
+  it('takes the chosen one with Tab, or the last, "Create …" if nothing is chosen', () => {
+    expect(suggestionKey('Tab', list, 1)).toEqual({ kind: 'take', suggestion: { name: 'Potato' } })
+    expect(suggestionKey('Tab', withCreate, 0)).toEqual({
+      kind: 'take',
+      suggestion: { name: 'Potato' },
+    })
+    expect(suggestionKey('Tab', suggestionsFor('item', 'mango', lists), undefined)).toEqual({
+      kind: 'take',
+      suggestion: { name: 'mango', create: true },
+    })
+  })
+
+  it('leaves every other key, and every key when nothing is suggested', () => {
+    expect(suggestionKey('Enter', list, 0)).toBeUndefined()
+    expect(suggestionKey('Tab', [], undefined)).toBeUndefined()
+    expect(suggestionKey('ArrowDown', [], undefined)).toBeUndefined()
+  })
+})

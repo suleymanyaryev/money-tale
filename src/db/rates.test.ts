@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setMainCurrency } from './data-settings'
-import { IntegrityError } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { deleteRate, ratesQuery, ratesValidOnQuery, restoreRate, saveRate } from './rates'
 import { testDb } from './test-db'

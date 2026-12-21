@@ -1,0 +1,472 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError } from '@/shared/errors/integrity-error'
+import type { WriteTx } from './migrations'
+import { testDb } from './test-db'
+import {
+  addTransaction,
+  changeTransaction,
+  deleteTransaction,
+  lastCategoryOfItemsQuery,
+  restoreTransaction,
+  transactionsByIdsQuery,
+  transactionsExistQuery,
+  transactionsOfMonthQuery,
+} from './transactions'
+
+vi.mock('./database', async () => {
+  const { databaseMock } = await import('./test-db')
+  return databaseMock()
+})
+
+let tx: WriteTx
+
+const seed = {
+  tmtWallet: 'wallet-tmt',
+  usdWallet: 'wallet-usd',
+  expense: 'category-expense',
+  income: 'category-income',
+}
+
+async function insertWallet(id: string, currency: string, archived = 0) {
+  await tx.execute(
+    'INSERT INTO wallets (id, name, currency, opening_balance, position, archived, created_at, updated_at) VALUES (?, ?, ?, 0, 0, ?, ?, ?)',
+    [id, id, currency, archived, 'now', 'now'],
+  )
+}
+
+async function insertCategory(id: string, kind: string, archived = 0) {
+  await tx.execute(
+    'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)',
+    [id, id, kind, 'car', 'blue', archived, 'now', 'now'],
+  )
+}
+
+async function insertItem(id: string) {
+  await tx.execute(
+    'INSERT INTO items (id, name, parent_id, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+    [id, id, 'now', 'now'],
+  )
+}
+
+async function insertUsdRate(rate: number, startDate: string) {
+  await tx.execute(
+    'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [`USD-${startDate}`, 'USD', rate, startDate, 'now', 'now'],
+  )
+}
+
+beforeEach(async () => {
+  tx = testDb()
+  await tx.execute('INSERT INTO data_settings (id, value) VALUES (?, ?)', ['main_currency', 'TMT'])
+  await insertWallet(seed.tmtWallet, 'TMT')
+  await insertWallet(seed.usdWallet, 'USD')
+  await insertCategory(seed.expense, 'expense')
+  await insertCategory(seed.income, 'income')
+})
+
+const draft = (extra = {}) => ({
+  date: '2026-12-18',
+  walletId: seed.tmtWallet,
+  amount: 1500,
+  categoryId: seed.expense as string | null,
+  itemId: null as string | null,
+  note: '',
+  toFinish: false,
+  ...extra,
+})
+
+const stored = (id: string) =>
+  tx.getOptional<Record<string, unknown>>('SELECT * FROM transactions WHERE id = ?', [id])
+
+describe('adding a transaction', () => {
+  it('stores an expense as minus and an income as plus', async () => {
+    const out = await addTransaction(draft())
+    const incoming = await addTransaction(draft({ categoryId: seed.income }))
+
+    expect(await stored(out.id)).toMatchObject({ amount: -1500, category_id: seed.expense })
+    expect(await stored(incoming.id)).toMatchObject({ amount: 1500, category_id: seed.income })
+  })
+
+  it('counts a line with no category as money out and marks it to finish', async () => {
+    const row = await addTransaction(draft({ categoryId: null }))
+
+    expect(await stored(row.id)).toMatchObject({ amount: -1500, category_id: null, to_finish: 1 })
+  })
+
+  it('keeps the date, wallet, note, the times and an id', async () => {
+    const row = await addTransaction(draft({ note: 'for school', toFinish: true }))
+
+    expect(await stored(row.id)).toMatchObject({
+      id: row.id,
+      date: '2026-12-18',
+      wallet_id: seed.tmtWallet,
+      note: 'for school',
+      to_finish: 1,
+      item_id: null,
+    })
+    expect(row.created_at).toBe(row.updated_at)
+  })
+
+  it('uses rate 1 for a wallet in the main currency', async () => {
+    const row = await addTransaction(draft())
+    expect(await stored(row.id)).toMatchObject({ rate: 1 })
+  })
+
+  it('copies the rate valid on the date for another currency', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    await insertUsdRate(20, '2026-12-20')
+
+    const row = await addTransaction(draft({ walletId: seed.usdWallet }))
+    expect(await stored(row.id)).toMatchObject({ rate: 19.5 })
+  })
+
+  it('leaves the transaction as it was when the rate changes later', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    const row = await addTransaction(draft({ walletId: seed.usdWallet }))
+
+    await tx.execute('UPDATE rates SET rate = 25 WHERE currency = ?', ['USD'])
+    expect(await stored(row.id)).toMatchObject({ rate: 19.5 })
+  })
+
+  it('refuses a wallet whose currency has no rate on the date, naming it', async () => {
+    await insertUsdRate(19.5, '2026-12-20')
+
+    await expect(addTransaction(draft({ walletId: seed.usdWallet }))).rejects.toThrow(
+      'No USD rate on 18 Dec',
+    )
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each([
+    ['a missing date', { date: '' }, 'date'],
+    ['a missing wallet', { walletId: '' }, 'wallet'],
+    ['no amount', { amount: 0 }, 'amount'],
+  ])('refuses %s', async (_name, extra, word) => {
+    const failure = addTransaction(draft(extra))
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(word)
+  })
+
+  it('refuses a wallet that is gone or archived', async () => {
+    await insertWallet('wallet-old', 'TMT', 1)
+
+    await expect(addTransaction(draft({ walletId: 'nowhere' }))).rejects.toThrow(IntegrityError)
+    await expect(addTransaction(draft({ walletId: 'wallet-old' }))).rejects.toThrow('archived')
+  })
+
+  it('keeps the item', async () => {
+    await insertItem('potato')
+
+    const row = await addTransaction(draft({ itemId: 'potato' }))
+    expect(await stored(row.id)).toMatchObject({ item_id: 'potato' })
+  })
+
+  it('refuses an item that is gone', async () => {
+    const failure = addTransaction(draft({ itemId: 'nowhere' }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The item no longer exists')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it('refuses a category that is gone or archived', async () => {
+    await insertCategory('category-old', 'expense', 1)
+
+    await expect(addTransaction(draft({ categoryId: 'nowhere' }))).rejects.toThrow(IntegrityError)
+    await expect(addTransaction(draft({ categoryId: 'category-old' }))).rejects.toThrow('archived')
+  })
+})
+
+const compiled = (query: { compile: () => { sql: string; parameters: readonly unknown[] } }) => {
+  const { sql, parameters } = query.compile()
+  return tx.getAll<Record<string, unknown>>(sql, [...parameters])
+}
+
+describe('reading transactions', () => {
+  it('lists a month, newest day first and in entering order within a day', async () => {
+    const first = await addTransaction(draft({ date: '2026-12-02' }))
+    const second = await addTransaction(draft({ date: '2026-12-18', amount: 100 }))
+    const third = await addTransaction(draft({ date: '2026-12-18', amount: 200 }))
+    await addTransaction(draft({ date: '2026-11-30' }))
+    await addTransaction(draft({ date: '2027-01-01' }))
+
+    const rows = await compiled(transactionsOfMonthQuery('2026-12'))
+    expect(rows.map((row) => row.id)).toEqual([second.id, third.id, first.id])
+    expect(rows[0]).toMatchObject({
+      date: '2026-12-18',
+      walletId: seed.tmtWallet,
+      amount: -100,
+      rate: 1,
+      categoryId: seed.expense,
+      toFinish: 0,
+    })
+  })
+
+  it('lists only one wallet when given one', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    await addTransaction(draft())
+    const dollars = await addTransaction(draft({ walletId: seed.usdWallet }))
+
+    const rows = await compiled(transactionsOfMonthQuery('2026-12', seed.usdWallet))
+    expect(rows.map((row) => row.id)).toEqual([dollars.id])
+  })
+
+  it('lists the transactions with the given ids', async () => {
+    const one = await addTransaction(draft())
+    await addTransaction(draft())
+    const three = await addTransaction(draft())
+
+    const rows = await compiled(transactionsByIdsQuery([three.id, one.id]))
+    expect(new Set(rows.map((row) => row.id))).toEqual(new Set([one.id, three.id]))
+    expect(await compiled(transactionsByIdsQuery([]))).toEqual([])
+  })
+})
+
+async function enter(itemId: string, categoryId: string | null, createdAt: string) {
+  const row = await addTransaction(draft({ itemId, categoryId }))
+  await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [createdAt, row.id])
+}
+
+describe('whether any transaction exists', () => {
+  it('is told by a query that finds one only after a transaction is added', async () => {
+    expect(await compiled(transactionsExistQuery)).toEqual([])
+    await addTransaction(draft())
+    expect(await compiled(transactionsExistQuery)).toHaveLength(1)
+  })
+})
+
+describe('the category last used with an item', () => {
+  it('is the category of the newest transaction with that item', async () => {
+    await insertItem('potato')
+    await insertItem('bread')
+    await insertCategory('category-food', 'expense')
+    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
+    await enter('potato', 'category-food', '2026-12-05T10:00:00.000Z')
+    await enter('potato', seed.income, '2026-12-03T10:00:00.000Z')
+    await enter('bread', seed.expense, '2026-12-02T10:00:00.000Z')
+
+    const rows = await compiled(lastCategoryOfItemsQuery)
+    expect(rows).toHaveLength(2)
+    expect(rows).toContainEqual({ itemId: 'potato', categoryId: 'category-food' })
+    expect(rows).toContainEqual({ itemId: 'bread', categoryId: seed.expense })
+  })
+
+  it('skips transactions with no category, and items never used', async () => {
+    await insertItem('potato')
+    await insertItem('bread')
+    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
+    await enter('potato', null, '2026-12-05T10:00:00.000Z')
+    await addTransaction(draft({ itemId: null }))
+
+    expect(await compiled(lastCategoryOfItemsQuery)).toEqual([
+      { itemId: 'potato', categoryId: seed.expense },
+    ])
+  })
+})
+
+describe('changing a transaction', () => {
+  it('keeps what is not changed, and the id and creation time', async () => {
+    const row = await addTransaction(draft({ note: 'old' }))
+
+    await changeTransaction(row.id, { note: 'new' })
+
+    expect(await stored(row.id)).toMatchObject({
+      id: row.id,
+      note: 'new',
+      amount: -1500,
+      category_id: seed.expense,
+      created_at: row.created_at,
+    })
+  })
+
+  it('keeps the minus when the amount changes, and the plus of an income', async () => {
+    const out = await addTransaction(draft())
+    const incoming = await addTransaction(draft({ categoryId: seed.income }))
+
+    await changeTransaction(out.id, { amount: 700 })
+    await changeTransaction(incoming.id, { amount: 800 })
+
+    expect(await stored(out.id)).toMatchObject({ amount: -700 })
+    expect(await stored(incoming.id)).toMatchObject({ amount: 800 })
+  })
+
+  it('flips the sign when the category is of the other kind, in both directions', async () => {
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { categoryId: seed.income })
+    expect(await stored(row.id)).toMatchObject({ amount: 1500, category_id: seed.income })
+
+    await changeTransaction(row.id, { categoryId: seed.expense })
+    expect(await stored(row.id)).toMatchObject({ amount: -1500 })
+  })
+
+  it('keeps the sign when the new category is of the same kind', async () => {
+    await insertCategory('category-food', 'expense')
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { categoryId: 'category-food' })
+    expect(await stored(row.id)).toMatchObject({ amount: -1500, category_id: 'category-food' })
+  })
+
+  it('marks to finish and makes the amount minus when the category is cleared', async () => {
+    const row = await addTransaction(draft({ categoryId: seed.income }))
+
+    await changeTransaction(row.id, { categoryId: null })
+
+    expect(await stored(row.id)).toMatchObject({ category_id: null, amount: -1500, to_finish: 1 })
+  })
+
+  it('clears "to finish" only with a category', async () => {
+    const without = await addTransaction(draft({ categoryId: null }))
+    const withCategory = await addTransaction(draft({ toFinish: true }))
+
+    const failure = changeTransaction(without.id, { toFinish: false })
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('category')
+    expect(await stored(without.id)).toMatchObject({ to_finish: 1 })
+
+    await changeTransaction(withCategory.id, { toFinish: false })
+    expect(await stored(withCategory.id)).toMatchObject({ to_finish: 0 })
+    await changeTransaction(without.id, { categoryId: seed.expense, toFinish: false })
+    expect(await stored(without.id)).toMatchObject({ to_finish: 0 })
+  })
+
+  it('refuses to clear an amount', async () => {
+    const row = await addTransaction(draft())
+
+    const failure = changeTransaction(row.id, { amount: 0 })
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('amount')
+    expect(await stored(row.id)).toMatchObject({ amount: -1500 })
+  })
+
+  it('takes the rate valid then for a new wallet, and for a new date alone', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    await insertUsdRate(20, '2026-12-20')
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { walletId: seed.usdWallet })
+    expect(await stored(row.id)).toMatchObject({ rate: 19.5, amount: -1500 })
+
+    await changeTransaction(row.id, { date: '2026-12-21' })
+    expect(await stored(row.id)).toMatchObject({ rate: 20, amount: -1500, date: '2026-12-21' })
+
+    await changeTransaction(row.id, { walletId: seed.tmtWallet })
+    expect(await stored(row.id)).toMatchObject({ rate: 1 })
+  })
+
+  it('leaves the rate alone when only another field changes', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    const row = await addTransaction(draft({ walletId: seed.usdWallet }))
+    await tx.execute('UPDATE rates SET rate = 25 WHERE currency = ?', ['USD'])
+
+    await changeTransaction(row.id, { note: 'x' })
+    expect(await stored(row.id)).toMatchObject({ rate: 19.5 })
+  })
+
+  it('refuses a date with no rate and changes nothing', async () => {
+    await insertUsdRate(19.5, '2026-12-10')
+    const row = await addTransaction(draft({ walletId: seed.usdWallet, date: '2026-12-18' }))
+
+    await expect(changeTransaction(row.id, { date: '2026-12-01' })).rejects.toThrow(
+      'No USD rate on 1 Dec',
+    )
+    expect(await stored(row.id)).toMatchObject({ date: '2026-12-18' })
+  })
+
+  it('keeps an archived wallet or category it already has, but refuses to choose one', async () => {
+    await insertWallet('wallet-old', 'TMT')
+    await insertCategory('category-old', 'expense')
+    await insertCategory('category-new', 'expense', 1)
+    await insertWallet('wallet-new', 'TMT', 1)
+    const row = await addTransaction(draft({ walletId: 'wallet-old', categoryId: 'category-old' }))
+    await tx.execute('UPDATE wallets SET archived = 1 WHERE id = ?', ['wallet-old'])
+    await tx.execute('UPDATE categories SET archived = 1 WHERE id = ?', ['category-old'])
+
+    await changeTransaction(row.id, { note: 'still fine', amount: 900 })
+    expect(await stored(row.id)).toMatchObject({ note: 'still fine', amount: -900 })
+
+    await expect(changeTransaction(row.id, { walletId: 'wallet-new' })).rejects.toThrow('archived')
+    await expect(changeTransaction(row.id, { categoryId: 'category-new' })).rejects.toThrow(
+      'archived',
+    )
+  })
+
+  it('sets and clears the item, and refuses one that is gone', async () => {
+    await insertItem('potato')
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { itemId: 'potato' })
+    expect(await stored(row.id)).toMatchObject({ item_id: 'potato' })
+    await changeTransaction(row.id, { itemId: null })
+    expect(await stored(row.id)).toMatchObject({ item_id: null })
+
+    await expect(changeTransaction(row.id, { itemId: 'nowhere' })).rejects.toThrow(IntegrityError)
+  })
+
+  it('refuses a transaction that is gone, and an empty date or wallet', async () => {
+    const row = await addTransaction(draft())
+
+    await expect(changeTransaction('nowhere', { note: 'x' })).rejects.toThrow(IntegrityError)
+    await expect(changeTransaction(row.id, { date: '' })).rejects.toThrow('date')
+    await expect(changeTransaction(row.id, { walletId: '' })).rejects.toThrow('wallet')
+  })
+
+  it('moves the updated time', async () => {
+    const row = await addTransaction(draft())
+    await tx.execute('UPDATE transactions SET updated_at = ? WHERE id = ?', ['then', row.id])
+
+    await changeTransaction(row.id, { note: 'x' })
+    expect((await stored(row.id))!.updated_at).not.toBe('then')
+  })
+})
+
+describe('deleting and restoring a transaction', () => {
+  it('deletes the row and returns it, and restore puts back the same row', async () => {
+    await insertItem('potato')
+    const row = await addTransaction(draft({ itemId: 'potato', note: 'x' }))
+    const before = await stored(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    expect(deleted).toEqual(before)
+    expect(await stored(row.id)).toBeNull()
+
+    await restoreTransaction(deleted)
+    expect(await stored(row.id)).toEqual(before)
+  })
+
+  it('refuses to delete a transaction that is gone', async () => {
+    await expect(deleteTransaction('nowhere')).rejects.toThrow(IntegrityError)
+  })
+
+  it.each([
+    ['wallet', 'DELETE FROM wallets WHERE id = ?', seed.tmtWallet, 'wallet'],
+    ['category', 'DELETE FROM categories WHERE id = ?', seed.expense, 'category'],
+    ['item', 'DELETE FROM items WHERE id = ?', 'potato', 'item'],
+    ['archived wallet', 'UPDATE wallets SET archived = 1 WHERE id = ?', seed.tmtWallet, 'archived'],
+    [
+      'archived category',
+      'UPDATE categories SET archived = 1 WHERE id = ?',
+      seed.expense,
+      'archived',
+    ],
+  ])('refuses to restore when its %s has gone since', async (_name, sql, id, word) => {
+    await insertItem('potato')
+    const row = await addTransaction(draft({ itemId: 'potato' }))
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute(sql, [id])
+
+    const failure = restoreTransaction(deleted)
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(word)
+    expect(await stored(row.id)).toBeNull()
+  })
+
+  it('restores a transaction with no category and no item', async () => {
+    const row = await addTransaction(draft({ categoryId: null }))
+    const deleted = await deleteTransaction(row.id)
+
+    await restoreTransaction(deleted)
+    expect(await stored(row.id)).toMatchObject({ category_id: null, to_finish: 1 })
+  })
+})

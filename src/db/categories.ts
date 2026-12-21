@@ -1,7 +1,8 @@
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
 import { db, powerSync } from './database'
-import { assertExists, assertUnique, IntegrityError, NameTakenError } from './integrity'
+import { assertExists, assertUnique } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
@@ -85,6 +86,13 @@ async function updateCategory(tx: WriteTx, id: string, name: string, draft: Cate
     }
   } else if (!row.parent_id) {
     kind = draft.kind
+  }
+  if (kind !== row.kind) {
+    await assertNoTransactions(
+      tx,
+      [id, ...(await childIds(tx, id))],
+      `“${row.name}” or a category under it has transactions. Its kind is locked.`,
+    )
   }
   await assertNameFree(tx, name, { kind, parentId: draft.parentId }, id)
 
@@ -221,6 +229,25 @@ async function readActive(tx: WriteTx, id: string) {
   return row
 }
 
+async function childIds(tx: WriteTx, id: string) {
+  const children = await tx.getAll<{ id: string }>(
+    'SELECT id FROM categories WHERE parent_id = ?',
+    [id],
+  )
+  return children.map((child) => child.id)
+}
+
+async function assertNoTransactions(tx: WriteTx, ids: string[], message: string) {
+  const marks = ids.map(() => '?').join(', ')
+  const used = await tx.getOptional(
+    `SELECT id FROM transactions WHERE category_id IN (${marks}) LIMIT 1`,
+    ids,
+  )
+  if (used) {
+    throw new IntegrityError(message)
+  }
+}
+
 async function assertNoChildren(tx: WriteTx, row: CategoryRow, advice: string) {
   const child = await tx.getOptional('SELECT id FROM categories WHERE parent_id = ?', [row.id])
   if (child) {
@@ -228,7 +255,7 @@ async function assertNoChildren(tx: WriteTx, row: CategoryRow, advice: string) {
   }
 }
 
-/** The removed row, so that `restoreCategory` can put it back. */
+/** The removed row and the ids of the transactions that moved, so that `restoreCategory` can undo it. */
 export async function mergeCategory(mergedId: string, keepId: string) {
   return powerSync.writeTransaction(async (tx) => {
     const removed = await readActive(tx, mergedId)
@@ -240,8 +267,14 @@ export async function mergeCategory(mergedId: string, keepId: string) {
       throw new IntegrityError('Only categories of the same kind can be merged.')
     }
     await assertNoChildren(tx, removed, 'Move or merge its children first.')
+    const moved = await tx.getAll<{ id: string }>(
+      'SELECT id FROM transactions WHERE category_id = ?',
+      [removed.id],
+    )
+    const movedIds = moved.map((transaction) => transaction.id)
+    await moveTransactions(tx, movedIds, kept.id)
     await tx.execute('DELETE FROM categories WHERE id = ?', [removed.id])
-    return removed
+    return { row: removed, movedIds }
   })
 }
 
@@ -249,13 +282,32 @@ export async function deleteCategory(id: string) {
   return powerSync.writeTransaction(async (tx) => {
     const row = await readCategory(tx, id)
     await assertNoChildren(tx, row, 'Move or delete its children first.')
+    await assertNoTransactions(
+      tx,
+      [id],
+      `“${row.name}” has transactions. Merge it into another category first.`,
+    )
     await tx.execute('DELETE FROM categories WHERE id = ?', [id])
     return row
   })
 }
 
-/** Refuses when the tree has changed since the row was removed. */
-export async function restoreCategory(row: CategoryRow) {
+async function moveTransactions(tx: WriteTx, ids: string[], categoryId: string) {
+  const now = new Date().toISOString()
+  for (const id of ids) {
+    await tx.execute('UPDATE transactions SET category_id = ?, updated_at = ? WHERE id = ?', [
+      categoryId,
+      now,
+      id,
+    ])
+  }
+}
+
+/**
+ * Refuses when the tree has changed since the row was removed. After a merge, `movedIds` go back
+ * to it.
+ */
+export async function restoreCategory(row: CategoryRow, movedIds: string[] = []) {
   await powerSync.writeTransaction(async (tx) => {
     if (row.parent_id) {
       const parent = await readParent(tx, row.parent_id)
@@ -265,6 +317,7 @@ export async function restoreCategory(row: CategoryRow) {
     }
     await assertNameFree(tx, row.name, { kind: row.kind, parentId: row.parent_id }, row.id)
     await insertRow(tx, row)
+    await moveTransactions(tx, movedIds, row.id)
   })
 }
 

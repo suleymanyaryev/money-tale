@@ -52,6 +52,30 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
     },
   },
+  local_transactions: {
+    view: 'transactions',
+    columns: {
+      date: 'TEXT',
+      wallet_id: 'TEXT',
+      amount: 'INTEGER',
+      rate: 'REAL',
+      category_id: 'TEXT',
+      item_id: 'TEXT',
+      note: 'TEXT',
+      to_finish: 'INTEGER',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
+  local_items: {
+    view: 'items',
+    columns: {
+      name: 'TEXT',
+      parent_id: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
 }
 
 interface SchemaTable {
@@ -174,5 +198,15 @@ describe('released schema', () => {
         'Column local_notes.size was INTEGER and is now REAL.',
       ])
     })
+  })
+})
+
+describe('transactions table', () => {
+  it('is indexed by date, wallet, category and item, for the list and the balances', () => {
+    const transactions = appSchema.tables.find(
+      (candidate) => candidate.name === 'local_transactions',
+    )
+    const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['category_id', 'date', 'item_id', 'wallet_id']))
   })
 })

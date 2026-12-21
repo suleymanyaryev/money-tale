@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { dayCards } from './day-cards'
+
+const row = (id: string, date: string, amount: number, rate = 1) => ({
+  id,
+  date,
+  walletId: 'w',
+  amount,
+  rate,
+  categoryId: null,
+  itemId: null,
+  note: '',
+  toFinish: 0,
+  createdAt: id,
+})
+
+describe('day cards', () => {
+  it('groups rows by day in the order given, keeping each day’s rows in order', () => {
+    const rows = [
+      row('a', '2026-12-18', -100),
+      row('b', '2026-12-18', -200),
+      row('c', '2026-12-02', 50),
+    ]
+    const cards = dayCards(rows, '2026-12-20', true)
+
+    expect(cards.map((card) => card.date)).toEqual(['2026-12-18', '2026-12-02'])
+    expect(cards[0]?.rows.map((r) => r.id)).toEqual(['a', 'b'])
+  })
+
+  it('writes the day number, weekday, month and year', () => {
+    const [card] = dayCards([row('a', '2026-12-18', -100)], '2026-12-20', true)
+
+    expect(card).toMatchObject({ day: '18', title: 'Friday', monthYear: 'December 2026' })
+  })
+
+  it('says Today and Yesterday for those days, also across a month end', () => {
+    const cards = dayCards(
+      [row('a', '2027-01-01', -1), row('b', '2026-12-31', -1), row('c', '2026-12-30', -1)],
+      '2027-01-01',
+      true,
+    )
+
+    expect(cards.map((card) => card.title)).toEqual(['Today', 'Yesterday', 'Wednesday'])
+  })
+
+  it('totals a day in the main currency with each row’s own stored rate', () => {
+    const [card] = dayCards(
+      [
+        row('a', '2026-12-18', -1000, 19.5),
+        row('b', '2026-12-18', 250, 1),
+        row('c', '2026-12-18', -3, 0.5),
+      ],
+      '2026-12-20',
+      true,
+    )
+
+    // -19500 + 250 - 2 (1.5 rounds away from zero)
+    expect(card?.total).toBe(-19_252)
+  })
+
+  it('totals a day in the wallet’s own currency when one wallet is shown', () => {
+    const [card] = dayCards(
+      [row('a', '2026-12-18', -1000, 19.5), row('b', '2026-12-18', 250, 19.5)],
+      '2026-12-20',
+      false,
+    )
+
+    expect(card?.total).toBe(-750)
+  })
+
+  it('gives no cards for no rows', () => {
+    expect(dayCards([], '2026-12-20', true)).toEqual([])
+  })
+})

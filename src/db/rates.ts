@@ -1,7 +1,8 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
 import { readMainCurrency } from './data-settings'
-import { assertExists, IntegrityError } from './integrity'
+import { assertExists } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { Database } from './schema'
 
 export const ratesQuery = db
@@ -32,12 +33,12 @@ export interface RateDraft {
 
 export async function saveRate({ currency, rate, startDate }: RateDraft) {
   if (!Number.isFinite(rate) || rate <= 0) {
-    throw new IntegrityError('A rate must be above zero')
+    throw new IntegrityError('A rate must be above zero.')
   }
 
   return powerSync.writeTransaction(async (tx) => {
     if ((await readMainCurrency(tx)) === currency) {
-      throw new IntegrityError('The main currency has no rate of its own')
+      throw new IntegrityError('The main currency has no rate of its own.')
     }
 
     const now = new Date().toISOString()
@@ -81,14 +82,14 @@ export async function deleteRate(id: string): Promise<DeletedRate> {
 export async function restoreRate({ row, mainCurrency }: DeletedRate) {
   await powerSync.writeTransaction(async (tx) => {
     if ((await readMainCurrency(tx)) !== mainCurrency) {
-      throw new IntegrityError('The main currency has changed, so this rate cannot come back')
+      throw new IntegrityError('The main currency has changed, so this rate cannot come back.')
     }
     const same = await tx.getOptional(
       'SELECT id FROM rates WHERE currency = ? AND start_date = ?',
       [row.currency, row.start_date],
     )
     if (same) {
-      throw new IntegrityError('There is a rate for the same currency and date again')
+      throw new IntegrityError('There is a rate for the same currency and date again.')
     }
 
     await tx.execute(

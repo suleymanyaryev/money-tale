@@ -1,0 +1,165 @@
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { editableAmount } from '@/shared/money/money'
+import { readDay } from './days'
+import { sumAmount } from './sum-amount'
+
+export const gridFields = ['item', 'amount', 'category', 'wallet', 'note', 'more'] as const
+export type GridField = (typeof gridFields)[number]
+/** The grid's fields, and the date, which the details pane edits on its own. */
+export type CellField = GridField | 'date'
+
+/** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
+export interface GridRow {
+  id: string
+  saved: boolean
+  date: string
+  itemId: string | null
+  /** Minor units of the wallet's currency: signed when saved, unsigned or missing when not. */
+  amount: number | null
+  categoryId: string | null
+  walletId: string
+  note: string
+  toFinish: boolean
+}
+
+interface NamedLists {
+  currency: CurrencyCode
+  /** Reads a date typed without its year. */
+  today: string
+  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
+  batchDate?: string
+  items: { id: string; name: string }[]
+  /** All of them, because a row may keep an archived one. A new choice is only an active one. */
+  categories: { id: string; name: string; archived?: number }[]
+  wallets: { id: string; name: string; archived?: number }[]
+}
+
+/** What is stored for the field, as the fields of a change. */
+export interface CellChange {
+  itemId?: string | null
+  amount?: number
+  categoryId?: string | null
+  walletId?: string
+  date?: string
+  note?: string
+  toFinish?: boolean
+}
+
+export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
+
+export function readCell(field: CellField, text: string, lists: NamedLists): CellReading {
+  const typed = text.trim()
+  const named = (list: { id: string; name: string; archived?: number }[]) =>
+    list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
+
+  switch (field) {
+    case 'item': {
+      const item = named(lists.items)
+      return !typed || item
+        ? { ok: true, change: { itemId: item?.id ?? null } }
+        : { ok: false, reason: `No item “${typed}”. Pick one, or choose Create “${typed}”.` }
+    }
+    case 'category': {
+      const category = named(lists.categories)
+      return !typed || category
+        ? { ok: true, change: { categoryId: category?.id ?? null } }
+        : {
+            ok: false,
+            reason: `No category “${typed}”. Categories are added on the Categories page.`,
+          }
+    }
+    case 'wallet': {
+      const wallet = named(lists.wallets)
+      if (wallet) {
+        return { ok: true, change: { walletId: wallet.id } }
+      }
+      return {
+        ok: false,
+        reason: typed ? `No wallet “${typed}”.` : 'A transaction needs a wallet.',
+      }
+    }
+    case 'amount': {
+      if (!typed) {
+        return { ok: false, reason: 'A saved amount cannot be cleared.' }
+      }
+      const amount = sumAmount(typed, lists.currency)
+      if (!amount.ok) {
+        return amount
+      }
+      return amount.minor > 0
+        ? { ok: true, change: { amount: amount.minor } }
+        : { ok: false, reason: 'Type an amount above zero.' }
+    }
+    case 'date': {
+      return readDate(typed, lists.today)
+    }
+    case 'note': {
+      return { ok: true, change: { note: typed } }
+    }
+    case 'more': {
+      return readMore(typed, lists.today)
+    }
+  }
+}
+
+/** `?` and `date:`, as in the quick line. A missing `?` clears the mark, a missing date keeps the day. */
+function readMore(typed: string, today: string): CellReading {
+  const change: CellChange = { toFinish: false }
+  const words = typed.split(/\s+/).filter(Boolean)
+  for (const word of words) {
+    if (word === '?' && !change.toFinish) {
+      change.toFinish = true
+    } else if (word.startsWith('date:') && change.date === undefined) {
+      const date = readDay(word.slice('date:'.length), today)
+      if (!date) {
+        return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+      }
+      change.date = date
+    } else {
+      return { ok: false, reason: 'Only ? and date: go in More.' }
+    }
+  }
+  return { ok: true, change }
+}
+
+function readDate(typed: string, today: string): CellReading {
+  const date = readDay(typed, today)
+  if (date) {
+    return { ok: true, change: { date } }
+  }
+  return {
+    ok: false,
+    reason: typed ? 'Type a real day, such as 12-18 or 2026-12-18.' : 'A transaction needs a date.',
+  }
+}
+
+/** What the cell holds, and what editing it starts from. */
+export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
+  switch (field) {
+    case 'item': {
+      return lists.items.find(({ id }) => id === row.itemId)?.name ?? ''
+    }
+    case 'amount': {
+      return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
+    }
+    case 'category': {
+      return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''
+    }
+    case 'wallet': {
+      return lists.wallets.find(({ id }) => id === row.walletId)?.name ?? ''
+    }
+    case 'date': {
+      return row.date
+    }
+    case 'note': {
+      return row.note
+    }
+    case 'more': {
+      const date = row.date === lists.batchDate ? '' : `date:${row.date}`
+      return [date, row.toFinish ? '?' : ''].filter(Boolean).join(' ')
+    }
+  }
+}
+
+/** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
+export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`

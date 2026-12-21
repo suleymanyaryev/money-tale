@@ -21,7 +21,7 @@ test('asks for the main currency once, by keyboard, on any address', async ({ pa
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(question(page)).toBeHidden()
   await page.goto(app.url)
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await expect(question(page)).toBeHidden()
 })
 
@@ -38,7 +38,7 @@ test('opens the app in another tab when the question is answered', async ({
 
   await page.getByRole('button', { name: 'Continue with TMT' }).click()
   await expect(page.getByText('No wallets yet')).toBeVisible()
-  await expect(other.getByText('No transactions yet')).toBeVisible()
+  await expect(other.getByText('No transactions this month.')).toBeVisible()
 })
 
 test('changes the main currency in Settings', async ({ page, app }) => {

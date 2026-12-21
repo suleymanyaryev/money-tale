@@ -1,4 +1,4 @@
-import { column, Schema, Table } from '@powersync/web'
+import { column, Schema, Table, type TableOptions } from '@powersync/web'
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -11,8 +11,11 @@ import type { CurrencyCode } from '@/shared/money/currencies'
  * the table together with its data. Adding columns and tables is safe.
  * https://docs.powersync.com/client-sdks/advanced/local-only-usage
  */
-const local = <T extends ConstructorParameters<typeof Table>[0]>(viewName: string, columns: T) =>
-  new Table(columns, { localOnly: true, viewName })
+const local = <T extends ConstructorParameters<typeof Table>[0]>(
+  viewName: string,
+  columns: T,
+  indexes?: TableOptions['indexes'],
+) => new Table(columns, { localOnly: true, viewName, indexes })
 
 export const appSchema = new Schema({
   /** Facts about this database, such as its version. The id is the key. */
@@ -50,6 +53,39 @@ export const appSchema = new Schema({
     icon: column.text,
     color: column.text,
     archived: column.integer,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /**
+   * `amount` is signed whole minor units of the wallet's currency: plus for an income category,
+   * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
+   * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
+   */
+  local_transactions: local(
+    'transactions',
+    {
+      date: column.text,
+      wallet_id: column.text,
+      amount: column.integer,
+      rate: column.real,
+      category_id: column.text,
+      item_id: column.text,
+      note: column.text,
+      to_finish: column.integer,
+      created_at: column.text,
+      updated_at: column.text,
+    },
+    {
+      date: ['date'],
+      wallet_id: ['wallet_id'],
+      category_id: ['category_id'],
+      item_id: ['item_id'],
+    },
+  ),
+  /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
+  local_items: local('items', {
+    name: column.text,
+    parent_id: column.text,
     created_at: column.text,
     updated_at: column.text,
   }),
@@ -91,6 +127,26 @@ export interface Database {
     icon: CategoryIconName
     color: CategoryColor | null
     archived: number
+    created_at: string
+    updated_at: string
+  }
+  transactions: {
+    id: string
+    date: string
+    wallet_id: string
+    amount: number
+    rate: number
+    category_id: string | null
+    item_id: string | null
+    note: string
+    to_finish: number
+    created_at: string
+    updated_at: string
+  }
+  items: {
+    id: string
+    name: string
+    parent_id: string | null
     created_at: string
     updated_at: string
   }
