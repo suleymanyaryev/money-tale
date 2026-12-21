@@ -5,6 +5,7 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import { readQuickLine } from '../logic/quick-line'
 import { useBatch } from '../stores/batch'
+import { setQuickLineText } from '../utils/add-pane-settings'
 import { enterLine } from '../utils/enter-line'
 import { ReadsAs } from './reads-as'
 
@@ -14,6 +15,7 @@ interface QuickLineProps {
   date: string
   walletId: string
   today: string
+  initialText: string
 }
 
 const examples = [
@@ -23,23 +25,36 @@ const examples = [
   ['$card 30 ; paid at the door', 'Wallet Card for this line, with a note'],
 ]
 
-export function QuickLine({ categories, wallets, date, walletId, today }: QuickLineProps) {
+export function QuickLine({
+  categories,
+  wallets,
+  date,
+  walletId,
+  today,
+  initialText,
+}: QuickLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [refusal, setRefusal] = useState<string>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
   const reading = readQuickLine({ text, categories, wallets, date, walletId, today })
 
   useEffect(() => inputRef.current?.focus(), [])
 
+  function change(next: string) {
+    setText(next)
+    void setQuickLineText(next)
+    setRefusal(undefined)
+  }
+
   async function enter() {
     const { draft, cannotSave } = reading
     const refused = draft ? await enterLine(draft) : cannotSave
-    setRefusal(refused)
     if (refused) {
+      setRefusal(refused)
       return
     }
-    setText('')
+    change('')
     if (draft && draft.date !== date) {
       showMessage(`Saved on ${dayHeading(draft.date)} ${draft.date.slice(0, 4)}.`)
     }
@@ -66,16 +81,14 @@ export function QuickLine({ categories, wallets, date, walletId, today }: QuickL
             autoComplete="off"
             value={text}
             onChange={(event) => {
-              setText(event.target.value)
-              setRefusal(undefined)
+              change(event.target.value)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
                 void enter()
               } else if (event.key === 'Escape') {
-                setText('')
-                setRefusal(undefined)
+                change('')
               }
             }}
             className="min-h-11 rounded-ui border border-field bg-surface px-3 text-[15px]"

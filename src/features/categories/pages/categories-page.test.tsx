@@ -546,7 +546,7 @@ const merge = async (user: ReturnType<typeof userEvent.setup>, from: string, int
 describe('merging', () => {
   it('merges into the chosen category, chooses the kept one and offers Undo that puts the row back', async () => {
     const removed = { id: 'apples', name: 'Apples' }
-    mergeCategory.mockResolvedValue(removed)
+    mergeCategory.mockResolvedValue({ row: removed, movedIds: ['t1', 't2'] })
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await merge(user, 'Apples', 'Home')
@@ -556,11 +556,11 @@ describe('merging', () => {
     expect(useUndoStore.getState().message?.text).toBe('“Apples” merged into “Home”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
     await useUndoStore.getState().message?.undo?.()
-    expect(restoreCategory).toHaveBeenCalledWith(removed)
+    expect(restoreCategory).toHaveBeenCalledWith(removed, ['t1', 't2'])
   })
 
   it('names a child by its parent in the select', async () => {
-    mergeCategory.mockResolvedValue({ id: 'home', name: 'Home' })
+    mergeCategory.mockResolvedValue({ row: { id: 'home', name: 'Home' }, movedIds: [] })
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await merge(user, 'Home', 'Food / Bread')

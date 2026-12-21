@@ -49,6 +49,13 @@ export async function saveWallet(draft: WalletDraft) {
     if (draft.id) {
       await assertExists(tx, 'wallets', draft.id)
       await assertNotArchived(tx, draft.id)
+      const before = await tx.getOptional<{ currency: string }>(
+        'SELECT currency FROM wallets WHERE id = ?',
+        [draft.id],
+      )
+      if (before!.currency !== draft.currency && (await hasTransactions(tx, draft.id))) {
+        throw new IntegrityError('The currency cannot change, because the wallet has transactions.')
+      }
       await tx.execute(
         'UPDATE wallets SET name = ?, currency = ?, opening_balance = ?, updated_at = ? WHERE id = ?',
         [name, draft.currency, draft.openingBalance, now, draft.id],
@@ -92,6 +99,12 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
   })
 }
 
+async function hasTransactions(tx: WriteTx, walletId: string) {
+  return Boolean(
+    await tx.getOptional('SELECT id FROM transactions WHERE wallet_id = ? LIMIT 1', [walletId]),
+  )
+}
+
 async function assertNotArchived(tx: WriteTx, id: string) {
   const row = await tx.getOptional<{ archived: number }>(
     'SELECT archived FROM wallets WHERE id = ?',
@@ -106,9 +119,8 @@ async function assertNotArchived(tx: WriteTx, id: string) {
 export async function archiveWallet(id: string) {
   await powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
-    // The balance is the opening balance until transactions exist.
     const row = await tx.getOptional<{ balance: number }>(
-      'SELECT opening_balance AS balance FROM wallets WHERE id = ?',
+      'SELECT opening_balance + COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = wallets.id), 0) AS balance FROM wallets WHERE id = ?',
       [id],
     )
     if (row!.balance !== 0) {
@@ -136,6 +148,9 @@ export async function unarchiveWallet(id: string) {
 export async function deleteWallet(id: string) {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
+    if (await hasTransactions(tx, id)) {
+      throw new IntegrityError('This wallet has transactions, so it cannot be deleted.')
+    }
     const row = await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
       id,
     ])
