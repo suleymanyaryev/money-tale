@@ -3,6 +3,10 @@ import { categoriesQuery, saveCategory } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
+import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
+import { Pane } from '@/shared/panes/pane'
+import { moveToPaneOnceShown } from '@/shared/panes/pane-moves'
+import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { ArchivedCategories } from '../components/archived-categories'
@@ -38,66 +42,84 @@ export function CategoriesPage() {
   }
 
   return (
-    <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-      <section
-        aria-label="Categories"
-        className={cn(
-          'overflow-auto border-edge bg-sunk p-3.5 lg:block lg:border-r',
-          paneShown && 'hidden',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">Categories</h1>
-          <Button onClick={() => startNewCategory(categories)}>
-            <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
-          </Button>
-        </div>
-        <CategoryTabs />
-        {shown.length === 0 ? (
-          <NoCategories kind={tab} />
-        ) : (
-          <div className="mt-3">
-            <CategoryList categories={shown} />
-          </div>
-        )}
-        {archived.length > 0 && <ArchivedCategories categories={archived} />}
-      </section>
+    <Panes entry={1}>
+      <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <Pane
+          number={1}
+          start={focusChosenRow}
+          className={cn('min-h-0 min-w-0', paneShown && 'hidden lg:block')}
+        >
+          <section
+            aria-label="Categories"
+            className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-xl font-bold">Categories</h1>
+              <Button onClick={() => startNewCategory(categories)}>
+                <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
+              </Button>
+            </div>
+            <CategoryTabs />
+            {shown.length === 0 ? (
+              <NoCategories kind={tab} />
+            ) : (
+              <div className="mt-3">
+                <CategoryList categories={shown} />
+              </div>
+            )}
+            {archived.length > 0 && <ArchivedCategories categories={archived} />}
+          </section>
+        </Pane>
 
-      <section
-        aria-label="Category"
-        className={cn(
-          'overflow-auto p-5 lg:p-8',
-          !paneShown && 'hidden place-content-center text-muted lg:grid',
-        )}
-      >
-        {paneShown ? (
-          <>
-            <Button
-              className="mb-4 lg:hidden"
-              onClick={() => useChosenCategory.setState({ chosen: undefined })}
-            >
-              <ArrowLeft size={14} aria-hidden /> Categories
-            </Button>
-            <CategoryPane
-              key={category?.id ?? `new-${newParent}`}
-              category={category}
-              categories={categories}
-              kind={tab}
-              parentId={newParent}
-              onArchive={() => void archiveWithUndo(category!.id)}
-              onBringBack={() => void bringBack(category!.id)}
-              onMerge={mergeInto}
-              onDelete={() => void deleteWithUndo(category!.id)}
-              onSave={async (draft) => {
-                const saved = await saveCategory({ ...draft, id: category?.id })
-                useChosenCategory.setState({ chosen: saved.id, tab: saved.kind })
-              }}
-            />
-          </>
-        ) : (
-          'Choose a category, or press N to add one.'
-        )}
-      </section>
-    </div>
+        <Pane
+          number={2}
+          usable={Boolean(paneShown)}
+          start={focusFirstControl}
+          className={cn('min-h-0 min-w-0', !paneShown && 'hidden lg:block')}
+        >
+          <section
+            aria-label="Category"
+            className={cn(
+              'h-full overflow-auto p-5 lg:p-8',
+              !paneShown && 'grid place-content-center text-muted',
+            )}
+          >
+            {paneShown ? (
+              <>
+                <Button
+                  className="mb-4 lg:hidden"
+                  onClick={() => useChosenCategory.setState({ chosen: undefined })}
+                >
+                  <ArrowLeft size={14} aria-hidden /> Categories
+                </Button>
+                <CategoryPane
+                  key={category?.id ?? `new-${newParent}`}
+                  category={category}
+                  categories={categories}
+                  kind={tab}
+                  parentId={newParent}
+                  onArchive={() => void archiveWithUndo(category!.id)}
+                  onBringBack={() => void bringBack(category!.id)}
+                  onMerge={mergeInto}
+                  onDelete={() => void deleteWithUndo(category!.id)}
+                  onSave={async (draft) => {
+                    const saved = await saveCategory({ ...draft, id: category?.id })
+                    if (saved.id !== chosenId) {
+                      // The form of the new category takes the place of the empty one.
+                      moveToPaneOnceShown(2)
+                    }
+                    useChosenCategory.setState({ chosen: saved.id, tab: saved.kind })
+                  }}
+                />
+              </>
+            ) : (
+              <p>
+                Choose a category, or press <Kbd shortcut="prefix n" /> to add one.
+              </p>
+            )}
+          </section>
+        </Pane>
+      </div>
+    </Panes>
   )
 }

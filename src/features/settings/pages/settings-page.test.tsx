@@ -1,0 +1,53 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { useShortcutListener } from '@/shared/commands/commands'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { SettingsPage } from './settings-page'
+
+// The page reads the database and the other features, which cannot start under test.
+vi.mock('@/db/settings', () => ({ metaQuery: () => ({}) }))
+vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => [] }))
+vi.mock('@/features/currencies', () => ({
+  MainCurrencySettings: () => <button type="button">Main currency</button>,
+  RatesSettings: () => null,
+}))
+vi.mock('@/features/pwa', () => ({
+  requestPersistentStorage: () => {},
+  usePwa: () => false,
+  useStorage: () => true,
+}))
+vi.mock('@/features/theme', () => ({
+  themes: ['system', 'light', 'dark'],
+  useThemeChoice: () => ({ theme: 'system', saving: false, choose: () => {} }),
+}))
+
+afterEach(cleanup)
+
+function WithPaneKeys() {
+  usePaneCommands()
+  useShortcutListener('/settings')
+  return <SettingsPage />
+}
+
+const page = () => screen.getByRole('region', { name: 'Settings' })
+
+it('is one pane that takes the keyboard as the page opens, so Tab starts at its top', async () => {
+  const user = userEvent.setup()
+  render(<WithPaneKeys />)
+  expect(page().matches(':focus')).toBe(true)
+
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Main currency' }).matches(':focus')).toBe(true)
+  await user.keyboard('{Control>}b{/Control}1')
+  expect(screen.getByRole('button', { name: 'Main currency' }).matches(':focus')).toBe(true)
+})
+
+it('shows no pane number while armed', async () => {
+  const user = userEvent.setup()
+  render(<WithPaneKeys />)
+  await user.keyboard('{Control>}b{/Control}')
+
+  expect(screen.queryByText('1', { selector: '[data-pane] > span' })).toBeNull()
+  expect(screen.getByText(/is the prefix/)).toBeTruthy()
+})

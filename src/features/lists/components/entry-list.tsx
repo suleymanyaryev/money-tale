@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { oneWord } from '@/shared/names/one-word'
+import { enterRow } from '@/shared/panes/list-panes'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -14,6 +15,12 @@ export function EntryList({ entries, marker }: EntryListProps) {
   const chosenId = useChosenEntry((state) => state.chosen)
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const { id } = entries[index]!
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      enterRow(chosenId === id, () => chooseEntry(id))
+      return
+    }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!step) {
       return

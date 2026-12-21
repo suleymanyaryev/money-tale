@@ -1,7 +1,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
@@ -303,5 +305,65 @@ describe('deleting', () => {
     await message()?.undo?.()
 
     expect(message()?.text).toBe('Not undone. Another person already has this name.')
+  })
+})
+
+function WithPaneKeys() {
+  usePaneCommands()
+  useShortcutListener('/lists/people')
+  return <PeoplePage />
+}
+
+const prefix = (user: ReturnType<typeof userEvent.setup>, key: string) =>
+  user.keyboard(`{Control>}b{/Control}${key}`)
+const hasFocus = (element: HTMLElement) => element.matches(':focus')
+const nameField = () => within(pane()).getByLabelText('Name')
+const badge = (number: string) => screen.getByText(number, { selector: '[data-pane] > span' })
+
+describe('panes', () => {
+  it('opens in the list on the first person, and moves into the form with Enter', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    expect(hasFocus(entry('@Mom'))).toBe(true)
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(useChosenEntry.getState().chosen).toBe('mother')
+    expect(hasFocus(nameField())).toBe(true)
+  })
+
+  it('moves between the list and the form with prefix 1 and prefix 2', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    await user.keyboard('{Enter}')
+    await user.tab()
+
+    await prefix(user, '1')
+    expect(hasFocus(entry('@Mom'))).toBe(true)
+    await prefix(user, '2')
+    const save = within(pane()).getByRole('button', { name: 'Save' })
+    expect(hasFocus(save)).toBe(true)
+  })
+
+  it('shows pane 2 dimmed with no person chosen, where prefix 2 does nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(badge('2').className).toContain('border-dashed')
+    await user.keyboard('2')
+    expect(hasFocus(entry('@Mom'))).toBe(true)
+  })
+
+  it('puts the keyboard in the list when the person in the form is deleted', async () => {
+    deletePerson.mockResolvedValue({ id: 'son', name: 'My son' })
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    await choose(user, '@My_son')
+    await user.keyboard('{Enter}')
+
+    await user.click(within(pane()).getByRole('button', { name: /Delete/ }))
+    await waitFor(() => expect(useChosenEntry.getState().chosen).toBeUndefined())
+    // The mocked database still has the person, so its row is still there to go back to.
+    expect(hasFocus(entry('@My_son'))).toBe(true)
   })
 })

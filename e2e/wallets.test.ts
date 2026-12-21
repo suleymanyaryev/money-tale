@@ -243,26 +243,18 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
   await expect(page.getByRole('button', { name: /Card/ })).toBeHidden()
 })
 
-test('reaches Undo with Tab after a button deleted the wallet', async ({
-  page,
-  app,
-  browserName,
-}) => {
-  // WebKit starts Tab from the top of the page once the focused button is gone. The palette
-  // has an Undo command for it.
-  test.skip(browserName === 'webkit')
+test('puts the keyboard in the list after a button deleted the wallet', async ({ page, app }) => {
   await start(page, app.url)
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Cash')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
 
   await page.getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toContainText('Wallet deleted.')
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: /Cash/ })).toBeVisible()
+  // With no wallet left, the list pane starts on New.
+  await expect(page.getByRole('button', { name: /New/ })).toBeFocused()
 })

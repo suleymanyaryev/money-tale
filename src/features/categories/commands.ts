@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { useChosenCategory } from './stores/chosen-category'
 import { mergeChoices } from './logic/merge-choices'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
@@ -35,6 +36,8 @@ export function useCategoryCommands() {
           }
           void navigate({ to: '/categories' })
           startNewCategory(categories)
+          // A new form focuses its name as it opens; one already open is gone back to.
+          moveToPane(2)
         },
       },
       // Only for what can happen, so the palette never offers what cannot.

@@ -1,9 +1,12 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
+import { useWalletCommands } from '../commands'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
 
@@ -35,6 +38,11 @@ vi.mock('@/db/wallets', () => ({
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => ({}) }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown
+  }) => select({ location: { pathname: '/wallets' } }),
 }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 
@@ -74,7 +82,11 @@ describe('the list', () => {
   it('says there are no wallets and how to begin', () => {
     render(<WalletsPage />)
     expect(screen.getByText('No wallets yet')).toBeTruthy()
-    expect(screen.getByText(/Press N to add/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        (_, element) => element?.matches('p') === true && element.textContent.startsWith('Press'),
+      ).textContent,
+    ).toBe('Press Ctrl+B N to add cash, a card or an envelope.')
     expect(screen.getByLabelText('Total').textContent).toBe('0.00 TMT')
   })
 
@@ -270,8 +282,12 @@ describe('the form for an existing wallet', () => {
     rerender(<WalletsPage />)
     const pane = screen.getByRole('region', { name: 'Wallet', hidden: true })
     expect(within(pane).queryByLabelText('Name')).toBeNull()
-    expect(pane.textContent).toBe('Choose a wallet, or press N to add one.')
-    expect(screen.getByRole('region', { name: 'Wallets' }).className).not.toContain('hidden')
+    expect(pane.textContent).toBe('Choose a wallet, or press Ctrl+B N to add one.')
+    // The pane around the list is what hides, and it has no role of its own.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(screen.getByRole('region', { name: 'Wallets' }).parentElement!.className).not.toMatch(
+      /(^| )hidden/,
+    )
   })
 
   it('goes back to the list on a phone', async () => {
@@ -383,7 +399,11 @@ describe('archived wallets', () => {
     stored.wallets = [archived('1', 'Old')]
     render(<WalletsPage />)
     expect(screen.getByText('No wallets yet')).toBeTruthy()
-    expect(screen.getByText(/Press N to add/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        (_, element) => element?.matches('p') === true && element.textContent.startsWith('Press'),
+      ).textContent,
+    ).toBe('Press Ctrl+B N to add cash, a card or an envelope.')
     expect(screen.getByText('Archived (1)')).toBeTruthy()
     expect(screen.getAllByRole('list')).toHaveLength(1)
   })
@@ -469,5 +489,131 @@ describe('saving a wallet that cannot be changed', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('An archived wallet cannot be changed.')
     expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
+  })
+})
+
+function WithCommands() {
+  useWalletCommands()
+  usePaneCommands()
+  useShortcutListener('/wallets')
+  return <WalletsPage />
+}
+
+const prefix = (user: ReturnType<typeof userEvent.setup>, key: string) =>
+  user.keyboard(`{Control>}b{/Control}${key}`)
+// happy-dom's `:focus` does not match a select, so the document is asked instead.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: HTMLElement) => document.activeElement === element
+const badge = (number: string) => screen.getByText(number, { selector: '[data-pane] > span' })
+
+describe('panes', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0), wallet('2', 'Card', 'TMT', 0)]
+  })
+
+  it('opens in the list, on the first wallet, or on the chosen one', () => {
+    render(<WithCommands />)
+    expect(hasFocus(screen.getByRole('button', { name: /Cash/ }))).toBe(true)
+    cleanup()
+
+    useChosenWallet.setState({ chosen: '2' })
+    render(<WithCommands />)
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
+  it('moves into the form of the chosen wallet with prefix 2, and back to the row with prefix 1', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{ArrowDown}')
+
+    await prefix(user, '2')
+    expect(hasFocus(screen.getByLabelText('Name'))).toBe(true)
+    await user.tab()
+    await prefix(user, '1')
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+    await prefix(user, '2')
+    expect(hasFocus(screen.getByLabelText('Currency'))).toBe(true)
+  })
+
+  it('shows pane 2 dimmed with no wallet chosen, where prefix 2 and prefix Tab do nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const cash = screen.getByRole('button', { name: /Cash/ })
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(badge('2').className).toContain('border-dashed')
+    expect(badge('1').className).not.toContain('border-dashed')
+    await user.keyboard('2')
+    expect(hasFocus(cash)).toBe(true)
+    await prefix(user, '{Tab}')
+    expect(hasFocus(cash)).toBe(true)
+  })
+
+  it('moves into the form of a wallet with Enter on its row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.keyboard('{Enter}')
+    expect(useChosenWallet.getState().chosen).toBe('1')
+    expect(hasFocus(screen.getByLabelText('Name'))).toBe(true)
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Cash')
+  })
+
+  it('opens the form for a new wallet with prefix n, with the keyboard in it', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await prefix(user, 'n')
+    expect(screen.getByRole('heading', { name: 'New wallet' })).toBeTruthy()
+    expect(hasFocus(screen.getByLabelText('Name'))).toBe(true)
+    await user.tab()
+    await prefix(user, '1')
+    await prefix(user, 'n')
+    expect(hasFocus(screen.getByLabelText('Currency'))).toBe(true)
+  })
+
+  it('keeps the keyboard in the form after adding a wallet', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'n')
+    // The page reads the new wallet as the save ends.
+    stored.wallets = [...stored.wallets!, wallet('saved-id', 'Savings', 'TMT', 0)]
+    await user.type(screen.getByLabelText('Name'), 'Savings{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'Savings' })).toBeTruthy()
+    expect(hasFocus(screen.getByLabelText('Name'))).toBe(true)
+  })
+
+  it('keeps the keyboard in the form after saving a wallet', async () => {
+    const user = userEvent.setup()
+    saveWallet.mockResolvedValueOnce('1')
+    render(<WithCommands />)
+    await user.keyboard('{Enter}')
+    await user.type(screen.getByLabelText('Name'), 'y{Enter}')
+    expect(saveWallet).toHaveBeenCalled()
+    expect(hasFocus(screen.getByLabelText('Name'))).toBe(true)
+  })
+
+  it('puts the keyboard in the list when the wallet in the form is deleted', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(useChosenWallet.getState().chosen).toBeUndefined())
+    // The mocked database still has the wallet, so its row is still there to go back to.
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
+  it('names the prefix key in the text of the empty pane, and shows the key of New only while armed', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const empty = screen.getByRole('region', { name: 'Wallet', hidden: true })
+    expect(empty.textContent).toBe('Choose a wallet, or press Ctrl+B N to add one.')
+    expect(screen.getByRole('button', { name: /New/ }).textContent).toBe(' New ')
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(screen.getByRole('button', { name: /New/ }).textContent).toContain('Ctrl+B N')
+    act(() => useCommandStore.setState({ armed: false }))
   })
 })

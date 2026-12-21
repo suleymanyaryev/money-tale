@@ -4,7 +4,7 @@ interface MountedPane {
   number: number
   usable: boolean
   element: HTMLElement
-  start: () => void
+  start: (pane: HTMLElement) => void
   open: (() => void) | undefined
 }
 
@@ -36,7 +36,7 @@ function takeKeyboard(id: string) {
   if (back) {
     back.focus()
   } else {
-    pane.start()
+    pane.start(pane.element)
   }
   usePaneStore.setState({ active: id, activeNumber: pane.number, pending: undefined })
 }
@@ -54,6 +54,14 @@ export function moveToPane(number: number) {
   }
   usePaneStore.setState({ pending: number })
   closed.open!()
+}
+
+/**
+ * For a key that shows a pane or changes what it holds, such as Enter on a row that is not chosen:
+ * the pane takes the keyboard once it has drawn the change.
+ */
+export function moveToPaneOnceShown(number: number) {
+  usePaneStore.setState({ pending: number })
 }
 
 export function stepPane(by: 1 | -1) {

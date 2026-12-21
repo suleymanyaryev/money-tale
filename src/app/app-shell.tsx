@@ -38,7 +38,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         title: `Go to ${title}`,
         shortcut,
         // A page that opens puts the keyboard in its first pane; the open page has to be asked.
-        run: () => (to === openPath ? enterPage() : void navigate({ to })),
+        // On a tab of Lists, the page is open and its tab stays.
+        run: () =>
+          to === openPath || openPath.startsWith(`${to}/`) ? enterPage() : void navigate({ to }),
       })),
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
