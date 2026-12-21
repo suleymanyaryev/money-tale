@@ -4,18 +4,19 @@ export function selectCell(rowId: string, col: number) {
   useGrid.setState({ selected: { rowId, col }, editing: undefined })
 }
 
-export function focusQuickLine() {
-  document.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
+export const dateFieldId = 'date-for-all'
+
+export function focusQuickLine(pane: HTMLElement) {
+  pane.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
 }
 
 /** For a batch that has lost its rows, so the keyboard stays in the add pane. */
 export function focusDateField() {
   useGrid.setState({ selected: undefined, editing: undefined })
-  document.querySelector<HTMLElement>('#date-for-all')?.focus()
+  document.querySelector<HTMLElement>(`#${dateFieldId}`)?.focus()
 }
 
-/** The selected cell, or the first one, or the date field when the batch is empty. */
-export function focusBatch() {
-  const cell = document.querySelector<HTMLElement>('[aria-label="Batch"] [tabindex="0"]')
-  ;(cell ?? document.querySelector<HTMLElement>('#date-for-all'))?.focus()
+export function focusBatch(pane: HTMLElement) {
+  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Batch"] [tabindex="0"]')
+  ;(cell ?? pane.querySelector<HTMLElement>(`#${dateFieldId}`))?.focus()
 }

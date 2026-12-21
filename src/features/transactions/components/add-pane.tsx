@@ -13,7 +13,7 @@ import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
 import { swapSavedRows } from '../utils/edit-cell'
-import { focusBatch, focusQuickLine } from '../utils/grid-selection'
+import { dateFieldId, focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { BatchGrid } from './batch-grid'
 import { QuickLine } from './quick-line'
@@ -79,7 +79,7 @@ export function AddPane({
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] px-5 pt-4 pb-3">
           <div className={card}>
             <div className="flex items-center justify-between gap-2 text-xs text-muted">
-              <label htmlFor="date-for-all">Date for all</label>
+              <label htmlFor={dateFieldId}>Date for all</label>
               <span className="flex items-center gap-1">
                 <Kbd shortcut="alt+[" />
                 <Kbd shortcut="alt+]" />
@@ -105,7 +105,7 @@ export function AddPane({
               </button>
             </div>
             <input
-              id="date-for-all"
+              id={dateFieldId}
               type="date"
               value={date}
               onChange={(event) => event.target.value && void setDate(event.target.value)}

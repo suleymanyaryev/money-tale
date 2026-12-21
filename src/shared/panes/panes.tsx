@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { enterPage, giveKeyboardBack, usePaneStore } from './pane-moves'
 
-/** Wraps the panes of a page: puts the keyboard in the entry pane when the page opens. */
 export function Panes({ entry, children }: { entry: number; children: ReactNode }) {
   useEffect(() => usePaneStore.setState({ entry }))
   useEffect(() => {

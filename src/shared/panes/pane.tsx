@@ -46,7 +46,6 @@ function keepTabInside(event: KeyboardEvent<HTMLElement>) {
   next?.focus()
 }
 
-/** A numbered part of a page that takes the keyboard as one unit. */
 export function Pane({ number, usable = true, start, open, className, children }: PaneProps) {
   const id = useId()
   const moveNumber = number ?? 1
