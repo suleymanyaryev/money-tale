@@ -116,7 +116,10 @@ export function QuickLine({
       setRefusal(created.refusal)
       return
     }
-    change(`${text.slice(0, typing!.start)}${takenText(typing!.list, suggestion.name)} `)
+    // Typing goes on while the name is being made; keep what came after it.
+    const typedSince = inputRef.current!.value.slice(text.length)
+    const taken = `${text.slice(0, typing!.start)}${takenText(typing!.list, suggestion.name)}`
+    change(typedSince.startsWith(' ') ? `${taken}${typedSince}` : `${taken} ${typedSince}`)
     inputRef.current?.focus()
   }
 

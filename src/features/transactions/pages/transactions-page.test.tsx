@@ -1226,6 +1226,28 @@ describe('people', () => {
     expect(box().getByText('People').nextSibling?.textContent).toBe('@Aunt_Zaratyped')
   })
 
+  it('keeps what is typed while "Create …" is still being made', async () => {
+    let created!: () => void
+    addPerson.mockImplementation(
+      (name: string) =>
+        new Promise((resolve) => {
+          created = () => {
+            resolve({ id: `new-${name}`, name })
+          }
+        }),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@ali{Tab} @bo')
+    await act(async () => {
+      created()
+      await Promise.resolve()
+    })
+
+    expect(quickLine()).toHaveProperty('value', '@ali @bo')
+  })
+
   it('takes "Create …" for a person on Enter only after the arrows moved onto it', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
