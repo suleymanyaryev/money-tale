@@ -92,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Main"
-        className="grid auto-cols-fr grid-flow-col border-t border-edge pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="grid auto-cols-[minmax(auto,1fr)] grid-flow-col border-t border-edge pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {sections.map(({ to, title, icon: Icon, exact }) => (
           <Link
