@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen: the list, the add pane; The batch; Tables; Database 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The `transactions` table exists exactly as in the milestone: `date`, `wallet_id`, `amount`, `rate`, `category_id`, `item_id`, `note`, `to_finish`, `created_at`, `updated_at`, with indexes on `date`, `wallet_id`, `category_id` and `item_id`
 - [ ] Adding a transaction signs the amount: plus for an income category, minus for an expense category

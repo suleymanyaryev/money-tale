@@ -6,7 +6,7 @@ Spec: `../spec.md` (Device settings; Screen: the add pane; Keyboard).
 
 **Blocked by:** 01 (Enter a line and see it land)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Three device settings in the existing `settings` table: the unsent quick-line text, the add pane's date, and its wallet
 - [ ] The quick-line text is saved on every change and cleared when a line is entered or the text is cleared

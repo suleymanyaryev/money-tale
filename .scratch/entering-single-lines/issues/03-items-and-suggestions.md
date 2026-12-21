@@ -6,7 +6,7 @@ Spec: `../spec.md` (The quick-line reader; Screen: the add pane; Tables; Databas
 
 **Blocked by:** 02 (The whole quick line and "Reads as")
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The `items` table exists exactly as in the milestone: `name`, `parent_id`, `created_at`, `updated_at`
 - [ ] Bare text up to the next marker or number is the item; a known item is read, an unknown one is an unreadable piece offering "Create …"

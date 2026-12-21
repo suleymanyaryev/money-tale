@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen: the details pane; Keyboard). The look is variant C's
 
 **Blocked by:** 06 (Fix and delete in the batch grid)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The title line shows "Transaction", its date and wallet, and the signed amount with currency
 - [ ] The table has the columns Field, Value and Stored as, with rows Item, Category, Amount, Wallet, Date, Note, To finish; "Stored as" uses words (kind, signed amount with currency, currency and rate, date, to finish yes or no), never ids

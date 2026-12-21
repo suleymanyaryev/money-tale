@@ -6,7 +6,7 @@ Spec: `../spec.md` (The batch; Database functions: Transactions; Keyboard). Rule
 
 **Blocked by:** 03 (Items and suggestions), 05 (The list, by keyboard)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Grid movement is a pure function covering selected and editing states and every key of the spec's table
 - [ ] Selected: arrows and `h` `j` `k` `l` move one cell; Enter or `i` edits; a digit or Backspace clears and retypes; other letters do nothing and never reach the section shortcuts; Esc goes to the quick line

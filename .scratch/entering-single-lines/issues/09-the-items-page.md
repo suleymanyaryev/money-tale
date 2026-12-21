@@ -6,7 +6,7 @@ Spec: `../spec.md` (Database functions: Items; Where the code lives; Keyboard). 
 
 **Blocked by:** 03 (Items and suggestions)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The Items section is in the sidebar, the phone tabs and the palette, on `i`; while a grid cell is selected the grid keeps `i`
 - [ ] The list shows parents followed by their children, sorted by name without regard to case; Up and Down choose

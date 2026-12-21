@@ -6,7 +6,7 @@ Spec: `../spec.md` (Database functions: Wallets, Data settings, Categories).
 
 **Blocked by:** 01 (Enter a line and see it land)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Setting the main currency refuses a change once any transaction exists; the existing rates check stays; Settings shows why
 - [ ] Saving a wallet refuses a change of currency once it has a transaction; the wallet form shows why

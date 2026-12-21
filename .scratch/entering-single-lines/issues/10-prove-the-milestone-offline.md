@@ -6,7 +6,7 @@ Spec: `../spec.md` (Testing Decisions; Further Notes). Milestone: `docs/mileston
 
 **Blocked by:** 02, 03, 04, 05, 06, 07, 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] With the network off and by keyboard only: first start with a wallet, enter ten lines (among them a sum, a "Create …" item, a line with no category, an income line and a `date:` line), fix one in the grid and one in the details pane, delete one and undo
 - [ ] Leave text in the quick line, set an earlier date and another wallet; after a browser restart the transactions, balances, date, wallet and text are as they were left

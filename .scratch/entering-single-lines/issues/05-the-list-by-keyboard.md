@@ -6,7 +6,7 @@ Spec: `../spec.md` (Screen: the list, phone width; Keyboard). The look is the li
 
 **Blocked by:** 01 (Enter a line and see it land)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The wallet select offers "All wallets" and each active wallet with its balance; one wallet shows its balance in its currency and lists only its transactions
 - [ ] All wallets shows the total in the main currency with today's rates, with the existing message for currencies that have no rate

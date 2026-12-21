@@ -1,6 +1,6 @@
 # Entering single lines
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/04-entering-single-lines.md`. Product rules: the sections "The parts of a transaction", "The entering place", "Quick line" and "Items, products and quantity" of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`. Words in **bold** are defined in `GLOSSARY.md`.
 

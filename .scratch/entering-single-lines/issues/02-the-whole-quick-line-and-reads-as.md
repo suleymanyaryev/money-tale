@@ -6,7 +6,7 @@ Spec: `../spec.md` (The quick-line reader; Screen: the add pane; Database functi
 
 **Blocked by:** 01 (Enter a line and see it land)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The reader is one pure function, written test-first: text and lists in; pieces with kind, position, reading and reason out; the draft with where each value came from when the line can be saved, otherwise why not
 - [ ] `$wallet` sets the wallet of that line only; the wallet at the top does not change
