@@ -5,13 +5,23 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { routeTree } from '@/routeTree.gen'
 
-// The real root needs the database and the app shell.
-vi.mock('@/routes/__root', () => ({ Route: createRootRoute({ component: Outlet }) }))
+// The real root needs the database and the app shell. This one only listens for the keys.
+vi.mock('@/routes/__root', async () => {
+  const { useRouterState } = await import('@tanstack/react-router')
+  const { useListsCommands } = await import('@/features/lists')
+  const { useShortcutListener } = await import('@/shared/commands/commands')
+  const Root = () => {
+    useListsCommands()
+    useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
+    return <Outlet />
+  }
+  return { Route: createRootRoute({ component: Root }) }
+})
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
@@ -23,6 +33,30 @@ vi.mock('@/db/people', () => ({
   mergePerson: vi.fn(),
   deletePerson: vi.fn(),
   restorePerson: vi.fn(),
+}))
+vi.mock('@/db/events', () => ({
+  eventsUsesQuery: {},
+  latestTransactionsOfEventQuery: (latestOf: string) => ({ latestOf }),
+  saveEvent: vi.fn(),
+  mergeEvent: vi.fn(),
+  deleteEvent: vi.fn(),
+  restoreEvent: vi.fn(),
+}))
+vi.mock('@/db/tags', () => ({
+  tagsUsesQuery: {},
+  latestTransactionsOfTagQuery: (latestOf: string) => ({ latestOf }),
+  saveTag: vi.fn(),
+  mergeTag: vi.fn(),
+  deleteTag: vi.fn(),
+  restoreTag: vi.fn(),
+}))
+vi.mock('@/db/shops', () => ({
+  shopsUsesQuery: {},
+  latestTransactionsOfShopQuery: (latestOf: string) => ({ latestOf }),
+  saveShop: vi.fn(),
+  mergeShop: vi.fn(),
+  deleteShop: vi.fn(),
+  restoreShop: vi.fn(),
 }))
 
 afterEach(cleanup)
@@ -56,4 +90,41 @@ it('opens the People tab from its link', async () => {
   const router = await open('/lists/people')
   await user.click(await screen.findByRole('link', { name: 'People' }))
   expect(router.state.location.pathname).toBe('/lists/people')
+})
+
+it.each([
+  ['Events', '/lists/events', 'Events'],
+  ['Tags', '/lists/tags', 'Tags'],
+  ['Shops', '/lists/shops', 'Shops'],
+])(
+  'opens the %s tab from its link, with the tab current and its list shown',
+  async (title, path, region) => {
+    const user = userEvent.setup()
+    const router = await open('/lists/people')
+    await user.click(await screen.findByRole('link', { name: title }))
+
+    expect(router.state.location.pathname).toBe(path)
+    expect(await screen.findByRole('region', { name: region })).toBeTruthy()
+    expect(screen.getByRole('link', { name: title }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'People' }).hasAttribute('aria-current')).toBe(false)
+  },
+)
+
+it('opens a tab by its URL after a reload', async () => {
+  await open('/lists/shops')
+  expect(await screen.findByRole('region', { name: 'Shops' })).toBeTruthy()
+})
+
+it.each([
+  ['e', '/lists/people', '/lists/events'],
+  ['g', '/lists/people', '/lists/tags'],
+  ['o', '/lists/people', '/lists/shops'],
+  ['p', '/lists/shops', '/lists/people'],
+])('opens the tab with the key %s while on the Lists page', async (key, from, to) => {
+  const user = userEvent.setup()
+  const router = await open(from)
+  await screen.findByRole('heading', { name: 'Lists' })
+  await user.keyboard(key)
+
+  await waitFor(() => expect(router.state.location.pathname).toBe(to))
 })

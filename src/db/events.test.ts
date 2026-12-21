@@ -238,7 +238,9 @@ describe('renaming an event', () => {
   })
 
   it('refuses an event that is gone', async () => {
-    await expect(saveEvent({ id: 'gone', name: 'Ramadan' })).rejects.toThrow('no longer exists')
+    await expect(
+      saveEvent({ id: 'gone', name: 'Ramadan', startDate: null, endDate: null }),
+    ).rejects.toThrow('no longer exists')
   })
 })
 

@@ -4,7 +4,7 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 
-export const deleteWithUndo = (id: string) =>
+export const deletePersonWithUndo = (id: string) =>
   attempt('Could not delete the person', async () => {
     const row = await deletePerson(id)
     if (useChosenEntry.getState().chosen === id) {
@@ -13,7 +13,7 @@ export const deleteWithUndo = (id: string) =>
     showMessage('Person deleted.', () => undo(() => restorePerson(row)))
   })
 
-export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string) =>
+export const mergePersonWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the person', async () => {
     const { row, movedLinkIds, deletedLinks } = await mergePerson(mergedId, keepId)
     useChosenEntry.setState({ chosen: keepId })
