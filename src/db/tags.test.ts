@@ -232,7 +232,7 @@ describe('merging a tag', () => {
     const keptBefore = await read(homeag.id)
 
     const result = await mergeTag(home.id, homeag.id)
-    expect(result).toEqual({ row: home, movedLinkIds: [], deletedLinks: [] })
+    expect(result).toEqual({ row: home, movedIds: [], deletedLinks: [] })
     expect(await read(home.id)).toBeNull()
     expect(await read(homeag.id)).toEqual(keptBefore)
   })
@@ -243,8 +243,8 @@ describe('merging a tag', () => {
     const onlyHome = await addTransaction([home.id])
     const [link] = await linksOf()
 
-    const { movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
-    expect(movedLinkIds).toEqual([link!.id])
+    const { movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    expect(movedIds).toEqual([link!.id])
     expect(deletedLinks).toEqual([])
     expect(await linksOf()).toEqual([{ ...link, tag_id: homeag.id }])
     expect(await tagsOfTransactions()).toEqual({ [onlyHome]: [homeag.id] })
@@ -261,9 +261,9 @@ describe('merging a tag', () => {
       (link) => link.transaction_id === both && link.tag_id === home.id,
     )!
 
-    const { movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    const { movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
     expect(deletedLinks).toEqual([bothLinkOfHome])
-    expect(movedLinkIds).toHaveLength(1)
+    expect(movedIds).toHaveLength(1)
     expect(await tagsOfTransactions()).toEqual({
       [both]: [homeag.id],
       [onlyHome]: [homeag.id],
@@ -304,9 +304,9 @@ describe('undoing a merge', () => {
     await addTransaction([home.id])
     await addTransaction([homeag.id])
     const before = await linksOf()
-    const { row, movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    const { row, movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
 
-    await restoreTag(row, movedLinkIds, deletedLinks)
+    await restoreTag(row, movedIds, deletedLinks)
     expect(await read(home.id)).toEqual(home)
     expect(await linksOf()).toEqual(before)
   })
@@ -315,10 +315,10 @@ describe('undoing a merge', () => {
     const home = await addTag('Home')
     const homeag = await addTag('HomeAg')
     await addTransaction([home.id])
-    const { row, movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    const { row, movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
     const later = await addTransaction([homeag.id])
 
-    await restoreTag(row, movedLinkIds, deletedLinks)
+    await restoreTag(row, movedIds, deletedLinks)
     const afterUndo = await tagsOfTransactions()
     expect(afterUndo[later]).toEqual([homeag.id])
   })
@@ -327,10 +327,10 @@ describe('undoing a merge', () => {
     const home = await addTag('Home')
     const homeag = await addTag('HomeAg')
     const moved = await addTransaction([home.id])
-    const { row, movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    const { row, movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
     await addTag('HOME')
 
-    await expect(restoreTag(row, movedLinkIds, deletedLinks)).rejects.toThrow(NameTakenError)
+    await expect(restoreTag(row, movedIds, deletedLinks)).rejects.toThrow(NameTakenError)
     expect(await tagsOfTransactions()).toEqual({ [moved]: [homeag.id] })
   })
 
@@ -338,11 +338,11 @@ describe('undoing a merge', () => {
     const home = await addTag('Home')
     const homeag = await addTag('HomeAg')
     const both = await addTransaction([home.id, homeag.id])
-    const { row, movedLinkIds, deletedLinks } = await mergeTag(home.id, homeag.id)
+    const { row, movedIds, deletedLinks } = await mergeTag(home.id, homeag.id)
     await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [both])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [both])
 
-    await restoreTag(row, movedLinkIds, deletedLinks)
+    await restoreTag(row, movedIds, deletedLinks)
     expect(await linksOf()).toEqual([])
   })
 })

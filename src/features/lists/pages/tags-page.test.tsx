@@ -65,7 +65,7 @@ it('renames with the trimmed name under its id', async () => {
 
 it('merges into the kept tag and offers Undo that restores the link changes', async () => {
   const row = { id: 'b', name: 'Beta' }
-  merge.mockResolvedValue({ row, movedLinkIds: ['l1'], deletedLinks: [{ id: 'l2' }] })
+  merge.mockResolvedValue({ row, movedIds: ['l1'], deletedLinks: [{ id: 'l2' }] })
   const user = userEvent.setup()
   render(<TagsPage />)
   await choose(user, '#Beta')

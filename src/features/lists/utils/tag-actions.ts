@@ -15,10 +15,10 @@ export const deleteTagWithUndo = (id: string) =>
 
 export const mergeTagWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the tag', async () => {
-    const { row, movedLinkIds, deletedLinks } = await mergeTag(mergedId, keepId)
+    const { row, movedIds, deletedLinks } = await mergeTag(mergedId, keepId)
     useChosenEntry.setState({ chosen: keepId })
     useMergeSelect.setState({ entryId: undefined })
     showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
-      undo(() => restoreTag(row, movedLinkIds, deletedLinks)),
+      undo(() => restoreTag(row, movedIds, deletedLinks)),
     )
   })

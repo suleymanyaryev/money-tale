@@ -196,7 +196,7 @@ describe('merging', () => {
   it('merges into the kept person, chooses it and offers Undo that puts everything back', async () => {
     const removed = { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' }
     const deletedLinks = [{ id: 'l2', transaction_id: 't9', person_id: 'mom' }]
-    mergePerson.mockResolvedValue({ row: removed, movedLinkIds: ['l1'], deletedLinks })
+    mergePerson.mockResolvedValue({ row: removed, movedIds: ['l1'], deletedLinks })
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Mom')
@@ -235,7 +235,7 @@ describe('merging', () => {
   it('says why the undo is refused', async () => {
     mergePerson.mockResolvedValue({
       row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
-      movedLinkIds: [],
+      movedIds: [],
       deletedLinks: [],
     })
     restorePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))

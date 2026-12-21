@@ -15,10 +15,10 @@ export const deletePersonWithUndo = (id: string) =>
 
 export const mergePersonWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the person', async () => {
-    const { row, movedLinkIds, deletedLinks } = await mergePerson(mergedId, keepId)
+    const { row, movedIds, deletedLinks } = await mergePerson(mergedId, keepId)
     useChosenEntry.setState({ chosen: keepId })
     useMergeSelect.setState({ entryId: undefined })
     showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
-      undo(() => restorePerson(row, movedLinkIds, deletedLinks)),
+      undo(() => restorePerson(row, movedIds, deletedLinks)),
     )
   })
