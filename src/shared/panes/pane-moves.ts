@@ -1,0 +1,115 @@
+import { create } from 'zustand'
+
+interface MountedPane {
+  number: number
+  usable: boolean
+  element: HTMLElement
+  start: () => void
+  open: (() => void) | undefined
+}
+
+/** Every mounted pane by its own id. Two may share a number, such as the add pane and the details. */
+const panes = new Map<string, MountedPane>()
+
+/**
+ * Where the focus was last in each pane. An element that goes when its edit ends, such as a cell
+ * editor, leaves behind the element around it that can take the focus.
+ */
+const places = new Map<string, { last: HTMLElement; holder: Element | null }>()
+
+export const usePaneStore = create<{
+  active: string | undefined
+  /** The number of a pane being opened, which takes the keyboard once it can be used. */
+  pending: number | undefined
+  /** The pane the open page starts in. */
+  entry: number
+}>(() => ({ active: undefined, pending: undefined, entry: 1 }))
+
+function takeKeyboard(id: string) {
+  const pane = panes.get(id)!
+  const place = places.get(id)
+  const back = [place?.last, place?.holder].find(
+    (element): element is HTMLElement =>
+      element instanceof HTMLElement && element.isConnected && pane.element.contains(element),
+  )
+  if (back) {
+    back.focus()
+  } else {
+    pane.start()
+  }
+  usePaneStore.setState({ active: id, pending: undefined })
+}
+
+export function moveToPane(number: number) {
+  const found = [...panes].filter(([, pane]) => pane.number === number)
+  const usable = found.find(([, pane]) => pane.usable)
+  if (usable) {
+    takeKeyboard(usable[0])
+    return
+  }
+  const closed = found.find(([, pane]) => pane.open)?.[1]
+  if (!closed) {
+    return
+  }
+  usePaneStore.setState({ pending: number })
+  closed.open!()
+}
+
+export function stepPane(by: 1 | -1) {
+  const order = [...panes]
+    .filter(([, pane]) => pane.usable)
+    .toSorted(([, a], [, b]) => a.number - b.number)
+    .map(([id]) => id)
+  if (order.length === 0) {
+    return
+  }
+  const at = order.indexOf(usePaneStore.getState().active ?? '')
+  // With no active pane, the first step lands on the first or the last one.
+  const from = at === -1 && by === -1 ? 0 : at
+  takeKeyboard(order.at((from + by) % order.length)!)
+}
+
+export function enterPage() {
+  const { entry } = usePaneStore.getState()
+  const usable = panes.values().some((pane) => pane.number === entry && pane.usable)
+  moveToPane(usable ? entry : 1)
+}
+
+/** For a key pressed while the focus is on nothing, as after a click on empty space. */
+export function giveKeyboardBack() {
+  const { active } = usePaneStore.getState()
+  if (active && panes.has(active)) {
+    takeKeyboard(active)
+  } else {
+    moveToPane(1)
+  }
+}
+
+export function noteFocus(id: string, target: HTMLElement) {
+  places.set(id, { last: target, holder: target.parentElement?.closest('[tabindex]') ?? null })
+  usePaneStore.setState({ active: id })
+}
+
+export function showPane(id: string, pane: MountedPane) {
+  const was = panes.get(id)
+  panes.set(id, pane)
+  const { active, pending } = usePaneStore.getState()
+  if (pane.usable && pending === pane.number) {
+    takeKeyboard(id)
+  } else if (active === id && pending === undefined && was?.usable && !pane.usable) {
+    moveToPane(1)
+  }
+}
+
+export function forgetPane(id: string) {
+  panes.delete(id)
+  places.delete(id)
+  const { active, pending } = usePaneStore.getState()
+  if (active !== id) {
+    return
+  }
+  usePaneStore.setState({ active: undefined })
+  if (pending === undefined) {
+    moveToPane(1)
+  }
+}

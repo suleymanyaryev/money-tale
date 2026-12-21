@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useShortcutListener } from '@/shared/commands/commands'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
@@ -312,6 +313,8 @@ beforeEach(() => {
     })
   useBatch.setState({ ids: [], empty: {} })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
+  useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  useDetails.setState({ at: 0, editing: undefined, focus: false })
   useUndoStore.setState({ message: undefined })
 })
 afterEach(cleanup)
@@ -808,7 +811,9 @@ describe('the list', () => {
     it('opens the pane over the list when a row is chosen and comes back with Back', async () => {
       const user = userEvent.setup()
       render(<TransactionsPage />)
-      const list = screen.getByRole('region', { name: 'Transactions' })
+      // The pane around the list is what hides, and it has no role of its own.
+      // eslint-disable-next-line testing-library/no-node-access
+      const list = screen.getByRole('region', { name: 'Transactions' }).parentElement!
       expect(list.className).not.toMatch(/(^| )hidden/)
 
       await user.click(rowOf('Today 18 December 2026', /Taxi/))
@@ -822,6 +827,7 @@ describe('the list', () => {
 
 function WithCommands() {
   useTransactionsCommands()
+  usePaneCommands()
   useShortcutListener('/')
   return <TransactionsPage />
 }
@@ -2532,10 +2538,44 @@ describe('the place of the undo message', () => {
 
     const place = useUndoStore.getState().place!
     // The place is a plain element with no role, so it can only be found by where it sits.
+    // The list sits in its pane, the next element up.
     // eslint-disable-next-line testing-library/no-node-access
-    expect(place.previousElementSibling).toBe(screen.getByRole('region', { name: 'Transactions' }))
+    const listPane = screen.getByRole('region', { name: 'Transactions' }).parentElement
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(place.previousElementSibling).toBe(listPane)
 
     unmount()
     expect(useUndoStore.getState().place).toBeUndefined()
+  })
+})
+
+const prefix = (user: ReturnType<typeof userEvent.setup>, key: string) =>
+  user.keyboard(`{Control>}b{/Control}${key}`)
+const dateField = () => screen.getByLabelText('Date for all')
+
+describe('panes', () => {
+  beforeEach(() => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ at: 0, editing: undefined, focus: false })
+  })
+
+
+  it('moves to the list with prefix 1, to the add pane with 2 and to the quick line with 3, keeping what is typed', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'bread')
+
+    await prefix(user, '1')
+    expect(focusedButton()).toBe('transaction-a')
+    await prefix(user, '2')
+    expect(dateField().matches(':focus')).toBe(true)
+    await prefix(user, '3')
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(quickLine()).toHaveProperty('value', 'bread')
   })
 })

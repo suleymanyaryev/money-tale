@@ -49,8 +49,10 @@ export function shortcutLabel(key: string) {
   }
   const name = keyName(key.replace(/^(prefix |mod\+|alt\+)/, '').replace(/^shift\+/, ''))
   if (key.startsWith('prefix ')) {
-    const shift = key.startsWith('prefix shift+') ? (mac ? '⇧' : 'Shift+') : ''
-    return `${prefix} ${shift}${name}`
+    if (key.startsWith('prefix shift+')) {
+      return `${prefix} ${mac ? '⇧' : 'Shift+'}${name}`
+    }
+    return `${prefix} ${name}`
   }
   if (key.startsWith('alt+')) {
     return `${mac ? '⌥' : 'Alt'} ${name}`
