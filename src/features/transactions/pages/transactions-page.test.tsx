@@ -2740,4 +2740,19 @@ describe('panes', () => {
 
     expect(focusedButton()).toBe('transaction-b')
   })
+
+  it('shows the number of each pane only while armed', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const badges = () =>
+      screen
+        .queryAllByText(/^[123]$/, { selector: '[data-pane] > span' })
+        .map((badge) => badge.textContent)
+
+    expect(badges()).toEqual([])
+    await user.keyboard('{Control>}b{/Control}')
+    expect(badges()).toEqual(['1', '2', '3'])
+    await user.keyboard('{Escape}')
+    expect(badges()).toEqual([])
+  })
 })

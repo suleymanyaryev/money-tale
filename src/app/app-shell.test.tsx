@@ -8,8 +8,11 @@ import {
 } from '@tanstack/react-router'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCommandStore } from '@/shared/commands/commands'
+import { Pane } from '@/shared/panes/pane'
+import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
@@ -28,6 +31,20 @@ vi.mock('@/features/theme', () => ({
 beforeEach(() => useCommandStore.setState({ armed: false, paletteOpen: false }))
 afterEach(cleanup)
 
+/** A page whose pane 1 starts on a button, and a second pane beside it. */
+function PageWithPanes() {
+  return (
+    <Panes entry={1}>
+      <Pane number={1} start={() => screen.getByRole('button', { name: 'Start' }).focus()}>
+        <button type="button">Start</button>
+      </Pane>
+      <Pane number={2} start={() => screen.getByRole('button', { name: 'Other' }).focus()}>
+        <button type="button">Other</button>
+      </Pane>
+    </Panes>
+  )
+}
+
 const open = async (path: string) => {
   const root = createRootRoute({
     component: () => (
@@ -36,10 +53,15 @@ const open = async (path: string) => {
       </AppShell>
     ),
   })
-  const page = (route: string) =>
-    createRoute({ getParentRoute: () => root, path: route, component: () => null })
+  const page = (route: string, component = () => null as ReactNode) =>
+    createRoute({ getParentRoute: () => root, path: route, component })
   const router = createRouter({
-    routeTree: root.addChildren([page('/'), page('/items'), page('/lists'), page('/lists/people')]),
+    routeTree: root.addChildren([
+      page('/', PageWithPanes),
+      page('/items'),
+      page('/lists'),
+      page('/lists/people'),
+    ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
   render(<RouterProvider router={router} />)
@@ -94,4 +116,16 @@ it('opens a page with the prefix and its letter', async () => {
   await open('/')
   await user.keyboard('{Control>}b{/Control}i')
   expect(current().every((text) => text?.includes('Items'))).toBe(true)
+})
+
+it('puts the keyboard in pane 1 when a page opens, and with its letter on that page', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+  await user.keyboard('{Control>}b{/Control}t')
+  expect((await screen.findByRole('button', { name: 'Start' })).matches(':focus')).toBe(true)
+
+  await user.keyboard('{Control>}b{/Control}2')
+  expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
+  await user.keyboard('{Control>}b{/Control}t')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
 })
