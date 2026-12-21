@@ -7,12 +7,10 @@ export interface GridState {
   editing: boolean
 }
 
-type GridMove = 'quick-line' | { row: number; col: number }
+type GridMove = { row: number; col: number }
 
 export type GridAction =
   | { kind: 'cancel' }
-  | { kind: 'delete' }
-  | { kind: 'undo' }
   | { kind: 'select'; to: GridMove }
   /** With `text` the cell is cleared and retyped. */
   | { kind: 'edit'; text?: string }
@@ -39,7 +37,7 @@ function editingKey(row: number, col: number, press: KeyPress, size: Size): Grid
     return { kind: 'cancel' }
   }
   if (matchesShortcut(press, 'enter')) {
-    return { kind: 'keep', to: row + 1 < size.rows ? { row: row + 1, col } : 'quick-line' }
+    return { kind: 'keep', to: { row: Math.min(size.rows - 1, row + 1), col } }
   }
   if (matchesShortcut(press, 'tab')) {
     const to = press.shiftKey ? previousField(row, col, size) : nextField(row, col, size)
@@ -59,9 +57,6 @@ const edits: [string, GridAction][] = [
   ['enter', { kind: 'edit' }],
   ['i', { kind: 'edit' }],
   ['backspace', { kind: 'edit', text: '' }],
-  ['escape', { kind: 'select', to: 'quick-line' }],
-  ['d', { kind: 'delete' }],
-  ['u', { kind: 'undo' }],
 ]
 
 function selectedKey(
@@ -73,13 +68,10 @@ function selectedKey(
   const move = moves.find(({ keys }) => keys.some((key) => matchesShortcut(press, key)))
   if (move) {
     const [down, right] = move.by
-    if (row + down >= size.rows) {
-      return { kind: 'select', to: 'quick-line' }
-    }
     return {
       kind: 'select',
       to: {
-        row: Math.max(0, row + down),
+        row: Math.min(size.rows - 1, Math.max(0, row + down)),
         col: Math.min(size.cols - 1, Math.max(0, col + right)),
       },
     }
@@ -93,7 +85,7 @@ function nextField(row: number, col: number, size: Size): GridMove {
   if (col + 1 < size.cols) {
     return { row, col: col + 1 }
   }
-  return row + 1 < size.rows ? { row: row + 1, col: 0 } : 'quick-line'
+  return row + 1 < size.rows ? { row: row + 1, col: 0 } : { row, col }
 }
 
 function previousField(row: number, col: number, size: Size): GridMove {

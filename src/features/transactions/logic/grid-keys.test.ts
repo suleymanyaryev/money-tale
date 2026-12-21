@@ -46,10 +46,10 @@ describe('a selected cell', () => {
     })
   })
 
-  it('goes down to the quick line from the last row', () => {
+  it('stays at the last row', () => {
     expect(gridKey(selected(2, 3), press('ArrowDown'), size)).toEqual({
       kind: 'select',
-      to: 'quick-line',
+      to: { row: 2, col: 3 },
     })
   })
 
@@ -70,20 +70,8 @@ describe('a selected cell', () => {
     expect(gridKey(selected(0, 1), press('Backspace'), size)).toEqual({ kind: 'edit', text: '' })
   })
 
-  it('goes back to the quick line on Escape', () => {
-    expect(gridKey(selected(0, 1), press('Escape'), size)).toEqual({
-      kind: 'select',
-      to: 'quick-line',
-    })
-  })
-
-  it('deletes on d and undoes on u', () => {
-    expect(gridKey(selected(0, 1), press('d'), size)).toEqual({ kind: 'delete' })
-    expect(gridKey(selected(0, 1), press('u'), size)).toEqual({ kind: 'undo' })
-  })
-
-  it('leaves every other letter, in any alphabet, alone', () => {
-    for (const key of ['t', 'n', 'x', 'Я', 'ñ']) {
+  it('leaves Escape, and every other letter in any alphabet, alone', () => {
+    for (const key of ['Escape', 'd', 'u', 't', 'n', 'x', 'Я', 'ñ']) {
       expect(gridKey(selected(0, 1), press(key), size)).toBeUndefined()
     }
   })
@@ -105,14 +93,14 @@ describe('an edited cell', () => {
     })
   })
 
-  it('keeps and goes to the quick line on Enter in the last row', () => {
+  it('keeps and stays on the cell on Enter in the last row', () => {
     expect(gridKey(editing(2, 2), press('Enter'), size)).toEqual({
       kind: 'keep',
-      to: 'quick-line',
+      to: { row: 2, col: 2 },
     })
   })
 
-  it('keeps and selects the next field on Tab, then the first field of the next row', () => {
+  it('keeps and selects the next field on Tab, then the first field of the next row, and stays on the last', () => {
     expect(gridKey(editing(0, 1), press('Tab'), size)).toEqual({
       kind: 'keep',
       to: { row: 0, col: 2 },
@@ -123,7 +111,7 @@ describe('an edited cell', () => {
     })
     expect(gridKey(editing(2, 4), press('Tab'), size)).toEqual({
       kind: 'keep',
-      to: 'quick-line',
+      to: { row: 2, col: 4 },
     })
   })
 

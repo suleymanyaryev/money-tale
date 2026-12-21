@@ -2,9 +2,12 @@ import { deleteTransaction, restoreTransaction } from '@/db/transactions'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { rejectionKey } from '../logic/cell-value'
+import { neighbour } from '../logic/neighbour'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
+import { chooseTransaction } from './choose-transaction'
+import { focusListBox, listedIds } from './focus-list'
 import { withoutKey } from './without-key'
 
 function leaveBatch(id: string) {
@@ -44,4 +47,19 @@ export async function deleteWithUndo(id: string) {
       }),
     )
   })
+}
+
+/** Moves the cursor in the list off the row first, so the keys keep working once it is gone. */
+export function deleteChosen(id: string) {
+  const ids = listedIds()
+  if (ids.includes(id)) {
+    const after = neighbour(ids, id, 1)
+    const target = after === id ? neighbour(ids, id, -1)! : after!
+    if (target === id) {
+      focusListBox()
+    } else {
+      chooseTransaction(target)
+    }
+  }
+  void deleteWithUndo(id)
 }

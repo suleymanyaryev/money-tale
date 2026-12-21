@@ -1,6 +1,6 @@
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { goToQuickLine, selectCell } from './grid-selection'
+import { focusDateField, selectCell } from './grid-selection'
 import { showAddPane } from './open-add'
 
 /** The transactions stay saved, and the list still shows them. */
@@ -9,7 +9,7 @@ export function clearBatch() {
   useBatch.setState({ ids: [], empty: {} })
   useGrid.setState({ rejected: {} })
   if (hadCell) {
-    goToQuickLine()
+    focusDateField()
   }
 }
 

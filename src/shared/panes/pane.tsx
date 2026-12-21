@@ -28,8 +28,8 @@ export function Pane({ number, usable = true, start, open, className, children }
     <div
       ref={ref}
       data-pane={number}
-      onFocus={(event) => noteFocus(id, event.target)}
-      onPointerDown={() => usePaneStore.setState({ active: id })}
+      onFocus={(event) => noteFocus(id, number, event.target)}
+      onPointerDown={() => usePaneStore.setState({ active: id, activeNumber: number })}
       className={cn('relative', className)}
     >
       {children}

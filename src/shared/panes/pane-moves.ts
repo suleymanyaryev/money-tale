@@ -19,11 +19,12 @@ const places = new Map<string, { last: HTMLElement; holder: Element | null }>()
 
 export const usePaneStore = create<{
   active: string | undefined
+  activeNumber: number | undefined
   /** The number of a pane being opened, which takes the keyboard once it can be used. */
   pending: number | undefined
   /** The pane the open page starts in. */
   entry: number
-}>(() => ({ active: undefined, pending: undefined, entry: 1 }))
+}>(() => ({ active: undefined, activeNumber: undefined, pending: undefined, entry: 1 }))
 
 function takeKeyboard(id: string) {
   const pane = panes.get(id)!
@@ -37,7 +38,7 @@ function takeKeyboard(id: string) {
   } else {
     pane.start()
   }
-  usePaneStore.setState({ active: id, pending: undefined })
+  usePaneStore.setState({ active: id, activeNumber: pane.number, pending: undefined })
 }
 
 export function moveToPane(number: number) {
@@ -85,12 +86,12 @@ export function giveKeyboardBack() {
   }
 }
 
-export function noteFocus(id: string, target: HTMLElement) {
+export function noteFocus(id: string, number: number, target: HTMLElement) {
   const holder = target.hasAttribute('tabindex')
     ? null
     : (target.parentElement?.closest('[tabindex]') ?? null)
   places.set(id, { last: target, holder })
-  usePaneStore.setState({ active: id })
+  usePaneStore.setState({ active: id, activeNumber: number })
 }
 
 export function showPane(id: string, pane: MountedPane) {
@@ -111,7 +112,7 @@ export function forgetPane(id: string) {
   if (active !== id) {
     return
   }
-  usePaneStore.setState({ active: undefined })
+  usePaneStore.setState({ active: undefined, activeNumber: undefined })
   if (pending === undefined) {
     moveToPane(1)
   }

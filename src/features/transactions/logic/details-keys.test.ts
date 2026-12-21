@@ -36,21 +36,15 @@ describe('the keys of the details pane', () => {
     expect(detailsKey(press('Enter'), at(6, 'finish'))).toEqual({ kind: 'switch' })
   })
 
-  it('goes back to the add pane with Esc and n, and to the list with h and Left', () => {
-    expect(detailsKey(press('Escape'), at(2))).toEqual({ kind: 'add' })
-    expect(detailsKey(press('n'), at(2))).toEqual({ kind: 'add' })
+  it('goes to the list with h only', () => {
     expect(detailsKey(press('h'), at(2))).toEqual({ kind: 'list' })
-    expect(detailsKey(press('ArrowLeft'), at(2))).toEqual({ kind: 'list' })
+    expect(detailsKey(press('ArrowLeft'), at(2))).toBeUndefined()
   })
 
-  it('deletes with d and undoes with u', () => {
-    expect(detailsKey(press('d'), at(2))).toEqual({ kind: 'delete' })
-    expect(detailsKey(press('u'), at(2))).toEqual({ kind: 'undo' })
-  })
-
-  it('leaves every other letter, of any alphabet, alone', () => {
-    expect(detailsKey(press('i'), at(2))).toBeUndefined()
-    expect(detailsKey(press('ф'), at(2))).toBeUndefined()
+  it('leaves Esc, and every other letter of any alphabet, alone', () => {
+    for (const key of ['Escape', 'n', 'd', 'u', 'i', 'ф']) {
+      expect(detailsKey(press(key), at(2))).toBeUndefined()
+    }
   })
 
   it('leaves keys with a modifier, and keys that are not letters, to the app', () => {
