@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
 import { forgetPane, noteFocus, showPane, usePaneStore } from './pane-moves'
@@ -15,6 +15,33 @@ interface PaneProps {
   children: ReactNode
 }
 
+function keepTabInside(event: KeyboardEvent<HTMLElement>) {
+  // A control that uses Tab itself, such as the quick line taking a suggestion, has prevented it.
+  if (
+    event.key !== 'Tab' ||
+    event.defaultPrevented ||
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey
+  ) {
+    return
+  }
+  event.preventDefault()
+  // A list or a grid gives only its current row or cell a tab index, so it is one stop.
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('*')].filter(
+    (element) =>
+      element.tabIndex >= 0 && !element.matches(':disabled') && element.checkVisibility(),
+  )
+  const from = event.target as Node
+  // happy-dom, which the tests run in, says a node comes before itself.
+  const lies = (stop: HTMLElement, side: number) =>
+    stop !== from && from.compareDocumentPosition(stop) & side
+  const next = event.shiftKey
+    ? (stops.findLast((stop) => lies(stop, Node.DOCUMENT_POSITION_PRECEDING)) ?? stops.at(-1))
+    : (stops.find((stop) => lies(stop, Node.DOCUMENT_POSITION_FOLLOWING)) ?? stops[0])
+  next?.focus()
+}
+
 /** A numbered part of a page that takes the keyboard as one unit. */
 export function Pane({ number, usable = true, start, open, className, children }: PaneProps) {
   const id = useId()
@@ -29,6 +56,7 @@ export function Pane({ number, usable = true, start, open, className, children }
       ref={ref}
       data-pane={number}
       onFocus={(event) => noteFocus(id, number, event.target)}
+      onKeyDown={keepTabInside}
       onPointerDown={() => usePaneStore.setState({ active: id, activeNumber: number })}
       className={cn('relative', className)}
     >

@@ -100,7 +100,7 @@ describe('an edited cell', () => {
     })
   })
 
-  it('keeps and selects the next field on Tab, then the first field of the next row, and stays on the last', () => {
+  it('keeps and selects the next field on Tab, then the first field of the next row, and stays on the last field', () => {
     expect(gridKey(editing(0, 1), press('Tab'), size)).toEqual({
       kind: 'keep',
       to: { row: 0, col: 2 },

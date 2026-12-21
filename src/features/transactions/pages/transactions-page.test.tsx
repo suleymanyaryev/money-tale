@@ -6,7 +6,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { UndoMessage } from '@/shared/undo/undo-message'
-import { useUndoStore } from '@/shared/undo/undo-store'
+import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import { useBatch } from '../stores/batch'
 import { useDetails } from '../stores/details'
@@ -2838,5 +2838,127 @@ describe('deleting and undoing with the prefix', () => {
 
     expect(deleteTransaction).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '')
+  })
+})
+
+// happy-dom never matches :focus on a select, so the focus is read where it is kept.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: Element) => element === document.activeElement
+const monthButtons = () =>
+  within(screen.getByRole('group', { name: 'Month' })).getAllByRole('button')
+
+describe('Tab in a pane', () => {
+  beforeEach(() => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it('walks the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, '1')
+
+    await user.keyboard('{Tab}')
+    expect(hasFocus(wallets())).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Add' }))).toBe(true)
+    await user.keyboard('{Tab}{Tab}{Tab}')
+    expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(focusedButton()).toBe('transaction-a')
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
+    expect(hasFocus(wallets())).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('walks the date controls, the wallet and the batch grid in pane 2 while adding, the grid as one stop, wrapping both ways', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    await prefix(user, '2')
+
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Previous day' }))).toBe(true)
+    await user.keyboard('{Tab}{Tab}')
+    expect(hasFocus(dateField())).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(
+      hasFocus(screen.getByRole('combobox', { name: 'Wallet, unless changed on a line' })),
+    ).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: /Clear/ }))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(selectedCell())).toBe(true)
+    expect(selectedRow().textContent).toContain('20.00')
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(screen.getByRole('button', { name: /Clear/ }))).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{Tab}{/Shift}')
+    expect(hasFocus(selectedCell())).toBe(true)
+  })
+
+  it('walks the open transaction in pane 2, its fields as one stop, wrapping both ways', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await prefix(user, '2')
+    await user.keyboard('jj')
+
+    // Back to the list shows only on a phone, but the tests have no styles.
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Back to the list' }))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(valueOf('Amount'))).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Back to the list' }))).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(valueOf('Amount'))).toBe(true)
+  })
+
+  it('keeps a cell being edited and goes to the next field, and stays on the last field of the last row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    await prefix(user, '2')
+
+    await user.keyboard('l{Enter}{Control>}a{/Control}35{Tab}')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 3500 })
+    expect(within(selectedCell()).getByText('Taxi')).toBeTruthy()
+
+    await user.keyboard('jllllllllll{Enter}{Tab}')
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(hasFocus(selectedCell())).toBe(true)
+    expect(selectedCell()).toBe(within(selectedRow()).getAllByRole('gridcell').at(-1))
+  })
+
+  it('takes a suggestion in the quick line, and does nothing there without one', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '5 br{Tab}')
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+    await user.keyboard('{Tab}')
+    expect(hasFocus(quickLine())).toBe(true)
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(quickLine())).toBe(true)
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+  })
+
+  it('never reaches the undo message', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => showMessage('Deleted', () => Promise.resolve()))
+    await prefix(user, '1')
+
+    await user.keyboard('{Tab}')
+    expect(hasFocus(wallets())).toBe(true)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
   })
 })
