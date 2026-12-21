@@ -20,14 +20,14 @@ describe('day cards', () => {
       row('b', '2026-12-18', -200),
       row('c', '2026-12-02', 50),
     ]
-    const cards = dayCards(rows, '2026-12-20')
+    const cards = dayCards(rows, '2026-12-20', true)
 
     expect(cards.map((card) => card.date)).toEqual(['2026-12-18', '2026-12-02'])
     expect(cards[0]?.rows.map((r) => r.id)).toEqual(['a', 'b'])
   })
 
   it('writes the day number, weekday, month and year', () => {
-    const [card] = dayCards([row('a', '2026-12-18', -100)], '2026-12-20')
+    const [card] = dayCards([row('a', '2026-12-18', -100)], '2026-12-20', true)
 
     expect(card).toMatchObject({ day: '18', title: 'Friday', monthYear: 'December 2026' })
   })
@@ -36,6 +36,7 @@ describe('day cards', () => {
     const cards = dayCards(
       [row('a', '2027-01-01', -1), row('b', '2026-12-31', -1), row('c', '2026-12-30', -1)],
       '2027-01-01',
+      true,
     )
 
     expect(cards.map((card) => card.title)).toEqual(['Today', 'Yesterday', 'Wednesday'])
@@ -49,13 +50,24 @@ describe('day cards', () => {
         row('c', '2026-12-18', -3, 0.5),
       ],
       '2026-12-20',
+      true,
     )
 
     // -19500 + 250 - 2 (1.5 rounds away from zero)
     expect(card?.total).toBe(-19_252)
   })
 
+  it('totals a day in the wallet’s own currency when one wallet is shown', () => {
+    const [card] = dayCards(
+      [row('a', '2026-12-18', -1000, 19.5), row('b', '2026-12-18', 250, 19.5)],
+      '2026-12-20',
+      false,
+    )
+
+    expect(card?.total).toBe(-750)
+  })
+
   it('gives no cards for no rows', () => {
-    expect(dayCards([], '2026-12-20')).toEqual([])
+    expect(dayCards([], '2026-12-20', true)).toEqual([])
   })
 })

@@ -1,17 +1,22 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { useMemo, type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/db/integrity'
+import { useCommands, useShortcutListener } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
+import { useTransactionsCommands } from '../commands'
 import { useBatch } from '../stores/batch'
+import { useList } from '../stores/list'
 import { TransactionsPage } from './transactions-page'
 
-const queries = vi.hoisted(() => ({ wallets: {}, categories: {}, month: {}, batch: {} }))
+const queries = vi.hoisted(() => ({ wallets: {}, categories: {}, rates: {} }))
 const stored = vi.hoisted(() => ({
   wallets: [] as unknown[],
   categories: [] as unknown[],
-  month: [] as unknown[],
-  batch: [] as unknown[],
+  rates: [] as unknown[],
+  /** Every transaction. The month and by-id queries pick from it, as the database would. */
+  rows: [] as { id: string; date: string; walletId: string }[] | undefined,
   settings: Object.fromEntries<string>([]),
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
@@ -32,18 +37,35 @@ const live = vi.hoisted(() => {
     },
   }
 })
+interface RowQuery {
+  month?: string
+  walletId?: string
+  ids?: string[]
+}
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   return {
-    useLiveQuery: (query: unknown) => {
+    useLiveQuery: (query: object) => {
       useSyncExternalStore(live.subscribe, () => live.state.version)
       if (query instanceof Object && 'setting' in query) {
         const value = stored.settings[query.setting as string]
         return value === undefined ? [] : [{ value }]
       }
-      return (Object.keys(queries) as (keyof typeof queries)[])
-        .map((name) => (query === queries[name] ? stored[name] : undefined))
-        .find(Boolean)
+      if (query === queries.wallets) {
+        return stored.wallets
+      }
+      if (query === queries.categories) {
+        return stored.categories
+      }
+      if (query === queries.rates) {
+        return stored.rates
+      }
+      const { month, walletId, ids } = query as RowQuery
+      return stored.rows?.filter((row) =>
+        ids
+          ? ids.includes(row.id)
+          : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
+      )
     },
   }
 })
@@ -54,14 +76,19 @@ vi.mock('@/db/settings', () => ({
 }))
 const addTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
-  transactionsOfMonthQuery: () => queries.month,
-  transactionsByIdsQuery: () => queries.batch,
+  transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
+  transactionsByIdsQuery: (ids: string[]) => ({ ids }),
   addTransaction,
 }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
+vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  useNavigate: () => vi.fn(),
+}))
 
 const wallet = (id: string, name: string, balance: number, extra = {}) => ({
   id,
@@ -104,13 +131,12 @@ function saved(
 beforeEach(() => {
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
-  stored.month = []
-  stored.batch = []
+  stored.rates = []
+  stored.rows = []
   let count = 0
   addTransaction.mockReset().mockImplementation((draft: Parameters<typeof saved>[1]) => {
     const row = saved(`t${++count}`, draft)
-    stored.month = [...stored.month, row]
-    stored.batch = [...stored.batch, row]
+    stored.rows = [...stored.rows!, row]
     live.changed()
     return Promise.resolve({ id: row.id })
   })
@@ -129,7 +155,7 @@ const quickLine = () => screen.getByRole('textbox', { name: 'Quick line' })
 
 describe('opening', () => {
   it('shows nothing until the database has answered', () => {
-    stored.month = undefined as never
+    stored.rows = undefined
     render(<TransactionsPage />)
     expect(screen.queryByRole('textbox', { name: 'Quick line' })).toBeNull()
   })
@@ -341,6 +367,288 @@ describe('entering a line', () => {
     expect(quickLine()).toHaveProperty('value', '')
   })
 })
+
+const entry = (id: string, date: string, walletId: string, amount: number, extra = {}) => ({
+  id,
+  date,
+  walletId,
+  amount,
+  rate: 1,
+  categoryId: null,
+  note: '',
+  toFinish: 0,
+  createdAt: id,
+  ...extra,
+})
+const wallets = () => screen.getByRole('combobox', { name: 'Wallet shown' })
+const day = (name: string) => screen.getByRole('region', { name })
+const rowOf = (name: string, text: RegExp) => within(day(name)).getByRole('button', { name: text })
+const chosen = () =>
+  screen
+    .getAllByRole('button', { pressed: true })
+    .map((button) => button.id)
+    .filter((id) => id.startsWith('transaction-'))
+const scrollIntoView = vi.fn()
+
+describe('the list', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('card', 'Card', 5000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+      wallet('old', 'Old', 700, { archived: 1 }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+      entry('c', '2026-12-17', 'usd', -1000, { rate: 19.5, note: 'lunch', toFinish: 1 }),
+      entry('d', '2026-11-30', 'cash', -500, { categoryId: 'taxi' }),
+    ]
+    scrollIntoView.mockClear()
+    Element.prototype.scrollIntoView = scrollIntoView
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('offers all wallets and each active wallet with its balance', () => {
+    render(<TransactionsPage />)
+
+    const options = within(wallets()).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'All wallets',
+      'Cash · 1,000.00 TMT',
+      'Card · 50.00 TMT',
+      'Dollars · 100.00 USD',
+    ])
+  })
+
+  it('shows the balance of all wallets in the main currency at today’s rates', () => {
+    render(<TransactionsPage />)
+
+    // 1,000.00 + 50.00 + 100.00 USD at 19.50
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('3,000.00 TMT')
+    expect(screen.queryByText(/no rate/)).toBeNull()
+  })
+
+  it('says which currencies have no rate', () => {
+    stored.rates = []
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('1,050.00 TMT')
+    expect(screen.getByText(/USD not included, no rate/)).toBeTruthy()
+  })
+
+  it('shows one wallet’s balance in its currency and lists only its transactions', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('100.00 USD')
+    expect(screen.queryByText(/no rate/)).toBeNull()
+    expect(day('Yesterday 17 December 2026')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Today 18 December 2026' })).toBeNull()
+  })
+
+  it('writes the day, its weekday and its total in the currency of the card above', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    // Each row at its stored rate: -20.00 + 9,000.00
+    expect(within(day('Today 18 December 2026')).getAllByText('8,980.00 TMT')).toHaveLength(1)
+    expect(within(day('Yesterday 17 December 2026')).getAllByText('−195.00 TMT')).toHaveLength(1)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+    expect(within(day('Yesterday 17 December 2026')).getAllByText('−10.00 USD')).toHaveLength(2)
+  })
+
+  it('shows the month before last, last month and this month, and steps with the keys beyond them', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    const tab = (name: string) => screen.getByRole('button', { name })
+
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('true')
+    expect(tab('October')).toBeTruthy()
+
+    await user.click(tab('Last month'))
+    expect(day('Monday 30 November 2026')).toBeTruthy()
+
+    await user.keyboard(']')
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('true')
+    await user.keyboard(']')
+    expect(screen.getByText('No transactions this month.')).toBeTruthy()
+    expect(tab('This month').getAttribute('aria-pressed')).toBe('false')
+    await user.keyboard('[[')
+    await user.keyboard('[[')
+    expect(tab('Last month').getAttribute('aria-pressed')).toBe('true')
+    await user.keyboard('[[')
+    expect(tab('October').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('shows the month’s inflow, outflow and net, in the main currency at each stored rate for all wallets', () => {
+    render(<TransactionsPage />)
+
+    // out: -20.00 and -10.00 USD at 19.50
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getByText('+9,000.00')).toBeTruthy()
+    expect(within(flows).getByText('−215.00')).toBeTruthy()
+    expect(within(flows).getByText('+8,785.00')).toBeTruthy()
+    expect(flows.textContent).toContain('TMT')
+  })
+
+  it('shows them in the wallet’s currency for one wallet', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getByText('0.00')).toBeTruthy()
+    expect(within(flows).getAllByText('−10.00')).toHaveLength(2)
+    expect(flows.textContent).toContain('USD')
+  })
+
+  it('shows a row with its category, note, wallet, amount and the finish mark', () => {
+    render(<TransactionsPage />)
+
+    const taxi = rowOf('Today 18 December 2026', /Taxi/)
+    expect(taxi.textContent).toContain('airport · Cash')
+    expect(within(taxi).getByText('−20.00 TMT').className).toContain('text-danger')
+    const open = rowOf('Yesterday 17 December 2026', /No category/)
+    expect(open.textContent).toContain('lunch · Dollars')
+    expect(within(open).getByText('to finish')).toBeTruthy()
+  })
+
+  it('names the wallet only when all wallets are shown', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'Cash · 1,000.00 TMT')
+
+    const taxi = rowOf('Today 18 December 2026', /Taxi/)
+    expect(taxi.textContent).toContain('airport')
+    expect(taxi.textContent).not.toContain('Cash')
+  })
+
+  describe('by keyboard', () => {
+    it('moves through the transactions across days and shows the chosen one in the pane', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      const pane = screen.getByRole('region', { name: 'Transaction' })
+      expect(within(pane).getByText('airport')).toBeTruthy()
+
+      await user.keyboard('j')
+      expect(chosen()).toEqual(['transaction-b'])
+      expect(within(pane).getByText('+9,000.00 TMT')).toBeTruthy()
+      await user.keyboard('{ArrowDown}')
+      expect(chosen()).toEqual(['transaction-c'])
+      expect(within(pane).getByText('lunch')).toBeTruthy()
+      expect(screen.getByRole('button', { name: /No category/ }).matches(':focus')).toBe(true)
+      await user.keyboard('{ArrowDown}')
+      expect(chosen()).toEqual(['transaction-c'])
+      await user.keyboard('k')
+      expect(chosen()).toEqual(['transaction-b'])
+      await user.keyboard('{ArrowUp}')
+      expect(chosen()).toEqual(['transaction-a'])
+    })
+
+    it('goes back to the add pane with n', async () => {
+      const user = userEvent.setup()
+      render(<WithCommands />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.keyboard('n')
+
+      expect(chosen()).toEqual([])
+      expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+      expect(quickLine().matches(':focus')).toBe(true)
+    })
+
+    it('goes back to the add pane with the Add button', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.click(screen.getByRole('button', { name: /^Add/ }))
+
+      expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+      expect(quickLine().matches(':focus')).toBe(true)
+    })
+
+    it('keeps the keys it owns from the section shortcuts', async () => {
+      const section = vi.fn()
+      const user = userEvent.setup()
+      render(<WithCommands onJ={section} />)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      await user.keyboard('j')
+
+      expect(section).not.toHaveBeenCalled()
+      expect(chosen()).toEqual(['transaction-b'])
+    })
+  })
+
+  describe('while adding', () => {
+    it('shows the month of the add pane’s date and scrolls to its day', () => {
+      stored.settings = { 'add-pane-date': '2026-11-30' }
+      render(<TransactionsPage />)
+
+      const card = day('Monday 30 November 2026')
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(scrollIntoView.mock.contexts).toContain(card)
+    })
+
+    it('follows the add pane’s date to another month, also after the list stepped away', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.click(screen.getByRole('button', { name: 'October' }))
+      act(() => {
+        stored.settings = { 'add-pane-date': '2026-11-30' }
+        live.changed()
+      })
+
+      expect(day('Monday 30 November 2026')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
+        'true',
+      )
+    })
+
+    it('highlights a new line where it lands', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+
+      await user.type(quickLine(), '/taxi 5{Enter}')
+
+      const rows = within(day('Today 18 December 2026')).getAllByRole('button')
+      expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, null, 'true'])
+    })
+  })
+
+  describe('on a phone', () => {
+    it('opens the pane over the list when a row is chosen and comes back with Back', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      const list = screen.getByRole('region', { name: 'Transactions' })
+      expect(list.className).not.toMatch(/(^| )hidden/)
+
+      await user.click(rowOf('Today 18 December 2026', /Taxi/))
+      expect(list.className).toMatch(/(^| )hidden/)
+
+      await user.click(screen.getByRole('button', { name: 'Back to the list' }))
+      expect(list.className).not.toMatch(/(^| )hidden/)
+    })
+  })
+})
+
+function WithCommands({ onJ }: { onJ?: () => void }) {
+  useCommands(useMemo(() => [{ id: 'j', title: 'J', shortcut: 'j', run: () => onJ?.() }], [onJ]))
+  useTransactionsCommands()
+  useShortcutListener('/')
+  return <TransactionsPage />
+}
 
 const box = () => within(screen.getByRole('region', { name: 'Reads as' }))
 
