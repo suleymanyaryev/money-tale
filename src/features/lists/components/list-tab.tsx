@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
+import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
+import { Pane } from '@/shared/panes/pane'
+import { Panes } from '@/shared/panes/panes'
 import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -31,42 +34,56 @@ export function ListTab({ list }: ListTabProps) {
   const entry = shown.find(({ id }) => id === chosenId)
 
   return (
-    <>
-      <section
-        aria-label={title}
-        className={cn(
-          'row-start-2 overflow-auto border-edge bg-sunk lg:col-start-1 px-3.5 pb-3.5 lg:block lg:border-r',
-          entry && 'hidden',
-        )}
+    // The tab row above the list is in no pane: its prefix keys or the mouse reach it.
+    <Panes entry={1}>
+      <Pane
+        number={1}
+        start={focusChosenRow}
+        className={cn('row-start-2 min-h-0 lg:col-start-1', entry && 'hidden lg:block')}
       >
-        {shown.length === 0 ? (
-          <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
-            <p className="font-semibold">No {title.toLowerCase()} yet</p>
-            <p className="mt-1 text-muted">
-              {title} are made while you type a line in Transactions.
-            </p>
-          </div>
-        ) : (
-          <EntryList entries={shown} marker={marker} />
-        )}
-        <p className="mt-3 text-xs text-muted">
-          Shown as you type them. New ones come from the quick line.
-        </p>
-      </section>
+        <section
+          aria-label={title}
+          className="h-full overflow-auto border-edge bg-sunk px-3.5 pb-3.5 lg:border-r"
+        >
+          {shown.length === 0 ? (
+            <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
+              <p className="font-semibold">No {title.toLowerCase()} yet</p>
+              <p className="mt-1 text-muted">
+                {title} are made while you type a line in Transactions.
+              </p>
+            </div>
+          ) : (
+            <EntryList entries={shown} marker={marker} />
+          )}
+          <p className="mt-3 text-xs text-muted">
+            Shown as you type them. New ones come from the quick line.
+          </p>
+        </section>
+      </Pane>
 
-      <section
-        aria-label={noun.replace(/^./, (first) => first.toUpperCase())}
+      <Pane
+        number={2}
+        usable={entry !== undefined}
+        start={focusFirstControl}
         className={cn(
-          'row-start-2 overflow-auto p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:p-8',
-          !entry && 'hidden place-content-center text-muted lg:grid',
+          'row-start-2 min-h-0 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1',
+          !entry && 'hidden lg:block',
         )}
       >
-        {entry ? (
-          <ChosenEntry key={entry.id} list={list} entry={entry} entries={entries} />
-        ) : (
-          `Choose a ${noun}.`
-        )}
-      </section>
-    </>
+        <section
+          aria-label={noun.replace(/^./, (first) => first.toUpperCase())}
+          className={cn(
+            'h-full overflow-auto p-5 lg:p-8',
+            !entry && 'grid place-content-center text-muted',
+          )}
+        >
+          {entry ? (
+            <ChosenEntry key={entry.id} list={list} entry={entry} entries={entries} />
+          ) : (
+            `Choose a ${noun}.`
+          )}
+        </section>
+      </Pane>
+    </Panes>
   )
 }

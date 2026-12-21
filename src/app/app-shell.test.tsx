@@ -60,12 +60,13 @@ const open = async (path: string) => {
       page('/', PageWithPanes),
       page('/items'),
       page('/lists'),
-      page('/lists/people'),
+      page('/lists/people', PageWithPanes),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
   render(<RouterProvider router={router} />)
   await router.load()
+  return router
 }
 
 const current = () =>
@@ -129,6 +130,16 @@ it('puts the keyboard in pane 1 when a page opens, and with its letter on that p
   expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
   await user.keyboard('{Control>}b{/Control}t')
   expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+})
+
+it('keeps the open tab of Lists when its letter puts the keyboard in pane 1', async () => {
+  const user = userEvent.setup()
+  const router = await open('/lists/people')
+  await user.keyboard('{Control>}b{/Control}2')
+
+  await user.keyboard('{Control>}b{/Control}l')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+  expect(router.state.location.pathname).toBe('/lists/people')
 })
 
 const register = (commands: Command[]) =>
