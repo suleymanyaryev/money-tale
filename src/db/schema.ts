@@ -82,6 +82,13 @@ export const appSchema = new Schema({
       item_id: ['item_id'],
     },
   ),
+  /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
+  local_items: local('items', {
+    name: column.text,
+    parent_id: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
 })
 
 interface KeyValueRow {
@@ -133,6 +140,13 @@ export interface Database {
     item_id: string | null
     note: string
     to_finish: number
+    created_at: string
+    updated_at: string
+  }
+  items: {
+    id: string
+    name: string
+    parent_id: string | null
     created_at: string
     updated_at: string
   }

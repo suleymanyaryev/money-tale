@@ -7,6 +7,13 @@ const categories = [
   { id: 'fruits-veggies', name: 'Fruits & veggies' },
   { id: 'cafe', name: 'Кафе' },
 ]
+const items = [
+  { id: 'potato', name: 'Potato' },
+  { id: 'labneh', name: 'Labneh cheese' },
+  { id: 'kiwi', name: 'Kiwi' },
+  { id: 'bread', name: 'Хлеб' },
+]
+const lastCategories = { potato: 'fruits', labneh: 'archived-category', bread: 'cafe' }
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
@@ -14,7 +21,16 @@ const wallets = [
 ]
 
 const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
-  readQuickLine({ text, categories, wallets, date: '2026-12-10', walletId, today })
+  readQuickLine({
+    text,
+    categories,
+    wallets,
+    items,
+    lastCategories,
+    date: '2026-12-10',
+    walletId,
+    today,
+  })
 
 const unreadable = (text: string) =>
   read(text).pieces.filter((piece) => piece.kind === 'unreadable')
@@ -26,6 +42,7 @@ describe('reading an amount', () => {
       walletId: 'cash',
       amount: 2000,
       categoryId: null,
+      itemId: null,
       note: '',
       toFinish: true,
     })
@@ -101,15 +118,18 @@ describe('reading a category', () => {
     expect(read('/fruits 14').draft?.categoryId).toBe('fruits')
   })
 
-  it('leaves the words after the longest known name unread, and saves nothing', () => {
+  it('reads the words after the longest known name as the item', () => {
     const reading = read('/fruits & veggies kiwi 14')
-    expect(reading.pieces[0]).toEqual({
-      kind: 'category',
-      start: 0,
-      end: 17,
-      categoryId: 'fruits-veggies',
-    })
-    expect(unreadable('/fruits & veggies kiwi 14')).toHaveLength(1)
+    expect(reading.pieces.slice(0, 2)).toEqual([
+      { kind: 'category', start: 0, end: 17, categoryId: 'fruits-veggies' },
+      { kind: 'item', start: 18, end: 22, itemId: 'kiwi' },
+    ])
+    expect(reading.draft).toMatchObject({ categoryId: 'fruits-veggies', itemId: 'kiwi' })
+  })
+
+  it('cannot read words after the known name that are no item', () => {
+    const reading = read('/fruits & veggies mango 14')
+    expect(unreadable('/fruits & veggies mango 14')).toHaveLength(1)
     expect(reading.draft).toBeUndefined()
   })
 
@@ -129,22 +149,127 @@ describe('reading a category', () => {
   })
 })
 
-describe('reading bare text', () => {
-  it('marks it unreadable and says items come next, saving nothing', () => {
-    const reading = read('potato 11.64')
-    expect(reading.pieces[0]).toEqual({
-      kind: 'unreadable',
-      start: 0,
-      end: 6,
-      reason: 'Items come next. Bare text cannot be read yet.',
-    })
-    expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('Items come next. Bare text cannot be read yet.')
+describe('reading an item', () => {
+  it('reads bare text as a known item, whatever its letter case', () => {
+    const reading = read('POTATO 11.64')
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, itemId: 'potato' })
+    expect(reading.draft).toMatchObject({ itemId: 'potato', amount: 1164 })
+    expect(read('хлеб 3').draft?.itemId).toBe('bread')
   })
 
   it('lets a name run until the next marker or number', () => {
-    expect(unreadable('labneh cheese 32 /taxi')).toHaveLength(1)
-    expect(read('labneh cheese 32 /taxi').pieces[0]).toMatchObject({ start: 0, end: 13 })
+    const reading = read('labneh cheese 32 /taxi')
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, itemId: 'labneh' })
+    expect(reading.draft).toMatchObject({ itemId: 'labneh', amount: 3200, categoryId: 'taxi' })
+  })
+
+  it('reads an item after the amount and between other pieces', () => {
+    expect(read('11.64 potato').draft).toMatchObject({ itemId: 'potato', amount: 1164 })
+    expect(read('/taxi potato 5 $dollars').draft).toMatchObject({ itemId: 'potato' })
+  })
+
+  it('cannot read an unknown item, offers to create it, and saves nothing', () => {
+    const reading = read('mango 11.64')
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 5,
+      reason: 'No item “mango”. Pick one, or choose Create …',
+    })
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('No item “mango”. Pick one, or choose Create …')
+  })
+
+  it('does not take only the first words of a longer name', () => {
+    expect(unreadable('labneh 32')).toHaveLength(1)
+    expect(unreadable('potato chips 5')).toHaveLength(1)
+  })
+
+  it('reads a second item as unreadable', () => {
+    expect(unreadable('potato 5 kiwi')[0]?.reason).toBe('A line has one item.')
+  })
+
+  it('reads a line with no item as no item', () => {
+    expect(read('/taxi 20').fields).toMatchObject({ itemId: null })
+  })
+})
+
+describe('filling the category from the item', () => {
+  it('takes the category last used with the item, and says so', () => {
+    const reading = read('potato 11.64')
+    expect(reading.draft).toMatchObject({ itemId: 'potato', categoryId: 'fruits', toFinish: false })
+    expect(reading.fields).toMatchObject({
+      categoryId: 'fruits',
+      categorySource: 'item',
+      toFinish: false,
+    })
+  })
+
+  it('prefers the typed category', () => {
+    const reading = read('potato 11.64 /taxi')
+    expect(reading.draft?.categoryId).toBe('taxi')
+    expect(reading.fields?.categorySource).toBe('typed')
+  })
+
+  it('leaves the category empty for an item that was never used with one', () => {
+    const reading = read('kiwi 5')
+    expect(reading.draft).toMatchObject({ categoryId: null, toFinish: true })
+    expect(reading.fields?.categorySource).toBeUndefined()
+  })
+
+  it('does not take a category that is no longer active', () => {
+    expect(read('labneh cheese 5').draft).toMatchObject({ itemId: 'labneh', categoryId: null })
+  })
+
+  it('reads the typed category after the item as the typed one', () => {
+    expect(read('/кафе potato 5').draft?.categoryId).toBe('cafe')
+  })
+})
+
+describe('the name being typed at the end', () => {
+  it('is an item typed at the end of the text', () => {
+    expect(read('potato 5 kiw').typing).toEqual({ list: 'item', start: 9, end: 12, text: 'kiw' })
+    expect(read('pot').typing).toEqual({ list: 'item', start: 0, end: 3, text: 'pot' })
+  })
+
+  it('is a known item too, so that Enter can take it', () => {
+    expect(read('potato').typing).toEqual({ list: 'item', start: 0, end: 6, text: 'potato' })
+  })
+
+  it('runs over several words of a name', () => {
+    expect(read('5 labneh che').typing).toEqual({
+      list: 'item',
+      start: 2,
+      end: 12,
+      text: 'labneh che',
+    })
+  })
+
+  it('starts after the / or $ of a category or wallet', () => {
+    expect(read('5 /ta').typing).toEqual({ list: 'category', start: 3, end: 5, text: 'ta' })
+    expect(read('5 $dol').typing).toEqual({ list: 'wallet', start: 3, end: 6, text: 'dol' })
+  })
+
+  it('is empty right after the / or $', () => {
+    expect(read('5 /').typing).toEqual({ list: 'category', start: 3, end: 3, text: '' })
+  })
+
+  it('is the item after a known category name', () => {
+    expect(read('/fruits & veggies ki').typing).toEqual({
+      list: 'item',
+      start: 18,
+      end: 20,
+      text: 'ki',
+    })
+  })
+
+  it('is none once a space, amount, note or date follows', () => {
+    expect(read('potato ').typing).toBeUndefined()
+    expect(read('potato 5').typing).toBeUndefined()
+    expect(read('5 ; pot').typing).toBeUndefined()
+    expect(read('5 date:12-01').typing).toBeUndefined()
+    expect(read('5 ?').typing).toBeUndefined()
+    expect(read('').typing).toBeUndefined()
   })
 })
 
@@ -238,8 +363,8 @@ describe('reading a note', () => {
   })
 
   it('keeps unknown text out of the note', () => {
-    expect(read('20 potato').draft).toBeUndefined()
-    expect(read('20 potato').fields?.note).toBeUndefined()
+    expect(read('20 mango').draft).toBeUndefined()
+    expect(read('20 mango').fields?.note).toBeUndefined()
   })
 })
 
@@ -316,7 +441,7 @@ describe('reading pieces of later milestones', () => {
 
   it('does not take a word that only starts with x for a quantity', () => {
     expect(unreadable('20 xylophone')[0]?.reason).toBe(
-      'Items come next. Bare text cannot be read yet.',
+      'No item “xylophone”. Pick one, or choose Create …',
     )
   })
 
