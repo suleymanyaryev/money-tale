@@ -2,6 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
 import { TransactionRow } from './transaction-row'
 
@@ -9,9 +10,7 @@ interface DayCardProps {
   card: DayCardData
   looks: Map<string, CategoryLook>
   itemNames: Map<string, string>
-  people: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
+  names: MarkerNames
   wallets: Map<string, { name: string; currency: CurrencyCode }>
   /** The currency of the day's total. */
   currency: CurrencyCode
@@ -30,9 +29,7 @@ export function DayCard({
   card,
   looks,
   itemNames,
-  people,
-  events,
-  tags,
+  names,
   wallets,
   currency,
   showWallet,
@@ -72,9 +69,7 @@ export function DayCard({
               row={row}
               look={row.categoryId ? looks.get(row.categoryId) : undefined}
               itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
-              people={people}
-              events={events}
-              tags={tags}
+              names={names}
               currency={wallet.currency}
               walletName={showWallet ? wallet.name : undefined}
               chosen={row.id === chosenId}

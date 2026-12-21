@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
 import { gridRows } from '../logic/grid-rows'
 import { dayHeading, shiftDay } from '../logic/days'
 import { useTransactions } from '../hooks/use-transactions'
@@ -17,10 +18,7 @@ interface AddPaneProps {
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
   categories: { id: string; name: string; archived: number }[]
   items: { id: string; name: string }[]
-  people: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  shops: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
+  names: MarkerNames
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
   looks: Map<string, CategoryLook>
@@ -36,10 +34,7 @@ export function AddPane({
   wallets,
   categories,
   items,
-  people,
-  events,
-  shops,
-  tags,
+  names,
   lastCategories,
   looks,
   date,
@@ -147,10 +142,7 @@ export function AddPane({
         rows={batchRows}
         looks={looks}
         items={items}
-        people={people}
-        events={events}
-        shops={shops}
-        tags={tags}
+        names={names}
         categories={categories}
         wallets={wallets}
       />
@@ -159,10 +151,7 @@ export function AddPane({
         categories={categories.filter(({ archived }) => !archived)}
         wallets={wallets.filter(({ archived }) => !archived)}
         items={items}
-        people={people}
-        events={events}
-        shops={shops}
-        tags={tags}
+        names={names}
         lastCategories={lastCategories}
         date={date}
         walletId={walletId}

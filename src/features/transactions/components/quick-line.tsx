@@ -3,6 +3,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
+import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine } from '../logic/quick-line'
 import {
   highlighted,
@@ -25,10 +26,7 @@ interface QuickLineProps {
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   items: { id: string; name: string }[]
-  people: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  shops: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
+  names: MarkerNames
   lastCategories: Record<string, string>
   date: string
   walletId: string
@@ -49,10 +47,7 @@ export function QuickLine({
   categories,
   wallets,
   items,
-  people,
-  events,
-  shops,
-  tags,
+  names,
   lastCategories,
   date,
   walletId,
@@ -70,10 +65,7 @@ export function QuickLine({
     categories,
     wallets,
     items,
-    people,
-    events,
-    shops,
-    tags,
+    ...names,
     lastCategories,
     date,
     walletId,
@@ -85,10 +77,7 @@ export function QuickLine({
         items,
         categories,
         wallets,
-        people,
-        tags,
-        events,
-        shops,
+        ...names,
       })
     : []
   const highlight = highlighted(suggestions, moved)
@@ -211,10 +200,7 @@ export function QuickLine({
           wallets={wallets}
           categories={categories}
           items={items}
-          people={people}
-          events={events}
-          shops={shops}
-          tags={tags}
+          names={names}
         />
       </div>
     </div>

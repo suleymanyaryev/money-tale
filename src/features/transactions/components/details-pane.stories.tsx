@@ -34,16 +34,18 @@ const meta = preview.meta({
     today: '2026-12-21',
     looks,
     items: [{ id: 'ride', name: 'Ride' }],
-    people: [
-      { id: 'wife', name: 'Wife' },
-      { id: 'my-son', name: 'My son' },
-    ],
-    tags: [
-      { id: 'home-ag', name: 'home-ag' },
-      { id: 'my-tag', name: 'My tag' },
-    ],
-    events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
-    shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+    names: {
+      people: [
+        { id: 'wife', name: 'Wife' },
+        { id: 'my-son', name: 'My son' },
+      ],
+      tags: [
+        { id: 'home-ag', name: 'home-ag' },
+        { id: 'my-tag', name: 'My tag' },
+      ],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
+      shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+    },
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
       { id: 'salary', name: 'Salary', kind: 'income', archived: 0 },

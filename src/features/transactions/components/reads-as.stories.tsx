@@ -16,7 +16,7 @@ const tags = [
   { id: 'home-ag', name: 'home-ag' },
   { id: 'my-tag', name: 'My tag' },
 ]
-const events = [{ id: 'ramadan', name: 'Ramadan 2026' }]
+const events = [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }]
 const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
@@ -28,10 +28,7 @@ const args = (text: string) => ({
   categories,
   wallets,
   items,
-  people,
-  tags,
-  events,
-  shops,
+  names: { people, tags, events, shops },
   reading: readQuickLine({
     text,
     categories,

@@ -16,7 +16,7 @@ const tags = [
   { id: 'home-ag', name: 'home-ag' },
   { id: 'gift', name: 'gift' },
 ]
-const events = [{ id: 'renovation', name: 'Renovation' }]
+const events = [{ id: 'renovation', name: 'Renovation', startDate: null, endDate: null }]
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
   ['dollars', { name: 'Dollars', currency: 'USD' as const }],
@@ -53,9 +53,7 @@ const meta = preview.meta({
     card: card([row('a', { note: 'airport' })], -2000),
     looks,
     itemNames,
-    people,
-    tags,
-    events,
+    names: { people, tags, events, shops: [] },
     wallets,
     currency: 'TMT',
     showWallet: true,

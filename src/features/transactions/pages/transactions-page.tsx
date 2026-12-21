@@ -43,9 +43,9 @@ export function TransactionsPage() {
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
   const people = useLiveQuery(peopleQuery)
+  const tags = useLiveQuery(tagsQuery)
   const events = useLiveQuery(eventsQuery)
   const shops = useLiveQuery(shopsQuery)
-  const tags = useLiveQuery(tagsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -66,9 +66,9 @@ export function TransactionsPage() {
     !categories ||
     !items ||
     !people ||
+    !tags ||
     !events ||
     !shops ||
-    !tags ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -78,6 +78,8 @@ export function TransactionsPage() {
   ) {
     return null
   }
+
+  const names = { people, tags, events, shops }
 
   const active = wallets.filter(({ archived }) => !archived)
   // A remembered wallet that is archived or gone falls back to the first active one.
@@ -110,9 +112,7 @@ export function TransactionsPage() {
           mainCurrency={main.code}
           looks={looks}
           itemNames={itemNames}
-          people={people}
-          events={events}
-          tags={tags}
+          names={names}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -135,10 +135,7 @@ export function TransactionsPage() {
                 wallets={wallets}
                 categories={categories}
                 items={items}
-                people={people}
-                events={events}
-                shops={shops}
-                tags={tags}
+                names={names}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -166,10 +163,7 @@ export function TransactionsPage() {
               today={today}
               looks={looks}
               items={items}
-              people={people}
-              events={events}
-              shops={shops}
-              tags={tags}
+              names={names}
               categories={categories}
               wallets={wallets}
             />

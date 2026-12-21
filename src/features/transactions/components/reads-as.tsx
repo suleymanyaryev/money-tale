@@ -2,6 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
+import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
@@ -11,10 +12,7 @@ interface ReadsAsProps {
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
-  people: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  shops: { id: string; name: string }[]
+  names: MarkerNames
 }
 
 interface Row {
@@ -25,11 +23,9 @@ interface Row {
   warn?: boolean
 }
 
-type NamedLists = Record<'people' | 'tags' | 'events' | 'shops', { id: string; name: string }[]>
-
 function markerRows(
   fields: NonNullable<QuickLineReading['fields']>,
-  { people, tags, events, shops }: NamedLists,
+  { people, tags, events, shops }: MarkerNames,
 ): Row[] {
   return [
     {
@@ -59,17 +55,7 @@ function markerRows(
   ]
 }
 
-export function ReadsAs({
-  text,
-  reading,
-  wallets,
-  categories,
-  items,
-  people,
-  tags,
-  events,
-  shops,
-}: ReadsAsProps) {
+export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
@@ -102,7 +88,7 @@ export function ReadsAs({
       value: wallet?.name ?? '—',
       source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
     },
-    ...markerRows(fields, { people, tags, events, shops }),
+    ...markerRows(fields, names),
     {
       field: 'Date',
       value: dayHeading(fields.date),

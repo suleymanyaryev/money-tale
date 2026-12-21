@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
 import type { CreatableList } from '../logic/suggestions'
 import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
@@ -23,10 +24,7 @@ interface DetailsPaneProps {
   today: string
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
-  people: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
-  events: { id: string; name: string; startDate: string | null; endDate: string | null }[]
-  shops: { id: string; name: string }[]
+  names: MarkerNames
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -37,10 +35,7 @@ export function DetailsPane({
   today,
   looks,
   items,
-  people,
-  tags,
-  events,
-  shops,
+  names,
   categories,
   wallets,
 }: DetailsPaneProps) {
@@ -61,19 +56,13 @@ export function DetailsPane({
     currency: wallet.currency,
     today,
     items,
-    people,
-    tags,
-    events,
-    shops,
+    ...names,
     categories,
     wallets,
   }
   const active = {
     items,
-    people,
-    tags,
-    events,
-    shops,
+    ...names,
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
@@ -168,7 +157,7 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
-              event={events.find(({ id }) => id === row.eventId)}
+              event={names.events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}
             />
@@ -179,7 +168,7 @@ export function DetailsPane({
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>
         <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {asQuickLine(row, { items, people, tags, events, shops, categories, wallets })}
+          {asQuickLine(row, { items, ...names, categories, wallets })}
         </code>
       </div>
 

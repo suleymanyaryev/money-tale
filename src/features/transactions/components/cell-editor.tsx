@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
-import { highlighted, suggestionKey, suggestionsFor, type CreatableList } from '../logic/suggestions'
+import {
+  highlighted,
+  suggestionKey,
+  suggestionsFor,
+  type CreatableList,
+} from '../logic/suggestions'
 import { SuggestionList } from './suggestion-list'
 
 interface CellEditorProps {
@@ -49,10 +54,7 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
     key: KeyPress,
     chosen = highlight === undefined ? undefined : suggestions[highlight],
   ) {
-    onEnd(
-      { text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create },
-      key,
-    )
+    onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create }, key)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

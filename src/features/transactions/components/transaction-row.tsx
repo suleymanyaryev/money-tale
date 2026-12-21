@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
 import type { ListedTransaction } from '../logic/day-cards'
 import { signedAmount } from '../logic/details'
 import { rowDetails } from '../logic/row-details'
@@ -12,9 +13,7 @@ interface TransactionRowProps {
   row: ListedTransaction
   look: CategoryLook | undefined
   itemName: string | undefined
-  people: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
+  names: MarkerNames
   currency: CurrencyCode
   /** Set when all wallets are shown. */
   walletName: string | undefined
@@ -30,9 +29,7 @@ export function TransactionRow({
   row,
   look,
   itemName,
-  people,
-  events,
-  tags,
+  names,
   currency,
   walletName,
   chosen,
@@ -42,10 +39,8 @@ export function TransactionRow({
 }: TransactionRowProps) {
   const details = rowDetails(row, {
     categoryName: itemName && look?.name,
-    people,
-    events,
-    tags,
     walletName,
+    ...names,
   })
   return (
     <li>
