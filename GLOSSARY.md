@@ -139,3 +139,17 @@ _Avoid_: Description, comment
 **Quick line**:
 One typed line that fills the fields of one **Transaction** or **Transfer** at once. Only the fields are kept, never the typed text.
 _Avoid_: Shorthand, one-liner, command
+
+### Keyboard
+
+**Page**:
+What one link of the main navigation opens, such as Transactions or Wallets.
+_Avoid_: Section, screen
+
+**Pane**:
+A numbered part of a **Page** that takes the keyboard as one unit, such as the list of transactions or the **Quick line**.
+_Avoid_: Section, panel, area
+
+**Prefix**:
+The key press that makes the next key move the keyboard to a **Page** or a **Pane**, or start an action, in place of typing it. The app is armed between the prefix and that key.
+_Avoid_: Leader, mode
