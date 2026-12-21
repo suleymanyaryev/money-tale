@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { cellText, readCell, type GridRow } from './cell-value'
+
+const lists = {
+  currency: 'TMT' as const,
+  items: [
+    { id: 'potato', name: 'Potato' },
+    { id: 'bread', name: 'Bread' },
+  ],
+  categories: [
+    { id: 'taxi', name: 'Taxi' },
+    { id: 'salary', name: 'Salary' },
+  ],
+  wallets: [
+    { id: 'cash', name: 'Cash' },
+    { id: 'card', name: 'Card' },
+  ],
+}
+
+const baseRow: GridRow = {
+  id: 't1',
+  saved: true,
+  date: '2026-12-18',
+  itemId: null,
+  amount: -100,
+  categoryId: null,
+  walletId: 'cash',
+  note: '',
+  toFinish: false,
+}
+
+describe('reading a cell', () => {
+  it('reads an item, a category and a wallet by name, in any letter case', () => {
+    expect(readCell('item', ' potato ', lists)).toEqual({ ok: true, change: { itemId: 'potato' } })
+    expect(readCell('category', 'TAXI', lists)).toEqual({
+      ok: true,
+      change: { categoryId: 'taxi' },
+    })
+    expect(readCell('wallet', 'card', lists)).toEqual({ ok: true, change: { walletId: 'card' } })
+  })
+
+  it('does not choose an archived category or wallet, though a row may keep one', () => {
+    const archived = {
+      ...lists,
+      categories: [{ id: 'old', name: 'Old', archived: 1 }],
+      wallets: [{ id: 'gone', name: 'Gone', archived: 1 }],
+    }
+    expect(readCell('category', 'Old', archived).ok).toBe(false)
+    expect(readCell('wallet', 'Gone', archived).ok).toBe(false)
+    const row = { ...baseRow, categoryId: 'old', walletId: 'gone' }
+    expect(cellText(row, 'category', archived)).toBe('Old')
+    expect(cellText(row, 'wallet', archived)).toBe('Gone')
+  })
+
+  it('clears the item and the category when the cell is empty', () => {
+    expect(readCell('item', '  ', lists)).toEqual({ ok: true, change: { itemId: null } })
+    expect(readCell('category', '', lists)).toEqual({ ok: true, change: { categoryId: null } })
+  })
+
+  it('names the reason when the name is not known', () => {
+    expect(readCell('item', 'mango', lists)).toEqual({
+      ok: false,
+      reason: 'No item “mango”. Pick one, or choose Create “mango”.',
+    })
+    expect(readCell('category', 'fun', lists)).toEqual({
+      ok: false,
+      reason: 'No category “fun”.',
+    })
+    expect(readCell('wallet', 'bank', lists)).toEqual({ ok: false, reason: 'No wallet “bank”.' })
+  })
+
+  it('does not accept an empty wallet', () => {
+    expect(readCell('wallet', '', lists)).toEqual({
+      ok: false,
+      reason: 'A transaction needs a wallet.',
+    })
+  })
+
+  it('reads an amount as unsigned minor units, with sums and either decimal mark', () => {
+    expect(readCell('amount', '20+15,5', lists)).toEqual({ ok: true, change: { amount: 3550 } })
+  })
+
+  it.each([
+    ['', 'A saved amount cannot be cleared.'],
+    ['0', 'Type an amount above zero.'],
+    ['-5', 'Type an amount above zero.'],
+    ['abc', 'Type a number, such as 1840.50.'],
+    ['1.234', 'Use at most 2 decimals.'],
+  ])('refuses the amount "%s"', (text, reason) => {
+    expect(readCell('amount', text, lists)).toEqual({ ok: false, reason })
+  })
+
+  it('keeps a note trimmed', () => {
+    expect(readCell('note', '  for school ', lists)).toEqual({
+      ok: true,
+      change: { note: 'for school' },
+    })
+  })
+})
+
+describe('the text of a cell', () => {
+  const row: GridRow = {
+    id: 't1',
+    saved: true,
+    date: '2026-12-18',
+    itemId: 'potato',
+    amount: -1164,
+    categoryId: 'taxi',
+    walletId: 'cash',
+    note: 'x',
+    toFinish: false,
+  }
+
+  it('writes each field the way it is read back', () => {
+    expect(cellText(row, 'item', lists)).toBe('Potato')
+    expect(cellText(row, 'amount', lists)).toBe('11.64')
+    expect(cellText(row, 'category', lists)).toBe('Taxi')
+    expect(cellText(row, 'wallet', lists)).toBe('Cash')
+    expect(cellText(row, 'note', lists)).toBe('x')
+  })
+
+  it('is empty for a field that has no value', () => {
+    const empty = { ...row, itemId: null, categoryId: null, amount: null }
+    expect(cellText(empty, 'item', lists)).toBe('')
+    expect(cellText(empty, 'category', lists)).toBe('')
+    expect(cellText(empty, 'amount', lists)).toBe('')
+  })
+})

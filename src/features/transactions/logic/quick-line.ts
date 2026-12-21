@@ -1,7 +1,7 @@
 import { calendarDate } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { parseAmount } from '@/shared/money/money'
 import { dateOf } from './days'
+import { sumAmount } from './sum-amount'
 
 type Piece =
   | { kind: 'item'; start: number; end: number; itemId: string }
@@ -257,16 +257,10 @@ const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>
 function readAmount(word: Word, currency: CurrencyCode): Piece {
   const { start, end } = word
 
-  // Each part is parsed on its own and the minor units are added, so no decimal number is summed.
-  let minor = 0
-  for (const part of word.text.split('+')) {
-    const parsed = parseAmount(part, currency)
-    if (!parsed.ok) {
-      return { kind: 'unreadable', start, end, reason: parsed.reason }
-    }
-    minor += parsed.minor
-  }
-  return { kind: 'amount', start, end, minor }
+  const parsed = sumAmount(word.text, currency)
+  return parsed.ok
+    ? { kind: 'amount', start, end, minor: parsed.minor }
+    : { kind: 'unreadable', start, end, reason: parsed.reason }
 }
 
 function readNote(text: string, start: number): Piece {

@@ -1,0 +1,106 @@
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { editableAmount } from '@/shared/money/money'
+import { sumAmount } from './sum-amount'
+
+export const gridFields = ['item', 'amount', 'category', 'wallet', 'note'] as const
+export type GridField = (typeof gridFields)[number]
+
+/** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
+export interface GridRow {
+  id: string
+  saved: boolean
+  date: string
+  itemId: string | null
+  /** Minor units of the wallet's currency: signed when saved, unsigned or missing when not. */
+  amount: number | null
+  categoryId: string | null
+  walletId: string
+  note: string
+  toFinish: boolean
+}
+
+interface NamedLists {
+  currency: CurrencyCode
+  items: { id: string; name: string }[]
+  /** All of them, because a row may keep an archived one. A new choice is only an active one. */
+  categories: { id: string; name: string; archived?: number }[]
+  wallets: { id: string; name: string; archived?: number }[]
+}
+
+/** What is stored for the field, as the fields of a change. */
+export interface CellChange {
+  itemId?: string | null
+  amount?: number
+  categoryId?: string | null
+  walletId?: string
+  note?: string
+}
+
+export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
+
+export function readCell(field: GridField, text: string, lists: NamedLists): CellReading {
+  const typed = text.trim()
+  const named = (list: { id: string; name: string; archived?: number }[]) =>
+    list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
+
+  switch (field) {
+    case 'item': {
+      const item = named(lists.items)
+      return !typed || item
+        ? { ok: true, change: { itemId: item?.id ?? null } }
+        : { ok: false, reason: `No item “${typed}”. Pick one, or choose Create “${typed}”.` }
+    }
+    case 'category': {
+      const category = named(lists.categories)
+      return !typed || category
+        ? { ok: true, change: { categoryId: category?.id ?? null } }
+        : { ok: false, reason: `No category “${typed}”.` }
+    }
+    case 'wallet': {
+      const wallet = named(lists.wallets)
+      if (wallet) {
+        return { ok: true, change: { walletId: wallet.id } }
+      }
+      return {
+        ok: false,
+        reason: typed ? `No wallet “${typed}”.` : 'A transaction needs a wallet.',
+      }
+    }
+    case 'amount': {
+      if (!typed) {
+        return { ok: false, reason: 'A saved amount cannot be cleared.' }
+      }
+      const amount = sumAmount(typed, lists.currency)
+      if (!amount.ok) {
+        return amount
+      }
+      return amount.minor > 0
+        ? { ok: true, change: { amount: amount.minor } }
+        : { ok: false, reason: 'Type an amount above zero.' }
+    }
+    case 'note': {
+      return { ok: true, change: { note: typed } }
+    }
+  }
+}
+
+/** What the cell holds, and what editing it starts from. */
+export function cellText(row: GridRow, field: GridField, lists: NamedLists) {
+  switch (field) {
+    case 'item': {
+      return lists.items.find(({ id }) => id === row.itemId)?.name ?? ''
+    }
+    case 'amount': {
+      return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
+    }
+    case 'category': {
+      return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''
+    }
+    case 'wallet': {
+      return lists.wallets.find(({ id }) => id === row.walletId)?.name ?? ''
+    }
+    case 'note': {
+      return row.note
+    }
+  }
+}
