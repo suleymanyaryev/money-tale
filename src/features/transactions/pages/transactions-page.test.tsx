@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useMemo, type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useCommands, useShortcutListener } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'

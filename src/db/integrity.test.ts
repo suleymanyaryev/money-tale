@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assertExists, assertUnique, IntegrityError, NameTakenError } from './integrity'
+import { assertExists, assertUnique } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { testDb } from './test-db'
 
 it('accepts an existing row and rejects a missing one', async () => {

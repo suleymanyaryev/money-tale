@@ -1,4 +1,4 @@
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { addTransaction } from '@/db/transactions'
 import type { TransactionLine } from '../logic/quick-line'
 import { useBatch } from '../stores/batch'

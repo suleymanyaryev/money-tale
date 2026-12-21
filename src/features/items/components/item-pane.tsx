@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useForm } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'

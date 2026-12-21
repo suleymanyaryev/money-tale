@@ -1,4 +1,4 @@
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,

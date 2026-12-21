@@ -84,7 +84,8 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
-- `shared/undo`: the one message with an Undo button, and its store
+- `shared/undo`: the one message with an Undo button, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
+- `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`
 

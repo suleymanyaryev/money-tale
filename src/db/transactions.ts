@@ -1,7 +1,8 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
-import { assertExists, IntegrityError } from './integrity'
+import { assertExists } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 

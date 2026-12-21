@@ -1,5 +1,5 @@
 import { addItem } from '@/db/items'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 
 export async function createItem(name: string): Promise<{ id: string } | { refusal: string }> {
   try {

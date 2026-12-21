@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addItem, deleteItem, mergeItem, restoreItem, saveItem } from './items'
-import { IntegrityError, NameTakenError } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 
