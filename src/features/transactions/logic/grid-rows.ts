@@ -12,6 +12,18 @@ export interface EmptyRow {
   note: string
 }
 
+export const savedRow = (row: ListedTransaction): GridRow => ({
+  id: row.id,
+  saved: true,
+  date: row.date,
+  itemId: row.itemId,
+  amount: row.amount,
+  categoryId: row.categoryId,
+  walletId: row.walletId,
+  note: row.note,
+  toFinish: row.toFinish === 1,
+})
+
 export function gridRows(
   ids: string[],
   saved: ListedTransaction[],
@@ -21,19 +33,7 @@ export function gridRows(
   return ids.flatMap((id): GridRow[] => {
     const row = saved.find((found) => found.id === id)
     if (row) {
-      return [
-        {
-          id,
-          saved: true,
-          date: row.date,
-          itemId: row.itemId,
-          amount: row.amount,
-          categoryId: row.categoryId,
-          walletId: row.walletId,
-          note: row.note,
-          toFinish: row.toFinish === 1,
-        },
-      ]
+      return [savedRow(row)]
     }
     const unsaved = empty[id]
     return unsaved

@@ -130,6 +130,7 @@ export function AddPane({
       </div>
 
       <BatchGrid
+        today={today}
         rows={batchRows}
         looks={looks}
         items={items}

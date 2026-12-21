@@ -12,6 +12,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { deleteWithUndo } from '../utils/delete-transaction'
+import { enterDetails } from '../utils/details-selection'
 import { openAdd } from '../utils/open-add'
 import { DayCard } from './day-card'
 import { ListHeader } from './list-header'
@@ -37,6 +38,9 @@ interface TransactionsListProps {
   /** The line just entered in the add pane. */
   newId: string | undefined
 }
+
+const onRow = (target: EventTarget): target is HTMLElement =>
+  target instanceof HTMLElement && target.id.startsWith('transaction-')
 
 export function TransactionsList({
   today,
@@ -104,6 +108,11 @@ export function TransactionsList({
       if (id) {
         chooseTransaction(id)
       }
+    } else if (
+      onRow(event.target) &&
+      ['enter', 'l', 'arrowright'].some((key) => matchesShortcut(event, key))
+    ) {
+      enterDetails(event.target.id.slice('transaction-'.length))
     } else if (matchesShortcut(event, 'd')) {
       deleteChosen()
     } else if (matchesShortcut(event, 'u')) {

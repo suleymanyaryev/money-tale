@@ -1,6 +1,5 @@
-import { calendarDate } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { dateOf } from './days'
+import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
 type Piece =
@@ -268,18 +267,9 @@ function readNote(text: string, start: number): Piece {
   return { kind: 'note', start, end: text.trimEnd().length, text: note }
 }
 
-const isRealDay = (date: string) => calendarDate(dateOf(date)) === date
-
 function readDate(word: Word, today: string): Piece {
   const { start, end } = word
-  const typed = word.text.slice('date:'.length)
-  const short = /^\d{2}-\d{2}$/.test(typed)
-  // Back as far as the last 29 February.
-  const thisYear = Number(today.slice(0, 4))
-  const candidates = short
-    ? Array.from({ length: 8 }, (_, back) => `${thisYear - back}-${typed}`)
-    : [typed]
-  const date = candidates.find((day) => isRealDay(day) && (!short || day <= today))
+  const date = readDay(word.text.slice('date:'.length), today)
   return date
     ? { kind: 'date', start, end, date }
     : { kind: 'unreadable', start, end, reason: dayHelp }

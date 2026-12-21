@@ -7,6 +7,7 @@ import { useCommands, useShortcutListener } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import { useBatch } from '../stores/batch'
+import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { TransactionsPage } from './transactions-page'
@@ -193,7 +194,10 @@ beforeEach(() => {
           (change.categoryId ?? (row as { categoryId?: string }).categoryId) === 'salary' ? 1 : -1
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
-        return { ...row, ...change, amount }
+        const toFinish = typeof change.toFinish === 'boolean' && {
+          toFinish: Number(change.toFinish),
+        }
+        return { ...row, ...change, amount, ...toFinish }
       })
       live.changed()
       return Promise.resolve({})
@@ -1496,6 +1500,310 @@ describe('the list from the quick line, and deleting there', () => {
     await user.keyboard('{Escape}d')
 
     expect(deleteTransaction).not.toHaveBeenCalled()
+  })
+})
+
+const pane = () => screen.getByRole('region', { name: 'Transaction' })
+const fields = () => within(pane()).getByRole('grid', { name: 'Fields' })
+const fieldRow = (name: string) =>
+  within(fields())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByRole('rowheader', { name }))!
+const valueOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[0]!
+const storedOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[1]!.textContent
+const current = () => within(fields()).getByRole('gridcell', { selected: true })
+const choose = (
+  user: ReturnType<typeof userEvent.setup>,
+  text: RegExp,
+  date = 'Today 18 December 2026',
+) => user.click(rowOf(date, text))
+
+describe('the details pane', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('card', 'Card', 5000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary', itemId: 'potato' }),
+      entry('c', '2026-12-17', 'usd', -1000, { rate: 19.5, note: 'lunch', toFinish: 1 }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ at: 0, editing: undefined })
+  })
+
+  it('shows the transaction as a title, a table of field, value and what is stored, and a quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await choose(user, /Taxi/)
+
+    expect(within(pane()).getByRole('heading', { name: 'Transaction' })).toBeTruthy()
+    expect(within(pane()).getByText(/Fri,? 18 Dec 2026 · Cash/)).toBeTruthy()
+    expect(within(pane()).getByText('−20.00 TMT')).toBeTruthy()
+    expect(
+      within(fields())
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Field', 'Value', 'Stored as'])
+    expect(
+      within(fields())
+        .getAllByRole('rowheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'Date', 'Note', 'To finish'])
+    expect(storedOf('Item')).toBe('none')
+    expect(storedOf('Category')).toBe('expense category')
+    expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
+    expect(storedOf('Wallet')).toBe('TMT, rate 1')
+    expect(storedOf('Date')).toBe('2026-12-18')
+    expect(storedOf('Note')).toBe('7 characters')
+    expect(storedOf('To finish')).toBe('to finish: no')
+    expect(within(pane()).getByText('20.00 /Taxi $Cash date:2026-12-18 ; airport')).toBeTruthy()
+  })
+
+  it('shows the currency and rate of another wallet, and a transaction to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await choose(user, /lunch/, 'Yesterday 17 December 2026')
+
+    expect(storedOf('Wallet')).toBe('USD, rate 19.5')
+    expect(storedOf('Category')).toBe('none, counts as money out')
+    expect(storedOf('To finish')).toBe('to finish: yes')
+    expect(valueOf('To finish').textContent).toBe('yes')
+  })
+
+  it('is entered from the list with Enter, l or Right, and left with h or Left', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    for (const key of ['{Enter}', 'l', '{ArrowRight}']) {
+      await user.keyboard(key)
+      expect(current().matches(':focus')).toBe(true)
+      expect(chosen()).toEqual(['transaction-a'])
+      await user.keyboard('h')
+      expect(focusedButton()).toBe('transaction-a')
+    }
+    await user.keyboard('{ArrowRight}{ArrowLeft}')
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('shows the row the arrows start from when the list has the cursor but nothing is chosen', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.keyboard('{Escape}{Enter}')
+
+    expect(chosen()).toEqual(['transaction-a'])
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('does not take the cursor while j and k show one transaction after another', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('j')
+
+    expect(chosen()).toEqual(['transaction-b'])
+    expect(focusedButton()).toBe('transaction-b')
+    expect(within(fields()).getByText('Potato')).toBeTruthy()
+  })
+
+  it('moves between fields with the arrows and j k, and keeps the letters from the section shortcuts', async () => {
+    const section = vi.fn()
+    const user = userEvent.setup()
+    render(<WithCommands onJ={section} />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}')
+
+    await user.keyboard('j')
+    expect(current()).toBe(valueOf('Category'))
+    await user.keyboard('{ArrowDown}')
+    expect(current()).toBe(valueOf('Amount'))
+    await user.keyboard('k')
+    expect(current()).toBe(valueOf('Category'))
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(current()).toBe(valueOf('Item'))
+    await user.keyboard('ix')
+
+    expect(section).not.toHaveBeenCalled()
+    expect(current().matches(':focus')).toBe(true)
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+  })
+
+  it('edits a field with Enter and the same suggestions as a grid cell, and keeps it with Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}j{Enter}')
+
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
+    await user.keyboard('sal')
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    await user.keyboard('{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { categoryId: 'salary' })
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(storedOf('Category')).toBe('income category')
+    expect(storedOf('Amount')).toBe('+20.00 TMT, money in')
+    expect(current()).toBe(valueOf('Category'))
+    expect(current().matches(':focus')).toBe(true)
+  })
+
+  it('keeps the field and goes on to the next with Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jj{Enter}7.5{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { amount: 750 })
+    expect(current()).toBe(valueOf('Wallet'))
+  })
+
+  it('edits the date, as a whole date or as month and day', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjj{Enter}12-17{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
+    expect(storedOf('Date')).toBe('2026-12-17')
+  })
+
+  it('keeps nothing when editing is cancelled with Esc or the text is unchanged', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jj{Enter}99{Escape}')
+    expect(current()).toBe(valueOf('Amount'))
+    expect(valueOf('Amount').textContent).toBe('20.00')
+    await user.keyboard('{Enter}{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps a value it cannot read in the field, marked with its reason, and does not store it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}{Enter}mango{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(valueOf('Item').textContent).toBe(
+      'mango · No item “mango”. Pick one, or choose Create “mango”.',
+    )
+    expect(valueOf('Item').getAttribute('aria-invalid')).toBe('true')
+    expect(storedOf('Item')).toBe('not kept')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+  })
+
+  it('does not keep what the database refuses, and shows the database’s words', async () => {
+    changeTransaction.mockRejectedValue(new IntegrityError('No USD rate on 18 Dec'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjj{Enter}Dollars{Enter}')
+
+    expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
+    expect(storedOf('Wallet')).toBe('not kept')
+    expect(storedOf('Wallet')).not.toBe('USD, rate 1')
+  })
+
+  it('takes "Create …" for an item, makes the item and puts it on the transaction', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}{Enter}mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(changeTransaction).toHaveBeenCalledWith('a', { itemId: 'new-mango' })
+  })
+
+  it('switches "to finish" with Enter, without an editor', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjjj')
+    expect(current()).toBe(valueOf('To finish'))
+    await user.keyboard('{Enter}')
+
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(changeTransaction).toHaveBeenCalledWith('a', { toFinish: true })
+    expect(storedOf('To finish')).toBe('to finish: yes')
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { toFinish: false })
+    expect(storedOf('To finish')).toBe('to finish: no')
+  })
+
+  it('shows why "to finish" cannot be cleared when there is no category', async () => {
+    changeTransaction.mockRejectedValue(
+      new IntegrityError('“To finish” can be cleared only with a category.'),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /lunch/, 'Yesterday 17 December 2026')
+
+    await user.keyboard('{Enter}jjjjjj{Enter}')
+
+    expect(valueOf('To finish').textContent).toBe(
+      'no · “To finish” can be cleared only with a category.',
+    )
+    expect(storedOf('To finish')).toBe('not kept')
+  })
+
+  it('goes back to the add pane with Esc, and with n', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}j{Escape}')
+
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(chosen()).toEqual([])
+    expect(quickLine().matches(':focus')).toBe(true)
+
+    await choose(user, /Taxi/)
+    await user.keyboard('{Enter}n')
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('deletes with d and brings it back with u, in the list and the batch', async () => {
+    const user = userEvent.setup()
+    useBatch.setState({ ids: ['a'] })
+    render(<TransactionsPage />)
+    await choose(user, /airport/)
+
+    await user.keyboard('{Enter}d')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(
+      within(day('Today 18 December 2026')).queryByRole('button', { name: /airport/ }),
+    ).toBeNull()
+    expect(useBatch.getState().ids).not.toContain('a')
+    expect(undoNow().text).toBe('Transaction deleted.')
+
+    await act(() => undoNow().undo!())
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(
+      within(day('Today 18 December 2026')).getByRole('button', { name: /airport/ }),
+    ).toBeTruthy()
+    expect(useBatch.getState().ids).toContain('a')
   })
 })
 

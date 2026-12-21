@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { GridField } from '../logic/cell-value'
+import type { CellField } from '../logic/cell-value'
 import { highlighted, moveHighlight, suggestionsFor } from '../logic/suggestions'
 import { SuggestionList } from './suggestion-list'
 
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
 interface CellEditorProps {
-  field: GridField
+  field: CellField
   initial: string
   /** The active ones, which a new choice comes from. */
   lists: {

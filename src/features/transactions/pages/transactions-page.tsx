@@ -24,6 +24,8 @@ import { dayCards } from '../logic/day-cards'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
+import { deleteWithUndo } from '../utils/delete-transaction'
+import { editCell, switchFinish } from '../utils/edit-cell'
 
 function BackToList() {
   return (
@@ -147,8 +149,14 @@ export function TransactionsPage() {
           <div className="px-5 pb-5">
             <DetailsPane
               row={chosen}
-              look={chosen.categoryId ? looks.get(chosen.categoryId) : undefined}
-              wallet={walletsById.get(chosen.walletId)!}
+              today={today}
+              looks={looks}
+              items={items}
+              categories={categories}
+              wallets={wallets}
+              onEdit={editCell}
+              onSwitchFinish={switchFinish}
+              onDelete={deleteWithUndo}
             />
           </div>
         </section>

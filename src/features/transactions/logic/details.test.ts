@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { asQuickLine, detailDate, storedAs, type DetailField } from './details'
+import { readQuickLine } from './quick-line'
+import type { ListedTransaction } from './day-cards'
+
+const row: ListedTransaction = {
+  id: 't1',
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: -2000,
+  rate: 1,
+  categoryId: 'taxi',
+  itemId: 'potato',
+  note: 'airport',
+  toFinish: 0,
+  createdAt: 't1',
+}
+
+const stored = (
+  field: DetailField,
+  changes: Partial<ListedTransaction> = {},
+  categoryKind?: 'expense' | 'income',
+) => storedAs(field, { ...row, ...changes }, { currency: 'TMT', categoryKind })
+
+describe('stored as', () => {
+  it('says in words what is kept for each field, with no ids', () => {
+    expect(stored('item')).toBe('an item')
+    expect(stored('item', { itemId: null })).toBe('none')
+    expect(stored('category', {}, 'expense')).toBe('expense category')
+    expect(stored('category', { amount: 900_000 }, 'income')).toBe('income category')
+    expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
+    expect(stored('amount')).toBe('−20.00 TMT, money out')
+    expect(stored('amount', { amount: 900_000 })).toBe('+9,000.00 TMT, money in')
+    expect(stored('wallet')).toBe('TMT, rate 1')
+    expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
+    expect(stored('date')).toBe('2026-12-18')
+    expect(stored('note')).toBe('7 characters')
+    expect(stored('note', { note: '' })).toBe('none')
+    expect(stored('finish')).toBe('to finish: no')
+    expect(stored('finish', { toFinish: 1 })).toBe('to finish: yes')
+  })
+})
+
+describe('as a quick line', () => {
+  const names = {
+    items: [
+      { id: 'potato', name: 'Potato' },
+      { id: 'labneh', name: 'Labneh cheese' },
+    ],
+    categories: [
+      { id: 'taxi', name: 'Taxi' },
+      { id: 'fruits-veggies', name: 'Fruits & veggies' },
+    ],
+    wallets: [
+      { id: 'cash', name: 'Cash', currency: 'TMT' as const },
+      { id: 'home-safe', name: 'Home safe', currency: 'USD' as const },
+    ],
+  }
+  const readBack = (changes: Partial<ListedTransaction>) => {
+    const line = { ...row, ...changes }
+    const text = asQuickLine(line, names)
+    return {
+      text,
+      reading: readQuickLine({
+        text,
+        ...names,
+        lastCategories: {},
+        // Deliberately not the line's own day and wallet, so the line has to say them.
+        date: '2026-01-01',
+        walletId: 'home-safe',
+        today: '2026-12-21',
+      }),
+    }
+  }
+
+  it('is written in the shorthand', () => {
+    expect(readBack({}).text).toBe('Potato 20.00 /Taxi $Cash date:2026-12-18 ; airport')
+  })
+
+  it('reads back to the same fields', () => {
+    const { reading } = readBack({})
+
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toEqual({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 2000,
+      categoryId: 'taxi',
+      itemId: 'potato',
+      note: 'airport',
+      toFinish: false,
+    })
+  })
+
+  it('reads back money in, names of several words, to finish and a year ago', () => {
+    const { reading } = readBack({
+      amount: 123_456,
+      itemId: 'labneh',
+      categoryId: 'fruits-veggies',
+      walletId: 'home-safe',
+      date: '2025-02-03',
+      toFinish: 1,
+      note: 'a; b',
+    })
+
+    expect(reading.draft).toEqual({
+      date: '2025-02-03',
+      walletId: 'home-safe',
+      amount: 123_456,
+      categoryId: 'fruits-veggies',
+      itemId: 'labneh',
+      note: 'a; b',
+      toFinish: true,
+    })
+  })
+
+  it('leaves out what the transaction does not have, and reads back as to finish', () => {
+    const { text, reading } = readBack({ itemId: null, categoryId: null, note: '', toFinish: 1 })
+
+    expect(text).toBe('20.00 $Cash date:2026-12-18 ?')
+    expect(reading.draft).toMatchObject({
+      itemId: null,
+      categoryId: null,
+      note: '',
+      toFinish: true,
+    })
+  })
+})
+
+describe('the date', () => {
+  it('is written with its weekday and year', () => {
+    expect(detailDate('2026-12-18')).toMatch(/^Fri,? 18 Dec 2026$/)
+  })
+})

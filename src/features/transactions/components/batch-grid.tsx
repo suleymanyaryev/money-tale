@@ -17,6 +17,7 @@ import { CellEditor } from './cell-editor'
 import { FinishMark } from './finish-mark'
 
 interface BatchGridProps {
+  today: string
   rows: GridRow[]
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
@@ -33,7 +34,7 @@ const titles: Record<GridField, string> = {
   note: 'Note',
 }
 
-export function BatchGrid({ rows, looks, items, categories, wallets }: BatchGridProps) {
+export function BatchGrid({ today, rows, looks, items, categories, wallets }: BatchGridProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
@@ -62,6 +63,7 @@ export function BatchGrid({ rows, looks, items, categories, wallets }: BatchGrid
   function listsFor(row: GridRow) {
     return {
       currency: wallets.find(({ id }) => id === row.walletId)!.currency,
+      today,
       items,
       categories,
       wallets,

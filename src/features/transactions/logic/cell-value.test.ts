@@ -3,6 +3,7 @@ import { cellText, readCell, type GridRow } from './cell-value'
 
 const lists = {
   currency: 'TMT' as const,
+  today: '2026-12-21',
   items: [
     { id: 'potato', name: 'Potato' },
     { id: 'bread', name: 'Bread' },
@@ -90,6 +91,23 @@ describe('reading a cell', () => {
     expect(readCell('amount', text, lists)).toEqual({ ok: false, reason })
   })
 
+  it('reads a date as a whole date or as the latest such day not after today', () => {
+    expect(readCell('date', '2025-02-03', lists)).toEqual({
+      ok: true,
+      change: { date: '2025-02-03' },
+    })
+    expect(readCell('date', ' 12-18 ', lists)).toEqual({ ok: true, change: { date: '2026-12-18' } })
+    expect(readCell('date', '12-25', lists)).toEqual({ ok: true, change: { date: '2025-12-25' } })
+  })
+
+  it.each([
+    ['', 'A transaction needs a date.'],
+    ['13-40', 'Type a real day, such as 12-18 or 2026-12-18.'],
+    ['yesterday', 'Type a real day, such as 12-18 or 2026-12-18.'],
+  ])('refuses the date "%s"', (text, reason) => {
+    expect(readCell('date', text, lists)).toEqual({ ok: false, reason })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
@@ -117,6 +135,7 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
     expect(cellText(row, 'note', lists)).toBe('x')
+    expect(cellText(row, 'date', lists)).toBe('2026-12-18')
   })
 
   it('is empty for a field that has no value', () => {

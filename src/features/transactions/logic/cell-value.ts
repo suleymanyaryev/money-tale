@@ -1,9 +1,12 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
+import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = ['item', 'amount', 'category', 'wallet', 'note'] as const
 export type GridField = (typeof gridFields)[number]
+/** The grid's fields, and the date, which only the details pane edits. */
+export type CellField = GridField | 'date'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -21,6 +24,8 @@ export interface GridRow {
 
 interface NamedLists {
   currency: CurrencyCode
+  /** Reads a date typed without its year. */
+  today: string
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -33,12 +38,13 @@ export interface CellChange {
   amount?: number
   categoryId?: string | null
   walletId?: string
+  date?: string
   note?: string
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
 
-export function readCell(field: GridField, text: string, lists: NamedLists): CellReading {
+export function readCell(field: CellField, text: string, lists: NamedLists): CellReading {
   const typed = text.trim()
   const named = (list: { id: string; name: string; archived?: number }[]) =>
     list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
@@ -78,14 +84,28 @@ export function readCell(field: GridField, text: string, lists: NamedLists): Cel
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
     }
+    case 'date': {
+      return readDate(typed, lists.today)
+    }
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
   }
 }
 
+function readDate(typed: string, today: string): CellReading {
+  const date = readDay(typed, today)
+  if (date) {
+    return { ok: true, change: { date } }
+  }
+  return {
+    ok: false,
+    reason: typed ? 'Type a real day, such as 12-18 or 2026-12-18.' : 'A transaction needs a date.',
+  }
+}
+
 /** What the cell holds, and what editing it starts from. */
-export function cellText(row: GridRow, field: GridField, lists: NamedLists) {
+export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   switch (field) {
     case 'item': {
       return lists.items.find(({ id }) => id === row.itemId)?.name ?? ''
@@ -98,6 +118,9 @@ export function cellText(row: GridRow, field: GridField, lists: NamedLists) {
     }
     case 'wallet': {
       return lists.wallets.find(({ id }) => id === row.walletId)?.name ?? ''
+    }
+    case 'date': {
+      return row.date
     }
     case 'note': {
       return row.note
