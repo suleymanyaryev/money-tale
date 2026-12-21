@@ -35,15 +35,15 @@ In the quick line this milestone reads: bare text for the item, `/` category, `$
 
 ## Done when
 
-- [ ] Ten single lines can be entered, fixed and deleted without the mouse
-- [ ] A line with an expense category lowers the wallet's balance, and one with an income category raises it
-- [ ] A line with no category is saved, marked "to finish", and counts as money out
-- [ ] A line in a wallet of another currency keeps the rate valid on its date, and a later change of that rate leaves it unchanged
-- [ ] A piece the app cannot read is highlighted with the reason, and Enter saves nothing until it is fixed
-- [ ] "Create ..." makes a new item only when it is chosen; Enter alone never takes it
-- [ ] Text left in the quick line, the date and the wallet are still there after the app is closed and opened
-- [ ] Merging two items moves every transaction to the kept one
-- [ ] The main currency and a wallet's currency are locked once a transaction exists
+- [x] Ten single lines can be entered, fixed and deleted without the mouse
+- [x] A line with an expense category lowers the wallet's balance, and one with an income category raises it
+- [x] A line with no category is saved, marked "to finish", and counts as money out
+- [x] A line in a wallet of another currency keeps the rate valid on its date, and a later change of that rate leaves it unchanged
+- [x] A piece the app cannot read is highlighted with the reason, and Enter saves nothing until it is fixed
+- [x] "Create ..." makes a new item only when it is chosen; Enter alone never takes it
+- [x] Text left in the quick line, the date and the wallet are still there after the app is closed and opened
+- [x] Merging two items moves every transaction to the kept one
+- [x] The main currency and a wallet's currency are locked once a transaction exists
 
 ## Tables released
 

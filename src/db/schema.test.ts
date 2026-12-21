@@ -52,6 +52,30 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
     },
   },
+  local_transactions: {
+    view: 'transactions',
+    columns: {
+      date: 'TEXT',
+      wallet_id: 'TEXT',
+      amount: 'INTEGER',
+      rate: 'REAL',
+      category_id: 'TEXT',
+      item_id: 'TEXT',
+      note: 'TEXT',
+      to_finish: 'INTEGER',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
+  local_items: {
+    view: 'items',
+    columns: {
+      name: 'TEXT',
+      parent_id: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
 }
 
 interface SchemaTable {
