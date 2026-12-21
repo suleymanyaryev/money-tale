@@ -21,6 +21,10 @@
   --color-good: var(--color-success-text);
   --color-caution: var(--color-warning-text);
   --color-danger: var(--color-error-text);
+  --color-danger-soft: var(--color-error-soft);
+  --color-danger-edge: var(--color-error-border);
+  --color-caution-soft: var(--color-warning-soft);
+  --color-notice-soft: var(--color-info-soft);
   --radius-ui: var(--radius);
   --font-sans: 'Onest Variable', Arial, sans-serif;
 }

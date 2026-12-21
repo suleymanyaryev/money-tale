@@ -5,12 +5,18 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
-import { cellText, gridFields, type GridField, type GridRow } from '../logic/cell-value'
+import {
+  cellText,
+  gridFields,
+  rejectionKey,
+  type GridField,
+  type GridRow,
+} from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
 import { clearBatch } from '../utils/batch-actions'
 import { deleteWithUndo } from '../utils/delete-transaction'
-import { editCell } from '../utils/edit-cell'
+import { editCell, editStart } from '../utils/edit-cell'
 import { goToQuickLine, selectCell } from '../utils/grid-selection'
 import { CategoryLabel } from './category-label'
 import { CellEditor } from './cell-editor'
@@ -32,6 +38,7 @@ const titles: Record<GridField, string> = {
   category: 'Category',
   wallet: 'Wallet',
   note: 'Note',
+  more: 'More',
 }
 
 export function BatchGrid({ today, rows, looks, items, categories, wallets }: BatchGridProps) {
@@ -58,7 +65,8 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
-  const reason = selected && rejected[`${selected.rowId}:${gridFields[selected.col]}`]?.reason
+  const reason =
+    selected && rejected[rejectionKey(selected.rowId, gridFields[selected.col]!)]?.reason
 
   function listsFor(row: GridRow) {
     return {
@@ -93,9 +101,7 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
       }
     } else if (action.kind === 'edit') {
       const field = gridFields[selected.col]!
-      const text =
-        action.text ?? rejected[`${row.id}:${field}`]?.text ?? cellText(row, field, listsFor(row))
-      useGrid.setState({ editing: text })
+      useGrid.setState({ editing: action.text ?? editStart(row, field, listsFor(row)) })
     } else if (action.kind === 'delete') {
       const next = rows[selectedRow + 1] ?? rows[selectedRow - 1]
       if (next) {
@@ -120,17 +126,12 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
       cols: gridFields.length,
     })
     if (action?.kind === 'keep') {
-      const lists = listsFor(row)
-      const unchanged =
-        end.text === cellText(row, field, lists) && rejected[`${row.id}:${field}`] === undefined
       if (action.to === 'quick-line') {
         goToQuickLine()
       } else {
         selectCell(rows[action.to.row]!.id, action.to.col)
       }
-      if (!unchanged) {
-        await editCell(row, field, end.text, lists, end.create)
-      }
+      await editCell(row, field, end.text, listsFor(row), end.create)
     } else {
       useGrid.setState({ editing: undefined })
     }
@@ -157,15 +158,12 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
                 </th>
               ))}
               <th scope="col" className="px-2 py-1.5 font-normal">
-                More
-              </th>
-              <th scope="col" className="px-2 py-1.5 font-normal">
                 <span className="flex items-center justify-end gap-2">
                   Stored
                   <button
                     type="button"
                     onClick={clearBatch}
-                    className="flex items-center gap-1 rounded-ui px-1 hover:bg-tint"
+                    className="flex items-center gap-1 rounded-ui px-1 text-ink hover:bg-tint"
                   >
                     Clear <Kbd shortcut="alt+c" />
                   </button>
@@ -177,7 +175,7 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
             {rows.map((row, rowIndex) => {
               const wallet = wallets.find(({ id }) => id === row.walletId)!
               const lists = listsFor(row)
-              const refused = gridFields.some((field) => rejected[`${row.id}:${field}`])
+              const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
               return (
                 <tr key={row.id} className="h-10 border-b border-edge">
                   {gridFields.map((field, col) => (
@@ -195,7 +193,7 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
                       editing={
                         selected?.rowId === row.id && selected.col === col ? editing : undefined
                       }
-                      rejection={rejected[`${row.id}:${field}`]}
+                      rejection={rejected[rejectionKey(row.id, field)]}
                       text={cellText(row, field, lists)}
                       look={row.categoryId ? looks.get(row.categoryId) : undefined}
                       currency={wallet.currency}
@@ -204,11 +202,10 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
                       focusRef={focusRef}
                     />
                   ))}
-                  <td className="px-2" />
                   <td className="px-2">
                     <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                       {refused && (
-                        <span className="rounded-sm bg-[var(--color-error-soft)] px-1 text-xs text-danger">
+                        <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">
                           not kept
                         </span>
                       )}
@@ -288,7 +285,7 @@ function GridCell({
         field === 'item' && 'font-semibold',
         field === 'amount' && 'text-right tabular-nums',
         selected && 'bg-tint ring-2 ring-accent ring-inset',
-        rejection && 'bg-[var(--color-error-soft)] text-danger',
+        rejection && 'bg-danger-soft text-danger',
       )}
     >
       {editing === undefined ? (

@@ -3,9 +3,9 @@ import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
-export const gridFields = ['item', 'amount', 'category', 'wallet', 'note'] as const
+export const gridFields = ['item', 'amount', 'category', 'wallet', 'note', 'more'] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date, which only the details pane edits. */
+/** The grid's fields, and the date, which the details pane edits on its own. */
 export type CellField = GridField | 'date'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
@@ -40,6 +40,7 @@ export interface CellChange {
   walletId?: string
   date?: string
   note?: string
+  toFinish?: boolean
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -60,7 +61,10 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       const category = named(lists.categories)
       return !typed || category
         ? { ok: true, change: { categoryId: category?.id ?? null } }
-        : { ok: false, reason: `No category “${typed}”.` }
+        : {
+            ok: false,
+            reason: `No category “${typed}”. Categories are added on the Categories page.`,
+          }
     }
     case 'wallet': {
       const wallet = named(lists.wallets)
@@ -90,7 +94,30 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
+    case 'more': {
+      return readMore(typed, lists.today)
+    }
   }
+}
+
+/** `?` and `date:`, as in the quick line. A missing `?` clears the mark, a missing date keeps the day. */
+function readMore(typed: string, today: string): CellReading {
+  const change: CellChange = { toFinish: false }
+  const words = typed.split(/\s+/).filter(Boolean)
+  for (const word of words) {
+    if (word === '?' && !change.toFinish) {
+      change.toFinish = true
+    } else if (word.startsWith('date:') && change.date === undefined) {
+      const date = readDay(word.slice('date:'.length), today)
+      if (!date) {
+        return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+      }
+      change.date = date
+    } else {
+      return { ok: false, reason: 'Only ? and date: go in More.' }
+    }
+  }
+  return { ok: true, change }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -125,5 +152,11 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'note': {
       return row.note
     }
+    case 'more': {
+      return `date:${row.date}${row.toFinish ? ' ?' : ''}`
+    }
   }
 }
+
+/** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
+export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`

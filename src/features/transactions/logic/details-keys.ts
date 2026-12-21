@@ -1,6 +1,5 @@
 import { matchesShortcut } from '@/shared/commands/shortcut'
-
-type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
+import type { KeyPress } from './key-press'
 
 interface Place {
   at: number
@@ -20,7 +19,6 @@ export type DetailsAction =
   /** The key is the pane's, and does nothing. */
   | { kind: 'ignore' }
 
-/** What a key does in the details pane, or undefined when it is not the pane's. */
 export function detailsKey(
   press: KeyPress,
   { at, count, field }: Place,
@@ -54,7 +52,6 @@ export function detailsKey(
   return /^\p{L}$/u.test(press.key) ? { kind: 'ignore' } : undefined
 }
 
-/** What Enter, Tab or Escape does at the end of an edit. */
 export function detailsEditKey(
   press: KeyPress,
   { at, count }: Place,

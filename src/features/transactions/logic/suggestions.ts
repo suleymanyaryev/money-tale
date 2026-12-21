@@ -65,3 +65,23 @@ export function moveHighlight(
   }
   return (from + (key === 'ArrowDown' ? 1 : -1) + count) % count
 }
+
+export type SuggestionKey = { kind: 'move'; to: number } | { kind: 'take'; suggestion: Suggestion }
+
+/** The arrows move the choice. Tab takes it, and takes "Create …" on purpose, which Enter never does. */
+export function suggestionKey(
+  key: string,
+  suggestions: Suggestion[],
+  highlight: number | undefined,
+): SuggestionKey | undefined {
+  if (suggestions.length === 0) {
+    return undefined
+  }
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    return { kind: 'move', to: moveHighlight(suggestions.length, highlight, key) }
+  }
+  if (key === 'Tab') {
+    return { kind: 'take', suggestion: suggestions[highlight ?? suggestions.length - 1]! }
+  }
+  return undefined
+}

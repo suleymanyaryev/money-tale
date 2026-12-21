@@ -8,7 +8,6 @@ interface CategoryLabelProps {
   title?: string
 }
 
-/** The icon and name of a category, or an empty dashed square and "No category". */
 export function CategoryLabel({ look, size, title }: CategoryLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">

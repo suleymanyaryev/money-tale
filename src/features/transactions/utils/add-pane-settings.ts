@@ -1,9 +1,22 @@
-import { saveSetting } from '@/db/settings'
+import { changeSetting, saveSetting } from '@/db/settings'
+import { shiftDay } from '../logic/days'
+import { useList } from '../stores/list'
 
 export const dateKey = 'add-pane-date'
 export const walletKey = 'add-pane-wallet'
 export const textKey = 'quick-line-text'
 
-export const setDate = (date: string) => saveSetting(dateKey, date)
+// The list shows the month of the add pane's date, until the user browses to another one.
+export function setDate(date: string) {
+  useList.setState({ month: undefined })
+  return saveSetting(dateKey, date)
+}
+
+/** Steps from the stored date, so a key pressed again before the screen has caught up still counts. */
+export function stepDate(days: number, today: string) {
+  useList.setState({ month: undefined })
+  return changeSetting(dateKey, (date = today) => shiftDay(date, days))
+}
+
 export const setWalletId = (walletId: string) => saveSetting(walletKey, walletId)
 export const setQuickLineText = (text: string) => saveSetting(textKey, text)

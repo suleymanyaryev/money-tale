@@ -1,8 +1,14 @@
-/** Puts the cursor on the row of the list the arrow keys start from. */
+import { useDetails } from '../stores/details'
+
+const list = () => document.querySelector<HTMLElement>('section[aria-label="Transactions"]')
+
 export function focusList() {
-  document
-    .querySelector<HTMLElement>(
-      'section[aria-label="Transactions"] [id^="transaction-"][tabindex="0"]',
-    )
-    ?.focus()
+  useDetails.setState({ focus: false })
+  list()?.querySelector<HTMLElement>('[id^="transaction-"][tabindex="0"]')?.focus()
+}
+
+/** For a row that is about to go, so the keys keep working when it has. */
+export function focusListBox() {
+  useDetails.setState({ focus: false })
+  list()?.focus()
 }

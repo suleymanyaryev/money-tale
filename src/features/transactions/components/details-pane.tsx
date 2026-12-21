@@ -1,11 +1,11 @@
-import type { KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
-import { cellText, type CellField } from '../logic/cell-value'
+import { cellText, rejectionKey, type CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
@@ -20,8 +20,9 @@ import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { selectField } from '../utils/details-selection'
-import type { editCell, switchFinish } from '../utils/edit-cell'
-import { focusList } from '../utils/focus-list'
+import { deleteWithUndo } from '../utils/delete-transaction'
+import { editCell, editStart, switchFinish } from '../utils/edit-cell'
+import { focusList, focusListBox } from '../utils/focus-list'
 import { openAdd } from '../utils/open-add'
 import { CategoryLabel } from './category-label'
 import { CellEditor } from './cell-editor'
@@ -34,9 +35,6 @@ interface DetailsPaneProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
-  onEdit: typeof editCell
-  onSwitchFinish: typeof switchFinish
-  onDelete: (id: string) => Promise<void>
 }
 
 const titles: Record<DetailField, string> = {
@@ -49,19 +47,17 @@ const titles: Record<DetailField, string> = {
   finish: 'To finish',
 }
 
-export function DetailsPane({
-  row,
-  today,
-  looks,
-  items,
-  categories,
-  wallets,
-  onEdit,
-  onSwitchFinish,
-  onDelete,
-}: DetailsPaneProps) {
+export function DetailsPane({ row, today, looks, items, categories, wallets }: DetailsPaneProps) {
   const at = useDetails((state) => state.at)
   const editing = useDetails((state) => state.editing)
+  const focus = useDetails((state) => state.focus)
+  // Held by the current field while it is not edited, so the keys go to it.
+  const focusRef = useRef<HTMLTableCellElement>(null)
+  useEffect(() => {
+    if (focus) {
+      focusRef.current?.focus()
+    }
+  }, [focus, at, editing])
   const rejected = useGrid((state) => state.rejected)
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
@@ -85,19 +81,16 @@ export function DetailsPane({
     if (action.kind === 'select') {
       selectField(action.at)
     } else if (action.kind === 'edit') {
-      const field = place.field as CellField
-      useDetails.setState({
-        editing: rejected[`${row.id}:${field}`]?.text ?? cellText(saved, field, lists),
-      })
+      useDetails.setState({ editing: editStart(saved, place.field as CellField, lists) })
     } else if (action.kind === 'switch') {
-      void onSwitchFinish(saved)
+      void switchFinish(saved)
     } else if (action.kind === 'add') {
       openAdd()
     } else if (action.kind === 'list') {
       focusList()
     } else if (action.kind === 'delete') {
-      openAdd()
-      void onDelete(row.id)
+      void deleteWithUndo(row.id)
+      focusListBox()
     } else if (action.kind === 'undo') {
       void undoLatest()
     }
@@ -114,11 +107,7 @@ export function DetailsPane({
       return
     }
     selectField(action.to)
-    const unchanged =
-      end.text === cellText(saved, field, lists) && rejected[`${row.id}:${field}`] === undefined
-    if (!unchanged) {
-      void onEdit(saved, field, end.text, lists, end.create)
-    }
+    void editCell(saved, field, end.text, lists, end.create)
   }
 
   return (
@@ -160,15 +149,15 @@ export function DetailsPane({
         <tbody>
           {detailFields.map((field, index) => {
             const current = index === at
-            const rejection = rejected[`${row.id}:${field}`]
+            const rejection = rejected[rejectionKey(row.id, field)]
             return (
               <tr key={field} className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
                 <th scope="row" className="px-2 font-normal text-muted">
                   {titles[field]}
                 </th>
                 <td
+                  ref={current && editing === undefined ? focusRef : undefined}
                   role="gridcell"
-                  data-field={index}
                   tabIndex={current ? 0 : -1}
                   aria-selected={current}
                   aria-invalid={rejection ? true : undefined}
@@ -177,7 +166,7 @@ export function DetailsPane({
                   className={cn(
                     'border-x border-edge px-2 outline-none',
                     current && 'ring-2 ring-accent ring-inset',
-                    rejection && 'bg-[var(--color-error-soft)] text-danger',
+                    rejection && 'bg-danger-soft text-danger',
                   )}
                 >
                   {current && editing !== undefined && field !== 'finish' ? (
@@ -204,6 +193,7 @@ export function DetailsPane({
                     : storedAs(field, row, {
                         currency: wallet.currency,
                         categoryKind: category?.kind,
+                        itemName: items.find(({ id }) => id === row.itemId)?.name,
                       })}
                 </td>
               </tr>

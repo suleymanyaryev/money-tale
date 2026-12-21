@@ -39,5 +39,3 @@ export const mainCurrencyQuery = db
   .selectFrom('data_settings')
   .select('value')
   .where('id', '=', mainCurrencyKey)
-
-export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)

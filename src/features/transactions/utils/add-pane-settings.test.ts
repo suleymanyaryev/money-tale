@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WriteTx } from '@/db/migrations'
 import { settingQuery } from '@/db/settings'
 import { testDb } from '@/db/test-db'
-import { setDate, setQuickLineText, setWalletId } from './add-pane-settings'
+import { useList } from '../stores/list'
+import { setDate, setQuickLineText, setWalletId, stepDate } from './add-pane-settings'
 
 vi.mock('@/db/database', async () => {
   const { databaseMock } = await import('@/db/test-db')
@@ -48,5 +49,22 @@ describe('add pane settings', () => {
     await setDate('2026-11-30')
     await setDate('2026-12-01')
     expect(await read('add-pane-date')).toBe('2026-12-01')
+  })
+
+  it('steps the stored date, also across a new year, and from today when none is stored', async () => {
+    await stepDate(-1, '2026-12-18')
+    expect(await read('add-pane-date')).toBe('2026-12-17')
+    await setDate('2026-12-31')
+    await stepDate(1, '2026-12-18')
+    expect(await read('add-pane-date')).toBe('2027-01-01')
+  })
+
+  it('brings the list back to the month of the date when the date changes', async () => {
+    useList.setState({ month: '2026-09' })
+    await setDate('2026-12-10')
+    expect(useList.getState().month).toBeUndefined()
+    useList.setState({ month: '2026-09' })
+    await stepDate(1, '2026-12-18')
+    expect(useList.getState().month).toBeUndefined()
   })
 })

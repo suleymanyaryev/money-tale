@@ -5,7 +5,6 @@ import type { Database } from './schema'
 
 type ItemRow = Database['items']
 
-/** Every item with its parent. */
 export const itemsQuery = db.selectFrom('items').select(['id', 'name', 'parent_id as parentId'])
 
 /** Made only by choosing "Create …" in the suggestions. */
@@ -37,7 +36,6 @@ interface ItemDraft {
   parentId: string | null
 }
 
-/** Renames an item and sets its parent. */
 export async function saveItem({ id, name, parentId }: ItemDraft) {
   const trimmed = name.trim()
   if (!trimmed) {

@@ -4,7 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import { readQuickLine } from '../logic/quick-line'
-import { highlighted, moveHighlight, suggestionsFor, type Suggestion } from '../logic/suggestions'
+import { highlighted, suggestionKey, suggestionsFor, type Suggestion } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
@@ -110,13 +110,13 @@ export function QuickLine({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (suggestions.length > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    const suggested = suggestionKey(event.key, suggestions, highlight)
+    if (suggested?.kind === 'move') {
       event.preventDefault()
-      setMoved(moveHighlight(suggestions.length, highlight, event.key))
-    } else if (suggestions.length > 0 && event.key === 'Tab') {
+      setMoved(suggested.to)
+    } else if (suggested?.kind === 'take') {
       event.preventDefault()
-      // Tab takes "Create …" on purpose, which Enter does only after the arrows chose it.
-      void take(suggestions[highlight ?? suggestions.length - 1]!)
+      void take(suggested.suggestion)
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const chosen = highlight === undefined ? undefined : suggestions[highlight]

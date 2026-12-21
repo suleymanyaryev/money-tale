@@ -45,13 +45,12 @@ export function AddPane({
   const batchRows = gridRows(ids, found ?? [], empty, { date, walletId })
   const rows = batchRows.filter((row) => row.saved)
   const wallet = wallets.find(({ id }) => id === walletId)!
-  const out = rows
-    .filter(
-      (row) =>
-        row.amount! < 0 &&
-        wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
-    )
-    .reduce((sum, row) => sum - row.amount!, 0)
+  const outRows = rows.filter((row) => row.amount! < 0)
+  const sameCurrency = outRows.filter(
+    (row) => wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
+  )
+  const out = sameCurrency.reduce((sum, row) => sum - row.amount!, 0)
+  const left = outRows.length - sameCurrency.length
 
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -126,6 +125,9 @@ export function AddPane({
           <span className="tabular-nums">
             {formatAmount(out, wallet.currency)} {wallet.currency} out
           </span>
+          {left > 0 && (
+            <span className="text-xs text-muted">{left} in another currency, not counted</span>
+          )}
         </div>
       </div>
 

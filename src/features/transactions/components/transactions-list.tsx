@@ -132,9 +132,10 @@ export function TransactionsList({
   return (
     <section
       aria-label="Transactions"
+      tabIndex={-1}
       onKeyDown={onKeyDown}
       className={cn(
-        'grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5',
+        'grid min-h-0 outline-none grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5',
         paneOpen && 'hidden lg:grid',
       )}
     >

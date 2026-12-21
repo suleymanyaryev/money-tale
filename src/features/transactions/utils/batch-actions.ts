@@ -1,7 +1,7 @@
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { useList } from '../stores/list'
 import { goToQuickLine, selectCell } from './grid-selection'
+import { showAddPane } from './open-add'
 
 /** The transactions stay saved, and the list still shows them. */
 export function clearBatch() {
@@ -20,6 +20,6 @@ export function addEmptyRow() {
     empty: { ...empty, [id]: { itemId: null, amount: null, categoryId: null, note: '' } },
   }))
   // Not openAdd, which would move the cursor to the quick line.
-  useList.setState({ chosen: undefined, month: undefined, paneOpen: true })
+  showAddPane()
   selectCell(id, 0)
 }

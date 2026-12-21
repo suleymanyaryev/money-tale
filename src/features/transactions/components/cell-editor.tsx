@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CellField } from '../logic/cell-value'
-import { highlighted, moveHighlight, suggestionsFor } from '../logic/suggestions'
+import type { KeyPress } from '../logic/key-press'
+import { highlighted, suggestionKey, suggestionsFor } from '../logic/suggestions'
 import { SuggestionList } from './suggestion-list'
-
-type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
 interface CellEditorProps {
   field: CellField
@@ -30,15 +29,17 @@ const enterKey: KeyPress = {
   shiftKey: false,
 }
 
-/** One field of a saved or unsaved transaction, typed in place with the quick line's suggestions. */
 export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(initial)
-  // Nothing is suggested until something is typed, so the suggestions do not hide the value.
+  // Nothing is suggested until something is typed, so the suggestions do not hide the value. An
+  // emptied cell suggests nothing either, so Enter can leave it empty.
   const [touched, setTouched] = useState(false)
   const [moved, setMoved] = useState<number>()
   const suggestions =
-    touched && (field === 'item' || field === 'category' || field === 'wallet')
+    touched &&
+    text.trim() !== '' &&
+    (field === 'item' || field === 'category' || field === 'wallet')
       ? suggestionsFor(field, text, {
           items: lists.items,
           categories: lists.categories,
@@ -56,15 +57,28 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // The grid and the app's shortcuts must not see what is typed here.
-    event.stopPropagation()
-    if (suggestions.length > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    // The grid and the app's single-key shortcuts must not see what is typed here. A key with
+    // Alt, Cmd or Ctrl is no typing, and the grid ignores it, so the app's shortcuts get it.
+    if (!event.altKey && !event.metaKey && !event.ctrlKey) {
+      event.stopPropagation()
+    }
+    const chosen = highlight === undefined ? undefined : suggestions[highlight]
+    const suggested = suggestionKey(event.key, suggestions, highlight)
+    if (suggested?.kind === 'move') {
       event.preventDefault()
-      setMoved(moveHighlight(suggestions.length, highlight, event.key))
-    } else if (event.key === 'Tab' && suggestions.length > 0) {
+      setMoved(suggested.to)
+    } else if (suggested?.kind === 'take') {
       event.preventDefault()
-      // Tab takes "Create …" on purpose, which Enter does only after the arrows chose it.
-      end(event, suggestions[highlight ?? suggestions.length - 1])
+      end(event, suggested.suggestion)
+    } else if (chosen && event.key === 'Enter') {
+      event.preventDefault()
+      if (chosen.create || chosen.name.toLowerCase() === text.trim().toLowerCase()) {
+        end(event, chosen)
+      } else {
+        // A name that only holds the typed text is completed, so a typo does not become another name.
+        setText(chosen.name)
+        setMoved(undefined)
+      }
     } else if (['Enter', 'Tab', 'Escape'].includes(event.key)) {
       event.preventDefault()
       end(event)

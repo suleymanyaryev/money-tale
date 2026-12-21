@@ -1,8 +1,8 @@
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
+import { signedAmount } from '../logic/details'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { CategoryLabel } from './category-label'
 import { FinishMark } from './finish-mark'
@@ -46,7 +46,7 @@ export function TransactionRow({
         onClick={() => chooseTransaction(row.id)}
         className={cn(
           'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
-          isNew && 'bg-[var(--color-info-soft)]',
+          isNew && 'bg-notice-soft',
           inGrid && 'ring-2 ring-accent ring-inset',
         )}
       >
@@ -58,8 +58,7 @@ export function TransactionRow({
         </span>
         <span className="grid justify-items-end">
           <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
-            {row.amount > 0 && '+'}
-            {formatAmount(row.amount, currency)} {currency}
+            {signedAmount(row.amount, currency)}
           </span>
           {row.toFinish === 1 && <FinishMark />}
         </span>

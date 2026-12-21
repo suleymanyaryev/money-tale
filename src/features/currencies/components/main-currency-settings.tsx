@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { transactionsExistQuery } from '@/db/data-settings'
 import { ratesQuery } from '@/db/rates'
+import { transactionsExistQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '../hooks/use-main-currency'
 import { useSaveMainCurrency } from '../hooks/use-save-main-currency'

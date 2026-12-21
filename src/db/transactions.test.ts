@@ -9,6 +9,7 @@ import {
   lastCategoryOfItemsQuery,
   restoreTransaction,
   transactionsByIdsQuery,
+  transactionsExistQuery,
   transactionsOfMonthQuery,
 } from './transactions'
 
@@ -225,6 +226,14 @@ async function enter(itemId: string, categoryId: string | null, createdAt: strin
   const row = await addTransaction(draft({ itemId, categoryId }))
   await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [createdAt, row.id])
 }
+
+describe('whether any transaction exists', () => {
+  it('is told by a query that finds one only after a transaction is added', async () => {
+    expect(await compiled(transactionsExistQuery)).toEqual([])
+    await addTransaction(draft())
+    expect(await compiled(transactionsExistQuery)).toHaveLength(1)
+  })
+})
 
 describe('the category last used with an item', () => {
   it('is the category of the newest transaction with that item', async () => {
