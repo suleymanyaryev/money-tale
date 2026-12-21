@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { MissingRates } from '@/features/wallets'
+import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -28,6 +29,7 @@ export function ListHeader({
   months,
   month,
 }: ListHeaderProps) {
+  const armed = useCommandStore((state) => state.armed)
   return (
     <header className="grid gap-2.5 px-3.5">
       <div className="flex items-center gap-2">
@@ -45,7 +47,7 @@ export function ListHeader({
           ))}
         </select>
         <Button primary className="ml-auto" onClick={openAdd}>
-          <Plus size={14} aria-hidden /> Add <Kbd shortcut="n" />
+          <Plus size={14} aria-hidden /> Add {armed && <Kbd shortcut="prefix n" />}
         </Button>
       </div>
       <div>

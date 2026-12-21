@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { Search } from 'lucide-react'
+import { Keyboard, Search } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import {
@@ -23,6 +23,7 @@ import { sections } from './sections'
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const openPalette = useCommandStore((state) => state.setPaletteOpen)
+  const armed = useCommandStore((state) => state.armed)
 
   const commands = useMemo<Command[]>(
     () => [
@@ -64,20 +65,27 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon size={16} aria-hidden />
                 <span className="flex-1">{title}</span>
-                <Kbd shortcut={shortcut} />
+                {armed && <Kbd shortcut={shortcut} />}
               </Link>
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          onClick={() => openPalette(true)}
-          className="mt-auto flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
-        >
-          <Search size={16} aria-hidden />
-          <span className="flex-1">Commands</span>
-          <Kbd shortcut="mod+k" />
-        </button>
+        <div className="mt-auto grid gap-px">
+          <p className="flex h-8.5 items-center gap-2.5 px-2 text-muted">
+            <Keyboard size={16} aria-hidden />
+            <span className="flex-1">Go by key</span>
+            <Kbd shortcut="prefix" />
+          </p>
+          <button
+            type="button"
+            onClick={() => openPalette(true)}
+            className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
+          >
+            <Search size={16} aria-hidden />
+            <span className="flex-1">Commands</span>
+            <Kbd shortcut="mod+k" />
+          </button>
+        </div>
       </nav>
 
       <main className="min-h-0 min-w-0">{children}</main>

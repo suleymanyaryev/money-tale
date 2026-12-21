@@ -1,6 +1,7 @@
 import { ArrowLeft, Plus } from 'lucide-react'
 import { categoriesQuery, saveCategory } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
+import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
@@ -22,6 +23,7 @@ import { startNewCategory } from '../utils/start-new-category'
 export function CategoriesPage() {
   const categories = useLiveQuery(categoriesQuery)
   const { tab, chosen: chosenId, newParent } = useChosenCategory()
+  const armed = useCommandStore((state) => state.armed)
   if (!categories) {
     return null
   }
@@ -47,7 +49,7 @@ export function CategoriesPage() {
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Categories</h1>
           <Button onClick={() => startNewCategory(categories)}>
-            <Plus size={14} aria-hidden /> New <Kbd shortcut="n" />
+            <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
           </Button>
         </div>
         <CategoryTabs />

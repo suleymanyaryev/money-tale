@@ -52,7 +52,7 @@ export function useCommands(commands: Command[]) {
 function handlePrefix(event: KeyboardEvent, openPath: string) {
   const { groups, paletteOpen, setPaletteOpen, armed } = useCommandStore.getState()
   if (!armed) {
-    if (isPrefix(event) && !paletteOpen && !event.repeat && !event.isComposing) {
+    if (!paletteOpen && !event.repeat && !event.isComposing && isPrefix(event)) {
       event.preventDefault()
       event.stopPropagation()
       useCommandStore.setState({ armed: true })

@@ -6,8 +6,10 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useCommandStore } from '@/shared/commands/commands'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
@@ -23,6 +25,7 @@ vi.mock('@/features/theme', () => ({
   useApplyTheme: () => {},
 }))
 
+beforeEach(() => useCommandStore.setState({ armed: false, paletteOpen: false }))
 afterEach(cleanup)
 
 const open = async (path: string) => {
@@ -68,5 +71,27 @@ it('marks Lists current on a child route, in the sidebar and on the phone', asyn
 
 it('marks the other sections current only on their own page', async () => {
   await open('/items')
+  expect(current().every((text) => text?.includes('Items'))).toBe(true)
+})
+
+const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main' })[0]!)
+
+it('shows the letter of each page only while armed, and the prefix all the time', async () => {
+  vi.stubGlobal('navigator', { ...navigator, platform: 'MacIntel' })
+  await open('/')
+  expect(sidebar().getByRole('link', { name: /Items/ }).textContent).toBe('Items')
+  expect(sidebar().getByRole('button', { name: /Commands/ }).parentElement?.textContent).toContain(
+    '⌃B',
+  )
+
+  act(() => useCommandStore.setState({ armed: true }))
+  expect(sidebar().getByRole('link', { name: /Items/ }).textContent).toBe('Items⌃B I')
+  vi.unstubAllGlobals()
+})
+
+it('opens a page with the prefix and its letter', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  await user.keyboard('{Control>}b{/Control}i')
   expect(current().every((text) => text?.includes('Items'))).toBe(true)
 })

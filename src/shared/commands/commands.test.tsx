@@ -80,3 +80,10 @@ it('matches letters by position on a Russian layout, and by letter on Latin ones
   expect(matchesShortcut(key('a', 'KeyQ'), 'q')).toBe(false)
   expect(matchesShortcut(key('t', 'KeyT', { metaKey: true }), 't')).toBe(false)
 })
+
+it('lists a prefix shortcut as the prefix and the key', async () => {
+  const user = userEvent.setup()
+  await user.keyboard('{Control>}k{/Control}')
+  const option = await screen.findByRole('option', { name: /Go to Transactions/ })
+  expect(option.textContent).toBe('Go to TransactionsCtrl+B T')
+})

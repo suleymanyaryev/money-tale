@@ -7,6 +7,7 @@ import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
+import { useCommandStore } from '@/shared/commands/commands'
 import { Amount } from '../components/amount'
 import { ArchivedWallets } from '../components/archived-wallets'
 import { MissingRates } from '../components/missing-rates'
@@ -23,6 +24,7 @@ export function WalletsPage() {
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
+  const armed = useCommandStore((state) => state.armed)
   if (!wallets || !rates || !main) {
     return null
   }
@@ -48,7 +50,7 @@ export function WalletsPage() {
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Wallets</h1>
           <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
-            <Plus size={14} aria-hidden /> New <Kbd shortcut="n" />
+            <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
           </Button>
         </div>
         <p className="mt-3 text-2xl font-bold" aria-label="Total">
