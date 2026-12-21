@@ -5,6 +5,10 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
 import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
+import { Pane } from '@/shared/panes/pane'
+import { moveToPaneOnceShown } from '@/shared/panes/pane-moves'
+import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
+import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { useCommandStore } from '@/shared/commands/commands'
@@ -39,69 +43,87 @@ export function WalletsPage() {
   const place = shown.findIndex(({ id }) => id === chosen)
 
   return (
-    <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-      <section
-        aria-label="Wallets"
-        className={cn(
-          'overflow-auto border-edge bg-sunk p-3.5 lg:block lg:border-r',
-          chosen && 'hidden',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">Wallets</h1>
-          <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
-            <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
-          </Button>
-        </div>
-        <p className="mt-3 text-2xl font-bold" aria-label="Total">
-          <Amount minor={total} currency={main.code} />
-        </p>
-        {missing.length > 0 && <MissingRates currencies={missing} />}
-        {shown.length === 0 ? (
-          <NoWallets />
-        ) : (
-          <div className="mt-3">
-            <WalletList wallets={shown} mainCurrency={main.code} />
-          </div>
-        )}
-        {folded.length > 0 && <ArchivedWallets wallets={folded} mainCurrency={main.code} />}
-      </section>
+    <Panes entry={1}>
+      <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <Pane
+          number={1}
+          start={focusChosenRow}
+          className={cn('min-h-0', chosen && 'hidden lg:block')}
+        >
+          <section
+            aria-label="Wallets"
+            className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-xl font-bold">Wallets</h1>
+              <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
+                <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
+              </Button>
+            </div>
+            <p className="mt-3 text-2xl font-bold" aria-label="Total">
+              <Amount minor={total} currency={main.code} />
+            </p>
+            {missing.length > 0 && <MissingRates currencies={missing} />}
+            {shown.length === 0 ? (
+              <NoWallets />
+            ) : (
+              <div className="mt-3">
+                <WalletList wallets={shown} mainCurrency={main.code} />
+              </div>
+            )}
+            {folded.length > 0 && <ArchivedWallets wallets={folded} mainCurrency={main.code} />}
+          </section>
+        </Pane>
 
-      <section
-        aria-label="Wallet"
-        className={cn(
-          'overflow-auto p-5 lg:p-8',
-          !chosen && 'hidden place-content-center text-muted lg:grid',
-        )}
-      >
-        {chosen ? (
-          <>
-            <Button
-              className="mb-4 lg:hidden"
-              onClick={() => useChosenWallet.setState({ chosen: undefined })}
-            >
-              <ArrowLeft size={14} aria-hidden /> Wallets
-            </Button>
-            <WalletPane
-              key={wallet?.id ?? 'new'}
-              wallet={wallet}
-              mainCurrency={main.code}
-              canMoveUp={place > 0}
-              canMoveDown={place !== -1 && place < shown.length - 1}
-              onMove={(direction) => void move(wallet!.id, direction)}
-              onArchive={() => void archiveWithUndo(wallet!.id)}
-              onBringBack={() => void bringBack(wallet!.id)}
-              onDelete={() => void deleteWithUndo(wallet!.id)}
-              onSave={async (draft) => {
-                const id = await saveWallet({ ...draft, id: wallet?.id })
-                useChosenWallet.setState({ chosen: id })
-              }}
-            />
-          </>
-        ) : (
-          'Choose a wallet, or press N to add one.'
-        )}
-      </section>
-    </div>
+        <Pane
+          number={2}
+          usable={chosen !== undefined}
+          start={focusFirstControl}
+          className={cn('min-h-0 min-w-0', !chosen && 'hidden lg:block')}
+        >
+          <section
+            aria-label="Wallet"
+            className={cn(
+              'h-full overflow-auto p-5 lg:p-8',
+              !chosen && 'grid place-content-center text-muted',
+            )}
+          >
+            {chosen ? (
+              <>
+                <Button
+                  className="mb-4 lg:hidden"
+                  onClick={() => useChosenWallet.setState({ chosen: undefined })}
+                >
+                  <ArrowLeft size={14} aria-hidden /> Wallets
+                </Button>
+                <WalletPane
+                  key={wallet?.id ?? 'new'}
+                  wallet={wallet}
+                  mainCurrency={main.code}
+                  canMoveUp={place > 0}
+                  canMoveDown={place !== -1 && place < shown.length - 1}
+                  onMove={(direction) => void move(wallet!.id, direction)}
+                  onArchive={() => void archiveWithUndo(wallet!.id)}
+                  onBringBack={() => void bringBack(wallet!.id)}
+                  onDelete={() => void deleteWithUndo(wallet!.id)}
+                  onSave={async (draft) => {
+                    const id = await saveWallet({ ...draft, id: wallet?.id })
+                    if (id !== chosen) {
+                      // The form of the new wallet takes the place of the empty one.
+                      moveToPaneOnceShown(2)
+                    }
+                    useChosenWallet.setState({ chosen: id })
+                  }}
+                />
+              </>
+            ) : (
+              <p>
+                Choose a wallet, or press <Kbd shortcut="prefix n" /> to add one.
+              </p>
+            )}
+          </section>
+        </Pane>
+      </div>
+    </Panes>
   )
 }

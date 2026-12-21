@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { useChosenWallet } from './stores/chosen-wallet'
 import { focusWallet } from './utils/focus-wallet'
 import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
@@ -32,9 +33,12 @@ export function useWalletCommands() {
         shortcut: 'prefix n',
         shortcutPage: '/wallets',
         run: () => {
-          if (onWalletsPage) {
-            useChosenWallet.setState({ chosen: 'new' })
+          if (!onWalletsPage) {
+            return
           }
+          useChosenWallet.setState({ chosen: 'new' })
+          // A new form focuses its name as it opens; one already open is gone back to.
+          moveToPane(2)
         },
       },
       {
