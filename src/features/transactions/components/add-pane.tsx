@@ -1,0 +1,121 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useLiveQuery } from '@/db/use-live-query'
+import { transactionsByIdsQuery } from '@/db/transactions'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { formatAmount } from '@/shared/money/money'
+import type { CategoryLook } from '../logic/category-looks'
+import { dayHeading, shiftDay } from '../logic/days'
+import { useAddPane } from '../stores/add-pane'
+import { useBatch } from '../stores/batch'
+import { BatchGrid } from './batch-grid'
+import { QuickLine } from './quick-line'
+
+interface AddPaneProps {
+  /** Every wallet, archived ones too, because a batch row may sit in one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
+  categories: { id: string; name: string; archived: number }[]
+  looks: Map<string, CategoryLook>
+  date: string
+  walletId: string
+}
+
+const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
+
+export function AddPane({ wallets, categories, looks, date, walletId }: AddPaneProps) {
+  const ids = useBatch((state) => state.ids)
+  const found = useLiveQuery(transactionsByIdsQuery(ids))
+  const rows = ids.flatMap((id) => found?.find((row) => row.id === id) ?? [])
+  const wallet = wallets.find(({ id }) => id === walletId)!
+  const out = rows
+    .filter(
+      (row) =>
+        row.amount < 0 &&
+        wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
+    )
+    .reduce((sum, row) => sum - row.amount, 0)
+
+  return (
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 px-5 pt-4 pb-3">
+        <div className={card}>
+          <label htmlFor="date-for-all" className="text-xs text-muted">
+            Date for all
+          </label>
+          <div className="mt-1 flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Previous day"
+              onClick={() => useAddPane.setState({ date: shiftDay(date, -1) })}
+              className="grid size-8 place-items-center rounded-ui border border-field hover:bg-tint"
+            >
+              <ChevronLeft size={14} aria-hidden />
+            </button>
+            <b className="flex-1 text-center text-lg">{dayHeading(date)}</b>
+            <button
+              type="button"
+              aria-label="Next day"
+              onClick={() => useAddPane.setState({ date: shiftDay(date, 1) })}
+              className="grid size-8 place-items-center rounded-ui border border-field hover:bg-tint"
+            >
+              <ChevronRight size={14} aria-hidden />
+            </button>
+          </div>
+          <input
+            id="date-for-all"
+            type="date"
+            value={date}
+            onChange={(event) =>
+              event.target.value && useAddPane.setState({ date: event.target.value })
+            }
+            className="mt-2 w-[130px] rounded-ui border border-field bg-surface px-2"
+          />
+        </div>
+
+        <div className={card}>
+          <label htmlFor="wallet-for-all" className="text-xs text-muted">
+            Wallet, unless changed on a line
+          </label>
+          <select
+            id="wallet-for-all"
+            value={walletId}
+            onChange={(event) => useAddPane.setState({ walletId: event.target.value })}
+            className="mt-1 block w-full bg-transparent text-lg font-bold"
+          >
+            {wallets
+              .filter(({ archived }) => !archived)
+              .map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+          </select>
+          <p className="mt-1 tabular-nums">
+            Balance {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
+          </p>
+        </div>
+
+        <div className="grid min-w-32 content-between rounded-xl border border-dashed border-field px-3.5 py-2.5">
+          <span className="text-xs text-muted">This batch</span>
+          <b className="text-lg">
+            {rows.length}{' '}
+            <span className="text-sm font-normal text-muted">
+              {rows.length === 1 ? 'line' : 'lines'}
+            </span>
+          </b>
+          <span className="tabular-nums">
+            {formatAmount(out, wallet.currency)} {wallet.currency} out
+          </span>
+        </div>
+      </div>
+
+      <BatchGrid rows={rows} looks={looks} wallets={wallets} />
+
+      <QuickLine
+        categories={categories.filter(({ archived }) => !archived)}
+        wallets={wallets.filter(({ archived }) => !archived)}
+        date={date}
+        walletId={walletId}
+      />
+    </div>
+  )
+}

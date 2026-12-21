@@ -4,10 +4,26 @@ import { assertExists, assertUnique, IntegrityError } from './integrity'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
-/** The balance is worked out here, never stored. */
+/** The balance is the opening balance plus the wallet's transactions, worked out here, never stored. */
 export const walletsQuery = db
   .selectFrom('wallets')
-  .select(['id', 'name', 'currency', 'opening_balance as balance', 'archived'])
+  .select((eb) => [
+    'id',
+    'name',
+    'currency',
+    eb(
+      'opening_balance',
+      '+',
+      eb.fn.coalesce(
+        eb
+          .selectFrom('transactions')
+          .select((inner) => inner.fn.sum<number>('amount').as('total'))
+          .whereRef('transactions.wallet_id', '=', 'wallets.id'),
+        eb.lit(0),
+      ),
+    ).as('balance'),
+    'archived',
+  ])
   .orderBy('position')
 
 export const usedCurrenciesQuery = db.selectFrom('wallets').select('currency').distinct()
