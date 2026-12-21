@@ -46,10 +46,12 @@ export const deleteWithUndo = (id: string) =>
 
 export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the category', async () => {
-    const row = await mergeCategory(mergedId, keepId)
+    const { row, movedIds } = await mergeCategory(mergedId, keepId)
     useChosenCategory.setState({ chosen: keepId })
     useMergeSelect.setState({ categoryId: undefined })
-    showMessage(`“${row.name}” merged into “${keptName}”.`, () => undo(() => restoreCategory(row)))
+    showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
+      undo(() => restoreCategory(row, movedIds)),
+    )
   })
 
 export const archiveWithUndo = (id: string) =>
