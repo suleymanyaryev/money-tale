@@ -1512,11 +1512,13 @@ describe('events and shops', () => {
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
 describe('the example lines', () => {
-  it('show five lines while the batch is empty and nothing is typed', () => {
+  it('show six lines, with a person and a tag, while the batch is empty and nothing is typed', () => {
     render(<TransactionsPage />)
 
-    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(6)
     expect(within(examples()!).getByText('potato 11.64')).toBeTruthy()
+    expect(within(examples()!).getByText('@wife chocolate 20')).toBeTruthy()
+    expect(within(examples()!).getByText('#home-ag paint 85')).toBeTruthy()
   })
 
   it('go away once something is typed', async () => {

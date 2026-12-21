@@ -42,6 +42,7 @@ const examples = [
   ['$card 30 ; paid at the door', 'Wallet Card for this line, with a note'],
   ['bread 6 ? date:12-17', 'To finish, on another day'],
   ['@wife chocolate 20', 'For the person Wife'],
+  ['#home-ag paint 85', 'Tagged home-ag'],
 ]
 
 export function QuickLine({
