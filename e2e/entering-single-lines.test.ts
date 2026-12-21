@@ -83,8 +83,12 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(page.getByRole('button', { name: /^Salary Cash \+1,000.00 TMT/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^bread Cash −6.00 TMT to finish/ })).toBeVisible()
 
-  // Fix the amount of the last grid row.
-  await page.keyboard.press('ArrowUp')
+  // Fix the amount of the last grid row. The grid is pane 2, and stops at its last row.
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('2')
+  for (let row = 0; row < 11; row++) {
+    await page.keyboard.press('j')
+  }
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Backspace')
   await page.keyboard.type('3.25')
@@ -92,7 +96,8 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
 
   // Fix the amount of Taxi in the details pane, then delete it and undo.
   const taxi = page.getByRole('button', { name: /^Taxi Cash −55.00 TMT/ })
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('1')
   await expect(page.getByRole('button', { name: /^potato/ })).toBeFocused()
   await page.keyboard.press('j')
   await page.keyboard.press('j')
@@ -112,18 +117,24 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('h')
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeFocused()
   await page.keyboard.press('d')
+  await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeFocused()
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('d')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
   await expect(wallets()).toContainText('Cash · 1,050.61 TMT')
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('u')
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeVisible()
 
-  // Delete from the details pane: the cursor goes to the list, so u undoes.
+  // Delete from the details pane, and undo.
   await page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ }).click()
   await page.keyboard.press('Enter')
   await expect(details.getByRole('gridcell', { selected: true })).toBeFocused()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('d')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('u')
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeVisible()

@@ -1,6 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
-import { undoLatest } from '@/shared/undo/undo-store'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
@@ -11,9 +10,7 @@ import { neighbour } from '../logic/neighbour'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
-import { deleteWithUndo } from '../utils/delete-transaction'
 import { enterDetails } from '../utils/details-selection'
-import { openAdd } from '../utils/open-add'
 import { DayCard } from './day-card'
 import { ListHeader } from './list-header'
 import { MonthFlowCard } from './month-flow-card'
@@ -83,21 +80,6 @@ export function TransactionsList({
     boxRef.current?.querySelector(`#${rowId}`)?.scrollIntoView({ block: 'nearest' })
   }, [gridRowId])
 
-  function deleteChosen() {
-    if (!chosenId || !ids.includes(chosenId)) {
-      return
-    }
-    // The cursor moves off the row before it goes, so the keys keep working.
-    const after = neighbour(ids, chosenId, 1)
-    const target = after === chosenId ? neighbour(ids, chosenId, -1) : after
-    if (target === chosenId) {
-      openAdd()
-    } else {
-      chooseTransaction(target!)
-    }
-    void deleteWithUndo(chosenId)
-  }
-
   function onKeyDown(event: KeyboardEvent) {
     if (event.target instanceof HTMLSelectElement) {
       return
@@ -109,15 +91,8 @@ export function TransactionsList({
       if (id) {
         chooseTransaction(id)
       }
-    } else if (
-      onRow(event.target) &&
-      ['enter', 'l', 'arrowright'].some((key) => matchesShortcut(event, key))
-    ) {
+    } else if (onRow(event.target) && matchesShortcut(event, 'enter')) {
       enterDetails(event.target.id.slice('transaction-'.length))
-    } else if (matchesShortcut(event, 'd')) {
-      deleteChosen()
-    } else if (matchesShortcut(event, 'u')) {
-      void undoLatest()
     } else if (matchesShortcut(event, '[')) {
       useList.setState({ month: shiftMonth(month, -1) })
     } else if (matchesShortcut(event, ']')) {

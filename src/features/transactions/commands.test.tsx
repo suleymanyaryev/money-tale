@@ -2,7 +2,8 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { shortcutLabel } from '@/shared/commands/shortcut'
-import { useUndoStore } from '@/shared/undo/undo-store'
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useTransactionsCommands } from './commands'
 
@@ -10,11 +11,13 @@ const remembered = vi.hoisted(() => ({
   value: undefined as { date: string | undefined } | undefined,
 }))
 const stepDate = vi.hoisted(() => vi.fn())
-const deleteWithUndo = vi.hoisted(() => vi.fn())
+const deleteChosen = vi.hoisted(() => vi.fn())
+const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
-vi.mock('./utils/delete-transaction', () => ({ deleteWithUndo }))
+vi.mock('./utils/delete-transaction', () => ({ deleteChosen }))
+vi.mock('./utils/grid-selection', () => ({ deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
@@ -22,10 +25,12 @@ vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 beforeEach(() => {
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
-  deleteWithUndo.mockReset()
+  deleteChosen.mockReset()
+  deleteSelectedRow.mockReset()
   enterDetails.mockReset()
   useList.setState({ month: undefined, chosen: undefined })
-  useUndoStore.setState({ message: undefined })
+  useGrid.setState({ selected: undefined })
+  usePaneStore.setState({ activeNumber: 1 })
 })
 afterEach(cleanup)
 
@@ -82,19 +87,44 @@ describe('the list commands', () => {
 
     useList.setState({ chosen: 'a' })
     command('Transaction: delete').run()
-    expect(deleteWithUndo).toHaveBeenCalledWith('a')
+    expect(deleteChosen).toHaveBeenCalledWith('a')
     command('Transaction: open the details').run()
     expect(enterDetails).toHaveBeenCalledWith('a')
   })
+})
 
-  it('offer Undo while a message with an Undo button is on screen, and run it', async () => {
+const deleting = () =>
+  allCommands(useCommandStore.getState().groups).filter(({ shortcut }) => shortcut === 'prefix d')
+
+describe('prefix d', () => {
+  it('deletes the chosen transaction while the list or the details is active', () => {
+    useList.setState({ chosen: 'a' })
+    for (const pane of [1, 2]) {
+      usePaneStore.setState({ activeNumber: pane })
+      renderHook(() => useTransactionsCommands())
+      expect(deleting().map(({ title }) => title)).toEqual(['Transaction: delete'])
+      cleanup()
+    }
+  })
+
+  it('deletes the selected row while the batch grid is active', () => {
+    useGrid.setState({ selected: { rowId: 't1', col: 0 } })
+    usePaneStore.setState({ activeNumber: 2 })
     renderHook(() => useTransactionsCommands())
-    expect(titles()).not.toContain('Undo')
+    const [found] = deleting()
+    expect(found?.title).toBe('Batch: delete the row')
+    found!.run()
+    expect(deleteSelectedRow).toHaveBeenCalled()
+  })
+
+  it('is not there in the quick line, or with nothing to delete', () => {
+    usePaneStore.setState({ activeNumber: 3 })
+    renderHook(() => useTransactionsCommands())
+    expect(deleting()).toEqual([])
     cleanup()
 
-    const undo = vi.fn(async () => {})
-    useUndoStore.setState({ message: { text: 'Transaction deleted.', undo } })
-    command('Undo').run()
-    await vi.waitFor(() => expect(undo).toHaveBeenCalled())
+    usePaneStore.setState({ activeNumber: 2 })
+    renderHook(() => useTransactionsCommands())
+    expect(deleting()).toEqual([])
   })
 })

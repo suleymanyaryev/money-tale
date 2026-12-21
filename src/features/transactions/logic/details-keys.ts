@@ -8,14 +8,7 @@ interface Place {
 }
 
 export type DetailsAction =
-  | { kind: 'select'; at: number }
-  | { kind: 'edit' }
-  | { kind: 'switch' }
-  /** To the add pane. */
-  | { kind: 'add' }
-  | { kind: 'list' }
-  | { kind: 'delete' }
-  | { kind: 'undo' }
+  { kind: 'select'; at: number } | { kind: 'edit' } | { kind: 'switch' } | { kind: 'list' }
 
 export function detailsKey(
   press: KeyPress,
@@ -34,16 +27,7 @@ export function detailsKey(
   if (is('enter')) {
     return { kind: field === 'finish' ? 'switch' : 'edit' }
   }
-  if (is('escape', 'n')) {
-    return { kind: 'add' }
-  }
-  if (is('h', 'arrowleft')) {
-    return { kind: 'list' }
-  }
-  if (is('d')) {
-    return { kind: 'delete' }
-  }
-  return is('u') ? { kind: 'undo' } : undefined
+  return is('h') ? { kind: 'list' } : undefined
 }
 
 export function detailsEditKey(
