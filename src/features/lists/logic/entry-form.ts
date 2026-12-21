@@ -19,6 +19,9 @@ export function checkEntryForm(values: EntryValues): EntryFormResult {
   if (!name) {
     return { ok: false, errors: { name: 'Type a name.' } }
   }
+  if (name.includes('_')) {
+    return { ok: false, errors: { name: 'A name cannot have _ in it. Use a space.' } }
+  }
   const { startDate, endDate } = values
   return startDate && endDate && endDate < startDate
     ? { ok: false, errors: { endDate: 'The end cannot be before the start.' } }

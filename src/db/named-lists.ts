@@ -60,6 +60,9 @@ export function checkedName({ noun }: NamedList<NamedTable>, name: string) {
   if (!trimmed) {
     throw new IntegrityError(`${article(noun)} ${noun} needs a name`)
   }
+  if (trimmed.includes('_')) {
+    throw new IntegrityError(`${article(noun)} ${noun} name cannot have _ in it. Use a space.`)
+  }
   return trimmed
 }
 

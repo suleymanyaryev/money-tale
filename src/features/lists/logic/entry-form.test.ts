@@ -14,6 +14,13 @@ it.each(['', ' '.repeat(3)])('asks for a name when it is %j', (name) => {
   expect(checkEntryForm(values(name))).toEqual({ ok: false, errors: { name: 'Type a name.' } })
 })
 
+it('refuses an underscore, which the quick line reads as a space', () => {
+  expect(checkEntryForm(values('home_ag'))).toEqual({
+    ok: false,
+    errors: { name: 'A name cannot have _ in it. Use a space.' },
+  })
+})
+
 describe('the dates of an event', () => {
   it.each([
     ['a start only', '2026-11-02', '', '2026-11-02', null],
