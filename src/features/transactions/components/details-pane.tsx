@@ -169,7 +169,7 @@ export function DetailsPane({
       <p className="mt-4 text-xs text-muted">
         <Kbd shortcut="j" /> <Kbd shortcut="k" /> field · Enter edits · Tab keeps and goes on ·{' '}
         <Kbd shortcut="h" /> list ·{' '}
-        {/* Muted, a key cap longer than one letter is too faint to read. */}
+        {/* In muted text a key cap longer than one letter is too faint to read. */}
         <span className="text-ink">
           <Kbd shortcut="prefix d" />
         </span>{' '}
