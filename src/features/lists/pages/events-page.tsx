@@ -1,18 +1,6 @@
-import { eventsUsesQuery, latestTransactionsOfEventQuery, saveEvent } from '@/db/events'
 import { ListTab } from '../components/list-tab'
-import { deleteEventWithUndo, mergeEventWithUndo } from '../utils/event-actions'
+import { lists } from '../utils/lists'
 
 export function EventsPage() {
-  return (
-    <ListTab
-      title="Events"
-      noun="event"
-      marker="^"
-      usesQuery={eventsUsesQuery}
-      latestQuery={latestTransactionsOfEventQuery}
-      onSave={(id, draft) => saveEvent({ id, ...draft })}
-      onMerge={mergeEventWithUndo}
-      onDelete={deleteEventWithUndo}
-    />
-  )
+  return <ListTab list={lists.events} />
 }

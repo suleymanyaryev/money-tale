@@ -13,6 +13,11 @@ const stored = vi.hoisted(() => ({
     { id: 'b', name: 'Beta', uses: 0 },
   ] as unknown[],
 }))
+// A tab page loads the database modules of every list, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? stored.entries : [],
@@ -77,7 +82,7 @@ it('merges into the kept shop and offers Undo that restores the link changes', a
   await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('a'))
   expect(message()?.text).toBe('“Beta” merged into “Alpha one”.')
   await message()?.undo?.()
-  expect(restore).toHaveBeenCalledWith(row, ['t1'])
+  expect(restore).toHaveBeenCalledWith(row, ['t1'], undefined)
 })
 
 it('deletes at once and offers Undo that puts the row back', async () => {

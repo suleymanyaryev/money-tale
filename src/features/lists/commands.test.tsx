@@ -20,6 +20,8 @@ vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.people }))
 const deletePerson = vi.hoisted(() => vi.fn())
 vi.mock('@/db/people', () => ({
   peopleUsesQuery: {},
+  latestTransactionsOfPersonQuery: vi.fn(),
+  savePerson: vi.fn(),
   deletePerson,
   mergePerson: vi.fn(),
   restorePerson: vi.fn(),
@@ -27,18 +29,24 @@ vi.mock('@/db/people', () => ({
 const deleteEvent = vi.hoisted(() => vi.fn())
 vi.mock('@/db/events', () => ({
   eventsUsesQuery: {},
+  latestTransactionsOfEventQuery: vi.fn(),
+  saveEvent: vi.fn(),
   deleteEvent,
   mergeEvent: vi.fn(),
   restoreEvent: vi.fn(),
 }))
 vi.mock('@/db/tags', () => ({
   tagsUsesQuery: {},
+  latestTransactionsOfTagQuery: vi.fn(),
+  saveTag: vi.fn(),
   deleteTag: vi.fn(),
   mergeTag: vi.fn(),
   restoreTag: vi.fn(),
 }))
 vi.mock('@/db/shops', () => ({
   shopsUsesQuery: {},
+  latestTransactionsOfShopQuery: vi.fn(),
+  saveShop: vi.fn(),
   deleteShop: vi.fn(),
   mergeShop: vi.fn(),
   restoreShop: vi.fn(),

@@ -3,46 +3,26 @@ import { useEffect } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
-import { sortEntries, type Entry, type LatestTransaction } from '../logic/entries'
-import type { EntryDraft } from '../logic/entry-form'
+import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
+import type { List } from '../utils/lists'
 import { EntryList } from './entry-list'
 import { EntryPane } from './entry-pane'
 
-type Query<T> = Parameters<typeof useLiveQuery<T>>[0]
-
 interface ListTabProps {
-  /** Such as "People". */
-  title: string
-  /** Such as "person". */
-  noun: string
-  /** What the quick line marks the list with, such as `@`. */
-  marker: string
-  usesQuery: Query<Entry>
-  latestQuery: (id: string) => Query<LatestTransaction>
-  onSave: (id: string, draft: EntryDraft) => Promise<void>
-  onMerge: (mergedId: string, keepId: string, keptName: string) => Promise<void>
-  onDelete: (id: string) => Promise<void>
+  list: List
 }
 
 /**
  * Both sections sit in the grid of `ListsPage`, which draws the title and the tabs above the list.
  * Each tab page only says what its list is called and which database functions it uses.
  */
-export function ListTab({
-  title,
-  noun,
-  marker,
-  usesQuery,
-  latestQuery,
-  onSave,
-  onMerge,
-  onDelete,
-}: ListTabProps) {
-  const entries = useLiveQuery(usesQuery)
+export function ListTab({ list }: ListTabProps) {
+  const { title, noun, marker } = list
+  const entries = useLiveQuery(list.usesQuery)
   const chosenId = useChosenEntry((state) => state.chosen)
-  const latest = useLiveQuery(latestQuery(chosenId ?? ''))
+  const latest = useLiveQuery(list.latestQuery(chosenId ?? ''))
   // Changing tab leaves this page, and the next tab starts with nothing chosen.
   useEffect(() => () => chooseEntry(undefined), [])
   if (!entries) {
@@ -95,11 +75,15 @@ export function ListTab({
               entries={entries}
               noun={noun}
               latest={latest ?? []}
-              onSave={(draft) => onSave(entry.id, draft)}
+              onSave={(draft) => list.save(entry.id, draft)}
               onMerge={(keepId) =>
-                void onMerge(entry.id, keepId, entries.find(({ id }) => id === keepId)!.name)
+                void list.mergeWithUndo(
+                  entry.id,
+                  keepId,
+                  entries.find(({ id }) => id === keepId)!.name,
+                )
               }
-              onDelete={() => void onDelete(entry.id)}
+              onDelete={() => void list.deleteWithUndo(entry.id)}
             />
           </>
         ) : (

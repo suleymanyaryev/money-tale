@@ -13,6 +13,11 @@ const stored = vi.hoisted(() => ({
   people: undefined as unknown[] | undefined,
   latest: new Map<string, unknown[]>(),
 }))
+// A tab page loads the database modules of every list, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? stored.people : (stored.latest.get(query.latestOf) ?? []),

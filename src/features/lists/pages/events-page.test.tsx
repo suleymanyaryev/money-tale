@@ -9,6 +9,11 @@ import { useMergeSelect } from '../stores/merge-select'
 import { EventsPage } from './events-page'
 
 const stored = vi.hoisted(() => ({ events: [] as unknown[] }))
+// A tab page loads the database modules of every list, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? stored.events : [],
@@ -173,7 +178,7 @@ describe('merging and deleting', () => {
     await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('reno'))
     expect(message()?.text).toBe('“Wedding” merged into “Renovation”.')
     await message()?.undo?.()
-    expect(restoreEvent).toHaveBeenCalledWith(row, ['t1', 't2'])
+    expect(restoreEvent).toHaveBeenCalledWith(row, ['t1', 't2'], undefined)
   })
 
   it('deletes at once and offers Undo that puts the row back', async () => {
