@@ -37,7 +37,7 @@ test('opens and saves with no connection', async ({ page, app }) => {
   await expect(fetch(app.url)).rejects.toThrow()
 
   await page.goto(app.url)
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await page.keyboard.press('s')
   await expect(page.getByLabel('Dark')).toBeChecked()
   await expect(since(page)).toHaveText(firstDate!)
@@ -118,13 +118,13 @@ test('works by keyboard alone', async ({ page, app }) => {
   await page.keyboard.press('Enter')
   await expect(page.getByText('No wallets yet')).toBeVisible()
   await page.keyboard.press('t')
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('sett')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await page.keyboard.press('t')
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('dark')
   await page.keyboard.press('Enter')
@@ -136,7 +136,7 @@ test('fits a phone', async ({ page, app }) => {
   await start(page, app.url)
   await openSettings(page, app.url)
   await page.getByRole('link', { name: 'Transactions' }).click()
-  await expect(page.getByText('No transactions yet')).toBeVisible()
+  await expect(page.getByText('No transactions this month.')).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
