@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
-import { showMessage, useUndoStore } from './undo-store'
+import { placeMessageHere, showMessage, undoLatest, useUndoStore } from './undo-store'
 import { UndoMessage } from './undo-message'
 
 beforeEach(() => {
@@ -124,5 +124,37 @@ describe('Undo', () => {
     await flush()
     expect(undo).toHaveBeenCalledTimes(1)
     expect(titles()).not.toContain('Undo')
+  })
+})
+
+describe('undoing with a key', () => {
+  it('does what the Undo button does, and does nothing when the message has none', async () => {
+    const undo = vi.fn(done)
+    render(<UndoMessage />)
+    act(() => showMessage('Not undone.'))
+    await act(undoLatest)
+    expect(undo).not.toHaveBeenCalled()
+
+    act(() => showMessage('Deleted “Cash”.', undo))
+    await act(undoLatest)
+    expect(undo).toHaveBeenCalledOnce()
+    expect(status().textContent).toBe('')
+  })
+})
+
+describe('the place of the message', () => {
+  it('is the element a page gives, and goes back to where it is when the page lets go', () => {
+    const place = document.createElement('div')
+    document.body.append(place)
+    const { container } = render(<UndoMessage />)
+    act(() => placeMessageHere(place))
+    act(() => showMessage('Deleted “Cash”.'))
+
+    expect(place.textContent).toContain('Deleted “Cash”.')
+    expect(container.textContent).toBe('')
+
+    act(() => placeMessageHere(null))
+    expect(container.textContent).toContain('Deleted “Cash”.')
+    place.remove()
   })
 })

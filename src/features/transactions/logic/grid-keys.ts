@@ -6,7 +6,7 @@ export interface GridState {
   editing: boolean
 }
 
-export type GridMove = 'quick-line' | { row: number; col: number }
+type GridMove = 'quick-line' | { row: number; col: number }
 
 export type GridAction =
   | { kind: 'cancel' }

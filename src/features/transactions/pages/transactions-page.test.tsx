@@ -7,6 +7,7 @@ import { useCommands, useShortcutListener } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import { useBatch } from '../stores/batch'
+import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { TransactionsPage } from './transactions-page'
 
@@ -24,7 +25,7 @@ const stored = vi.hoisted(() => ({
   items: [] as unknown[],
   lastCategories: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
-  rows: [] as { id: string; date: string; walletId: string }[] | undefined,
+  rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
@@ -89,11 +90,17 @@ vi.mock('@/db/settings', () => ({
   saveSetting,
 }))
 const addTransaction = vi.hoisted(() => vi.fn())
+const changeTransaction = vi.hoisted(() => vi.fn())
+const deleteTransaction = vi.hoisted(() => vi.fn())
+const restoreTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
   lastCategoryOfItemsQuery: queries.lastCategories,
   addTransaction,
+  changeTransaction,
+  deleteTransaction,
+  restoreTransaction,
 }))
 const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
@@ -174,13 +181,44 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve({ id: row.id })
   })
+  changeTransaction
+    .mockReset()
+    .mockImplementation((id: string, change: Record<string, unknown>) => {
+      stored.rows = stored.rows!.map((row) => {
+        if (row.id !== id) {
+          return row
+        }
+        // The sign is the database's work and is tested there. Here it only has to be plausible.
+        const sign =
+          (change.categoryId ?? (row as { categoryId?: string }).categoryId) === 'salary' ? 1 : -1
+        const amount =
+          sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
+        return { ...row, ...change, amount }
+      })
+      live.changed()
+      return Promise.resolve({})
+    })
+  deleteTransaction.mockReset().mockImplementation((id: string) => {
+    const row = stored.rows!.find((found) => found.id === id)
+    stored.rows = stored.rows!.filter((found) => found.id !== id)
+    live.changed()
+    return Promise.resolve(row)
+  })
+  restoreTransaction
+    .mockReset()
+    .mockImplementation((row: (typeof stored.rows & object)[number]) => {
+      stored.rows = [...stored.rows!, row]
+      live.changed()
+      return Promise.resolve()
+    })
   stored.settings = {}
   saveSetting.mockReset().mockImplementation((key: string, value: string) => {
     stored.settings = { ...stored.settings, [key]: value }
     live.changed()
     return Promise.resolve()
   })
-  useBatch.setState({ ids: [] })
+  useBatch.setState({ ids: [], empty: {} })
+  useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useUndoStore.setState({ message: undefined })
 })
 afterEach(cleanup)
@@ -311,7 +349,7 @@ describe('entering a line', () => {
       toFinish: false,
     })
     expect(quickLine()).toHaveProperty('value', '')
-    const batch = screen.getByRole('table', { name: 'Batch' })
+    const batch = screen.getByRole('grid', { name: 'Batch' })
     expect(within(batch).getByText('Taxi')).toBeTruthy()
     expect(within(batch).getByText('−55.00 TMT')).toBeTruthy()
     const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
@@ -1037,5 +1075,440 @@ describe('the example lines', () => {
     await user.type(quickLine(), '20{Enter}')
 
     expect(examples()).toBeNull()
+  })
+})
+
+const grid = () => screen.getByRole('grid', { name: 'Batch' })
+const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
+const selectedRow = () =>
+  within(grid())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByRole('gridcell', { selected: true }))!
+const inGrid = () =>
+  screen
+    .getAllByRole('button')
+    .filter((button) => button.dataset.inGrid)
+    .map((button) => button.id)
+const focusedButton = () =>
+  screen.getAllByRole('button').find((button) => button.matches(':focus'))?.id
+const undoNow = () => useUndoStore.getState().message!
+
+/** Two lines in the batch, a taxi for 20 and a salary of 9,000, entered by the quick line. */
+async function enterTwo(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(quickLine(), '/taxi 20{Enter}/salary 9000{Enter}')
+}
+
+describe('the batch grid', () => {
+  it('is entered with Up from an empty quick line, on the last row, and the list shows the same one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}')
+
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(inGrid()).toEqual(['transaction-t2'])
+  })
+
+  it('is not entered with Up while something is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.type(quickLine(), 'x{ArrowUp}')
+
+    expect(within(grid()).queryByRole('gridcell', { selected: true })).toBeNull()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('moves one cell with the arrows and h j k l, and the list follows the row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}ll')
+    expect(selectedCell().textContent).toContain('Salary')
+    await user.keyboard('k')
+    expect(selectedCell().textContent).toContain('Taxi')
+    expect(inGrid()).toEqual(['transaction-t1'])
+    await user.keyboard('{ArrowRight}h{ArrowLeft}')
+    expect(selectedCell().textContent).toContain('20.00')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}')
+    expect(selectedCell().textContent).toBe('')
+  })
+
+  it('goes back to the quick line with Esc, and down from the last row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}{Escape}')
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(inGrid()).toEqual([])
+
+    await user.keyboard('{ArrowUp}{ArrowDown}')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('does nothing with other letters, and keeps them from the section shortcuts', async () => {
+    const section = vi.fn()
+    const user = userEvent.setup()
+    render(<WithCommands onJ={section} />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}xtn')
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(selectedRow().textContent).toContain('9,000.00')
+    await user.keyboard('jk')
+    expect(section).not.toHaveBeenCalled()
+  })
+
+  it('edits a cell with Enter, keeps it, saves it and selects the same field one row down', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kll{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
+    await user.keyboard('sal')
+    expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    await user.keyboard('{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { categoryId: 'salary' })
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(selectedCell().matches(':focus')).toBe(true)
+    // The list and the grid agree about the stored change.
+    const first = within(grid()).getAllByRole('row')[1]!
+    expect(first.textContent).toContain('Salary')
+  })
+
+  it('edits with i, and retypes with a digit or Backspace, as a number of the wallet’s currency', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl')
+    await user.keyboard('7.5{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 750 })
+
+    await user.keyboard('{ArrowUp}i')
+    expect(screen.getByRole('textbox', { name: 'Edit amount' })).toHaveProperty('value', '7.50')
+    await user.keyboard('{Escape}')
+    await user.keyboard('{Backspace}')
+    expect(screen.getByRole('textbox', { name: 'Edit amount' })).toHaveProperty('value', '')
+    await user.keyboard('12+3{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 1500 })
+  })
+
+  it('keeps nothing and selects the cell again when editing is cancelled with Esc, or the text is unchanged', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Enter}99{Escape}')
+    expect(selectedCell().textContent).toContain('20.00')
+    await user.keyboard('{Enter}{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('selects the next field with Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Enter}5{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 500 })
+    expect(selectedRow().textContent).toContain('Taxi')
+    expect(within(selectedCell()).getByText('Taxi')).toBeTruthy()
+  })
+
+  it('takes "Create …" for an item, makes the item and puts it on the row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{Enter}mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'new-mango' })
+  })
+
+  it('keeps a value it cannot read in the cell, marked with its reason, and does not store it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{Enter}mango{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(addItem).not.toHaveBeenCalled()
+    const reason = 'No item “mango”. Pick one, or choose Create “mango”.'
+    const marked = screen.getByTitle(reason)
+    expect(marked.textContent).toBe('mango')
+    expect(marked.getAttribute('aria-invalid')).toBe('true')
+    const markedRow = within(grid())
+      .getAllByRole('row')
+      .find((row) => within(row).queryByTitle(reason))!
+    expect(within(markedRow).getByText('not kept')).toBeTruthy()
+    // The cell can be fixed from what was typed.
+    await user.keyboard('{ArrowUp}k{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+  })
+
+  it('shows the reason under the grid while the marked cell is selected', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kl{Backspace}{Enter}')
+    expect(screen.queryByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeNull()
+    await user.keyboard('{ArrowUp}')
+
+    expect(screen.getByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeTruthy()
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('does not keep what the database refuses, and marks it with the database’s words', async () => {
+    changeTransaction.mockRejectedValue(new IntegrityError('No USD rate on 18 Dec'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}k{ArrowRight}{ArrowRight}{ArrowRight}{Enter}Card{Enter}')
+
+    expect(screen.getByTitle('No USD rate on 18 Dec')).toBeTruthy()
+    expect(within(grid()).getAllByText('not kept')).toHaveLength(1)
+  })
+
+  it('adds an empty row, marked "not saved", and saves it once it has an amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.keyboard('{Alt>}r{/Alt}')
+
+    expect(within(grid()).getAllByRole('row')).toHaveLength(3)
+    expect(within(grid()).getByText('not saved')).toBeTruthy()
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedRow().textContent).toContain('not saved')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}card{Enter}')
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(within(grid()).getByText('not saved')).toBeTruthy()
+
+    await user.keyboard('{ArrowUp}{ArrowRight}5{Enter}')
+
+    expect(addTransaction).toHaveBeenLastCalledWith({
+      date: '2026-12-18',
+      walletId: 'card',
+      amount: 500,
+      categoryId: null,
+      itemId: null,
+      note: '',
+      toFinish: false,
+    })
+    expect(within(grid()).queryByText('not saved')).toBeNull()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+    expect(useBatch.getState().empty).toEqual({})
+  })
+
+  it('deletes the selected row at once with d and brings it back with u, in the grid and the list', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kd')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('t1')
+    expect(within(grid()).getAllByRole('row')).toHaveLength(2)
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(1)
+    expect(undoNow().text).toBe('Transaction deleted.')
+    expect(selectedRow().textContent).toContain('9,000.00')
+    expect(useBatch.getState().ids).toEqual(['t2'])
+
+    await user.keyboard('u')
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+    expect(within(grid()).getAllByRole('row')).toHaveLength(3)
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('goes to the quick line when the last row is deleted', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.keyboard('{ArrowUp}d')
+
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('brings a deleted row back with the Undo button of the message, in its old place', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+    await user.keyboard('{ArrowUp}kd')
+
+    await act(() => undoNow().undo!())
+
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
+  it('says why when a deleted row cannot come back, and leaves it deleted', async () => {
+    restoreTransaction.mockRejectedValue(
+      new IntegrityError('“Cash” is archived. Bring it back to use it.'),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}kdu')
+
+    expect(undoNow().text).toBe('Not undone. “Cash” is archived. Bring it back to use it.')
+    expect(useBatch.getState().ids).toEqual(['t2'])
+  })
+
+  it('shows what is deleted with no message undone when the database refuses to delete', async () => {
+    deleteTransaction.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}d')
+
+    expect(undoNow()).toMatchObject({ text: 'The transaction no longer exists.' })
+  })
+
+  it('clears the batch with Alt+C and leaves the transactions saved and listed', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{Alt>}c{/Alt}')
+
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+    expect(stored.rows).toHaveLength(2)
+  })
+
+  it('keeps the batch when the date changes', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{Alt>}[[{/Alt}')
+
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
+  it('has the help text for Esc and Up on an empty quick line', () => {
+    render(<TransactionsPage />)
+
+    expect(screen.getByText('Esc on an empty line goes to the list · ↑ the last row')).toBeTruthy()
+  })
+})
+
+describe('the list from the quick line, and deleting there', () => {
+  beforeEach(() => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+    ]
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('goes to the list with Esc on an empty quick line, on the row the arrows start from', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.keyboard('{Escape}')
+
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('clears the line first, and goes to the list only with Esc on an empty line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'x{Escape}')
+    expect(quickLine().matches(':focus')).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focusedButton()).toBe('transaction-a')
+  })
+
+  it('deletes the chosen transaction with d, moves on to the next, and brings it back with u', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.keyboard('d')
+
+    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(1)
+    expect(chosen()).toEqual(['transaction-b'])
+    expect(focusedButton()).toBe('transaction-b')
+    expect(undoNow().text).toBe('Transaction deleted.')
+
+    await user.keyboard('u')
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('goes back to the add pane after the only transaction is deleted', async () => {
+    stored.rows = [stored.rows![0]!]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.keyboard('d')
+
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(quickLine()).toBeTruthy()
+  })
+
+  it('removes a deleted transaction from the batch and puts it back in its place with u', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+    await user.click(
+      screen.getAllByRole('button').find((button) => button.id === 'transaction-t2')!,
+    )
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+
+    await user.keyboard('d')
+
+    expect(useBatch.getState().ids).toEqual(['t1'])
+    expect(within(grid()).getAllByRole('row')).toHaveLength(2)
+    await user.keyboard('u')
+    expect(useBatch.getState().ids).toHaveLength(2)
+  })
+
+  it('does nothing with d when no transaction is chosen', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.keyboard('{Escape}d')
+
+    expect(deleteTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('the place of the undo message', () => {
+  it('is at the bottom of the list column, and is let go when the page goes', () => {
+    const { unmount } = render(<TransactionsPage />)
+
+    const place = useUndoStore.getState().place!
+    // The place is a plain element with no role, so it can only be found by where it sits.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(place.previousElementSibling).toBe(screen.getByRole('region', { name: 'Transactions' }))
+
+    unmount()
+    expect(useUndoStore.getState().place).toBeUndefined()
   })
 })

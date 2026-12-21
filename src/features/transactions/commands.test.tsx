@@ -50,3 +50,18 @@ describe('transactions commands', () => {
     expect(shortcutLabel('alt+]')).toContain(']')
   })
 })
+
+describe('the batch commands', () => {
+  it('has Alt+C to clear the batch and Alt+R for an empty row, working in the quick line', () => {
+    expect(command('Add pane: clear the batch')).toMatchObject({
+      shortcut: 'alt+c',
+      shortcutPage: '/',
+      worksWhileTyping: true,
+    })
+    expect(command('Add pane: empty row')).toMatchObject({
+      shortcut: 'alt+r',
+      shortcutPage: '/',
+      worksWhileTyping: true,
+    })
+  })
+})

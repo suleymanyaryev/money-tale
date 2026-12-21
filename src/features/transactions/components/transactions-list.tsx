@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
+import { undoLatest } from '@/shared/undo/undo-store'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
@@ -7,8 +8,11 @@ import type { DayCard as DayCardData } from '../logic/day-cards'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
 import { neighbour } from '../logic/neighbour'
+import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
+import { deleteWithUndo } from '../utils/delete-transaction'
+import { openAdd } from '../utils/open-add'
 import { DayCard } from './day-card'
 import { ListHeader } from './list-header'
 import { MonthFlowCard } from './month-flow-card'
@@ -51,6 +55,7 @@ export function TransactionsList({
 }: TransactionsListProps) {
   const chosenId = useList((state) => state.chosen)
   const paneOpen = useList((state) => state.paneOpen)
+  const gridRowId = useGrid((state) => state.selected?.rowId)
   const boxRef = useRef<HTMLDivElement>(null)
   const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
   const rows = cards.flatMap((card) => card.rows)
@@ -68,6 +73,26 @@ export function TransactionsList({
     target?.scrollIntoView({ block: row ? 'center' : 'start' })
   }, [addingDate, newId, month, order])
 
+  useEffect(() => {
+    const rowId = CSS.escape(`transaction-${gridRowId}`)
+    boxRef.current?.querySelector(`#${rowId}`)?.scrollIntoView({ block: 'nearest' })
+  }, [gridRowId])
+
+  function deleteChosen() {
+    if (!chosenId || !ids.includes(chosenId)) {
+      return
+    }
+    // The cursor moves off the row before it goes, so the keys keep working.
+    const after = neighbour(ids, chosenId, 1)
+    const target = after === chosenId ? neighbour(ids, chosenId, -1) : after
+    if (target === chosenId) {
+      openAdd()
+    } else {
+      chooseTransaction(target!)
+    }
+    void deleteWithUndo(chosenId)
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (event.target instanceof HTMLSelectElement) {
       return
@@ -79,6 +104,10 @@ export function TransactionsList({
       if (id) {
         chooseTransaction(id)
       }
+    } else if (matchesShortcut(event, 'd')) {
+      deleteChosen()
+    } else if (matchesShortcut(event, 'u')) {
+      void undoLatest()
     } else if (matchesShortcut(event, '[')) {
       useList.setState({ month: shiftMonth(month, -1) })
     } else if (matchesShortcut(event, ']')) {
@@ -96,7 +125,7 @@ export function TransactionsList({
       aria-label="Transactions"
       onKeyDown={onKeyDown}
       className={cn(
-        'grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 lg:border-r',
+        'grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5',
         paneOpen && 'hidden lg:grid',
       )}
     >
@@ -126,6 +155,7 @@ export function TransactionsList({
             showWallet={!walletId}
             chosenId={chosenId}
             newId={newId}
+            gridRowId={gridRowId}
             tabbableId={tabbableId}
             adding={card.date === addingDate}
           />

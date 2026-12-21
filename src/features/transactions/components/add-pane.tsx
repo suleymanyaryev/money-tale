@@ -5,6 +5,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
+import { gridRows } from '../logic/grid-rows'
 import { dayHeading, shiftDay } from '../logic/days'
 import { useBatch } from '../stores/batch'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
@@ -39,16 +40,18 @@ export function AddPane({
   text,
 }: AddPaneProps) {
   const ids = useBatch((state) => state.ids)
-  const found = useLiveQuery(transactionsByIdsQuery(ids))
-  const rows = ids.flatMap((id) => found?.find((row) => row.id === id) ?? [])
+  const empty = useBatch((state) => state.empty)
+  const found = useLiveQuery(transactionsByIdsQuery(ids.filter((id) => !Object.hasOwn(empty, id))))
+  const batchRows = gridRows(ids, found ?? [], empty, { date, walletId })
+  const rows = batchRows.filter((row) => row.saved)
   const wallet = wallets.find(({ id }) => id === walletId)!
   const out = rows
     .filter(
       (row) =>
-        row.amount < 0 &&
+        row.amount! < 0 &&
         wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
     )
-    .reduce((sum, row) => sum - row.amount, 0)
+    .reduce((sum, row) => sum - row.amount!, 0)
 
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -126,7 +129,13 @@ export function AddPane({
         </div>
       </div>
 
-      <BatchGrid rows={rows} looks={looks} items={items} wallets={wallets} />
+      <BatchGrid
+        rows={batchRows}
+        looks={looks}
+        items={items}
+        categories={categories}
+        wallets={wallets}
+      />
 
       <QuickLine
         categories={categories.filter(({ archived }) => !archived)}
