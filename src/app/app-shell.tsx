@@ -18,7 +18,7 @@ import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
-import { enterPage } from '@/shared/panes/pane-moves'
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { UndoMessage } from '@/shared/undo/undo-message'
@@ -37,10 +37,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: `go-${title.toLowerCase()}`,
         title: `Go to ${title}`,
         shortcut,
-        // A page that opens puts the keyboard in its first pane; the open page has to be asked.
+        // A page that opens puts the keyboard in its entry pane; the open page has to be asked.
         // On a tab of Lists, the page is open and its tab stays.
         run: () =>
-          to === openPath || openPath.startsWith(`${to}/`) ? enterPage() : void navigate({ to }),
+          to === openPath || openPath.startsWith(`${to}/`) ? moveToPane(1) : void navigate({ to }),
       })),
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },

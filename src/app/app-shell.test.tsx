@@ -31,15 +31,18 @@ vi.mock('@/features/theme', () => ({
 beforeEach(() => useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false }))
 afterEach(cleanup)
 
-/** A page whose pane 1 starts on a button, and a second pane beside it. */
-function PageWithPanes() {
+/** A page whose pane 1 starts on a button, and two more panes beside it. */
+function PageWithPanes({ entry = 1 }: { entry?: number }) {
   return (
-    <Panes entry={1}>
+    <Panes entry={entry}>
       <Pane number={1} start={() => screen.getByRole('button', { name: 'Start' }).focus()}>
         <button type="button">Start</button>
       </Pane>
       <Pane number={2} start={() => screen.getByRole('button', { name: 'Other' }).focus()}>
         <button type="button">Other</button>
+      </Pane>
+      <Pane number={3} start={() => screen.getByRole('button', { name: 'Third' }).focus()}>
+        <button type="button">Third</button>
       </Pane>
     </Panes>
   )
@@ -59,6 +62,7 @@ const open = async (path: string) => {
     routeTree: root.addChildren([
       page('/', PageWithPanes),
       page('/items'),
+      page('/wallets', () => <PageWithPanes entry={3} />),
       page('/lists'),
       page('/lists/people', PageWithPanes),
     ]),
@@ -129,6 +133,15 @@ it('puts the keyboard in pane 1 when a page opens, and with its letter on that p
   await user.keyboard('{Control>}b{/Control}2')
   expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
   await user.keyboard('{Control>}b{/Control}t')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+})
+
+it('moves to pane 1 with the letter of the open page, also when the page opened in another pane', async () => {
+  const user = userEvent.setup()
+  await open('/wallets')
+  expect(screen.getByRole('button', { name: 'Third' }).matches(':focus')).toBe(true)
+
+  await user.keyboard('{Control>}b{/Control}w')
   expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
 })
 
