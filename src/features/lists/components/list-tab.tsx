@@ -39,7 +39,7 @@ export function ListTab({ list }: ListTabProps) {
       <Pane
         number={1}
         start={focusChosenRow}
-        className={cn('row-start-2 min-h-0 lg:col-start-1', entry && 'hidden lg:block')}
+        className={cn('row-start-2 min-h-0 min-w-0 lg:col-start-1', entry && 'hidden lg:block')}
       >
         <section
           aria-label={title}

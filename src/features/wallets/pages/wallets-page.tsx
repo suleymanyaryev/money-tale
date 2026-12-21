@@ -48,7 +48,7 @@ export function WalletsPage() {
         <Pane
           number={1}
           start={focusChosenRow}
-          className={cn('min-h-0', chosen && 'hidden lg:block')}
+          className={cn('min-h-0 min-w-0', chosen && 'hidden lg:block')}
         >
           <section
             aria-label="Wallets"

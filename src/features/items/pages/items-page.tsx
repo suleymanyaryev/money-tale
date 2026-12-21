@@ -33,7 +33,7 @@ export function ItemsPage() {
         <Pane
           number={1}
           start={focusChosenRow}
-          className={cn('min-h-0', item && 'hidden lg:block')}
+          className={cn('min-h-0 min-w-0', item && 'hidden lg:block')}
         >
           <section
             aria-label="Items"
