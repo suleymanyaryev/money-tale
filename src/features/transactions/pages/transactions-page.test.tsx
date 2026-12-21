@@ -1773,8 +1773,19 @@ describe('the batch grid', () => {
     await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}card{Enter}')
     expect(addTransaction).toHaveBeenCalledTimes(1)
     expect(within(grid()).getByText('not saved')).toBeTruthy()
+    // The live query sees a new row after the write has finished, not with it.
+    let showSaved: (() => void) | undefined
+    addTransaction.mockImplementationOnce((draft: Parameters<typeof saved>[1]) => {
+      const row = saved('t2', draft)
+      showSaved = () => {
+        stored.rows = [...stored.rows!, row]
+        live.changed()
+      }
+      return Promise.resolve({ id: row.id })
+    })
 
     await user.keyboard('{ArrowLeft}{ArrowLeft}5{Enter}')
+    act(() => showSaved!())
 
     expect(addTransaction).toHaveBeenLastCalledWith({
       date: '2026-12-18',
@@ -1792,6 +1803,9 @@ describe('the batch grid', () => {
     expect(within(grid()).queryByText('not saved')).toBeNull()
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
     expect(useBatch.getState().empty).toEqual({})
+    // The saved row takes the place of the empty one, and its cell keeps the keyboard.
+    expect(selectedCell().matches(':focus')).toBe(true)
+    expect(selectedRow().textContent).toContain('5.00')
   })
 
   it('deletes the selected row at once with prefix d and brings it back with prefix u, in the grid and the list', async () => {
