@@ -116,6 +116,16 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeVisible()
 
+  // Delete from the details pane: the cursor goes to the list, so u undoes.
+  await page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ }).click()
+  await page.keyboard.press('Enter')
+  await expect(details.getByRole('gridcell', { selected: true })).toBeFocused()
+  await page.keyboard.press('d')
+  await expect(page.getByText('Transaction deleted.')).toBeVisible()
+  await page.keyboard.press('u')
+  await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
+  await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeVisible()
+
   // Leave text, an earlier date and another wallet behind, then restart the browser.
   await page.keyboard.press('n')
   await expect(quickLine(page)).toBeFocused()

@@ -1,6 +1,13 @@
 import { IntegrityError } from '@/db/integrity'
 import { addTransaction, changeTransaction } from '@/db/transactions'
-import { readCell, type CellChange, type CellField, type GridRow } from '../logic/cell-value'
+import {
+  cellText,
+  readCell,
+  rejectionKey,
+  type CellChange,
+  type CellField,
+  type GridRow,
+} from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { createItem } from './create-item'
@@ -10,20 +17,26 @@ type Lists = Parameters<typeof readCell>[2]
 
 type KeptField = CellField | 'finish'
 
-const rejection = (rowId: string, field: KeptField) => `${rowId}:${field}`
-
 function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
-    rejected: { ...rejected, [rejection(rowId, field)]: { text, reason } },
+    rejected: { ...rejected, [rejectionKey(rowId, field)]: { text, reason } },
   }))
 }
 
 function keep(rowId: string, field: KeptField) {
-  useGrid.setState(({ rejected }) => ({ rejected: withoutKey(rejected, rejection(rowId, field)) }))
+  useGrid.setState(({ rejected }) => ({
+    rejected: withoutKey(rejected, rejectionKey(rowId, field)),
+  }))
+}
+
+export function editStart(row: GridRow, field: CellField, lists: Lists) {
+  return (
+    useGrid.getState().rejected[rejectionKey(row.id, field)]?.text ?? cellText(row, field, lists)
+  )
 }
 
 /**
- * Keeps what was typed in a cell. A value that cannot be read, or that the database refuses, is
+ * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or that the database refuses, is
  * not kept: it stays in the cell, marked with its reason. `create` makes the item first.
  */
 export async function editCell(
@@ -33,6 +46,12 @@ export async function editCell(
   lists: Lists,
   create = false,
 ) {
+  if (
+    text === cellText(row, field, lists) &&
+    useGrid.getState().rejected[rejectionKey(row.id, field)] === undefined
+  ) {
+    return
+  }
   let change: CellChange
   if (create) {
     const created = await createItem(text.trim())
@@ -90,13 +109,13 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
   }
 
   const { id } = await addTransaction({
-    date: row.date,
+    date: filled.date ?? row.date,
     walletId: filled.walletId ?? row.walletId,
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
     note: filled.note,
-    toFinish: false,
+    toFinish: filled.toFinish ?? false,
   })
   useBatch.setState(({ ids, empty }) => ({
     ids: ids.map((found) => (found === row.id ? id : found)),

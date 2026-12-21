@@ -135,7 +135,7 @@ export function readQuickLine({
     return { pieces: [], cannotSave: 'Choose a wallet' }
   }
 
-  const words = [...text.matchAll(/\S+/g)].map((match): Word => ({
+  const words = [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({
     text: match[0],
     start: match.index,
     end: match.index + match[0].length,

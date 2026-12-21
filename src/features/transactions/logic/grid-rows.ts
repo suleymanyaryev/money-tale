@@ -10,6 +10,9 @@ export interface EmptyRow {
   /** Missing means the wallet at the top. */
   walletId?: string
   note: string
+  /** Missing means the date at the top. */
+  date?: string
+  toFinish?: boolean
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({
@@ -42,9 +45,9 @@ export function gridRows(
             ...unsaved,
             id,
             saved: false,
-            date: top.date,
+            date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
-            toFinish: false,
+            toFinish: unsaved.toFinish ?? false,
           },
         ]
       : []

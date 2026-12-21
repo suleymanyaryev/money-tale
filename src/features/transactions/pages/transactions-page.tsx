@@ -1,5 +1,4 @@
 import { ArrowLeft } from 'lucide-react'
-import { useEffect } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { itemsQuery } from '@/db/items'
 import { ratesValidOnQuery } from '@/db/rates'
@@ -24,8 +23,6 @@ import { dayCards } from '../logic/day-cards'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
-import { deleteWithUndo } from '../utils/delete-transaction'
-import { editCell, switchFinish } from '../utils/edit-cell'
 
 function BackToList() {
   return (
@@ -50,14 +47,10 @@ export function TransactionsPage() {
   const chosenId = useList((state) => state.chosen)
   const paneOpen = useList((state) => state.paneOpen)
   const newId = useBatch((state) => state.ids.at(-1))
-  const batchSize = useBatch((state) => state.ids.length)
   const month = listMonth ?? date.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useLiveQuery(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useLiveQuery(transactionsByIdsQuery(chosenId ? [chosenId] : []))
-
-  // A new day or a new line brings the list back to the add pane's month.
-  useEffect(() => useList.setState({ month: undefined }), [date, batchSize])
 
   if (
     !wallets ||
@@ -155,9 +148,6 @@ export function TransactionsPage() {
               items={items}
               categories={categories}
               wallets={wallets}
-              onEdit={editCell}
-              onSwitchFinish={switchFinish}
-              onDelete={deleteWithUndo}
             />
           </div>
         </section>

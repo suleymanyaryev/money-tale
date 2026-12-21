@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WriteTx } from './migrations'
-import { metaQuery, saveSetting, settingQuery } from './settings'
+import { changeSetting, metaQuery, saveSetting, settingQuery } from './settings'
 import { testDb } from './test-db'
 
 vi.mock('./database', async () => {
@@ -49,6 +49,16 @@ describe('saveSetting', () => {
     await tx.execute('INSERT INTO app_meta (id, value) VALUES (?, ?)', ['theme', 'meta'])
     await saveSetting('theme', 'dark')
     expect(await run(tx, metaQuery('theme'))).toEqual({ value: 'meta' })
+  })
+})
+
+const add = (old: string | undefined) => (old === undefined ? 'a' : `${old}a`)
+
+describe('changeSetting', () => {
+  it('computes the new value from the stored one, or from nothing', async () => {
+    await changeSetting('count', add)
+    await changeSetting('count', add)
+    expect(await run(tx, settingQuery('count'))).toEqual({ value: 'aa' })
   })
 })
 

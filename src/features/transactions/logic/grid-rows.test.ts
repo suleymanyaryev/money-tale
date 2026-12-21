@@ -55,6 +55,12 @@ describe('the rows of the batch grid', () => {
     expect(rows[1]).toMatchObject({ walletId: 'card' })
   })
 
+  it('keep the date and the finish mark an empty row was given in the More cell', () => {
+    const rows = gridRows(['a'], [], { a: { ...empty, date: '2026-12-01', toFinish: true } }, top)
+
+    expect(rows[0]).toMatchObject({ date: '2026-12-01', toFinish: true })
+  })
+
   it('leave out an id that is not found yet', () => {
     expect(gridRows(['t1', 'unknown'], [saved], {}, top)).toHaveLength(1)
   })

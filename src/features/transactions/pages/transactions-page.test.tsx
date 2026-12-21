@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useMemo, type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -86,9 +86,11 @@ vi.mock('@/db/use-live-query', async () => {
   }
 })
 const saveSetting = vi.hoisted(() => vi.fn())
+const changeSetting = vi.hoisted(() => vi.fn())
 vi.mock('@/db/settings', () => ({
   settingQuery: (setting: string) => ({ setting }),
   saveSetting,
+  changeSetting,
 }))
 const addTransaction = vi.hoisted(() => vi.fn())
 const changeTransaction = vi.hoisted(() => vi.fn())
@@ -221,6 +223,12 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve()
   })
+  changeSetting
+    .mockReset()
+    .mockImplementation((key: string, change: (old: string | undefined) => string) => {
+      void saveSetting(key, change(stored.settings[key]))
+      return Promise.resolve()
+    })
   useBatch.setState({ ids: [], empty: {} })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useUndoStore.setState({ message: undefined })
@@ -396,6 +404,22 @@ describe('entering a line', () => {
 
     expect(screen.getByText('3', { selector: 'b' })).toBeTruthy()
     expect(screen.getByText('25.00 TMT out')).toBeTruthy()
+  })
+
+  it('says how many lines in another currency the money out leaves out', async () => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/taxi 5 $dollars{Enter}')
+
+    expect(screen.getByText('20.00 TMT out')).toBeTruthy()
+    expect(screen.getByText('1 in another currency, not counted')).toBeTruthy()
   })
 
   it('saves on the date the pane was set to', async () => {
@@ -682,10 +706,7 @@ describe('the list', () => {
       render(<TransactionsPage />)
 
       await user.click(screen.getByRole('button', { name: 'October' }))
-      act(() => {
-        stored.settings = { 'add-pane-date': '2026-11-30' }
-        live.changed()
-      })
+      fireEvent.change(screen.getByLabelText('Date for all'), { target: { value: '2026-11-30' } })
 
       expect(day('Monday 30 November 2026')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
@@ -1177,6 +1198,9 @@ describe('the batch grid', () => {
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
     await user.keyboard('sal')
     expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    // The first Enter completes the name, as in the quick line, and the second keeps it.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Salary')
     await user.keyboard('{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t1', { categoryId: 'salary' })
@@ -1410,6 +1434,66 @@ describe('the batch grid', () => {
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
   })
 
+  it('steps the date with Alt+[ and Alt+] while a cell is edited, and each press counts', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toBeTruthy()
+    await user.keyboard('{Alt>}[[[[{/Alt}')
+
+    expect(stored.settings['add-pane-date']).toBe('2026-12-16')
+    expect(screen.getByRole('textbox', { name: 'Edit item' })).toBeTruthy()
+  })
+
+  it('keeps the month the list was browsed to when a line leaves the batch', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await user.click(screen.getByRole('button', { name: 'Last month' }))
+    await user.keyboard('{Alt>}c{/Alt}')
+
+    expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+  })
+
+  it('brings the list back to the month of the date when a line is entered', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Last month' }))
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    expect(screen.getByRole('button', { name: 'This month' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+  })
+
+  it('leaves a category empty when its text is deleted and Enter is pressed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}ll{Enter}{Control>}a{/Control}{Backspace}{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { categoryId: null })
+  })
+
+  it('holds the day and the finish mark in the More cell, and edits them as in the quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}lllll')
+    expect(selectedCell().textContent).toBe('date:2026-12-18')
+    await user.keyboard('{Enter}{Control>}a{/Control}date:12-17 ?{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { date: '2026-12-17', toFinish: true })
+  })
+
   it('has the help text for Esc and Up on an empty quick line', () => {
     render(<TransactionsPage />)
 
@@ -1533,7 +1617,7 @@ describe('the details pane', () => {
     ]
     Element.prototype.scrollIntoView = vi.fn()
     useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
-    useDetails.setState({ at: 0, editing: undefined })
+    useDetails.setState({ at: 0, editing: undefined, focus: false })
   })
 
   it('shows the transaction as a title, a table of field, value and what is stored, and a quick line', async () => {
@@ -1560,7 +1644,7 @@ describe('the details pane', () => {
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
     expect(storedOf('Wallet')).toBe('TMT, rate 1')
     expect(storedOf('Date')).toBe('2026-12-18')
-    expect(storedOf('Note')).toBe('7 characters')
+    expect(storedOf('Note')).toBe('kept as typed, 7 characters')
     expect(storedOf('To finish')).toBe('to finish: no')
     expect(within(pane()).getByText('20.00 /Taxi $Cash date:2026-12-18 ; airport')).toBeTruthy()
   })
@@ -1645,6 +1729,9 @@ describe('the details pane', () => {
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
     await user.keyboard('sal')
     expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
+    // The first Enter completes the name, as in the quick line, and the second keeps it.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Salary')
     await user.keyboard('{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { categoryId: 'salary' })
@@ -1789,7 +1876,8 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}d')
 
     expect(deleteTransaction).toHaveBeenCalledWith('a')
-    expect(quickLine().matches(':focus')).toBe(true)
+    // The cursor is in the list, so u still undoes.
+    expect(screen.getByRole('region', { name: 'Transactions' }).matches(':focus')).toBe(true)
     expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
     expect(
       within(day('Today 18 December 2026')).queryByRole('button', { name: /airport/ }),
@@ -1797,7 +1885,7 @@ describe('the details pane', () => {
     expect(useBatch.getState().ids).not.toContain('a')
     expect(undoNow().text).toBe('Transaction deleted.')
 
-    await act(() => undoNow().undo!())
+    await user.keyboard('u')
 
     expect(restoreTransaction).toHaveBeenCalledOnce()
     expect(

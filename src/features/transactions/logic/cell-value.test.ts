@@ -65,7 +65,7 @@ describe('reading a cell', () => {
     })
     expect(readCell('category', 'fun', lists)).toEqual({
       ok: false,
-      reason: 'No category “fun”.',
+      reason: 'No category “fun”. Categories are added on the Categories page.',
     })
     expect(readCell('wallet', 'bank', lists)).toEqual({ ok: false, reason: 'No wallet “bank”.' })
   })
@@ -108,6 +108,25 @@ describe('reading a cell', () => {
     expect(readCell('date', text, lists)).toEqual({ ok: false, reason })
   })
 
+  it('reads the More cell as the quick line writes it: ? and date:', () => {
+    expect(readCell('more', '?', lists)).toEqual({ ok: true, change: { toFinish: true } })
+    expect(readCell('more', 'date:12-17', lists)).toEqual({
+      ok: true,
+      change: { date: '2026-12-17', toFinish: false },
+    })
+    expect(readCell('more', '? date:2026-12-17', lists)).toEqual({
+      ok: true,
+      change: { date: '2026-12-17', toFinish: true },
+    })
+    expect(readCell('more', '', lists)).toEqual({ ok: true, change: { toFinish: false } })
+  })
+
+  it('refuses what the More cell cannot read', () => {
+    expect(readCell('more', 'soon', lists)).toMatchObject({ ok: false })
+    expect(readCell('more', 'date:13-45', lists)).toMatchObject({ ok: false })
+    expect(readCell('more', '? ?', lists)).toMatchObject({ ok: false })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
@@ -136,6 +155,8 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
+    expect(cellText(row, 'more', lists)).toBe('date:2026-12-18')
+    expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe('date:2026-12-18 ?')
   })
 
   it('is empty for a field that has no value', () => {

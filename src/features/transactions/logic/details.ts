@@ -29,17 +29,18 @@ interface StoredContext {
   currency: CurrencyCode
   /** Missing when the transaction has no category. */
   categoryKind: 'expense' | 'income' | undefined
+  itemName: string | undefined
 }
 
 /** What is kept for the field, in words and never as an id. */
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind }: StoredContext,
+  { currency, categoryKind, itemName }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
-      return row.itemId ? 'an item' : 'none'
+      return itemName ? `item “${itemName}”` : 'none'
     }
     case 'category': {
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
@@ -54,7 +55,7 @@ export function storedAs(
       return row.date
     }
     case 'note': {
-      return row.note ? `${row.note.length} characters` : 'none'
+      return row.note ? `kept as typed, ${row.note.length} characters` : 'none'
     }
     case 'finish': {
       return `to finish: ${row.toFinish ? 'yes' : 'no'}`

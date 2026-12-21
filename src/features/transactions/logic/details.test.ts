@@ -20,11 +20,18 @@ const stored = (
   field: DetailField,
   changes: Partial<ListedTransaction> = {},
   categoryKind?: 'expense' | 'income',
-) => storedAs(field, { ...row, ...changes }, { currency: 'TMT', categoryKind })
+) => {
+  const changed = { ...row, ...changes }
+  return storedAs(field, changed, {
+    currency: 'TMT',
+    categoryKind,
+    itemName: changed.itemId ? 'Potato' : undefined,
+  })
+}
 
 describe('stored as', () => {
   it('says in words what is kept for each field, with no ids', () => {
-    expect(stored('item')).toBe('an item')
+    expect(stored('item')).toBe('item “Potato”')
     expect(stored('item', { itemId: null })).toBe('none')
     expect(stored('category', {}, 'expense')).toBe('expense category')
     expect(stored('category', { amount: 900_000 }, 'income')).toBe('income category')
@@ -34,7 +41,7 @@ describe('stored as', () => {
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
-    expect(stored('note')).toBe('7 characters')
+    expect(stored('note')).toBe('kept as typed, 7 characters')
     expect(stored('note', { note: '' })).toBe('none')
     expect(stored('finish')).toBe('to finish: no')
     expect(stored('finish', { toFinish: 1 })).toBe('to finish: yes')

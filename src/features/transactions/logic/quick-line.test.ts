@@ -362,6 +362,10 @@ describe('reading a note', () => {
     expect(read('20 ;cash for the door').draft?.note).toBe('cash for the door')
   })
 
+  it('starts at a ; in the middle of a word', () => {
+    expect(read('20;fresh today').draft).toMatchObject({ amount: 2000, note: 'fresh today' })
+  })
+
   it('keeps unknown text out of the note', () => {
     expect(read('20 mango').draft).toBeUndefined()
     expect(read('20 mango').fields?.note).toBeUndefined()

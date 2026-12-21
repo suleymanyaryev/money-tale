@@ -1,6 +1,7 @@
 import { IntegrityError } from '@/db/integrity'
 import { deleteTransaction, restoreTransaction } from '@/db/transactions'
 import { showMessage } from '@/shared/undo/undo-store'
+import { rejectionKey } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -13,7 +14,7 @@ function leaveBatch(id: string) {
   }))
   useGrid.setState(({ rejected }) => ({
     rejected: Object.fromEntries(
-      Object.entries(rejected).filter(([key]) => !key.startsWith(`${id}:`)),
+      Object.entries(rejected).filter(([key]) => !key.startsWith(rejectionKey(id, ''))),
     ),
   }))
 }
