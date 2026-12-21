@@ -13,8 +13,6 @@ export type GridAction =
   | { kind: 'cancel' }
   | { kind: 'delete' }
   | { kind: 'undo' }
-  /** The key is the grid's, and does nothing. */
-  | { kind: 'ignore' }
   | { kind: 'select'; to: GridMove }
   /** With `text` the cell is cleared and retyped. */
   | { kind: 'edit'; text?: string }
@@ -89,12 +87,7 @@ function selectedKey(
   if (/^\d$/.test(press.key)) {
     return { kind: 'edit', text: press.key }
   }
-  const found = edits.find(([key]) => matchesShortcut(press, key))
-  if (found) {
-    return found[1]
-  }
-  // A letter must not reach the app's section shortcuts, so it is taken and does nothing.
-  return /^\p{L}$/u.test(press.key) ? { kind: 'ignore' } : undefined
+  return edits.find(([key]) => matchesShortcut(press, key))?.[1]
 }
 
 function nextField(row: number, col: number, size: Size): GridMove {

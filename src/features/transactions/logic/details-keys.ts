@@ -16,8 +16,6 @@ export type DetailsAction =
   | { kind: 'list' }
   | { kind: 'delete' }
   | { kind: 'undo' }
-  /** The key is the pane's, and does nothing. */
-  | { kind: 'ignore' }
 
 export function detailsKey(
   press: KeyPress,
@@ -45,11 +43,7 @@ export function detailsKey(
   if (is('d')) {
     return { kind: 'delete' }
   }
-  if (is('u')) {
-    return { kind: 'undo' }
-  }
-  // A letter must not reach the app's section shortcuts, so it is taken and does nothing.
-  return /^\p{L}$/u.test(press.key) ? { kind: 'ignore' } : undefined
+  return is('u') ? { kind: 'undo' } : undefined
 }
 
 export function detailsEditKey(

@@ -73,9 +73,7 @@ export function DetailsPane({
     if (!action) {
       return
     }
-    // The section shortcuts of the app must not see the keys the pane owns.
     event.preventDefault()
-    event.stopPropagation()
     if (action.kind === 'select') {
       selectField(action.at)
     } else if (action.kind === 'edit') {

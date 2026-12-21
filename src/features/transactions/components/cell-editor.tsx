@@ -58,8 +58,8 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // The grid and the app's single-key shortcuts must not see what is typed here. A key with
-    // Alt, Cmd or Ctrl is no typing, and the grid ignores it, so the app's shortcuts get it.
+    // The grid must not see what is typed here. A key with Alt, Cmd or Ctrl is no typing, and the
+    // grid ignores it, so the app's shortcuts get it.
     if (!event.altKey && !event.metaKey && !event.ctrlKey) {
       event.stopPropagation()
     }

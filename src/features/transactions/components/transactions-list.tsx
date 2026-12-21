@@ -127,9 +127,7 @@ export function TransactionsList({
     } else {
       return
     }
-    // The section shortcuts of the app must not see the keys the list owns.
     event.preventDefault()
-    event.stopPropagation()
   }
 
   return (
