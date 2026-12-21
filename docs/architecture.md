@@ -111,19 +111,21 @@ src/
       index.ts                  exports WalletsPage, useWalletCommands
       commands.ts               new wallet, move, archive, delete: the wallet commands
       pages/
-        wallets-page.tsx        list and pane, mounted by routes/wallets.tsx
+        wallets-page.tsx        the list in pane 1 and the form in pane 2, mounted by routes/wallets.tsx
       components/
         no-wallets.tsx          the empty state
         missing-rates.tsx       the message about currencies left out of the total
         archived-wallets.tsx    the folded list of archived wallets
-        wallet-list.tsx         the list, and the arrow keys
+        wallet-list.tsx         the list, its arrow keys, and Enter into the form
         wallet-row.tsx          one wallet in the list
+        amount.tsx              an amount in its currency
         wallet-pane.tsx         the archived view, or the form
         wallet-form.tsx         the form of one wallet, with its state
         wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
         wallet-actions.ts       move, archive, bring back and delete, reporting in the Undo message
+        focus-wallet.ts         puts the keyboard on a wallet's row
       stores/
         chosen-wallet.ts        which wallet is chosen
       logic/
@@ -134,6 +136,7 @@ src/
 How the pieces connect:
 
 - `routes/wallets.tsx` imports `WalletsPage` from `@/features/wallets` and mounts it.
+- `wallets-page.tsx` wraps its parts in `Panes` and `Pane` from `@/shared/panes`: the list is pane 1 and the form pane 2, which the pane keys move between. Tab stays inside a pane.
 - `wallets-page.tsx` reads `walletsQuery` and the rates through `@/db`, gets the main currency from `@/features/currencies`, and gives them to `wallet-total.ts`.
 - `wallet-actions.ts` in `utils` writes through `@/db/wallets` and shows the Undo message through `@/shared/undo`.
 - `wallet-total.ts` and `wallet-form.ts` in `logic` import only from `@/shared/money` and each other. They can be tested with no setup.
