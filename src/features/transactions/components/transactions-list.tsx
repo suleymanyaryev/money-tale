@@ -149,7 +149,10 @@ export function TransactionsList({
         months={monthTabs(today)}
         month={month}
       />
-      <div ref={boxRef} className="grid min-h-0 content-start gap-2.5 overflow-auto px-3.5 pb-4">
+      <div
+        ref={boxRef}
+        className="grid min-h-0 auto-rows-min content-start gap-2.5 overflow-auto px-3.5 pb-4"
+      >
         <MonthFlowCard {...flows} currency={currency} />
         {cards.length === 0 && (
           <p className="py-10 text-center text-muted">No transactions this month.</p>

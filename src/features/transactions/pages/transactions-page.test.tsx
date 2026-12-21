@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useCommands, useShortcutListener } from '@/shared/commands/commands'
+import { UndoMessage } from '@/shared/undo/undo-message'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import { useBatch } from '../stores/batch'
@@ -1387,6 +1388,23 @@ describe('the batch grid', () => {
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
   })
 
+  it('brings a deleted row back when the Undo button in the message is clicked', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <TransactionsPage />
+        <UndoMessage />
+      </>,
+    )
+    await enterTwo(user)
+    await user.keyboard('{ArrowUp}kd')
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(useBatch.getState().ids).toEqual(['t1', 't2'])
+  })
+
   it('says why when a deleted row cannot come back, and leaves it deleted', async () => {
     restoreTransaction.mockRejectedValue(
       new IntegrityError('“Cash” is archived. Bring it back to use it.'),
@@ -1482,14 +1500,14 @@ describe('the batch grid', () => {
     expect(changeTransaction).toHaveBeenCalledWith('t2', { categoryId: null })
   })
 
-  it('holds the day and the finish mark in the More cell, and edits them as in the quick line', async () => {
+  it('holds the finish mark, and the day when it is not the day of the add pane, in the More cell, and edits them as in the quick line', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await enterTwo(user)
 
     await user.keyboard('{ArrowUp}lllll')
-    expect(selectedCell().textContent).toBe('date:2026-12-18')
-    await user.keyboard('{Enter}{Control>}a{/Control}date:12-17 ?{Enter}')
+    expect(selectedCell().textContent).toBe('')
+    await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t2', { date: '2026-12-17', toFinish: true })
   })

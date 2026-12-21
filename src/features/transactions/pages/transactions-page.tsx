@@ -140,7 +140,7 @@ export function TransactionsPage() {
           className={cn('min-h-0 min-w-0 overflow-auto', !paneOpen && 'hidden lg:block')}
         >
           <BackToList />
-          <div className="px-5 pb-5">
+          <div className="px-5 pt-4 pb-5">
             <DetailsPane
               row={chosen}
               today={today}

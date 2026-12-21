@@ -15,6 +15,8 @@ import { BatchRow } from './batch-row'
 
 interface BatchGridProps {
   today: string
+  /** The date of the add pane. */
+  date: string
   rows: GridRow[]
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
@@ -32,7 +34,15 @@ const titles: Record<GridField, string> = {
   more: 'More',
 }
 
-export function BatchGrid({ today, rows, looks, items, categories, wallets }: BatchGridProps) {
+export function BatchGrid({
+  today,
+  date,
+  rows,
+  looks,
+  items,
+  categories,
+  wallets,
+}: BatchGridProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
@@ -63,6 +73,7 @@ export function BatchGrid({ today, rows, looks, items, categories, wallets }: Ba
     return {
       currency: wallets.find(({ id }) => id === row.walletId)!.currency,
       today,
+      batchDate: date,
       items,
       categories,
       wallets,

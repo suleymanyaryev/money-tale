@@ -53,8 +53,8 @@ export function AddPane({
   const left = outRows.length - sameCurrency.length
 
   return (
-    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
-      <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 px-5 pt-4 pb-3">
+    <div className="grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:overflow-visible">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] px-5 pt-4 pb-3">
         <div className={card}>
           <div className="flex items-center justify-between gap-2 text-xs text-muted">
             <label htmlFor="date-for-all">Date for all</label>
@@ -133,6 +133,7 @@ export function AddPane({
 
       <BatchGrid
         today={today}
+        date={date}
         rows={batchRows}
         looks={looks}
         items={items}
