@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { isPrefix, isTyping, matchesShortcut, type Shortcut } from './shortcut'
+import { isPrefix, isTyping, matchesShortcut, prefixKey, type Shortcut } from './shortcut'
 
 export interface Command {
   id: string
@@ -46,7 +46,7 @@ const worksOn = ({ shortcutPage }: Command, openPath: string) =>
 
 export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
   usableCommands(groups).filter(
-    (command) => command.shortcut?.startsWith('prefix ') && worksOn(command, openPath),
+    (command) => command.shortcut && prefixKey(command.shortcut) && worksOn(command, openPath),
   )
 
 /**
@@ -92,7 +92,7 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   // Ctrl may still be held from the prefix.
   const second = { key, code, metaKey, altKey, shiftKey, ctrlKey: false }
   const found = prefixCommands(groups, openPath).filter(({ shortcut }) =>
-    matchesShortcut(second, shortcut!.slice('prefix '.length)),
+    matchesShortcut(second, prefixKey(shortcut!)!),
   )
   // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.
   const command = found.findLast(({ shortcut }) => shortcut!.includes('shift+')) ?? found.at(-1)
@@ -119,7 +119,7 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
   const command = usableCommands(groups).findLast(
     (found) =>
       found.shortcut !== undefined &&
-      !found.shortcut.startsWith('prefix ') &&
+      prefixKey(found.shortcut) === undefined &&
       worksOn(found, openPath) &&
       matchesShortcut(event, found.shortcut) &&
       (found.shortcut.startsWith('mod+') || found.worksWhileTyping || !isTyping(event.target)),

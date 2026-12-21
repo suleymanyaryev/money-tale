@@ -52,7 +52,9 @@ export function Pane({ number, usable = true, start, open, className, children }
   const ref = useRef<HTMLDivElement>(null)
   const active = usePaneStore((state) => state.active === id)
   const armed = useCommandStore((state) => state.armed)
-  useEffect(() => registerPane(id, { number: moveNumber, usable, start, open, element: ref.current! }))
+  useEffect(() =>
+    registerPane(id, { number: moveNumber, usable, start, open, element: ref.current! }),
+  )
   useEffect(() => () => forgetPane(id), [id])
 
   return (

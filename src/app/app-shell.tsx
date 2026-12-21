@@ -17,7 +17,7 @@ import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
-import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { paneCommands, usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
@@ -84,9 +84,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <PrefixStrip
             commands={prefixCommands(groups, openPath).filter(
               // The page letters and the pane numbers have their own hints.
-              ({ shortcut }) =>
-                sections.every((section) => section.shortcut !== shortcut) &&
-                !/^prefix (\d|tab|shift\+tab)$/.test(shortcut!),
+              (command) =>
+                sections.every((section) => section.shortcut !== command.shortcut) &&
+                !paneCommands.includes(command),
             )}
           />
         )}

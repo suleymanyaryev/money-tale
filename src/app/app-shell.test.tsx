@@ -60,11 +60,11 @@ const open = async (path: string) => {
     createRoute({ getParentRoute: () => root, path: route, component })
   const router = createRouter({
     routeTree: root.addChildren([
-      page('/', PageWithPanes),
+      page('/', () => <PageWithPanes />),
       page('/items'),
       page('/wallets', () => <PageWithPanes entry={3} />),
       page('/lists'),
-      page('/lists/people', PageWithPanes),
+      page('/lists/people', () => <PageWithPanes />),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })

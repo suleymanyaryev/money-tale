@@ -1,4 +1,4 @@
-import { matchesShortcut } from '@/shared/commands/shortcut'
+import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
 import type { KeyPress } from './key-press'
 
 interface Place {
@@ -17,7 +17,7 @@ export function detailsKey(
   if (press.metaKey || press.ctrlKey || press.altKey) {
     return undefined
   }
-  const is = (...keys: string[]) => keys.some((key) => matchesShortcut(press, key))
+  const is = (...keys: PaneKey[]) => keys.some((key) => matchesShortcut(press, key))
   if (is('arrowdown', 'j')) {
     return { kind: 'select', at: Math.min(count - 1, at + 1) }
   }
