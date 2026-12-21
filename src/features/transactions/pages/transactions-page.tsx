@@ -56,6 +56,7 @@ export function TransactionsPage() {
             looks={looks}
             date={date}
             walletId={walletId}
+            today={today}
             text={remembered.text}
           />
         ) : (

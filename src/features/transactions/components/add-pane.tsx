@@ -18,12 +18,13 @@ interface AddPaneProps {
   looks: Map<string, CategoryLook>
   date: string
   walletId: string
+  today: string
   text: string
 }
 
 const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 
-export function AddPane({ wallets, categories, looks, date, walletId, text }: AddPaneProps) {
+export function AddPane({ wallets, categories, looks, date, walletId, today, text }: AddPaneProps) {
   const ids = useBatch((state) => state.ids)
   const found = useLiveQuery(transactionsByIdsQuery(ids))
   const rows = ids.flatMap((id) => found?.find((row) => row.id === id) ?? [])
@@ -119,6 +120,7 @@ export function AddPane({ wallets, categories, looks, date, walletId, text }: Ad
         wallets={wallets.filter(({ archived }) => !archived)}
         date={date}
         walletId={walletId}
+        today={today}
         initialText={text}
       />
     </div>
