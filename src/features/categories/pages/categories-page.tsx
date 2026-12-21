@@ -87,6 +87,7 @@ export function CategoriesPage() {
             {paneShown ? (
               <>
                 <Button
+                  data-phone-back
                   className="mb-4 lg:hidden"
                   onClick={() => useChosenCategory.setState({ chosen: undefined })}
                 >

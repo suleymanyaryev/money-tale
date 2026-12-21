@@ -16,8 +16,7 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
   const tabbableId = wallets.some(({ id }) => id === chosenId) ? chosenId : wallets[0]?.id
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     if (event.key === 'Enter') {
-      event.preventDefault()
-      enterRow(useChosenWallet.getState().chosen === wallets[index]!.id, () =>
+      enterRow(event, useChosenWallet.getState().chosen === wallets[index]!.id, () =>
         useChosenWallet.setState({ chosen: wallets[index]!.id }),
       )
       return

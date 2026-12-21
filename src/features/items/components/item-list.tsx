@@ -12,8 +12,7 @@ export function ItemList({ items }: { items: ItemRow[] }) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = items[index]!
     if (event.key === 'Enter') {
-      event.preventDefault()
-      enterRow(chosenId === id, () => useChosenItem.setState({ chosen: id }))
+      enterRow(event, chosenId === id, () => useChosenItem.setState({ chosen: id }))
       return
     }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]

@@ -91,6 +91,7 @@ export function WalletsPage() {
             {chosen ? (
               <>
                 <Button
+                  data-phone-back
                   className="mb-4 lg:hidden"
                   onClick={() => useChosenWallet.setState({ chosen: undefined })}
                 >

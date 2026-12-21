@@ -19,8 +19,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = entries[index]!
     if (event.key === 'Enter') {
-      event.preventDefault()
-      enterRow(chosenId === id, () => chooseEntry(id))
+      enterRow(event, chosenId === id, () => chooseEntry(id))
       return
     }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
