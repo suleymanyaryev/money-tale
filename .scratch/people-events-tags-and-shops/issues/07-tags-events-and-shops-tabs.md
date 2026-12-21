@@ -6,12 +6,12 @@ Spec: `../spec.md` (The Lists page; Database functions: Every list, People and t
 
 **Blocked by:** 03 (Tags from the quick line), 04 (Events and shops from the quick line), 06 (The Lists page with People)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The three child routes exist under `/lists`; `e`, `g` and `o` open them on the page, and palette commands open them from anywhere
-- [ ] Tags: rename, merge by link rows with one link left on a transaction that had both, undo, delete refused when used
-- [ ] Events and shops: rename, merge moving the column and its undo moving exactly those transactions back, delete refused when used
-- [ ] Saving an event sets or clears each date on its own, and refuses an end before the start
-- [ ] The event pane shows the timeline for no dates, a start only, an end only and both
-- [ ] Done when: an event can have a start date, an end date, both or neither, and the end is never before the start
-- [ ] Tests on real SQLite cover each merge and its undo, the date rules and delete refused; the event pane gets stories for no dates, a start only and both; a page test covers switching tabs by key and by link
+- [x] The three child routes exist under `/lists`; `e`, `g` and `o` open them on the page, and palette commands open them from anywhere
+- [x] Tags: rename, merge by link rows with one link left on a transaction that had both, undo, delete refused when used
+- [x] Events and shops: rename, merge moving the column and its undo moving exactly those transactions back, delete refused when used
+- [x] Saving an event sets or clears each date on its own, and refuses an end before the start
+- [x] The event pane shows the timeline for no dates, a start only, an end only and both
+- [x] Done when: an event can have a start date, an end date, both or neither, and the end is never before the start
+- [x] Tests on real SQLite cover each merge and its undo, the date rules and delete refused; the event pane gets stories for no dates, a start only and both; a page test covers switching tabs by key and by link

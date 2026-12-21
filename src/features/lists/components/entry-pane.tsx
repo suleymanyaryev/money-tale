@@ -4,8 +4,9 @@ import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
 import type { Entry, LatestTransaction } from '../logic/entries'
-import { checkEntryForm, type EntryValues } from '../logic/entry-form'
+import { checkEntryForm, type EntryDraft, type EntryValues } from '../logic/entry-form'
 import { EntryActionBar } from './entry-action-bar'
+import { EventTimeline } from './event-timeline'
 import { LatestTransactions } from './latest-transactions'
 
 interface EntryPaneProps {
@@ -14,12 +15,15 @@ interface EntryPaneProps {
   /** Such as "person". */
   noun: string
   latest: LatestTransaction[]
-  onSave: (draft: { name: string }) => Promise<void>
+  onSave: (draft: EntryDraft) => Promise<void>
   onMerge: (keepId: string) => void
   onDelete: () => void
 }
 
-/** Give it a new `key` for each entry, so that the field starts again. */
+/**
+ * Give it a new `key` for each entry, so that the field starts again. An entry with dates is an
+ * event, and its pane also draws the timeline and the two date fields.
+ */
 export function EntryPane({
   entry,
   entries,
@@ -36,9 +40,13 @@ export function EntryPane({
     setError,
     clearErrors,
     formState: { errors },
-  } = useForm<EntryValues, unknown, { name: string }>({
+  } = useForm<EntryValues, unknown, EntryDraft>({
     // A field the user has not touched follows the stored entry, which another tab may change.
-    values: { name: entry.name },
+    values: {
+      name: entry.name,
+      startDate: entry.startDate ?? '',
+      endDate: entry.endDate ?? '',
+    },
     resetOptions: { keepDirtyValues: true, keepErrors: true },
     resolver: checkResolver(checkEntryForm),
     reValidateMode: 'onSubmit',
@@ -66,7 +74,7 @@ export function EntryPane({
     <div className="grid max-w-md gap-5">
       <form
         className="grid gap-5"
-        onChange={() => clearErrors(['name'])}
+        onChange={() => clearErrors(['name', 'endDate'])}
         onSubmit={(event) => void submit(event)}
       >
         <h2 className="text-lg font-bold">{entry.name}</h2>
@@ -76,6 +84,20 @@ export function EntryPane({
           error={errors.name?.message}
           {...register('name')}
         />
+        {entry.startDate !== undefined && (
+          <>
+            <EventTimeline startDate={entry.startDate} endDate={entry.endDate ?? null} />
+            <div className="grid grid-cols-2 gap-3">
+              <TextField label="Start" type="date" {...register('startDate')} />
+              <TextField
+                label="End"
+                type="date"
+                error={errors.endDate?.message}
+                {...register('endDate')}
+              />
+            </div>
+          </>
+        )}
         {errors.root && (
           <p role="alert" className="text-danger">
             {errors.root.message}

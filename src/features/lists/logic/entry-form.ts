@@ -1,11 +1,26 @@
 export interface EntryValues {
   name: string
+  /** Only an event has dates. Empty for none. */
+  startDate: string
+  endDate: string
+}
+
+export interface EntryDraft {
+  name: string
+  startDate: string | null
+  endDate: string | null
 }
 
 export type EntryFormResult =
-  { ok: true; draft: { name: string } } | { ok: false; errors: { name?: string } }
+  { ok: true; draft: EntryDraft } | { ok: false; errors: { name?: string; endDate?: string } }
 
 export function checkEntryForm(values: EntryValues): EntryFormResult {
   const name = values.name.trim()
-  return name ? { ok: true, draft: { name } } : { ok: false, errors: { name: 'Type a name.' } }
+  if (!name) {
+    return { ok: false, errors: { name: 'Type a name.' } }
+  }
+  const { startDate, endDate } = values
+  return startDate && endDate && endDate < startDate
+    ? { ok: false, errors: { endDate: 'The end cannot be before the start.' } }
+    : { ok: true, draft: { name, startDate: startDate || null, endDate: endDate || null } }
 }

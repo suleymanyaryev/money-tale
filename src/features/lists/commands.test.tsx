@@ -1,5 +1,5 @@
 import { cleanup, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useListsCommands } from './commands'
@@ -24,6 +24,25 @@ vi.mock('@/db/people', () => ({
   mergePerson: vi.fn(),
   restorePerson: vi.fn(),
 }))
+const deleteEvent = vi.hoisted(() => vi.fn())
+vi.mock('@/db/events', () => ({
+  eventsUsesQuery: {},
+  deleteEvent,
+  mergeEvent: vi.fn(),
+  restoreEvent: vi.fn(),
+}))
+vi.mock('@/db/tags', () => ({
+  tagsUsesQuery: {},
+  deleteTag: vi.fn(),
+  mergeTag: vi.fn(),
+  restoreTag: vi.fn(),
+}))
+vi.mock('@/db/shops', () => ({
+  shopsUsesQuery: {},
+  deleteShop: vi.fn(),
+  mergeShop: vi.fn(),
+  restoreShop: vi.fn(),
+}))
 
 afterEach(cleanup)
 
@@ -45,16 +64,21 @@ const find = (title: string) => {
   return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
 }
 
-it('opens the People tab from any page, with p only on the Lists pages', () => {
+it.each([
+  ['People', 'p', '/lists/people'],
+  ['Events', 'e', '/lists/events'],
+  ['Tags', 'g', '/lists/tags'],
+  ['Shops', 'o', '/lists/shops'],
+])('opens the %s tab from any page, with %s only on the Lists pages', (title, key, to) => {
   route.pathname = '/settings'
-  const anywhere = find('People')
+  const anywhere = find(title)
   expect(anywhere?.shortcut).toBeUndefined()
   anywhere?.run()
-  expect(route.navigate).toHaveBeenCalledWith({ to: '/lists/people' })
+  expect(route.navigate).toHaveBeenCalledWith({ to })
   cleanup()
 
-  route.pathname = '/lists/people'
-  expect(find('People')).toMatchObject({ shortcut: 'p' })
+  route.pathname = '/lists/shops'
+  expect(find(title)).toMatchObject({ shortcut: key })
 })
 
 it('opens the Merge into select of the chosen person with Merge person', () => {
@@ -96,4 +120,36 @@ it('offers neither on other pages', () => {
   useChosenEntry.setState({ chosen: 'mom' })
   expect(find('Merge person')).toBeUndefined()
   expect(find('Delete person')).toBeUndefined()
+})
+
+describe('on another tab', () => {
+  beforeEach(() => {
+    route.pathname = '/lists/events'
+    stored.people = [
+      { id: 'ram', name: 'Ramadan', uses: 3 },
+      { id: 'wed', name: 'Wedding', uses: 0 },
+    ]
+    deleteEvent.mockReset().mockResolvedValue({ id: 'wed', name: 'Wedding' })
+  })
+
+  it('offers Merge event and Delete event for the chosen event only', async () => {
+    useChosenEntry.setState({ chosen: 'wed' })
+    expect(find('Merge person')).toBeUndefined()
+    expect(find('Delete person')).toBeUndefined()
+    cleanup()
+
+    find('Merge event')?.run()
+    expect(useMergeSelect.getState().entryId).toBe('wed')
+    cleanup()
+
+    find('Delete event')?.run()
+    expect(deleteEvent).toHaveBeenCalledWith('wed')
+    await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Event deleted.'))
+  })
+
+  it('does not offer Delete event for an event a transaction uses', () => {
+    useChosenEntry.setState({ chosen: 'ram' })
+    expect(find('Delete event')).toBeUndefined()
+    expect(find('Merge event')).toBeDefined()
+  })
 })

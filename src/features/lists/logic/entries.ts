@@ -4,6 +4,9 @@ export interface Entry {
   id: string
   name: string
   uses: number
+  /** Only an event has dates, each null while not set. */
+  startDate?: string | null
+  endDate?: string | null
 }
 
 export interface LatestTransaction {
@@ -35,3 +38,29 @@ export const dayText = (date: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
+
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
+
+/** Where a date falls in the year of `today`, from 0 to 100. A date of another year is at an edge. */
+const shareOfYear = (date: string, today: string) => {
+  const year = Number(today.slice(0, 4))
+  const first = dayNumber(`${year}-01-01`)
+  const days = dayNumber(`${year + 1}-01-01`) - first
+  return Math.min(100, Math.max(0, ((dayNumber(date) - first) / days) * 100))
+}
+
+/** Undefined for an event with no dates. With no end the bar runs on to today. */
+export function eventTimeline(
+  { startDate, endDate }: { startDate: string | null; endDate: string | null },
+  today: string,
+) {
+  if (!startDate && !endDate) {
+    return undefined
+  }
+  return {
+    text: `${startDate ? dayText(startDate) : 'no start'} → ${endDate ? dayText(endDate) : 'goes on'}`,
+    from: startDate ? shareOfYear(startDate, today) : 0,
+    to: shareOfYear(endDate ?? today, today),
+    today: shareOfYear(today, today),
+  }
+}

@@ -1,0 +1,53 @@
+import { expect, fn } from 'storybook/test'
+import preview from '../../../../.storybook/preview'
+import { EntryPane } from './entry-pane'
+
+const year = new Date().getFullYear()
+
+const meta = preview.meta({
+  component: EntryPane,
+  args: {
+    entry: { id: 'wife', name: 'Wife', uses: 3 },
+    entries: [
+      { id: 'wife', name: 'Wife', uses: 3 },
+      { id: 'son', name: 'My son', uses: 1 },
+    ],
+    noun: 'person',
+    latest: [
+      { id: 't1', date: `${year}-03-05`, amount: -2000, currency: 'TMT', label: 'Chocolate' },
+    ],
+    onSave: fn(async () => {}),
+    onMerge: fn(),
+    onDelete: fn(),
+  },
+  parameters: { layout: 'padded' },
+})
+
+export const Person = meta.story()
+
+export const Unused = meta.story({
+  args: { entry: { id: 'wife', name: 'Wife', uses: 0 }, latest: [] },
+})
+
+const event = (startDate: string | null, endDate: string | null) => ({
+  entry: { id: 'ram', name: 'Ramadan', uses: 2, startDate, endDate },
+  noun: 'event',
+})
+
+export const EventWithNoDates = meta.story({ args: event(null, null) })
+
+export const EventWithAStartOnly = meta.story({ args: event(`${year}-02-18`, null) })
+
+export const EventWithAnEndOnly = meta.story({ args: event(null, `${year}-03-19`) })
+
+export const EventWithBothDates = meta.story({ args: event(`${year}-02-18`, `${year}-03-19`) })
+
+export const EventWithTheEndBeforeTheStart = meta.story({
+  args: event(`${year}-02-18`, null),
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.type(canvas.getByLabelText('End'), `${year}-01-01`)
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
+    await expect(await canvas.findByText('The end cannot be before the start.')).toBeVisible()
+    await expect(args.onSave).not.toHaveBeenCalled()
+  },
+})
