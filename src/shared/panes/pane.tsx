@@ -46,19 +46,20 @@ function keepTabInside(event: KeyboardEvent<HTMLElement>) {
 /** A numbered part of a page that takes the keyboard as one unit. */
 export function Pane({ number, usable = true, start, open, className, children }: PaneProps) {
   const id = useId()
+  const moveNumber = number ?? 1
   const ref = useRef<HTMLDivElement>(null)
   const active = usePaneStore((state) => state.active === id)
   const armed = useCommandStore((state) => state.armed)
-  useEffect(() => showPane(id, { number: number ?? 1, usable, start, open, element: ref.current! }))
+  useEffect(() => showPane(id, { number: moveNumber, usable, start, open, element: ref.current! }))
   useEffect(() => () => forgetPane(id), [id])
 
   return (
     <div
       ref={ref}
       data-pane={number}
-      onFocus={(event) => noteFocus(id, number, event.target)}
+      onFocus={(event) => noteFocus(id, moveNumber, event.target)}
       onKeyDown={keepTabInside}
-      onPointerDown={() => usePaneStore.setState({ active: id, activeNumber: number })}
+      onPointerDown={() => usePaneStore.setState({ active: id, activeNumber: moveNumber })}
       className={cn('relative', className)}
     >
       {children}
