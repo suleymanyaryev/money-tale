@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { enterRow } from '@/shared/panes/list-panes'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 
@@ -7,6 +8,12 @@ export function ItemList({ items }: { items: ItemRow[] }) {
   const chosenId = useChosenItem((state) => state.chosen)
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const { id } = items[index]!
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      enterRow(chosenId === id, () => useChosenItem.setState({ chosen: id }))
+      return
+    }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!step) {
       return

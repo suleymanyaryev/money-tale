@@ -1,7 +1,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
@@ -282,5 +284,57 @@ describe('deleting', () => {
     await message()?.undo?.()
 
     expect(message()?.text).toBe('Not undone. The parent no longer exists.')
+  })
+})
+
+function WithPaneKeys() {
+  usePaneCommands()
+  useShortcutListener('/items')
+  return <ItemsPage />
+}
+
+const prefix = (user: ReturnType<typeof userEvent.setup>, key: string) =>
+  user.keyboard(`{Control>}b{/Control}${key}`)
+// happy-dom's `:focus` does not match a select, so the document is asked instead.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: HTMLElement) => document.activeElement === element
+const nameField = () => within(pane()).getByLabelText('Name')
+const badge = (number: string) => screen.getByText(number, { selector: '[data-pane] > span' })
+
+describe('panes', () => {
+  it('opens in the list on the first item, and moves into its form with Enter', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    expect(hasFocus(screen.getByRole('button', { name: 'Apple' }))).toBe(true)
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(useChosenItem.getState().chosen).toBe('cheese')
+    expect(hasFocus(nameField())).toBe(true)
+  })
+
+  it('moves between the list and the form with prefix 1 and prefix 2', async () => {
+    useChosenItem.setState({ chosen: 'potato' })
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    expect(hasFocus(screen.getByRole('button', { name: 'potato' }))).toBe(true)
+
+    await prefix(user, '2')
+    expect(hasFocus(nameField())).toBe(true)
+    await user.tab()
+    await prefix(user, '1')
+    expect(hasFocus(screen.getByRole('button', { name: 'potato' }))).toBe(true)
+    await prefix(user, '2')
+    const parent = within(pane()).getByLabelText('Parent')
+    expect(hasFocus(parent)).toBe(true)
+  })
+
+  it('shows pane 2 dimmed with no item chosen, where prefix 2 does nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(badge('2').className).toContain('border-dashed')
+    await user.keyboard('2')
+    expect(hasFocus(screen.getByRole('button', { name: 'Apple' }))).toBe(true)
   })
 })
