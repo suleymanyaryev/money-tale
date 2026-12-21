@@ -2712,8 +2712,8 @@ describe('panes', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
 
-    await user.click(screen.getByText('Date for all'))
-    act(() => dateField().blur())
+    await user.click(screen.getByText('This batch'))
+    expect(quickLine().matches(':focus')).toBe(false)
     await user.keyboard('x')
 
     expect(dateField().matches(':focus')).toBe(true)
