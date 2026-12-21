@@ -1,0 +1,133 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { matchesShortcut } from '@/shared/commands/shortcut'
+import { cn } from '@/shared/lib/cn'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import type { CategoryLook } from '../logic/category-looks'
+import type { DayCard as DayCardData } from '../logic/day-cards'
+import { monthFlows } from '../logic/month-flows'
+import { monthTabs, shiftMonth } from '../logic/months'
+import { neighbour } from '../logic/neighbour'
+import { useList } from '../stores/list'
+import { chooseTransaction } from '../utils/choose-transaction'
+import { DayCard } from './day-card'
+import { ListHeader } from './list-header'
+import { MonthFlowCard } from './month-flow-card'
+
+interface TransactionsListProps {
+  today: string
+  /** The wallets to choose from, active ones. */
+  wallets: { id: string; name: string; currency: CurrencyCode; balance: number }[]
+  /** Every wallet, archived ones too, because a row may sit in one. */
+  allWallets: Map<string, { name: string; currency: CurrencyCode }>
+  /** The wallet the list shows, or all wallets when undefined. */
+  walletId: string | undefined
+  balance: number
+  missingRates: string[]
+  mainCurrency: CurrencyCode
+  looks: Map<string, CategoryLook>
+  month: string
+  cards: DayCardData[]
+  /** The date of the add pane, while it shows. */
+  addingDate: string | undefined
+  /** The line just entered in the add pane. */
+  newId: string | undefined
+}
+
+export function TransactionsList({
+  today,
+  wallets,
+  allWallets,
+  walletId,
+  balance,
+  missingRates,
+  mainCurrency,
+  looks,
+  month,
+  cards,
+  addingDate,
+  newId,
+}: TransactionsListProps) {
+  const chosenId = useList((state) => state.chosen)
+  const paneOpen = useList((state) => state.paneOpen)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
+  const rows = cards.flatMap((card) => card.rows)
+  const ids = rows.map((row) => row.id)
+  const tabbableId = chosenId && ids.includes(chosenId) ? chosenId : ids[0]
+  const flows = monthFlows(rows, !walletId)
+  const order = ids.join(',')
+
+  useEffect(() => {
+    const box = boxRef.current
+    const rowId = CSS.escape(`transaction-${newId}`)
+    const row = box?.querySelector(`#${rowId}`)
+    // A new line is centred, so it never lands under the undo message at the bottom of the list.
+    const target = row ?? box?.querySelector(`[data-day="${CSS.escape(addingDate ?? '')}"]`)
+    target?.scrollIntoView({ block: row ? 'center' : 'start' })
+  }, [addingDate, newId, month, order])
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.target instanceof HTMLSelectElement) {
+      return
+    }
+    const next = matchesShortcut(event, 'arrowdown') || matchesShortcut(event, 'j')
+    const previous = matchesShortcut(event, 'arrowup') || matchesShortcut(event, 'k')
+    if (next || previous) {
+      const id = neighbour(ids, chosenId, next ? 1 : -1)
+      if (id) {
+        chooseTransaction(id)
+      }
+    } else if (matchesShortcut(event, '[')) {
+      useList.setState({ month: shiftMonth(month, -1) })
+    } else if (matchesShortcut(event, ']')) {
+      useList.setState({ month: shiftMonth(month, 1) })
+    } else {
+      return
+    }
+    // The section shortcuts of the app must not see the keys the list owns.
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  return (
+    <section
+      aria-label="Transactions"
+      onKeyDown={onKeyDown}
+      className={cn(
+        'grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 lg:border-r',
+        paneOpen && 'hidden lg:grid',
+      )}
+    >
+      <h1 className="sr-only">Transactions</h1>
+      <ListHeader
+        wallets={wallets}
+        walletId={walletId}
+        balance={balance}
+        currency={currency}
+        missingRates={missingRates}
+        months={monthTabs(today)}
+        month={month}
+      />
+      <div ref={boxRef} className="grid min-h-0 content-start gap-2.5 overflow-auto px-3.5 pb-4">
+        <MonthFlowCard {...flows} currency={currency} />
+        {cards.length === 0 && (
+          <p className="py-10 text-center text-muted">No transactions this month.</p>
+        )}
+        {cards.map((card) => (
+          <DayCard
+            key={card.date}
+            card={card}
+            looks={looks}
+            wallets={allWallets}
+            currency={currency}
+            showWallet={!walletId}
+            chosenId={chosenId}
+            newId={newId}
+            tabbableId={tabbableId}
+            adding={card.date === addingDate}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}

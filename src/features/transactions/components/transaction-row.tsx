@@ -1,0 +1,62 @@
+import { cn } from '@/shared/lib/cn'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { formatAmount } from '@/shared/money/money'
+import type { CategoryLook } from '../logic/category-looks'
+import type { ListedTransaction } from '../logic/day-cards'
+import { chooseTransaction } from '../utils/choose-transaction'
+import { CategoryLabel } from './category-label'
+import { FinishMark } from './finish-mark'
+
+interface TransactionRowProps {
+  row: ListedTransaction
+  look: CategoryLook | undefined
+  currency: CurrencyCode
+  /** Set when all wallets are shown. */
+  walletName: string | undefined
+  chosen: boolean
+  /** The line just entered in the add pane. */
+  isNew: boolean
+  tabbable: boolean
+}
+
+export function TransactionRow({
+  row,
+  look,
+  currency,
+  walletName,
+  chosen,
+  isNew,
+  tabbable,
+}: TransactionRowProps) {
+  const details = [row.note, walletName].filter(Boolean).join(' · ')
+  return (
+    <li>
+      <button
+        type="button"
+        id={`transaction-${row.id}`}
+        aria-pressed={chosen}
+        aria-current={isNew || undefined}
+        tabIndex={tabbable ? 0 : -1}
+        onClick={() => chooseTransaction(row.id)}
+        className={cn(
+          'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
+          isNew && 'bg-[var(--color-info-soft)]',
+        )}
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold">
+            <CategoryLabel look={look} size={32} />
+          </span>
+          {details && <span className="block truncate text-[13px] text-muted">{details}</span>}
+        </span>
+        <span className="grid justify-items-end">
+          <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
+            {row.amount > 0 && '+'}
+            {formatAmount(row.amount, currency)} {currency}
+          </span>
+          {row.toFinish === 1 && <FinishMark />}
+        </span>
+      </button>
+    </li>
+  )
+}

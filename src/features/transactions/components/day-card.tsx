@@ -3,21 +3,42 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { DayCard as DayCardData } from '../logic/day-cards'
-import { CategoryLabel } from './category-label'
-import { FinishMark } from './finish-mark'
+import { TransactionRow } from './transaction-row'
 
 interface DayCardProps {
   card: DayCardData
   looks: Map<string, CategoryLook>
-  currencyOf: (walletId: string) => CurrencyCode
-  mainCurrency: CurrencyCode
+  wallets: Map<string, { name: string; currency: CurrencyCode }>
+  /** The currency of the day's total. */
+  currency: CurrencyCode
+  /** Set when all wallets are shown, and each row names its wallet. */
+  showWallet: boolean
+  chosenId: string | undefined
+  newId: string | undefined
+  tabbableId: string | undefined
+  /** The day the add pane enters lines on. */
+  adding: boolean
 }
 
-export function DayCard({ card, looks, currencyOf, mainCurrency }: DayCardProps) {
+export function DayCard({
+  card,
+  looks,
+  wallets,
+  currency,
+  showWallet,
+  chosenId,
+  newId,
+  tabbableId,
+  adding,
+}: DayCardProps) {
   return (
     <section
       aria-label={`${card.title} ${card.day} ${card.monthYear}`}
-      className="shrink-0 rounded-xl border border-edge bg-surface"
+      data-day={card.date}
+      className={cn(
+        'shrink-0 overflow-hidden rounded-xl border bg-surface',
+        adding ? 'border-accent/60' : 'border-edge',
+      )}
     >
       <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 pt-2.5 pb-1.5">
         <span className="text-center text-[27px] leading-none font-semibold tabular-nums">
@@ -28,36 +49,23 @@ export function DayCard({ card, looks, currencyOf, mainCurrency }: DayCardProps)
           <span className="text-muted">{card.monthYear}</span>
         </span>
         <span className="font-semibold tabular-nums">
-          {formatAmount(card.total, mainCurrency)} {mainCurrency}
+          {formatAmount(card.total, currency)} {currency}
         </span>
       </div>
-      <ul>
+      <ul className="pb-1">
         {card.rows.map((row) => {
-          const currency = currencyOf(row.walletId)
+          const wallet = wallets.get(row.walletId)!
           return (
-            <li
+            <TransactionRow
               key={row.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 last:pb-2.5"
-            >
-              <span className="min-w-0">
-                <span className="block font-semibold">
-                  <CategoryLabel
-                    look={row.categoryId ? looks.get(row.categoryId) : undefined}
-                    size={32}
-                  />
-                </span>
-                {row.note && (
-                  <span className="block truncate text-[13px] text-muted">{row.note}</span>
-                )}
-              </span>
-              <span className="grid justify-items-end">
-                <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
-                  {row.amount > 0 && '+'}
-                  {formatAmount(row.amount, currency)} {currency}
-                </span>
-                {row.toFinish === 1 && <FinishMark />}
-              </span>
-            </li>
+              row={row}
+              look={row.categoryId ? looks.get(row.categoryId) : undefined}
+              currency={wallet.currency}
+              walletName={showWallet ? wallet.name : undefined}
+              chosen={row.id === chosenId}
+              isNew={row.id === newId}
+              tabbable={row.id === tabbableId}
+            />
           )
         })}
       </ul>

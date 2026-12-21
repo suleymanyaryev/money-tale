@@ -10,6 +10,7 @@ const remembered = vi.hoisted(() => ({
 const setDate = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ setDate }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {

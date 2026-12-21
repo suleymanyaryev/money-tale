@@ -1,0 +1,82 @@
+import preview from '../../../../.storybook/preview'
+import type { CategoryLook } from '../logic/category-looks'
+import type { ListedTransaction } from '../logic/day-cards'
+import { DayCard } from './day-card'
+
+const looks = new Map<string, CategoryLook>([
+  ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
+  ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+])
+const wallets = new Map([
+  ['cash', { name: 'Cash', currency: 'TMT' as const }],
+  ['dollars', { name: 'Dollars', currency: 'USD' as const }],
+])
+const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction => ({
+  id,
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: -2000,
+  rate: 1,
+  categoryId: 'taxi',
+  note: '',
+  toFinish: 0,
+  createdAt: id,
+  ...extra,
+})
+const card = (rows: ListedTransaction[], total: number) => ({
+  date: '2026-12-18',
+  day: '18',
+  title: 'Friday',
+  monthYear: 'December 2026',
+  total,
+  rows,
+})
+
+const meta = preview.meta({
+  component: DayCard,
+  args: {
+    card: card([row('a', { note: 'airport' })], -2000),
+    looks,
+    wallets,
+    currency: 'TMT',
+    showWallet: true,
+    chosenId: undefined,
+    newId: undefined,
+    tabbableId: 'a',
+    adding: false,
+  },
+  decorators: [(Story) => <div className="w-96 bg-sunk p-3.5">{Story()}</div>],
+})
+
+export const Expense = meta.story()
+
+export const ToFinish = meta.story({
+  args: { card: card([row('a', { note: 'airport', toFinish: 1 })], -2000) },
+})
+
+export const NoCategory = meta.story({
+  args: { card: card([row('a', { categoryId: null, toFinish: 1, note: 'lunch' })], -2000) },
+})
+
+export const Income = meta.story({
+  args: { card: card([row('a', { categoryId: 'salary', amount: 900_000 })], 900_000) },
+})
+
+export const SeveralRows = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { note: 'airport' }),
+        row('b', { categoryId: 'salary', amount: 900_000 }),
+        row('c', { categoryId: null, toFinish: 1, walletId: 'dollars', amount: -1000, rate: 19.5 }),
+      ],
+      878_500,
+    ),
+    chosenId: 'b',
+    adding: true,
+  },
+})
+
+export const JustEntered = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), row('b', {})], -4000), newId: 'b' },
+})
