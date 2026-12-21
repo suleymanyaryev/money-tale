@@ -9,21 +9,25 @@ interface ReadsAsProps {
   reading: QuickLineReading
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   categories: { id: string; name: string }[]
+  items: { id: string; name: string }[]
 }
 
-export function ReadsAs({ text, reading, wallets, categories }: ReadsAsProps) {
+export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
   }
   const unreadable = reading.pieces.filter((piece) => piece.kind === 'unreadable')
   const typed = text.trim() !== ''
+  const item = items.find(({ id }) => id === fields.itemId)
+  const categorySource =
+    fields.categorySource === 'item' ? `last with ${item?.name}` : (fields.categorySource ?? '')
   const category = categories.find(({ id }) => id === fields.categoryId)
   const wallet = wallets.find(({ id }) => id === fields.walletId)
 
   const rows: { field: string; value: string; source: string; muted?: boolean; warn?: boolean }[] =
     [
-      { field: 'Item', value: '—', source: '', muted: true },
+      { field: 'Item', value: item?.name ?? '—', source: item ? 'typed' : '', muted: !item },
       fields.amount === undefined
         ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
         : {
@@ -34,7 +38,7 @@ export function ReadsAs({ text, reading, wallets, categories }: ReadsAsProps) {
       {
         field: 'Category',
         value: category?.name ?? 'none',
-        source: category ? 'typed' : '',
+        source: categorySource,
         muted: !category,
       },
       {

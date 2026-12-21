@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import { readQuickLine } from '../logic/quick-line'
+import { highlighted, moveHighlight, suggestionsFor, type Suggestion } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { setQuickLineText } from '../utils/add-pane-settings'
+import { createItem } from '../utils/create-item'
 import { enterLine } from '../utils/enter-line'
 import { ReadsAs } from './reads-as'
+import { SuggestionList } from './suggestion-list'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
+  items: { id: string; name: string }[]
+  lastCategories: Record<string, string>
   date: string
   walletId: string
   today: string
@@ -19,15 +24,17 @@ interface QuickLineProps {
 }
 
 const examples = [
+  ['potato 11.64', 'Item and amount'],
   ['/taxi 20+15+20', 'Taxi, with the sum 55 stored'],
-  ['12,5 ?', 'No category, marked to finish'],
-  ['/taxi 8 date:12-18', 'On 18 December, not the day at the top'],
   ['$card 30 ; paid at the door', 'Wallet Card for this line, with a note'],
+  ['bread 6 ? date:12-17', 'To finish, on another day'],
 ]
 
 export function QuickLine({
   categories,
   wallets,
+  items,
+  lastCategories,
   date,
   walletId,
   today,
@@ -36,8 +43,24 @@ export function QuickLine({
   const inputRef = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(initialText)
   const [refusal, setRefusal] = useState<string>()
+  // Where the arrows put the choice among the suggestions, until the text changes.
+  const [moved, setMoved] = useState<number>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
-  const reading = readQuickLine({ text, categories, wallets, date, walletId, today })
+  const reading = readQuickLine({
+    text,
+    categories,
+    wallets,
+    items,
+    lastCategories,
+    date,
+    walletId,
+    today,
+  })
+  const { typing } = reading
+  const suggestions = typing
+    ? suggestionsFor(typing.list, typing.text, { items, categories, wallets })
+    : []
+  const highlight = highlighted(suggestions, moved)
 
   useEffect(() => inputRef.current?.focus(), [])
 
@@ -45,6 +68,7 @@ export function QuickLine({
     setText(next)
     void setQuickLineText(next)
     setRefusal(undefined)
+    setMoved(undefined)
   }
 
   async function enter() {
@@ -60,8 +84,47 @@ export function QuickLine({
     }
   }
 
+  async function take(suggestion: Suggestion) {
+    const refused = suggestion.create ? await createItem(suggestion.name) : undefined
+    if (refused) {
+      setRefusal(refused)
+      return
+    }
+    change(`${text.slice(0, typing!.start)}${suggestion.name} `)
+    inputRef.current?.focus()
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (suggestions.length > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault()
+      setMoved(moveHighlight(suggestions.length, highlight, event.key))
+    } else if (suggestions.length > 0 && event.key === 'Tab') {
+      event.preventDefault()
+      // Tab takes "Create …" on purpose, which Enter does only after the arrows chose it.
+      void take(suggestions[highlight ?? suggestions.length - 1]!)
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      const chosen = highlight === undefined ? undefined : suggestions[highlight]
+      const equalsTyped = chosen?.name.toLowerCase() === typing?.text.trim().toLowerCase()
+      if (chosen && (!equalsTyped || chosen.create)) {
+        void take(chosen)
+      } else {
+        void enter()
+      }
+    } else if (event.key === 'Escape') {
+      change('')
+    }
+  }
+
   return (
     <div className="grid gap-2 border-t border-edge bg-sunk px-5 py-3">
+      {suggestions.length > 0 && (
+        <SuggestionList
+          suggestions={suggestions}
+          highlight={highlight}
+          onPick={(suggestion) => void take(suggestion)}
+        />
+      )}
       {batchIsEmpty && text === '' && (
         <ul aria-label="Example lines" className="grid gap-1 text-[13px]">
           {examples.map(([line, shows]) => (
@@ -83,14 +146,7 @@ export function QuickLine({
             onChange={(event) => {
               change(event.target.value)
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                void enter()
-              } else if (event.key === 'Escape') {
-                change('')
-              }
-            }}
+            onKeyDown={onKeyDown}
             className="min-h-11 rounded-ui border border-field bg-surface px-3 text-[15px]"
           />
           <p
@@ -100,7 +156,13 @@ export function QuickLine({
             {refusal ? `Nothing saved. ${refusal}` : 'Enter saves the line · Esc clears it'}
           </p>
         </div>
-        <ReadsAs text={text} reading={reading} wallets={wallets} categories={categories} />
+        <ReadsAs
+          text={text}
+          reading={reading}
+          wallets={wallets}
+          categories={categories}
+          items={items}
+        />
       </div>
     </div>
   )

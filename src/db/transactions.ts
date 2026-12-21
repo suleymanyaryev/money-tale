@@ -12,6 +12,7 @@ const transactionColumns = [
   'amount',
   'rate',
   'category_id as categoryId',
+  'item_id as itemId',
   'note',
   'to_finish as toFinish',
   'created_at as createdAt',
@@ -32,12 +33,28 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
 export const transactionsByIdsQuery = (ids: string[]) =>
   db.selectFrom('transactions').select(transactionColumns).where('id', 'in', ids)
 
+/** The newest transaction by `created_at` that has the item and a category decides. */
+export const lastCategoryOfItemsQuery = db
+  .selectFrom('transactions as t')
+  .select(['t.item_id as itemId', 't.category_id as categoryId'])
+  .where('t.item_id', 'is not', null)
+  .where('t.category_id', 'is not', null)
+  .where('t.created_at', '=', (eb) =>
+    eb
+      .selectFrom('transactions as newer')
+      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
+      .whereRef('newer.item_id', '=', 't.item_id')
+      .where('newer.category_id', 'is not', null),
+  )
+  .$narrowType<{ itemId: string; categoryId: string }>()
+
 export interface TransactionDraft {
   date: string
   walletId: string
   /** Whole minor units, unsigned. Adding gives it the sign of the category. */
   amount: number
   categoryId: string | null
+  itemId: string | null
   note: string
   toFinish: boolean
 }
@@ -76,6 +93,10 @@ export async function addTransaction(draft: TransactionDraft) {
       sign = category.kind === 'income' ? 1 : -1
     }
 
+    if (draft.itemId) {
+      await assertExists(tx, 'items', draft.itemId, 'The item')
+    }
+
     const rate = await rateOn(tx, wallet.currency, draft.date)
     const now = new Date().toISOString()
     const row: Database['transactions'] = {
@@ -85,7 +106,7 @@ export async function addTransaction(draft: TransactionDraft) {
       amount: sign * draft.amount,
       rate,
       category_id: draft.categoryId,
-      item_id: null,
+      item_id: draft.itemId,
       note: draft.note,
       to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
       created_at: now,

@@ -9,10 +9,11 @@ import { FinishMark } from './finish-mark'
 interface BatchGridProps {
   rows: ListedTransaction[]
   looks: Map<string, CategoryLook>
+  items: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
 }
 
-export function BatchGrid({ rows, looks, wallets }: BatchGridProps) {
+export function BatchGrid({ rows, looks, items, wallets }: BatchGridProps) {
   if (rows.length === 0) {
     return (
       <div className="grid content-center justify-items-center gap-1 py-10 text-center text-muted">
@@ -57,7 +58,9 @@ export function BatchGrid({ rows, looks, wallets }: BatchGridProps) {
             const wallet = wallets.find(({ id }) => id === row.walletId)!
             return (
               <tr key={row.id} className="h-10 border-b border-edge">
-                <td className="px-2 font-semibold" />
+                <td className="px-2 font-semibold">
+                  {items.find(({ id }) => id === row.itemId)?.name}
+                </td>
                 <td className="px-2 text-right tabular-nums">
                   {formatAmount(Math.abs(row.amount), wallet.currency)}
                 </td>

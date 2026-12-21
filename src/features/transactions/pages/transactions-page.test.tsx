@@ -10,11 +10,19 @@ import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { TransactionsPage } from './transactions-page'
 
-const queries = vi.hoisted(() => ({ wallets: {}, categories: {}, rates: {} }))
+const queries = vi.hoisted(() => ({
+  wallets: {},
+  categories: {},
+  rates: {},
+  items: {},
+  lastCategories: {},
+}))
 const stored = vi.hoisted(() => ({
   wallets: [] as unknown[],
   categories: [] as unknown[],
   rates: [] as unknown[],
+  items: [] as unknown[],
+  lastCategories: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string }[] | undefined,
   settings: Object.fromEntries<string>([]),
@@ -60,6 +68,12 @@ vi.mock('@/db/use-live-query', async () => {
       if (query === queries.rates) {
         return stored.rates
       }
+      if (query === queries.items) {
+        return stored.items
+      }
+      if (query === queries.lastCategories) {
+        return stored.lastCategories
+      }
       const { month, walletId, ids } = query as RowQuery
       return stored.rows?.filter((row) =>
         ids
@@ -78,8 +92,11 @@ const addTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
+  lastCategoryOfItemsQuery: queries.lastCategories,
   addTransaction,
 }))
+const addItem = vi.hoisted(() => vi.fn())
+vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
@@ -112,7 +129,13 @@ const category = (id: string, name: string, extra = {}) => ({
 /** What addTransaction would store and the live queries would then show. */
 function saved(
   id: string,
-  input: { amount: number; categoryId: string | null; date: string; walletId: string },
+  input: {
+    amount: number
+    categoryId: string | null
+    itemId?: string | null
+    date: string
+    walletId: string
+  },
 ) {
   const sign = input.categoryId === 'salary' ? 1 : -1
   return {
@@ -122,6 +145,7 @@ function saved(
     amount: sign * input.amount,
     rate: 1,
     categoryId: input.categoryId,
+    itemId: input.itemId ?? null,
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     createdAt: id,
@@ -132,7 +156,17 @@ beforeEach(() => {
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
   stored.rates = []
+  stored.items = [
+    { id: 'potato', name: 'Potato', parentId: null },
+    { id: 'bread', name: 'Bread', parentId: null },
+  ]
+  stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
   stored.rows = []
+  addItem.mockReset().mockImplementation((name: string) => {
+    stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
   let count = 0
   addTransaction.mockReset().mockImplementation((draft: Parameters<typeof saved>[1]) => {
     const row = saved(`t${++count}`, draft)
@@ -272,6 +306,7 @@ describe('entering a line', () => {
       walletId: 'cash',
       amount: 5500,
       categoryId: 'taxi',
+      itemId: null,
       note: '',
       toFinish: false,
     })
@@ -691,11 +726,11 @@ describe('the Reads as box', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'potato 20 @wife')
+    await user.type(quickLine(), 'mango 20 @wife')
 
-    const potato = box().getByText('potato')
-    expect(potato.parentElement?.textContent).toContain('Items come next')
-    expect(potato.parentElement?.className).toContain('text-danger')
+    const mango = box().getByText('mango')
+    expect(mango.parentElement?.textContent).toContain('No item “mango”')
+    expect(mango.parentElement?.className).toContain('text-danger')
     expect(box().getByText('@wife')).toBeTruthy()
     expect(box().queryByText('ready, Enter saves')).toBeNull()
   })
@@ -713,6 +748,7 @@ describe('entering the whole line', () => {
       walletId: 'card',
       amount: 2000,
       categoryId: 'taxi',
+      itemId: null,
       note: 'at the door',
       toFinish: false,
     })
@@ -764,6 +800,217 @@ describe('entering the whole line', () => {
   })
 })
 
+describe('items', () => {
+  it('reads a known item, fills its last category and says where it came from', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 11.64')
+
+    expect(box().getByText('Item').nextSibling?.textContent).toBe('Potatotyped')
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Taxilast with Potato')
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('no')
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'potato', categoryId: 'taxi', amount: 1164 }),
+    )
+  })
+
+  it('keeps a category that is typed over the one filled in', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 5 /salary')
+
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Salarytyped')
+  })
+
+  it('refuses an item that is not known and does not create it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango 5{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. No item “mango”')
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addItem).not.toHaveBeenCalled()
+  })
+
+  it('shows the item as the title of its row, with the category under it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 11.64{Enter}')
+
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('Potato')).toBeTruthy()
+    expect(within(card).getByText('Taxi · Cash')).toBeTruthy()
+  })
+})
+
+const suggestions = () => screen.queryByRole('listbox', { name: 'Suggestions' })
+const options = () =>
+  within(suggestions()!)
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+const picked = () =>
+  within(suggestions()!)
+    .queryAllByRole('option', { selected: true })
+    .map((option) => option.textContent)
+
+describe('suggestions', () => {
+  it('show the items for the name at the end of the line, with "Create …" last', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 br')
+
+    expect(options()).toEqual(['Bread', 'Create “br”'])
+    expect(picked()).toEqual(['Bread'])
+  })
+
+  it('show active categories after / and active wallets after $, and never create them', async () => {
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('old', 'Taxi old', { archived: 1 }),
+      category('child', 'Taxi night', { parent_id: 'taxi' }),
+    ]
+    stored.wallets = [wallet('cash', 'Cash', 0), wallet('old', 'Old', 0, { archived: 1 })]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    expect(options()).toEqual(['Taxi', 'Taxi night'])
+    await user.clear(quickLine())
+    await user.type(quickLine(), '$o')
+    expect(suggestions()).toBeNull()
+    await user.clear(quickLine())
+    await user.type(quickLine(), '$c')
+    expect(options()).toEqual(['Cash'])
+  })
+
+  it('are gone once the name is followed by a space or an amount', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'bread ')
+    expect(suggestions()).toBeNull()
+    await user.type(quickLine(), '5')
+    expect(suggestions()).toBeNull()
+  })
+
+  it('are chosen with Up and Down, and Tab takes the chosen one', async () => {
+    stored.items = [
+      { id: 'potato', name: 'Potato', parentId: null },
+      { id: 'roast', name: 'Pot roast', parentId: null },
+    ]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 po')
+    expect(picked()).toEqual(['Potato'])
+    await user.keyboard('{ArrowDown}')
+    expect(picked()).toEqual(['Pot roast'])
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(picked()).toEqual(['Create “po”'])
+    await user.keyboard('{ArrowDown}{ArrowDown}{Tab}')
+
+    expect(quickLine()).toHaveProperty('value', '5 Pot roast ')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('are taken by a click', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    await user.click(screen.getByRole('option', { name: 'Taxi' }))
+
+    expect(quickLine()).toHaveProperty('value', '/Taxi ')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('take the chosen one on Enter, which does not save the line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 br{Enter}')
+
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('enter the line in one press when the chosen one equals what was typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 BREAD{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'bread', amount: 500 }),
+    )
+    expect(quickLine()).toHaveProperty('value', '')
+  })
+
+  it('never take "Create …" on Enter unless the arrows chose it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Enter}')
+
+    expect(addItem).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 mango')
+    expect(screen.getByRole('status').textContent).toContain('No item “mango”')
+  })
+
+  it('take "Create …" on Enter after the arrows chose it, and then read the new item', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{ArrowDown}{Enter}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 mango ')
+    expect(box().getByText('Item').nextSibling?.textContent).toBe('mangotyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('take "Create …" directly on Tab', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(addItem).toHaveBeenCalledWith('mango')
+    expect(quickLine()).toHaveProperty('value', '5 mango ')
+    expect(quickLine().matches(':focus')).toBe(true)
+  })
+
+  it('take the chosen one, not "Create …", on Tab when there is another', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 br{Tab}')
+
+    expect(addItem).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '5 Bread ')
+  })
+
+  it('say why when the item cannot be created', async () => {
+    addItem.mockRejectedValue(new IntegrityError('Another item already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain('Another item already has this name.')
+    expect(quickLine()).toHaveProperty('value', '5 mango')
+  })
+})
+
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
 describe('the example lines', () => {
@@ -771,6 +1018,7 @@ describe('the example lines', () => {
     render(<TransactionsPage />)
 
     expect(within(examples()!).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(examples()!).getByText('potato 11.64')).toBeTruthy()
   })
 
   it('go away once something is typed', async () => {

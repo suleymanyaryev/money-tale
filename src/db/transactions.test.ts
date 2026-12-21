@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from './integrity'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { addTransaction, transactionsByIdsQuery, transactionsOfMonthQuery } from './transactions'
+import {
+  addTransaction,
+  lastCategoryOfItemsQuery,
+  transactionsByIdsQuery,
+  transactionsOfMonthQuery,
+} from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -32,6 +37,13 @@ async function insertCategory(id: string, kind: string, archived = 0) {
   )
 }
 
+async function insertItem(id: string) {
+  await tx.execute(
+    'INSERT INTO items (id, name, parent_id, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+    [id, id, 'now', 'now'],
+  )
+}
+
 async function insertUsdRate(rate: number, startDate: string) {
   await tx.execute(
     'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -53,6 +65,7 @@ const draft = (extra = {}) => ({
   walletId: seed.tmtWallet,
   amount: 1500,
   categoryId: seed.expense as string | null,
+  itemId: null as string | null,
   note: '',
   toFinish: false,
   ...extra,
@@ -137,6 +150,21 @@ describe('adding a transaction', () => {
     await expect(addTransaction(draft({ walletId: 'wallet-old' }))).rejects.toThrow('archived')
   })
 
+  it('keeps the item', async () => {
+    await insertItem('potato')
+
+    const row = await addTransaction(draft({ itemId: 'potato' }))
+    expect(await stored(row.id)).toMatchObject({ item_id: 'potato' })
+  })
+
+  it('refuses an item that is gone', async () => {
+    const failure = addTransaction(draft({ itemId: 'nowhere' }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The item no longer exists')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
   it('refuses a category that is gone or archived', async () => {
     await insertCategory('category-old', 'expense', 1)
 
@@ -187,5 +215,39 @@ describe('reading transactions', () => {
     const rows = await compiled(transactionsByIdsQuery([three.id, one.id]))
     expect(new Set(rows.map((row) => row.id))).toEqual(new Set([one.id, three.id]))
     expect(await compiled(transactionsByIdsQuery([]))).toEqual([])
+  })
+})
+
+async function enter(itemId: string, categoryId: string | null, createdAt: string) {
+  const row = await addTransaction(draft({ itemId, categoryId }))
+  await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [createdAt, row.id])
+}
+
+describe('the category last used with an item', () => {
+  it('is the category of the newest transaction with that item', async () => {
+    await insertItem('potato')
+    await insertItem('bread')
+    await insertCategory('category-food', 'expense')
+    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
+    await enter('potato', 'category-food', '2026-12-05T10:00:00.000Z')
+    await enter('potato', seed.income, '2026-12-03T10:00:00.000Z')
+    await enter('bread', seed.expense, '2026-12-02T10:00:00.000Z')
+
+    const rows = await compiled(lastCategoryOfItemsQuery)
+    expect(rows).toHaveLength(2)
+    expect(rows).toContainEqual({ itemId: 'potato', categoryId: 'category-food' })
+    expect(rows).toContainEqual({ itemId: 'bread', categoryId: seed.expense })
+  })
+
+  it('skips transactions with no category, and items never used', async () => {
+    await insertItem('potato')
+    await insertItem('bread')
+    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
+    await enter('potato', null, '2026-12-05T10:00:00.000Z')
+    await addTransaction(draft({ itemId: null }))
+
+    expect(await compiled(lastCategoryOfItemsQuery)).toEqual([
+      { itemId: 'potato', categoryId: seed.expense },
+    ])
   })
 })

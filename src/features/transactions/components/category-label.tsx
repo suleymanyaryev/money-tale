@@ -4,10 +4,12 @@ import type { CategoryLook } from '../logic/category-looks'
 interface CategoryLabelProps {
   look: CategoryLook | undefined
   size: number
+  /** Written in place of the category name, such as the item. */
+  title?: string
 }
 
 /** The icon and name of a category, or an empty dashed square and "No category". */
-export function CategoryLabel({ look, size }: CategoryLabelProps) {
+export function CategoryLabel({ look, size, title }: CategoryLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {look ? (
@@ -19,8 +21,8 @@ export function CategoryLabel({ look, size }: CategoryLabelProps) {
           style={{ width: size, height: size }}
         />
       )}
-      <span className={look ? 'truncate' : 'truncate text-caution'}>
-        {look?.name ?? 'No category'}
+      <span className={look || title ? 'truncate' : 'truncate text-caution'}>
+        {title ?? look?.name ?? 'No category'}
       </span>
     </span>
   )

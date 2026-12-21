@@ -15,6 +15,9 @@ interface AddPaneProps {
   /** Every wallet, archived ones too, because a batch row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
   categories: { id: string; name: string; archived: number }[]
+  items: { id: string; name: string }[]
+  /** The category last used with each item, by item id. */
+  lastCategories: Record<string, string>
   looks: Map<string, CategoryLook>
   date: string
   walletId: string
@@ -24,7 +27,17 @@ interface AddPaneProps {
 
 const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 
-export function AddPane({ wallets, categories, looks, date, walletId, today, text }: AddPaneProps) {
+export function AddPane({
+  wallets,
+  categories,
+  items,
+  lastCategories,
+  looks,
+  date,
+  walletId,
+  today,
+  text,
+}: AddPaneProps) {
   const ids = useBatch((state) => state.ids)
   const found = useLiveQuery(transactionsByIdsQuery(ids))
   const rows = ids.flatMap((id) => found?.find((row) => row.id === id) ?? [])
@@ -113,11 +126,13 @@ export function AddPane({ wallets, categories, looks, date, walletId, today, tex
         </div>
       </div>
 
-      <BatchGrid rows={rows} looks={looks} wallets={wallets} />
+      <BatchGrid rows={rows} looks={looks} items={items} wallets={wallets} />
 
       <QuickLine
         categories={categories.filter(({ archived }) => !archived)}
         wallets={wallets.filter(({ archived }) => !archived)}
+        items={items}
+        lastCategories={lastCategories}
         date={date}
         walletId={walletId}
         today={today}

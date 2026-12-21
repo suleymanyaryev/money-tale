@@ -25,6 +25,7 @@ interface TransactionsListProps {
   missingRates: string[]
   mainCurrency: CurrencyCode
   looks: Map<string, CategoryLook>
+  itemNames: Map<string, string>
   month: string
   cards: DayCardData[]
   /** The date of the add pane, while it shows. */
@@ -42,6 +43,7 @@ export function TransactionsList({
   missingRates,
   mainCurrency,
   looks,
+  itemNames,
   month,
   cards,
   addingDate,
@@ -118,6 +120,7 @@ export function TransactionsList({
             key={card.date}
             card={card}
             looks={looks}
+            itemNames={itemNames}
             wallets={allWallets}
             currency={currency}
             showWallet={!walletId}
