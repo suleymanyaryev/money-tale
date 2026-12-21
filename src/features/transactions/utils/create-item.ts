@@ -1,7 +1,6 @@
 import { addItem } from '@/db/items'
 import { IntegrityError } from '@/db/integrity'
 
-/** Makes the item. Returns its id, or why it was not made. */
 export async function createItem(name: string): Promise<{ id: string } | { refusal: string }> {
   try {
     return await addItem(name)

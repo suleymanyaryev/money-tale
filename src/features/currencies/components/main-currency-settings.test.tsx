@@ -21,11 +21,8 @@ vi.mock('@/db/use-live-query', () => ({
     return query === transactionsExistQuery ? stored.transactions : stored.rates
   },
 }))
-vi.mock('@/db/data-settings', () => ({
-  setMainCurrency,
-  mainCurrencyQuery: mainQuery,
-  transactionsExistQuery,
-}))
+vi.mock('@/db/data-settings', () => ({ setMainCurrency, mainCurrencyQuery: mainQuery }))
+vi.mock('@/db/transactions', () => ({ transactionsExistQuery }))
 vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 
 beforeEach(() => {

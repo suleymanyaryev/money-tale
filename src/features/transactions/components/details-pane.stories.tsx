@@ -1,4 +1,4 @@
-import { expect, fn } from 'storybook/test'
+import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
@@ -38,12 +38,9 @@ const meta = preview.meta({
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
       { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
     ],
-    onEdit: fn(async () => {}),
-    onSwitchFinish: fn(async () => {}),
-    onDelete: fn(async () => {}),
   },
   beforeEach: () => {
-    useDetails.setState({ at: 0, editing: undefined })
+    useDetails.setState({ at: 0, editing: undefined, focus: false })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],

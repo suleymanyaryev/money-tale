@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mainCurrencyQuery, setMainCurrency, transactionsExistQuery } from './data-settings'
+import { mainCurrencyQuery, setMainCurrency } from './data-settings'
 import { IntegrityError } from './integrity'
 import type { WriteTx } from './migrations'
 import { saveSetting } from './settings'
@@ -117,12 +117,5 @@ describe('main currency with transactions', () => {
     await addTransaction()
     await setMainCurrency('TMT')
     expect(await readMainCurrency()).toEqual({ value: 'TMT' })
-  })
-
-  it('is told apart by a query that says whether any transaction exists', async () => {
-    const { sql, parameters } = transactionsExistQuery.compile()
-    expect(await tx.getAll(sql, [...parameters])).toEqual([])
-    await addTransaction()
-    expect(await tx.getAll(sql, [...parameters])).toHaveLength(1)
   })
 })

@@ -1,4 +1,5 @@
 import { matchesShortcut } from '@/shared/commands/shortcut'
+import type { KeyPress } from './key-press'
 
 export interface GridState {
   row: number
@@ -19,14 +20,11 @@ export type GridAction =
   | { kind: 'edit'; text?: string }
   | { kind: 'keep'; to: GridMove }
 
-type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
-
 interface Size {
   rows: number
   cols: number
 }
 
-/** What a key does in the grid, or undefined when it is not the grid's. */
 export function gridKey(
   { row, col, editing }: GridState,
   press: KeyPress,

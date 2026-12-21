@@ -71,7 +71,7 @@ export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsPr
       aria-label="Reads as"
       className={cn(
         'rounded-xl border bg-surface px-3 py-2 text-[13px]',
-        unreadable.length > 0 ? 'border-[var(--color-error-border)]' : 'border-edge',
+        unreadable.length > 0 ? 'border-danger-edge' : 'border-edge',
       )}
     >
       <h2 className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
@@ -94,7 +94,7 @@ export function ReadsAs({ text, reading, wallets, categories, items }: ReadsAsPr
       {unreadable.map((piece) => (
         <p
           key={piece.start}
-          className="mt-1 rounded-ui bg-[var(--color-error-soft)] px-2 py-1 text-xs text-danger"
+          className="mt-1 rounded-ui bg-danger-soft px-2 py-1 text-xs text-danger"
         >
           <b>{text.slice(piece.start, piece.end)}</b> cannot be read: {piece.reason}
         </p>

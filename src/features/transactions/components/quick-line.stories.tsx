@@ -1,0 +1,58 @@
+import { expect, userEvent } from 'storybook/test'
+import preview from '../../../../.storybook/preview'
+import { useBatch } from '../stores/batch'
+import { useGrid } from '../stores/grid'
+import { QuickLine } from './quick-line'
+
+const meta = preview.meta({
+  component: QuickLine,
+  args: {
+    categories: [
+      { id: 'taxi', name: 'Taxi' },
+      { id: 'salary', name: 'Salary' },
+    ],
+    wallets: [
+      { id: 'cash', name: 'Cash', currency: 'TMT' },
+      { id: 'card', name: 'Card', currency: 'TMT' },
+    ],
+    items: [{ id: 'potato', name: 'Potato' }],
+    lastCategories: {},
+    date: '2026-12-18',
+    walletId: 'cash',
+    today: '2026-12-18',
+    initialText: '',
+  },
+  beforeEach: () => {
+    useBatch.setState({ ids: [], empty: {} })
+    useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
+  },
+  decorators: [(Story) => <div className="w-[900px]">{Story()}</div>],
+  parameters: { layout: 'fullscreen' },
+})
+
+export const EmptyBatchWithExamples = meta.story({
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('list', { name: 'Example lines' })).toBeVisible()
+  },
+})
+
+export const ALineThatIsRead = meta.story({
+  args: { initialText: '/taxi 20+15 $card ; at the door' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Enter saves the line · Esc clears it')).toBeVisible()
+  },
+})
+
+export const WithSuggestions = meta.story({
+  args: { initialText: 'pot' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('option', { name: 'Potato' })).toBeVisible()
+  },
+})
+
+export const ARefusal = meta.story({
+  play: async ({ canvas }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Quick line' }), '{Enter}')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Nothing saved.')
+  },
+})

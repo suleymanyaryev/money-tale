@@ -30,6 +30,8 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
   return walletId ? query.where('wallet_id', '=', walletId) : query
 }
 
+export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)
+
 export const transactionsByIdsQuery = (ids: string[]) =>
   db.selectFrom('transactions').select(transactionColumns).where('id', 'in', ids)
 
