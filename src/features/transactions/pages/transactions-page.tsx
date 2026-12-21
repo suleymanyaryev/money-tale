@@ -15,6 +15,7 @@ import { walletsTotal } from '@/features/wallets'
 import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
+import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
 import { DetailsPane } from '../components/details-pane'
 import { TransactionsList } from '../components/transactions-list'
@@ -85,21 +86,31 @@ export function TransactionsPage() {
 
   return (
     <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
-      <TransactionsList
-        today={today}
-        wallets={active}
-        allWallets={walletsById}
-        walletId={shownWallet?.id}
-        balance={shownWallet ? shownWallet.balance : total}
-        missingRates={shownWallet ? [] : missing}
-        mainCurrency={main.code}
-        looks={looks}
-        itemNames={itemNames}
-        month={month}
-        cards={dayCards(rows, today, !shownWallet)}
-        addingDate={adding ? date : undefined}
-        newId={adding ? newId : undefined}
-      />
+      {/*
+        The undo message sits under the list at laptop width, so it never covers the quick line.
+        On a phone the list may be hidden, so there the place is fixed above the bottom bar.
+      */}
+      <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
+        <TransactionsList
+          today={today}
+          wallets={active}
+          allWallets={walletsById}
+          walletId={shownWallet?.id}
+          balance={shownWallet ? shownWallet.balance : total}
+          missingRates={shownWallet ? [] : missing}
+          mainCurrency={main.code}
+          looks={looks}
+          itemNames={itemNames}
+          month={month}
+          cards={dayCards(rows, today, !shownWallet)}
+          addingDate={adding ? date : undefined}
+          newId={adding ? newId : undefined}
+        />
+        <div
+          ref={placeMessageHere}
+          className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5"
+        />
+      </div>
       <section
         aria-label="Add"
         className={cn('min-h-0 min-w-0', adding ? !paneOpen && 'hidden lg:block' : 'hidden')}

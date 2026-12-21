@@ -5,6 +5,7 @@ import { useToday } from '@/shared/date/use-today'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { shiftDay } from './logic/days'
 import { setDate } from './utils/add-pane-settings'
+import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { openAdd } from './utils/open-add'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -25,6 +26,25 @@ export function useTransactionsCommands() {
           void navigate({ to: '/' })
           openAdd()
         },
+      },
+      {
+        id: 'empty-row',
+        title: 'Add pane: empty row',
+        shortcut: 'alt+r',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        run: () => {
+          void navigate({ to: '/' })
+          addEmptyRow()
+        },
+      },
+      {
+        id: 'clear-batch',
+        title: 'Add pane: clear the batch',
+        shortcut: 'alt+c',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        run: clearBatch,
       },
       {
         id: 'date-back',

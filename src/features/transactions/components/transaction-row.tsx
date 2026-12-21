@@ -17,6 +17,8 @@ interface TransactionRowProps {
   chosen: boolean
   /** The line just entered in the add pane. */
   isNew: boolean
+  /** The row is selected in the batch grid. */
+  inGrid: boolean
   tabbable: boolean
 }
 
@@ -28,6 +30,7 @@ export function TransactionRow({
   walletName,
   chosen,
   isNew,
+  inGrid,
   tabbable,
 }: TransactionRowProps) {
   const details = [itemName && look?.name, row.note, walletName].filter(Boolean).join(' · ')
@@ -38,11 +41,13 @@ export function TransactionRow({
         id={`transaction-${row.id}`}
         aria-pressed={chosen}
         aria-current={isNew || undefined}
+        data-in-grid={inGrid || undefined}
         tabIndex={tabbable ? 0 : -1}
         onClick={() => chooseTransaction(row.id)}
         className={cn(
           'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
           isNew && 'bg-[var(--color-info-soft)]',
+          inGrid && 'ring-2 ring-accent ring-inset',
         )}
       >
         <span className="min-w-0">

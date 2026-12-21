@@ -16,6 +16,8 @@ interface DayCardProps {
   showWallet: boolean
   chosenId: string | undefined
   newId: string | undefined
+  /** The row selected in the batch grid. */
+  gridRowId: string | undefined
   tabbableId: string | undefined
   /** The day the add pane enters lines on. */
   adding: boolean
@@ -30,6 +32,7 @@ export function DayCard({
   showWallet,
   chosenId,
   newId,
+  gridRowId,
   tabbableId,
   adding,
 }: DayCardProps) {
@@ -67,6 +70,7 @@ export function DayCard({
               walletName={showWallet ? wallet.name : undefined}
               chosen={row.id === chosenId}
               isNew={row.id === newId}
+              inGrid={row.id === gridRowId}
               tabbable={row.id === tabbableId}
             />
           )

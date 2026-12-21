@@ -6,9 +6,12 @@ import { dayHeading } from '../logic/days'
 import { readQuickLine } from '../logic/quick-line'
 import { highlighted, moveHighlight, suggestionsFor, type Suggestion } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
+import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createItem } from '../utils/create-item'
 import { enterLine } from '../utils/enter-line'
+import { focusList } from '../utils/focus-list'
+import { selectLastRow } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
 import { SuggestionList } from './suggestion-list'
 
@@ -62,6 +65,10 @@ export function QuickLine({
     : []
   const highlight = highlighted(suggestions, moved)
 
+  const hint =
+    text === ''
+      ? 'Esc on an empty line goes to the list · ↑ the last row'
+      : 'Enter saves the line · Esc clears it'
   useEffect(() => inputRef.current?.focus(), [])
 
   function change(next: string) {
@@ -85,13 +92,21 @@ export function QuickLine({
   }
 
   async function take(suggestion: Suggestion) {
-    const refused = suggestion.create ? await createItem(suggestion.name) : undefined
-    if (refused) {
-      setRefusal(refused)
+    const created = suggestion.create ? await createItem(suggestion.name) : undefined
+    if (created && 'refusal' in created) {
+      setRefusal(created.refusal)
       return
     }
     change(`${text.slice(0, typing!.start)}${suggestion.name} `)
     inputRef.current?.focus()
+  }
+
+  function escape() {
+    if (text === '') {
+      focusList()
+    } else {
+      change('')
+    }
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -111,8 +126,11 @@ export function QuickLine({
       } else {
         void enter()
       }
+    } else if (text === '' && event.key === 'ArrowUp') {
+      event.preventDefault()
+      selectLastRow()
     } else if (event.key === 'Escape') {
-      change('')
+      escape()
     }
   }
 
@@ -147,13 +165,14 @@ export function QuickLine({
               change(event.target.value)
             }}
             onKeyDown={onKeyDown}
+            onFocus={() => useGrid.setState({ selected: undefined, editing: undefined })}
             className="min-h-11 rounded-ui border border-field bg-surface px-3 text-[15px]"
           />
           <p
             role="status"
             className={cn('min-h-4 text-xs', refusal ? 'font-semibold text-danger' : 'text-muted')}
           >
-            {refusal ? `Nothing saved. ${refusal}` : 'Enter saves the line · Esc clears it'}
+            {refusal ? `Nothing saved. ${refusal}` : hint}
           </p>
         </div>
         <ReadsAs

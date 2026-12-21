@@ -45,6 +45,7 @@ const meta = preview.meta({
     showWallet: true,
     chosenId: undefined,
     newId: undefined,
+    gridRowId: undefined,
     tabbableId: 'a',
     adding: false,
   },

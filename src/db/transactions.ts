@@ -71,28 +71,8 @@ export async function addTransaction(draft: TransactionDraft) {
   }
 
   return powerSync.writeTransaction(async (tx) => {
-    await assertExists(tx, 'wallets', draft.walletId, 'The wallet')
-    const wallet = (await tx.getOptional<Database['wallets']>(
-      'SELECT * FROM wallets WHERE id = ?',
-      [draft.walletId],
-    ))!
-    if (wallet.archived) {
-      throw new IntegrityError(`“${wallet.name}” is archived. Bring it back to use it.`)
-    }
-
-    let sign = -1
-    if (draft.categoryId) {
-      await assertExists(tx, 'categories', draft.categoryId, 'The category')
-      const category = (await tx.getOptional<Database['categories']>(
-        'SELECT * FROM categories WHERE id = ?',
-        [draft.categoryId],
-      ))!
-      if (category.archived) {
-        throw new IntegrityError(`“${category.name}” is archived. Bring it back to use it.`)
-      }
-      sign = category.kind === 'income' ? 1 : -1
-    }
-
+    const wallet = await readWallet(tx, draft.walletId)
+    const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
     if (draft.itemId) {
       await assertExists(tx, 'items', draft.itemId, 'The item')
     }
@@ -103,7 +83,7 @@ export async function addTransaction(draft: TransactionDraft) {
       id: crypto.randomUUID(),
       date: draft.date,
       wallet_id: draft.walletId,
-      amount: sign * draft.amount,
+      amount: signOf(category) * draft.amount,
       rate,
       category_id: draft.categoryId,
       item_id: draft.itemId,
@@ -112,10 +92,64 @@ export async function addTransaction(draft: TransactionDraft) {
       created_at: now,
       updated_at: now,
     }
+    await insertRow(tx, row)
+    return row
+  })
+}
+
+/** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
+export async function changeTransaction(id: string, changes: Partial<TransactionDraft>) {
+  if (changes.date === '') {
+    throw new IntegrityError('A transaction needs a date')
+  }
+  if (changes.walletId === '') {
+    throw new IntegrityError('A transaction needs a wallet')
+  }
+  if (changes.amount === 0) {
+    throw new IntegrityError('A transaction needs an amount')
+  }
+
+  return powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'transactions', id, 'The transaction')
+    const old = (await tx.getOptional<Database['transactions']>(
+      'SELECT * FROM transactions WHERE id = ?',
+      [id],
+    ))!
+
+    const walletId = changes.walletId ?? old.wallet_id
+    const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
+    const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
+    const category = categoryId
+      ? await readCategory(tx, categoryId, categoryId !== old.category_id)
+      : undefined
+    const itemId = changes.itemId === undefined ? old.item_id : changes.itemId
+    if (itemId && itemId !== old.item_id) {
+      await assertExists(tx, 'items', itemId, 'The item')
+    }
+
+    // Clearing the category sets "to finish". It then clears only with a category.
+    const toFinish = changes.toFinish ?? (!categoryId || Boolean(old.to_finish))
+    if (!toFinish && !categoryId) {
+      throw new IntegrityError('“To finish” can be cleared only with a category.')
+    }
+
+    const date = changes.date ?? old.date
+    const takesRate = walletId !== old.wallet_id || date !== old.date
+    const row: Database['transactions'] = {
+      ...old,
+      date,
+      wallet_id: walletId,
+      amount: signOf(category) * (changes.amount ?? Math.abs(old.amount)),
+      rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
+      category_id: categoryId,
+      item_id: itemId,
+      note: changes.note ?? old.note,
+      to_finish: toFinish ? 1 : 0,
+      updated_at: new Date().toISOString(),
+    }
     await tx.execute(
-      'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ? WHERE id = ?',
       [
-        row.id,
         row.date,
         row.wallet_id,
         row.amount,
@@ -124,12 +158,84 @@ export async function addTransaction(draft: TransactionDraft) {
         row.item_id,
         row.note,
         row.to_finish,
-        row.created_at,
         row.updated_at,
+        id,
       ],
     )
     return row
   })
+}
+
+export async function deleteTransaction(id: string) {
+  return powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'transactions', id, 'The transaction')
+    const row = (await tx.getOptional<Database['transactions']>(
+      'SELECT * FROM transactions WHERE id = ?',
+      [id],
+    ))!
+    await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
+    return row
+  })
+}
+
+/** Puts the row back as it was, unless something it points at has gone or been archived since. */
+export async function restoreTransaction(row: Database['transactions']) {
+  await powerSync.writeTransaction(async (tx) => {
+    await readWallet(tx, row.wallet_id)
+    if (row.category_id) {
+      await readCategory(tx, row.category_id)
+    }
+    if (row.item_id) {
+      await assertExists(tx, 'items', row.item_id, 'The item')
+    }
+    await insertRow(tx, row)
+  })
+}
+
+async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
+  await assertExists(tx, 'wallets', id, 'The wallet')
+  const wallet = (await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
+    id,
+  ]))!
+  if (mustBeActive && wallet.archived) {
+    throw new IntegrityError(`“${wallet.name}” is archived. Bring it back to use it.`)
+  }
+  return wallet
+}
+
+async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
+  await assertExists(tx, 'categories', id, 'The category')
+  const category = (await tx.getOptional<Database['categories']>(
+    'SELECT * FROM categories WHERE id = ?',
+    [id],
+  ))!
+  if (mustBeActive && category.archived) {
+    throw new IntegrityError(`“${category.name}” is archived. Bring it back to use it.`)
+  }
+  return category
+}
+
+/** Plus for an income category, minus for an expense category or none. */
+const signOf = (category: Database['categories'] | undefined) =>
+  category?.kind === 'income' ? 1 : -1
+
+async function insertRow(tx: WriteTx, row: Database['transactions']) {
+  await tx.execute(
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      row.id,
+      row.date,
+      row.wallet_id,
+      row.amount,
+      row.rate,
+      row.category_id,
+      row.item_id,
+      row.note,
+      row.to_finish,
+      row.created_at,
+      row.updated_at,
+    ],
+  )
 }
 
 async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
