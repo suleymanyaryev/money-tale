@@ -30,6 +30,13 @@ export const useCommandStore = create<CommandState>((set) => ({
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
 
+/** The commands whose prefix key works on the open page. */
+export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
+  allCommands(groups).filter(
+    ({ shortcut, shortcutPage }) =>
+      shortcut?.startsWith('prefix ') && (shortcutPage === undefined || shortcutPage === openPath),
+  )
+
 /**
  * Offers commands in the palette and turns on their shortcuts while the component is mounted.
  * Pass a list that keeps its identity between renders (a constant or useMemo).
@@ -72,11 +79,8 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   const { key, code, metaKey, altKey } = event
   // Ctrl may still be held from the prefix.
   const second = { key, code, metaKey, altKey, ctrlKey: false }
-  const command = allCommands(groups).findLast(
-    ({ shortcut, shortcutPage }) =>
-      shortcut?.startsWith('prefix ') &&
-      (shortcutPage === undefined || shortcutPage === openPath) &&
-      matchesShortcut(second, shortcut.slice('prefix '.length)),
+  const command = prefixCommands(groups, openPath).findLast(({ shortcut }) =>
+    matchesShortcut(second, shortcut!.slice('prefix '.length)),
   )
   command?.run()
 }
