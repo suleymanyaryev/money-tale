@@ -159,6 +159,16 @@ describe('the text of a cell', () => {
     expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe('date:2026-12-18 ?')
   })
 
+  it('shows the date in More only when the row is on another day than the add pane', () => {
+    const same = { ...lists, batchDate: '2026-12-18' }
+    expect(cellText(row, 'more', same)).toBe('')
+    expect(cellText({ ...row, toFinish: true }, 'more', same)).toBe('?')
+    expect(cellText({ ...row, date: '2026-12-17' }, 'more', same)).toBe('date:2026-12-17')
+    expect(cellText({ ...row, date: '2026-12-17', toFinish: true }, 'more', same)).toBe(
+      'date:2026-12-17 ?',
+    )
+  })
+
   it('is empty for a field that has no value', () => {
     const empty = { ...row, itemId: null, categoryId: null, amount: null }
     expect(cellText(empty, 'item', lists)).toBe('')

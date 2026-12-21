@@ -26,6 +26,8 @@ interface NamedLists {
   currency: CurrencyCode
   /** Reads a date typed without its year. */
   today: string
+  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
+  batchDate?: string
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -153,7 +155,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      return `date:${row.date}${row.toFinish ? ' ?' : ''}`
+      const date = row.date === lists.batchDate ? '' : `date:${row.date}`
+      return [date, row.toFinish ? '?' : ''].filter(Boolean).join(' ')
     }
   }
 }

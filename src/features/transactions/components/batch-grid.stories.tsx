@@ -26,6 +26,7 @@ const meta = preview.meta({
   component: BatchGrid,
   args: {
     today: '2026-12-21',
+    date: '2026-12-18',
     rows: [
       row('a', {}),
       row('b', { amount: 900_000, categoryId: 'salary', itemId: null, note: '' }),
@@ -56,6 +57,7 @@ export const Empty = meta.story({
 export const SavedRows = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()
+    await expect(canvas.queryByText('date:2026-12-18')).toBeNull()
     await expect(canvas.getByText('to finish')).toBeVisible()
   },
 })
