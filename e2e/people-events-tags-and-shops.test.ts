@@ -50,7 +50,7 @@ test('saves people and tags from the quick line and merges people with no connec
   await quickLine(page).pressSequentially(' /food 25')
   await page.keyboard.press('Enter')
   await expect(quickLine(page)).toHaveValue('')
-  await expect(page.getByRole('button', { name: /^Food @wife @son · #home #kids/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Food @son @wife · #home #kids/ })).toBeVisible()
 
   // A name that exists is taken from the list, so the second line makes no new entry.
   await quickLine(page).pressSequentially('@wife 10')

@@ -384,15 +384,20 @@ describe('reading transactions', () => {
     expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
   })
 
-  it('returns the people in the order they were added', async () => {
+  it('returns the people and the tags by name, ignoring letter case', async () => {
     await insertPerson('wife')
     await insertPerson('son')
-    await insertPerson('mother')
-    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
-    await changeTransaction(row.id, { personIds: ['wife', 'son', 'mother'] })
+    await insertPerson('Zoe')
+    await insertTag('kids')
+    await insertTag('Home')
+    const row = await addTransaction(
+      draft({ personIds: ['wife', 'Zoe'], tagIds: ['kids', 'Home'] }),
+    )
+    await changeTransaction(row.id, { personIds: ['wife', 'Zoe', 'son'] })
 
     const [found] = await compiled(transactionsByIdsQuery([row.id]))
-    expect(JSON.parse(found!.personIds as string)).toEqual(['wife', 'son', 'mother'])
+    expect(JSON.parse(found!.personIds as string)).toEqual(['son', 'wife', 'Zoe'])
+    expect(JSON.parse(found!.tagIds as string)).toEqual(['Home', 'kids'])
   })
 
   it('returns the event and the shop of each transaction', async () => {

@@ -38,9 +38,12 @@ const tagLinks = {
 
 type Links = typeof personLinks | typeof tagLinks
 
-/** The ids of the linked people or tags as JSON text, because a live query returns plain rows. */
-const linkedIdsOf = <Alias extends string>({ table, column }: Links, alias: Alias) =>
-  sql<string>`(SELECT json_group_array(${sql.ref(column)}) FROM ${sql.table(table)} WHERE transaction_id = transactions.id)`.as(
+/**
+ * JSON text, because a live query returns plain rows. Sorted by name: the link tables keep no
+ * order, so this is the only order every screen can agree on.
+ */
+const linkedIdsOf = <Alias extends string>({ table, column, parent }: Links, alias: Alias) =>
+  sql<string>`(SELECT json_group_array(link.${sql.ref(column)} ORDER BY named.name COLLATE NOCASE) FROM ${sql.table(table)} AS link JOIN ${sql.table(parent)} AS named ON named.id = link.${sql.ref(column)} WHERE link.transaction_id = transactions.id)`.as(
     alias,
   )
 
