@@ -1974,6 +1974,17 @@ describe('the batch grid', () => {
     expect(changeTransaction).toHaveBeenLastCalledWith('t2', { personIds: ['wife'] })
   })
 
+  it('writes the People, Tags and Event cells each in its own colour', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '@wife #gift ^renovation /taxi 20{Enter}')
+
+    const colorOf = (text: string) => within(grid()).getByText(text).closest('td')?.className
+    expect(colorOf('@Wife')).toContain('text-(--color-cat-teal)')
+    expect(colorOf('#gift')).toContain('text-(--color-cat-amber)')
+    expect(colorOf('^Renovation')).toContain('text-(--color-cat-purple)')
+  })
+
   it('clears the Tags cell when it is emptied, and sets the Event cell', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
