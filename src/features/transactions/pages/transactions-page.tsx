@@ -8,23 +8,23 @@ import { AddPane } from '../components/add-pane'
 import { DayCard } from '../components/day-card'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
-import { useAddPane } from '../stores/add-pane'
+import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 
 export function TransactionsPage() {
   const today = useToday()
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
   const main = useMainCurrency()
-  const date = useAddPane((state) => state.date) ?? today
-  const wallet = useAddPane((state) => state.walletId)
+  const remembered = useAddPaneSettings()
+  const date = remembered?.date ?? today
   const month = useLiveQuery(transactionsOfMonthQuery(date.slice(0, 7)))
-  if (!wallets || !categories || !main || !month) {
+  if (!wallets || !categories || !main || !month || !remembered) {
     return null
   }
 
   const active = wallets.filter(({ archived }) => !archived)
   // A remembered wallet that is archived or gone falls back to the first active one.
-  const walletId = active.find(({ id }) => id === wallet)?.id ?? active[0]?.id
+  const walletId = active.find(({ id }) => id === remembered.walletId)?.id ?? active[0]?.id
   const looks = categoryLooks(categories)
   const currencyOf = (id: string) => wallets.find((candidate) => candidate.id === id)!.currency
 
@@ -56,6 +56,7 @@ export function TransactionsPage() {
             looks={looks}
             date={date}
             walletId={walletId}
+            text={remembered.text}
           />
         ) : (
           <p className="grid h-full place-content-center text-muted">

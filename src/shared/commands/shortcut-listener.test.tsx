@@ -252,6 +252,22 @@ describe('shortcut listener', () => {
     expect(moved).toHaveBeenCalledTimes(1)
   })
 
+  it('runs an Alt shortcut inside a field when the command says so', () => {
+    const stepped = vi.fn()
+    const commands: Command[] = [
+      { id: 'back', title: 'Back', shortcut: 'alt+[', worksWhileTyping: true, run: stepped },
+    ]
+    render(
+      <>
+        <Listener />
+        <input aria-label="Note" />
+        <Group commands={commands} />
+      </>,
+    )
+    press('[', { altKey: true, code: 'BracketLeft' }, screen.getByLabelText('Note'))
+    expect(stepped).toHaveBeenCalledTimes(1)
+  })
+
   it('runs no shortcut while the palette is open, and Cmd+K toggles the palette', () => {
     render(
       <>

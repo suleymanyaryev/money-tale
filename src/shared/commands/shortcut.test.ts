@@ -19,6 +19,12 @@ const make = (html: string) => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('matchesShortcut', () => {
+  it('reads a bracket by key position, as Option changes the character on a Mac', () => {
+    expect(matchesShortcut(press('“', 'BracketLeft', { altKey: true }), 'alt+[')).toBe(true)
+    expect(matchesShortcut(press('‘', 'BracketRight', { altKey: true }), 'alt+]')).toBe(true)
+    expect(matchesShortcut(press('[', 'BracketLeft', { altKey: true }), 'alt+]')).toBe(false)
+  })
+
   it('accepts either Cmd or Ctrl for mod shortcuts', () => {
     expect(matchesShortcut(press('k', 'KeyK', { metaKey: true }), 'mod+k')).toBe(true)
     expect(matchesShortcut(press('k', 'KeyK', { ctrlKey: true }), 'mod+k')).toBe(true)

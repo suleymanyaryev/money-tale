@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { readQuickLine } from '../logic/quick-line'
+import { setQuickLineText } from '../utils/add-pane-settings'
 import { enterLine } from '../utils/enter-line'
 
 interface QuickLineProps {
@@ -9,21 +10,29 @@ interface QuickLineProps {
   wallets: { id: string; currency: CurrencyCode }[]
   date: string
   walletId: string
+  initialText: string
 }
 
-export function QuickLine({ categories, wallets, date, walletId }: QuickLineProps) {
+export function QuickLine({ categories, wallets, date, walletId, initialText }: QuickLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [refusal, setRefusal] = useState<string>()
 
   useEffect(() => inputRef.current?.focus(), [])
 
+  function change(next: string) {
+    setText(next)
+    void setQuickLineText(next)
+    setRefusal(undefined)
+  }
+
   async function enter() {
     const { draft, cannotSave } = readQuickLine({ text, categories, wallets, date, walletId })
     const refused = draft ? await enterLine(draft) : cannotSave
-    setRefusal(refused)
-    if (!refused) {
-      setText('')
+    if (refused) {
+      setRefusal(refused)
+    } else {
+      change('')
     }
   }
 
@@ -36,16 +45,14 @@ export function QuickLine({ categories, wallets, date, walletId }: QuickLineProp
         autoComplete="off"
         value={text}
         onChange={(event) => {
-          setText(event.target.value)
-          setRefusal(undefined)
+          change(event.target.value)
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault()
             void enter()
           } else if (event.key === 'Escape') {
-            setText('')
-            setRefusal(undefined)
+            change('')
           }
         }}
         className="min-h-11 rounded-ui border border-field bg-surface px-3 text-[15px]"

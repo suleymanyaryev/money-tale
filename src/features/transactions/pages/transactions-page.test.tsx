@@ -2,7 +2,6 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/db/integrity'
-import { useAddPane } from '../stores/add-pane'
 import { useBatch } from '../stores/batch'
 import { TransactionsPage } from './transactions-page'
 
@@ -12,6 +11,7 @@ const stored = vi.hoisted(() => ({
   categories: [] as unknown[],
   month: [] as unknown[],
   batch: [] as unknown[],
+  settings: Object.fromEntries<string>([]),
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
 const live = vi.hoisted(() => {
@@ -36,12 +36,21 @@ vi.mock('@/db/use-live-query', async () => {
   return {
     useLiveQuery: (query: unknown) => {
       useSyncExternalStore(live.subscribe, () => live.state.version)
+      if (query instanceof Object && 'setting' in query) {
+        const value = stored.settings[query.setting as string]
+        return value === undefined ? [] : [{ value }]
+      }
       return (Object.keys(queries) as (keyof typeof queries)[])
         .map((name) => (query === queries[name] ? stored[name] : undefined))
         .find(Boolean)
     },
   }
 })
+const saveSetting = vi.hoisted(() => vi.fn())
+vi.mock('@/db/settings', () => ({
+  settingQuery: (setting: string) => ({ setting }),
+  saveSetting,
+}))
 const addTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: () => queries.month,
@@ -101,7 +110,12 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve({ id: row.id })
   })
-  useAddPane.setState({ date: undefined, walletId: undefined })
+  stored.settings = {}
+  saveSetting.mockReset().mockImplementation((key: string, value: string) => {
+    stored.settings = { ...stored.settings, [key]: value }
+    live.changed()
+    return Promise.resolve()
+  })
   useBatch.setState({ ids: [] })
 })
 afterEach(cleanup)
@@ -131,7 +145,7 @@ describe('opening', () => {
 
   it('falls back to the first active wallet when the remembered one is archived', () => {
     stored.wallets = [wallet('old', 'Old', 0, { archived: 1 }), wallet('card', 'Card', 5000)]
-    useAddPane.setState({ walletId: 'old' })
+    stored.settings = { 'add-pane-wallet': 'old' }
     render(<TransactionsPage />)
 
     expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
@@ -148,6 +162,70 @@ describe('opening', () => {
       'option',
     )
     expect(options.map((option) => option.textContent)).toEqual(['Card'])
+  })
+})
+
+describe('remembering', () => {
+  it('opens on the remembered date, wallet and unsent text', () => {
+    stored.settings = {
+      'add-pane-date': '2026-12-03',
+      'add-pane-wallet': 'card',
+      'quick-line-text': '/taxi 20',
+    }
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-03')
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'card',
+    )
+    expect(quickLine()).toHaveProperty('value', '/taxi 20')
+  })
+
+  it('saves the text on every change, and an empty text when it is cleared', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta')
+    expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '/ta')
+    await user.keyboard('{Escape}')
+    expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '')
+  })
+
+  it('clears the saved text when a line is entered', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    expect(stored.settings['quick-line-text']).toBe('')
+  })
+
+  it('keeps the unsent text when the line is refused', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi{Enter}')
+
+    expect(stored.settings['quick-line-text']).toBe('/taxi')
+  })
+
+  it('saves the date and the wallet when they are changed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    await user.selectOptions(screen.getByLabelText('Wallet, unless changed on a line'), 'card')
+
+    expect(stored.settings['add-pane-date']).toBe('2026-12-19')
+    expect(stored.settings['add-pane-wallet']).toBe('card')
+  })
+
+  it('keeps the remembered date when today has moved on', () => {
+    stored.settings = { 'add-pane-date': '2026-11-02' }
+    render(<TransactionsPage />)
+
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-11-02')
   })
 })
 

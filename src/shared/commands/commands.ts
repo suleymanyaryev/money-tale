@@ -8,6 +8,8 @@ export interface Command {
   shortcut?: Shortcut
   /** The path of the only page where the shortcut works. The palette and Settings list it everywhere. */
   shortcutPage?: string
+  /** Lets an Alt shortcut work inside a text field. Cmd and Ctrl shortcuts always do. */
+  worksWhileTyping?: boolean
   run: () => void
 }
 
@@ -59,11 +61,11 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
   }
 
   const command = allCommands(groups).findLast(
-    ({ shortcut, shortcutPage }) =>
+    ({ shortcut, shortcutPage, worksWhileTyping }) =>
       shortcut !== undefined &&
       (shortcutPage === undefined || shortcutPage === openPath) &&
       matchesShortcut(event, shortcut) &&
-      (shortcut.startsWith('mod+') || !isTyping(event.target)),
+      (shortcut.startsWith('mod+') || worksWhileTyping || !isTyping(event.target)),
   )
   if (!command) {
     return
