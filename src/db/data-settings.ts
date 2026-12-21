@@ -23,6 +23,12 @@ export async function setMainCurrency(code: CurrencyCode) {
         throw new IntegrityError('The main currency cannot change while rates are saved')
       }
     }
+    if (current && current !== code) {
+      const transaction = await tx.getOptional('SELECT id FROM transactions LIMIT 1')
+      if (transaction) {
+        throw new IntegrityError('The main currency cannot change once there are transactions')
+      }
+    }
     await (current
       ? tx.execute('UPDATE data_settings SET value = ? WHERE id = ?', [code, mainCurrencyKey])
       : tx.execute('INSERT INTO data_settings (id, value) VALUES (?, ?)', [mainCurrencyKey, code]))
@@ -33,3 +39,5 @@ export const mainCurrencyQuery = db
   .selectFrom('data_settings')
   .select('value')
   .where('id', '=', mainCurrencyKey)
+
+export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)

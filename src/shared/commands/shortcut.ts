@@ -6,8 +6,12 @@ export type Shortcut = string
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'>
 
-/** Letters are read by key position when the layout isn't Latin, so "t" also works in Russian. */
+/** Letters and brackets are read by key position when the layout isn't Latin, so "t" also works in Russian. */
 function pressedKey({ key, code }: KeyInput) {
+  const bracket = { BracketLeft: '[', BracketRight: ']' }[code]
+  if (bracket) {
+    return bracket
+  }
   const letter = /^Key([A-Z])$/.exec(code)?.[1]
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
 }

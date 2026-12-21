@@ -11,7 +11,7 @@ import {
 import { useCategoryCommands } from '@/features/categories'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
-import { useTransactionCommands } from '@/features/transactions'
+import { useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useCommands(commands)
   useWalletCommands()
   useCategoryCommands()
-  useTransactionCommands()
+  useTransactionsCommands()
   useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
   useApplyTheme()
 

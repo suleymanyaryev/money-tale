@@ -15,7 +15,7 @@ import { DetailsPane } from '../components/details-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
-import { useAddPane } from '../stores/add-pane'
+import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 
@@ -33,8 +33,8 @@ export function TransactionsPage() {
   const categories = useLiveQuery(categoriesQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
-  const date = useAddPane((state) => state.date) ?? today
-  const wallet = useAddPane((state) => state.walletId)
+  const remembered = useAddPaneSettings()
+  const date = remembered?.date ?? today
   const listWallet = useList((state) => state.walletId)
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
@@ -49,13 +49,13 @@ export function TransactionsPage() {
   // A new day or a new line brings the list back to the add pane's month.
   useEffect(() => useList.setState({ month: undefined }), [date, batchSize])
 
-  if (!wallets || !categories || !rates || !main || !rows || !chosenRows) {
+  if (!wallets || !categories || !rates || !main || !rows || !chosenRows || !remembered) {
     return null
   }
 
   const active = wallets.filter(({ archived }) => !archived)
   // A remembered wallet that is archived or gone falls back to the first active one.
-  const walletId = active.find(({ id }) => id === wallet)?.id ?? active[0]?.id
+  const walletId = active.find(({ id }) => id === remembered.walletId)?.id ?? active[0]?.id
   const looks = categoryLooks(categories)
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
   const { total, missing } = walletsTotal(wallets, rates, main.code)
@@ -92,6 +92,8 @@ export function TransactionsPage() {
                 looks={looks}
                 date={date}
                 walletId={walletId}
+                today={today}
+                text={remembered.text}
               />
             ) : (
               <p className="grid h-full place-content-center text-muted">

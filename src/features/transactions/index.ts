@@ -1,2 +1,2 @@
-export { useTransactionCommands } from './commands'
+export { useTransactionsCommands } from './commands'
 export { TransactionsPage } from './pages/transactions-page'

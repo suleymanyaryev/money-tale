@@ -1,13 +1,21 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { useToday } from '@/shared/date/use-today'
+import { useAddPaneSettings } from './hooks/use-add-pane-settings'
+import { shiftDay } from './logic/days'
+import { setDate } from './utils/add-pane-settings'
 import { openAdd } from './utils/open-add'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
-export function useTransactionCommands() {
+export function useTransactionsCommands() {
   const navigate = useNavigate()
-  const commands = useMemo<Command[]>(
-    () => [
+  const today = useToday()
+  const remembered = useAddPaneSettings()
+  const date = remembered && (remembered.date ?? today)
+  const commands = useMemo<Command[]>(() => {
+    const step = (days: number) => date && void setDate(shiftDay(date, days))
+    return [
       {
         id: 'add-transactions',
         title: 'Add transactions',
@@ -18,8 +26,23 @@ export function useTransactionCommands() {
           openAdd()
         },
       },
-    ],
-    [navigate],
-  )
+      {
+        id: 'date-back',
+        title: 'Add pane: date a day back',
+        shortcut: 'alt+[',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        run: () => step(-1),
+      },
+      {
+        id: 'date-forward',
+        title: 'Add pane: date a day forward',
+        shortcut: 'alt+]',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        run: () => step(1),
+      },
+    ]
+  }, [date, navigate])
   useCommands(commands)
 }

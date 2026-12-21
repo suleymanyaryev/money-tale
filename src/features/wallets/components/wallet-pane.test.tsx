@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/db/integrity'
 import { WalletPane } from './wallet-pane'
 
 afterEach(cleanup)
@@ -82,6 +82,17 @@ describe('a wallet form that is refused', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Another wallet already has this name.')).toBeTruthy()
     expect(field('Name').getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('says why a currency change is refused once the wallet has transactions', async () => {
+    const reason = 'The currency cannot change, because the wallet has transactions.'
+    const onSave = vi.fn().mockRejectedValue(new IntegrityError(reason))
+    const user = userEvent.setup()
+    render(pane(0, 'TMT', onSave))
+    await user.selectOptions(field('Currency'), 'USD')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(reason)
   })
 
   it('says a failed save failed and saves on the next try', async () => {
