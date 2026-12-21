@@ -9,6 +9,7 @@ export interface ListedTransaction {
   amount: number
   rate: number
   categoryId: string | null
+  itemId: string | null
   note: string
   toFinish: number
   createdAt: string

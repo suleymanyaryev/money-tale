@@ -24,16 +24,20 @@ export function suggestionsFor(
     return []
   }
   const wanted = typed.toLowerCase()
-  const source =
-    list === 'item' ? lists.items : list === 'category' ? lists.categories : lists.wallets
-  const rank = (name: string) =>
-    name.toLowerCase() === wanted ? 0 : name.toLowerCase().startsWith(wanted) ? 1 : 2
-  const found = source
+  const sources = { item: lists.items, category: lists.categories, wallet: lists.wallets }
+  const rank = (name: string) => {
+    const lower = name.toLowerCase()
+    if (lower === wanted) {
+      return 0
+    }
+    return lower.startsWith(wanted) ? 1 : 2
+  }
+  const found = sources[list]
     .filter(({ name }) => name.toLowerCase().includes(wanted))
     .toSorted((a, b) => rank(a.name) - rank(b.name))
     .slice(0, shown)
     .map(({ name }): Suggestion => ({ name }))
-  if (list === 'item' && typed && !found.some(({ name }) => name.toLowerCase() === wanted)) {
+  if (list === 'item' && typed && found.every(({ name }) => name.toLowerCase() !== wanted)) {
     found.push({ name: typed, create: true })
   }
   return found
@@ -48,7 +52,7 @@ export function highlighted(suggestions: Suggestion[], moved?: number) {
     return Math.min(moved, suggestions.length - 1)
   }
   const first = suggestions.findIndex(({ create }) => !create)
-  return first < 0 ? undefined : first
+  return first === -1 ? undefined : first
 }
 
 export function moveHighlight(

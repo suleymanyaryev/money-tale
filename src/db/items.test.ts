@@ -28,10 +28,11 @@ describe('adding an item', () => {
   })
 
   it('trims the name', async () => {
-    expect((await addItem('  Labneh cheese  ')).name).toBe('Labneh cheese')
+    const row = await addItem('  Labneh cheese  ')
+    expect(row.name).toBe('Labneh cheese')
   })
 
-  it.each(['', '   '])('refuses an empty name %j', async (name) => {
+  it.each(['', ' '.repeat(3)])('refuses an empty name %j', async (name) => {
     await expect(addItem(name)).rejects.toThrow(IntegrityError)
     await expect(addItem(name)).rejects.toThrow('needs a name')
     expect(await stored()).toEqual([])

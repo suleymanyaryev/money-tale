@@ -7,6 +7,7 @@ const categories = [
   { id: 'taxi', name: 'Taxi' },
   { id: 'salary', name: 'Salary' },
 ]
+const items = [{ id: 'potato', name: 'Potato' }]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -16,10 +17,13 @@ const args = (text: string) => ({
   text,
   categories,
   wallets,
+  items,
   reading: readQuickLine({
     text,
     categories,
     wallets,
+    items,
+    lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
     today: '2026-12-18',
@@ -48,14 +52,21 @@ export const Read = meta.story({
   },
 })
 
+export const FilledFromTheItem = meta.story({
+  args: args('potato 11.64'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('last with Potato')).toBeVisible()
+  },
+})
+
 export const NoCategory = meta.story({
   args: args('20'),
 })
 
 export const Unreadable = meta.story({
-  args: args('potato 20 @wife'),
+  args: args('mango 20 @wife'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('potato')).toBeVisible()
+    await expect(canvas.getByText('mango')).toBeVisible()
     await expect(canvas.getByText(/People come in milestone 5/)).toBeVisible()
   },
 })

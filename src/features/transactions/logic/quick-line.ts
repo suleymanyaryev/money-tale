@@ -44,7 +44,7 @@ interface ReadFields {
 }
 
 /** The name at the end of the text, which the suggestions are for. */
-export interface TypingName {
+interface TypingName {
   list: 'item' | 'category' | 'wallet'
   /** After the `/` or `$`. */
   start: number
@@ -141,35 +141,7 @@ export function readQuickLine({
     start: match.index,
     end: match.index + match[0].length,
   }))
-  // An amount is read last, because it takes its decimals from the wallet, wherever that is typed.
-  const slots: (Piece[] | Word)[] = []
-  let typing: TypingName | undefined
-  for (let i = 0; i < words.length;) {
-    const word = words[i]!
-    typing = undefined
-    if (amountWord.test(word.text)) {
-      slots.push(word)
-      i++
-    } else if (word.text === '?') {
-      slots.push([{ kind: 'finish', start: word.start, end: word.end }])
-      i++
-    } else if (word.text.startsWith(';')) {
-      slots.push([readNote(text, word.start)])
-      break
-    } else if (word.text.startsWith('date:')) {
-      slots.push([readDate(word, today)])
-      i++
-    } else {
-      const run = nameRun(words, i)
-      const read = readRun(run, { categories, wallets, items })
-      slots.push(read.pieces)
-      typing = read.typing
-      i += run.length
-    }
-  }
-  if (/\s$/.test(text)) {
-    typing = undefined
-  }
+  const { slots, typing } = readSlots(text, words, { categories, wallets, items }, today)
 
   const typedWallet = slots
     .flat()
@@ -210,11 +182,13 @@ export function readQuickLine({
   // The category last used with the item may have been archived since.
   const filled = categories.find(({ id }) => id === lastCategoryId)?.id
   const categoryId = category?.categoryId ?? filled ?? null
+  const noCategory = categoryId ? undefined : ('no category' as const)
+  const filledFrom = filled ? ('item' as const) : undefined
   const fields: ReadFields = {
     currency,
     amount: amount?.minor,
     categoryId,
-    categorySource: category ? 'typed' : filled ? 'item' : undefined,
+    categorySource: category ? 'typed' : filledFrom,
     itemId: item?.itemId ?? null,
     walletId: wallet?.walletId ?? walletId,
     walletSource: wallet ? 'typed' : 'top',
@@ -222,7 +196,7 @@ export function readQuickLine({
     dateSource: typedDate ? 'typed' : 'top',
     note: note?.text,
     toFinish: Boolean(typedFinish) || !categoryId,
-    toFinishSource: typedFinish ? 'typed' : categoryId ? undefined : 'no category',
+    toFinishSource: typedFinish ? 'typed' : noCategory,
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
@@ -242,6 +216,39 @@ export function readQuickLine({
     toFinish: fields.toFinish,
   }
   return { pieces, typing, fields, draft }
+}
+
+/** An amount stays a word here, because it takes its decimals from the wallet, wherever that is typed. */
+function readSlots(text: string, words: Word[], lists: Lists, today: string) {
+  const slots: (Piece[] | Word)[] = []
+  let typing: TypingName | undefined
+  for (let i = 0; i < words.length;) {
+    const word = words[i]!
+    typing = undefined
+    if (amountWord.test(word.text)) {
+      slots.push(word)
+      i++
+    } else if (word.text === '?') {
+      slots.push([{ kind: 'finish', start: word.start, end: word.end }])
+      i++
+    } else if (word.text.startsWith(';')) {
+      slots.push([readNote(text, word.start)])
+      break
+    } else if (word.text.startsWith('date:')) {
+      slots.push([readDate(word, today)])
+      i++
+    } else {
+      const run = nameRun(words, i)
+      const read = readRun(run, lists)
+      slots.push(read.pieces)
+      typing = read.typing
+      i += run.length
+    }
+  }
+  if (/\s$/.test(text)) {
+    typing = undefined
+  }
+  return { slots, typing }
 }
 
 const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>

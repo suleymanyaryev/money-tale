@@ -7,6 +7,7 @@ const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
 ])
+const itemNames = new Map([['potato', 'Potato']])
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
   ['dollars', { name: 'Dollars', currency: 'USD' as const }],
@@ -18,6 +19,7 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   amount: -2000,
   rate: 1,
   categoryId: 'taxi',
+  itemId: null,
   note: '',
   toFinish: 0,
   createdAt: id,
@@ -37,6 +39,7 @@ const meta = preview.meta({
   args: {
     card: card([row('a', { note: 'airport' })], -2000),
     looks,
+    itemNames,
     wallets,
     currency: 'TMT',
     showWallet: true,
@@ -56,6 +59,10 @@ export const ToFinish = meta.story({
 
 export const NoCategory = meta.story({
   args: { card: card([row('a', { categoryId: null, toFinish: 1, note: 'lunch' })], -2000) },
+})
+
+export const WithItem = meta.story({
+  args: { card: card([row('a', { itemId: 'potato', note: 'market' })], -2000) },
 })
 
 export const Income = meta.story({

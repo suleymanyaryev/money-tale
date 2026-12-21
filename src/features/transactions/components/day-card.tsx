@@ -8,6 +8,7 @@ import { TransactionRow } from './transaction-row'
 interface DayCardProps {
   card: DayCardData
   looks: Map<string, CategoryLook>
+  itemNames: Map<string, string>
   wallets: Map<string, { name: string; currency: CurrencyCode }>
   /** The currency of the day's total. */
   currency: CurrencyCode
@@ -23,6 +24,7 @@ interface DayCardProps {
 export function DayCard({
   card,
   looks,
+  itemNames,
   wallets,
   currency,
   showWallet,
@@ -60,6 +62,7 @@ export function DayCard({
               key={row.id}
               row={row}
               look={row.categoryId ? looks.get(row.categoryId) : undefined}
+              itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
               currency={wallet.currency}
               walletName={showWallet ? wallet.name : undefined}
               chosen={row.id === chosenId}

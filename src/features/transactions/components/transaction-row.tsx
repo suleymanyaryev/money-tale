@@ -10,6 +10,7 @@ import { FinishMark } from './finish-mark'
 interface TransactionRowProps {
   row: ListedTransaction
   look: CategoryLook | undefined
+  itemName: string | undefined
   currency: CurrencyCode
   /** Set when all wallets are shown. */
   walletName: string | undefined
@@ -22,13 +23,14 @@ interface TransactionRowProps {
 export function TransactionRow({
   row,
   look,
+  itemName,
   currency,
   walletName,
   chosen,
   isNew,
   tabbable,
 }: TransactionRowProps) {
-  const details = [row.note, walletName].filter(Boolean).join(' · ')
+  const details = [itemName && look?.name, row.note, walletName].filter(Boolean).join(' · ')
   return (
     <li>
       <button
@@ -45,7 +47,7 @@ export function TransactionRow({
       >
         <span className="min-w-0">
           <span className="block font-semibold">
-            <CategoryLabel look={look} size={32} />
+            <CategoryLabel look={look} size={32} title={itemName} />
           </span>
           {details && <span className="block truncate text-[13px] text-muted">{details}</span>}
         </span>

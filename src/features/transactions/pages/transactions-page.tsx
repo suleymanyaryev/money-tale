@@ -1,8 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { categoriesQuery } from '@/db/categories'
+import { itemsQuery } from '@/db/items'
 import { ratesValidOnQuery } from '@/db/rates'
-import { transactionsByIdsQuery, transactionsOfMonthQuery } from '@/db/transactions'
+import {
+  lastCategoryOfItemsQuery,
+  transactionsByIdsQuery,
+  transactionsOfMonthQuery,
+} from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useMainCurrency } from '@/features/currencies'
@@ -31,6 +36,8 @@ export function TransactionsPage() {
   const today = useToday()
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
+  const items = useLiveQuery(itemsQuery)
+  const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
@@ -49,7 +56,17 @@ export function TransactionsPage() {
   // A new day or a new line brings the list back to the add pane's month.
   useEffect(() => useList.setState({ month: undefined }), [date, batchSize])
 
-  if (!wallets || !categories || !rates || !main || !rows || !chosenRows || !remembered) {
+  if (
+    !wallets ||
+    !categories ||
+    !items ||
+    !lastCategoryRows ||
+    !rates ||
+    !main ||
+    !rows ||
+    !chosenRows ||
+    !remembered
+  ) {
     return null
   }
 
@@ -57,6 +74,10 @@ export function TransactionsPage() {
   // A remembered wallet that is archived or gone falls back to the first active one.
   const walletId = active.find(({ id }) => id === remembered.walletId)?.id ?? active[0]?.id
   const looks = categoryLooks(categories)
+  const itemNames = new Map(items.map(({ id, name }) => [id, name]))
+  const lastCategories = Object.fromEntries(
+    lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
+  )
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
   const { total, missing } = walletsTotal(wallets, rates, main.code)
   const chosen = chosenRows[0]
@@ -73,6 +94,7 @@ export function TransactionsPage() {
         missingRates={shownWallet ? [] : missing}
         mainCurrency={main.code}
         looks={looks}
+        itemNames={itemNames}
         month={month}
         cards={dayCards(rows, today, !shownWallet)}
         addingDate={adding ? date : undefined}
@@ -89,6 +111,8 @@ export function TransactionsPage() {
               <AddPane
                 wallets={wallets}
                 categories={categories}
+                items={items}
+                lastCategories={lastCategories}
                 looks={looks}
                 date={date}
                 walletId={walletId}
