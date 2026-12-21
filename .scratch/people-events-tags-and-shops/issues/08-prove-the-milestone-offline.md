@@ -6,10 +6,10 @@ Spec: `../spec.md` (Testing Decisions, 4). Milestone: `docs/milestones/05-people
 
 **Blocked by:** 05 (Fix people, tags, event and shop in the grid and the details pane), 07 (Tags, Events and Shops tabs)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] An e2e test runs the flow above offline, beside the earlier milestones' flows
-- [ ] `@wife potato 5` reads the person and the item (covered by a test)
-- [ ] A new person, event, tag or shop is created only through "Create …" (covered by tests)
-- [ ] `pnpm check` passes
-- [ ] Every "Done when" box in `docs/milestones/05-people-events-tags-and-shops.md` is ticked
+- [x] An e2e test runs the flow above offline, beside the earlier milestones' flows
+- [x] `@wife potato 5` reads the person and the item (covered by a test)
+- [x] A new person, event, tag or shop is created only through "Create …" (covered by tests)
+- [x] `pnpm check` passes
+- [x] Every "Done when" box in `docs/milestones/05-people-events-tags-and-shops.md` is ticked
