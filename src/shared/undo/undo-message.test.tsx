@@ -1,6 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
+import {
+  allCommands,
+  useCommandStore,
+  usableCommands,
+  useShortcutListener,
+} from '@/shared/commands/commands'
 import { placeMessageHere, showMessage, useUndoStore } from './undo-store'
 import { UndoMessage } from './undo-message'
 
@@ -110,14 +115,17 @@ describe('Undo', () => {
     expect(status().textContent).toContain('Could not undo')
   })
 
-  it('is also a command in the palette while it can be done', async () => {
+  it('is also a command in the palette while it can be done, and always listed for Settings', async () => {
     const undo = vi.fn(done)
     render(<UndoMessage />)
-    const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+    const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
     expect(titles()).not.toContain('Undo')
+    expect(allCommands(useCommandStore.getState().groups)).toContainEqual(
+      expect.objectContaining({ title: 'Undo', shortcut: 'prefix u' }),
+    )
 
     act(() => showMessage('Deleted “Cash”.', undo))
-    const command = allCommands(useCommandStore.getState().groups).find(
+    const command = usableCommands(useCommandStore.getState().groups).find(
       ({ title }) => title === 'Undo',
     )
     command?.run()

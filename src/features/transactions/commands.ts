@@ -93,28 +93,22 @@ export function useTransactionsCommands() {
           ]
         : []),
       // By the active pane, so the strip offers it only where it deletes something.
-      ...(chosenId && activePane !== 3
-        ? [
-            {
-              id: 'delete-transaction',
-              title: 'Transaction: delete',
-              shortcut: 'prefix d' as const,
-              shortcutPage: '/',
-              run: () => deleteChosen(chosenId),
-            },
-          ]
-        : []),
-      ...(inGrid && gridRowId
-        ? [
-            {
-              id: 'delete-batch-row',
-              title: 'Batch: delete the row',
-              shortcut: 'prefix d' as const,
-              shortcutPage: '/',
-              run: deleteSelectedRow,
-            },
-          ]
-        : []),
+      {
+        id: 'delete-transaction',
+        title: 'Transaction: delete',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: chosenId !== undefined && activePane !== 3,
+        run: () => deleteChosen(chosenId!),
+      },
+      {
+        id: 'delete-batch-row',
+        title: 'Batch: delete the row',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: inGrid && gridRowId !== undefined,
+        run: deleteSelectedRow,
+      },
     ]
   }, [activePane, chosenId, dateMonth, gridRowId, inGrid, navigate, today])
   useCommands(commands)

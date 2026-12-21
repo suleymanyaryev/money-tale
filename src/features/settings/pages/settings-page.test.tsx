@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useShortcutListener } from '@/shared/commands/commands'
+import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { SettingsPage } from './settings-page'
 
@@ -50,4 +50,17 @@ it('shows no pane number while armed', async () => {
 
   expect(screen.queryByText('1', { selector: '[data-pane] > span' })).toBeNull()
   expect(screen.getByText(/is the prefix/)).toBeTruthy()
+})
+
+it('lists every shortcut with its prefix, also one that would do nothing now', () => {
+  render(<WithPaneKeys />)
+  act(() =>
+    useCommandStore.setState(({ groups }) => ({
+      groups: new Map(groups).set(Symbol('test'), [
+        { id: 'undo', title: 'Undo', shortcut: 'prefix u', usable: false, run: () => {} },
+      ]),
+    })),
+  )
+  expect(screen.getByText('Undo').parentElement?.textContent).toBe('UndoCtrl+B U')
+  expect(screen.getByText('Go to pane 2').parentElement?.textContent).toBe('Go to pane 2Ctrl+B 2')
 })

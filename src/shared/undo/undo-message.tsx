@@ -23,10 +23,15 @@ export function UndoMessage() {
 
   const undo = message?.undo
   const commands = useMemo<Command[]>(
-    () =>
-      undo
-        ? [{ id: 'undo', title: 'Undo', shortcut: 'prefix u', run: () => void runUndo(undo) }]
-        : [],
+    () => [
+      {
+        id: 'undo',
+        title: 'Undo',
+        shortcut: 'prefix u',
+        usable: undo !== undefined,
+        run: () => void runUndo(undo!),
+      },
+    ],
     [undo],
   )
   useCommands(commands)

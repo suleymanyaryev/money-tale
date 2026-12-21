@@ -6,10 +6,18 @@ export interface Command {
   id: string
   title: string
   shortcut?: Shortcut
-  /** The path of the only page where the shortcut works. The palette and Settings list it everywhere. */
+  /**
+   * The path of the only page where the shortcut works, with the pages under it. The palette and
+   * Settings list it everywhere.
+   */
   shortcutPage?: string
   /** Lets an Alt shortcut work inside a text field. Prefix and Cmd shortcuts always do. */
   worksWhileTyping?: boolean
+  /**
+   * False while the command would do nothing. Settings still lists its shortcut, so every key can
+   * be looked up there; the palette, the strip and the key leave it out.
+   */
+  usable?: boolean
   run: () => void
 }
 
@@ -30,11 +38,15 @@ export const useCommandStore = create<CommandState>((set) => ({
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
 
-/** The commands whose prefix key works on the open page. */
+export const usableCommands = (groups: CommandState['groups']) =>
+  allCommands(groups).filter(({ usable }) => usable !== false)
+
+const worksOn = ({ shortcutPage }: Command, openPath: string) =>
+  shortcutPage === undefined || openPath === shortcutPage || openPath.startsWith(`${shortcutPage}/`)
+
 export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
-  allCommands(groups).filter(
-    ({ shortcut, shortcutPage }) =>
-      shortcut?.startsWith('prefix ') && (shortcutPage === undefined || shortcutPage === openPath),
+  usableCommands(groups).filter(
+    (command) => command.shortcut?.startsWith('prefix ') && worksOn(command, openPath),
   )
 
 /**
@@ -102,13 +114,13 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
     return
   }
 
-  const command = allCommands(groups).findLast(
-    ({ shortcut, shortcutPage, worksWhileTyping }) =>
-      shortcut !== undefined &&
-      !shortcut.startsWith('prefix ') &&
-      (shortcutPage === undefined || shortcutPage === openPath) &&
-      matchesShortcut(event, shortcut) &&
-      (shortcut.startsWith('mod+') || worksWhileTyping || !isTyping(event.target)),
+  const command = usableCommands(groups).findLast(
+    (found) =>
+      found.shortcut !== undefined &&
+      !found.shortcut.startsWith('prefix ') &&
+      worksOn(found, openPath) &&
+      matchesShortcut(event, found.shortcut) &&
+      (found.shortcut.startsWith('mod+') || found.worksWhileTyping || !isTyping(event.target)),
   )
   if (!command) {
     return
