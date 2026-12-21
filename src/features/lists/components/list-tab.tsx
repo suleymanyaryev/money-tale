@@ -1,14 +1,12 @@
-import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/button'
 import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
 import type { List } from '../utils/lists'
+import { ChosenEntry } from './chosen-entry'
 import { EntryList } from './entry-list'
-import { EntryPane } from './entry-pane'
 
 interface ListTabProps {
   list: List
@@ -22,7 +20,6 @@ export function ListTab({ list }: ListTabProps) {
   const { title, noun, marker } = list
   const entries = useLiveQuery(list.usesQuery)
   const chosenId = useChosenEntry((state) => state.chosen)
-  const latest = useLiveQuery(list.latestQuery(chosenId ?? ''))
   // Changing tab leaves this page, and the next tab starts with nothing chosen.
   useEffect(() => () => chooseEntry(undefined), [])
   if (!entries) {
@@ -65,27 +62,7 @@ export function ListTab({ list }: ListTabProps) {
         )}
       >
         {entry ? (
-          <>
-            <Button className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
-              <ArrowLeft size={14} aria-hidden /> {title}
-            </Button>
-            <EntryPane
-              key={entry.id}
-              entry={entry}
-              entries={entries}
-              noun={noun}
-              latest={latest ?? []}
-              onSave={(draft) => list.save(entry.id, draft)}
-              onMerge={(keepId) =>
-                void list.mergeWithUndo(
-                  entry.id,
-                  keepId,
-                  entries.find(({ id }) => id === keepId)!.name,
-                )
-              }
-              onDelete={() => void list.deleteWithUndo(entry.id)}
-            />
-          </>
+          <ChosenEntry key={entry.id} list={list} entry={entry} entries={entries} />
         ) : (
           `Choose a ${noun}.`
         )}
