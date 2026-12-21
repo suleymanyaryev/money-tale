@@ -1,6 +1,6 @@
 # People, events, tags and shops
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/05-people-events-tags-and-shops.md`. Product rules: the sections "People, events, tags and shops" and "Quick line" of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`. Words in **bold** are defined in `GLOSSARY.md`. Builds on `.scratch/entering-single-lines/spec.md` (milestone 4).
 
