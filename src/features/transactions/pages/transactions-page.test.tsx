@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/db/integrity'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useAddPane } from '../stores/add-pane'
 import { useBatch } from '../stores/batch'
 import { TransactionsPage } from './transactions-page'
@@ -73,12 +74,15 @@ const category = (id: string, name: string, extra = {}) => ({
 })
 
 /** What addTransaction would store and the live queries would then show. */
-function saved(id: string, input: { amount: number; categoryId: string | null; date: string }) {
+function saved(
+  id: string,
+  input: { amount: number; categoryId: string | null; date: string; walletId: string },
+) {
   const sign = input.categoryId === 'salary' ? 1 : -1
   return {
     id,
     date: input.date,
-    walletId: 'cash',
+    walletId: input.walletId,
     amount: sign * input.amount,
     rate: 1,
     categoryId: input.categoryId,
@@ -103,6 +107,7 @@ beforeEach(() => {
   })
   useAddPane.setState({ date: undefined, walletId: undefined })
   useBatch.setState({ ids: [] })
+  useUndoStore.setState({ message: undefined })
 })
 afterEach(cleanup)
 
@@ -219,7 +224,7 @@ describe('entering a line', () => {
     await user.click(screen.getByRole('button', { name: 'Previous day' }))
     await user.type(quickLine(), '20{Enter}')
 
-    expect(screen.getByText('Thursday 17 December')).toBeTruthy()
+    expect(screen.getByText('Thursday 17 December', { selector: 'b' })).toBeTruthy()
     expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-17' }))
   })
 
@@ -256,5 +261,147 @@ describe('entering a line', () => {
     await user.type(quickLine(), '/taxi 20{Escape}')
 
     expect(quickLine()).toHaveProperty('value', '')
+  })
+})
+
+const box = () => within(screen.getByRole('region', { name: 'Reads as' }))
+
+describe('the Reads as box', () => {
+  it('shows each field with where it came from while the line is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20+15 $card date:12-17 ?')
+
+    expect(box().getByText('Category').nextSibling?.textContent).toBe('Taxityped')
+    expect(box().getByText('Amount').nextSibling?.textContent).toBe('35.00 TMTtyped')
+    expect(box().getByText('Wallet').nextSibling?.textContent).toBe('Cardtyped, this line')
+    expect(box().getByText('Date').nextSibling?.textContent).toBe('Thursday 17 Decembertyped')
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('yestyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('shows the date and wallet set at the top, and no category as to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20')
+
+    expect(box().getByText('Wallet').nextSibling?.textContent).toBe('Cashset at the top')
+    expect(box().getByText('Date').nextSibling?.textContent).toBe(
+      'Friday 18 Decemberset at the top',
+    )
+    expect(box().getByText('To finish').nextSibling?.textContent).toBe('yesno category')
+  })
+
+  it('is empty before anything is typed', () => {
+    render(<TransactionsPage />)
+
+    expect(box().getByText('Amount').nextSibling?.textContent).toBe('—')
+    expect(box().queryByText('ready, Enter saves')).toBeNull()
+  })
+
+  it('marks a piece it cannot read in red with the reason', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 20 @wife')
+
+    const potato = box().getByText('potato')
+    expect(potato.parentElement?.textContent).toContain('Items come next')
+    expect(potato.parentElement?.className).toContain('text-danger')
+    expect(box().getByText('@wife')).toBeTruthy()
+    expect(box().queryByText('ready, Enter saves')).toBeNull()
+  })
+})
+
+describe('entering the whole line', () => {
+  it('saves a line wallet for that line only, and keeps the wallet at the top', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 $card ; at the door{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith({
+      date: '2026-12-18',
+      walletId: 'card',
+      amount: 2000,
+      categoryId: 'taxi',
+      note: 'at the door',
+      toFinish: false,
+    })
+    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
+      'value',
+      'cash',
+    )
+  })
+
+  it('saves a line with no category as to finish', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: null, toFinish: true }),
+    )
+  })
+
+  it('saves a line dated away from the top on its own day and names that day', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 date:12-01{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-01' }))
+    expect(useUndoStore.getState().message?.text).toBe('Saved on Tuesday 1 December 2026.')
+    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
+  })
+
+  it('says nothing about the day when the line is on the day at the top', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20 date:12-18{Enter}')
+
+    expect(useUndoStore.getState().message).toBeUndefined()
+  })
+
+  it('saves nothing for an unreadable piece, and says which', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 date:2026-02-30{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved. Type a real day')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+})
+
+const examples = () => screen.queryByRole('list', { name: 'Example lines' })
+
+describe('the example lines', () => {
+  it('show four lines while the batch is empty and nothing is typed', () => {
+    render(<TransactionsPage />)
+
+    expect(within(examples()!).getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('go away once something is typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '2')
+
+    expect(examples()).toBeNull()
+  })
+
+  it('stay away once the batch has a line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}')
+
+    expect(examples()).toBeNull()
   })
 })

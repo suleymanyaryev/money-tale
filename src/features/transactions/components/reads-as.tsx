@@ -1,0 +1,100 @@
+import { cn } from '@/shared/lib/cn'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { formatAmount } from '@/shared/money/money'
+import { dayHeading } from '../logic/days'
+import type { QuickLineReading } from '../logic/quick-line'
+
+interface ReadsAsProps {
+  text: string
+  reading: QuickLineReading
+  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  categories: { id: string; name: string }[]
+}
+
+export function ReadsAs({ text, reading, wallets, categories }: ReadsAsProps) {
+  const { fields } = reading
+  if (!fields) {
+    return null
+  }
+  const unreadable = reading.pieces.filter((piece) => piece.kind === 'unreadable')
+  const typed = text.trim() !== ''
+  const category = categories.find(({ id }) => id === fields.categoryId)
+  const wallet = wallets.find(({ id }) => id === fields.walletId)
+
+  const rows: { field: string; value: string; source: string; muted?: boolean; warn?: boolean }[] =
+    [
+      { field: 'Item', value: '—', source: '', muted: true },
+      fields.amount === undefined
+        ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
+        : {
+            field: 'Amount',
+            value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
+            source: 'typed',
+          },
+      {
+        field: 'Category',
+        value: category?.name ?? 'none',
+        source: category ? 'typed' : '',
+        muted: !category,
+      },
+      {
+        field: 'Wallet',
+        value: wallet?.name ?? '—',
+        source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
+      },
+      {
+        field: 'Date',
+        value: dayHeading(fields.date),
+        source: fields.dateSource === 'typed' ? 'typed' : 'set at the top',
+      },
+      {
+        field: 'Note',
+        value: fields.note || '—',
+        source: fields.note ? 'typed' : '',
+        muted: !fields.note,
+      },
+      {
+        field: 'To finish',
+        value: fields.toFinish ? 'yes' : 'no',
+        source: fields.toFinishSource ?? '',
+        muted: !fields.toFinish,
+        warn: fields.toFinishSource === 'no category' && typed,
+      },
+    ]
+
+  return (
+    <section
+      aria-label="Reads as"
+      className={cn(
+        'rounded-xl border bg-surface px-3 py-2 text-[13px]',
+        unreadable.length > 0 ? 'border-[var(--color-error-border)]' : 'border-edge',
+      )}
+    >
+      <h2 className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
+        Reads as
+        {reading.draft && <span className="font-normal text-good">ready, Enter saves</span>}
+      </h2>
+      <dl>
+        {rows.map(({ field, value, source, muted, warn }) => (
+          <div key={field} className="flex items-baseline gap-2 py-0.5">
+            <dt className="w-16 shrink-0 text-muted">{field}</dt>
+            <dd className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+              <span className={cn('truncate', muted && 'text-muted', warn && 'text-caution')}>
+                {value}
+              </span>
+              <span className="shrink-0 text-xs text-muted">{source}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {unreadable.map((piece) => (
+        <p
+          key={piece.start}
+          className="mt-1 rounded-ui bg-[var(--color-error-soft)] px-2 py-1 text-xs text-danger"
+        >
+          <b>{text.slice(piece.start, piece.end)}</b> cannot be read: {piece.reason}
+        </p>
+      ))}
+    </section>
+  )
+}

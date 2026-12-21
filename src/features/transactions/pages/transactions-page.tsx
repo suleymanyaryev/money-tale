@@ -56,6 +56,7 @@ export function TransactionsPage() {
             looks={looks}
             date={date}
             walletId={walletId}
+            today={today}
           />
         ) : (
           <p className="grid h-full place-content-center text-muted">
