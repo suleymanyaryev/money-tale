@@ -21,7 +21,7 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are seven, and they are small. Each later milestone adds its own.
+A feature is one folder in `src/features`. Today there are eight, and they are small. Each later milestone adds its own.
 
 | Feature | Holds |
 |---|---|
@@ -31,6 +31,7 @@ A feature is one folder in `src/features`. Today there are seven, and they are s
 | `transactions` | The transactions page (a placeholder for now) |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
+| `items` | The Items page: the list of items with the chosen one in the pane (name and parent), Merge and Delete, and the item commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.

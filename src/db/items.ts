@@ -30,7 +30,7 @@ export async function addItem(name: string) {
   })
 }
 
-export interface ItemDraft {
+interface ItemDraft {
   id: string
   name: string
   /** Null for a top-level item. */

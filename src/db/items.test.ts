@@ -59,8 +59,8 @@ const addChild = async (name: string, parentId: string) => {
   return id
 }
 
-const read = async (id: string) =>
-  (await tx.getAll<Record<string, unknown>>('SELECT * FROM items WHERE id = ?', [id]))[0]
+const read = (id: string) =>
+  tx.getOptional<Record<string, unknown>>('SELECT * FROM items WHERE id = ?', [id])
 
 const addTransaction = (itemId: string | null) => {
   const id = crypto.randomUUID()
@@ -72,25 +72,23 @@ const addTransaction = (itemId: string | null) => {
     .then(() => id)
 }
 
-const itemsOfTransactions = async () =>
-  Object.fromEntries(
-    (
-      await tx.getAll<{ id: string; item_id: string | null }>(
-        'SELECT id, item_id FROM transactions',
-      )
-    ).map((row) => [row.id, row.item_id]),
+const itemsOfTransactions = async () => {
+  const rows = await tx.getAll<{ id: string; item_id: string | null }>(
+    'SELECT id, item_id FROM transactions',
   )
+  return Object.fromEntries(rows.map((row) => [row.id, row.item_id]))
+}
 
 describe('changing an item', () => {
   it('renames it and keeps its id, parent and creation time', async () => {
     const parent = await addItem('Cheese')
     const child = await addChild('Labneh', parent.id)
-    const before = (await read(child))!
+    const before = await read(child)
 
     await saveItem({ id: child, name: ' Labneh cheese ', parentId: parent.id })
-    const after = (await read(child))!
+    const after = await read(child)
     expect(after).toMatchObject({ name: 'Labneh cheese', parent_id: parent.id })
-    expect(after.created_at).toBe(before.created_at)
+    expect(after?.created_at).toBe(before?.created_at)
   })
 
   it('lets an item keep its name with another letter case', async () => {
@@ -177,7 +175,7 @@ describe('merging an item', () => {
     const { row, movedIds } = await mergeItem(potatoes.id, potato.id)
     expect(row).toEqual(potatoes)
     expect(movedIds).toEqual([])
-    expect(await read(potatoes.id)).toBeUndefined()
+    expect(await read(potatoes.id)).toBeNull()
     expect(await read(potato.id)).toEqual(keptBefore)
   })
 
@@ -190,7 +188,8 @@ describe('merging an item', () => {
     const none = await addTransaction(null)
 
     const { movedIds } = await mergeItem(potatoes.id, potato.id)
-    expect(movedIds.toSorted()).toEqual([a, b].toSorted())
+    expect(movedIds).toHaveLength(2)
+    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
     expect(await itemsOfTransactions()).toEqual({
       [a]: potato.id,
       [b]: potato.id,
@@ -217,7 +216,7 @@ describe('merging an item', () => {
     await expect(mergeItem(cheese.id, other.id)).rejects.toThrow(
       'Move or merge its children first.',
     )
-    expect(await read(cheese.id)).toBeDefined()
+    expect(await read(cheese.id)).not.toBeNull()
   })
 
   it('refuses an item that is gone on either side', async () => {
@@ -288,7 +287,7 @@ describe('deleting an item', () => {
   it('removes it and returns the row', async () => {
     const potato = await addItem('Potato')
     expect(await deleteItem(potato.id)).toEqual(potato)
-    expect(await read(potato.id)).toBeUndefined()
+    expect(await read(potato.id)).toBeNull()
   })
 
   it('refuses an item a transaction uses', async () => {
@@ -297,14 +296,14 @@ describe('deleting an item', () => {
     await expect(deleteItem(id)).rejects.toThrow(
       'has transactions. Merge it into another item first.',
     )
-    expect(await read(id)).toBeDefined()
+    expect(await read(id)).not.toBeNull()
   })
 
   it('refuses an item with children', async () => {
     const cheese = await addItem('Cheese')
     await addChild('Labneh', cheese.id)
     await expect(deleteItem(cheese.id)).rejects.toThrow('Move or delete its children first.')
-    expect(await read(cheese.id)).toBeDefined()
+    expect(await read(cheese.id)).not.toBeNull()
   })
 
   it('deletes a child', async () => {
