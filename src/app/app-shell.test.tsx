@@ -122,7 +122,8 @@ it('puts the keyboard in pane 1 when a page opens, and with its letter on that p
   const user = userEvent.setup()
   await open('/items')
   await user.keyboard('{Control>}b{/Control}t')
-  expect((await screen.findByRole('button', { name: 'Start' })).matches(':focus')).toBe(true)
+  const start = await screen.findByRole('button', { name: 'Start' })
+  expect(start.matches(':focus')).toBe(true)
 
   await user.keyboard('{Control>}b{/Control}2')
   expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
