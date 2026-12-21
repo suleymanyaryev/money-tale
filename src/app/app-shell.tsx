@@ -3,11 +3,13 @@ import { Keyboard, Search } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import {
+  prefixCommands,
   useCommands,
   useCommandStore,
   useShortcutListener,
   type Command,
 } from '@/shared/commands/commands'
+import { PrefixStrip } from '@/shared/commands/prefix-strip'
 import { useCategoryCommands } from '@/features/categories'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
@@ -26,7 +28,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const openPalette = useCommandStore((state) => state.setPaletteOpen)
   const armed = useCommandStore((state) => state.armed)
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const groups = useCommandStore((state) => state.groups)
+  const openPath = useRouterState({ select: (state) => state.location.pathname })
 
   const commands = useMemo<Command[]>(
     () => [
@@ -35,13 +38,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         title: `Go to ${title}`,
         shortcut,
         // A page that opens puts the keyboard in its first pane; the open page has to be asked.
-        run: () => (to === pathname ? enterPage() : void navigate({ to })),
+        run: () => (to === openPath ? enterPage() : void navigate({ to })),
       })),
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
       { id: 'theme-system', title: 'Follow system theme', run: () => void saveTheme('system') },
     ],
-    [navigate, pathname],
+    [navigate, openPath],
   )
   useCommands(commands)
   usePaneCommands()
@@ -50,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useItemCommands()
   useListsCommands()
   useTransactionsCommands()
-  useShortcutListener(pathname)
+  useShortcutListener(openPath)
   useApplyTheme()
 
   return (
@@ -75,6 +78,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </li>
           ))}
         </ul>
+        {armed && (
+          <PrefixStrip
+            commands={prefixCommands(groups, openPath).filter(
+              // The page letters and the pane numbers have their own hints.
+              ({ shortcut }) =>
+                sections.every((section) => section.shortcut !== shortcut) &&
+                !/^prefix (\d|tab|shift\+tab)$/.test(shortcut!),
+            )}
+          />
+        )}
         <div className="mt-auto grid gap-px">
           <p className="flex h-8.5 items-center gap-2.5 px-2 text-muted">
             <Keyboard size={16} aria-hidden />

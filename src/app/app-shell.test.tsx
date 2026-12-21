@@ -10,7 +10,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useCommandStore } from '@/shared/commands/commands'
+import { useCommandStore, type Command } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
@@ -28,7 +28,7 @@ vi.mock('@/features/theme', () => ({
   useApplyTheme: () => {},
 }))
 
-beforeEach(() => useCommandStore.setState({ armed: false, paletteOpen: false }))
+beforeEach(() => useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false }))
 afterEach(cleanup)
 
 /** A page whose pane 1 starts on a button, and a second pane beside it. */
@@ -129,4 +129,58 @@ it('puts the keyboard in pane 1 when a page opens, and with its letter on that p
   expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
   await user.keyboard('{Control>}b{/Control}t')
   expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+})
+
+const register = (commands: Command[]) =>
+  act(() =>
+    useCommandStore.setState(({ groups }) => ({
+      groups: new Map(groups).set(Symbol('test'), commands),
+    })),
+  )
+
+const pageCommands: Command[] = [
+  { id: 'add', title: 'Add transactions', shortcut: 'prefix n', shortcutPage: '/', run: vi.fn() },
+  {
+    id: 'new-wallet',
+    title: 'New wallet',
+    shortcut: 'prefix n',
+    shortcutPage: '/wallets',
+    run: () => {},
+  },
+  { id: 'undo', title: 'Undo', shortcut: 'prefix u', run: () => {} },
+  { id: 'palette-only', title: 'Delete', run: () => {} },
+  { id: 'empty-row', title: 'Empty row', shortcut: 'alt+r', run: () => {} },
+]
+
+const strip = () => screen.queryByRole('complementary', { name: 'Keys after the prefix' })
+
+it('lists the keys of the open page while armed, and hides them after the second key', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(pageCommands)
+  expect(strip()).toBeNull()
+
+  await user.keyboard('{Control>}b{/Control}')
+  const rows = within(strip()!)
+    .getAllByRole('definition')
+    .map((row) => row.textContent)
+  expect(rows).toEqual(['Add transactions', 'Undo'])
+  expect(
+    within(strip()!)
+      .getAllByRole('term')
+      .map((key) => key.textContent),
+  ).toEqual(['N', 'U'])
+
+  await user.keyboard('n')
+  expect(pageCommands[0]!.run).toHaveBeenCalled()
+  expect(strip()).toBeNull()
+})
+
+it('leaves out the keys of other pages on a page with no actions', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+  register(pageCommands.filter(({ id }) => id !== 'undo'))
+  await user.keyboard('{Control>}b{/Control}')
+  expect(within(strip()!).queryAllByRole('term')).toEqual([])
+  expect(strip()!.textContent).toContain('No actions on this page')
 })

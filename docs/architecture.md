@@ -81,7 +81,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 `shared` is grouped by topic, not by the seven feature folders:
 
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
-- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, and the command palette
+- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, and where each pane takes the keyboard back
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
