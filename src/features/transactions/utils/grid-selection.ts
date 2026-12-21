@@ -14,7 +14,17 @@ export function selectLastRow() {
   return last !== undefined
 }
 
+export function focusQuickLine() {
+  document.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
+}
+
 export function goToQuickLine() {
   useGrid.setState({ selected: undefined, editing: undefined })
-  document.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
+  focusQuickLine()
+}
+
+/** The selected cell, or the first one, or the date field when the batch is empty. */
+export function focusBatch() {
+  const cell = document.querySelector<HTMLElement>('[aria-label="Batch"] [tabindex="0"]')
+  ;(cell ?? document.querySelector<HTMLElement>('#date-for-all'))?.focus()
 }

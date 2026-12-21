@@ -101,8 +101,11 @@ describe('shortcutLabel', () => {
     vi.stubGlobal('navigator', { platform: 'MacIntel' })
     expect(shortcutLabel('prefix t')).toBe('⌃B T')
     expect(shortcutLabel('prefix')).toBe('⌃B')
+    expect(shortcutLabel('prefix tab')).toBe('⌃B Tab')
+    expect(shortcutLabel('prefix shift+tab')).toBe('⌃B ⇧Tab')
     vi.stubGlobal('navigator', { platform: 'Win32' })
     expect(shortcutLabel('prefix n')).toBe('Ctrl+B N')
+    expect(shortcutLabel('prefix shift+tab')).toBe('Ctrl+B Shift+Tab')
     expect(shortcutLabel('prefix')).toBe('Ctrl+B')
   })
 

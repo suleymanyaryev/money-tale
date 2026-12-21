@@ -17,6 +17,8 @@ import { useMainCurrency } from '@/features/currencies'
 import { walletsTotal } from '@/features/wallets'
 import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
+import { Pane } from '@/shared/panes/pane'
+import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
@@ -28,6 +30,8 @@ import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
+import { focusDetails } from '../utils/details-selection'
+import { focusList } from '../utils/focus-list'
 
 function BackToList() {
   return (
@@ -96,80 +100,93 @@ export function TransactionsPage() {
   const adding = !chosen
 
   return (
-    <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
-      {/*
+    // With nothing chosen to come back to, the day's entering starts in the quick line.
+    <Panes entry={chosen ? 1 : 3}>
+      <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
+        {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
         On a phone the list may be hidden, so there the place is fixed above the bottom bar.
       */}
-      <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
-        <TransactionsList
-          today={today}
-          wallets={active}
-          allWallets={walletsById}
-          walletId={shownWallet?.id}
-          balance={shownWallet ? shownWallet.balance : total}
-          missingRates={shownWallet ? [] : missing}
-          mainCurrency={main.code}
-          looks={looks}
-          itemNames={itemNames}
-          names={names}
-          month={month}
-          cards={dayCards(rows, today, !shownWallet)}
-          addingDate={adding ? date : undefined}
-          newId={adding ? newId : undefined}
-        />
-        <div
-          ref={placeMessageHere}
-          className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5"
-        />
-      </div>
-      <section
-        aria-label="Add"
-        className={cn('min-h-0 min-w-0', adding ? !paneOpen && 'hidden lg:block' : 'hidden')}
-      >
-        <div className="flex h-full flex-col">
-          {adding && <BackToList />}
-          <div className="min-h-0 flex-1">
-            {walletId ? (
-              <AddPane
-                wallets={wallets}
-                categories={categories}
-                items={items}
-                names={names}
-                lastCategories={lastCategories}
-                looks={looks}
-                date={date}
-                walletId={walletId}
-                today={today}
-                text={remembered.text}
-              />
-            ) : (
-              <p className="grid h-full place-content-center text-muted">
-                Add a wallet to enter transactions.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-      {chosen && (
-        <section
-          aria-label="Transaction"
-          className={cn('min-h-0 min-w-0 overflow-auto', !paneOpen && 'hidden lg:block')}
-        >
-          <BackToList />
-          <div className="px-5 pt-4 pb-5">
-            <DetailsPane
-              row={chosen}
+        <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
+          <Pane
+            number={1}
+            start={focusList}
+            className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
+          >
+            <TransactionsList
               today={today}
+              wallets={active}
+              allWallets={walletsById}
+              walletId={shownWallet?.id}
+              balance={shownWallet ? shownWallet.balance : total}
+              missingRates={shownWallet ? [] : missing}
+              mainCurrency={main.code}
               looks={looks}
-              items={items}
+              itemNames={itemNames}
               names={names}
-              categories={categories}
-              wallets={wallets}
+              month={month}
+              cards={dayCards(rows, today, !shownWallet)}
+              addingDate={adding ? date : undefined}
+              newId={adding ? newId : undefined}
             />
+          </Pane>
+          <div
+            ref={placeMessageHere}
+            className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5"
+          />
+        </div>
+        <section
+          aria-label="Add"
+          className={cn('min-h-0 min-w-0', adding ? !paneOpen && 'hidden lg:block' : 'hidden')}
+        >
+          <div className="flex h-full flex-col">
+            {adding && <BackToList />}
+            <div className="min-h-0 flex-1">
+              {walletId ? (
+                <AddPane
+                  wallets={wallets}
+                  categories={categories}
+                  items={items}
+                  names={names}
+                  lastCategories={lastCategories}
+                  looks={looks}
+                  date={date}
+                  walletId={walletId}
+                  today={today}
+                  text={remembered.text}
+                  adding={adding}
+                />
+              ) : (
+                <p className="grid h-full place-content-center text-muted">
+                  Add a wallet to enter transactions.
+                </p>
+              )}
+            </div>
           </div>
         </section>
-      )}
-    </div>
+        {chosen && (
+          <Pane
+            number={2}
+            start={focusDetails}
+            className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
+          >
+            <section aria-label="Transaction" className="min-h-0 overflow-auto">
+              <BackToList />
+              <div className="px-5 pt-4 pb-5">
+                <DetailsPane
+                  row={chosen}
+                  today={today}
+                  looks={looks}
+                  items={items}
+                  names={names}
+                  categories={categories}
+                  wallets={wallets}
+                />
+              </div>
+            </section>
+          </Pane>
+        )}
+      </div>
+    </Panes>
   )
 }

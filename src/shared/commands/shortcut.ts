@@ -1,11 +1,12 @@
 /**
- * A key pressed after the prefix such as "prefix t", one with Cmd (Ctrl on Windows and Linux) such
+ * A key pressed after the prefix such as "prefix t" or "prefix shift+tab", one with Cmd (Ctrl on Windows and Linux) such
  * as "mod+k", or one with Alt such as "alt+arrowup". A key alone belongs to a pane, never to a
  * command.
  */
 export type Shortcut = `prefix ${string}` | `mod+${string}` | `alt+${string}`
 
-type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'>
+type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'> &
+  Partial<Pick<KeyboardEvent, 'shiftKey'>>
 
 /** Letters and brackets are read by key position when the layout isn't Latin, so "t" also works in Russian. */
 function pressedKey({ key, code }: KeyInput) {
@@ -17,14 +18,17 @@ function pressedKey({ key, code }: KeyInput) {
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
 }
 
-/** Matches a key of a pane such as "j", or a shortcut with Cmd or Alt. */
+/**
+ * Matches a key of a pane such as "j", or a shortcut with Cmd, Alt or Shift. Shift is looked at
+ * only when the shortcut names it, so a capital letter still matches.
+ */
 export function matchesShortcut(event: KeyInput, shortcut: string) {
-  const needsMod = shortcut.startsWith('mod+')
-  const needsAlt = shortcut.startsWith('alt+')
-  const key = needsMod || needsAlt ? shortcut.slice(4) : shortcut
+  const modifier = /^(mod|alt|shift)\+/.exec(shortcut)?.[1]
+  const key = modifier ? shortcut.slice(modifier.length + 1) : shortcut
   return (
-    (event.metaKey || event.ctrlKey) === needsMod &&
-    event.altKey === needsAlt &&
+    (event.metaKey || event.ctrlKey) === (modifier === 'mod') &&
+    event.altKey === (modifier === 'alt') &&
+    (modifier !== 'shift' || event.shiftKey === true) &&
     pressedKey(event) === key
   )
 }
@@ -43,8 +47,11 @@ export function shortcutLabel(key: string) {
   if (key === 'prefix') {
     return prefix
   }
-  const name = keyName(key.replace(/^(prefix |mod\+|alt\+)/, ''))
+  const name = keyName(key.replace(/^(prefix |mod\+|alt\+)/, '').replace(/^shift\+/, ''))
   if (key.startsWith('prefix ')) {
+    if (key.startsWith('prefix shift+')) {
+      return `${prefix} ${mac ? '⇧' : 'Shift+'}${name}`
+    }
     return `${prefix} ${name}`
   }
   if (key.startsWith('alt+')) {

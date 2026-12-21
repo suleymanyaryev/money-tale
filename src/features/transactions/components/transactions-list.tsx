@@ -1,7 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import { undoLatest } from '@/shared/undo/undo-store'
-import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
@@ -61,7 +60,6 @@ export function TransactionsList({
   newId,
 }: TransactionsListProps) {
   const chosenId = useList((state) => state.chosen)
-  const paneOpen = useList((state) => state.paneOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const boxRef = useRef<HTMLDivElement>(null)
   const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
@@ -135,10 +133,7 @@ export function TransactionsList({
       aria-label="Transactions"
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={cn(
-        'grid min-h-0 outline-none grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5',
-        paneOpen && 'hidden lg:grid',
-      )}
+      className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 outline-none"
     >
       <h1 className="sr-only">Transactions</h1>
       <ListHeader

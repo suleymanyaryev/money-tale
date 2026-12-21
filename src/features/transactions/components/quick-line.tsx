@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
@@ -86,7 +86,6 @@ export function QuickLine({
     text === ''
       ? 'Esc on an empty line goes to the list · ↑ the last row'
       : 'Enter saves the line · Esc clears it'
-  useEffect(() => inputRef.current?.focus(), [])
 
   function change(next: string) {
     setText(next)

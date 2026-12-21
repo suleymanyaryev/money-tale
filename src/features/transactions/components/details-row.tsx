@@ -39,7 +39,7 @@ interface DetailsRowProps {
   onEnd: (
     field: CellField,
     end: { text: string; create?: CreatableList },
-    key: Parameters<typeof detailsEditKey>[0],
+    key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) => void
   /** For the current field, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>

@@ -76,12 +76,14 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
     setPaletteOpen(true)
     return
   }
-  const { key, code, metaKey, altKey } = event
+  const { key, code, metaKey, altKey, shiftKey } = event
   // Ctrl may still be held from the prefix.
-  const second = { key, code, metaKey, altKey, ctrlKey: false }
-  const command = prefixCommands(groups, openPath).findLast(({ shortcut }) =>
+  const second = { key, code, metaKey, altKey, shiftKey, ctrlKey: false }
+  const found = prefixCommands(groups, openPath).filter(({ shortcut }) =>
     matchesShortcut(second, shortcut!.slice('prefix '.length)),
   )
+  // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.
+  const command = found.findLast(({ shortcut }) => shortcut!.includes('shift+')) ?? found.at(-1)
   command?.run()
 }
 

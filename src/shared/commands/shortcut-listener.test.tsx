@@ -176,6 +176,29 @@ describe('the prefix', () => {
     expect(first).toHaveBeenCalledTimes(1)
   })
 
+  it('tells Tab from Shift+Tab, and still reads a letter typed with Shift', () => {
+    const next = vi.fn()
+    const previous = vi.fn()
+    render(
+      <>
+        <Listener />
+        <Group
+          commands={[
+            { id: 'previous', title: 'Previous', shortcut: 'prefix shift+tab', run: previous },
+            { id: 'next', title: 'Next', shortcut: 'prefix tab', run: next },
+            ...commands,
+          ]}
+        />
+      </>,
+    )
+    pressAfterPrefix('Tab', { code: 'Tab' })
+    expect([next.mock.calls.length, previous.mock.calls.length]).toEqual([1, 0])
+    pressAfterPrefix('Tab', { code: 'Tab', shiftKey: true })
+    expect([next.mock.calls.length, previous.mock.calls.length]).toEqual([1, 1])
+    pressAfterPrefix('G', { shiftKey: true })
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
   it('runs nothing for the key pressed without the prefix', () => {
     render(
       <>
