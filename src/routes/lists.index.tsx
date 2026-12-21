@@ -1,9 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+import { ListsIndexPage } from '@/features/lists'
 
-export const Route = createFileRoute('/lists/')({
-  beforeLoad: () => {
-    // The router asks for a thrown redirect, which is not an Error.
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/lists/people', replace: true })
-  },
-})
+export const Route = createFileRoute('/lists/')({ component: ListsIndexPage })
