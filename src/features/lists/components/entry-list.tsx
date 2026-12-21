@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { typedName, type Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
+import { chooseEntry } from '../utils/choose-entry'
 
 interface EntryListProps {
   entries: Entry[]
@@ -21,7 +22,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
     if (!next) {
       return
     }
-    useChosenEntry.setState({ chosen: next.id })
+    chooseEntry(next.id)
     document.querySelector<HTMLElement>(`#entry-${next.id}`)?.focus()
   }
 
@@ -36,7 +37,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
             onClick={(event) => {
               // Safari does not focus a button when it is clicked, and the arrows need the focus.
               event.currentTarget.focus()
-              useChosenEntry.setState({ chosen: id })
+              chooseEntry(id)
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className="flex min-h-11 w-full items-baseline justify-between gap-3 px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"

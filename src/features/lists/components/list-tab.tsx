@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { sortEntries, type Entry, type LatestTransaction } from '../logic/entries'
 import type { EntryDraft } from '../logic/entry-form'
 import { useChosenEntry } from '../stores/chosen-entry'
+import { chooseEntry } from '../utils/choose-entry'
 import { EntryList } from './entry-list'
 import { EntryPane } from './entry-pane'
 
@@ -43,7 +44,7 @@ export function ListTab({
   const chosenId = useChosenEntry((state) => state.chosen)
   const latest = useLiveQuery(latestQuery(chosenId ?? ''))
   // Changing tab leaves this page, and the next tab starts with nothing chosen.
-  useEffect(() => () => useChosenEntry.setState({ chosen: undefined }), [])
+  useEffect(() => () => chooseEntry(undefined), [])
   if (!entries) {
     return null
   }
@@ -87,7 +88,7 @@ export function ListTab({
           <>
             <Button
               className="mb-4 lg:hidden"
-              onClick={() => useChosenEntry.setState({ chosen: undefined })}
+              onClick={() => chooseEntry(undefined)}
             >
               <ArrowLeft size={14} aria-hidden /> {title}
             </Button>
