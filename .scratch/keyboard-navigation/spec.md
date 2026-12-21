@@ -1,6 +1,6 @@
 # Keyboard navigation
 
-Status: ready-for-agent
+Status: resolved
 
 Outside the milestones, and built before the next one. Product rules: the section "Moving by keyboard" of `docs/planning/feature-scope.md`. Reasons: `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`. Changes what milestones 1 to 5 built for keys; their specs under `.scratch/` describe the keys as they were.
 

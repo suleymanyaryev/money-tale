@@ -13,7 +13,7 @@ Spec: `../spec.md` (Testing Decisions 3; Documents).
 - [x] No end-to-end test presses a plain key for a page, new, delete or undo
 - [x] `docs/architecture.md` names the shared pane topic and says what the commands topic now holds
 - [x] `pnpm check` passes, and `pnpm build && pnpm e2e` passes
-- [ ] The spec's `Status:` is set to resolved (left to the coordinator, after code review)
+- [x] The spec's `Status:` is set to resolved
 
 ## Comments
 
