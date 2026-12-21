@@ -2702,7 +2702,7 @@ describe('panes', () => {
     await prefix(user, '1')
     await user.keyboard('jj')
 
-    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => rowOf('Today 18 December 2026', /Salary/).blur())
     await user.keyboard('x')
 
     expect(focusedButton()).toBe('transaction-b')
@@ -2713,7 +2713,7 @@ describe('panes', () => {
     render(<WithCommands />)
 
     await user.click(screen.getByText('Date for all'))
-    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => dateField().blur())
     await user.keyboard('x')
 
     expect(dateField().matches(':focus')).toBe(true)
