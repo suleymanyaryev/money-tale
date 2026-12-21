@@ -71,6 +71,10 @@ export function SettingsPage() {
         </Group>
 
         <Group title="Keyboard shortcuts">
+          <p className="text-sm text-muted">
+            <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits, the
+            navigation shows what each key does.
+          </p>
           <Row name="Open commands">
             <Kbd shortcut="mod+k" />
           </Row>
