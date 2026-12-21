@@ -1,10 +1,33 @@
-/**
- * A single key such as "t" or "/", or one with Cmd (Ctrl on Windows and Linux) such as "mod+k",
- * or with Alt such as "alt+arrowup".
- */
-export type Shortcut = string
+type CharOf<Text extends string> = Text extends `${infer First}${infer Rest}`
+  ? First | CharOf<Rest>
+  : never
+type Key =
+  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/'>
+  | 'enter'
+  | 'escape'
+  | 'tab'
+  | 'backspace'
+  | 'arrowup'
+  | 'arrowdown'
+  | 'arrowleft'
+  | 'arrowright'
 
-type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'>
+/** A key of a pane, pressed alone or with Shift. */
+export type PaneKey = Key | `shift+${Key}`
+
+/**
+ * A key pressed after the prefix such as "prefix t" or "prefix shift+tab", one with Cmd (Ctrl on
+ * Windows and Linux) such as "mod+k", or one with Alt such as "alt+arrowup". A key alone belongs
+ * to a pane, never to a command.
+ */
+export type Shortcut = `prefix ${PaneKey}` | `mod+${Key}` | `alt+${Key}`
+
+export function prefixKey(shortcut: Shortcut | PaneKey) {
+  return shortcut.startsWith('prefix ') ? (shortcut.slice('prefix '.length) as PaneKey) : undefined
+}
+
+type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'> &
+  Partial<Pick<KeyboardEvent, 'shiftKey'>>
 
 /** Letters and brackets are read by key position when the layout isn't Latin, so "t" also works in Russian. */
 function pressedKey({ key, code }: KeyInput) {
@@ -16,35 +39,56 @@ function pressedKey({ key, code }: KeyInput) {
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
 }
 
-export function matchesShortcut(event: KeyInput, shortcut: Shortcut) {
-  const needsMod = shortcut.startsWith('mod+')
-  const needsAlt = shortcut.startsWith('alt+')
-  const key = needsMod || needsAlt ? shortcut.slice(4) : shortcut
+/** Shift is looked at only when the key names it, so a capital letter still matches. */
+export function matchesShortcut(event: KeyInput, shortcut: Shortcut | PaneKey) {
+  const modifier = /^(mod|alt|shift)\+/.exec(shortcut)?.[1]
+  const key = modifier ? shortcut.slice(modifier.length + 1) : shortcut
   return (
-    (event.metaKey || event.ctrlKey) === needsMod &&
-    event.altKey === needsAlt &&
+    (event.metaKey || event.ctrlKey) === (modifier === 'mod') &&
+    event.altKey === (modifier === 'alt') &&
+    (modifier !== 'shift' || event.shiftKey === true) &&
     pressedKey(event) === key
   )
 }
 
+/** Ctrl+B on every platform: Cmd+B belongs to the browser and to text fields on a Mac. */
+export function isPrefix(event: KeyInput) {
+  return event.ctrlKey && !event.metaKey && !event.altKey && pressedKey(event) === 'b'
+}
+
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 
-export function shortcutLabel(shortcut: Shortcut) {
-  const key = shortcut.replace(/^(mod|alt)\+/, '')
-  const arrow = { arrowup: '↑', arrowdown: '↓' }[key]
-  const capital = key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1)
-  const name = arrow ?? capital
+/** Also labels the prefix on its own, as "prefix". */
+export function shortcutLabel(key: Shortcut | PaneKey | 'prefix'): string {
   const mac = isMac()
-  if (shortcut.startsWith('alt+')) {
+  const prefix = mac ? '⌃B' : 'Ctrl+B'
+  if (key === 'prefix') {
+    return prefix
+  }
+  const second = prefixKey(key)
+  if (second) {
+    return `${prefix} ${shortcutLabel(second)}`
+  }
+  const modifier = /^(mod|alt|shift)\+/.exec(key)?.[1]
+  const name = keyName(modifier ? key.slice(modifier.length + 1) : key)
+  if (modifier === 'shift') {
+    return `${mac ? '⇧' : 'Shift+'}${name}`
+  }
+  if (modifier === 'alt') {
     return `${mac ? '⌥' : 'Alt'} ${name}`
   }
-  if (shortcut.startsWith('mod+')) {
+  if (modifier === 'mod') {
     return `${mac ? '⌘' : 'Ctrl'} ${name}`
   }
   return name
 }
 
-/** True while keys belong to a text field, so single-key shortcuts must not run. */
+function keyName(key: string) {
+  const arrow = { arrowup: '↑', arrowdown: '↓' }[key]
+  return arrow ?? (key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1))
+}
+
+/** True while keys belong to a text field, so most Alt shortcuts must not run. */
 export function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false

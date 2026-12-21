@@ -1,3 +1,4 @@
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { useList } from '../stores/list'
 
 export function showAddPane() {
@@ -6,8 +7,5 @@ export function showAddPane() {
 
 export function openAdd() {
   showAddPane()
-  // The quick line shows only after the pane has, so it can take the focus then.
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus(),
-  )
+  moveToPane(3)
 }

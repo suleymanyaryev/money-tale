@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
@@ -17,8 +18,6 @@ import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
-import { focusList } from '../utils/focus-list'
-import { selectLastRow } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
 import { SuggestionList } from './suggestion-list'
 
@@ -84,9 +83,8 @@ export function QuickLine({
 
   const hint =
     text === ''
-      ? 'Esc on an empty line goes to the list · ↑ the last row'
+      ? `Enter saves a line · ${shortcutLabel('prefix 1')} the list · ${shortcutLabel('prefix 2')} the batch`
       : 'Enter saves the line · Esc clears it'
-  useEffect(() => inputRef.current?.focus(), [])
 
   function change(next: string) {
     setText(next)
@@ -123,14 +121,6 @@ export function QuickLine({
     inputRef.current?.focus()
   }
 
-  function escape() {
-    if (text === '') {
-      focusList()
-    } else {
-      change('')
-    }
-  }
-
   function onKeyDown(event: KeyboardEvent) {
     const suggested = suggestionKey(event.key, suggestions, highlight)
     if (suggested?.kind === 'move') {
@@ -148,11 +138,8 @@ export function QuickLine({
       } else {
         void enter()
       }
-    } else if (text === '' && event.key === 'ArrowUp') {
-      event.preventDefault()
-      selectLastRow()
     } else if (event.key === 'Escape') {
-      escape()
+      change('')
     }
   }
 

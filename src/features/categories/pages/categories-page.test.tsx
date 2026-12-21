@@ -1,8 +1,11 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
+import { useCategoryCommands } from '../commands'
 import { useMergeSelect } from '../stores/merge-select'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
@@ -28,6 +31,19 @@ vi.mock('@/db/categories', () => ({
   deleteCategory,
   restoreCategory,
 }))
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => () => Promise.resolve(),
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown
+  }) => select({ location: { pathname: '/categories' } }),
+}))
+
+/** A paragraph by its whole text, which a key label inside it splits. */
+const paragraph = (text: string) =>
+  screen.getByText((_, element) => element?.matches('p') === true && element.textContent === text)
 
 const top = (id: string, name: string, color: CategoryRow['color'], extra = {}): CategoryRow => ({
   id,
@@ -100,7 +116,7 @@ describe('the tree', () => {
     useChosenCategory.setState({ tab: 'income' })
     render(<CategoriesPage />)
     expect(screen.getByText('No income categories yet')).toBeTruthy()
-    expect(screen.getByText(/Press N to add one/)).toBeTruthy()
+    expect(paragraph('Press Ctrl+B N to add one.')).toBeTruthy()
     expect(rows()).toEqual([])
   })
 
@@ -134,8 +150,8 @@ describe('the tabs', () => {
   it('are one Tab stop, and Left and Right change them', async () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
-    await user.tab()
-    await user.tab()
+    // The page opens on the first row, just after the tabs.
+    await user.tab({ shift: true })
     expect(screen.getByRole('radio', { name: 'Expense' }).matches(':focus')).toBe(true)
 
     await user.keyboard('{ArrowRight}')
@@ -179,7 +195,7 @@ describe('choosing', () => {
 
   it('says how to begin while nothing is chosen', () => {
     render(<CategoriesPage />)
-    expect(screen.getByText('Choose a category, or press N to add one.')).toBeTruthy()
+    expect(paragraph('Choose a category, or press Ctrl+B N to add one.')).toBeTruthy()
   })
 
   it('shows the chosen category in the pane, in the colour of its group', async () => {
@@ -216,7 +232,7 @@ describe('choosing', () => {
     await user.click(screen.getByRole('button', { name: 'Home' }))
     stored.categories = [food]
     rerender(<CategoriesPage />)
-    expect(screen.getByText('Choose a category, or press N to add one.')).toBeTruthy()
+    expect(paragraph('Choose a category, or press Ctrl+B N to add one.')).toBeTruthy()
   })
 })
 
@@ -581,5 +597,91 @@ describe('merging', () => {
       ),
     )
     expect(useChosenCategory.getState().chosen).toBe('food')
+  })
+})
+
+function WithCommands() {
+  useCategoryCommands()
+  usePaneCommands()
+  useShortcutListener('/categories')
+  return <CategoriesPage />
+}
+
+const prefix = (user: ReturnType<typeof userEvent.setup>, key: string) =>
+  user.keyboard(`{Control>}b{/Control}${key}`)
+// happy-dom's `:focus` does not match a select, so the document is asked instead.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: HTMLElement) => document.activeElement === element
+const nameField = () => within(pane()).getByLabelText('Name')
+const badge = (number: string) => screen.getByText(number, { selector: '[data-pane] > span' })
+
+describe('panes', () => {
+  it('opens in the list on the first category, and moves into its form with Enter', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    expect(hasFocus(screen.getByRole('button', { name: 'Food' }))).toBe(true)
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(useChosenCategory.getState().chosen).toBe('apples')
+    expect(hasFocus(nameField())).toBe(true)
+  })
+
+  it('makes the list one Tab stop, which the arrows move through', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.tab()
+    expect(hasFocus(screen.getByRole('button', { name: 'Apples' }))).toBe(false)
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: 'Food' }))).toBe(true)
+    await user.keyboard('{ArrowDown}')
+    await user.tab()
+    await user.tab({ shift: true })
+    expect(hasFocus(screen.getByRole('button', { name: 'Apples' }))).toBe(true)
+  })
+
+  it('moves between the list and the form with prefix 1 and prefix 2', async () => {
+    useChosenCategory.setState({ chosen: 'bread' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    expect(hasFocus(screen.getByRole('button', { name: 'Bread' }))).toBe(true)
+
+    await prefix(user, '2')
+    expect(hasFocus(nameField())).toBe(true)
+    await user.tab()
+    await prefix(user, '{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Bread' }))).toBe(true)
+    await prefix(user, '2')
+    expect(hasFocus(parentField())).toBe(true)
+  })
+
+  it('shows pane 2 dimmed with no category chosen, where prefix 2 does nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(badge('2').className).toContain('border-dashed')
+    await user.keyboard('2')
+    expect(hasFocus(screen.getByRole('button', { name: 'Food' }))).toBe(true)
+  })
+
+  it('opens the form for a new category with prefix n, with the keyboard in it', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await prefix(user, 'n')
+    expect(screen.getByRole('heading', { name: 'New category' })).toBeTruthy()
+    expect(hasFocus(nameField())).toBe(true)
+  })
+
+  it('keeps the keyboard in the form after adding a category', async () => {
+    saveCategory.mockResolvedValue({ id: 'apples', kind: 'expense' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'n')
+    await user.type(within(pane()).getByLabelText('Name'), 'Fruit{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'Apples' })).toBeTruthy()
+    expect(hasFocus(nameField())).toBe(true)
   })
 })

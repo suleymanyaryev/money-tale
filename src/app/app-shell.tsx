@@ -1,13 +1,15 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { Search } from 'lucide-react'
+import { Keyboard, Search } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import {
+  prefixCommands,
   useCommands,
   useCommandStore,
   useShortcutListener,
   type Command,
 } from '@/shared/commands/commands'
+import { PrefixStrip } from '@/shared/commands/prefix-strip'
 import { useCategoryCommands } from '@/features/categories'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
@@ -15,6 +17,8 @@ import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
+import { paneCommands, usePaneCommands } from '@/shared/panes/pane-commands'
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { UndoMessage } from '@/shared/undo/undo-message'
@@ -23,6 +27,9 @@ import { sections } from './sections'
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const openPalette = useCommandStore((state) => state.setPaletteOpen)
+  const armed = useCommandStore((state) => state.armed)
+  const groups = useCommandStore((state) => state.groups)
+  const openPath = useRouterState({ select: (state) => state.location.pathname })
 
   const commands = useMemo<Command[]>(
     () => [
@@ -30,21 +37,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: `go-${title.toLowerCase()}`,
         title: `Go to ${title}`,
         shortcut,
-        run: () => void navigate({ to }),
+        // A page that opens puts the keyboard in its entry pane; the open page has to be asked.
+        // On a tab of Lists, the page is open and its tab stays.
+        run: () =>
+          to === openPath || openPath.startsWith(`${to}/`) ? moveToPane(1) : void navigate({ to }),
       })),
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
       { id: 'theme-system', title: 'Follow system theme', run: () => void saveTheme('system') },
     ],
-    [navigate],
+    [navigate, openPath],
   )
   useCommands(commands)
+  usePaneCommands()
   useWalletCommands()
   useCategoryCommands()
   useItemCommands()
   useListsCommands()
   useTransactionsCommands()
-  useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
+  useShortcutListener(openPath)
   useApplyTheme()
 
   return (
@@ -64,20 +75,37 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon size={16} aria-hidden />
                 <span className="flex-1">{title}</span>
-                <Kbd shortcut={shortcut} />
+                {armed && <Kbd shortcut={shortcut} />}
               </Link>
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          onClick={() => openPalette(true)}
-          className="mt-auto flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
-        >
-          <Search size={16} aria-hidden />
-          <span className="flex-1">Commands</span>
-          <Kbd shortcut="mod+k" />
-        </button>
+        {armed && (
+          <PrefixStrip
+            commands={prefixCommands(groups, openPath).filter(
+              // The page letters and the pane numbers have their own hints.
+              (command) =>
+                sections.every((section) => section.shortcut !== command.shortcut) &&
+                !paneCommands.includes(command),
+            )}
+          />
+        )}
+        <div className="mt-auto grid gap-px">
+          <p className="flex h-8.5 items-center gap-2.5 px-2 text-muted">
+            <Keyboard size={16} aria-hidden />
+            <span className="flex-1">Go by key</span>
+            <Kbd shortcut="prefix" />
+          </p>
+          <button
+            type="button"
+            onClick={() => openPalette(true)}
+            className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
+          >
+            <Search size={16} aria-hidden />
+            <span className="flex-1">Commands</span>
+            <Kbd shortcut="mod+k" />
+          </button>
+        </div>
       </nav>
 
       <main className="min-h-0 min-w-0">{children}</main>

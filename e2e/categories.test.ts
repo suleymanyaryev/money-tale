@@ -32,6 +32,7 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await page.goto(app.url)
 
   await continueWithTmt(page)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('c')
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
   await expect(row(page, 'Food')).toBeVisible()
@@ -42,6 +43,7 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await row(page, 'Food').focus()
   await page.keyboard.press('Enter')
   for (const name of ['Coffee', 'Tea']) {
+    await page.keyboard.press('Control+b')
     await page.keyboard.press('n')
     await page.keyboard.type(name)
     await page.keyboard.press('Enter')
@@ -95,8 +97,10 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await expect(row(page, 'Other expense')).toBeHidden()
 
   // The page's key is listed in Settings, and the commands in the palette.
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
   await expect(page.getByText('New category')).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('c')
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
@@ -129,11 +133,13 @@ test('fits a phone, in light and dark', async ({ page, app }) => {
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
   for (const theme of ['Dark', 'Light']) {
+    await page.keyboard.press('Control+b')
     await page.keyboard.press('s')
     await page.getByLabel(theme).check()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
     await expect(page.getByRole('group', { name: 'Theme' })).toHaveAttribute('aria-busy', 'false')
 
+    await page.keyboard.press('Control+b')
     await page.keyboard.press('c')
     await expect(row(page, 'Food')).toBeVisible()
     expect(await overflow()).toBe(0)

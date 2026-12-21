@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { oneWord } from '@/shared/names/one-word'
+import { enterRow } from '@/shared/panes/list-panes'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -12,8 +13,15 @@ interface EntryListProps {
 
 export function EntryList({ entries, marker }: EntryListProps) {
   const chosenId = useChosenEntry((state) => state.chosen)
+  // The list is one Tab stop: the chosen row, or the first.
+  const tabbableId = entries.some(({ id }) => id === chosenId) ? chosenId : entries[0]?.id
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const { id } = entries[index]!
+    if (event.key === 'Enter') {
+      enterRow(event, chosenId === id, () => chooseEntry(id))
+      return
+    }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!step) {
       return
@@ -35,6 +43,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
             id={`entry-${id}`}
             type="button"
             aria-pressed={chosenId === id}
+            tabIndex={id === tabbableId ? 0 : -1}
             onClick={(event) => {
               // Safari does not focus a button when it is clicked, and the arrows need the focus.
               event.currentTarget.focus()

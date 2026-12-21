@@ -26,7 +26,7 @@ interface BatchRowProps {
   onEnd: (
     field: GridField,
     end: { text: string; create?: CreatableList },
-    key: Parameters<typeof gridKey>[1],
+    key: Parameters<typeof gridKey>[1] | undefined,
   ) => void
   /** For the selected cell, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>

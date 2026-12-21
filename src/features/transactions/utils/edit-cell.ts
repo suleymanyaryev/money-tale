@@ -133,11 +133,24 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })
-  useBatch.setState(({ ids, empty }) => ({
-    ids: ids.map((found) => (found === row.id ? id : found)),
-    empty: withoutKey(empty, row.id),
+  // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
+  useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
+}
+
+export function swapSavedRows(found: { id: string }[]) {
+  const { empty } = useBatch.getState()
+  const emptyId = Object.keys(empty).find((id) =>
+    found.some((row) => row.id === empty[id]!.savedAs),
+  )
+  if (!emptyId) {
+    return
+  }
+  const savedAs = empty[emptyId]!.savedAs!
+  useBatch.setState(({ ids }) => ({
+    ids: ids.map((id) => (id === emptyId ? savedAs : id)),
+    empty: withoutKey(empty, emptyId),
   }))
   useGrid.setState(({ selected }) => ({
-    selected: selected?.rowId === row.id ? { ...selected, rowId: id } : selected,
+    selected: selected?.rowId === emptyId ? { ...selected, rowId: savedAs } : selected,
   }))
 }

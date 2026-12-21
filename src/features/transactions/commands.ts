@@ -2,13 +2,14 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
-import { undoLatest, useUndoStore } from '@/shared/undo/undo-store'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { shiftMonth } from './logic/months'
+import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
-import { deleteWithUndo } from './utils/delete-transaction'
+import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { openAdd } from './utils/open-add'
 
@@ -19,7 +20,10 @@ export function useTransactionsCommands() {
   const remembered = useAddPaneSettings()
   const dateMonth = (remembered?.date ?? today).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
-  const canUndo = useUndoStore((state) => state.message?.undo !== undefined)
+  const gridRowId = useGrid((state) => state.selected?.rowId)
+  const activePane = usePaneStore((state) => state.activeNumber)
+  // The add pane and the details are both pane 2; the details show while a transaction is chosen.
+  const inGrid = activePane === 2 && !chosenId
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
@@ -31,7 +35,7 @@ export function useTransactionsCommands() {
       {
         id: 'add-transactions',
         title: 'Add transactions',
-        shortcut: 'n',
+        shortcut: 'prefix n',
         shortcutPage: '/',
         run: () => {
           void navigate({ to: '/' })
@@ -85,15 +89,26 @@ export function useTransactionsCommands() {
                 enterDetails(chosenId)
               },
             },
-            {
-              id: 'delete-transaction',
-              title: 'Transaction: delete',
-              run: () => void deleteWithUndo(chosenId),
-            },
           ]
         : []),
-      ...(canUndo ? [{ id: 'undo', title: 'Undo', run: () => void undoLatest() }] : []),
+      // By the active pane, so the strip offers it only where it deletes something.
+      {
+        id: 'delete-transaction',
+        title: 'Transaction: delete',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: chosenId !== undefined && activePane !== 3,
+        run: () => deleteChosen(chosenId!),
+      },
+      {
+        id: 'delete-batch-row',
+        title: 'Batch: delete the row',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: inGrid && gridRowId !== undefined,
+        run: deleteSelectedRow,
+      },
     ]
-  }, [dateMonth, canUndo, chosenId, navigate, today])
+  }, [activePane, chosenId, dateMonth, gridRowId, inGrid, navigate, today])
   useCommands(commands)
 }

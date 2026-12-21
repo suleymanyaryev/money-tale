@@ -18,6 +18,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await other.goto(`${app.url}/wallets`)
   await expect(other.getByText('No wallets yet')).toBeVisible()
 
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(page.getByLabel('Name')).toBeFocused()
   await expect(page.getByLabel('Currency')).toHaveValue('TMT')
@@ -27,6 +28,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
   await expect(page.getByLabel('Total')).toHaveText('1,840.50 TMT')
 
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
   await page.getByLabel('Currency').selectOption('USD')
@@ -64,6 +66,7 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
 }) => {
   await start(page, app.url)
   for (const name of ['Cash', 'Card', 'Savings']) {
+    await page.keyboard.press('Control+b')
     await page.keyboard.press('n')
     await page.keyboard.type(name)
     await page.keyboard.press('Enter')
@@ -97,6 +100,7 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
   await page.reload()
   await expect.poll(async () => names(await order(page))).toEqual(['Cash', 'Savings', 'Card'])
 
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Jar')
   await page.keyboard.press('Enter')
@@ -105,24 +109,30 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
     .toEqual(['Cash', 'Savings', 'Card', 'Jar'])
 })
 
-test('opens Wallets with w, and lists its keys in the palette and Settings', async ({
+test('opens Wallets with the prefix and w, and lists its keys in the palette and Settings', async ({
   page,
   app,
 }) => {
   await start(page, app.url)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('t')
   await expect(page.getByText('No transactions this month.')).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('w')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
 
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
   await expect(page.getByText('New wallet')).toBeVisible()
   await expect(page.getByText('Choose the wallet above, in the list')).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('w')
   await expect(page.getByText('No wallets yet')).toBeVisible()
   await expect(page.getByLabel('Name')).toBeHidden()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(page.getByLabel('Name')).toBeFocused()
 
@@ -157,6 +167,7 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
 }) => {
   await start(page, app.url)
   const add = async (name: string, balance = '') => {
+    await page.keyboard.press('Control+b')
     await page.keyboard.press('n')
     await page.keyboard.type(name)
     await page.getByLabel('Opening balance').fill(balance)
@@ -192,6 +203,7 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
   await expect(page.getByLabel('Name')).toBeHidden()
 
   // The name still counts as used while the wallet is archived.
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('card')
   await page.keyboard.press('Enter')
@@ -231,25 +243,18 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
   await expect(page.getByRole('button', { name: /Card/ })).toBeHidden()
 })
 
-test('reaches Undo with Tab after a button deleted the wallet', async ({
-  page,
-  app,
-  browserName,
-}) => {
-  // WebKit starts Tab from the top of the page once the focused button is gone. The palette
-  // has an Undo command for it.
-  test.skip(browserName === 'webkit')
+test('puts the keyboard in the list after a button deleted the wallet', async ({ page, app }) => {
   await start(page, app.url)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Cash')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
 
   await page.getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toContainText('Wallet deleted.')
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: /Cash/ })).toBeVisible()
+  // With no wallet left, the list pane starts on New.
+  await expect(page.getByRole('button', { name: /New/ })).toBeFocused()
 })

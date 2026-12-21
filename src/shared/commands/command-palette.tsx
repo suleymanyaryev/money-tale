@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Kbd } from '@/shared/ui/kbd'
 import { cn } from '@/shared/lib/cn'
-import { allCommands, useCommandStore, type Command } from './commands'
+import { usableCommands, useCommandStore, type Command } from './commands'
 
 export function CommandPalette() {
   const open = useCommandStore((state) => state.paletteOpen)
@@ -40,7 +40,7 @@ function PaletteBody({
   useLayoutEffect(() => inputRef.current?.focus(), [inputRef])
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = allCommands(groups).filter(({ title }) =>
+  const found = usableCommands(groups).filter(({ title }) =>
     words.every((word) => title.toLowerCase().includes(word)),
   )
   const current = Math.min(active, found.length - 1)

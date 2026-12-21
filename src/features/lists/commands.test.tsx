@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { prefixCommands, useCommandStore, usableCommands } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useListsCommands } from './commands'
 import { useChosenEntry } from './stores/chosen-entry'
@@ -69,25 +69,31 @@ beforeEach(() => {
 
 const find = (title: string) => {
   renderHook(() => useListsCommands())
-  return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
+  return usableCommands(useCommandStore.getState().groups).find(
+    (command) => command.title === title,
+  )
 }
+const keyWorksOn = (path: string, title: string) =>
+  prefixCommands(useCommandStore.getState().groups, path).some((command) => command.title === title)
 
 it.each([
   ['People', 'p', '/lists/people'],
   ['Events', 'e', '/lists/events'],
   ['Tags', 'g', '/lists/tags'],
   ['Shops', 'o', '/lists/shops'],
-])('opens the %s tab from any page, with %s only on the Lists pages', (title, key, to) => {
-  route.pathname = '/settings'
-  const anywhere = find(title)
-  expect(anywhere?.shortcut).toBeUndefined()
-  anywhere?.run()
-  expect(route.navigate).toHaveBeenCalledWith({ to })
-  cleanup()
-
-  route.pathname = '/lists/shops'
-  expect(find(title)).toMatchObject({ shortcut: key })
-})
+])(
+  'opens the %s tab from any page, with the prefix and %s only on the Lists pages',
+  (title, key, to) => {
+    route.pathname = '/settings'
+    const anywhere = find(title)
+    expect(anywhere?.shortcut).toBe(`prefix ${key}`)
+    anywhere?.run()
+    expect(route.navigate).toHaveBeenCalledWith({ to })
+    expect(keyWorksOn('/settings', title)).toBe(false)
+    expect(keyWorksOn('/lists', title)).toBe(true)
+    expect(keyWorksOn('/lists/shops', title)).toBe(true)
+  },
+)
 
 it('opens the Merge into select of the chosen person with Merge person', () => {
   useChosenEntry.setState({ chosen: 'wife' })

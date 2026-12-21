@@ -17,6 +17,8 @@ export interface EmptyRow {
   tagIds?: string[]
   eventId?: string | null
   shopId?: string | null
+  /** The id it was saved under, until the live query has the saved row to take its place. */
+  savedAs?: string
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({

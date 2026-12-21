@@ -6,8 +6,13 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useCommandStore, type Command } from '@/shared/commands/commands'
+import { Pane } from '@/shared/panes/pane'
+import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
@@ -23,7 +28,25 @@ vi.mock('@/features/theme', () => ({
   useApplyTheme: () => {},
 }))
 
+beforeEach(() => useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false }))
 afterEach(cleanup)
+
+/** A page whose pane 1 starts on a button, and two more panes beside it. */
+function PageWithPanes({ entry = 1 }: { entry?: number }) {
+  return (
+    <Panes entry={entry}>
+      <Pane number={1} start={() => screen.getByRole('button', { name: 'Start' }).focus()}>
+        <button type="button">Start</button>
+      </Pane>
+      <Pane number={2} start={() => screen.getByRole('button', { name: 'Other' }).focus()}>
+        <button type="button">Other</button>
+      </Pane>
+      <Pane number={3} start={() => screen.getByRole('button', { name: 'Third' }).focus()}>
+        <button type="button">Third</button>
+      </Pane>
+    </Panes>
+  )
+}
 
 const open = async (path: string) => {
   const root = createRootRoute({
@@ -33,14 +56,21 @@ const open = async (path: string) => {
       </AppShell>
     ),
   })
-  const page = (route: string) =>
-    createRoute({ getParentRoute: () => root, path: route, component: () => null })
+  const page = (route: string, component = () => null as ReactNode) =>
+    createRoute({ getParentRoute: () => root, path: route, component })
   const router = createRouter({
-    routeTree: root.addChildren([page('/'), page('/items'), page('/lists'), page('/lists/people')]),
+    routeTree: root.addChildren([
+      page('/', () => <PageWithPanes />),
+      page('/items'),
+      page('/wallets', () => <PageWithPanes entry={3} />),
+      page('/lists'),
+      page('/lists/people', () => <PageWithPanes />),
+    ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
   render(<RouterProvider router={router} />)
   await router.load()
+  return router
 }
 
 const current = () =>
@@ -69,4 +99,112 @@ it('marks Lists current on a child route, in the sidebar and on the phone', asyn
 it('marks the other sections current only on their own page', async () => {
   await open('/items')
   expect(current().every((text) => text?.includes('Items'))).toBe(true)
+})
+
+const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main' })[0]!)
+
+it('shows the letter of each page only while armed, and the prefix all the time', async () => {
+  vi.stubGlobal('navigator', { ...navigator, platform: 'MacIntel' })
+  await open('/')
+  expect(sidebar().getByRole('link', { name: /Items/ }).textContent).toBe('Items')
+  expect(sidebar().getByRole('button', { name: /Commands/ }).parentElement?.textContent).toContain(
+    '⌃B',
+  )
+
+  act(() => useCommandStore.setState({ armed: true }))
+  expect(sidebar().getByRole('link', { name: /Items/ }).textContent).toBe('Items⌃B I')
+  vi.unstubAllGlobals()
+})
+
+it('opens a page with the prefix and its letter', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  await user.keyboard('{Control>}b{/Control}i')
+  expect(current().every((text) => text?.includes('Items'))).toBe(true)
+})
+
+it('puts the keyboard in pane 1 when a page opens, and with its letter on that page', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+  await user.keyboard('{Control>}b{/Control}t')
+  const start = await screen.findByRole('button', { name: 'Start' })
+  expect(start.matches(':focus')).toBe(true)
+
+  await user.keyboard('{Control>}b{/Control}2')
+  expect(screen.getByRole('button', { name: 'Other' }).matches(':focus')).toBe(true)
+  await user.keyboard('{Control>}b{/Control}t')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+})
+
+it('moves to pane 1 with the letter of the open page, also when the page opened in another pane', async () => {
+  const user = userEvent.setup()
+  await open('/wallets')
+  expect(screen.getByRole('button', { name: 'Third' }).matches(':focus')).toBe(true)
+
+  await user.keyboard('{Control>}b{/Control}w')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+})
+
+it('keeps the open tab of Lists when its letter puts the keyboard in pane 1', async () => {
+  const user = userEvent.setup()
+  const router = await open('/lists/people')
+  await user.keyboard('{Control>}b{/Control}2')
+
+  await user.keyboard('{Control>}b{/Control}l')
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+  expect(router.state.location.pathname).toBe('/lists/people')
+})
+
+const register = (commands: Command[]) =>
+  act(() =>
+    useCommandStore.setState(({ groups }) => ({
+      groups: new Map(groups).set(Symbol('test'), commands),
+    })),
+  )
+
+const pageCommands: Command[] = [
+  { id: 'add', title: 'Add transactions', shortcut: 'prefix n', shortcutPage: '/', run: vi.fn() },
+  {
+    id: 'new-wallet',
+    title: 'New wallet',
+    shortcut: 'prefix n',
+    shortcutPage: '/wallets',
+    run: () => {},
+  },
+  { id: 'undo', title: 'Undo', shortcut: 'prefix u', run: () => {} },
+  { id: 'palette-only', title: 'Delete', run: () => {} },
+  { id: 'empty-row', title: 'Empty row', shortcut: 'alt+r', run: () => {} },
+]
+
+const strip = () => screen.queryByRole('complementary', { name: 'Keys after the prefix' })
+
+it('lists the keys of the open page while armed, and hides them after the second key', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(pageCommands)
+  expect(strip()).toBeNull()
+
+  await user.keyboard('{Control>}b{/Control}')
+  const rows = within(strip()!)
+    .getAllByRole('definition')
+    .map((row) => row.textContent)
+  expect(rows).toEqual(['Add transactions', 'Undo'])
+  expect(
+    within(strip()!)
+      .getAllByRole('term')
+      .map((key) => key.textContent),
+  ).toEqual(['N', 'U'])
+
+  await user.keyboard('n')
+  expect(pageCommands[0]!.run).toHaveBeenCalled()
+  expect(strip()).toBeNull()
+})
+
+it('leaves out the keys of other pages on a page with no actions', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+  register(pageCommands.filter(({ id }) => id !== 'undo'))
+  await user.keyboard('{Control>}b{/Control}')
+  expect(within(strip()!).queryAllByRole('term')).toEqual([])
+  expect(strip()!.textContent).toContain('No actions on this page')
 })

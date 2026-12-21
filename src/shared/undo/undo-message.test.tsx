@@ -1,7 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
-import { placeMessageHere, showMessage, undoLatest, useUndoStore } from './undo-store'
+import {
+  allCommands,
+  useCommandStore,
+  usableCommands,
+  useShortcutListener,
+} from '@/shared/commands/commands'
+import { placeMessageHere, showMessage, useUndoStore } from './undo-store'
 import { UndoMessage } from './undo-message'
 
 beforeEach(() => {
@@ -110,14 +115,17 @@ describe('Undo', () => {
     expect(status().textContent).toContain('Could not undo')
   })
 
-  it('is also a command in the palette while it can be done', async () => {
+  it('is also a command in the palette while it can be done, and always listed for Settings', async () => {
     const undo = vi.fn(done)
     render(<UndoMessage />)
-    const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+    const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
     expect(titles()).not.toContain('Undo')
+    expect(allCommands(useCommandStore.getState().groups)).toContainEqual(
+      expect.objectContaining({ title: 'Undo', shortcut: 'prefix u' }),
+    )
 
     act(() => showMessage('Deleted “Cash”.', undo))
-    const command = allCommands(useCommandStore.getState().groups).find(
+    const command = usableCommands(useCommandStore.getState().groups).find(
       ({ title }) => title === 'Undo',
     )
     command?.run()
@@ -127,18 +135,27 @@ describe('Undo', () => {
   })
 })
 
+function WithListener() {
+  useShortcutListener('/wallets')
+  return <UndoMessage />
+}
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(globalThis.window, { key, code: `Key${key.toUpperCase()}`, ...init })
+
 describe('undoing with a key', () => {
-  it('does what the Undo button does, and does nothing when the message has none', async () => {
+  it('undoes with prefix u on any page, and not with u alone', async () => {
     const undo = vi.fn(done)
-    render(<UndoMessage />)
-    act(() => showMessage('Not undone.'))
-    await act(undoLatest)
+    render(<WithListener />)
+    act(() => showMessage('Deleted “Cash”.', undo))
+
+    press('u')
+    await flush()
     expect(undo).not.toHaveBeenCalled()
 
-    act(() => showMessage('Deleted “Cash”.', undo))
-    await act(undoLatest)
+    press('b', { ctrlKey: true })
+    press('u')
+    await flush()
     expect(undo).toHaveBeenCalledOnce()
-    expect(status().textContent).toBe('')
   })
 })
 

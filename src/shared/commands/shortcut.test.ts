@@ -97,6 +97,18 @@ describe('shortcutLabel', () => {
     expect(shortcutLabel('mod+k')).toBe('Ctrl K')
   })
 
+  it('writes a prefix key as the prefix and the key, the prefix being Ctrl on every platform', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel' })
+    expect(shortcutLabel('prefix t')).toBe('⌃B T')
+    expect(shortcutLabel('prefix')).toBe('⌃B')
+    expect(shortcutLabel('prefix tab')).toBe('⌃B Tab')
+    expect(shortcutLabel('prefix shift+tab')).toBe('⌃B ⇧Tab')
+    vi.stubGlobal('navigator', { platform: 'Win32' })
+    expect(shortcutLabel('prefix n')).toBe('Ctrl+B N')
+    expect(shortcutLabel('prefix shift+tab')).toBe('Ctrl+B Shift+Tab')
+    expect(shortcutLabel('prefix')).toBe('Ctrl+B')
+  })
+
   it('treats iPhone and iPad as Apple devices', () => {
     vi.stubGlobal('navigator', { platform: 'iPad' })
     expect(shortcutLabel('mod+k')).toBe('⌘ K')

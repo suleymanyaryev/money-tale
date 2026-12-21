@@ -32,6 +32,7 @@ import {
   tagsUsesQuery,
 } from '@/db/tags'
 import type { useLiveQuery } from '@/db/use-live-query'
+import type { Shortcut } from '@/shared/commands/shortcut'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { Entry, LatestTransaction } from '../logic/entries'
@@ -51,7 +52,7 @@ interface ListDefinition<Row extends { name: string }> {
   /** What the quick line marks the list with, such as `@`. */
   marker: string
   /** The key that opens the tab. */
-  key: string
+  key: Shortcut
   usesQuery: Query<Entry>
   latestQuery: (id: string) => Query<LatestTransaction>
   save: (id: string, draft: EntryDraft) => Promise<void>
@@ -95,7 +96,7 @@ export const lists = {
     title: 'People',
     noun: 'person',
     marker: '@',
-    key: 'p',
+    key: 'prefix p',
     usesQuery: peopleUsesQuery,
     latestQuery: latestTransactionsOfPersonQuery,
     save: (id, { name }) => savePerson({ id, name }),
@@ -108,7 +109,7 @@ export const lists = {
     title: 'Events',
     noun: 'event',
     marker: '^',
-    key: 'e',
+    key: 'prefix e',
     usesQuery: eventsUsesQuery,
     latestQuery: latestTransactionsOfEventQuery,
     save: (id, draft) => saveEvent({ id, ...draft }),
@@ -121,7 +122,7 @@ export const lists = {
     title: 'Tags',
     noun: 'tag',
     marker: '#',
-    key: 'g',
+    key: 'prefix g',
     usesQuery: tagsUsesQuery,
     latestQuery: latestTransactionsOfTagQuery,
     save: (id, { name }) => saveTag({ id, name }),
@@ -134,7 +135,7 @@ export const lists = {
     title: 'Shops',
     noun: 'shop',
     marker: 'shop:',
-    key: 'o',
+    key: 'prefix o',
     usesQuery: shopsUsesQuery,
     latestQuery: latestTransactionsOfShopQuery,
     save: (id, { name }) => saveShop({ id, name }),

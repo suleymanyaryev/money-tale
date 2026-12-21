@@ -5,7 +5,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { routeTree } from '@/routeTree.gen'
@@ -120,11 +120,23 @@ it.each([
   ['g', '/lists/people', '/lists/tags'],
   ['o', '/lists/people', '/lists/shops'],
   ['p', '/lists/shops', '/lists/people'],
-])('opens the tab with the key %s while on the Lists page', async (key, from, to) => {
+])('opens the tab with the prefix and %s while on the Lists page', async (key, from, to) => {
   const user = userEvent.setup()
   const router = await open(from)
   await screen.findByRole('heading', { name: 'Lists' })
-  await user.keyboard(key)
+  await user.keyboard(`{Control>}b{/Control}${key}`)
 
   await waitFor(() => expect(router.state.location.pathname).toBe(to))
+})
+
+it('puts the keyboard on the first row of the tab its prefix key opens', async () => {
+  const user = userEvent.setup()
+  await open('/lists/people')
+  await screen.findByRole('heading', { name: 'Lists' })
+  await user.keyboard('{Control>}b{/Control}g')
+
+  const tags = await screen.findByRole('region', { name: 'Tags' })
+  await waitFor(() =>
+    expect(within(tags).getByRole('button', { name: /Wife/ }).matches(':focus')).toBe(true),
+  )
 })

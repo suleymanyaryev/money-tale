@@ -14,6 +14,7 @@ async function create(page: Page, typed: string, shown: string) {
 }
 
 async function addWallet(page: Page, name: string, opening: string) {
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type(name)
   await page.getByLabel('Opening balance').fill(opening)
@@ -41,6 +42,7 @@ test('saves people and tags from the quick line and merges people with no connec
 
   await continueWithTmt(page)
   await addWallet(page, 'Cash', '100')
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('t')
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible()
   await expect(quickLine(page)).toBeFocused()

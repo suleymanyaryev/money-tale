@@ -238,6 +238,16 @@ Rules:
 - A **Refund** is a transaction in the same expense category as the original, with the refund mark. It counts as money back and lowers that category's total. It is not linked to the original transaction.
 - A **Period** is an optional first and last month on any transaction, for a salary, fee or bill paid for other months than its date. A report can filter by it.
 
+## Moving by keyboard
+
+- Every **Page** is split into numbered **Panes**. One pane is always the active one, and it is marked.
+- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. While the app is armed it shows which keys do what.
+- The prefix works the same while typing in a field.
+- A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
+- A key pressed without the prefix never moves to another pane, with two exceptions: Enter on a row of a list moves into the pane of that row, and `h` in the details of a transaction moves back to the list.
+- Tab moves through the controls of the active pane and never leaves it.
+- A shortcut with Alt or Cmd is kept for what is done many times while typing, such as stepping the date.
+
 ## The entering place
 
 One place for expenses, income, transfers and debts, used entirely by keyboard.
@@ -276,12 +286,12 @@ Moving and editing:
 
 - A cell is either selected or being edited.
 - Selected: the arrows or `h` `j` `k` `l` move one cell, across rows and across receipts. Enter or `i` starts editing. Other letters do not start an edit. A digit or Backspace clears the cell and starts a retype.
-- From an empty quick line, Up selects the last row. Esc goes back to the quick line.
+- The grid and the **Quick line** stop at their edges. No arrow, Enter, Tab or Esc moves from one to the other.
 - Editing: Enter keeps the change and selects the same field one row down. Tab keeps it and selects the next field. Esc cancels.
 - A value the app cannot read stays in the cell, marked, and is not kept.
 - "Repeat the last row" adds a row with everything copied except quantity, amount and note, with the cursor in the quantity.
 - "Empty row" adds a row to fill field by field.
-- A row is deleted at once, and one key brings it back.
+- A row is deleted at once, and one shortcut brings it back.
 
 Suggestions:
 

@@ -24,11 +24,13 @@ test('runs the whole milestone with no connection and keeps it after a restart',
   await page.goto(app.url)
 
   await continueWithTmt(page)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Cash')
   await page.getByLabel('Opening balance').fill('10')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
   await page.getByLabel('Currency').selectOption('USD')
@@ -45,6 +47,7 @@ test('runs the whole milestone with no connection and keeps it after a restart',
   await usd.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('1 USD = 19.5 TMT')).toBeVisible()
 
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('w')
   await expect(page.getByLabel('Total')).toHaveText('6,101.80 TMT')
   await expect(page.getByText(/not included/)).toBeHidden()

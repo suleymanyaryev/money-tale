@@ -1,4 +1,4 @@
-import { matchesShortcut } from '@/shared/commands/shortcut'
+import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
 import type { KeyPress } from './key-press'
 
 interface Place {
@@ -8,16 +8,7 @@ interface Place {
 }
 
 export type DetailsAction =
-  | { kind: 'select'; at: number }
-  | { kind: 'edit' }
-  | { kind: 'switch' }
-  /** To the add pane. */
-  | { kind: 'add' }
-  | { kind: 'list' }
-  | { kind: 'delete' }
-  | { kind: 'undo' }
-  /** The key is the pane's, and does nothing. */
-  | { kind: 'ignore' }
+  { kind: 'select'; at: number } | { kind: 'edit' } | { kind: 'switch' } | { kind: 'list' }
 
 export function detailsKey(
   press: KeyPress,
@@ -26,7 +17,7 @@ export function detailsKey(
   if (press.metaKey || press.ctrlKey || press.altKey) {
     return undefined
   }
-  const is = (...keys: string[]) => keys.some((key) => matchesShortcut(press, key))
+  const is = (...keys: PaneKey[]) => keys.some((key) => matchesShortcut(press, key))
   if (is('arrowdown', 'j')) {
     return { kind: 'select', at: Math.min(count - 1, at + 1) }
   }
@@ -36,20 +27,7 @@ export function detailsKey(
   if (is('enter')) {
     return { kind: field === 'finish' ? 'switch' : 'edit' }
   }
-  if (is('escape', 'n')) {
-    return { kind: 'add' }
-  }
-  if (is('h', 'arrowleft')) {
-    return { kind: 'list' }
-  }
-  if (is('d')) {
-    return { kind: 'delete' }
-  }
-  if (is('u')) {
-    return { kind: 'undo' }
-  }
-  // A letter must not reach the app's section shortcuts, so it is taken and does nothing.
-  return /^\p{L}$/u.test(press.key) ? { kind: 'ignore' } : undefined
+  return is('h') ? { kind: 'list' } : undefined
 }
 
 export function detailsEditKey(

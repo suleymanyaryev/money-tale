@@ -4,11 +4,13 @@ import { continueWithTmt, expect, test } from './server'
 async function startWithDollarWallet(page: Page, url: string) {
   await page.goto(url)
   await continueWithTmt(page)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
   await page.getByLabel('Currency').selectOption('USD')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
 }
 
@@ -83,11 +85,13 @@ test('totals the wallets at the rate valid today, also in another tab', async ({
 }) => {
   await page.goto(app.url)
   await continueWithTmt(page)
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Cash')
   await page.getByLabel('Opening balance').fill('10')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
+  await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
   await page.getByLabel('Currency').selectOption('USD')

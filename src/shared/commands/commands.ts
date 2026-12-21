@@ -1,15 +1,23 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { isTyping, matchesShortcut, type Shortcut } from './shortcut'
+import { isPrefix, isTyping, matchesShortcut, prefixKey, type Shortcut } from './shortcut'
 
 export interface Command {
   id: string
   title: string
   shortcut?: Shortcut
-  /** The path of the only page where the shortcut works. The palette and Settings list it everywhere. */
+  /**
+   * The path of the only page where the shortcut works, with the pages under it. The palette and
+   * Settings list it everywhere.
+   */
   shortcutPage?: string
-  /** Lets an Alt shortcut work inside a text field. Cmd and Ctrl shortcuts always do. */
+  /** Lets an Alt shortcut work inside a text field. Prefix and Cmd shortcuts always do. */
   worksWhileTyping?: boolean
+  /**
+   * False while the command would do nothing. Settings still lists its shortcut, so every key can
+   * be looked up there; the palette, the strip and the key leave it out.
+   */
+  usable?: boolean
   run: () => void
 }
 
@@ -17,15 +25,29 @@ interface CommandState {
   groups: ReadonlyMap<symbol, Command[]>
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
+  /** True between the prefix and the key after it. */
+  armed: boolean
 }
 
 export const useCommandStore = create<CommandState>((set) => ({
   groups: new Map(),
   paletteOpen: false,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  armed: false,
 }))
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
+
+export const usableCommands = (groups: CommandState['groups']) =>
+  allCommands(groups).filter(({ usable }) => usable !== false)
+
+const worksOn = ({ shortcutPage }: Command, openPath: string) =>
+  shortcutPage === undefined || openPath === shortcutPage || openPath.startsWith(`${shortcutPage}/`)
+
+export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
+  usableCommands(groups).filter(
+    (command) => command.shortcut && prefixKey(command.shortcut) && worksOn(command, openPath),
+  )
 
 /**
  * Offers commands in the palette and turns on their shortcuts while the component is mounted.
@@ -45,6 +67,40 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
+/** Runs in the capture phase, so while armed no key reaches a pane or types a letter. */
+function handlePrefix(event: KeyboardEvent, openPath: string) {
+  const { groups, paletteOpen, setPaletteOpen, armed } = useCommandStore.getState()
+  if (!armed) {
+    if (!paletteOpen && !event.repeat && !event.isComposing && isPrefix(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+      useCommandStore.setState({ armed: true })
+    }
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.repeat || /^(Shift|Control|Alt|Meta)$/.test(event.key)) {
+    return
+  }
+  if (matchesShortcut(event, 'mod+k')) {
+    useCommandStore.setState({ armed: false })
+    setPaletteOpen(true)
+    return
+  }
+  const { key, code, metaKey, altKey, shiftKey } = event
+  // Ctrl may still be held from the prefix.
+  const second = { key, code, metaKey, altKey, shiftKey, ctrlKey: false }
+  const found = prefixCommands(groups, openPath).filter(({ shortcut }) =>
+    matchesShortcut(second, prefixKey(shortcut!)!),
+  )
+  // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.
+  const command = found.findLast(({ shortcut }) => shortcut!.includes('shift+')) ?? found.at(-1)
+  // Still armed while it runs, so a field it moves away from can tell the prefix from a click.
+  command?.run()
+  useCommandStore.setState({ armed: false })
+}
+
 function handleShortcut(event: KeyboardEvent, openPath: string) {
   if (event.defaultPrevented || event.isComposing || event.repeat) {
     return
@@ -60,12 +116,13 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
     return
   }
 
-  const command = allCommands(groups).findLast(
-    ({ shortcut, shortcutPage, worksWhileTyping }) =>
-      shortcut !== undefined &&
-      (shortcutPage === undefined || shortcutPage === openPath) &&
-      matchesShortcut(event, shortcut) &&
-      (shortcut.startsWith('mod+') || worksWhileTyping || !isTyping(event.target)),
+  const command = usableCommands(groups).findLast(
+    (found) =>
+      found.shortcut !== undefined &&
+      prefixKey(found.shortcut) === undefined &&
+      worksOn(found, openPath) &&
+      matchesShortcut(event, found.shortcut) &&
+      (found.shortcut.startsWith('mod+') || found.worksWhileTyping || !isTyping(event.target)),
   )
   if (!command) {
     return
@@ -76,8 +133,16 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
 
 export function useShortcutListener(openPath: string) {
   useEffect(() => {
+    const listenFirst = (event: KeyboardEvent) => handlePrefix(event, openPath)
     const listen = (event: KeyboardEvent) => handleShortcut(event, openPath)
+    const disarm = () => useCommandStore.setState({ armed: false })
+    globalThis.addEventListener('keydown', listenFirst, { capture: true })
     globalThis.addEventListener('keydown', listen)
-    return () => globalThis.removeEventListener('keydown', listen)
+    globalThis.addEventListener('blur', disarm)
+    return () => {
+      globalThis.removeEventListener('keydown', listenFirst, { capture: true })
+      globalThis.removeEventListener('keydown', listen)
+      globalThis.removeEventListener('blur', disarm)
+    }
   }, [openPath])
 }
