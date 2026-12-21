@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayText, eventTimeline, mergeChoices, sortEntries, typedName, type Entry } from './entries'
+import { dayText, eventTimeline, mergeChoices, sortEntries, type Entry } from './entries'
 
 const entry = (id: string, name: string): Entry => ({ id, name, uses: 0 })
 
@@ -26,13 +26,6 @@ describe('the entries to merge into', () => {
   it('are all the others, sorted', () => {
     const list = [entry('1', 'Mother'), entry('2', 'Mom'), entry('3', 'Aunt')]
     expect(mergeChoices(list, '2').map(({ id }) => id)).toEqual(['3', '1'])
-  })
-})
-
-describe('writing a name as in the quick line', () => {
-  it('puts the marker before it and _ for each space', () => {
-    expect(typedName('@', 'My son')).toBe('@My_son')
-    expect(typedName('@', 'Wife')).toBe('@Wife')
   })
 })
 

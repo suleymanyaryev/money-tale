@@ -1541,6 +1541,8 @@ describe('the example lines', () => {
 })
 
 const grid = () => screen.getByRole('grid', { name: 'Batch' })
+const colorOf = (cellName: string) =>
+  within(grid()).getByRole('gridcell', { name: cellName }).className
 const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
 const selectedRow = () =>
   within(grid())
@@ -1979,7 +1981,6 @@ describe('the batch grid', () => {
     render(<TransactionsPage />)
     await user.type(quickLine(), '@wife #gift ^renovation /taxi 20{Enter}')
 
-    const colorOf = (text: string) => within(grid()).getByText(text).closest('td')?.className
     expect(colorOf('@Wife')).toContain('text-(--color-cat-teal)')
     expect(colorOf('#gift')).toContain('text-(--color-cat-amber)')
     expect(colorOf('^Renovation')).toContain('text-(--color-cat-purple)')

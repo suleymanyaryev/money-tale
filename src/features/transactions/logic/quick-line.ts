@@ -106,9 +106,6 @@ interface Word {
   end: number
 }
 
-/** A name after a marker is one word, so `_` stands for each space. */
-export const oneWord = (name: string) => name.replaceAll(' ', '_')
-
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
 const discountWord = /^-\d+%$/

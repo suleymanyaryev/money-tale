@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
-import { typedName, type Entry } from '../logic/entries'
+import { oneWord } from '@/shared/names/one-word'
+import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
 
@@ -42,7 +43,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
             onKeyDown={(event) => onKeyDown(event, index)}
             className="flex min-h-11 w-full items-baseline justify-between gap-3 px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
           >
-            <span className="truncate font-mono">{typedName(marker, name)}</span>
+            <span className="truncate font-mono">{`${marker}${oneWord(name)}`}</span>
             <span className="text-xs text-muted tabular-nums">{uses}</span>
           </button>
         </li>

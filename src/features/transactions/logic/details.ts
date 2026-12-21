@@ -1,9 +1,9 @@
+import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
-import { oneWord } from './quick-line'
 
 export const detailFields = [
   'item',

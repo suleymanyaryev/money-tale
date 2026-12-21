@@ -28,9 +28,6 @@ export const sortEntries = (entries: Entry[]) =>
 export const mergeChoices = (entries: Entry[], chosenId: string) =>
   sortEntries(entries).filter(({ id }) => id !== chosenId)
 
-/** As the quick line takes it: one word, with `_` for a space. */
-export const typedName = (marker: string, name: string) => `${marker}${name.replaceAll(' ', '_')}`
-
 export const dayText = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
     day: 'numeric',

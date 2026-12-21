@@ -86,10 +86,7 @@ export function ListTab({
       >
         {entry ? (
           <>
-            <Button
-              className="mb-4 lg:hidden"
-              onClick={() => chooseEntry(undefined)}
-            >
+            <Button className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
               <ArrowLeft size={14} aria-hidden /> {title}
             </Button>
             <EntryPane

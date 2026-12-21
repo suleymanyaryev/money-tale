@@ -1,23 +1,19 @@
-import { oneWord } from './quick-line'
+import { oneWord } from '@/shared/names/one-word'
 
-export const peopleText = (personIds: string[], people: { id: string; name: string }[]) =>
-  personIds
-    .flatMap((personId) => people.find(({ id }) => id === personId) ?? [])
-    .map(({ name }) => `@${oneWord(name)}`)
+type Named = { id: string; name: string }[]
+
+const markedText = (marker: string, ids: string[], list: Named) =>
+  ids
+    .flatMap((wanted) => list.find(({ id }) => id === wanted) ?? [])
+    .map(({ name }) => `${marker}${oneWord(name)}`)
     .join(' ')
 
-export const eventText = (eventId: string | null, events: { id: string; name: string }[]) => {
-  const event = events.find(({ id }) => id === eventId)
-  return event ? `^${oneWord(event.name)}` : ''
-}
+export const peopleText = (personIds: string[], people: Named) => markedText('@', personIds, people)
 
-export const shopText = (shopId: string | null, shops: { id: string; name: string }[]) => {
-  const shop = shops.find(({ id }) => id === shopId)
-  return shop ? `shop:${oneWord(shop.name)}` : ''
-}
+export const tagsText = (tagIds: string[], tags: Named) => markedText('#', tagIds, tags)
 
-export const tagsText = (tagIds: string[], tags: { id: string; name: string }[]) =>
-  tagIds
-    .flatMap((tagId) => tags.find(({ id }) => id === tagId) ?? [])
-    .map(({ name }) => `#${oneWord(name)}`)
-    .join(' ')
+export const eventText = (eventId: string | null, events: Named) =>
+  markedText('^', eventId ? [eventId] : [], events)
+
+export const shopText = (shopId: string | null, shops: Named) =>
+  markedText('shop:', shopId ? [shopId] : [], shops)

@@ -1,4 +1,4 @@
-import { oneWord } from './quick-line'
+import { oneWord } from '@/shared/names/one-word'
 
 export interface Suggestion {
   name: string
