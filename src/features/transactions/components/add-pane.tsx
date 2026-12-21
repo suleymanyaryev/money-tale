@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect } from 'react'
 import { transactionsByIdsQuery } from '@/db/transactions'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -11,6 +12,7 @@ import { dayHeading, shiftDay } from '../logic/days'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
+import { swapSavedRows } from '../utils/edit-cell'
 import { focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { BatchGrid } from './batch-grid'
@@ -51,8 +53,11 @@ export function AddPane({
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
-    transactionsByIdsQuery(ids.filter((id) => !Object.hasOwn(empty, id))),
+    transactionsByIdsQuery(
+      ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
+    ),
   )
+  useEffect(() => swapSavedRows(found ?? []), [found])
   const batchRows = gridRows(ids, found ?? [], empty, { date, walletId })
   const rows = batchRows.filter((row) => row.saved)
   const wallet = wallets.find(({ id }) => id === walletId)!
