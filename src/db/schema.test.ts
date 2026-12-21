@@ -176,3 +176,13 @@ describe('released schema', () => {
     })
   })
 })
+
+describe('transactions table', () => {
+  it('is indexed by date, wallet, category and item, for the list and the balances', () => {
+    const transactions = appSchema.tables.find(
+      (candidate) => candidate.name === 'local_transactions',
+    )
+    const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['category_id', 'date', 'item_id', 'wallet_id']))
+  })
+})
