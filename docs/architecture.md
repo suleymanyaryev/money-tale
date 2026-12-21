@@ -82,7 +82,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
-- `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, and where each pane takes the keyboard back
+- `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
