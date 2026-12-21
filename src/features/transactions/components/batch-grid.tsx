@@ -62,6 +62,15 @@ export function BatchGrid({
     }
     focusRef.current?.focus()
   }, [selected, editing])
+  const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
+  const shown = selectedRow !== -1
+  // A row saved from an empty one leaves the screen, and the focus with it, until the query has it.
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the row comes back with the live query, not with an event
+    if (shown && document.activeElement === document.body) {
+      focusRef.current?.focus()
+    }
+  }, [shown])
 
   if (rows.length === 0) {
     return (
@@ -74,7 +83,6 @@ export function BatchGrid({
     )
   }
 
-  const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
   const active = {
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
