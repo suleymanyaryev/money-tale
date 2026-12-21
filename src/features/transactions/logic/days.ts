@@ -14,3 +14,16 @@ export function shiftDay(date: string, days: number) {
 
 export const dayHeading = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+const isRealDay = (date: string) => calendarDate(dateOf(date)) === date
+
+/** `YYYY-MM-DD`, or `MM-DD` as the latest such day not after today. Undefined when it is no day. */
+export function readDay(typed: string, today: string) {
+  const short = /^\d{2}-\d{2}$/.test(typed)
+  // Back as far as the last 29 February.
+  const thisYear = Number(today.slice(0, 4))
+  const candidates = short
+    ? Array.from({ length: 8 }, (_, back) => `${thisYear - back}-${typed}`)
+    : [typed]
+  return candidates.find((day) => isRealDay(day) && (!short || day <= today))
+}
