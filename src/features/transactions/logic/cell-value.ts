@@ -2,6 +2,8 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { readMarkerCell } from './quick-line'
+import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = [
@@ -59,6 +61,10 @@ export interface CellChange {
   amount?: number
   categoryId?: string | null
   walletId?: string
+  personIds?: string[]
+  tagIds?: string[]
+  eventId?: string | null
+  shopId?: string | null
   date?: string
   note?: string
   toFinish?: boolean
@@ -109,17 +115,11 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
     }
-    case 'people': {
-      return { ok: false, reason: 'People cannot be changed here yet.' }
-    }
-    case 'tags': {
-      return { ok: false, reason: 'Tags cannot be changed here yet.' }
-    }
-    case 'event': {
-      return { ok: false, reason: 'The event cannot be changed here yet.' }
-    }
+    case 'people':
+    case 'tags':
+    case 'event':
     case 'shop': {
-      return { ok: false, reason: 'The shop cannot be changed here yet.' }
+      return readMarkerField(field, typed, lists)
     }
     case 'date': {
       return readDate(typed, lists.today)
@@ -128,31 +128,44 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       return { ok: true, change: { note: typed } }
     }
     case 'more': {
-      return readMore(typed, lists.today)
+      return readMore(typed, lists)
     }
   }
 }
 
-/** `?` and `date:`, as in the quick line. A missing `?` clears the mark, a missing date keeps the day. */
-function readMore(typed: string, today: string): CellReading {
+function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
+  const marker = markerOfField[field]!
+  const { ids, reason } = readMarkerCell(typed, marker, lists)
+  return reason ? { ok: false, reason } : { ok: true, change: changeOf[marker](ids) }
+}
+
+/**
+ * `?`, `date:` and `shop:`, as in the quick line. A missing `?` clears the mark and a missing
+ * `shop:` clears the shop, a missing date keeps the day.
+ */
+function readMore(typed: string, lists: NamedLists): CellReading {
   const change: CellChange = { toFinish: false }
+  const shopWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
   for (const word of words) {
     if (word === '?' && !change.toFinish) {
       change.toFinish = true
     } else if (word.startsWith('date:') && change.date === undefined) {
-      const date = readDay(word.slice('date:'.length), today)
+      const date = readDay(word.slice('date:'.length), lists.today)
       if (!date) {
         return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
       }
       change.date = date
     } else if (word.startsWith('shop:')) {
-      return { ok: false, reason: 'The shop cannot be changed here yet.' }
+      shopWords.push(word)
     } else {
-      return { ok: false, reason: 'Only ? and date: go in More.' }
+      return { ok: false, reason: 'Only ?, date: and shop: go in More.' }
     }
   }
-  return { ok: true, change }
+  const { ids, reason } = readMarkerCell(shopWords.join(' '), 'shop', lists)
+  return reason
+    ? { ok: false, reason }
+    : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -163,6 +176,45 @@ function readDate(typed: string, today: string): CellReading {
   return {
     ok: false,
     reason: typed ? 'Type a real day, such as 12-18 or 2026-12-18.' : 'A transaction needs a date.',
+  }
+}
+
+const markerOfField: Partial<Record<CellField, 'person' | 'tag' | 'event' | 'shop'>> = {
+  people: 'person',
+  tags: 'tag',
+  event: 'event',
+  shop: 'shop',
+  more: 'shop',
+}
+
+const changeOf = {
+  person: (ids: string[]): CellChange => ({ personIds: ids }),
+  tag: (ids: string[]): CellChange => ({ tagIds: ids }),
+  event: (ids: string[]): CellChange => ({ eventId: ids[0] ?? null }),
+  shop: (ids: string[]): CellChange => ({ shopId: ids[0] ?? null }),
+}
+
+/**
+ * The name typed at the end of a cell, which the suggestions are for, and the whole cell text once
+ * a name is taken for it. Only the cell's own marker is suggested, and the More cell takes shops.
+ */
+export function typedName(
+  field: CellField,
+  text: string,
+  lists: Omit<NamedLists, 'currency' | 'today' | 'categories' | 'wallets'>,
+): { list: ListName; text: string; completed: (name: string) => string } | undefined {
+  if (field === 'item' || field === 'category' || field === 'wallet') {
+    return { list: field, text, completed: (name) => name }
+  }
+  const marker = markerOfField[field]
+  const typing = marker && readMarkerCell(text, marker, lists).typing
+  if (!marker || typing?.list !== marker) {
+    return undefined
+  }
+  return {
+    list: marker,
+    text: typing.text,
+    completed: (name) => `${text.slice(0, typing.start)}${takenText(marker, name)}`,
   }
 }
 

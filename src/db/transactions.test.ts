@@ -494,6 +494,93 @@ describe('changing a transaction', () => {
     expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
   })
 
+  it('takes people as the whole new set and keeps the rows of the links that stayed', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    await insertPerson('mother')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const before = await links(row.id)
+    const wifeRow = before.find((link) => link.person_id === 'wife')
+
+    await changeTransaction(row.id, { personIds: ['wife', 'mother', 'mother'] })
+
+    expect(await peopleOf(row.id)).toEqual(['mother', 'wife'])
+    const after = await links(row.id)
+    expect(after.find((link) => link.person_id === 'wife')).toEqual(wifeRow)
+  })
+
+  it('takes tags as the whole new set and keeps the rows of the links that stayed', async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+    await insertTag('work')
+    const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+    const before = await tagLinks(row.id)
+    const giftRow = before.find((link) => link.tag_id === 'gift')
+
+    await changeTransaction(row.id, { tagIds: ['gift', 'work'] })
+
+    expect(await tagsOf(row.id)).toEqual(['gift', 'work'])
+    const after = await tagLinks(row.id)
+    expect(after.find((link) => link.tag_id === 'gift')).toEqual(giftRow)
+  })
+
+  it('removes every person and tag when the new set is empty, and leaves them when not given', async () => {
+    await insertPerson('wife')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ personIds: ['wife'], tagIds: ['gift'] }))
+
+    await changeTransaction(row.id, { note: 'later' })
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+    expect(await tagsOf(row.id)).toEqual(['gift'])
+
+    await changeTransaction(row.id, { personIds: [], tagIds: [] })
+    expect(await links(row.id)).toEqual([])
+    expect(await tagLinks(row.id)).toEqual([])
+  })
+
+  it('leaves the links of other transactions alone', async () => {
+    await insertPerson('wife')
+    const one = await addTransaction(draft({ personIds: ['wife'] }))
+    const other = await addTransaction(draft({ personIds: ['wife'] }))
+
+    await changeTransaction(one.id, { personIds: [] })
+    expect(await peopleOf(other.id)).toEqual(['wife'])
+  })
+
+  it('refuses a person or a tag that is gone and changes nothing', async () => {
+    await insertPerson('wife')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ personIds: ['wife'], tagIds: ['gift'] }))
+
+    const noPerson = changeTransaction(row.id, { note: 'x', personIds: ['wife', 'nobody'] })
+    await expect(noPerson).rejects.toThrow('The person no longer exists')
+    const noTag = changeTransaction(row.id, { note: 'x', tagIds: ['nobody'] })
+    await expect(noTag).rejects.toThrow('The tag no longer exists')
+
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+    expect(await tagsOf(row.id)).toEqual(['gift'])
+    expect(await stored(row.id)).toMatchObject({ note: '' })
+  })
+
+  it('sets and clears the event and the shop, and refuses ones that are gone', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { eventId: 'ramadan', shopId: 'ak-gaya' })
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
+
+    await changeTransaction(row.id, { eventId: null, shopId: null })
+    expect(await stored(row.id)).toMatchObject({ event_id: null, shop_id: null })
+
+    await expect(changeTransaction(row.id, { eventId: 'nowhere' })).rejects.toThrow(
+      'The event no longer exists',
+    )
+    await expect(changeTransaction(row.id, { shopId: 'nowhere' })).rejects.toThrow(
+      'The shop no longer exists',
+    )
+  })
+
   it('keeps the minus when the amount changes, and the plus of an income', async () => {
     const out = await addTransaction(draft())
     const incoming = await addTransaction(draft({ categoryId: seed.income }))

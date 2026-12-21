@@ -160,14 +160,9 @@ export function readQuickLine({
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
-  const words = [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({
-    text: match[0],
-    start: match.index,
-    end: match.index + match[0].length,
-  }))
   const { slots, typing } = readSlots(
     text,
-    words,
+    wordsOf(text),
     { categories, wallets, items, people, tags, events, shops },
     today,
   )
@@ -269,6 +264,85 @@ export function readQuickLine({
     toFinish: fields.toFinish,
   }
   return { pieces, typing, fields, draft, warnings }
+}
+
+const wordsOf = (text: string) =>
+  [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({
+    text: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+  }))
+
+const cellMarkers = {
+  person: { prefix: '@', only: 'Only @ people go here.' },
+  tag: { prefix: '#', only: 'Only # tags go here.' },
+  event: { prefix: '^', only: 'Only ^ events go here.' },
+  shop: { prefix: 'shop:', only: 'Only shop: goes here.' },
+}
+
+function markerId(piece: Piece) {
+  switch (piece.kind) {
+    case 'person': {
+      return piece.personId
+    }
+    case 'tag': {
+      return piece.tagId
+    }
+    case 'event': {
+      return piece.eventId
+    }
+    case 'shop': {
+      return piece.shopId
+    }
+    case 'item':
+    case 'amount':
+    case 'category':
+    case 'wallet':
+    case 'finish':
+    case 'note':
+    case 'date':
+    case 'unreadable': {
+      return undefined
+    }
+  }
+}
+
+/**
+ * What a grid cell or a details row of one marker holds, read as the line reads it, so a cell and
+ * the line never disagree. Each id once, in the order typed. A piece of any other kind is refused.
+ * `typing` is the name at the end, which the suggestions are for, whatever its list.
+ */
+export function readMarkerCell(
+  text: string,
+  marker: keyof typeof cellMarkers,
+  lists: Omit<Lists, 'categories' | 'wallets'>,
+): { ids: string[]; reason?: string; typing?: TypingName } {
+  const { prefix, only } = cellMarkers[marker]
+  // Dates are not read here, so any day will do for the words that look like one.
+  const { slots, typing } = readSlots(
+    text,
+    wordsOf(text),
+    { ...lists, categories: [], wallets: [] },
+    '',
+  )
+  const ids = new Set<string>()
+  const refused = (reason: string) => ({ ids: [...ids], reason, typing })
+  for (const slot of slots) {
+    if ('text' in slot) {
+      return refused(only)
+    }
+    for (const piece of slot) {
+      if (piece.kind === marker) {
+        ids.add(markerId(piece)!)
+      } else if (piece.kind === 'unreadable' && text.startsWith(prefix, piece.start)) {
+        return refused(piece.reason)
+      } else {
+        return refused(only)
+      }
+    }
+  }
+  const oneOnly = (marker === 'event' || marker === 'shop') && ids.size > 1
+  return oneOnly ? refused(`Only one ${marker} goes here.`) : { ids: [...ids], typing }
 }
 
 function keepOnce(text: string, found: { id: string; start: number; end: number }[]) {

@@ -81,6 +81,16 @@ describe('the rows of the batch grid', () => {
     expect(gridRows(['a'], [], { a: empty }, top)[0]).toMatchObject({ eventId: null, shopId: null })
   })
 
+  it('keep the people, tags, event and shop an empty row was given', () => {
+    const given = { ...empty, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid', shopId: 'ak' }
+    expect(gridRows(['a'], [], { a: given }, top)[0]).toMatchObject({
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'eid',
+      shopId: 'ak',
+    })
+  })
+
   it('leave out an id that is not found yet', () => {
     expect(gridRows(['t1', 'unknown'], [saved], {}, top)).toHaveLength(1)
   })

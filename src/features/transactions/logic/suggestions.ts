@@ -17,7 +17,7 @@ interface Lists {
   shops: { name: string }[]
 }
 
-type ListName = 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'
+export type ListName = 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'
 
 /** Only these are made from the line, by choosing "Create …". */
 const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop'])

@@ -6,11 +6,11 @@ Spec: `../spec.md` (Cells and the details pane; Database functions: Transactions
 
 **Blocked by:** 03 (Tags from the quick line), 04 (Events and shops from the quick line)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The People, Tags and Event cells are read with the reader's own piece reading; another marker in a cell is unreadable ("Only @ people go here."); an unknown name says "Pick one, or choose Create …"; a repeat is kept once
-- [ ] An empty People, Tags or Event cell clears the field
-- [ ] The More cell reads `?`, `date:` and `shop:Name`, and clearing `shop:` clears the shop
-- [ ] Suggestions and "Create …" work for the piece being typed at the end of a cell, in the grid and in the details pane
-- [ ] Changing a transaction takes people and tags as the whole new set, deletes only the links that left, inserts only the ones that came, and keeps the rows of links that stayed; the event and shop can be set or cleared
-- [ ] Tests on real SQLite cover a changed set keeping the rows that stayed and clearing event and shop; pure tests cover reading each cell, including another marker in it
+- [x] The People, Tags and Event cells are read with the reader's own piece reading; another marker in a cell is unreadable ("Only @ people go here."); an unknown name says "Pick one, or choose Create …"; a repeat is kept once
+- [x] An empty People, Tags or Event cell clears the field
+- [x] The More cell reads `?`, `date:` and `shop:Name`, and clearing `shop:` clears the shop
+- [x] Suggestions and "Create …" work for the piece being typed at the end of a cell, in the grid and in the details pane
+- [x] Changing a transaction takes people and tags as the whole new set, deletes only the links that left, inserts only the ones that came, and keeps the rows of links that stayed; the event and shop can be set or cleared
+- [x] Tests on real SQLite cover a changed set keeping the rows that stayed and clearing event and shop; pure tests cover reading each cell, including another marker in it

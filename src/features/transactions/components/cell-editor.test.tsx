@@ -1,21 +1,31 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
 
 const lists = {
-  items: [{ name: 'Labneh cheese' }, { name: 'Bread' }],
-  categories: [{ name: 'Food' }, { name: 'Taxi' }],
-  wallets: [{ name: 'Cash' }],
-  people: [{ name: 'Wife' }],
-  tags: [{ name: 'gift' }],
-  events: [{ name: 'Ramadan 2026' }],
-  shops: [{ name: 'Ak gaya' }],
+  items: [
+    { id: 'labneh', name: 'Labneh cheese' },
+    { id: 'bread', name: 'Bread' },
+  ],
+  categories: [
+    { id: 'food', name: 'Food' },
+    { id: 'taxi', name: 'Taxi' },
+  ],
+  wallets: [{ id: 'cash', name: 'Cash' }],
+  people: [
+    { id: 'wife', name: 'Wife' },
+    { id: 'son', name: 'My son' },
+  ],
+  tags: [{ id: 'gift', name: 'gift' }],
+  events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+  shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
 }
 
 afterEach(cleanup)
 
-function open(field: 'item' | 'category', initial: string) {
+function open(field: CellField, initial: string) {
   const onEnd = vi.fn()
   render(<CellEditor field={field} initial={initial} lists={lists} onEnd={onEnd} />)
   return { onEnd, input: screen.getByRole<HTMLInputElement>('textbox') }
@@ -55,6 +65,35 @@ describe('a cell editor', () => {
     await user.type(input, 'cheese')
     await user.keyboard('{ArrowDown}{Enter}')
     expect(onEnd).toHaveBeenCalledWith({ text: 'cheese', create: true }, expect.anything())
+  })
+
+  it('completes the name typed at the end of a People cell and keeps the pieces before it', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('people', '@Wife')
+    await user.type(input, ' @son')
+    await user.keyboard('{Enter}')
+    expect(onEnd).not.toHaveBeenCalled()
+    expect(input.value).toBe('@Wife @My_son')
+    await user.keyboard('{Enter}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '@Wife @My_son', create: false }, expect.anything())
+  })
+
+  it('offers Create for an unknown name in a cell, and ends with the whole text', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('tags', '')
+    await user.type(input, '#work')
+    await user.keyboard('{Tab}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '#work', create: true }, expect.anything())
+  })
+
+  it('suggests only the shops in the More cell', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('more', '?')
+    await user.type(input, ' shop:ak')
+    await user.keyboard('{Enter}')
+    expect(input.value).toBe('? shop:Ak_gaya')
+    await user.keyboard('{Enter}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '? shop:Ak_gaya', create: false }, expect.anything())
   })
 
   it('lets an Alt shortcut reach the app, but keeps typed keys to itself', async () => {

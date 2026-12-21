@@ -274,7 +274,13 @@ beforeEach(() => {
         const toFinish = typeof change.toFinish === 'boolean' && {
           toFinish: Number(change.toFinish),
         }
-        return { ...row, ...change, amount, ...toFinish }
+        // The live query returns the link ids as JSON text.
+        const { personIds, tagIds } = change as { personIds?: string[]; tagIds?: string[] }
+        const links = {
+          ...(personIds && { personIds: JSON.stringify(personIds) }),
+          ...(tagIds && { tagIds: JSON.stringify(tagIds) }),
+        }
+        return { ...row, ...change, amount, ...toFinish, ...links }
       })
       live.changed()
       return Promise.resolve({})
@@ -1941,7 +1947,93 @@ describe('the batch grid', () => {
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
-    expect(changeTransaction).toHaveBeenCalledWith('t2', { date: '2026-12-17', toFinish: true })
+    expect(changeTransaction).toHaveBeenCalledWith('t2', {
+      date: '2026-12-17',
+      toFinish: true,
+      shopId: null,
+    })
+  })
+
+  it('edits the People cell as the quick line writes @, and keeps the whole new set', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}llll{Enter}@wife @my_son{Enter}')
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { personIds: ['wife', 'my-son'] })
+    expect(grid().textContent).toContain('@My_son')
+
+    await user.keyboard('{ArrowUp}llll{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit people' })).toHaveProperty(
+      'value',
+      '@Wife @My_son',
+    )
+    await user.keyboard('@wife{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t2', { personIds: ['wife'] })
+  })
+
+  it('clears the Tags cell when it is emptied, and sets the Event cell', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '#gift #home-ag /taxi 20{Enter}')
+
+    await user.keyboard('{ArrowUp}lllll')
+    expect(selectedCell().textContent).toBe('#gift #home-ag')
+    await user.keyboard('{Enter}{Backspace}{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { tagIds: [] })
+
+    await user.keyboard('{Enter}^renovation{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { eventId: 'renovation' })
+    await user.keyboard('h')
+    expect(selectedCell().textContent).toBe('^Renovation')
+    await user.keyboard('{Enter}{Backspace}{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { eventId: null })
+  })
+
+  it('does not keep another marker in a cell, and says which one goes there', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}llll{Enter}@wife #gift{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(screen.getByTitle('Only @ people go here.').textContent).toBe('@wife #gift')
+  })
+
+  it('does not keep an unknown name in a cell', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}lllll{Enter}#nothing{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(screen.getByTitle('No tag “nothing”. Pick one, or choose Create …')).toBeTruthy()
+  })
+
+  it('takes "Create …" for the name at the end of a People cell, makes the person and keeps the set', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}llll{Enter}@wife @aunt_zara{Tab}')
+
+    expect(addPerson).toHaveBeenCalledWith('aunt zara')
+    expect(changeTransaction).toHaveBeenCalledWith('t2', { personIds: ['wife', 'new-aunt zara'] })
+  })
+
+  it('reads shop:Name in the More cell, and clears the shop with it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await enterTwo(user)
+
+    await user.keyboard('{ArrowUp}llllllll{Enter}shop:ak_gaya{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t2', { toFinish: false, shopId: 'ak-gaya' })
+    expect(grid().textContent).toContain('shop:Ak_gaya')
+
+    await user.keyboard('{ArrowUp}llllllll{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t2', { toFinish: false, shopId: null })
   })
 
   it('has the help text for Esc and Up on an empty quick line', () => {
@@ -2282,6 +2374,49 @@ describe('the details pane', () => {
 
     expect(addItem).toHaveBeenCalledWith('mango')
     expect(changeTransaction).toHaveBeenCalledWith('a', { itemId: 'new-mango' })
+  })
+
+  it('edits People, Tags and Event as the quick line writes them', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjj{Enter}@wife @my_son{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
+    expect(storedOf('People')).toBe('2 linked')
+    expect(current()).toBe(valueOf('Tags'))
+
+    await user.keyboard('{Enter}#gift{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { tagIds: ['gift'] })
+    await user.keyboard('{Enter}^renovation{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { eventId: 'renovation' })
+  })
+
+  it('sets and clears the Shop as shop:Name', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjjjj{Enter}shop:ak_gaya{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
+    expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
+
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: null })
+  })
+
+  it('does not keep another marker in a People row, and takes "Create …" for a tag', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjj{Enter}#gift{Enter}')
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
+    expect(storedOf('People')).toBe('not kept')
+
+    await user.keyboard('j{Enter}#bribe{Tab}')
+    expect(addTag).toHaveBeenCalledWith('bribe')
   })
 
   it('switches "to finish" with Enter, without an editor', async () => {

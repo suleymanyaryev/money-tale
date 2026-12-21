@@ -3,6 +3,7 @@ import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
   readCell,
+  typedName,
   rejectionKey,
   type CellChange,
   type CellField,
@@ -14,6 +15,14 @@ import { createName } from './create-name'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
+
+const listOf = {
+  item: 'items',
+  person: 'people',
+  tag: 'tags',
+  event: 'events',
+  shop: 'shops',
+} as const
 
 type KeptField = CellField | 'finish'
 
@@ -52,22 +61,24 @@ export async function editCell(
   ) {
     return
   }
-  let change: CellChange
+  let readFrom = lists
   if (create) {
-    const created = await createName('item', text.trim())
+    // The text ends with the name that "Create …" offered, which is made before it is read.
+    const typed = typedName(field, text, lists)!
+    const created = await createName(typed.list as keyof typeof listOf, typed.text.trim())
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
     }
-    change = { itemId: created.id }
-  } else {
-    const reading = readCell(field, text, lists)
-    if (!reading.ok) {
-      reject(row.id, field, text, reading.reason)
-      return
-    }
-    change = reading.change
+    const key = listOf[typed.list as keyof typeof listOf]
+    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name: typed.text.trim() }] }
   }
+  const reading = readCell(field, text, readFrom)
+  if (!reading.ok) {
+    reject(row.id, field, text, reading.reason)
+    return
+  }
+  const { change } = reading
 
   await keepOrReject(row.id, field, text, () =>
     row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change),
@@ -114,10 +125,10 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
-    personIds: [],
-    eventId: null,
-    shopId: null,
-    tagIds: [],
+    personIds: filled.personIds ?? [],
+    eventId: filled.eventId ?? null,
+    shopId: filled.shopId ?? null,
+    tagIds: filled.tagIds ?? [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })

@@ -154,11 +154,11 @@ export async function addTransaction(draft: TransactionDraft) {
   })
 }
 
-/** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
-export async function changeTransaction(
-  id: string,
-  changes: Partial<Omit<TransactionDraft, 'personIds' | 'tagIds' | 'eventId' | 'shopId'>>,
-) {
+/**
+ * A change keeps the rules of adding, but a wallet or category the row already has may be archived.
+ * People and tags are the whole new set: only the links that left or came are written.
+ */
+export async function changeTransaction(id: string, changes: Partial<TransactionDraft>) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -193,6 +193,11 @@ export async function changeTransaction(
       throw new IntegrityError('“To finish” can be cleared only with a category.')
     }
 
+    const eventId = await changedId(tx, 'events', 'The event', old.event_id, changes.eventId)
+    const shopId = await changedId(tx, 'shops', 'The shop', old.shop_id, changes.shopId)
+    await assertAllExist(tx, 'people', 'The person', changes.personIds)
+    await assertAllExist(tx, 'tags', 'The tag', changes.tagIds)
+
     const date = changes.date ?? old.date
     const takesRate = walletId !== old.wallet_id || date !== old.date
     const row: Database['transactions'] = {
@@ -206,9 +211,11 @@ export async function changeTransaction(
       note: changes.note ?? old.note,
       to_finish: toFinish ? 1 : 0,
       updated_at: new Date().toISOString(),
+      event_id: eventId,
+      shop_id: shopId,
     }
     await tx.execute(
-      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ? WHERE id = ?',
+      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ? WHERE id = ?',
       [
         row.date,
         row.wallet_id,
@@ -219,11 +226,75 @@ export async function changeTransaction(
         row.note,
         row.to_finish,
         row.updated_at,
+        row.event_id,
+        row.shop_id,
         id,
       ],
     )
+    if (changes.personIds) {
+      await setLinks(tx, personLinks, id, changes.personIds)
+    }
+    if (changes.tagIds) {
+      await setLinks(tx, tagLinks, id, changes.tagIds)
+    }
     return row
   })
+}
+
+/** The id after a change, which must exist unless it is the one the row already has. */
+async function changedId(
+  tx: WriteTx,
+  table: 'events' | 'shops',
+  noun: string,
+  old: string | null,
+  id: string | null = old,
+) {
+  if (id && id !== old) {
+    await assertExists(tx, table, id, noun)
+  }
+  return id
+}
+
+async function assertAllExist(
+  tx: WriteTx,
+  table: 'people' | 'tags',
+  noun: string,
+  ids: string[] = [],
+) {
+  for (const id of ids) {
+    await assertExists(tx, table, id, noun)
+  }
+}
+
+const personLinks = { table: 'transaction_people', column: 'person_id' } as const
+const tagLinks = { table: 'transaction_tags', column: 'tag_id' } as const
+
+/** A link that stays keeps its row, so a sync sees nothing change for it. */
+async function setLinks(
+  tx: WriteTx,
+  { table, column }: typeof personLinks | typeof tagLinks,
+  transactionId: string,
+  ids: string[],
+) {
+  const wanted = new Set(ids)
+  const old = await tx.getAll<{ id: string; other: string }>(
+    `SELECT id, ${column} AS other FROM ${table} WHERE transaction_id = ?`,
+    [transactionId],
+  )
+  const had = new Set(old.map(({ other }) => other))
+  const left = old.filter(({ other }) => !wanted.has(other))
+  for (const link of left) {
+    await tx.execute(`DELETE FROM ${table} WHERE id = ?`, [link.id])
+  }
+  for (const other of wanted) {
+    if (!had.has(other)) {
+      await tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
+        crypto.randomUUID(),
+        transactionId,
+        other,
+      ])
+    }
+  }
 }
 
 /** What `deleteTransaction` removed, which `restoreTransaction` puts back. */
