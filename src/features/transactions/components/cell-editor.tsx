@@ -13,6 +13,7 @@ interface CellEditorProps {
     categories: { name: string }[]
     wallets: { name: string }[]
     people: { name: string }[]
+    tags: { name: string }[]
   }
   /**
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
@@ -46,6 +47,7 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
           categories: lists.categories,
           wallets: lists.wallets,
           people: lists.people,
+          tags: lists.tags,
         })
       : []
   const highlight = highlighted(suggestions, moved)

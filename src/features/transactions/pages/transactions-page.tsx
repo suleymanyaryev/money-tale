@@ -3,6 +3,7 @@ import { categoriesQuery } from '@/db/categories'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
+import { tagsQuery } from '@/db/tags'
 import {
   lastCategoryOfItemsQuery,
   transactionsByIdsQuery,
@@ -40,6 +41,7 @@ export function TransactionsPage() {
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
   const people = useLiveQuery(peopleQuery)
+  const tags = useLiveQuery(tagsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -60,6 +62,7 @@ export function TransactionsPage() {
     !categories ||
     !items ||
     !people ||
+    !tags ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -102,6 +105,7 @@ export function TransactionsPage() {
           looks={looks}
           itemNames={itemNames}
           people={people}
+          tags={tags}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -125,6 +129,7 @@ export function TransactionsPage() {
                 categories={categories}
                 items={items}
                 people={people}
+                tags={tags}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -153,6 +158,7 @@ export function TransactionsPage() {
               looks={looks}
               items={items}
               people={people}
+              tags={tags}
               categories={categories}
               wallets={wallets}
             />

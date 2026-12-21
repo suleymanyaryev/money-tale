@@ -8,6 +8,7 @@ const lists = {
   categories: [{ name: 'Food' }, { name: 'Taxi' }],
   wallets: [{ name: 'Cash' }],
   people: [{ name: 'Wife' }],
+  tags: [{ name: 'gift' }],
 }
 
 afterEach(cleanup)

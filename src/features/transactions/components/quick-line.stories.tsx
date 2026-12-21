@@ -17,6 +17,7 @@ const meta = preview.meta({
     ],
     items: [{ id: 'potato', name: 'Potato' }],
     people: [{ id: 'wife', name: 'Wife' }],
+    tags: [{ id: 'home-ag', name: 'home-ag' }],
     lastCategories: {},
     date: '2026-12-18',
     walletId: 'cash',

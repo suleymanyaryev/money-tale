@@ -20,6 +20,10 @@ const lists = {
     { id: 'wife', name: 'Wife' },
     { id: 'my-wife', name: 'My wife' },
   ],
+  tags: [
+    { id: 'home-ag', name: 'home-ag' },
+    { id: 'my-tag', name: 'My tag' },
+  ],
 }
 
 const baseRow: GridRow = {
@@ -31,6 +35,7 @@ const baseRow: GridRow = {
   categoryId: null,
   walletId: 'cash',
   personIds: [],
+  tagIds: [],
   note: '',
   toFinish: false,
 }
@@ -139,6 +144,13 @@ describe('reading a cell', () => {
     })
   })
 
+  it('does not change tags from a cell yet', () => {
+    expect(readCell('tags', '#home-ag', lists)).toEqual({
+      ok: false,
+      reason: 'Tags cannot be changed here yet.',
+    })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
@@ -157,6 +169,7 @@ describe('the text of a cell', () => {
     categoryId: 'taxi',
     walletId: 'cash',
     personIds: ['wife', 'my-wife'],
+    tagIds: ['home-ag', 'my-tag'],
     note: 'x',
     toFinish: false,
   }
@@ -167,6 +180,7 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
     expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
+    expect(cellText(row, 'tags', lists)).toBe('#home-ag #My_tag')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
     expect(cellText(row, 'more', lists)).toBe('date:2026-12-18')
@@ -184,10 +198,18 @@ describe('the text of a cell', () => {
   })
 
   it('is empty for a field that has no value', () => {
-    const empty = { ...row, itemId: null, categoryId: null, amount: null, personIds: [] }
+    const empty = {
+      ...row,
+      itemId: null,
+      categoryId: null,
+      amount: null,
+      personIds: [],
+      tagIds: [],
+    }
     expect(cellText(empty, 'item', lists)).toBe('')
     expect(cellText(empty, 'category', lists)).toBe('')
     expect(cellText(empty, 'amount', lists)).toBe('')
     expect(cellText(empty, 'people', lists)).toBe('')
+    expect(cellText(empty, 'tags', lists)).toBe('')
   })
 })

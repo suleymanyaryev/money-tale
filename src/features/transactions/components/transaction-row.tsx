@@ -13,6 +13,7 @@ interface TransactionRowProps {
   look: CategoryLook | undefined
   itemName: string | undefined
   people: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   currency: CurrencyCode
   /** Set when all wallets are shown. */
   walletName: string | undefined
@@ -29,6 +30,7 @@ export function TransactionRow({
   look,
   itemName,
   people,
+  tags,
   currency,
   walletName,
   chosen,
@@ -36,7 +38,12 @@ export function TransactionRow({
   inGrid,
   tabbable,
 }: TransactionRowProps) {
-  const details = rowDetails(row, { categoryName: itemName && look?.name, people, walletName })
+  const details = rowDetails(row, {
+    categoryName: itemName && look?.name,
+    people,
+    tags,
+    walletName,
+  })
   return (
     <li>
       <button

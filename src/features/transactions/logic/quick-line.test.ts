@@ -19,6 +19,11 @@ const people = [
   { id: 'son', name: 'Son' },
   { id: 'my-wife', name: 'My wife' },
 ]
+const tags = [
+  { id: 'home-ag', name: 'home-ag' },
+  { id: 'gift', name: 'gift' },
+  { id: 'my-tag', name: 'My tag' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
@@ -32,6 +37,7 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     wallets,
     items,
     people,
+    tags,
     lastCategories,
     date: '2026-12-10',
     walletId,
@@ -50,6 +56,7 @@ describe('reading an amount', () => {
       categoryId: null,
       itemId: null,
       personIds: [],
+      tagIds: [],
       note: '',
       toFinish: true,
     })
@@ -526,9 +533,90 @@ describe('reading people', () => {
   })
 })
 
+describe('reading tags', () => {
+  it('reads # and a known name, whatever its letter case', () => {
+    const reading = read('#home-ag potato 5')
+    expect(reading.pieces).toEqual([
+      { kind: 'tag', start: 0, end: 8, tagId: 'home-ag' },
+      { kind: 'item', start: 9, end: 15, itemId: 'potato' },
+      { kind: 'amount', start: 16, end: 17, minor: 500 },
+    ])
+    expect(reading.draft).toMatchObject({ tagIds: ['home-ag'], itemId: 'potato', amount: 500 })
+    expect(read('#HOME-AG 5').draft?.tagIds).toEqual(['home-ag'])
+  })
+
+  it('reads any number of tags, in any place before the note', () => {
+    expect(read('#home-ag #gift 20').draft?.tagIds).toEqual(['home-ag', 'gift'])
+    expect(read('20 #gift potato #home-ag').draft?.tagIds).toEqual(['gift', 'home-ag'])
+    expect(read('#gift 20 ; for #home-ag').draft?.tagIds).toEqual(['gift'])
+  })
+
+  it('reads _ as a space in the name', () => {
+    expect(read('#my_tag 20').draft?.tagIds).toEqual(['my-tag'])
+    expect(read('#my tag 20').draft).toBeUndefined()
+  })
+
+  it('reads people and tags of one line apart', () => {
+    const draft = read('@wife @son #home-ag #gift potato 20').draft
+    expect(draft).toMatchObject({ personIds: ['wife', 'son'], tagIds: ['home-ag', 'gift'] })
+  })
+
+  it('says Tags in the fields, with the ids', () => {
+    expect(read('#home-ag #gift 20').fields?.tagIds).toEqual(['home-ag', 'gift'])
+    expect(read('20').fields?.tagIds).toEqual([])
+  })
+
+  it('cannot read a tag that is not in the list, and says to pick or create', () => {
+    const reading = read('#bribe 20')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 6,
+      reason: 'No tag “bribe”. Pick one, or choose Create …',
+    })
+    expect(reading.cannotSave).toBe('No tag “bribe”. Pick one, or choose Create …')
+  })
+
+  it('cannot read a bare #', () => {
+    expect(unreadable('# 20')[0]?.reason).toBe('Type a tag name after #.')
+  })
+
+  it('keeps a tag typed twice once, warns, and still saves', () => {
+    const reading = read('#gift #Gift 20')
+    expect(reading.draft?.tagIds).toEqual(['gift'])
+    expect(reading.warnings).toEqual(['#Gift twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('warns of a person and of a tag typed twice, in the order typed', () => {
+    expect(read('@wife #gift @wife #gift 20').warnings).toEqual([
+      '@wife twice, kept once',
+      '#gift twice, kept once',
+    ])
+  })
+
+  it('has no warning when nothing is repeated', () => {
+    expect(read('#home-ag #gift 20').warnings).toEqual([])
+  })
+
+  it('names the tag being typed at the end, for the suggestions', () => {
+    expect(read('5 #ho').typing).toEqual({ list: 'tag', start: 3, end: 5, text: 'ho' })
+    expect(read('5 #my_t').typing).toEqual({ list: 'tag', start: 3, end: 7, text: 'my t' })
+    expect(read('5 #').typing).toEqual({ list: 'tag', start: 3, end: 3, text: '' })
+  })
+
+  it('has no tag being typed once a space follows', () => {
+    expect(read('#gift ').typing).toBeUndefined()
+  })
+
+  it('names the item typed after a tag, as a name run', () => {
+    expect(read('#gift kiw').typing).toEqual({ list: 'item', start: 6, end: 9, text: 'kiw' })
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
-    ['#bribe', 'Tags come in milestone 5.'],
     ['^ramadan', 'Events come in milestone 5.'],
     ['shop:ak gaya', 'Shops come in milestone 5.'],
     ['x2', 'Quantity comes in milestone 7.'],

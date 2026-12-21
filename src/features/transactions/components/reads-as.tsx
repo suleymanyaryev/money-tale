@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
-import { peopleText } from '../logic/marker-text'
+import { peopleText, tagsText } from '../logic/marker-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
 interface ReadsAsProps {
@@ -12,9 +12,10 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, people }: ReadsAsProps) {
+export function ReadsAs({ text, reading, wallets, categories, items, people, tags }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
@@ -53,6 +54,12 @@ export function ReadsAs({ text, reading, wallets, categories, items, people }: R
         value: peopleText(fields.personIds, people) || '—',
         source: fields.personIds.length > 0 ? 'typed' : '',
         muted: fields.personIds.length === 0,
+      },
+      {
+        field: 'Tags',
+        value: tagsText(fields.tagIds, tags) || '—',
+        source: fields.tagIds.length > 0 ? 'typed' : '',
+        muted: fields.tagIds.length === 0,
       },
       {
         field: 'Date',

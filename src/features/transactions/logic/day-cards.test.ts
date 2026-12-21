@@ -10,6 +10,7 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   categoryId: null,
   itemId: null,
   personIds: [],
+  tagIds: [],
   note: '',
   toFinish: 0,
   createdAt: id,
