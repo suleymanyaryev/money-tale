@@ -14,7 +14,7 @@ import {
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
-import { createName } from '../utils/create-name'
+import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { focusList } from '../utils/focus-list'
 import { selectLastRow } from '../utils/grid-selection'
@@ -121,10 +121,7 @@ export function QuickLine({
 
   async function take(suggestion: Suggestion) {
     const created = suggestion.create
-      ? await createName(
-          typing!.list as 'item' | 'person' | 'tag' | 'event' | 'shop',
-          suggestion.name,
-        )
+      ? await createListName(suggestion.create, suggestion.name)
       : undefined
     if (created && 'refusal' in created) {
       setRefusal(created.refusal)

@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
+import type { CreatableList } from '../logic/suggestions'
 import { gridFields, rejectionKey, type GridField, type GridRow } from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
@@ -135,7 +136,7 @@ export function BatchGrid({
   async function onEnd(
     row: GridRow,
     field: GridField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof gridKey>[1],
   ) {
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {

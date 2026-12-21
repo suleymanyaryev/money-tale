@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
+import type { CreatableList } from '../logic/suggestions'
 import {
   cellText,
   gridFields,
@@ -24,7 +25,7 @@ interface BatchRowProps {
   editorLists: Parameters<typeof CellEditor>[0]['lists']
   onEnd: (
     field: GridField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof gridKey>[1],
   ) => void
   /** For the selected cell, which takes the focus when it is not edited. */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
-import { highlighted, suggestionKey, suggestionsFor } from '../logic/suggestions'
+import { highlighted, suggestionKey, suggestionsFor, type CreatableList } from '../logic/suggestions'
 import { SuggestionList } from './suggestion-list'
 
 interface CellEditorProps {
@@ -21,7 +21,7 @@ interface CellEditorProps {
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
    * from the key what to do next. `create` says the text is a new item that must be made first.
    */
-  onEnd: (end: { text: string; create: boolean }, key: KeyPress) => void
+  onEnd: (end: { text: string; create?: CreatableList }, key: KeyPress) => void
 }
 
 const enterKey: KeyPress = {
@@ -50,7 +50,7 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
     chosen = highlight === undefined ? undefined : suggestions[highlight],
   ) {
     onEnd(
-      { text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create ?? false },
+      { text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create },
       key,
     )
   }

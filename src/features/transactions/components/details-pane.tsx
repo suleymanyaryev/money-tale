@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
+import type { CreatableList } from '../logic/suggestions'
 import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
@@ -106,7 +107,7 @@ export function DetailsPane({
 
   function onEnd(
     field: CellField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof detailsEditKey>[0],
   ) {
     const action = detailsEditKey(key, place)

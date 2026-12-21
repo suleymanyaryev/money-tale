@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
+import type { CreatableList } from '../logic/suggestions'
 import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
@@ -37,7 +38,7 @@ interface DetailsRowProps {
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof detailsEditKey>[0],
   ) => void
   /** For the current field, which takes the focus when it is not edited. */

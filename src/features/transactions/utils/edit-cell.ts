@@ -9,9 +9,10 @@ import {
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { createName } from './create-name'
+import { createListName } from './create-list-name'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
@@ -53,7 +54,7 @@ export async function editCell(
   field: CellField,
   text: string,
   lists: Lists,
-  create = false,
+  create?: CreatableList,
 ) {
   if (
     text === cellText(row, field, lists) &&
@@ -64,14 +65,14 @@ export async function editCell(
   let readFrom = lists
   if (create) {
     // The text ends with the name that "Create …" offered, which is made before it is read.
-    const typed = typedName(field, text, lists)!
-    const created = await createName(typed.list as keyof typeof listOf, typed.text.trim())
+    const name = typedName(field, text, lists)!.text.trim()
+    const created = await createListName(create, name)
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
     }
-    const key = listOf[typed.list as keyof typeof listOf]
-    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name: typed.text.trim() }] }
+    const key = listOf[create]
+    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name }] }
   }
   const reading = readCell(field, text, readFrom)
   if (!reading.ok) {

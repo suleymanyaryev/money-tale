@@ -2,7 +2,8 @@ import { oneWord } from '@/shared/names/one-word'
 
 export interface Suggestion {
   name: string
-  create?: boolean
+  /** The list the name is made in, for "Create …". */
+  create?: CreatableList
 }
 
 interface Lists {
@@ -17,10 +18,14 @@ interface Lists {
   shops: { name: string }[]
 }
 
-export type ListName = 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'
-
 /** Only these are made from the line, by choosing "Create …". */
+export type CreatableList = 'item' | 'person' | 'tag' | 'event' | 'shop'
+
+export type ListName = CreatableList | 'category' | 'wallet'
+
 const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop'])
+
+const isCreatable = (list: ListName): list is CreatableList => creatable.has(list)
 
 const shown = 6
 
@@ -52,8 +57,8 @@ export function suggestionsFor(list: ListName, text: string, lists: Lists): Sugg
     .toSorted((a, b) => rank(a.name) - rank(b.name))
     .slice(0, shown)
     .map(({ name }): Suggestion => ({ name }))
-  if (typed && creatable.has(list) && found.every(({ name }) => name.toLowerCase() !== wanted)) {
-    found.push({ name: typed, create: true })
+  if (typed && isCreatable(list) && found.every(({ name }) => name.toLowerCase() !== wanted)) {
+    found.push({ name: typed, create: list })
   }
   return found
 }

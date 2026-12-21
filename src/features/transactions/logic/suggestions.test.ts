@@ -150,7 +150,7 @@ describe('the keys of the suggestions', () => {
     })
     expect(suggestionKey('Tab', suggestionsFor('item', 'mango', lists), undefined)).toEqual({
       kind: 'take',
-      suggestion: { name: 'mango', create: true },
+      suggestion: { name: 'mango', create: 'item' },
     })
   })
 

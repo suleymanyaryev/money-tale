@@ -4,6 +4,7 @@ import { addPerson } from '@/db/people'
 import { addShop } from '@/db/shops'
 import { addTag } from '@/db/tags'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import type { CreatableList } from '../logic/suggestions'
 
 const adders = {
   item: addItem,
@@ -14,8 +15,8 @@ const adders = {
 }
 
 /** Makes the entry that "Create …" offered, in the list the name is typed for. */
-export async function createName(
-  list: keyof typeof adders,
+export async function createListName(
+  list: CreatableList,
   name: string,
 ): Promise<{ id: string } | { refusal: string }> {
   try {
