@@ -1,10 +1,19 @@
 import type { KeyboardEvent } from 'react'
+import { enterRow } from '@/shared/panes/list-panes'
 import type { TreeRow } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
 import { CategoryListItem } from './category-list-item'
 
 export function CategoryList({ categories }: { categories: TreeRow[] }) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const { id } = categories[index]!
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      enterRow(useChosenCategory.getState().chosen === id, () =>
+        useChosenCategory.setState({ chosen: id }),
+      )
+      return
+    }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!step) {
       return
