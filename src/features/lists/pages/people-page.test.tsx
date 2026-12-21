@@ -331,6 +331,19 @@ describe('panes', () => {
     expect(hasFocus(nameField())).toBe(true)
   })
 
+  it('makes the list one Tab stop, which the arrows move through', async () => {
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+
+    await user.tab()
+    expect(hasFocus(entry('@Mom'))).toBe(true)
+    await user.keyboard('{ArrowDown}')
+    await user.tab()
+    expect(hasFocus(entry('@Mom'))).toBe(false)
+    await user.tab({ shift: true })
+    expect(hasFocus(entry('@Mom'))).toBe(false)
+  })
+
   it('moves between the list and the form with prefix 1 and prefix 2', async () => {
     const user = userEvent.setup()
     render(<WithPaneKeys />)

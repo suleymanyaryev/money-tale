@@ -1,9 +1,30 @@
+type CharOf<Text extends string> = Text extends `${infer First}${infer Rest}`
+  ? First | CharOf<Rest>
+  : never
+type Key =
+  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/'>
+  | 'enter'
+  | 'escape'
+  | 'tab'
+  | 'backspace'
+  | 'arrowup'
+  | 'arrowdown'
+  | 'arrowleft'
+  | 'arrowright'
+
+/** A key of a pane, pressed alone or with Shift. */
+export type PaneKey = Key | `shift+${Key}`
+
 /**
- * A key pressed after the prefix such as "prefix t" or "prefix shift+tab", one with Cmd (Ctrl on Windows and Linux) such
- * as "mod+k", or one with Alt such as "alt+arrowup". A key alone belongs to a pane, never to a
- * command.
+ * A key pressed after the prefix such as "prefix t" or "prefix shift+tab", one with Cmd (Ctrl on
+ * Windows and Linux) such as "mod+k", or one with Alt such as "alt+arrowup". A key alone belongs
+ * to a pane, never to a command.
  */
-export type Shortcut = `prefix ${string}` | `mod+${string}` | `alt+${string}`
+export type Shortcut = `prefix ${PaneKey}` | `mod+${Key}` | `alt+${Key}`
+
+export function prefixKey(shortcut: Shortcut | PaneKey) {
+  return shortcut.startsWith('prefix ') ? (shortcut.slice('prefix '.length) as PaneKey) : undefined
+}
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey'> &
   Partial<Pick<KeyboardEvent, 'shiftKey'>>
@@ -18,11 +39,8 @@ function pressedKey({ key, code }: KeyInput) {
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
 }
 
-/**
- * Matches a key of a pane such as "j", or a shortcut with Cmd, Alt or Shift. Shift is looked at
- * only when the shortcut names it, so a capital letter still matches.
- */
-export function matchesShortcut(event: KeyInput, shortcut: string) {
+/** Shift is looked at only when the key names it, so a capital letter still matches. */
+export function matchesShortcut(event: KeyInput, shortcut: Shortcut | PaneKey) {
   const modifier = /^(mod|alt|shift)\+/.exec(shortcut)?.[1]
   const key = modifier ? shortcut.slice(modifier.length + 1) : shortcut
   return (
@@ -40,24 +58,26 @@ export function isPrefix(event: KeyInput) {
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
 
-/** Labels a shortcut, the prefix on its own ("prefix"), or a plain key of a pane such as "j". */
-export function shortcutLabel(key: string) {
+/** Also labels the prefix on its own, as "prefix". */
+export function shortcutLabel(key: Shortcut | PaneKey | 'prefix'): string {
   const mac = isMac()
   const prefix = mac ? '⌃B' : 'Ctrl+B'
   if (key === 'prefix') {
     return prefix
   }
-  const name = keyName(key.replace(/^(prefix |mod\+|alt\+)/, '').replace(/^shift\+/, ''))
-  if (key.startsWith('prefix ')) {
-    if (key.startsWith('prefix shift+')) {
-      return `${prefix} ${mac ? '⇧' : 'Shift+'}${name}`
-    }
-    return `${prefix} ${name}`
+  const second = prefixKey(key)
+  if (second) {
+    return `${prefix} ${shortcutLabel(second)}`
   }
-  if (key.startsWith('alt+')) {
+  const modifier = /^(mod|alt|shift)\+/.exec(key)?.[1]
+  const name = keyName(modifier ? key.slice(modifier.length + 1) : key)
+  if (modifier === 'shift') {
+    return `${mac ? '⇧' : 'Shift+'}${name}`
+  }
+  if (modifier === 'alt') {
     return `${mac ? '⌥' : 'Alt'} ${name}`
   }
-  if (key.startsWith('mod+')) {
+  if (modifier === 'mod') {
     return `${mac ? '⌘' : 'Ctrl'} ${name}`
   }
   return name

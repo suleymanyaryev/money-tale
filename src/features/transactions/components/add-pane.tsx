@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect } from 'react'
 import { transactionsByIdsQuery } from '@/db/transactions'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -11,7 +12,8 @@ import { dayHeading, shiftDay } from '../logic/days'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
-import { focusBatch, focusQuickLine } from '../utils/grid-selection'
+import { swapSavedRows } from '../utils/edit-cell'
+import { dateFieldId, focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { BatchGrid } from './batch-grid'
 import { QuickLine } from './quick-line'
@@ -51,8 +53,11 @@ export function AddPane({
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
-    transactionsByIdsQuery(ids.filter((id) => !Object.hasOwn(empty, id))),
+    transactionsByIdsQuery(
+      ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
+    ),
   )
+  useEffect(() => swapSavedRows(found ?? []), [found])
   const batchRows = gridRows(ids, found ?? [], empty, { date, walletId })
   const rows = batchRows.filter((row) => row.saved)
   const wallet = wallets.find(({ id }) => id === walletId)!
@@ -74,7 +79,7 @@ export function AddPane({
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] px-5 pt-4 pb-3">
           <div className={card}>
             <div className="flex items-center justify-between gap-2 text-xs text-muted">
-              <label htmlFor="date-for-all">Date for all</label>
+              <label htmlFor={dateFieldId}>Date for all</label>
               <span className="flex items-center gap-1">
                 <Kbd shortcut="alt+[" />
                 <Kbd shortcut="alt+]" />
@@ -100,7 +105,7 @@ export function AddPane({
               </button>
             </div>
             <input
-              id="date-for-all"
+              id={dateFieldId}
               type="date"
               value={date}
               onChange={(event) => event.target.value && void setDate(event.target.value)}

@@ -15,7 +15,6 @@ export function focusListBox() {
   list()?.focus()
 }
 
-/** The ids of the listed transactions, top to bottom. */
 export const listedIds = () =>
   [...(list()?.querySelectorAll('[id^="transaction-"]') ?? [])].map(({ id }) =>
     id.slice('transaction-'.length),

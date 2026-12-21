@@ -18,7 +18,7 @@ export function ChosenEntry({ list, entry, entries }: ChosenEntryProps) {
 
   return (
     <>
-      <Button className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
+      <Button data-phone-back className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
         <ArrowLeft size={14} aria-hidden /> {list.title}
       </Button>
       <EntryPane

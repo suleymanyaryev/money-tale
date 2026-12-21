@@ -7,9 +7,11 @@ import { matchesShortcut } from './shortcut'
 
 const go = vi.fn()
 const dark = vi.fn()
+const undo = vi.fn()
 const commands: Command[] = [
   { id: 'go', title: 'Go to Transactions', shortcut: 'prefix t', run: go },
   { id: 'dark', title: 'Use dark theme', run: dark },
+  { id: 'undo', title: 'Undo', shortcut: 'prefix u', usable: false, run: undo },
 ]
 
 function Harness() {
@@ -63,6 +65,16 @@ it('opens, filters and runs commands by keyboard', async () => {
   await user.keyboard('{Enter}')
   expect(dark).toHaveBeenCalledTimes(1)
   expect(useCommandStore.getState().paletteOpen).toBe(false)
+})
+
+it('leaves a command that would do nothing now out of the palette, and its key does nothing', async () => {
+  const user = userEvent.setup()
+  await user.keyboard('{Control>}b{/Control}u')
+  expect(undo).not.toHaveBeenCalled()
+
+  await user.keyboard('{Control>}k{/Control}')
+  await user.type(await screen.findByRole('combobox'), 'undo')
+  expect(screen.queryAllByRole('option')).toHaveLength(0)
 })
 
 it('moves through the list with the arrows and wraps around', async () => {

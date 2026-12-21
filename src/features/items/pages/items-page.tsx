@@ -71,6 +71,7 @@ export function ItemsPage() {
             {item ? (
               <>
                 <Button
+                  data-phone-back
                   className="mb-4 lg:hidden"
                   onClick={() => useChosenItem.setState({ chosen: undefined })}
                 >

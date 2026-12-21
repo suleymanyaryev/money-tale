@@ -8,6 +8,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from './choose-transaction'
 import { focusListBox, listedIds } from './focus-list'
+import { focusDateField, selectCell } from './grid-selection'
 import { withoutKey } from './without-key'
 
 function leaveBatch(id: string) {
@@ -23,7 +24,7 @@ function leaveBatch(id: string) {
 }
 
 /** The same for the grid and the list. An empty row is only dropped. */
-export async function deleteWithUndo(id: string) {
+async function deleteWithUndo(id: string) {
   if (Object.hasOwn(useBatch.getState().empty, id)) {
     leaveBatch(id)
     return
@@ -49,7 +50,8 @@ export async function deleteWithUndo(id: string) {
   })
 }
 
-/** Moves the cursor in the list off the row first, so the keys keep working once it is gone. */
+// Both move the cursor off the row first, so the keys keep working once it is gone.
+
 export function deleteChosen(id: string) {
   const ids = listedIds()
   if (ids.includes(id)) {
@@ -62,4 +64,20 @@ export function deleteChosen(id: string) {
     }
   }
   void deleteWithUndo(id)
+}
+
+export function deleteSelectedRow() {
+  const { selected } = useGrid.getState()
+  const { ids } = useBatch.getState()
+  if (!selected) {
+    return
+  }
+  const at = ids.indexOf(selected.rowId)
+  const next = ids[at + 1] ?? ids[at - 1]
+  if (next) {
+    selectCell(next, selected.col)
+  } else {
+    focusDateField()
+  }
+  void deleteWithUndo(selected.rowId)
 }

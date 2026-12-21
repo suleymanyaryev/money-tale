@@ -11,10 +11,12 @@ interface WalletListProps {
 }
 
 export function WalletList({ wallets, mainCurrency }: WalletListProps) {
+  const chosenId = useChosenWallet((state) => state.chosen)
+  // The list is one Tab stop: the chosen row, or the first.
+  const tabbableId = wallets.some(({ id }) => id === chosenId) ? chosenId : wallets[0]?.id
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     if (event.key === 'Enter') {
-      event.preventDefault()
-      enterRow(useChosenWallet.getState().chosen === wallets[index]!.id, () =>
+      enterRow(event, useChosenWallet.getState().chosen === wallets[index]!.id, () =>
         useChosenWallet.setState({ chosen: wallets[index]!.id }),
       )
       return
@@ -40,6 +42,7 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
           key={wallet.id}
           wallet={wallet}
           mainCurrency={mainCurrency}
+          tabbable={wallet.id === tabbableId}
           onKeyDown={(event) => onKeyDown(event, index)}
         />
       ))}

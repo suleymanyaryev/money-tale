@@ -1,15 +1,23 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { isPrefix, isTyping, matchesShortcut, type Shortcut } from './shortcut'
+import { isPrefix, isTyping, matchesShortcut, prefixKey, type Shortcut } from './shortcut'
 
 export interface Command {
   id: string
   title: string
   shortcut?: Shortcut
-  /** The path of the only page where the shortcut works. The palette and Settings list it everywhere. */
+  /**
+   * The path of the only page where the shortcut works, with the pages under it. The palette and
+   * Settings list it everywhere.
+   */
   shortcutPage?: string
   /** Lets an Alt shortcut work inside a text field. Prefix and Cmd shortcuts always do. */
   worksWhileTyping?: boolean
+  /**
+   * False while the command would do nothing. Settings still lists its shortcut, so every key can
+   * be looked up there; the palette, the strip and the key leave it out.
+   */
+  usable?: boolean
   run: () => void
 }
 
@@ -30,11 +38,15 @@ export const useCommandStore = create<CommandState>((set) => ({
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
 
-/** The commands whose prefix key works on the open page. */
+export const usableCommands = (groups: CommandState['groups']) =>
+  allCommands(groups).filter(({ usable }) => usable !== false)
+
+const worksOn = ({ shortcutPage }: Command, openPath: string) =>
+  shortcutPage === undefined || openPath === shortcutPage || openPath.startsWith(`${shortcutPage}/`)
+
 export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
-  allCommands(groups).filter(
-    ({ shortcut, shortcutPage }) =>
-      shortcut?.startsWith('prefix ') && (shortcutPage === undefined || shortcutPage === openPath),
+  usableCommands(groups).filter(
+    (command) => command.shortcut && prefixKey(command.shortcut) && worksOn(command, openPath),
   )
 
 /**
@@ -71,8 +83,8 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   if (event.repeat || /^(Shift|Control|Alt|Meta)$/.test(event.key)) {
     return
   }
-  useCommandStore.setState({ armed: false })
   if (matchesShortcut(event, 'mod+k')) {
+    useCommandStore.setState({ armed: false })
     setPaletteOpen(true)
     return
   }
@@ -80,11 +92,13 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   // Ctrl may still be held from the prefix.
   const second = { key, code, metaKey, altKey, shiftKey, ctrlKey: false }
   const found = prefixCommands(groups, openPath).filter(({ shortcut }) =>
-    matchesShortcut(second, shortcut!.slice('prefix '.length)),
+    matchesShortcut(second, prefixKey(shortcut!)!),
   )
   // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.
   const command = found.findLast(({ shortcut }) => shortcut!.includes('shift+')) ?? found.at(-1)
+  // Still armed while it runs, so a field it moves away from can tell the prefix from a click.
   command?.run()
+  useCommandStore.setState({ armed: false })
 }
 
 function handleShortcut(event: KeyboardEvent, openPath: string) {
@@ -102,13 +116,13 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
     return
   }
 
-  const command = allCommands(groups).findLast(
-    ({ shortcut, shortcutPage, worksWhileTyping }) =>
-      shortcut !== undefined &&
-      !shortcut.startsWith('prefix ') &&
-      (shortcutPage === undefined || shortcutPage === openPath) &&
-      matchesShortcut(event, shortcut) &&
-      (shortcut.startsWith('mod+') || worksWhileTyping || !isTyping(event.target)),
+  const command = usableCommands(groups).findLast(
+    (found) =>
+      found.shortcut !== undefined &&
+      prefixKey(found.shortcut) === undefined &&
+      worksOn(found, openPath) &&
+      matchesShortcut(event, found.shortcut) &&
+      (found.shortcut.startsWith('mod+') || found.worksWhileTyping || !isTyping(event.target)),
   )
   if (!command) {
     return

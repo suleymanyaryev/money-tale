@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { Kbd } from '@/shared/ui/kbd'
 import type { Command } from './commands'
-import { shortcutLabel } from './shortcut'
+import { prefixKey, shortcutLabel } from './shortcut'
 
 /** The keys that work after the prefix on the open page, shown in the navigation while armed. */
 export function PrefixStrip({ commands }: { commands: Command[] }) {
@@ -18,7 +18,7 @@ export function PrefixStrip({ commands }: { commands: Command[] }) {
           {commands.map(({ id, title, shortcut }) => (
             <Fragment key={id}>
               <dt>
-                <Kbd shortcut={shortcut!.slice('prefix '.length)} />
+                <Kbd shortcut={prefixKey(shortcut!)!} />
               </dt>
               <dd>{title}</dd>
             </Fragment>

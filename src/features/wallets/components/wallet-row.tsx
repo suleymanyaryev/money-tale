@@ -16,12 +16,14 @@ export interface PricedWallet {
 interface WalletRowProps {
   wallet: PricedWallet
   mainCurrency: CurrencyCode
+  tabbable: boolean
   onKeyDown: (event: KeyboardEvent) => void
 }
 
 export function WalletRow({
   wallet: { id, name, currency, balance, value, rate },
   mainCurrency,
+  tabbable,
   onKeyDown,
 }: WalletRowProps) {
   const chosen = useChosenWallet((state) => state.chosen === id)
@@ -32,6 +34,7 @@ export function WalletRow({
         id={`wallet-${id}`}
         type="button"
         aria-pressed={chosen}
+        tabIndex={tabbable ? 0 : -1}
         onClick={(event) => {
           // Safari does not focus a button when it is clicked, and the arrows need the focus.
           event.currentTarget.focus()

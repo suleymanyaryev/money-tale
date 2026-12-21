@@ -1,4 +1,4 @@
-import { matchesShortcut } from '@/shared/commands/shortcut'
+import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
 import type { KeyPress } from './key-press'
 
 export interface GridState {
@@ -53,7 +53,7 @@ const moves = [
   { keys: ['arrowup', 'k'], by: [-1, 0] },
 ] as const
 
-const edits: [string, GridAction][] = [
+const edits: [PaneKey, GridAction][] = [
   ['enter', { kind: 'edit' }],
   ['i', { kind: 'edit' }],
   ['backspace', { kind: 'edit', text: '' }],

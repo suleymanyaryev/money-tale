@@ -13,12 +13,13 @@ interface EntryListProps {
 
 export function EntryList({ entries, marker }: EntryListProps) {
   const chosenId = useChosenEntry((state) => state.chosen)
+  // The list is one Tab stop: the chosen row, or the first.
+  const tabbableId = entries.some(({ id }) => id === chosenId) ? chosenId : entries[0]?.id
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = entries[index]!
     if (event.key === 'Enter') {
-      event.preventDefault()
-      enterRow(chosenId === id, () => chooseEntry(id))
+      enterRow(event, chosenId === id, () => chooseEntry(id))
       return
     }
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
@@ -42,6 +43,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
             id={`entry-${id}`}
             type="button"
             aria-pressed={chosenId === id}
+            tabIndex={id === tabbableId ? 0 : -1}
             onClick={(event) => {
               // Safari does not focus a button when it is clicked, and the arrows need the focus.
               event.currentTarget.focus()

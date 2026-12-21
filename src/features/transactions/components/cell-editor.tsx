@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCommandStore } from '@/shared/commands/commands'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
 import {
@@ -24,8 +25,8 @@ interface CellEditorProps {
   }
   /**
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
-   * from the key what to do next. No key means the focus moved elsewhere, by the prefix or a click,
-   * and the edit is kept as Tab keeps it. `create` says the text is a new item that must be made first.
+   * from the key what to do next. No key means the prefix moved the focus elsewhere, and the edit
+   * is kept as Tab keeps it. `create` says the text is a new item that must be made first.
    */
   onEnd: (end: { text: string; create?: CreatableList }, key: KeyPress | undefined) => void
 }
@@ -111,8 +112,11 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
           setMoved(undefined)
         }}
         onKeyDown={onKeyDown}
-        // Without a new element the window lost the focus, which ends no edit.
-        onBlur={(event) => event.relatedTarget && end(undefined)}
+        // Only the prefix moving the focus ends the edit; a click elsewhere or the window losing
+        // the focus does not.
+        onBlur={(event) =>
+          event.relatedTarget && useCommandStore.getState().armed && end(undefined)
+        }
         onFocus={(event) => initial.length > 1 && event.currentTarget.select()}
         className="w-full min-w-0 rounded-sm border border-accent bg-surface px-1.5 text-ink outline-none"
       />

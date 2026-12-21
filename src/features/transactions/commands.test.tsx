@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { allCommands, useCommandStore, usableCommands } from '@/shared/commands/commands'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useGrid } from './stores/grid'
@@ -16,8 +16,7 @@ const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
-vi.mock('./utils/delete-transaction', () => ({ deleteChosen }))
-vi.mock('./utils/grid-selection', () => ({ deleteSelectedRow }))
+vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
@@ -36,10 +35,10 @@ afterEach(cleanup)
 
 function command(title: string) {
   renderHook(() => useTransactionsCommands())
-  return allCommands(useCommandStore.getState().groups).find((found) => found.title === title)!
+  return usableCommands(useCommandStore.getState().groups).find((found) => found.title === title)!
 }
 
-const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
 describe('transactions commands', () => {
   it('steps the date a day back and forward from the stored one', () => {
@@ -94,7 +93,9 @@ describe('the list commands', () => {
 })
 
 const deleting = () =>
-  allCommands(useCommandStore.getState().groups).filter(({ shortcut }) => shortcut === 'prefix d')
+  usableCommands(useCommandStore.getState().groups).filter(
+    ({ shortcut }) => shortcut === 'prefix d',
+  )
 
 describe('prefix d', () => {
   it('deletes the chosen transaction while the list or the details is active', () => {
@@ -126,5 +127,14 @@ describe('prefix d', () => {
     usePaneStore.setState({ activeNumber: 2 })
     renderHook(() => useTransactionsCommands())
     expect(deleting()).toEqual([])
+  })
+
+  it('is always listed for Settings, for both what it deletes', () => {
+    usePaneStore.setState({ activeNumber: 3 })
+    renderHook(() => useTransactionsCommands())
+    const listed = allCommands(useCommandStore.getState().groups)
+      .filter(({ shortcut }) => shortcut === 'prefix d')
+      .map(({ title }) => title)
+    expect(listed).toEqual(['Transaction: delete', 'Batch: delete the row'])
   })
 })

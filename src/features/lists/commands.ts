@@ -10,7 +10,6 @@ import { openMergeSelect } from './utils/open-merge-select'
 export function useListsCommands() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const onListsPage = pathname.startsWith('/lists')
   const openTab = listTabs.find(({ to }) => to === pathname)
   // The chosen entry is not visible on other pages.
   const chosenId = useChosenEntry((state) => state.chosen)
@@ -22,8 +21,9 @@ export function useListsCommands() {
       ...listTabs.map(({ to, title, key }) => ({
         id: `lists-${title.toLowerCase()}`,
         title,
+        shortcut: key,
         // The key opens the tab only where the tab row is on screen.
-        shortcut: onListsPage ? key : undefined,
+        shortcutPage: '/lists',
         run: () => void navigate({ to }),
       })),
       // Only for what can happen, so the palette never offers what cannot.
@@ -46,7 +46,7 @@ export function useListsCommands() {
           ]
         : []),
     ],
-    [navigate, onListsPage, openTab, chosen, hasMergeTarget],
+    [navigate, openTab, chosen, hasMergeTarget],
   )
   useCommands(commands)
 }
