@@ -65,6 +65,8 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       to_finish: 'INTEGER',
       created_at: 'TEXT',
       updated_at: 'TEXT',
+      event_id: 'TEXT',
+      shop_id: 'TEXT',
     },
   },
   local_items: {
@@ -75,6 +77,36 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       created_at: 'TEXT',
       updated_at: 'TEXT',
     },
+  },
+  local_people: {
+    view: 'people',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
+  },
+  local_transaction_people: {
+    view: 'transaction_people',
+    columns: { transaction_id: 'TEXT', person_id: 'TEXT' },
+  },
+  local_events: {
+    view: 'events',
+    columns: {
+      name: 'TEXT',
+      start_date: 'TEXT',
+      end_date: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
+  local_shops: {
+    view: 'shops',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
+  },
+  local_tags: {
+    view: 'tags',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
+  },
+  local_transaction_tags: {
+    view: 'transaction_tags',
+    columns: { transaction_id: 'TEXT', tag_id: 'TEXT' },
   },
 }
 
@@ -202,11 +234,31 @@ describe('released schema', () => {
 })
 
 describe('transactions table', () => {
-  it('is indexed by date, wallet, category and item, for the list and the balances', () => {
+  it('is indexed by date, wallet, category, item, event and shop, for the list and the balances', () => {
     const transactions = appSchema.tables.find(
       (candidate) => candidate.name === 'local_transactions',
     )
     const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
-    expect(new Set(indexed)).toEqual(new Set(['category_id', 'date', 'item_id', 'wallet_id']))
+    expect(new Set(indexed)).toEqual(
+      new Set(['category_id', 'date', 'event_id', 'item_id', 'shop_id', 'wallet_id']),
+    )
+  })
+})
+
+describe('transaction_people table', () => {
+  it('is indexed by both of its columns, for the people of a transaction and the transactions of a person', () => {
+    const links = appSchema.tables.find(
+      (candidate) => candidate.name === 'local_transaction_people',
+    )
+    const indexed = links?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['transaction_id', 'person_id']))
+  })
+})
+
+describe('transaction_tags table', () => {
+  it('is indexed by both of its columns, for the tags of a transaction and the transactions of a tag', () => {
+    const links = appSchema.tables.find((candidate) => candidate.name === 'local_transaction_tags')
+    const indexed = links?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['transaction_id', 'tag_id']))
   })
 })

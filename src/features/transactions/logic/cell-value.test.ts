@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellText, readCell, type GridRow } from './cell-value'
+import { cellText, readCell, typedName, type GridRow } from './cell-value'
 
 const lists = {
   currency: 'TMT' as const,
@@ -16,6 +16,16 @@ const lists = {
     { id: 'cash', name: 'Cash' },
     { id: 'card', name: 'Card' },
   ],
+  people: [
+    { id: 'wife', name: 'Wife' },
+    { id: 'my-wife', name: 'My wife' },
+  ],
+  tags: [
+    { id: 'home-ag', name: 'home-ag' },
+    { id: 'my-tag', name: 'My tag' },
+  ],
+  events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+  shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
 }
 
 const baseRow: GridRow = {
@@ -26,6 +36,10 @@ const baseRow: GridRow = {
   amount: -100,
   categoryId: null,
   walletId: 'cash',
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
   note: '',
   toFinish: false,
 }
@@ -109,16 +123,22 @@ describe('reading a cell', () => {
   })
 
   it('reads the More cell as the quick line writes it: ? and date:', () => {
-    expect(readCell('more', '?', lists)).toEqual({ ok: true, change: { toFinish: true } })
+    expect(readCell('more', '?', lists)).toEqual({
+      ok: true,
+      change: { toFinish: true, shopId: null },
+    })
     expect(readCell('more', 'date:12-17', lists)).toEqual({
       ok: true,
-      change: { date: '2026-12-17', toFinish: false },
+      change: { date: '2026-12-17', toFinish: false, shopId: null },
     })
     expect(readCell('more', '? date:2026-12-17', lists)).toEqual({
       ok: true,
-      change: { date: '2026-12-17', toFinish: true },
+      change: { date: '2026-12-17', toFinish: true, shopId: null },
     })
-    expect(readCell('more', '', lists)).toEqual({ ok: true, change: { toFinish: false } })
+    expect(readCell('more', '', lists)).toEqual({
+      ok: true,
+      change: { toFinish: false, shopId: null },
+    })
   })
 
   it('refuses what the More cell cannot read', () => {
@@ -127,11 +147,196 @@ describe('reading a cell', () => {
     expect(readCell('more', '? ?', lists)).toMatchObject({ ok: false })
   })
 
+  it('reads the People cell as the quick line reads @, as the whole new set', () => {
+    expect(readCell('people', '@wife @my_wife', lists)).toEqual({
+      ok: true,
+      change: { personIds: ['wife', 'my-wife'] },
+    })
+    expect(readCell('people', '@wife', lists)).toEqual({
+      ok: true,
+      change: { personIds: ['wife'] },
+    })
+    expect(readCell('people', ' @WIFE ', lists)).toEqual({
+      ok: true,
+      change: { personIds: ['wife'] },
+    })
+  })
+
+  it('reads the Tags cell and the Event cell the same way', () => {
+    expect(readCell('tags', '#home-ag #my_tag', lists)).toEqual({
+      ok: true,
+      change: { tagIds: ['home-ag', 'my-tag'] },
+    })
+    expect(readCell('event', '^ramadan_2026', lists)).toEqual({
+      ok: true,
+      change: { eventId: 'ramadan' },
+    })
+  })
+
+  it('reads the Shop row of the details pane as shop:Name', () => {
+    expect(readCell('shop', 'shop:ak_gaya', lists)).toEqual({
+      ok: true,
+      change: { shopId: 'ak-gaya' },
+    })
+  })
+
+  it('clears people, tags, the event and the shop when the cell is empty', () => {
+    expect(readCell('people', '  ', lists)).toEqual({ ok: true, change: { personIds: [] } })
+    expect(readCell('tags', '', lists)).toEqual({ ok: true, change: { tagIds: [] } })
+    expect(readCell('event', '', lists)).toEqual({ ok: true, change: { eventId: null } })
+    expect(readCell('shop', '', lists)).toEqual({ ok: true, change: { shopId: null } })
+  })
+
+  it('keeps a repeated person or tag once, and the same event once', () => {
+    expect(readCell('people', '@wife @wife', lists)).toEqual({
+      ok: true,
+      change: { personIds: ['wife'] },
+    })
+    expect(readCell('tags', '#home-ag #home-ag', lists)).toEqual({
+      ok: true,
+      change: { tagIds: ['home-ag'] },
+    })
+    expect(readCell('event', '^ramadan_2026 ^ramadan_2026', lists)).toEqual({
+      ok: true,
+      change: { eventId: 'ramadan' },
+    })
+  })
+
+  it("refuses an unknown name with the reader's own reason", () => {
+    expect(readCell('people', '@wife @ali', lists)).toEqual({
+      ok: false,
+      reason: 'No person “ali”. Pick one, or choose Create …',
+    })
+    expect(readCell('tags', '#work', lists)).toEqual({
+      ok: false,
+      reason: 'No tag “work”. Pick one, or choose Create …',
+    })
+    expect(readCell('event', '^eid', lists)).toEqual({
+      ok: false,
+      reason: 'No event “eid”. Pick one, or choose Create …',
+    })
+    expect(readCell('shop', 'shop:bereket', lists)).toEqual({
+      ok: false,
+      reason: 'No shop “bereket”. Pick one, or choose Create …',
+    })
+    expect(readCell('people', '@', lists)).toMatchObject({ ok: false })
+  })
+
+  it("takes only the cell's own marker, and says which one goes there", () => {
+    expect(readCell('people', '#home-ag', lists)).toEqual({
+      ok: false,
+      reason: 'Only @ people go here.',
+    })
+    expect(readCell('people', '@wife #home-ag', lists)).toEqual({
+      ok: false,
+      reason: 'Only @ people go here.',
+    })
+    expect(readCell('tags', '@wife', lists)).toEqual({
+      ok: false,
+      reason: 'Only # tags go here.',
+    })
+    expect(readCell('event', 'shop:ak_gaya', lists)).toEqual({
+      ok: false,
+      reason: 'Only ^ events go here.',
+    })
+    expect(readCell('shop', '^ramadan_2026', lists)).toEqual({
+      ok: false,
+      reason: 'Only shop: goes here.',
+    })
+  })
+
+  it.each([
+    ['people', '@wife potato'],
+    ['people', 'wife'],
+    ['people', '@wife 20'],
+    ['people', '@wife ?'],
+    ['people', '@wife date:12-18'],
+    ['people', '@wife ; note'],
+    ['people', '/taxi'],
+  ] as const)('refuses anything else in the %s cell: "%s"', (field, text) => {
+    expect(readCell(field, text, lists)).toEqual({
+      ok: false,
+      reason: 'Only @ people go here.',
+    })
+  })
+
+  it('refuses two different events or shops', () => {
+    expect(
+      readCell('event', '^ramadan_2026 ^eid', {
+        ...lists,
+        events: [...lists.events, { id: 'eid', name: 'Eid' }],
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'Only one event goes here.',
+    })
+  })
+
+  it('reads shop:Name in the More cell beside ? and date:, and clears the shop when it is missing', () => {
+    expect(readCell('more', 'shop:ak_gaya', lists)).toEqual({
+      ok: true,
+      change: { toFinish: false, shopId: 'ak-gaya' },
+    })
+    expect(readCell('more', '? date:12-17 shop:ak_gaya', lists)).toEqual({
+      ok: true,
+      change: { date: '2026-12-17', toFinish: true, shopId: 'ak-gaya' },
+    })
+    expect(readCell('more', '?', lists)).toEqual({
+      ok: true,
+      change: { toFinish: true, shopId: null },
+    })
+  })
+
+  it('refuses an unknown shop, or two different shops, in the More cell', () => {
+    expect(readCell('more', 'shop:bereket', lists)).toEqual({
+      ok: false,
+      reason: 'No shop “bereket”. Pick one, or choose Create …',
+    })
+    const two = { ...lists, shops: [...lists.shops, { id: 'bereket', name: 'Bereket' }] }
+    expect(readCell('more', 'shop:ak_gaya shop:bereket', two)).toEqual({
+      ok: false,
+      reason: 'Only one shop goes here.',
+    })
+    expect(readCell('more', 'shop:ak_gaya shop:ak_gaya', lists)).toMatchObject({ ok: true })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
       change: { note: 'for school' },
     })
+  })
+})
+
+describe('the name typed at the end of a cell', () => {
+  it('is the whole text for an item, a category and a wallet', () => {
+    expect(typedName('item', 'pot', lists)).toMatchObject({ list: 'item', text: 'pot' })
+    expect(typedName('item', 'pot', lists)?.completed('Potato')).toBe('Potato')
+  })
+
+  it('is the piece after the last marker of the cell, and a taken name completes it', () => {
+    const typed = typedName('people', '@wife @my_s', lists)
+    expect(typed).toMatchObject({ list: 'person', text: 'my s' })
+    expect(typed?.completed('My son')).toBe('@wife @My_son')
+    expect(typedName('tags', '#ho', lists)).toMatchObject({ list: 'tag', text: 'ho' })
+    expect(typedName('event', '^ram', lists)).toMatchObject({ list: 'event', text: 'ram' })
+    expect(typedName('shop', 'shop:ak', lists)).toMatchObject({ list: 'shop', text: 'ak' })
+  })
+
+  it('suggests shops in the More cell, after ? and date: too, and nothing else', () => {
+    const typed = typedName('more', '? date:12-17 shop:ak_g', lists)
+    expect(typed).toMatchObject({ list: 'shop', text: 'ak g' })
+    expect(typed?.completed('Ak gaya')).toBe('? date:12-17 shop:Ak_gaya')
+    expect(typedName('more', 'shop:ak_gaya ?', lists)).toBeUndefined()
+    expect(typedName('more', '?', lists)).toBeUndefined()
+  })
+
+  it('is nothing for another marker in the cell, for a finished piece or for other fields', () => {
+    expect(typedName('people', '@wife #ho', lists)).toBeUndefined()
+    expect(typedName('people', '@wife ', lists)).toBeUndefined()
+    expect(typedName('people', '', lists)).toBeUndefined()
+    expect(typedName('note', 'hello', lists)).toBeUndefined()
+    expect(typedName('amount', '20', lists)).toBeUndefined()
   })
 })
 
@@ -144,6 +349,10 @@ describe('the text of a cell', () => {
     amount: -1164,
     categoryId: 'taxi',
     walletId: 'cash',
+    personIds: ['wife', 'my-wife'],
+    tagIds: ['home-ag', 'my-tag'],
+    eventId: 'ramadan',
+    shopId: 'ak-gaya',
     note: 'x',
     toFinish: false,
   }
@@ -153,26 +362,46 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'amount', lists)).toBe('11.64')
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
+    expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
+    expect(cellText(row, 'tags', lists)).toBe('#home-ag #My_tag')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
-    expect(cellText(row, 'more', lists)).toBe('date:2026-12-18')
-    expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe('date:2026-12-18 ?')
+    expect(cellText(row, 'event', lists)).toBe('^Ramadan_2026')
+    expect(cellText(row, 'shop', lists)).toBe('shop:Ak_gaya')
+    expect(cellText(row, 'more', lists)).toBe('date:2026-12-18 shop:Ak_gaya')
+    expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe(
+      'date:2026-12-18 shop:Ak_gaya ?',
+    )
   })
 
   it('shows the date in More only when the row is on another day than the add pane', () => {
     const same = { ...lists, batchDate: '2026-12-18' }
-    expect(cellText(row, 'more', same)).toBe('')
-    expect(cellText({ ...row, toFinish: true }, 'more', same)).toBe('?')
-    expect(cellText({ ...row, date: '2026-12-17' }, 'more', same)).toBe('date:2026-12-17')
-    expect(cellText({ ...row, date: '2026-12-17', toFinish: true }, 'more', same)).toBe(
+    const plain = { ...row, shopId: null }
+    expect(cellText(plain, 'more', same)).toBe('')
+    expect(cellText({ ...plain, toFinish: true }, 'more', same)).toBe('?')
+    expect(cellText({ ...plain, date: '2026-12-17' }, 'more', same)).toBe('date:2026-12-17')
+    expect(cellText({ ...plain, date: '2026-12-17', toFinish: true }, 'more', same)).toBe(
       'date:2026-12-17 ?',
     )
   })
 
   it('is empty for a field that has no value', () => {
-    const empty = { ...row, itemId: null, categoryId: null, amount: null }
+    const empty = {
+      ...row,
+      itemId: null,
+      categoryId: null,
+      amount: null,
+      personIds: [],
+      tagIds: [],
+      eventId: null,
+      shopId: null,
+    }
     expect(cellText(empty, 'item', lists)).toBe('')
     expect(cellText(empty, 'category', lists)).toBe('')
     expect(cellText(empty, 'amount', lists)).toBe('')
+    expect(cellText(empty, 'people', lists)).toBe('')
+    expect(cellText(empty, 'tags', lists)).toBe('')
+    expect(cellText(empty, 'event', lists)).toBe('')
+    expect(cellText(empty, 'more', lists)).toBe('date:2026-12-18')
   })
 })

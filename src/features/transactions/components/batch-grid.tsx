@@ -4,6 +4,8 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
+import type { CreatableList } from '../logic/suggestions'
 import { gridFields, rejectionKey, type GridField, type GridRow } from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
@@ -20,6 +22,7 @@ interface BatchGridProps {
   rows: GridRow[]
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
+  names: MarkerNames
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -30,6 +33,9 @@ const titles: Record<GridField, string> = {
   amount: 'Amount',
   category: 'Category',
   wallet: 'Wallet',
+  people: 'People',
+  tags: 'Tags',
+  event: 'Event',
   note: 'Note',
   more: 'More',
 }
@@ -40,6 +46,7 @@ export function BatchGrid({
   rows,
   looks,
   items,
+  names,
   categories,
   wallets,
 }: BatchGridProps) {
@@ -75,6 +82,7 @@ export function BatchGrid({
       today,
       batchDate: date,
       items,
+      ...names,
       categories,
       wallets,
     }
@@ -120,7 +128,7 @@ export function BatchGrid({
   async function onEnd(
     row: GridRow,
     field: GridField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof gridKey>[1],
   ) {
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {
@@ -183,7 +191,7 @@ export function BatchGrid({
                   first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   lists={lists}
-                  editorLists={{ items, ...active }}
+                  editorLists={{ items, ...names, ...active }}
                   onEnd={(field, end, key) => void onEnd(row, field, end, key)}
                   focusRef={focusRef}
                 />

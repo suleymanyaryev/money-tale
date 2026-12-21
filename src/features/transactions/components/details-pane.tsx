@@ -4,6 +4,8 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import { undoLatest } from '@/shared/undo/undo-store'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
+import type { CreatableList } from '../logic/suggestions'
 import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
@@ -22,12 +24,21 @@ interface DetailsPaneProps {
   today: string
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
+  names: MarkerNames
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
 }
 
-export function DetailsPane({ row, today, looks, items, categories, wallets }: DetailsPaneProps) {
+export function DetailsPane({
+  row,
+  today,
+  looks,
+  items,
+  names,
+  categories,
+  wallets,
+}: DetailsPaneProps) {
   const at = useDetails((state) => state.at)
   const editing = useDetails((state) => state.editing)
   const focus = useDetails((state) => state.focus)
@@ -41,9 +52,17 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const saved = savedRow(row)
-  const lists = { currency: wallet.currency, today, items, categories, wallets }
+  const lists = {
+    currency: wallet.currency,
+    today,
+    items,
+    ...names,
+    categories,
+    wallets,
+  }
   const active = {
     items,
+    ...names,
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
@@ -77,7 +96,7 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
 
   function onEnd(
     field: CellField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof detailsEditKey>[0],
   ) {
     const action = detailsEditKey(key, place)
@@ -138,6 +157,7 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
+              event={names.events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}
             />
@@ -148,7 +168,7 @@ export function DetailsPane({ row, today, looks, items, categories, wallets }: D
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>
         <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {asQuickLine(row, { items, categories, wallets })}
+          {asQuickLine(row, { items, ...names, categories, wallets })}
         </code>
       </div>
 

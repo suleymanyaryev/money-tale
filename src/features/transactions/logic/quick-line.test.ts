@@ -14,6 +14,24 @@ const items = [
   { id: 'bread', name: 'Хлеб' },
 ]
 const lastCategories = { potato: 'fruits', labneh: 'archived-category', bread: 'cafe' }
+const people = [
+  { id: 'wife', name: 'Wife' },
+  { id: 'son', name: 'Son' },
+  { id: 'my-wife', name: 'My wife' },
+]
+const tags = [
+  { id: 'home-ag', name: 'home-ag' },
+  { id: 'gift', name: 'gift' },
+  { id: 'my-tag', name: 'My tag' },
+]
+const events = [
+  { id: 'ramadan', name: 'Ramadan 2026' },
+  { id: 'renovation', name: 'Renovation' },
+]
+const shops = [
+  { id: 'ak-gaya', name: 'Ak gaya' },
+  { id: 'bereket', name: 'Bereket bazaar' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
@@ -26,6 +44,10 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     categories,
     wallets,
     items,
+    people,
+    tags,
+    events,
+    shops,
     lastCategories,
     date: '2026-12-10',
     walletId,
@@ -43,6 +65,10 @@ describe('reading an amount', () => {
       amount: 2000,
       categoryId: null,
       itemId: null,
+      personIds: [],
+      tagIds: [],
+      eventId: null,
+      shopId: null,
       note: '',
       toFinish: true,
     })
@@ -100,7 +126,7 @@ describe('reading a category', () => {
   it('reads / and a known name, whatever its letter case', () => {
     const reading = read('/taxi 20')
     expect(reading.pieces).toEqual([
-      { kind: 'category', start: 0, end: 5, categoryId: 'taxi' },
+      { kind: 'category', start: 0, end: 5, id: 'taxi' },
       { kind: 'amount', start: 6, end: 8, minor: 2000 },
     ])
     expect(reading.draft?.categoryId).toBe('taxi')
@@ -113,23 +139,38 @@ describe('reading a category', () => {
     expect(read('/taxi 20+15+20').draft).toMatchObject({ amount: 5500, categoryId: 'taxi' })
   })
 
-  it('lets the longest known name win', () => {
-    expect(read('/fruits & veggies 14').draft?.categoryId).toBe('fruits-veggies')
+  it('reads the name as one word, with _ for a space, whatever its letter case', () => {
+    expect(read('/fruits_&_veggies 14').draft?.categoryId).toBe('fruits-veggies')
+    expect(read('/FRUITS_&_Veggies 14').draft?.categoryId).toBe('fruits-veggies')
     expect(read('/fruits 14').draft?.categoryId).toBe('fruits')
   })
 
-  it('reads the words after the longest known name as the item', () => {
-    const reading = read('/fruits & veggies kiwi 14')
+  it('reads the words after the name as the item', () => {
+    const reading = read('/fruits_&_veggies kiwi 14')
     expect(reading.pieces.slice(0, 2)).toEqual([
-      { kind: 'category', start: 0, end: 17, categoryId: 'fruits-veggies' },
-      { kind: 'item', start: 18, end: 22, itemId: 'kiwi' },
+      { kind: 'category', start: 0, end: 17, id: 'fruits-veggies' },
+      { kind: 'item', start: 18, end: 22, id: 'kiwi' },
     ])
     expect(reading.draft).toMatchObject({ categoryId: 'fruits-veggies', itemId: 'kiwi' })
   })
 
-  it('cannot read words after the known name that are no item', () => {
-    const reading = read('/fruits & veggies mango 14')
-    expect(unreadable('/fruits & veggies mango 14')).toHaveLength(1)
+  it('cannot read words after the name that are no item', () => {
+    const reading = read('/fruits_&_veggies mango 14')
+    expect(unreadable('/fruits_&_veggies mango 14')).toHaveLength(1)
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('reads spaces in the name as the end of the name', () => {
+    const reading = read('/fruits & veggies kiwi 14')
+    expect(reading.pieces.slice(0, 2)).toEqual([
+      { kind: 'category', start: 0, end: 7, id: 'fruits' },
+      {
+        kind: 'unreadable',
+        start: 8,
+        end: 22,
+        reason: 'No item “& veggies kiwi”. Pick one, or choose Create …',
+      },
+    ])
     expect(reading.draft).toBeUndefined()
   })
 
@@ -152,14 +193,14 @@ describe('reading a category', () => {
 describe('reading an item', () => {
   it('reads bare text as a known item, whatever its letter case', () => {
     const reading = read('POTATO 11.64')
-    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, itemId: 'potato' })
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 6, id: 'potato' })
     expect(reading.draft).toMatchObject({ itemId: 'potato', amount: 1164 })
     expect(read('хлеб 3').draft?.itemId).toBe('bread')
   })
 
   it('lets a name run until the next marker or number', () => {
     const reading = read('labneh cheese 32 /taxi')
-    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, itemId: 'labneh' })
+    expect(reading.pieces[0]).toEqual({ kind: 'item', start: 0, end: 13, id: 'labneh' })
     expect(reading.draft).toMatchObject({ itemId: 'labneh', amount: 3200, categoryId: 'taxi' })
   })
 
@@ -254,8 +295,23 @@ describe('the name being typed at the end', () => {
     expect(read('5 /').typing).toEqual({ list: 'category', start: 3, end: 3, text: '' })
   })
 
+  it('is the name with spaces, though it is typed with _', () => {
+    expect(read('5 /fruits_&_ve').typing).toEqual({
+      list: 'category',
+      start: 3,
+      end: 14,
+      text: 'fruits & ve',
+    })
+    expect(read('5 $home_sa').typing).toEqual({
+      list: 'wallet',
+      start: 3,
+      end: 10,
+      text: 'home sa',
+    })
+  })
+
   it('is the item after a known category name', () => {
-    expect(read('/fruits & veggies ki').typing).toEqual({
+    expect(read('/fruits_&_veggies ki').typing).toEqual({
       list: 'item',
       start: 18,
       end: 20,
@@ -276,12 +332,20 @@ describe('the name being typed at the end', () => {
 describe('reading a wallet', () => {
   it('reads $ and a known name for this line only, whatever its letter case', () => {
     const reading = read('$DOLLARS 20')
-    expect(reading.pieces[0]).toEqual({ kind: 'wallet', start: 0, end: 8, walletId: 'dollars' })
+    expect(reading.pieces[0]).toEqual({ kind: 'wallet', start: 0, end: 8, id: 'dollars' })
     expect(reading.draft).toMatchObject({ walletId: 'dollars', amount: 2000 })
   })
 
-  it('lets the longest known name win', () => {
-    expect(read('$home safe 20').draft?.walletId).toBe('home safe')
+  it('reads the name as one word, with _ for a space', () => {
+    expect(read('$home_safe 20').draft?.walletId).toBe('home safe')
+    expect(read('$HOME_safe potato 20').draft).toMatchObject({
+      walletId: 'home safe',
+      itemId: 'potato',
+    })
+  })
+
+  it('reads spaces in the name as the end of the name', () => {
+    expect(unreadable('$home safe 20')).toHaveLength(2)
   })
 
   it('takes the decimals of the typed wallet, wherever in the line it stands', () => {
@@ -411,12 +475,289 @@ describe('reading a date', () => {
   })
 })
 
+describe('reading people', () => {
+  it('reads @ and a known name, whatever its letter case', () => {
+    const reading = read('@wife potato 5')
+    expect(reading.pieces).toEqual([
+      { kind: 'person', start: 0, end: 5, id: 'wife' },
+      { kind: 'item', start: 6, end: 12, id: 'potato' },
+      { kind: 'amount', start: 13, end: 14, minor: 500 },
+    ])
+    expect(reading.draft).toMatchObject({ personIds: ['wife'], itemId: 'potato', amount: 500 })
+    expect(read('@WIFE 5').draft?.personIds).toEqual(['wife'])
+  })
+
+  it('reads any number of people, in any place before the note', () => {
+    expect(read('@wife @son 20').draft?.personIds).toEqual(['wife', 'son'])
+    expect(read('20 @son potato @wife').draft?.personIds).toEqual(['son', 'wife'])
+    expect(read('@wife 20 ; for @son').draft?.personIds).toEqual(['wife'])
+  })
+
+  it('reads _ as a space in the name', () => {
+    expect(read('@my_wife 20').draft?.personIds).toEqual(['my-wife'])
+    expect(read('@my wife 20').draft).toBeUndefined()
+  })
+
+  it('says People in the fields, with the ids', () => {
+    expect(read('@wife @son 20').fields?.personIds).toEqual(['wife', 'son'])
+    expect(read('20').fields?.personIds).toEqual([])
+  })
+
+  it('cannot read a person that is not in the list, and says to pick or create', () => {
+    const reading = read('@ali 20')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 4,
+      reason: 'No person “ali”. Pick one, or choose Create …',
+    })
+    expect(reading.cannotSave).toBe('No person “ali”. Pick one, or choose Create …')
+  })
+
+  it('cannot read a bare @', () => {
+    expect(unreadable('@ 20')[0]?.reason).toBe('Type a person name after @.')
+  })
+
+  it('keeps a person typed twice once, warns, and still saves', () => {
+    const reading = read('@wife @Wife 20')
+    expect(reading.draft?.personIds).toEqual(['wife'])
+    expect(reading.warnings).toEqual(['@Wife twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('has no warning when nothing is repeated', () => {
+    expect(read('@wife @son 20').warnings).toEqual([])
+  })
+
+  it('names the person being typed at the end, for the suggestions', () => {
+    expect(read('5 @wi').typing).toEqual({ list: 'person', start: 3, end: 5, text: 'wi' })
+    expect(read('5 @my_w').typing).toEqual({ list: 'person', start: 3, end: 7, text: 'my w' })
+    expect(read('5 @').typing).toEqual({ list: 'person', start: 3, end: 3, text: '' })
+  })
+
+  it('has no person being typed once a space follows', () => {
+    expect(read('@wife ').typing).toBeUndefined()
+  })
+
+  it('names the item typed after a person, as a name run', () => {
+    expect(read('@wife kiw').typing).toEqual({ list: 'item', start: 6, end: 9, text: 'kiw' })
+  })
+})
+
+describe('reading tags', () => {
+  it('reads # and a known name, whatever its letter case', () => {
+    const reading = read('#home-ag potato 5')
+    expect(reading.pieces).toEqual([
+      { kind: 'tag', start: 0, end: 8, id: 'home-ag' },
+      { kind: 'item', start: 9, end: 15, id: 'potato' },
+      { kind: 'amount', start: 16, end: 17, minor: 500 },
+    ])
+    expect(reading.draft).toMatchObject({ tagIds: ['home-ag'], itemId: 'potato', amount: 500 })
+    expect(read('#HOME-AG 5').draft?.tagIds).toEqual(['home-ag'])
+  })
+
+  it('reads any number of tags, in any place before the note', () => {
+    expect(read('#home-ag #gift 20').draft?.tagIds).toEqual(['home-ag', 'gift'])
+    expect(read('20 #gift potato #home-ag').draft?.tagIds).toEqual(['gift', 'home-ag'])
+    expect(read('#gift 20 ; for #home-ag').draft?.tagIds).toEqual(['gift'])
+  })
+
+  it('reads _ as a space in the name', () => {
+    expect(read('#my_tag 20').draft?.tagIds).toEqual(['my-tag'])
+    expect(read('#my tag 20').draft).toBeUndefined()
+  })
+
+  it('reads people and tags of one line apart', () => {
+    const draft = read('@wife @son #home-ag #gift potato 20').draft
+    expect(draft).toMatchObject({ personIds: ['wife', 'son'], tagIds: ['home-ag', 'gift'] })
+  })
+
+  it('says Tags in the fields, with the ids', () => {
+    expect(read('#home-ag #gift 20').fields?.tagIds).toEqual(['home-ag', 'gift'])
+    expect(read('20').fields?.tagIds).toEqual([])
+  })
+
+  it('cannot read a tag that is not in the list, and says to pick or create', () => {
+    const reading = read('#bribe 20')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 6,
+      reason: 'No tag “bribe”. Pick one, or choose Create …',
+    })
+    expect(reading.cannotSave).toBe('No tag “bribe”. Pick one, or choose Create …')
+  })
+
+  it('cannot read a bare #', () => {
+    expect(unreadable('# 20')[0]?.reason).toBe('Type a tag name after #.')
+  })
+
+  it('warns once for a person typed three times, so that the warnings can be keys', () => {
+    expect(read('@wife @wife @wife 20').warnings).toEqual(['@wife twice, kept once'])
+  })
+
+  it('keeps a tag typed twice once, warns, and still saves', () => {
+    const reading = read('#gift #Gift 20')
+    expect(reading.draft?.tagIds).toEqual(['gift'])
+    expect(reading.warnings).toEqual(['#Gift twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('warns of a person and of a tag typed twice, in the order typed', () => {
+    expect(read('@wife #gift @wife #gift 20').warnings).toEqual([
+      '@wife twice, kept once',
+      '#gift twice, kept once',
+    ])
+  })
+
+  it('has no warning when nothing is repeated', () => {
+    expect(read('#home-ag #gift 20').warnings).toEqual([])
+  })
+
+  it('names the tag being typed at the end, for the suggestions', () => {
+    expect(read('5 #ho').typing).toEqual({ list: 'tag', start: 3, end: 5, text: 'ho' })
+    expect(read('5 #my_t').typing).toEqual({ list: 'tag', start: 3, end: 7, text: 'my t' })
+    expect(read('5 #').typing).toEqual({ list: 'tag', start: 3, end: 3, text: '' })
+  })
+
+  it('has no tag being typed once a space follows', () => {
+    expect(read('#gift ').typing).toBeUndefined()
+  })
+
+  it('names the item typed after a tag, as a name run', () => {
+    expect(read('#gift kiw').typing).toEqual({ list: 'item', start: 6, end: 9, text: 'kiw' })
+  })
+})
+
+describe('reading an event', () => {
+  it('reads ^ and a known name, with _ for a space and whatever its letter case', () => {
+    const reading = read('^Ramadan_2026 potato 40')
+    expect(reading.pieces).toEqual([
+      { kind: 'event', start: 0, end: 13, id: 'ramadan' },
+      { kind: 'item', start: 14, end: 20, id: 'potato' },
+      { kind: 'amount', start: 21, end: 23, minor: 4000 },
+    ])
+    expect(reading.draft).toMatchObject({ eventId: 'ramadan', itemId: 'potato', amount: 4000 })
+    expect(read('40 ^RAMADAN_2026').draft?.eventId).toBe('ramadan')
+    expect(read('^ramadan 40').draft).toBeUndefined()
+  })
+
+  it('says Event in the fields, with the id', () => {
+    expect(read('^renovation 40').fields?.eventId).toBe('renovation')
+    expect(read('40').fields?.eventId).toBeNull()
+    expect(read('40').draft?.eventId).toBeNull()
+  })
+
+  it('cannot read an event that is not in the list, and says to pick or create', () => {
+    const reading = read('^ramazan 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 8,
+      reason: 'No event “ramazan”. Pick one, or choose Create …',
+    })
+  })
+
+  it('cannot read a bare ^', () => {
+    expect(unreadable('^ 40')[0]?.reason).toBe('Type an event name after ^.')
+  })
+
+  it('cannot read two different events', () => {
+    const reading = read('^renovation ^ramadan_2026 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A line has one event.')
+    expect(reading.fields?.eventId).toBe('renovation')
+  })
+
+  it('keeps the same event typed twice once, warns, and still saves', () => {
+    const reading = read('^ramadan_2026 ^Ramadan_2026 40')
+    expect(reading.draft?.eventId).toBe('ramadan')
+    expect(reading.warnings).toEqual(['^Ramadan_2026 twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('names the event being typed at the end, for the suggestions', () => {
+    expect(read('5 ^ram').typing).toEqual({ list: 'event', start: 3, end: 6, text: 'ram' })
+    expect(read('5 ^ramadan_2').typing).toEqual({
+      list: 'event',
+      start: 3,
+      end: 12,
+      text: 'ramadan 2',
+    })
+    expect(read('5 ^').typing).toEqual({ list: 'event', start: 3, end: 3, text: '' })
+    expect(read('^renovation ').typing).toBeUndefined()
+  })
+})
+
+describe('reading a shop', () => {
+  it('reads shop: and a known name, with _ for a space and whatever its letter case', () => {
+    const reading = read('shop:Ak_gaya potato 40')
+    expect(reading.pieces).toEqual([
+      { kind: 'shop', start: 0, end: 12, id: 'ak-gaya' },
+      { kind: 'item', start: 13, end: 19, id: 'potato' },
+      { kind: 'amount', start: 20, end: 22, minor: 4000 },
+    ])
+    expect(reading.draft).toMatchObject({ shopId: 'ak-gaya', itemId: 'potato', amount: 4000 })
+    expect(read('40 shop:BEREKET_BAZAAR').draft?.shopId).toBe('bereket')
+    expect(read('shop:ak gaya 40').draft).toBeUndefined()
+  })
+
+  it('says Shop in the fields, with the id', () => {
+    expect(read('shop:bereket_bazaar 40').fields?.shopId).toBe('bereket')
+    expect(read('40').fields?.shopId).toBeNull()
+    expect(read('40').draft?.shopId).toBeNull()
+  })
+
+  it('cannot read a shop that is not in the list, and says to pick or create', () => {
+    const reading = read('shop:bazaar 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 11,
+      reason: 'No shop “bazaar”. Pick one, or choose Create …',
+    })
+  })
+
+  it('cannot read a bare shop:', () => {
+    expect(unreadable('shop: 40')[0]?.reason).toBe('Type a shop name after shop:.')
+  })
+
+  it('cannot read two different shops', () => {
+    const reading = read('shop:ak_gaya shop:bereket_bazaar 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A line has one shop.')
+    expect(reading.fields?.shopId).toBe('ak-gaya')
+  })
+
+  it('keeps the same shop typed twice once, warns, and still saves', () => {
+    const reading = read('shop:ak_gaya shop:Ak_gaya 40')
+    expect(reading.draft?.shopId).toBe('ak-gaya')
+    expect(reading.warnings).toEqual(['shop:Ak_gaya twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('names the shop being typed at the end, for the suggestions', () => {
+    expect(read('5 shop:ak_g').typing).toEqual({ list: 'shop', start: 7, end: 11, text: 'ak g' })
+    expect(read('5 shop:').typing).toEqual({ list: 'shop', start: 7, end: 7, text: '' })
+    expect(read('shop:ak_gaya ').typing).toBeUndefined()
+  })
+
+  it('reads an event, a shop and a person on one line', () => {
+    expect(read('^ramadan_2026 shop:ak_gaya @wife potato 40').draft).toMatchObject({
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+      personIds: ['wife'],
+      itemId: 'potato',
+    })
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
-    ['@wife', 'People come in milestone 5.'],
-    ['#bribe', 'Tags come in milestone 5.'],
-    ['^ramadan', 'Events come in milestone 5.'],
-    ['shop:ak gaya', 'Shops come in milestone 5.'],
     ['x2', 'Quantity comes in milestone 7.'],
     ['x1.21 kg', 'Quantity comes in milestone 7.'],
     ['*9.62', 'Price per unit comes in milestone 7.'],

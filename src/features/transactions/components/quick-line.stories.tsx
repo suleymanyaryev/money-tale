@@ -16,6 +16,12 @@ const meta = preview.meta({
       { id: 'card', name: 'Card', currency: 'TMT' },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
+    names: {
+      people: [{ id: 'wife', name: 'Wife' }],
+      tags: [{ id: 'home-ag', name: 'home-ag' }],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
+      shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+    },
     lastCategories: {},
     date: '2026-12-18',
     walletId: 'cash',

@@ -1,0 +1,53 @@
+import type { KeyboardEvent } from 'react'
+import { oneWord } from '@/shared/names/one-word'
+import type { Entry } from '../logic/entries'
+import { useChosenEntry } from '../stores/chosen-entry'
+import { chooseEntry } from '../utils/choose-entry'
+
+interface EntryListProps {
+  entries: Entry[]
+  /** What the quick line marks the list with, such as `@`. */
+  marker: string
+}
+
+export function EntryList({ entries, marker }: EntryListProps) {
+  const chosenId = useChosenEntry((state) => state.chosen)
+
+  const onKeyDown = (event: KeyboardEvent, index: number) => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+    if (!step) {
+      return
+    }
+    event.preventDefault()
+    const next = entries[index + step]
+    if (!next) {
+      return
+    }
+    chooseEntry(next.id)
+    document.querySelector<HTMLElement>(`#entry-${next.id}`)?.focus()
+  }
+
+  return (
+    <ul className="overflow-hidden rounded-xl border border-edge bg-surface">
+      {entries.map(({ id, name, uses }, index) => (
+        <li key={id} className="border-t border-edge first:border-0">
+          <button
+            id={`entry-${id}`}
+            type="button"
+            aria-pressed={chosenId === id}
+            onClick={(event) => {
+              // Safari does not focus a button when it is clicked, and the arrows need the focus.
+              event.currentTarget.focus()
+              chooseEntry(id)
+            }}
+            onKeyDown={(event) => onKeyDown(event, index)}
+            className="flex min-h-11 w-full items-baseline justify-between gap-3 px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+          >
+            <span className="truncate font-mono">{`${marker}${oneWord(name)}`}</span>
+            <span className="text-xs text-muted tabular-nums">{uses}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

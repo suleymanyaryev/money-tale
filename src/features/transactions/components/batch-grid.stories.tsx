@@ -17,6 +17,10 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   amount: -2000,
   categoryId: 'taxi',
   walletId: 'cash',
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
   note: 'airport',
   toFinish: false,
   ...extra,
@@ -34,6 +38,18 @@ const meta = preview.meta({
     ],
     looks,
     items: [{ id: 'ride', name: 'Ride' }],
+    names: {
+      people: [
+        { id: 'wife', name: 'Wife' },
+        { id: 'my-son', name: 'My son' },
+      ],
+      tags: [
+        { id: 'home-ag', name: 'home-ag' },
+        { id: 'my-tag', name: 'My tag' },
+      ],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
+      shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+    },
     categories: [
       { id: 'taxi', name: 'Taxi', archived: 0 },
       { id: 'salary', name: 'Salary', archived: 0 },
@@ -59,6 +75,28 @@ export const SavedRows = meta.story({
     await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()
     await expect(canvas.queryByText('date:2026-12-18')).toBeNull()
     await expect(canvas.getByText('to finish')).toBeVisible()
+  },
+})
+
+export const WithPeople = meta.story({
+  args: { rows: [row('a', { personIds: ['wife', 'my-son'] })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+  },
+})
+
+export const WithTags = meta.story({
+  args: { rows: [row('a', { tagIds: ['home-ag', 'my-tag'] })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#home-ag #My_tag')).toBeVisible()
+  },
+})
+
+export const WithAnEventAndAShop = meta.story({
+  args: { rows: [row('a', { eventId: 'ramadan', shopId: 'ak-gaya' })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
+    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
   },
 })
 

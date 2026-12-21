@@ -1,9 +1,11 @@
+import { sql } from 'kysely'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
+import type { LinkRow } from './named-lists'
 import type { Database } from './schema'
 
 const transactionColumns = [
@@ -17,13 +19,44 @@ const transactionColumns = [
   'note',
   'to_finish as toFinish',
   'created_at as createdAt',
+  'event_id as eventId',
+  'shop_id as shopId',
 ] as const
+
+const personLinks = {
+  table: 'transaction_people',
+  column: 'person_id',
+  parent: 'people',
+  noun: 'The person',
+} as const
+const tagLinks = {
+  table: 'transaction_tags',
+  column: 'tag_id',
+  parent: 'tags',
+  noun: 'The tag',
+} as const
+
+type Links = typeof personLinks | typeof tagLinks
+
+/**
+ * JSON text, because a live query returns plain rows. Sorted by name: the link tables keep no
+ * order, so this is the only order every screen can agree on.
+ */
+const linkedIdsOf = <Alias extends string>({ table, column, parent }: Links, alias: Alias) =>
+  sql<string>`(SELECT json_group_array(link.${sql.ref(column)} ORDER BY named.name COLLATE NOCASE) FROM ${sql.table(table)} AS link JOIN ${sql.table(parent)} AS named ON named.id = link.${sql.ref(column)} WHERE link.transaction_id = transactions.id)`.as(
+    alias,
+  )
+
+const personIdsColumn = linkedIdsOf(personLinks, 'personIds')
+const tagIdsColumn = linkedIdsOf(tagLinks, 'tagIds')
 
 /** Inside a day the rows keep the order they were entered in. */
 export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
   const query = db
     .selectFrom('transactions')
     .select(transactionColumns)
+    .select(personIdsColumn)
+    .select(tagIdsColumn)
     .where('date', '>=', `${month}-01`)
     .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
@@ -34,7 +67,12 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
 export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)
 
 export const transactionsByIdsQuery = (ids: string[]) =>
-  db.selectFrom('transactions').select(transactionColumns).where('id', 'in', ids)
+  db
+    .selectFrom('transactions')
+    .select(transactionColumns)
+    .select(personIdsColumn)
+    .select(tagIdsColumn)
+    .where('id', 'in', ids)
 
 /** The newest transaction by `created_at` that has the item and a category decides. */
 export const lastCategoryOfItemsQuery = db
@@ -58,6 +96,12 @@ export interface TransactionDraft {
   amount: number
   categoryId: string | null
   itemId: string | null
+  /** A repeated id is stored once. */
+  personIds: string[]
+  eventId: string | null
+  shopId: string | null
+  /** A repeated id is stored once. */
+  tagIds: string[]
   note: string
   toFinish: boolean
 }
@@ -79,6 +123,16 @@ export async function addTransaction(draft: TransactionDraft) {
     if (draft.itemId) {
       await assertExists(tx, 'items', draft.itemId, 'The item')
     }
+    const personIds = [...new Set(draft.personIds)]
+    await assertAllExist(tx, personLinks, personIds)
+    if (draft.eventId) {
+      await assertExists(tx, 'events', draft.eventId, 'The event')
+    }
+    if (draft.shopId) {
+      await assertExists(tx, 'shops', draft.shopId, 'The shop')
+    }
+    const tagIds = [...new Set(draft.tagIds)]
+    await assertAllExist(tx, tagLinks, tagIds)
 
     const rate = await rateOn(tx, wallet.currency, draft.date)
     const now = new Date().toISOString()
@@ -94,13 +148,30 @@ export async function addTransaction(draft: TransactionDraft) {
       to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
       created_at: now,
       updated_at: now,
+      event_id: draft.eventId,
+      shop_id: draft.shopId,
     }
     await insertRow(tx, row)
+    for (const [links, ids] of [
+      [personLinks, personIds],
+      [tagLinks, tagIds],
+    ] as const) {
+      for (const id of ids) {
+        await insertLink(tx, links, {
+          id: crypto.randomUUID(),
+          transaction_id: row.id,
+          [links.column]: id,
+        })
+      }
+    }
     return row
   })
 }
 
-/** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
+/**
+ * A change keeps the rules of adding, but a wallet or category the row already has may be archived.
+ * People and tags are the whole new set: only the links that left or came are written.
+ */
 export async function changeTransaction(id: string, changes: Partial<TransactionDraft>) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
@@ -136,6 +207,11 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       throw new IntegrityError('“To finish” can be cleared only with a category.')
     }
 
+    const eventId = await changedId(tx, 'events', 'The event', old.event_id, changes.eventId)
+    const shopId = await changedId(tx, 'shops', 'The shop', old.shop_id, changes.shopId)
+    await assertAllExist(tx, personLinks, changes.personIds)
+    await assertAllExist(tx, tagLinks, changes.tagIds)
+
     const date = changes.date ?? old.date
     const takesRate = walletId !== old.wallet_id || date !== old.date
     const row: Database['transactions'] = {
@@ -149,9 +225,11 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       note: changes.note ?? old.note,
       to_finish: toFinish ? 1 : 0,
       updated_at: new Date().toISOString(),
+      event_id: eventId,
+      shop_id: shopId,
     }
     await tx.execute(
-      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ? WHERE id = ?',
+      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ? WHERE id = ?',
       [
         row.date,
         row.wallet_id,
@@ -162,27 +240,104 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
         row.note,
         row.to_finish,
         row.updated_at,
+        row.event_id,
+        row.shop_id,
         id,
       ],
     )
+    if (changes.personIds) {
+      await setLinks(tx, personLinks, id, changes.personIds)
+    }
+    if (changes.tagIds) {
+      await setLinks(tx, tagLinks, id, changes.tagIds)
+    }
     return row
   })
 }
 
-export async function deleteTransaction(id: string) {
+/** The id after a change, which must exist unless it is the one the row already has. */
+async function changedId(
+  tx: WriteTx,
+  table: 'events' | 'shops',
+  noun: string,
+  old: string | null,
+  id: string | null = old,
+) {
+  if (id && id !== old) {
+    await assertExists(tx, table, id, noun)
+  }
+  return id
+}
+
+async function assertAllExist(tx: WriteTx, { parent, noun }: Links, ids: string[] = []) {
+  for (const id of ids) {
+    await assertExists(tx, parent, id, noun)
+  }
+}
+
+/** A link that stays keeps its row, so a sync sees nothing change for it. */
+async function setLinks(
+  tx: WriteTx,
+  { table, column }: Links,
+  transactionId: string,
+  ids: string[],
+) {
+  const wanted = new Set(ids)
+  const old = await tx.getAll<{ id: string; other: string }>(
+    `SELECT id, ${column} AS other FROM ${table} WHERE transaction_id = ?`,
+    [transactionId],
+  )
+  const had = new Set(old.map(({ other }) => other))
+  const left = old.filter(({ other }) => !wanted.has(other))
+  for (const link of left) {
+    await tx.execute(`DELETE FROM ${table} WHERE id = ?`, [link.id])
+  }
+  for (const other of wanted) {
+    if (!had.has(other)) {
+      await tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
+        crypto.randomUUID(),
+        transactionId,
+        other,
+      ])
+    }
+  }
+}
+
+/** What `deleteTransaction` removed, which `restoreTransaction` puts back. */
+export interface DeletedTransaction {
+  row: Database['transactions']
+  personLinks: Database['transaction_people'][]
+  tagLinks: Database['transaction_tags'][]
+}
+
+export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'transactions', id, 'The transaction')
     const row = (await tx.getOptional<Database['transactions']>(
       'SELECT * FROM transactions WHERE id = ?',
       [id],
     ))!
+    const deleted = {
+      row,
+      personLinks: await tx.getAll<Database['transaction_people']>(
+        'SELECT * FROM transaction_people WHERE transaction_id = ?',
+        [id],
+      ),
+      tagLinks: await tx.getAll<Database['transaction_tags']>(
+        'SELECT * FROM transaction_tags WHERE transaction_id = ?',
+        [id],
+      ),
+    }
+    await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
+    await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return row
+    return deleted
   })
 }
 
-/** Puts the row back as it was, unless something it points at has gone or been archived since. */
-export async function restoreTransaction(row: Database['transactions']) {
+/** Puts the row and its links back as they were, unless something they point at has gone or been archived since. */
+export async function restoreTransaction(deleted: DeletedTransaction) {
+  const { row } = deleted
   await powerSync.writeTransaction(async (tx) => {
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
@@ -191,7 +346,29 @@ export async function restoreTransaction(row: Database['transactions']) {
     if (row.item_id) {
       await assertExists(tx, 'items', row.item_id, 'The item')
     }
+    await assertAllExist(
+      tx,
+      personLinks,
+      deleted.personLinks.map((link) => link.person_id),
+    )
+    if (row.event_id) {
+      await assertExists(tx, 'events', row.event_id, 'The event')
+    }
+    if (row.shop_id) {
+      await assertExists(tx, 'shops', row.shop_id, 'The shop')
+    }
+    await assertAllExist(
+      tx,
+      tagLinks,
+      deleted.tagLinks.map((link) => link.tag_id),
+    )
     await insertRow(tx, row)
+    for (const link of deleted.personLinks) {
+      await insertLink(tx, personLinks, link)
+    }
+    for (const link of deleted.tagLinks) {
+      await insertLink(tx, tagLinks, link)
+    }
   })
 }
 
@@ -224,7 +401,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -237,8 +414,18 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.to_finish,
       row.created_at,
       row.updated_at,
+      row.event_id,
+      row.shop_id,
     ],
   )
+}
+
+function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
+  return tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
+    link.id,
+    link.transaction_id,
+    link[column]!,
+  ])
 }
 
 async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {

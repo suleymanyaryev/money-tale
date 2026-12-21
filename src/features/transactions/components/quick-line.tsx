@@ -3,12 +3,19 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
+import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine } from '../logic/quick-line'
-import { highlighted, suggestionKey, suggestionsFor, type Suggestion } from '../logic/suggestions'
+import {
+  highlighted,
+  suggestionKey,
+  suggestionsFor,
+  takenText,
+  type Suggestion,
+} from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { setQuickLineText } from '../utils/add-pane-settings'
-import { createItem } from '../utils/create-item'
+import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { focusList } from '../utils/focus-list'
 import { selectLastRow } from '../utils/grid-selection'
@@ -19,6 +26,7 @@ interface QuickLineProps {
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   items: { id: string; name: string }[]
+  names: MarkerNames
   lastCategories: Record<string, string>
   date: string
   walletId: string
@@ -31,12 +39,15 @@ const examples = [
   ['/taxi 20+15+20', 'Taxi, with the sum 55 stored'],
   ['$card 30 ; paid at the door', 'Wallet Card for this line, with a note'],
   ['bread 6 ? date:12-17', 'To finish, on another day'],
+  ['@wife chocolate 20', 'For the person Wife'],
+  ['#home-ag paint 85', 'Tagged home-ag'],
 ]
 
 export function QuickLine({
   categories,
   wallets,
   items,
+  names,
   lastCategories,
   date,
   walletId,
@@ -54,6 +65,7 @@ export function QuickLine({
     categories,
     wallets,
     items,
+    ...names,
     lastCategories,
     date,
     walletId,
@@ -61,7 +73,12 @@ export function QuickLine({
   })
   const { typing } = reading
   const suggestions = typing
-    ? suggestionsFor(typing.list, typing.text, { items, categories, wallets })
+    ? suggestionsFor(typing.list, typing.text, {
+        items,
+        categories,
+        wallets,
+        ...names,
+      })
     : []
   const highlight = highlighted(suggestions, moved)
 
@@ -92,12 +109,17 @@ export function QuickLine({
   }
 
   async function take(suggestion: Suggestion) {
-    const created = suggestion.create ? await createItem(suggestion.name) : undefined
+    const created = suggestion.create
+      ? await createListName(suggestion.create, suggestion.name)
+      : undefined
     if (created && 'refusal' in created) {
       setRefusal(created.refusal)
       return
     }
-    change(`${text.slice(0, typing!.start)}${suggestion.name} `)
+    // Typing goes on while the name is being made; keep what came after it.
+    const typedSince = inputRef.current!.value.slice(text.length)
+    const taken = `${text.slice(0, typing!.start)}${takenText(typing!.list, suggestion.name)}`
+    change(typedSince.startsWith(' ') ? `${taken}${typedSince}` : `${taken} ${typedSince}`)
     inputRef.current?.focus()
   }
 
@@ -181,6 +203,7 @@ export function QuickLine({
           wallets={wallets}
           categories={categories}
           items={items}
+          names={names}
         />
       </div>
     </div>

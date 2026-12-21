@@ -53,6 +53,9 @@ export function GridCell({
         'px-2 outline-none',
         field === 'item' && 'font-semibold',
         field === 'amount' && 'text-right tabular-nums',
+        field === 'people' && 'text-(--color-cat-teal)',
+        field === 'tags' && 'text-(--color-cat-amber)',
+        field === 'event' && 'text-(--color-cat-purple)',
         selected && 'bg-tint ring-2 ring-accent ring-inset',
         rejection && 'bg-danger-soft text-danger',
       )}

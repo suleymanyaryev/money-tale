@@ -74,12 +74,16 @@ export const appSchema = new Schema({
       to_finish: column.integer,
       created_at: column.text,
       updated_at: column.text,
+      event_id: column.text,
+      shop_id: column.text,
     },
     {
       date: ['date'],
       wallet_id: ['wallet_id'],
       category_id: ['category_id'],
       item_id: ['item_id'],
+      event_id: ['event_id'],
+      shop_id: ['shop_id'],
     },
   ),
   /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
@@ -89,6 +93,44 @@ export const appSchema = new Schema({
     created_at: column.text,
     updated_at: column.text,
   }),
+  /** A person, a group such as Guests, or an organisation. */
+  local_people: local('people', {
+    name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** One row per transaction and person, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_transaction_people: local(
+    'transaction_people',
+    { transaction_id: column.text, person_id: column.text },
+    { transaction_id: ['transaction_id'], person_id: ['person_id'] },
+  ),
+  /** `start_date` and `end_date` are calendar days, each empty on its own. */
+  local_events: local('events', {
+    name: column.text,
+    start_date: column.text,
+    end_date: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** A name only. */
+  local_shops: local('shops', {
+    name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** A flat label for what no other field says, such as `home-ag`. */
+  local_tags: local('tags', {
+    name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** One row per transaction and tag, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_transaction_tags: local(
+    'transaction_tags',
+    { transaction_id: column.text, tag_id: column.text },
+    { transaction_id: ['transaction_id'], tag_id: ['tag_id'] },
+  ),
 })
 
 interface KeyValueRow {
@@ -142,6 +184,8 @@ export interface Database {
     to_finish: number
     created_at: string
     updated_at: string
+    event_id: string | null
+    shop_id: string | null
   }
   items: {
     id: string
@@ -149,5 +193,41 @@ export interface Database {
     parent_id: string | null
     created_at: string
     updated_at: string
+  }
+  people: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+  }
+  transaction_people: {
+    id: string
+    transaction_id: string
+    person_id: string
+  }
+  events: {
+    id: string
+    name: string
+    start_date: string | null
+    end_date: string | null
+    created_at: string
+    updated_at: string
+  }
+  shops: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+  }
+  tags: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+  }
+  transaction_tags: {
+    id: string
+    transaction_id: string
+    tag_id: string
   }
 }

@@ -3,17 +3,27 @@ import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
   readCell,
+  typedName,
   rejectionKey,
   type CellChange,
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { createItem } from './create-item'
+import { createListName } from './create-list-name'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
+
+const listOf = {
+  item: 'items',
+  person: 'people',
+  tag: 'tags',
+  event: 'events',
+  shop: 'shops',
+} as const
 
 type KeptField = CellField | 'finish'
 
@@ -44,7 +54,7 @@ export async function editCell(
   field: CellField,
   text: string,
   lists: Lists,
-  create = false,
+  create?: CreatableList,
 ) {
   if (
     text === cellText(row, field, lists) &&
@@ -52,22 +62,24 @@ export async function editCell(
   ) {
     return
   }
-  let change: CellChange
+  let readFrom = lists
   if (create) {
-    const created = await createItem(text.trim())
+    // The text ends with the name that "Create …" offered, which is made before it is read.
+    const name = typedName(field, text, lists)!.text.trim()
+    const created = await createListName(create, name)
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
     }
-    change = { itemId: created.id }
-  } else {
-    const reading = readCell(field, text, lists)
-    if (!reading.ok) {
-      reject(row.id, field, text, reading.reason)
-      return
-    }
-    change = reading.change
+    const key = listOf[create]
+    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name }] }
   }
+  const reading = readCell(field, text, readFrom)
+  if (!reading.ok) {
+    reject(row.id, field, text, reading.reason)
+    return
+  }
+  const { change } = reading
 
   await keepOrReject(row.id, field, text, () =>
     row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change),
@@ -114,6 +126,10 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
+    personIds: filled.personIds ?? [],
+    eventId: filled.eventId ?? null,
+    shopId: filled.shopId ?? null,
+    tagIds: filled.tagIds ?? [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })

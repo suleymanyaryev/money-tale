@@ -9,6 +9,10 @@ const saved = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  personIds: ['wife'],
+  tagIds: ['gift'],
+  eventId: 'ramadan',
+  shopId: 'ak-gaya',
   note: 'x',
   toFinish: 1,
   createdAt: 'a',
@@ -42,6 +46,10 @@ describe('the rows of the batch grid', () => {
         amount: -500,
         categoryId: 'taxi',
         walletId: 'card',
+        personIds: ['wife'],
+        tagIds: ['gift'],
+        eventId: 'ramadan',
+        shopId: 'ak-gaya',
         note: 'x',
         toFinish: true,
       },
@@ -59,6 +67,28 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a'], [], { a: { ...empty, date: '2026-12-01', toFinish: true } }, top)
 
     expect(rows[0]).toMatchObject({ date: '2026-12-01', toFinish: true })
+  })
+
+  it('give an empty row no people', () => {
+    expect(gridRows(['a'], [], { a: empty }, top)[0]?.personIds).toEqual([])
+  })
+
+  it('give an empty row no tags', () => {
+    expect(gridRows(['a'], [], { a: empty }, top)[0]?.tagIds).toEqual([])
+  })
+
+  it('give an empty row no event and no shop', () => {
+    expect(gridRows(['a'], [], { a: empty }, top)[0]).toMatchObject({ eventId: null, shopId: null })
+  })
+
+  it('keep the people, tags, event and shop an empty row was given', () => {
+    const given = { ...empty, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid', shopId: 'ak' }
+    expect(gridRows(['a'], [], { a: given }, top)[0]).toMatchObject({
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'eid',
+      shopId: 'ak',
+    })
   })
 
   it('leave out an id that is not found yet', () => {

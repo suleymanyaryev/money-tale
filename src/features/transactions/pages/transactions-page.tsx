@@ -1,7 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
 import { categoriesQuery } from '@/db/categories'
+import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
+import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
+import { shopsQuery } from '@/db/shops'
+import { tagsQuery } from '@/db/tags'
 import {
   lastCategoryOfItemsQuery,
   transactionsByIdsQuery,
@@ -21,6 +25,7 @@ import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 
@@ -37,6 +42,10 @@ export function TransactionsPage() {
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
+  const people = useLiveQuery(peopleQuery)
+  const tags = useLiveQuery(tagsQuery)
+  const events = useLiveQuery(eventsQuery)
+  const shops = useLiveQuery(shopsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -49,13 +58,17 @@ export function TransactionsPage() {
   const newId = useBatch((state) => state.ids.at(-1))
   const month = listMonth ?? date.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
-  const rows = useLiveQuery(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useLiveQuery(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+  const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
+  const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
 
   if (
     !wallets ||
     !categories ||
     !items ||
+    !people ||
+    !tags ||
+    !events ||
+    !shops ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -65,6 +78,8 @@ export function TransactionsPage() {
   ) {
     return null
   }
+
+  const names = { people, tags, events, shops }
 
   const active = wallets.filter(({ archived }) => !archived)
   // A remembered wallet that is archived or gone falls back to the first active one.
@@ -97,6 +112,7 @@ export function TransactionsPage() {
           mainCurrency={main.code}
           looks={looks}
           itemNames={itemNames}
+          names={names}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -119,6 +135,7 @@ export function TransactionsPage() {
                 wallets={wallets}
                 categories={categories}
                 items={items}
+                names={names}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -146,6 +163,7 @@ export function TransactionsPage() {
               today={today}
               looks={looks}
               items={items}
+              names={names}
               categories={categories}
               wallets={wallets}
             />

@@ -32,6 +32,7 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
 | `items` | The Items page: the list of items with the chosen one in the pane (name and parent), Merge and Delete, and the item commands |
+| `lists` | The Lists page: the People, Events, Tags and Shops tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.

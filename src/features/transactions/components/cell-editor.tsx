@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { CellField } from '../logic/cell-value'
+import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
-import { highlighted, suggestionKey, suggestionsFor } from '../logic/suggestions'
+import {
+  highlighted,
+  suggestionKey,
+  suggestionsFor,
+  type CreatableList,
+} from '../logic/suggestions'
 import { SuggestionList } from './suggestion-list'
 
 interface CellEditorProps {
@@ -9,15 +14,19 @@ interface CellEditorProps {
   initial: string
   /** The active ones, which a new choice comes from. */
   lists: {
-    items: { name: string }[]
-    categories: { name: string }[]
-    wallets: { name: string }[]
+    items: { id: string; name: string }[]
+    categories: { id: string; name: string }[]
+    wallets: { id: string; name: string }[]
+    people: { id: string; name: string }[]
+    events: { id: string; name: string }[]
+    shops: { id: string; name: string }[]
+    tags: { id: string; name: string }[]
   }
   /**
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
    * from the key what to do next. `create` says the text is a new item that must be made first.
    */
-  onEnd: (end: { text: string; create: boolean }, key: KeyPress) => void
+  onEnd: (end: { text: string; create?: CreatableList }, key: KeyPress) => void
 }
 
 const enterKey: KeyPress = {
@@ -36,16 +45,8 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
   // emptied cell suggests nothing either, so Enter can leave it empty.
   const [touched, setTouched] = useState(false)
   const [moved, setMoved] = useState<number>()
-  const suggestions =
-    touched &&
-    text.trim() !== '' &&
-    (field === 'item' || field === 'category' || field === 'wallet')
-      ? suggestionsFor(field, text, {
-          items: lists.items,
-          categories: lists.categories,
-          wallets: lists.wallets,
-        })
-      : []
+  const typed = touched && text.trim() !== '' ? typedName(field, text, lists) : undefined
+  const suggestions = typed ? suggestionsFor(typed.list, typed.text, lists) : []
   const highlight = highlighted(suggestions, moved)
   useEffect(() => inputRef.current?.focus(), [])
 
@@ -53,7 +54,7 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
     key: KeyPress,
     chosen = highlight === undefined ? undefined : suggestions[highlight],
   ) {
-    onEnd({ text: chosen?.name ?? text, create: chosen?.create ?? false }, key)
+    onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create }, key)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -72,11 +73,11 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
       end(event, suggested.suggestion)
     } else if (chosen && event.key === 'Enter') {
       event.preventDefault()
-      if (chosen.create || chosen.name.toLowerCase() === text.trim().toLowerCase()) {
+      if (chosen.create || chosen.name.toLowerCase() === typed?.text.trim().toLowerCase()) {
         end(event, chosen)
       } else {
         // A name that only holds the typed text is completed, so a typo does not become another name.
-        setText(chosen.name)
+        setText(typed!.completed(chosen.name))
         setMoved(undefined)
       }
     } else if (['Enter', 'Tab', 'Escape'].includes(event.key)) {

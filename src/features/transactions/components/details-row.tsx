@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
+import type { CreatableList } from '../logic/suggestions'
 import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
@@ -15,6 +16,10 @@ const titles: Record<DetailField, string> = {
   category: 'Category',
   amount: 'Amount',
   wallet: 'Wallet',
+  people: 'People',
+  tags: 'Tags',
+  event: 'Event',
+  shop: 'Shop',
   date: 'Date',
   note: 'Note',
   finish: 'To finish',
@@ -30,9 +35,10 @@ interface DetailsRowProps {
   look: CategoryLook | undefined
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
-    end: { text: string; create: boolean },
+    end: { text: string; create?: CreatableList },
     key: Parameters<typeof detailsEditKey>[0],
   ) => void
   /** For the current field, which takes the focus when it is not edited. */
@@ -49,6 +55,7 @@ export function DetailsRow({
   look,
   categoryKind,
   itemName,
+  event,
   onEnd,
   focusRef,
 }: DetailsRowProps) {
@@ -97,7 +104,7 @@ export function DetailsRow({
       <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted">
         {rejection
           ? 'not kept'
-          : storedAs(field, row, { currency: lists.currency, categoryKind, itemName })}
+          : storedAs(field, row, { currency: lists.currency, categoryKind, itemName, event })}
       </td>
     </tr>
   )

@@ -11,6 +11,10 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
   note: 'airport',
   toFinish: 0,
   createdAt: 't1',
@@ -26,6 +30,7 @@ const stored = (
     currency: 'TMT',
     categoryKind,
     itemName: changed.itemId ? 'Potato' : undefined,
+    event: undefined,
   })
 }
 
@@ -41,10 +46,41 @@ describe('stored as', () => {
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
+    expect(stored('people')).toBe('none')
+    expect(stored('people', { personIds: ['wife', 'son'] })).toBe('2 linked')
+    expect(stored('tags')).toBe('none')
+    expect(stored('tags', { tagIds: ['home-ag', 'gift', 'bribe'] })).toBe('3 linked')
+    expect(stored('shop')).toBe('none')
+    expect(stored('shop', { shopId: 'ak-gaya' })).toBe('linked')
     expect(stored('note')).toBe('kept as typed, 7 characters')
     expect(stored('note', { note: '' })).toBe('none')
     expect(stored('finish')).toBe('to finish: no')
     expect(stored('finish', { toFinish: 1 })).toBe('to finish: yes')
+  })
+})
+
+const ofEvent = (event?: { startDate: string | null; endDate: string | null }) =>
+  storedAs(
+    'event',
+    { ...row, eventId: event ? 'ramadan' : null },
+    { currency: 'TMT', categoryKind: undefined, itemName: undefined, event },
+  )
+
+describe('stored as for an event', () => {
+  it('says none when the transaction has no event', () => {
+    expect(ofEvent()).toBe('none')
+  })
+
+  it('gives the dates of the event, each optional on its own', () => {
+    expect(ofEvent({ startDate: '2026-02-18', endDate: '2026-03-19' })).toBe(
+      '2026-02-18 to 2026-03-19',
+    )
+    expect(ofEvent({ startDate: '2026-02-18', endDate: null })).toBe('from 2026-02-18')
+    expect(ofEvent({ startDate: null, endDate: '2026-03-19' })).toBe('until 2026-03-19')
+  })
+
+  it('says so when the event has no dates', () => {
+    expect(ofEvent({ startDate: null, endDate: null })).toBe('linked, no dates')
   })
 })
 
@@ -62,6 +98,16 @@ describe('as a quick line', () => {
       { id: 'cash', name: 'Cash', currency: 'TMT' as const },
       { id: 'home-safe', name: 'Home safe', currency: 'USD' as const },
     ],
+    people: [
+      { id: 'wife', name: 'Wife' },
+      { id: 'my-wife', name: 'My wife' },
+    ],
+    tags: [
+      { id: 'home-ag', name: 'home-ag' },
+      { id: 'my-tag', name: 'My tag' },
+    ],
+    events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+    shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
     const line = { ...row, ...changes }
@@ -94,13 +140,43 @@ describe('as a quick line', () => {
       amount: 2000,
       categoryId: 'taxi',
       itemId: 'potato',
+      personIds: [],
+      tagIds: [],
+      eventId: null,
+      shopId: null,
       note: 'airport',
       toFinish: false,
     })
   })
 
+  it('writes the event and the shop after the tags, and reads back to the same ones', () => {
+    const { text, reading } = readBack({ eventId: 'ramadan', shopId: 'ak-gaya' })
+
+    expect(text).toBe(
+      'Potato 20.00 /Taxi $Cash ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
+    )
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+  })
+
+  it('writes the tags after the people, and reads back to the same tags', () => {
+    const { text, reading } = readBack({ personIds: ['wife'], tagIds: ['my-tag', 'home-ag'] })
+
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @Wife #My_tag #home-ag date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft?.tagIds).toEqual(['my-tag', 'home-ag'])
+  })
+
+  it('writes the people before the date and the note, and reads back to the same people', () => {
+    const { text, reading } = readBack({ personIds: ['my-wife', 'wife'] })
+
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @My_wife @Wife date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft?.personIds).toEqual(['my-wife', 'wife'])
+  })
+
   it('reads back money in, names of several words, to finish and a year ago', () => {
-    const { reading } = readBack({
+    const { text, reading } = readBack({
       amount: 123_456,
       itemId: 'labneh',
       categoryId: 'fruits-veggies',
@@ -110,12 +186,17 @@ describe('as a quick line', () => {
       note: 'a; b',
     })
 
+    expect(text).toContain('/Fruits_&_veggies $Home_safe ')
     expect(reading.draft).toEqual({
       date: '2025-02-03',
       walletId: 'home-safe',
       amount: 123_456,
       categoryId: 'fruits-veggies',
       itemId: 'labneh',
+      personIds: [],
+      tagIds: [],
+      eventId: null,
+      shopId: null,
       note: 'a; b',
       toFinish: true,
     })

@@ -4,6 +4,7 @@ import { undoLatest } from '@/shared/undo/undo-store'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
+import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
@@ -31,6 +32,7 @@ interface TransactionsListProps {
   mainCurrency: CurrencyCode
   looks: Map<string, CategoryLook>
   itemNames: Map<string, string>
+  names: MarkerNames
   month: string
   cards: DayCardData[]
   /** The date of the add pane, while it shows. */
@@ -52,6 +54,7 @@ export function TransactionsList({
   mainCurrency,
   looks,
   itemNames,
+  names,
   month,
   cards,
   addingDate,
@@ -163,6 +166,7 @@ export function TransactionsList({
             card={card}
             looks={looks}
             itemNames={itemNames}
+            names={names}
             wallets={allWallets}
             currency={currency}
             showWallet={!walletId}

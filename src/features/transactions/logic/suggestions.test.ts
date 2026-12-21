@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { highlighted, moveHighlight, suggestionKey, suggestionsFor } from './suggestions'
+import { highlighted, moveHighlight, suggestionKey, suggestionsFor, takenText } from './suggestions'
 
 const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
   categories: [{ name: 'Taxi' }, { name: 'Fruits' }, { name: 'Fruits & veggies' }],
   wallets: [{ name: 'Cash' }, { name: 'Dollars' }],
+  people: [{ name: 'Wife' }, { name: 'Son' }, { name: 'My wife' }],
+  tags: [{ name: 'home-ag' }, { name: 'gift' }, { name: 'Home dz' }],
+  events: [{ name: 'Ramadan 2026' }, { name: 'Renovation' }],
+  shops: [{ name: 'Ak gaya' }, { name: 'Bereket bazaar' }],
 }
 
-const names = (list: 'item' | 'category' | 'wallet', text: string) =>
+const names = (list: Parameters<typeof suggestionsFor>[0], text: string) =>
   suggestionsFor(list, text, lists).map(({ name, create }) => (create ? `+${name}` : name))
 
 describe('suggestions for a name', () => {
@@ -44,6 +48,65 @@ describe('suggestions for a name', () => {
     expect(names('category', '')).toEqual(['Taxi', 'Fruits', 'Fruits & veggies'])
     const many = Array.from({ length: 9 }, (_, index) => ({ name: `Item ${index}` }))
     expect(suggestionsFor('item', 'item', { ...lists, items: many })).toHaveLength(7)
+  })
+})
+
+describe('suggestions for a person', () => {
+  it('offers the people that hold the typed text, whatever its letter case', () => {
+    expect(names('person', 'WI')).toEqual(['Wife', 'My wife', '+WI'])
+  })
+
+  it('offers "Create …" for an unknown person, keeping the letter case typed', () => {
+    expect(names('person', 'Ali')).toEqual(['+Ali'])
+    expect(names('person', 'my cousin')).toEqual(['+my cousin'])
+  })
+
+  it('does not offer "Create …" when a person has that name', () => {
+    expect(names('person', 'wife')).toEqual(['Wife', 'My wife'])
+  })
+
+  it('lists every person right after the @, without "Create …"', () => {
+    expect(names('person', '')).toEqual(['Wife', 'Son', 'My wife'])
+  })
+})
+
+describe('suggestions for a tag', () => {
+  it('offers the tags that hold the typed text, whatever its letter case', () => {
+    expect(names('tag', 'HOME')).toEqual(['home-ag', 'Home dz', '+HOME'])
+  })
+
+  it('offers "Create …" for an unknown tag, keeping the letter case typed', () => {
+    expect(names('tag', 'Bribe')).toEqual(['+Bribe'])
+  })
+
+  it('does not offer "Create …" when a tag has that name', () => {
+    expect(names('tag', 'GIFT')).toEqual(['gift'])
+  })
+
+  it('lists every tag right after the #, without "Create …"', () => {
+    expect(names('tag', '')).toEqual(['home-ag', 'gift', 'Home dz'])
+  })
+})
+
+describe('suggestions for an event and a shop', () => {
+  it('offers the events and the shops that hold the typed text', () => {
+    expect(names('event', 'REN')).toEqual(['Renovation', '+REN'])
+    expect(names('shop', 'baz')).toEqual(['Bereket bazaar', '+baz'])
+  })
+
+  it('offers "Create …" for an unknown event or shop, keeping the letter case typed', () => {
+    expect(names('event', 'Eid 2027')).toEqual(['+Eid 2027'])
+    expect(names('shop', 'Gül bazaar')).toEqual(['+Gül bazaar'])
+  })
+
+  it('does not offer "Create …" when the event or shop has that name', () => {
+    expect(names('event', 'renovation')).toEqual(['Renovation'])
+    expect(names('shop', 'ak gaya')).toEqual(['Ak gaya'])
+  })
+
+  it('lists every event or shop right after the marker, without "Create …"', () => {
+    expect(names('event', '')).toEqual(['Ramadan 2026', 'Renovation'])
+    expect(names('shop', '')).toEqual(['Ak gaya', 'Bereket bazaar'])
   })
 })
 
@@ -87,7 +150,7 @@ describe('the keys of the suggestions', () => {
     })
     expect(suggestionKey('Tab', suggestionsFor('item', 'mango', lists), undefined)).toEqual({
       kind: 'take',
-      suggestion: { name: 'mango', create: true },
+      suggestion: { name: 'mango', create: 'item' },
     })
   })
 
@@ -95,5 +158,29 @@ describe('the keys of the suggestions', () => {
     expect(suggestionKey('Enter', list, 0)).toBeUndefined()
     expect(suggestionKey('Tab', [], undefined)).toBeUndefined()
     expect(suggestionKey('ArrowDown', [], undefined)).toBeUndefined()
+  })
+})
+
+describe('the text a taken suggestion writes', () => {
+  it('writes a category or wallet name as one word, with _ for a space', () => {
+    expect(takenText('category', 'Fruits & veggies')).toBe('Fruits_&_veggies')
+    expect(takenText('wallet', 'Home safe')).toBe('Home_safe')
+  })
+
+  it('writes a person name as one word', () => {
+    expect(takenText('person', 'My wife')).toBe('My_wife')
+  })
+
+  it('writes an event or shop name as one word', () => {
+    expect(takenText('event', 'Ramadan 2026')).toBe('Ramadan_2026')
+    expect(takenText('shop', 'Ak gaya')).toBe('Ak_gaya')
+  })
+
+  it('writes a tag name as one word', () => {
+    expect(takenText('tag', 'Home dz')).toBe('Home_dz')
+  })
+
+  it('writes an item name as it is, because an item runs over spaces', () => {
+    expect(takenText('item', 'Sweet potato')).toBe('Sweet potato')
   })
 })

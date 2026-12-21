@@ -129,7 +129,7 @@ The place a transaction was bought at. Every transaction from one receipt has th
 _Avoid_: Place, store, merchant
 
 **Tag**:
-A free label for what no other field says, such as home-ag or refund. A transaction has any number, and a tag never repeats its **Category**, **Item**, **Person**, **Event** or **Shop**.
+A free label for what no other field says, such as home-ag or refund. A transaction has any number, and a tag should not repeat its **Category**, **Item**, **Person**, **Event** or **Shop**.
 _Avoid_: Hashtag, label
 
 **Note**:

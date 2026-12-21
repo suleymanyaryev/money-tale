@@ -1,0 +1,307 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { useUndoStore } from '@/shared/undo/undo-store'
+import type { Entry } from '../logic/entries'
+import { useChosenEntry } from '../stores/chosen-entry'
+import { useMergeSelect } from '../stores/merge-select'
+import { PeoplePage } from './people-page'
+
+// The live queries need the real database, which cannot start under test.
+const stored = vi.hoisted(() => ({
+  people: undefined as unknown[] | undefined,
+  latest: new Map<string, unknown[]>(),
+}))
+// A tab page loads the database modules of every list, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: (query: { latestOf?: string }) =>
+    query.latestOf === undefined ? stored.people : (stored.latest.get(query.latestOf) ?? []),
+}))
+const savePerson = vi.hoisted(() => vi.fn())
+const mergePerson = vi.hoisted(() => vi.fn())
+const deletePerson = vi.hoisted(() => vi.fn())
+const restorePerson = vi.hoisted(() => vi.fn())
+vi.mock('@/db/people', () => ({
+  peopleUsesQuery: {},
+  latestTransactionsOfPersonQuery: (latestOf: string) => ({ latestOf }),
+  savePerson,
+  mergePerson,
+  deletePerson,
+  restorePerson,
+}))
+
+const person = (id: string, name: string, uses = 0): Entry => ({ id, name, uses })
+
+beforeEach(() => {
+  stored.people = [
+    person('wife', 'Wife', 3),
+    person('son', 'My son', 1),
+    person('mom', 'Mom'),
+    person('mother', 'Mother', 2),
+  ]
+  stored.latest = new Map([
+    [
+      'wife',
+      [
+        { id: 't1', date: '2026-12-05', amount: -2000, currency: 'TMT', label: 'Chocolate' },
+        { id: 't2', date: '2026-11-30', amount: 150_000, currency: 'USD', label: null },
+      ],
+    ],
+  ])
+  useChosenEntry.setState({ chosen: undefined })
+  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
+  useUndoStore.setState({ message: undefined })
+  savePerson.mockReset().mockResolvedValue(undefined)
+  mergePerson.mockReset()
+  deletePerson.mockReset()
+  restorePerson.mockReset().mockResolvedValue(undefined)
+})
+afterEach(cleanup)
+
+const rows = () =>
+  screen
+    .queryAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-pressed'))
+    .map((button) => button.textContent)
+const pane = () => screen.getByRole('region', { name: 'Person' })
+const message = () => useUndoStore.getState().message
+// A row's name is the person followed by the number of transactions.
+const entry = (label: string) =>
+  screen.getByRole('button', { name: new RegExp(String.raw`^${label}\s*\d+$`) })
+const choose = (user: ReturnType<typeof userEvent.setup>, label: string) => user.click(entry(label))
+
+describe('the list', () => {
+  it('shows nothing until the database has answered', () => {
+    stored.people = undefined
+    const { container } = render(<PeoplePage />)
+    expect(container.textContent).toBe('')
+  })
+
+  it('shows each person as typed in the quick line, with the number of transactions', () => {
+    render(<PeoplePage />)
+    expect(rows()).toEqual(['@Mom0', '@Mother2', '@My_son1', '@Wife3'])
+  })
+
+  it('says new people come from the quick line, and has no Add button', () => {
+    render(<PeoplePage />)
+    expect(screen.getByText(/New ones come from the quick line/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /add|new/i })).toBeNull()
+  })
+
+  it('says where people come from when there are none', () => {
+    stored.people = []
+    render(<PeoplePage />)
+    expect(screen.getByText('No people yet')).toBeTruthy()
+  })
+
+  it('shows the person of a click in the pane, and Up and Down choose', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mother')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Mother')
+
+    await user.keyboard('{ArrowDown}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'My son')
+    expect(entry('@My_son').matches(':focus')).toBe(true)
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Mom')
+  })
+
+  it('asks to choose a person while none is chosen, and not for one deleted in another tab', () => {
+    useChosenEntry.setState({ chosen: 'gone' })
+    render(<PeoplePage />)
+    expect(screen.getByText('Choose a person.')).toBeTruthy()
+  })
+})
+
+it('leaves nothing chosen when the page goes, as when the tab changes', async () => {
+  const user = userEvent.setup()
+  const { unmount } = render(<PeoplePage />)
+  await choose(user, '@Wife')
+  unmount()
+  expect(useChosenEntry.getState().chosen).toBeUndefined()
+})
+
+describe('the latest transactions', () => {
+  it('shows what each was for, its date and its signed amount in its currency', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+
+    const list = within(pane()).getByRole('list', { name: 'Latest transactions' })
+    const [first, second] = within(list).getAllByRole('listitem')
+    expect(first!.textContent).toBe('Chocolate5 Dec 2026−20.00 TMT')
+    expect(second!.textContent).toBe('No category30 Nov 20261,500.00 USD')
+  })
+
+  it('says a person nothing uses can be deleted', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    expect(within(pane()).getByText('None, so it can be deleted')).toBeTruthy()
+  })
+})
+
+describe('renaming', () => {
+  it('saves the trimmed name under the person id', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.clear(within(pane()).getByLabelText('Name'))
+    await user.type(within(pane()).getByLabelText('Name'), ' My wife{Enter}')
+
+    expect(savePerson).toHaveBeenCalledWith({ id: 'wife', name: 'My wife' })
+  })
+
+  it('asks for a name and does not save an empty one', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.clear(within(pane()).getByLabelText('Name'))
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Type a name.')).toBeTruthy()
+    expect(savePerson).not.toHaveBeenCalled()
+  })
+
+  it('shows a name another person has under the Name field', async () => {
+    savePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.type(within(pane()).getByLabelText('Name'), 's{Enter}')
+
+    expect(await screen.findByText('Another person already has this name.')).toBeTruthy()
+  })
+
+  it('shows another refusal as an alert', async () => {
+    savePerson.mockRejectedValue(new IntegrityError('The person no longer exists.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The person no longer exists.')
+  })
+})
+
+const mergeIntoMother = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+  await user.selectOptions(within(pane()).getByLabelText('Merge into'), 'Mother')
+  await user.click(within(pane()).getByRole('button', { name: 'Merge into Mother' }))
+}
+
+describe('merging', () => {
+  it('merges into the kept person, chooses it and offers Undo that puts everything back', async () => {
+    const removed = { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' }
+    const deletedLinks = [{ id: 'l2', transaction_id: 't9', person_id: 'mom' }]
+    mergePerson.mockResolvedValue({ row: removed, movedIds: ['l1'], deletedLinks })
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await mergeIntoMother(user)
+
+    expect(mergePerson).toHaveBeenCalledWith('mom', 'mother')
+    await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('mother'))
+    expect(message()?.text).toBe('“Mom” merged into “Mother”.')
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+    await message()?.undo?.()
+    expect(restorePerson).toHaveBeenCalledWith(removed, ['l1'], deletedLinks)
+  })
+
+  it('offers every other person to merge into, sorted', async () => {
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+    const options = within(within(pane()).getByLabelText('Merge into'))
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+    expect(options).toEqual(['Choose a person', 'Mother', 'My son', 'Wife'])
+  })
+
+  it('says why a merge is refused and keeps the person chosen', async () => {
+    mergePerson.mockRejectedValue(new IntegrityError('The person no longer exists.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await mergeIntoMother(user)
+
+    await waitFor(() => expect(message()?.text).toBe('The person no longer exists.'))
+    expect(useChosenEntry.getState().chosen).toBe('mom')
+  })
+
+  it('says why the undo is refused', async () => {
+    mergePerson.mockResolvedValue({
+      row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
+      movedIds: [],
+      deletedLinks: [],
+    })
+    restorePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await mergeIntoMother(user)
+    await waitFor(() => expect(message()?.undo).toBeDefined())
+    await message()?.undo?.()
+
+    expect(message()).toEqual({
+      text: 'Not undone. Another person already has this name.',
+      undo: undefined,
+    })
+  })
+})
+
+const pressDelete = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(within(pane()).getByRole('button', { name: 'Delete' }))
+
+describe('deleting', () => {
+  it('deletes at once, no longer shows the person and offers Undo that puts the row back', async () => {
+    const row = { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' }
+    deletePerson.mockResolvedValue(row)
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await pressDelete(user)
+
+    expect(deletePerson).toHaveBeenCalledWith('mom')
+    await waitFor(() => expect(message()?.text).toBe('Person deleted.'))
+    expect(useChosenEntry.getState().chosen).toBeUndefined()
+    await message()?.undo?.()
+    expect(restorePerson).toHaveBeenCalledWith(row)
+  })
+
+  it('says why a delete is refused and keeps the person chosen', async () => {
+    deletePerson.mockRejectedValue(
+      new IntegrityError('“Wife” has transactions. Merge it into another person first.'),
+    )
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await pressDelete(user)
+
+    await waitFor(() =>
+      expect(message()?.text).toBe('“Wife” has transactions. Merge it into another person first.'),
+    )
+    expect(useChosenEntry.getState().chosen).toBe('wife')
+  })
+
+  it('says why the undo is refused', async () => {
+    deletePerson.mockResolvedValue({ id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' })
+    restorePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await pressDelete(user)
+    await waitFor(() => expect(message()?.undo).toBeDefined())
+    await message()?.undo?.()
+
+    expect(message()?.text).toBe('Not undone. Another person already has this name.')
+  })
+})

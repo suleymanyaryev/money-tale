@@ -13,6 +13,10 @@ export interface EmptyRow {
   /** Missing means the date at the top. */
   date?: string
   toFinish?: boolean
+  personIds?: string[]
+  tagIds?: string[]
+  eventId?: string | null
+  shopId?: string | null
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({
@@ -23,6 +27,10 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   amount: row.amount,
   categoryId: row.categoryId,
   walletId: row.walletId,
+  personIds: row.personIds,
+  eventId: row.eventId,
+  shopId: row.shopId,
+  tagIds: row.tagIds,
   note: row.note,
   toFinish: row.toFinish === 1,
 })
@@ -47,6 +55,10 @@ export function gridRows(
             saved: false,
             date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
+            personIds: unsaved.personIds ?? [],
+            eventId: unsaved.eventId ?? null,
+            shopId: unsaved.shopId ?? null,
+            tagIds: unsaved.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
           },
         ]

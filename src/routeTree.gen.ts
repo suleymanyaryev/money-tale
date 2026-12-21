@@ -12,8 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as ItemsRouteImport } from './routes/items'
+import { Route as ListsRouteImport } from './routes/lists'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WalletsRouteImport } from './routes/wallets'
+import { Route as ListsIndexRouteImport } from './routes/lists.index'
+import { Route as ListsEventsRouteImport } from './routes/lists.events'
+import { Route as ListsPeopleRouteImport } from './routes/lists.people'
+import { Route as ListsShopsRouteImport } from './routes/lists.shops'
+import { Route as ListsTagsRouteImport } from './routes/lists.tags'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +36,11 @@ const ItemsRoute = ItemsRouteImport.update({
   path: '/items',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListsRoute = ListsRouteImport.update({
+  id: '/lists',
+  path: '/lists',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -40,13 +51,44 @@ const WalletsRoute = WalletsRouteImport.update({
   path: '/wallets',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListsIndexRoute = ListsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ListsRoute,
+} as any)
+const ListsEventsRoute = ListsEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => ListsRoute,
+} as any)
+const ListsPeopleRoute = ListsPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => ListsRoute,
+} as any)
+const ListsShopsRoute = ListsShopsRouteImport.update({
+  id: '/shops',
+  path: '/shops',
+  getParentRoute: () => ListsRoute,
+} as any)
+const ListsTagsRoute = ListsTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => ListsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/categories': typeof CategoriesRoute
   '/items': typeof ItemsRoute
+  '/lists': typeof ListsRouteWithChildren
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
+  '/lists/events': typeof ListsEventsRoute
+  '/lists/people': typeof ListsPeopleRoute
+  '/lists/shops': typeof ListsShopsRoute
+  '/lists/tags': typeof ListsTagsRoute
+  '/lists/': typeof ListsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,27 +96,72 @@ export interface FileRoutesByTo {
   '/items': typeof ItemsRoute
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
+  '/lists/events': typeof ListsEventsRoute
+  '/lists/people': typeof ListsPeopleRoute
+  '/lists/shops': typeof ListsShopsRoute
+  '/lists/tags': typeof ListsTagsRoute
+  '/lists': typeof ListsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/categories': typeof CategoriesRoute
   '/items': typeof ItemsRoute
+  '/lists': typeof ListsRouteWithChildren
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
+  '/lists/events': typeof ListsEventsRoute
+  '/lists/people': typeof ListsPeopleRoute
+  '/lists/shops': typeof ListsShopsRoute
+  '/lists/tags': typeof ListsTagsRoute
+  '/lists/': typeof ListsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/categories' | '/items' | '/settings' | '/wallets'
+  fullPaths:
+    | '/'
+    | '/categories'
+    | '/items'
+    | '/lists'
+    | '/settings'
+    | '/wallets'
+    | '/lists/events'
+    | '/lists/people'
+    | '/lists/shops'
+    | '/lists/tags'
+    | '/lists/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/categories' | '/items' | '/settings' | '/wallets'
-  id: '__root__' | '/' | '/categories' | '/items' | '/settings' | '/wallets'
+  to:
+    | '/'
+    | '/categories'
+    | '/items'
+    | '/settings'
+    | '/wallets'
+    | '/lists/events'
+    | '/lists/people'
+    | '/lists/shops'
+    | '/lists/tags'
+    | '/lists'
+  id:
+    | '__root__'
+    | '/'
+    | '/categories'
+    | '/items'
+    | '/lists'
+    | '/settings'
+    | '/wallets'
+    | '/lists/events'
+    | '/lists/people'
+    | '/lists/shops'
+    | '/lists/tags'
+    | '/lists/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CategoriesRoute: typeof CategoriesRoute
   ItemsRoute: typeof ItemsRoute
+  ListsRoute: typeof ListsRouteWithChildren
   SettingsRoute: typeof SettingsRoute
   WalletsRoute: typeof WalletsRoute
 }
@@ -102,6 +189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItemsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lists': {
+      id: '/lists'
+      path: '/lists'
+      fullPath: '/lists'
+      preLoaderRoute: typeof ListsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -116,13 +210,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lists/': {
+      id: '/lists/'
+      path: '/'
+      fullPath: '/lists/'
+      preLoaderRoute: typeof ListsIndexRouteImport
+      parentRoute: typeof ListsRoute
+    }
+    '/lists/events': {
+      id: '/lists/events'
+      path: '/events'
+      fullPath: '/lists/events'
+      preLoaderRoute: typeof ListsEventsRouteImport
+      parentRoute: typeof ListsRoute
+    }
+    '/lists/people': {
+      id: '/lists/people'
+      path: '/people'
+      fullPath: '/lists/people'
+      preLoaderRoute: typeof ListsPeopleRouteImport
+      parentRoute: typeof ListsRoute
+    }
+    '/lists/shops': {
+      id: '/lists/shops'
+      path: '/shops'
+      fullPath: '/lists/shops'
+      preLoaderRoute: typeof ListsShopsRouteImport
+      parentRoute: typeof ListsRoute
+    }
+    '/lists/tags': {
+      id: '/lists/tags'
+      path: '/tags'
+      fullPath: '/lists/tags'
+      preLoaderRoute: typeof ListsTagsRouteImport
+      parentRoute: typeof ListsRoute
+    }
   }
 }
+
+interface ListsRouteChildren {
+  ListsEventsRoute: typeof ListsEventsRoute
+  ListsPeopleRoute: typeof ListsPeopleRoute
+  ListsShopsRoute: typeof ListsShopsRoute
+  ListsTagsRoute: typeof ListsTagsRoute
+  ListsIndexRoute: typeof ListsIndexRoute
+}
+
+const ListsRouteChildren: ListsRouteChildren = {
+  ListsEventsRoute: ListsEventsRoute,
+  ListsPeopleRoute: ListsPeopleRoute,
+  ListsShopsRoute: ListsShopsRoute,
+  ListsTagsRoute: ListsTagsRoute,
+  ListsIndexRoute: ListsIndexRoute,
+}
+
+const ListsRouteWithChildren = ListsRoute._addFileChildren(ListsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CategoriesRoute: CategoriesRoute,
   ItemsRoute: ItemsRoute,
+  ListsRoute: ListsRouteWithChildren,
   SettingsRoute: SettingsRoute,
   WalletsRoute: WalletsRoute,
 }

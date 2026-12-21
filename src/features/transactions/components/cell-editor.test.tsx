@@ -1,17 +1,31 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
 
 const lists = {
-  items: [{ name: 'Labneh cheese' }, { name: 'Bread' }],
-  categories: [{ name: 'Food' }, { name: 'Taxi' }],
-  wallets: [{ name: 'Cash' }],
+  items: [
+    { id: 'labneh', name: 'Labneh cheese' },
+    { id: 'bread', name: 'Bread' },
+  ],
+  categories: [
+    { id: 'food', name: 'Food' },
+    { id: 'taxi', name: 'Taxi' },
+  ],
+  wallets: [{ id: 'cash', name: 'Cash' }],
+  people: [
+    { id: 'wife', name: 'Wife' },
+    { id: 'son', name: 'My son' },
+  ],
+  tags: [{ id: 'gift', name: 'gift' }],
+  events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+  shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
 }
 
 afterEach(cleanup)
 
-function open(field: 'item' | 'category', initial: string) {
+function open(field: CellField, initial: string) {
   const onEnd = vi.fn()
   render(<CellEditor field={field} initial={initial} lists={lists} onEnd={onEnd} />)
   return { onEnd, input: screen.getByRole<HTMLInputElement>('textbox') }
@@ -23,7 +37,7 @@ describe('a cell editor', () => {
     const { onEnd, input } = open('category', 'Taxi')
     await user.clear(input)
     await user.keyboard('{Enter}')
-    expect(onEnd).toHaveBeenCalledWith({ text: '', create: false }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: '' }, expect.anything())
   })
 
   it('completes a name that only holds the typed text, and keeps it on the next Enter', async () => {
@@ -34,7 +48,7 @@ describe('a cell editor', () => {
     expect(onEnd).not.toHaveBeenCalled()
     expect(input.value).toBe('Labneh cheese')
     await user.keyboard('{Enter}')
-    expect(onEnd).toHaveBeenCalledWith({ text: 'Labneh cheese', create: false }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: 'Labneh cheese' }, expect.anything())
   })
 
   it('ends at once on a name that equals the typed text, in any letter case', async () => {
@@ -42,7 +56,7 @@ describe('a cell editor', () => {
     const { onEnd, input } = open('item', '')
     await user.type(input, 'bread')
     await user.keyboard('{Enter}')
-    expect(onEnd).toHaveBeenCalledWith({ text: 'Bread', create: false }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: 'Bread' }, expect.anything())
   })
 
   it('takes a suggestion that the arrows chose, whatever it holds', async () => {
@@ -50,7 +64,36 @@ describe('a cell editor', () => {
     const { onEnd, input } = open('item', '')
     await user.type(input, 'cheese')
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(onEnd).toHaveBeenCalledWith({ text: 'cheese', create: true }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: 'cheese', create: 'item' }, expect.anything())
+  })
+
+  it('completes the name typed at the end of a People cell and keeps the pieces before it', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('people', '@Wife')
+    await user.type(input, ' @son')
+    await user.keyboard('{Enter}')
+    expect(onEnd).not.toHaveBeenCalled()
+    expect(input.value).toBe('@Wife @My_son')
+    await user.keyboard('{Enter}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '@Wife @My_son' }, expect.anything())
+  })
+
+  it('offers Create for an unknown name in a cell, and ends with the whole text', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('tags', '')
+    await user.type(input, '#work')
+    await user.keyboard('{Tab}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '#work', create: 'tag' }, expect.anything())
+  })
+
+  it('suggests only the shops in the More cell', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('more', '?')
+    await user.type(input, ' shop:ak')
+    await user.keyboard('{Enter}')
+    expect(input.value).toBe('? shop:Ak_gaya')
+    await user.keyboard('{Enter}')
+    expect(onEnd).toHaveBeenCalledWith({ text: '? shop:Ak_gaya' }, expect.anything())
   })
 
   it('lets an Alt shortcut reach the app, but keeps typed keys to itself', async () => {

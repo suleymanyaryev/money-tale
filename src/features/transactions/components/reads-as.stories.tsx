@@ -8,6 +8,16 @@ const categories = [
   { id: 'salary', name: 'Salary' },
 ]
 const items = [{ id: 'potato', name: 'Potato' }]
+const people = [
+  { id: 'wife', name: 'Wife' },
+  { id: 'my-son', name: 'My son' },
+]
+const tags = [
+  { id: 'home-ag', name: 'home-ag' },
+  { id: 'my-tag', name: 'My tag' },
+]
+const events = [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }]
+const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -18,11 +28,16 @@ const args = (text: string) => ({
   categories,
   wallets,
   items,
+  names: { people, tags, events, shops },
   reading: readQuickLine({
     text,
     categories,
     wallets,
     items,
+    people,
+    tags,
+    events,
+    shops,
     lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
@@ -63,10 +78,48 @@ export const NoCategory = meta.story({
   args: args('20'),
 })
 
+export const WithPeople = meta.story({
+  args: args('@wife @my_son chocolate 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+  },
+})
+
+export const APersonTypedTwice = meta.story({
+  args: args('@wife @Wife 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife twice, kept once')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const WithTags = meta.story({
+  args: args('#home-ag #my_tag chocolate 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#home-ag #My_tag')).toBeVisible()
+  },
+})
+
+export const ATagTypedTwice = meta.story({
+  args: args('#home-ag #Home-Ag 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#Home-Ag twice, kept once')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const WithAnEventAndAShop = meta.story({
+  args: args('^ramadan_2026 shop:ak_gaya potato 40'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
+    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
+  },
+})
+
 export const Unreadable = meta.story({
-  args: args('mango 20 @wife'),
+  args: args('mango 20 @ali'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('mango')).toBeVisible()
-    await expect(canvas.getByText(/People come in milestone 5/)).toBeVisible()
+    await expect(canvas.getByText(/No person “ali”. Pick one, or choose Create/)).toBeVisible()
   },
 })

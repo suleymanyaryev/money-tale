@@ -64,12 +64,50 @@ beforeEach(async () => {
   await insertCategory(seed.income, 'income')
 })
 
+async function insertPerson(id: string) {
+  await tx.execute('INSERT INTO people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    id,
+    id,
+    'now',
+    'now',
+  ])
+}
+
+async function insertEvent() {
+  await tx.execute(
+    'INSERT INTO events (id, name, start_date, end_date, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?)',
+    ['ramadan', 'ramadan', 'now', 'now'],
+  )
+}
+
+async function insertShop() {
+  await tx.execute('INSERT INTO shops (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    'ak-gaya',
+    'ak-gaya',
+    'now',
+    'now',
+  ])
+}
+
+async function insertTag(id: string) {
+  await tx.execute('INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    id,
+    id,
+    'now',
+    'now',
+  ])
+}
+
 const draft = (extra = {}) => ({
   date: '2026-12-18',
   walletId: seed.tmtWallet,
   amount: 1500,
   categoryId: seed.expense as string | null,
   itemId: null as string | null,
+  personIds: [] as string[],
+  eventId: null as string | null,
+  shopId: null as string | null,
+  tagIds: [] as string[],
   note: '',
   toFinish: false,
   ...extra,
@@ -77,6 +115,27 @@ const draft = (extra = {}) => ({
 
 const stored = (id: string) =>
   tx.getOptional<Record<string, unknown>>('SELECT * FROM transactions WHERE id = ?', [id])
+
+const links = (transactionId: string) =>
+  tx.getAll<{ id: string; person_id: string }>(
+    'SELECT id, person_id FROM transaction_people WHERE transaction_id = ?',
+    [transactionId],
+  )
+const byName = (a: string, b: string) => a.localeCompare(b)
+const peopleOf = async (transactionId: string) => {
+  const rows = await links(transactionId)
+  return rows.map((link) => link.person_id).toSorted(byName)
+}
+
+const tagLinks = (transactionId: string) =>
+  tx.getAll<{ id: string; tag_id: string }>(
+    'SELECT id, tag_id FROM transaction_tags WHERE transaction_id = ?',
+    [transactionId],
+  )
+const tagsOf = async (transactionId: string) => {
+  const rows = await tagLinks(transactionId)
+  return rows.map((link) => link.tag_id).toSorted(byName)
+}
 
 describe('adding a transaction', () => {
   it('stores an expense as minus and an income as plus', async () => {
@@ -182,6 +241,102 @@ const compiled = (query: { compile: () => { sql: string; parameters: readonly un
   return tx.getAll<Record<string, unknown>>(sql, [...parameters])
 }
 
+describe('adding a transaction with people', () => {
+  beforeEach(async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+  })
+
+  it('writes one link row per person', async () => {
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+
+    const rows = await links(row.id)
+    expect(await peopleOf(row.id)).toEqual(['son', 'wife'])
+    expect(new Set(rows.map((link) => link.id)).size).toBe(2)
+  })
+
+  it('stores a person typed twice once', async () => {
+    const row = await addTransaction(draft({ personIds: ['wife', 'wife'] }))
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+  })
+
+  it('stores no link for a transaction with no people', async () => {
+    const row = await addTransaction(draft())
+    expect(await links(row.id)).toEqual([])
+  })
+
+  it('refuses a person that is gone and stores nothing', async () => {
+    const failure = addTransaction(draft({ personIds: ['wife', 'nobody'] }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The person no longer exists')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+    expect(await tx.getAll('SELECT id FROM transaction_people')).toEqual([])
+  })
+})
+
+describe('adding a transaction with an event and a shop', () => {
+  beforeEach(async () => {
+    await insertEvent()
+    await insertShop()
+  })
+
+  it('keeps the event and the shop', async () => {
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
+  })
+
+  it('keeps no event and no shop when none is given', async () => {
+    const row = await addTransaction(draft())
+    expect(await stored(row.id)).toMatchObject({ event_id: null, shop_id: null })
+  })
+
+  it.each([
+    ['an event', { eventId: 'nowhere' }, 'The event no longer exists'],
+    ['a shop', { shopId: 'nowhere' }, 'The shop no longer exists'],
+  ])('refuses %s that is gone and stores nothing', async (_name, extra, message) => {
+    const failure = addTransaction(draft(extra))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(message)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+})
+
+describe('adding a transaction with tags', () => {
+  beforeEach(async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+  })
+
+  it('writes one link row per tag', async () => {
+    const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+
+    const rows = await tagLinks(row.id)
+    expect(await tagsOf(row.id)).toEqual(['gift', 'home-ag'])
+    expect(new Set(rows.map((link) => link.id)).size).toBe(2)
+  })
+
+  it('stores a tag typed twice once', async () => {
+    const row = await addTransaction(draft({ tagIds: ['gift', 'gift'] }))
+    expect(await tagsOf(row.id)).toEqual(['gift'])
+  })
+
+  it('stores no link for a transaction with no tags', async () => {
+    const row = await addTransaction(draft())
+    expect(await tagLinks(row.id)).toEqual([])
+  })
+
+  it('refuses a tag that is gone and stores nothing', async () => {
+    const failure = addTransaction(draft({ tagIds: ['gift', 'nobody'] }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The tag no longer exists')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+    expect(await tx.getAll('SELECT id FROM transaction_tags')).toEqual([])
+  })
+})
+
 describe('reading transactions', () => {
   it('lists a month, newest day first and in entering order within a day', async () => {
     const first = await addTransaction(draft({ date: '2026-12-02' }))
@@ -209,6 +364,73 @@ describe('reading transactions', () => {
 
     const rows = await compiled(transactionsOfMonthQuery('2026-12', seed.usdWallet))
     expect(rows.map((row) => row.id)).toEqual([dollars.id])
+  })
+
+  it('returns the people of each transaction, as a JSON list of ids', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const both = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const none = await addTransaction(draft())
+
+    const month = await compiled(transactionsOfMonthQuery('2026-12'))
+    const byId = Object.fromEntries(
+      month.map((row) => [row.id as string, JSON.parse(row.personIds as string) as string[]]),
+    )
+    expect(byId[both.id]!.toSorted(byName)).toEqual(['son', 'wife'])
+    expect(byId[none.id]).toEqual([])
+
+    const chosen = await compiled(transactionsByIdsQuery([both.id]))
+    const chosenIds = JSON.parse(chosen[0]!.personIds as string) as string[]
+    expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
+  })
+
+  it('returns the people and the tags by name, ignoring letter case', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    await insertPerson('Zoe')
+    await insertTag('kids')
+    await insertTag('Home')
+    const row = await addTransaction(
+      draft({ personIds: ['wife', 'Zoe'], tagIds: ['kids', 'Home'] }),
+    )
+    await changeTransaction(row.id, { personIds: ['wife', 'Zoe', 'son'] })
+
+    const [found] = await compiled(transactionsByIdsQuery([row.id]))
+    expect(JSON.parse(found!.personIds as string)).toEqual(['son', 'wife', 'Zoe'])
+    expect(JSON.parse(found!.tagIds as string)).toEqual(['Home', 'kids'])
+  })
+
+  it('returns the event and the shop of each transaction', async () => {
+    await insertEvent()
+    await insertShop()
+    const both = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    const none = await addTransaction(draft())
+
+    const month = await compiled(transactionsOfMonthQuery('2026-12'))
+    const byId = Object.fromEntries(month.map((row) => [row.id as string, row]))
+    expect(byId[both.id]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+    expect(byId[none.id]).toMatchObject({ eventId: null, shopId: null })
+
+    const chosen = await compiled(transactionsByIdsQuery([both.id]))
+    expect(chosen[0]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+  })
+
+  it('returns the tags of each transaction, as a JSON list of ids', async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+    const both = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+    const none = await addTransaction(draft())
+
+    const month = await compiled(transactionsOfMonthQuery('2026-12'))
+    const byId = Object.fromEntries(
+      month.map((row) => [row.id as string, JSON.parse(row.tagIds as string) as string[]]),
+    )
+    expect(byId[both.id]!.toSorted(byName)).toEqual(['gift', 'home-ag'])
+    expect(byId[none.id]).toEqual([])
+
+    const chosen = await compiled(transactionsByIdsQuery([both.id]))
+    const chosenIds = JSON.parse(chosen[0]!.tagIds as string) as string[]
+    expect(chosenIds.toSorted(byName)).toEqual(['gift', 'home-ag'])
   })
 
   it('lists the transactions with the given ids', async () => {
@@ -277,6 +499,102 @@ describe('changing a transaction', () => {
       category_id: seed.expense,
       created_at: row.created_at,
     })
+  })
+
+  it('keeps the event and the shop when other fields change', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+
+    await changeTransaction(row.id, { note: 'later' })
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
+  })
+
+  it('takes people as the whole new set and keeps the rows of the links that stayed', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    await insertPerson('mother')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const before = await links(row.id)
+    const wifeRow = before.find((link) => link.person_id === 'wife')
+
+    await changeTransaction(row.id, { personIds: ['wife', 'mother', 'mother'] })
+
+    expect(await peopleOf(row.id)).toEqual(['mother', 'wife'])
+    const after = await links(row.id)
+    expect(after.find((link) => link.person_id === 'wife')).toEqual(wifeRow)
+  })
+
+  it('takes tags as the whole new set and keeps the rows of the links that stayed', async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+    await insertTag('work')
+    const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+    const before = await tagLinks(row.id)
+    const giftRow = before.find((link) => link.tag_id === 'gift')
+
+    await changeTransaction(row.id, { tagIds: ['gift', 'work'] })
+
+    expect(await tagsOf(row.id)).toEqual(['gift', 'work'])
+    const after = await tagLinks(row.id)
+    expect(after.find((link) => link.tag_id === 'gift')).toEqual(giftRow)
+  })
+
+  it('removes every person and tag when the new set is empty, and leaves them when not given', async () => {
+    await insertPerson('wife')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ personIds: ['wife'], tagIds: ['gift'] }))
+
+    await changeTransaction(row.id, { note: 'later' })
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+    expect(await tagsOf(row.id)).toEqual(['gift'])
+
+    await changeTransaction(row.id, { personIds: [], tagIds: [] })
+    expect(await links(row.id)).toEqual([])
+    expect(await tagLinks(row.id)).toEqual([])
+  })
+
+  it('leaves the links of other transactions alone', async () => {
+    await insertPerson('wife')
+    const one = await addTransaction(draft({ personIds: ['wife'] }))
+    const other = await addTransaction(draft({ personIds: ['wife'] }))
+
+    await changeTransaction(one.id, { personIds: [] })
+    expect(await peopleOf(other.id)).toEqual(['wife'])
+  })
+
+  it('refuses a person or a tag that is gone and changes nothing', async () => {
+    await insertPerson('wife')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ personIds: ['wife'], tagIds: ['gift'] }))
+
+    const noPerson = changeTransaction(row.id, { note: 'x', personIds: ['wife', 'nobody'] })
+    await expect(noPerson).rejects.toThrow('The person no longer exists')
+    const noTag = changeTransaction(row.id, { note: 'x', tagIds: ['nobody'] })
+    await expect(noTag).rejects.toThrow('The tag no longer exists')
+
+    expect(await peopleOf(row.id)).toEqual(['wife'])
+    expect(await tagsOf(row.id)).toEqual(['gift'])
+    expect(await stored(row.id)).toMatchObject({ note: '' })
+  })
+
+  it('sets and clears the event and the shop, and refuses ones that are gone', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft())
+
+    await changeTransaction(row.id, { eventId: 'ramadan', shopId: 'ak-gaya' })
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
+
+    await changeTransaction(row.id, { eventId: null, shopId: null })
+    expect(await stored(row.id)).toMatchObject({ event_id: null, shop_id: null })
+
+    await expect(changeTransaction(row.id, { eventId: 'nowhere' })).rejects.toThrow(
+      'The event no longer exists',
+    )
+    await expect(changeTransaction(row.id, { shopId: 'nowhere' })).rejects.toThrow(
+      'The shop no longer exists',
+    )
   })
 
   it('keeps the minus when the amount changes, and the plus of an income', async () => {
@@ -428,11 +746,114 @@ describe('deleting and restoring a transaction', () => {
     const before = await stored(row.id)
 
     const deleted = await deleteTransaction(row.id)
-    expect(deleted).toEqual(before)
+    expect(deleted.row).toEqual(before)
     expect(await stored(row.id)).toBeNull()
 
     await restoreTransaction(deleted)
     expect(await stored(row.id)).toEqual(before)
+  })
+
+  it('deletes its people links with it, and restore brings them back with their ids', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const before = await links(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    expect(await links(row.id)).toEqual([])
+
+    await restoreTransaction(deleted)
+    expect(new Set(await links(row.id))).toEqual(new Set(before))
+  })
+
+  it('leaves the links of other transactions alone', async () => {
+    await insertPerson('wife')
+    const kept = await addTransaction(draft({ personIds: ['wife'] }))
+    const gone = await addTransaction(draft({ personIds: ['wife'] }))
+
+    await deleteTransaction(gone.id)
+    expect(await peopleOf(kept.id)).toEqual(['wife'])
+  })
+
+  it('refuses to restore, naming the person, when one was deleted since', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute('DELETE FROM people WHERE id = ?', ['son'])
+
+    const failure = restoreTransaction(deleted)
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The person no longer exists')
+    expect(await stored(row.id)).toBeNull()
+    expect(await links(row.id)).toEqual([])
+  })
+
+  it('restores the event and the shop with the row', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    const before = await stored(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    await restoreTransaction(deleted)
+
+    expect(await stored(row.id)).toEqual(before)
+  })
+
+  it.each([
+    ['event', 'DELETE FROM events WHERE id = ?', 'ramadan', 'The event no longer exists'],
+    ['shop', 'DELETE FROM shops WHERE id = ?', 'ak-gaya', 'The shop no longer exists'],
+  ])(
+    'refuses to restore, naming the %s, when it was deleted since',
+    async (_name, sql, id, message) => {
+      await insertEvent()
+      await insertShop()
+      const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+      const deleted = await deleteTransaction(row.id)
+      await tx.execute(sql, [id])
+
+      const failure = restoreTransaction(deleted)
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow(message)
+      expect(await stored(row.id)).toBeNull()
+    },
+  )
+
+  it('deletes its tag links with it, and restore brings them back with their ids', async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+    const before = await tagLinks(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    expect(await tagLinks(row.id)).toEqual([])
+
+    await restoreTransaction(deleted)
+    expect(new Set(await tagLinks(row.id))).toEqual(new Set(before))
+  })
+
+  it('leaves the tag links of other transactions alone', async () => {
+    await insertTag('gift')
+    const kept = await addTransaction(draft({ tagIds: ['gift'] }))
+    const gone = await addTransaction(draft({ tagIds: ['gift'] }))
+
+    await deleteTransaction(gone.id)
+    expect(await tagsOf(kept.id)).toEqual(['gift'])
+  })
+
+  it('refuses to restore, naming the tag, when one was deleted since', async () => {
+    await insertTag('home-ag')
+    await insertTag('gift')
+    const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute('DELETE FROM tags WHERE id = ?', ['gift'])
+
+    const failure = restoreTransaction(deleted)
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('The tag no longer exists')
+    expect(await stored(row.id)).toBeNull()
+    expect(await tagLinks(row.id)).toEqual([])
   })
 
   it('refuses to delete a transaction that is gone', async () => {
