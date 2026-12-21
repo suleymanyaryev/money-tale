@@ -157,6 +157,7 @@ Panes:
   | Wallets, Categories, Items, each list | the list, with what stands above it (New, the kind tabs, the archived ones) | the form of the chosen row, with its actions | |
   | Settings | the whole page, with no number | | |
 
+- Correction from the build: a pane has no name. Nothing reads one, so it was left out.
 - The list tabs of the Lists page (People, Events, Tags, Shops) are in no pane. They are reached by their prefix keys or the mouse.
 - Taking the keyboard: a pane goes back to the element that had focus in it last. When that element is gone or the pane was never used, it goes to its own starting place: the chosen or first row of a list, the selected cell of the batch grid or the date field when the batch is empty, the current field of the details, the first field of a form, the quick line's input.
 - Leaving a pane by the prefix while a cell is being edited keeps the edit, as Tab does, and then moves.
