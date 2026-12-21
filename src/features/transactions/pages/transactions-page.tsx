@@ -83,7 +83,8 @@ export function TransactionsPage() {
   )
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
   const { total, missing } = walletsTotal(wallets, rates, main.code)
-  const chosen = chosenRows[0]
+  // The rows of the last choice stay until the new ones are read, so no row means none chosen.
+  const chosen = chosenId ? chosenRows[0] : undefined
   const adding = !chosen
 
   return (
