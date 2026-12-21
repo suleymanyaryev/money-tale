@@ -384,6 +384,17 @@ describe('reading transactions', () => {
     expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
   })
 
+  it('returns the people in the order they were added', async () => {
+    await insertPerson('wife')
+    await insertPerson('son')
+    await insertPerson('mother')
+    const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
+    await changeTransaction(row.id, { personIds: ['wife', 'son', 'mother'] })
+
+    const [found] = await compiled(transactionsByIdsQuery([row.id]))
+    expect(JSON.parse(found!.personIds as string)).toEqual(['wife', 'son', 'mother'])
+  })
+
   it('returns the event and the shop of each transaction', async () => {
     await insertEvent()
     await insertShop()
