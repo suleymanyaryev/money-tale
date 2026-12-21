@@ -8,6 +8,8 @@ const readsAs = (page: Page) => page.getByRole('region', { name: 'Reads as' })
 async function create(page: Page, typed: string, shown: string) {
   await quickLine(page).pressSequentially(typed)
   await page.keyboard.press('Tab')
+  // The line ends with a space only once the name has been made and taken.
+  await expect(quickLine(page)).toHaveValue(/ $/)
   await expect(readsAs(page)).toContainText(shown)
 }
 

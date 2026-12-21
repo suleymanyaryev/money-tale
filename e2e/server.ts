@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -51,7 +52,9 @@ async function startServer(): Promise<AppServer> {
   const server = createServer((request, response) => void serve(request, response))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
-    url: `http://localhost:${(server.address() as AddressInfo).port}`,
+    // WebKit keeps OPFS (the database) outside the test profile, per origin, across runs. A port
+    // that an earlier run used again would start with that run's data, so the host name is new too.
+    url: `http://${randomUUID()}.localhost:${(server.address() as AddressInfo).port}`,
     release: () => {
       version++
     },
