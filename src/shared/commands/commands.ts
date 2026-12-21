@@ -83,8 +83,8 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   if (event.repeat || /^(Shift|Control|Alt|Meta)$/.test(event.key)) {
     return
   }
-  useCommandStore.setState({ armed: false })
   if (matchesShortcut(event, 'mod+k')) {
+    useCommandStore.setState({ armed: false })
     setPaletteOpen(true)
     return
   }
@@ -96,7 +96,9 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   )
   // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.
   const command = found.findLast(({ shortcut }) => shortcut!.includes('shift+')) ?? found.at(-1)
+  // Still armed while it runs, so a field it moves away from can tell the prefix from a click.
   command?.run()
+  useCommandStore.setState({ armed: false })
 }
 
 function handleShortcut(event: KeyboardEvent, openPath: string) {

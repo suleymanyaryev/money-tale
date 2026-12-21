@@ -2640,6 +2640,28 @@ describe('panes', () => {
     expect(current().matches(':focus')).toBe(true)
   })
 
+  it('keeps nothing from a cell being edited when a click moves the focus away', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    await prefix(user, '2')
+
+    await user.keyboard('l{Enter}{Control>}a{/Control}35')
+    await user.click(screen.getByLabelText('Wallet shown'))
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps nothing from a field of the details being edited when a click moves the focus away', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await prefix(user, '2')
+
+    await user.keyboard('jj{Enter}{Control>}a{/Control}35')
+    await user.click(screen.getByLabelText('Wallet shown'))
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
   it('gives the keyboard back to the active pane on the next key when the focus is on nothing', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
