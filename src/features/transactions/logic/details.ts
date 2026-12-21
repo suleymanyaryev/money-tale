@@ -2,7 +2,7 @@ import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
-import { eventText, peopleText, shopText } from './marker-text'
+import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { oneWord } from './quick-line'
 
 export const detailFields = [
@@ -11,6 +11,7 @@ export const detailFields = [
   'amount',
   'wallet',
   'people',
+  'tags',
   'event',
   'shop',
   'date',
@@ -59,7 +60,10 @@ export function storedAs(
       return `${currency}, rate ${row.rate}`
     }
     case 'people': {
-      return row.personIds.length > 0 ? `${row.personIds.length} linked` : 'none'
+      return linked(row.personIds.length)
+    }
+    case 'tags': {
+      return linked(row.tagIds.length)
     }
     case 'event': {
       return eventDates(row.eventId, event)
@@ -78,6 +82,8 @@ export function storedAs(
     }
   }
 }
+
+const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
 function eventDates(eventId: string | null, event: StoredContext['event']) {
   if (!eventId) {
@@ -100,6 +106,7 @@ interface Names {
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   people: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
 }
@@ -110,7 +117,7 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, categories, wallets, people, events, shops }: Names,
+  { items, categories, wallets, people, tags, events, shops }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
@@ -120,6 +127,7 @@ export function asQuickLine(
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),
+    tagsText(row.tagIds, tags),
     eventText(row.eventId, events),
     shopText(row.shopId, shops),
     // The whole date, because a short one reads as the latest such day, which may be another year.

@@ -14,6 +14,7 @@ interface TransactionRowProps {
   itemName: string | undefined
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   currency: CurrencyCode
   /** Set when all wallets are shown. */
   walletName: string | undefined
@@ -31,6 +32,7 @@ export function TransactionRow({
   itemName,
   people,
   events,
+  tags,
   currency,
   walletName,
   chosen,
@@ -42,6 +44,7 @@ export function TransactionRow({
     categoryName: itemName && look?.name,
     people,
     events,
+    tags,
     walletName,
   })
   return (

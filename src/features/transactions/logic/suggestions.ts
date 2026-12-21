@@ -12,14 +12,15 @@ interface Lists {
   /** The active ones. */
   wallets: { name: string }[]
   people: { name: string }[]
+  tags: { name: string }[]
   events: { name: string }[]
   shops: { name: string }[]
 }
 
-type ListName = 'item' | 'category' | 'wallet' | 'person' | 'event' | 'shop'
+type ListName = 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'
 
 /** Only these are made from the line, by choosing "Create …". */
-const creatable = new Set<ListName>(['item', 'person', 'event', 'shop'])
+const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop'])
 
 const shown = 6
 
@@ -37,6 +38,7 @@ export function suggestionsFor(list: ListName, text: string, lists: Lists): Sugg
     person: lists.people,
     event: lists.events,
     shop: lists.shops,
+    tag: lists.tags,
   }
   const rank = (name: string) => {
     const lower = name.toLowerCase()

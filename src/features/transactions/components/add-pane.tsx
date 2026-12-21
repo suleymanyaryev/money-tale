@@ -20,6 +20,7 @@ interface AddPaneProps {
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
   looks: Map<string, CategoryLook>
@@ -38,6 +39,7 @@ export function AddPane({
   people,
   events,
   shops,
+  tags,
   lastCategories,
   looks,
   date,
@@ -148,6 +150,7 @@ export function AddPane({
         people={people}
         events={events}
         shops={shops}
+        tags={tags}
         categories={categories}
         wallets={wallets}
       />
@@ -159,6 +162,7 @@ export function AddPane({
         people={people}
         events={events}
         shops={shops}
+        tags={tags}
         lastCategories={lastCategories}
         date={date}
         walletId={walletId}

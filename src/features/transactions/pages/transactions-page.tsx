@@ -5,6 +5,7 @@ import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
 import { shopsQuery } from '@/db/shops'
+import { tagsQuery } from '@/db/tags'
 import {
   lastCategoryOfItemsQuery,
   transactionsByIdsQuery,
@@ -44,6 +45,7 @@ export function TransactionsPage() {
   const people = useLiveQuery(peopleQuery)
   const events = useLiveQuery(eventsQuery)
   const shops = useLiveQuery(shopsQuery)
+  const tags = useLiveQuery(tagsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -66,6 +68,7 @@ export function TransactionsPage() {
     !people ||
     !events ||
     !shops ||
+    !tags ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -109,6 +112,7 @@ export function TransactionsPage() {
           itemNames={itemNames}
           people={people}
           events={events}
+          tags={tags}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -134,6 +138,7 @@ export function TransactionsPage() {
                 people={people}
                 events={events}
                 shops={shops}
+                tags={tags}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -164,6 +169,7 @@ export function TransactionsPage() {
               people={people}
               events={events}
               shops={shops}
+              tags={tags}
               categories={categories}
               wallets={wallets}
             />

@@ -10,6 +10,7 @@ type Piece =
   | { kind: 'person'; start: number; end: number; personId: string }
   | { kind: 'event'; start: number; end: number; eventId: string }
   | { kind: 'shop'; start: number; end: number; shopId: string }
+  | { kind: 'tag'; start: number; end: number; tagId: string }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -25,6 +26,7 @@ export interface TransactionLine {
   personIds: string[]
   eventId: string | null
   shopId: string | null
+  tagIds: string[]
   note: string
   toFinish: boolean
 }
@@ -44,6 +46,8 @@ interface ReadFields {
   personIds: string[]
   eventId: string | null
   shopId: string | null
+  /** Each once, in the order typed. */
+  tagIds: string[]
   date: string
   dateSource: 'typed' | 'top'
   /** Missing when no note is typed. */
@@ -54,7 +58,7 @@ interface ReadFields {
 
 /** The name at the end of the text, which the suggestions are for. */
 interface TypingName {
-  list: 'item' | 'category' | 'wallet' | 'person' | 'event' | 'shop'
+  list: 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'
   /** After the marker. */
   start: number
   end: number
@@ -89,6 +93,7 @@ interface QuickLineInput {
   people: Named[]
   events: Named[]
   shops: Named[]
+  tags: Named[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
   /** The add pane's day and wallet, which a line uses unless it says otherwise. */
@@ -113,7 +118,6 @@ const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
-  { is: (word) => word.startsWith('#'), reason: 'Tags come in milestone 5.' },
   { is: (word) => quantityWord.test(word), reason: 'Quantity comes in milestone 7.' },
   { is: (word) => word.startsWith('*'), reason: 'Price per unit comes in milestone 7.' },
   { is: (word) => word.startsWith('was:'), reason: 'Discounts come in milestone 6.' },
@@ -145,6 +149,7 @@ export function readQuickLine({
   people,
   events,
   shops,
+  tags,
   lastCategories,
   date,
   walletId,
@@ -163,7 +168,7 @@ export function readQuickLine({
   const { slots, typing } = readSlots(
     text,
     words,
-    { categories, wallets, items, people, events, shops },
+    { categories, wallets, items, people, tags, events, shops },
     today,
   )
 
@@ -198,8 +203,17 @@ export function readQuickLine({
       return piece
     })
 
-  const { personIds, warnings: peopleWarnings } = readPeople(text, pieces)
-  const warnings = [...peopleWarnings, ...repeatWarnings(text, pieces)]
+  const typedPeople = keepOnce(
+    text,
+    pieces
+      .filter((piece) => piece.kind === 'person')
+      .map((piece) => ({ ...piece, id: piece.personId })),
+  )
+  const typedTags = keepOnce(
+    text,
+    pieces.filter((piece) => piece.kind === 'tag').map((piece) => ({ ...piece, id: piece.tagId })),
+  )
+  const warnings = [...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]
   const amount = first(pieces, 'amount')
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
@@ -223,7 +237,8 @@ export function readQuickLine({
     itemId: item?.itemId ?? null,
     walletId: wallet?.walletId ?? walletId,
     walletSource: wallet ? 'typed' : 'top',
-    personIds,
+    personIds: typedPeople.ids,
+    tagIds: typedTags.ids,
     eventId: event?.eventId ?? null,
     shopId: shop?.shopId ?? null,
     date: typedDate?.date ?? date,
@@ -249,26 +264,24 @@ export function readQuickLine({
     personIds: fields.personIds,
     eventId: fields.eventId,
     shopId: fields.shopId,
+    tagIds: fields.tagIds,
     note: fields.note ?? '',
     toFinish: fields.toFinish,
   }
   return { pieces, typing, fields, draft, warnings }
 }
 
-function readPeople(text: string, pieces: Piece[]) {
-  const personIds: string[] = []
+function keepOnce(text: string, found: { id: string; start: number; end: number }[]) {
+  const ids: string[] = []
   const warnings: string[] = []
-  for (const piece of pieces) {
-    if (piece.kind !== 'person') {
-      continue
-    }
-    if (personIds.includes(piece.personId)) {
-      warnings.push(`${text.slice(piece.start, piece.end)} twice, kept once`)
+  for (const { id, start, end } of found) {
+    if (ids.includes(id)) {
+      warnings.push(`${text.slice(start, end)} twice, kept once`)
     } else {
-      personIds.push(piece.personId)
+      ids.push(id)
     }
   }
-  return { personIds, warnings }
+  return { ids, warnings }
 }
 
 /** The same event or shop typed again, which a line keeps once. */
@@ -364,6 +377,7 @@ interface Lists {
   people: Named[]
   events: Named[]
   shops: Named[]
+  tags: Named[]
 }
 
 interface ReadRun {
@@ -395,6 +409,9 @@ function readRun(run: Word[], lists: Lists): ReadRun {
   }
   if (first.startsWith('shop:')) {
     return readName(run, lists.shops, 'shop', lists.items, (shopId) => ({ shopId }))
+  }
+  if (first.startsWith('#')) {
+    return readName(run, lists.tags, 'tag', lists.items, (tagId) => ({ tagId }))
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -432,7 +449,7 @@ function readItem(run: Word[], items: Named[]): ReadRun {
 function readName(
   run: Word[],
   list: Named[],
-  kind: 'category' | 'wallet' | 'person' | 'event' | 'shop',
+  kind: 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop',
   items: Named[],
   idOf: (
     id: string,
@@ -440,6 +457,7 @@ function readName(
     | { categoryId: string }
     | { walletId: string }
     | { personId: string }
+    | { tagId: string }
     | { eventId: string }
     | { shopId: string },
 ): ReadRun {
@@ -461,6 +479,7 @@ function readName(
     person: `No person “${name}”. Pick one, or choose Create …`,
     event: `No event “${name}”. Pick one, or choose Create …`,
     shop: `No shop “${name}”. Pick one, or choose Create …`,
+    tag: `No tag “${name}”. Pick one, or choose Create …`,
   }[kind]
   const piece: Piece = found
     ? ({ kind, start: marker.start, end: marker.end, ...idOf(found.id) } as Piece)

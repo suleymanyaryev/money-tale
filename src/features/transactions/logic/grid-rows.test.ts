@@ -10,6 +10,7 @@ const saved = {
   categoryId: 'taxi',
   itemId: 'potato',
   personIds: ['wife'],
+  tagIds: ['gift'],
   eventId: 'ramadan',
   shopId: 'ak-gaya',
   note: 'x',
@@ -46,6 +47,7 @@ describe('the rows of the batch grid', () => {
         categoryId: 'taxi',
         walletId: 'card',
         personIds: ['wife'],
+        tagIds: ['gift'],
         eventId: 'ramadan',
         shopId: 'ak-gaya',
         note: 'x',
@@ -69,6 +71,10 @@ describe('the rows of the batch grid', () => {
 
   it('give an empty row no people', () => {
     expect(gridRows(['a'], [], { a: empty }, top)[0]?.personIds).toEqual([])
+  })
+
+  it('give an empty row no tags', () => {
+    expect(gridRows(['a'], [], { a: empty }, top)[0]?.tagIds).toEqual([])
   })
 
   it('give an empty row no event and no shop', () => {

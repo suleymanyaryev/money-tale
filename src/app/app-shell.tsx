@@ -10,6 +10,7 @@ import {
 } from '@/shared/commands/commands'
 import { useCategoryCommands } from '@/features/categories'
 import { useItemCommands } from '@/features/items'
+import { useListsCommands } from '@/features/lists'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { useTransactionsCommands } from '@/features/transactions'
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useWalletCommands()
   useCategoryCommands()
   useItemCommands()
+  useListsCommands()
   useTransactionsCommands()
   useShortcutListener(useRouterState({ select: (state) => state.location.pathname }))
   useApplyTheme()
@@ -53,11 +55,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Logo />
         <ul className="grid gap-px">
-          {sections.map(({ to, title, icon: Icon, shortcut }) => (
+          {sections.map(({ to, title, icon: Icon, shortcut, exact }) => (
             <li key={to}>
               <Link
                 to={to}
-                activeOptions={{ exact: true }}
+                activeOptions={{ exact: exact ?? true }}
                 className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 hover:bg-tint aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
               >
                 <Icon size={16} aria-hidden />
@@ -92,11 +94,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Main"
         className="grid auto-cols-fr grid-flow-col border-t border-edge pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {sections.map(({ to, title, icon: Icon }) => (
+        {sections.map(({ to, title, icon: Icon, exact }) => (
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: exact ?? true }}
             className="grid h-13 content-center justify-items-center gap-1 text-xs aria-[current=page]:font-bold aria-[current=page]:shadow-[inset_0_3px_var(--color-action)]"
           >
             <Icon size={18} aria-hidden />

@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
-import { eventText, peopleText, shopText } from '../logic/marker-text'
+import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
 interface ReadsAsProps {
@@ -12,8 +12,51 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+}
+
+interface Row {
+  field: string
+  value: string
+  source: string
+  muted?: boolean
+  warn?: boolean
+}
+
+type NamedLists = Record<'people' | 'tags' | 'events' | 'shops', { id: string; name: string }[]>
+
+function markerRows(
+  fields: NonNullable<QuickLineReading['fields']>,
+  { people, tags, events, shops }: NamedLists,
+): Row[] {
+  return [
+    {
+      field: 'People',
+      value: peopleText(fields.personIds, people) || '—',
+      source: fields.personIds.length > 0 ? 'typed' : '',
+      muted: fields.personIds.length === 0,
+    },
+    {
+      field: 'Tags',
+      value: tagsText(fields.tagIds, tags) || '—',
+      source: fields.tagIds.length > 0 ? 'typed' : '',
+      muted: fields.tagIds.length === 0,
+    },
+    {
+      field: 'Event',
+      value: eventText(fields.eventId, events) || '—',
+      source: fields.eventId ? 'typed' : '',
+      muted: !fields.eventId,
+    },
+    {
+      field: 'Shop',
+      value: shopText(fields.shopId, shops) || '—',
+      source: fields.shopId ? 'typed' : '',
+      muted: !fields.shopId,
+    },
+  ]
 }
 
 export function ReadsAs({
@@ -23,6 +66,7 @@ export function ReadsAs({
   categories,
   items,
   people,
+  tags,
   events,
   shops,
 }: ReadsAsProps) {
@@ -38,64 +82,46 @@ export function ReadsAs({
   const category = categories.find(({ id }) => id === fields.categoryId)
   const wallet = wallets.find(({ id }) => id === fields.walletId)
 
-  const rows: { field: string; value: string; source: string; muted?: boolean; warn?: boolean }[] =
-    [
-      { field: 'Item', value: item?.name ?? '—', source: item ? 'typed' : '', muted: !item },
-      fields.amount === undefined
-        ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
-        : {
-            field: 'Amount',
-            value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
-            source: 'typed',
-          },
-      {
-        field: 'Category',
-        value: category?.name ?? 'none',
-        source: categorySource,
-        muted: !category,
-      },
-      {
-        field: 'Wallet',
-        value: wallet?.name ?? '—',
-        source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
-      },
-      {
-        field: 'People',
-        value: peopleText(fields.personIds, people) || '—',
-        source: fields.personIds.length > 0 ? 'typed' : '',
-        muted: fields.personIds.length === 0,
-      },
-      {
-        field: 'Event',
-        value: eventText(fields.eventId, events) || '—',
-        source: fields.eventId ? 'typed' : '',
-        muted: !fields.eventId,
-      },
-      {
-        field: 'Shop',
-        value: shopText(fields.shopId, shops) || '—',
-        source: fields.shopId ? 'typed' : '',
-        muted: !fields.shopId,
-      },
-      {
-        field: 'Date',
-        value: dayHeading(fields.date),
-        source: fields.dateSource === 'typed' ? 'typed' : 'set at the top',
-      },
-      {
-        field: 'Note',
-        value: fields.note || '—',
-        source: fields.note ? 'typed' : '',
-        muted: !fields.note,
-      },
-      {
-        field: 'To finish',
-        value: fields.toFinish ? 'yes' : 'no',
-        source: fields.toFinishSource ?? '',
-        muted: !fields.toFinish,
-        warn: fields.toFinishSource === 'no category' && typed,
-      },
-    ]
+  const rows: Row[] = [
+    { field: 'Item', value: item?.name ?? '—', source: item ? 'typed' : '', muted: !item },
+    fields.amount === undefined
+      ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
+      : {
+          field: 'Amount',
+          value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
+          source: 'typed',
+        },
+    {
+      field: 'Category',
+      value: category?.name ?? 'none',
+      source: categorySource,
+      muted: !category,
+    },
+    {
+      field: 'Wallet',
+      value: wallet?.name ?? '—',
+      source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
+    },
+    ...markerRows(fields, { people, tags, events, shops }),
+    {
+      field: 'Date',
+      value: dayHeading(fields.date),
+      source: fields.dateSource === 'typed' ? 'typed' : 'set at the top',
+    },
+    {
+      field: 'Note',
+      value: fields.note || '—',
+      source: fields.note ? 'typed' : '',
+      muted: !fields.note,
+    },
+    {
+      field: 'To finish',
+      value: fields.toFinish ? 'yes' : 'no',
+      source: fields.toFinishSource ?? '',
+      muted: !fields.toFinish,
+      warn: fields.toFinishSource === 'no category' && typed,
+    },
+  ]
 
   return (
     <section

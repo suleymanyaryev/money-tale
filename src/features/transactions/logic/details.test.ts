@@ -12,6 +12,7 @@ const row: ListedTransaction = {
   categoryId: 'taxi',
   itemId: 'potato',
   personIds: [],
+  tagIds: [],
   eventId: null,
   shopId: null,
   note: 'airport',
@@ -47,6 +48,8 @@ describe('stored as', () => {
     expect(stored('date')).toBe('2026-12-18')
     expect(stored('people')).toBe('none')
     expect(stored('people', { personIds: ['wife', 'son'] })).toBe('2 linked')
+    expect(stored('tags')).toBe('none')
+    expect(stored('tags', { tagIds: ['home-ag', 'gift', 'bribe'] })).toBe('3 linked')
     expect(stored('shop')).toBe('none')
     expect(stored('shop', { shopId: 'ak-gaya' })).toBe('linked')
     expect(stored('note')).toBe('kept as typed, 7 characters')
@@ -99,6 +102,10 @@ describe('as a quick line', () => {
       { id: 'wife', name: 'Wife' },
       { id: 'my-wife', name: 'My wife' },
     ],
+    tags: [
+      { id: 'home-ag', name: 'home-ag' },
+      { id: 'my-tag', name: 'My tag' },
+    ],
     events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
     shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
   }
@@ -134,6 +141,7 @@ describe('as a quick line', () => {
       categoryId: 'taxi',
       itemId: 'potato',
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
       note: 'airport',
@@ -141,7 +149,7 @@ describe('as a quick line', () => {
     })
   })
 
-  it('writes the event and the shop before the date, and reads back to the same ones', () => {
+  it('writes the event and the shop after the tags, and reads back to the same ones', () => {
     const { text, reading } = readBack({ eventId: 'ramadan', shopId: 'ak-gaya' })
 
     expect(text).toBe(
@@ -149,6 +157,14 @@ describe('as a quick line', () => {
     )
     expect(reading.cannotSave).toBeUndefined()
     expect(reading.draft).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+  })
+
+  it('writes the tags after the people, and reads back to the same tags', () => {
+    const { text, reading } = readBack({ personIds: ['wife'], tagIds: ['my-tag', 'home-ag'] })
+
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @Wife #My_tag #home-ag date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft?.tagIds).toEqual(['my-tag', 'home-ag'])
   })
 
   it('writes the people before the date and the note, and reads back to the same people', () => {
@@ -178,6 +194,7 @@ describe('as a quick line', () => {
       categoryId: 'fruits-veggies',
       itemId: 'labneh',
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
       note: 'a; b',

@@ -6,6 +6,7 @@ const lists = {
   categories: [{ name: 'Taxi' }, { name: 'Fruits' }, { name: 'Fruits & veggies' }],
   wallets: [{ name: 'Cash' }, { name: 'Dollars' }],
   people: [{ name: 'Wife' }, { name: 'Son' }, { name: 'My wife' }],
+  tags: [{ name: 'home-ag' }, { name: 'gift' }, { name: 'Home dz' }],
   events: [{ name: 'Ramadan 2026' }, { name: 'Renovation' }],
   shops: [{ name: 'Ak gaya' }, { name: 'Bereket bazaar' }],
 }
@@ -66,6 +67,24 @@ describe('suggestions for a person', () => {
 
   it('lists every person right after the @, without "Create …"', () => {
     expect(names('person', '')).toEqual(['Wife', 'Son', 'My wife'])
+  })
+})
+
+describe('suggestions for a tag', () => {
+  it('offers the tags that hold the typed text, whatever its letter case', () => {
+    expect(names('tag', 'HOME')).toEqual(['home-ag', 'Home dz', '+HOME'])
+  })
+
+  it('offers "Create …" for an unknown tag, keeping the letter case typed', () => {
+    expect(names('tag', 'Bribe')).toEqual(['+Bribe'])
+  })
+
+  it('does not offer "Create …" when a tag has that name', () => {
+    expect(names('tag', 'GIFT')).toEqual(['gift'])
+  })
+
+  it('lists every tag right after the #, without "Create …"', () => {
+    expect(names('tag', '')).toEqual(['home-ag', 'gift', 'Home dz'])
   })
 })
 
@@ -155,6 +174,10 @@ describe('the text a taken suggestion writes', () => {
   it('writes an event or shop name as one word', () => {
     expect(takenText('event', 'Ramadan 2026')).toBe('Ramadan_2026')
     expect(takenText('shop', 'Ak gaya')).toBe('Ak_gaya')
+  })
+
+  it('writes a tag name as one word', () => {
+    expect(takenText('tag', 'Home dz')).toBe('Home_dz')
   })
 
   it('writes an item name as it is, because an item runs over spaces', () => {

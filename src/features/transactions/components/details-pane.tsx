@@ -23,6 +23,7 @@ interface DetailsPaneProps {
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   events: { id: string; name: string; startDate: string | null; endDate: string | null }[]
   shops: { id: string; name: string }[]
   /** Every one, archived ones too, because a row may keep one. */
@@ -36,6 +37,7 @@ export function DetailsPane({
   looks,
   items,
   people,
+  tags,
   events,
   shops,
   categories,
@@ -59,6 +61,7 @@ export function DetailsPane({
     today,
     items,
     people,
+    tags,
     events,
     shops,
     categories,
@@ -67,6 +70,7 @@ export function DetailsPane({
   const active = {
     items,
     people,
+    tags,
     events,
     shops,
     categories: categories.filter(({ archived }) => !archived),
@@ -174,7 +178,7 @@ export function DetailsPane({
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>
         <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {asQuickLine(row, { items, people, events, shops, categories, wallets })}
+          {asQuickLine(row, { items, people, tags, events, shops, categories, wallets })}
         </code>
       </div>
 

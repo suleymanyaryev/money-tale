@@ -12,6 +12,10 @@ const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'son', name: 'Son' },
 ]
+const tags = [
+  { id: 'home-ag', name: 'home-ag' },
+  { id: 'gift', name: 'gift' },
+]
 const events = [{ id: 'renovation', name: 'Renovation' }]
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
@@ -26,6 +30,7 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   categoryId: 'taxi',
   itemId: null,
   personIds: [],
+  tagIds: [],
   eventId: null,
   shopId: null,
   note: '',
@@ -49,6 +54,7 @@ const meta = preview.meta({
     looks,
     itemNames,
     people,
+    tags,
     events,
     wallets,
     currency: 'TMT',
@@ -79,6 +85,12 @@ export const WithItem = meta.story({
 export const WithPeople = meta.story({
   args: {
     card: card([row('a', { itemId: 'potato', personIds: ['wife', 'son'], note: 'market' })], -2000),
+  },
+})
+
+export const WithTags = meta.story({
+  args: {
+    card: card([row('a', { personIds: ['wife'], tagIds: ['home-ag', 'gift'] })], -2000),
   },
 })
 

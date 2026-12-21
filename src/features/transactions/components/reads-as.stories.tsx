@@ -12,6 +12,10 @@ const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'my-son', name: 'My son' },
 ]
+const tags = [
+  { id: 'home-ag', name: 'home-ag' },
+  { id: 'my-tag', name: 'My tag' },
+]
 const events = [{ id: 'ramadan', name: 'Ramadan 2026' }]
 const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
 const wallets = [
@@ -25,6 +29,7 @@ const args = (text: string) => ({
   wallets,
   items,
   people,
+  tags,
   events,
   shops,
   reading: readQuickLine({
@@ -33,6 +38,7 @@ const args = (text: string) => ({
     wallets,
     items,
     people,
+    tags,
     events,
     shops,
     lastCategories: { potato: 'taxi' },
@@ -82,19 +88,34 @@ export const WithPeople = meta.story({
   },
 })
 
-export const WithAnEventAndAShop = meta.story({
-  args: args('^ramadan_2026 shop:ak_gaya potato 40'),
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
-    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
-  },
-})
-
 export const APersonTypedTwice = meta.story({
   args: args('@wife @Wife 20'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('@Wife twice, kept once')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const WithTags = meta.story({
+  args: args('#home-ag #my_tag chocolate 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#home-ag #My_tag')).toBeVisible()
+  },
+})
+
+export const ATagTypedTwice = meta.story({
+  args: args('#home-ag #Home-Ag 20'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('#Home-Ag twice, kept once')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const WithAnEventAndAShop = meta.story({
+  args: args('^ramadan_2026 shop:ak_gaya potato 40'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
+    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
   },
 })
 

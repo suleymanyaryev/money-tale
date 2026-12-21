@@ -13,6 +13,7 @@ export interface ListedTransaction {
   personIds: string[]
   eventId: string | null
   shopId: string | null
+  tagIds: string[]
   note: string
   toFinish: number
   createdAt: string

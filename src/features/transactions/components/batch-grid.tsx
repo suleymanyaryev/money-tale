@@ -23,6 +23,7 @@ interface BatchGridProps {
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -34,6 +35,7 @@ const titles: Record<GridField, string> = {
   category: 'Category',
   wallet: 'Wallet',
   people: 'People',
+  tags: 'Tags',
   event: 'Event',
   note: 'Note',
   more: 'More',
@@ -48,6 +50,7 @@ export function BatchGrid({
   people,
   events,
   shops,
+  tags,
   categories,
   wallets,
 }: BatchGridProps) {
@@ -86,6 +89,7 @@ export function BatchGrid({
       people,
       events,
       shops,
+      tags,
       categories,
       wallets,
     }
@@ -194,7 +198,7 @@ export function BatchGrid({
                   first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   lists={lists}
-                  editorLists={{ items, people, events, shops, ...active }}
+                  editorLists={{ items, people, tags, events, shops, ...active }}
                   onEnd={(field, end, key) => void onEnd(row, field, end, key)}
                   focusRef={focusRef}
                 />

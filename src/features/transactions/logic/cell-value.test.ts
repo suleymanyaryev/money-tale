@@ -20,6 +20,10 @@ const lists = {
     { id: 'wife', name: 'Wife' },
     { id: 'my-wife', name: 'My wife' },
   ],
+  tags: [
+    { id: 'home-ag', name: 'home-ag' },
+    { id: 'my-tag', name: 'My tag' },
+  ],
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
 }
@@ -33,6 +37,7 @@ const baseRow: GridRow = {
   categoryId: null,
   walletId: 'cash',
   personIds: [],
+  tagIds: [],
   eventId: null,
   shopId: null,
   note: '',
@@ -143,6 +148,13 @@ describe('reading a cell', () => {
     })
   })
 
+  it('does not change tags from a cell yet', () => {
+    expect(readCell('tags', '#home-ag', lists)).toEqual({
+      ok: false,
+      reason: 'Tags cannot be changed here yet.',
+    })
+  })
+
   it('does not change the event or the shop from a cell yet', () => {
     expect(readCell('event', '^ramadan_2026', lists)).toEqual({
       ok: false,
@@ -176,6 +188,7 @@ describe('the text of a cell', () => {
     categoryId: 'taxi',
     walletId: 'cash',
     personIds: ['wife', 'my-wife'],
+    tagIds: ['home-ag', 'my-tag'],
     eventId: 'ramadan',
     shopId: 'ak-gaya',
     note: 'x',
@@ -188,6 +201,7 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
     expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
+    expect(cellText(row, 'tags', lists)).toBe('#home-ag #My_tag')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
     expect(cellText(row, 'event', lists)).toBe('^Ramadan_2026')
@@ -216,6 +230,7 @@ describe('the text of a cell', () => {
       categoryId: null,
       amount: null,
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
     }
@@ -223,6 +238,7 @@ describe('the text of a cell', () => {
     expect(cellText(empty, 'category', lists)).toBe('')
     expect(cellText(empty, 'amount', lists)).toBe('')
     expect(cellText(empty, 'people', lists)).toBe('')
+    expect(cellText(empty, 'tags', lists)).toBe('')
     expect(cellText(empty, 'event', lists)).toBe('')
     expect(cellText(empty, 'more', lists)).toBe('date:2026-12-18')
   })

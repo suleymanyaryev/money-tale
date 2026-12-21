@@ -26,6 +26,7 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   personIds: row.personIds,
   eventId: row.eventId,
   shopId: row.shopId,
+  tagIds: row.tagIds,
   note: row.note,
   toFinish: row.toFinish === 1,
 })
@@ -53,6 +54,7 @@ export function gridRows(
             personIds: [],
             eventId: null,
             shopId: null,
+            tagIds: [],
             toFinish: unsaved.toFinish ?? false,
           },
         ]

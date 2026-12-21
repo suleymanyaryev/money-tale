@@ -117,6 +117,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     personIds: [],
     eventId: null,
     shopId: null,
+    tagIds: [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })

@@ -19,6 +19,7 @@ const queries = vi.hoisted(() => ({
   rates: {},
   items: {},
   people: {},
+  tags: {},
   events: {},
   shops: {},
   lastCategories: {},
@@ -29,6 +30,7 @@ const stored = vi.hoisted(() => ({
   rates: [] as unknown[],
   items: [] as unknown[],
   people: [] as unknown[],
+  tags: [] as unknown[],
   events: [] as unknown[],
   shops: [] as unknown[],
   lastCategories: [] as unknown[],
@@ -83,6 +85,9 @@ vi.mock('@/db/use-live-query', async () => {
       if (query === queries.people) {
         return stored.people
       }
+      if (query === queries.tags) {
+        return stored.tags
+      }
       if (query === queries.events) {
         return stored.events
       }
@@ -125,6 +130,8 @@ const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
 const addPerson = vi.hoisted(() => vi.fn())
 vi.mock('@/db/people', () => ({ peopleQuery: queries.people, addPerson }))
+const addTag = vi.hoisted(() => vi.fn())
+vi.mock('@/db/tags', () => ({ tagsQuery: queries.tags, addTag }))
 const addEvent = vi.hoisted(() => vi.fn())
 vi.mock('@/db/events', () => ({ eventsQuery: queries.events, addEvent }))
 const addShop = vi.hoisted(() => vi.fn())
@@ -166,6 +173,7 @@ function saved(
     categoryId: string | null
     itemId?: string | null
     personIds?: string[]
+    tagIds?: string[]
     eventId?: string | null
     shopId?: string | null
     date: string
@@ -183,6 +191,7 @@ function saved(
     itemId: input.itemId ?? null,
     // A live query returns the ids as JSON text.
     personIds: JSON.stringify(input.personIds ?? []),
+    tagIds: JSON.stringify(input.tagIds ?? []),
     eventId: input.eventId ?? null,
     shopId: input.shopId ?? null,
     note: '',
@@ -203,6 +212,11 @@ beforeEach(() => {
     { id: 'wife', name: 'Wife' },
     { id: 'my-son', name: 'My son' },
   ]
+  stored.tags = [
+    { id: 'home-ag', name: 'home-ag' },
+    { id: 'gift', name: 'gift' },
+    { id: 'my-tag', name: 'My tag' },
+  ]
   stored.events = [
     { id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null },
     { id: 'renovation', name: 'Renovation', startDate: null, endDate: null },
@@ -218,6 +232,11 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
+  addPerson.mockReset().mockImplementation((name: string) => {
+    stored.people = [...stored.people, { id: `new-${name}`, name }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
   addEvent.mockReset().mockImplementation((name: string) => {
     stored.events = [...stored.events, { id: `new-${name}`, name, startDate: null, endDate: null }]
     live.changed()
@@ -228,8 +247,8 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
-  addPerson.mockReset().mockImplementation((name: string) => {
-    stored.people = [...stored.people, { id: `new-${name}`, name }]
+  addTag.mockReset().mockImplementation((name: string) => {
+    stored.tags = [...stored.tags, { id: `new-${name}`, name }]
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
@@ -414,6 +433,7 @@ describe('entering a line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
       note: '',
@@ -536,6 +556,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   rate: 1,
   categoryId: null,
   personIds: '[]',
+  tagIds: '[]',
   eventId: null,
   shopId: null,
   note: '',
@@ -875,6 +896,7 @@ describe('entering the whole line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
       note: 'at the door',
@@ -1249,6 +1271,109 @@ describe('people', () => {
     expect(storedOf('People')).toBe('2 linked')
     expect(within(valueOf('People')).getByText('@Wife @My_son')).toBeTruthy()
     expect(within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son date:2026-12-18')).toBeTruthy()
+  })
+})
+
+describe('tags', () => {
+  it('shows the tags typed in Reads as, with their source', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#home-ag #my_tag 20')
+
+    expect(box().getByText('Tags').nextSibling?.textContent).toBe('#home-ag #My_tagtyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('warns of a tag typed twice above the red lines, and still saves', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#gift #Gift 20')
+    expect(box().getByText('#Gift twice, kept once')).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ tagIds: ['gift'] }))
+  })
+
+  it('says to pick or create for a tag that is not known, and saves nothing', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '#bribe 20{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Nothing saved. No tag “bribe”. Pick one, or choose Create …',
+    )
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addTag).not.toHaveBeenCalled()
+  })
+
+  it('suggests from the tags list after #, and writes the taken name with _', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #my')
+
+    expect(options()).toEqual(['My tag', 'Create “my”'])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', '20 #My_tag ')
+    expect(addTag).not.toHaveBeenCalled()
+  })
+
+  it('takes "Create …" for a tag on Tab, keeping the letter case typed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #Bribe_Fee{Tab}')
+
+    expect(addTag).toHaveBeenCalledWith('Bribe Fee')
+    expect(addPerson).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '20 #Bribe_Fee ')
+    expect(box().getByText('Tags').nextSibling?.textContent).toBe('#Bribe_Feetyped')
+  })
+
+  it('never takes "Create …" for a tag on a plain Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #bribe{Enter}')
+
+    expect(addTag).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('says why when the tag cannot be created', async () => {
+    addTag.mockRejectedValue(new IntegrityError('Another tag already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 #bribe{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain('Another tag already has this name.')
+  })
+
+  it('saves a line with two people and two tags, and shows both in its row, the grid and the details pane', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '@wife @my_son #home-ag #gift /taxi 20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ personIds: ['wife', 'my-son'], tagIds: ['home-ag', 'gift'] }),
+    )
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('@Wife @My_son · #home-ag #gift · Cash')).toBeTruthy()
+    expect(
+      within(screen.getByRole('grid', { name: 'Batch' })).getByText('#home-ag #gift'),
+    ).toBeTruthy()
+
+    await user.click(within(card).getByRole('button'))
+    expect(storedOf('Tags')).toBe('2 linked')
+    expect(within(valueOf('Tags')).getByText('#home-ag #gift')).toBeTruthy()
+    expect(
+      within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son #home-ag #gift date:2026-12-18'),
+    ).toBeTruthy()
   })
 })
 
@@ -1640,6 +1765,7 @@ describe('the batch grid', () => {
       categoryId: null,
       itemId: null,
       personIds: [],
+      tagIds: [],
       eventId: null,
       shopId: null,
       note: '',
@@ -1811,7 +1937,7 @@ describe('the batch grid', () => {
     render(<TransactionsPage />)
     await enterTwo(user)
 
-    await user.keyboard('{ArrowUp}lllllll')
+    await user.keyboard('{ArrowUp}llllllll')
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
@@ -1968,6 +2094,7 @@ describe('the details pane', () => {
       'Amount',
       'Wallet',
       'People',
+      'Tags',
       'Event',
       'Shop',
       'Date',
@@ -1979,6 +2106,7 @@ describe('the details pane', () => {
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
     expect(storedOf('Wallet')).toBe('TMT, rate 1')
     expect(storedOf('People')).toBe('none')
+    expect(storedOf('Tags')).toBe('none')
     expect(storedOf('Event')).toBe('none')
     expect(storedOf('Shop')).toBe('none')
     expect(storedOf('Date')).toBe('2026-12-18')
@@ -2096,7 +2224,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -2161,7 +2289,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -2181,7 +2309,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

@@ -15,3 +15,9 @@ export const shopText = (shopId: string | null, shops: { id: string; name: strin
   const shop = shops.find(({ id }) => id === shopId)
   return shop ? `shop:${oneWord(shop.name)}` : ''
 }
+
+export const tagsText = (tagIds: string[], tags: { id: string; name: string }[]) =>
+  tagIds
+    .flatMap((tagId) => tags.find(({ id }) => id === tagId) ?? [])
+    .map(({ name }) => `#${oneWord(name)}`)
+    .join(' ')

@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
-import { eventText, peopleText, shopText } from './marker-text'
+import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = [
@@ -10,6 +10,7 @@ export const gridFields = [
   'category',
   'wallet',
   'people',
+  'tags',
   'event',
   'note',
   'more',
@@ -31,6 +32,7 @@ export interface GridRow {
   personIds: string[]
   eventId: string | null
   shopId: string | null
+  tagIds: string[]
   note: string
   toFinish: boolean
 }
@@ -48,6 +50,7 @@ interface NamedLists {
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
 }
 
 /** What is stored for the field, as the fields of a change. */
@@ -108,6 +111,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     }
     case 'people': {
       return { ok: false, reason: 'People cannot be changed here yet.' }
+    }
+    case 'tags': {
+      return { ok: false, reason: 'Tags cannot be changed here yet.' }
     }
     case 'event': {
       return { ok: false, reason: 'The event cannot be changed here yet.' }
@@ -177,6 +183,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'people': {
       return peopleText(row.personIds, lists.people)
+    }
+    case 'tags': {
+      return tagsText(row.tagIds, lists.tags)
     }
     case 'event': {
       return eventText(row.eventId, lists.events)
