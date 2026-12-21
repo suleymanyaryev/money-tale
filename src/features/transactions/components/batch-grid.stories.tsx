@@ -18,6 +18,8 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   categoryId: 'taxi',
   walletId: 'cash',
   personIds: [],
+  eventId: null,
+  shopId: null,
   note: 'airport',
   toFinish: false,
   ...extra,
@@ -39,6 +41,8 @@ const meta = preview.meta({
       { id: 'wife', name: 'Wife' },
       { id: 'my-son', name: 'My son' },
     ],
+    events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+    shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
     categories: [
       { id: 'taxi', name: 'Taxi', archived: 0 },
       { id: 'salary', name: 'Salary', archived: 0 },
@@ -71,6 +75,14 @@ export const WithPeople = meta.story({
   args: { rows: [row('a', { personIds: ['wife', 'my-son'] })] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+  },
+})
+
+export const WithAnEventAndAShop = meta.story({
+  args: { rows: [row('a', { eventId: 'ramadan', shopId: 'ak-gaya' })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
+    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
   },
 })
 

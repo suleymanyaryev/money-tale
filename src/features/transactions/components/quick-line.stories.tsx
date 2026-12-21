@@ -17,6 +17,8 @@ const meta = preview.meta({
     ],
     items: [{ id: 'potato', name: 'Potato' }],
     people: [{ id: 'wife', name: 'Wife' }],
+    events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+    shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
     lastCategories: {},
     date: '2026-12-18',
     walletId: 'cash',

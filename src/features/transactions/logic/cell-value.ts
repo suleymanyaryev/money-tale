@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
-import { peopleText } from './marker-text'
+import { eventText, peopleText, shopText } from './marker-text'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = [
@@ -10,12 +10,13 @@ export const gridFields = [
   'category',
   'wallet',
   'people',
+  'event',
   'note',
   'more',
 ] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date, which the details pane edits on its own. */
-export type CellField = GridField | 'date'
+/** The grid's fields, and the date and the shop, which the details pane edits on its own. */
+export type CellField = GridField | 'date' | 'shop'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -28,6 +29,8 @@ export interface GridRow {
   categoryId: string | null
   walletId: string
   personIds: string[]
+  eventId: string | null
+  shopId: string | null
   note: string
   toFinish: boolean
 }
@@ -43,6 +46,8 @@ interface NamedLists {
   categories: { id: string; name: string; archived?: number }[]
   wallets: { id: string; name: string; archived?: number }[]
   people: { id: string; name: string }[]
+  events: { id: string; name: string }[]
+  shops: { id: string; name: string }[]
 }
 
 /** What is stored for the field, as the fields of a change. */
@@ -104,6 +109,12 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'people': {
       return { ok: false, reason: 'People cannot be changed here yet.' }
     }
+    case 'event': {
+      return { ok: false, reason: 'The event cannot be changed here yet.' }
+    }
+    case 'shop': {
+      return { ok: false, reason: 'The shop cannot be changed here yet.' }
+    }
     case 'date': {
       return readDate(typed, lists.today)
     }
@@ -129,6 +140,8 @@ function readMore(typed: string, today: string): CellReading {
         return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
       }
       change.date = date
+    } else if (word.startsWith('shop:')) {
+      return { ok: false, reason: 'The shop cannot be changed here yet.' }
     } else {
       return { ok: false, reason: 'Only ? and date: go in More.' }
     }
@@ -165,6 +178,12 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'people': {
       return peopleText(row.personIds, lists.people)
     }
+    case 'event': {
+      return eventText(row.eventId, lists.events)
+    }
+    case 'shop': {
+      return shopText(row.shopId, lists.shops)
+    }
     case 'date': {
       return row.date
     }
@@ -173,7 +192,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'more': {
       const date = row.date === lists.batchDate ? '' : `date:${row.date}`
-      return [date, row.toFinish ? '?' : ''].filter(Boolean).join(' ')
+      return [date, shopText(row.shopId, lists.shops), row.toFinish ? '?' : '']
+        .filter(Boolean)
+        .join(' ')
     }
   }
 }

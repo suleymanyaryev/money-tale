@@ -10,6 +10,7 @@ interface DayCardProps {
   looks: Map<string, CategoryLook>
   itemNames: Map<string, string>
   people: { id: string; name: string }[]
+  events: { id: string; name: string }[]
   wallets: Map<string, { name: string; currency: CurrencyCode }>
   /** The currency of the day's total. */
   currency: CurrencyCode
@@ -29,6 +30,7 @@ export function DayCard({
   looks,
   itemNames,
   people,
+  events,
   wallets,
   currency,
   showWallet,
@@ -69,6 +71,7 @@ export function DayCard({
               look={row.categoryId ? looks.get(row.categoryId) : undefined}
               itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
               people={people}
+              events={events}
               currency={wallet.currency}
               walletName={showWallet ? wallet.name : undefined}
               chosen={row.id === chosenId}

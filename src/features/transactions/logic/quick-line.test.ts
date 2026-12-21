@@ -19,6 +19,14 @@ const people = [
   { id: 'son', name: 'Son' },
   { id: 'my-wife', name: 'My wife' },
 ]
+const events = [
+  { id: 'ramadan', name: 'Ramadan 2026' },
+  { id: 'renovation', name: 'Renovation' },
+]
+const shops = [
+  { id: 'ak-gaya', name: 'Ak gaya' },
+  { id: 'bereket', name: 'Bereket bazaar' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
@@ -32,6 +40,8 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     wallets,
     items,
     people,
+    events,
+    shops,
     lastCategories,
     date: '2026-12-10',
     walletId,
@@ -50,6 +60,8 @@ describe('reading an amount', () => {
       categoryId: null,
       itemId: null,
       personIds: [],
+      eventId: null,
+      shopId: null,
       note: '',
       toFinish: true,
     })
@@ -526,11 +538,134 @@ describe('reading people', () => {
   })
 })
 
+describe('reading an event', () => {
+  it('reads ^ and a known name, with _ for a space and whatever its letter case', () => {
+    const reading = read('^Ramadan_2026 potato 40')
+    expect(reading.pieces).toEqual([
+      { kind: 'event', start: 0, end: 13, eventId: 'ramadan' },
+      { kind: 'item', start: 14, end: 20, itemId: 'potato' },
+      { kind: 'amount', start: 21, end: 23, minor: 4000 },
+    ])
+    expect(reading.draft).toMatchObject({ eventId: 'ramadan', itemId: 'potato', amount: 4000 })
+    expect(read('40 ^RAMADAN_2026').draft?.eventId).toBe('ramadan')
+    expect(read('^ramadan 40').draft).toBeUndefined()
+  })
+
+  it('says Event in the fields, with the id', () => {
+    expect(read('^renovation 40').fields?.eventId).toBe('renovation')
+    expect(read('40').fields?.eventId).toBeNull()
+    expect(read('40').draft?.eventId).toBeNull()
+  })
+
+  it('cannot read an event that is not in the list, and says to pick or create', () => {
+    const reading = read('^ramazan 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 8,
+      reason: 'No event “ramazan”. Pick one, or choose Create …',
+    })
+  })
+
+  it('cannot read a bare ^', () => {
+    expect(unreadable('^ 40')[0]?.reason).toBe('Type an event name after ^.')
+  })
+
+  it('cannot read two different events', () => {
+    const reading = read('^renovation ^ramadan_2026 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A line has one event.')
+    expect(reading.fields?.eventId).toBe('renovation')
+  })
+
+  it('keeps the same event typed twice once, warns, and still saves', () => {
+    const reading = read('^ramadan_2026 ^Ramadan_2026 40')
+    expect(reading.draft?.eventId).toBe('ramadan')
+    expect(reading.warnings).toEqual(['^Ramadan_2026 twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('names the event being typed at the end, for the suggestions', () => {
+    expect(read('5 ^ram').typing).toEqual({ list: 'event', start: 3, end: 6, text: 'ram' })
+    expect(read('5 ^ramadan_2').typing).toEqual({
+      list: 'event',
+      start: 3,
+      end: 12,
+      text: 'ramadan 2',
+    })
+    expect(read('5 ^').typing).toEqual({ list: 'event', start: 3, end: 3, text: '' })
+    expect(read('^renovation ').typing).toBeUndefined()
+  })
+})
+
+describe('reading a shop', () => {
+  it('reads shop: and a known name, with _ for a space and whatever its letter case', () => {
+    const reading = read('shop:Ak_gaya potato 40')
+    expect(reading.pieces).toEqual([
+      { kind: 'shop', start: 0, end: 12, shopId: 'ak-gaya' },
+      { kind: 'item', start: 13, end: 19, itemId: 'potato' },
+      { kind: 'amount', start: 20, end: 22, minor: 4000 },
+    ])
+    expect(reading.draft).toMatchObject({ shopId: 'ak-gaya', itemId: 'potato', amount: 4000 })
+    expect(read('40 shop:BEREKET_BAZAAR').draft?.shopId).toBe('bereket')
+    expect(read('shop:ak gaya 40').draft).toBeUndefined()
+  })
+
+  it('says Shop in the fields, with the id', () => {
+    expect(read('shop:bereket_bazaar 40').fields?.shopId).toBe('bereket')
+    expect(read('40').fields?.shopId).toBeNull()
+    expect(read('40').draft?.shopId).toBeNull()
+  })
+
+  it('cannot read a shop that is not in the list, and says to pick or create', () => {
+    const reading = read('shop:bazaar 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 11,
+      reason: 'No shop “bazaar”. Pick one, or choose Create …',
+    })
+  })
+
+  it('cannot read a bare shop:', () => {
+    expect(unreadable('shop: 40')[0]?.reason).toBe('Type a shop name after shop:.')
+  })
+
+  it('cannot read two different shops', () => {
+    const reading = read('shop:ak_gaya shop:bereket_bazaar 40')
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A line has one shop.')
+    expect(reading.fields?.shopId).toBe('ak-gaya')
+  })
+
+  it('keeps the same shop typed twice once, warns, and still saves', () => {
+    const reading = read('shop:ak_gaya shop:Ak_gaya 40')
+    expect(reading.draft?.shopId).toBe('ak-gaya')
+    expect(reading.warnings).toEqual(['shop:Ak_gaya twice, kept once'])
+    expect(reading.cannotSave).toBeUndefined()
+  })
+
+  it('names the shop being typed at the end, for the suggestions', () => {
+    expect(read('5 shop:ak_g').typing).toEqual({ list: 'shop', start: 7, end: 11, text: 'ak g' })
+    expect(read('5 shop:').typing).toEqual({ list: 'shop', start: 7, end: 7, text: '' })
+    expect(read('shop:ak_gaya ').typing).toBeUndefined()
+  })
+
+  it('reads an event, a shop and a person on one line', () => {
+    expect(read('^ramadan_2026 shop:ak_gaya @wife potato 40').draft).toMatchObject({
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+      personIds: ['wife'],
+      itemId: 'potato',
+    })
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['#bribe', 'Tags come in milestone 5.'],
-    ['^ramadan', 'Events come in milestone 5.'],
-    ['shop:ak gaya', 'Shops come in milestone 5.'],
     ['x2', 'Quantity comes in milestone 7.'],
     ['x1.21 kg', 'Quantity comes in milestone 7.'],
     ['*9.62', 'Price per unit comes in milestone 7.'],

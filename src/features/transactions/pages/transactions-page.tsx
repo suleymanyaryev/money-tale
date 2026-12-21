@@ -1,8 +1,10 @@
 import { ArrowLeft } from 'lucide-react'
 import { categoriesQuery } from '@/db/categories'
+import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
+import { shopsQuery } from '@/db/shops'
 import {
   lastCategoryOfItemsQuery,
   transactionsByIdsQuery,
@@ -40,6 +42,8 @@ export function TransactionsPage() {
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
   const people = useLiveQuery(peopleQuery)
+  const events = useLiveQuery(eventsQuery)
+  const shops = useLiveQuery(shopsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -60,6 +64,8 @@ export function TransactionsPage() {
     !categories ||
     !items ||
     !people ||
+    !events ||
+    !shops ||
     !lastCategoryRows ||
     !rates ||
     !main ||
@@ -102,6 +108,7 @@ export function TransactionsPage() {
           looks={looks}
           itemNames={itemNames}
           people={people}
+          events={events}
           month={month}
           cards={dayCards(rows, today, !shownWallet)}
           addingDate={adding ? date : undefined}
@@ -125,6 +132,8 @@ export function TransactionsPage() {
                 categories={categories}
                 items={items}
                 people={people}
+                events={events}
+                shops={shops}
                 lastCategories={lastCategories}
                 looks={looks}
                 date={date}
@@ -153,6 +162,8 @@ export function TransactionsPage() {
               looks={looks}
               items={items}
               people={people}
+              events={events}
+              shops={shops}
               categories={categories}
               wallets={wallets}
             />

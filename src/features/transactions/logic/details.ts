@@ -2,7 +2,7 @@ import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
-import { peopleText } from './marker-text'
+import { eventText, peopleText, shopText } from './marker-text'
 import { oneWord } from './quick-line'
 
 export const detailFields = [
@@ -11,6 +11,8 @@ export const detailFields = [
   'amount',
   'wallet',
   'people',
+  'event',
+  'shop',
   'date',
   'note',
   'finish',
@@ -33,13 +35,15 @@ interface StoredContext {
   /** Missing when the transaction has no category. */
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  /** Missing when the transaction has no event. */
+  event: { startDate: string | null; endDate: string | null } | undefined
 }
 
 /** What is kept for the field, in words and never as an id. */
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName }: StoredContext,
+  { currency, categoryKind, itemName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
@@ -57,6 +61,12 @@ export function storedAs(
     case 'people': {
       return row.personIds.length > 0 ? `${row.personIds.length} linked` : 'none'
     }
+    case 'event': {
+      return eventDates(row.eventId, event)
+    }
+    case 'shop': {
+      return row.shopId ? 'linked' : 'none'
+    }
     case 'date': {
       return row.date
     }
@@ -69,18 +79,39 @@ export function storedAs(
   }
 }
 
+function eventDates(eventId: string | null, event: StoredContext['event']) {
+  if (!eventId) {
+    return 'none'
+  }
+  if (event?.startDate && event.endDate) {
+    return `${event.startDate} to ${event.endDate}`
+  }
+  if (event?.startDate) {
+    return `from ${event.startDate}`
+  }
+  if (event?.endDate) {
+    return `until ${event.endDate}`
+  }
+  return 'linked, no dates'
+}
+
 interface Names {
   items: { id: string; name: string }[]
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   people: { id: string; name: string }[]
+  events: { id: string; name: string }[]
+  shops: { id: string; name: string }[]
 }
 
 /**
  * The transaction in the quick line's shorthand. The order keeps every name apart from the next:
  * an amount ends the item, and a marker ends a category or a wallet.
  */
-export function asQuickLine(row: ListedTransaction, { items, categories, wallets, people }: Names) {
+export function asQuickLine(
+  row: ListedTransaction,
+  { items, categories, wallets, people, events, shops }: Names,
+) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   return [
@@ -89,6 +120,8 @@ export function asQuickLine(row: ListedTransaction, { items, categories, wallets
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),
+    eventText(row.eventId, events),
+    shopText(row.shopId, shops),
     // The whole date, because a short one reads as the latest such day, which may be another year.
     `date:${row.date}`,
     row.toFinish === 1 && '?',

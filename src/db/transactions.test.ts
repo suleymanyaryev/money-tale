@@ -73,6 +73,22 @@ async function insertPerson(id: string) {
   ])
 }
 
+async function insertEvent() {
+  await tx.execute(
+    'INSERT INTO events (id, name, start_date, end_date, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?)',
+    ['ramadan', 'ramadan', 'now', 'now'],
+  )
+}
+
+async function insertShop() {
+  await tx.execute('INSERT INTO shops (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    'ak-gaya',
+    'ak-gaya',
+    'now',
+    'now',
+  ])
+}
+
 const draft = (extra = {}) => ({
   date: '2026-12-18',
   walletId: seed.tmtWallet,
@@ -80,6 +96,8 @@ const draft = (extra = {}) => ({
   categoryId: seed.expense as string | null,
   itemId: null as string | null,
   personIds: [] as string[],
+  eventId: null as string | null,
+  shopId: null as string | null,
   note: '',
   toFinish: false,
   ...extra,
@@ -237,6 +255,34 @@ describe('adding a transaction with people', () => {
   })
 })
 
+describe('adding a transaction with an event and a shop', () => {
+  beforeEach(async () => {
+    await insertEvent()
+    await insertShop()
+  })
+
+  it('keeps the event and the shop', async () => {
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
+  })
+
+  it('keeps no event and no shop when none is given', async () => {
+    const row = await addTransaction(draft())
+    expect(await stored(row.id)).toMatchObject({ event_id: null, shop_id: null })
+  })
+
+  it.each([
+    ['an event', { eventId: 'nowhere' }, 'The event no longer exists'],
+    ['a shop', { shopId: 'nowhere' }, 'The shop no longer exists'],
+  ])('refuses %s that is gone and stores nothing', async (_name, extra, message) => {
+    const failure = addTransaction(draft(extra))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(message)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+})
+
 describe('reading transactions', () => {
   it('lists a month, newest day first and in entering order within a day', async () => {
     const first = await addTransaction(draft({ date: '2026-12-02' }))
@@ -282,6 +328,21 @@ describe('reading transactions', () => {
     const chosen = await compiled(transactionsByIdsQuery([both.id]))
     const chosenIds = JSON.parse(chosen[0]!.personIds as string) as string[]
     expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
+  })
+
+  it('returns the event and the shop of each transaction', async () => {
+    await insertEvent()
+    await insertShop()
+    const both = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    const none = await addTransaction(draft())
+
+    const month = await compiled(transactionsOfMonthQuery('2026-12'))
+    const byId = Object.fromEntries(month.map((row) => [row.id as string, row]))
+    expect(byId[both.id]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+    expect(byId[none.id]).toMatchObject({ eventId: null, shopId: null })
+
+    const chosen = await compiled(transactionsByIdsQuery([both.id]))
+    expect(chosen[0]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
   })
 
   it('lists the transactions with the given ids', async () => {
@@ -350,6 +411,15 @@ describe('changing a transaction', () => {
       category_id: seed.expense,
       created_at: row.created_at,
     })
+  })
+
+  it('keeps the event and the shop when other fields change', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+
+    await changeTransaction(row.id, { note: 'later' })
+    expect(await stored(row.id)).toMatchObject({ event_id: 'ramadan', shop_id: 'ak-gaya' })
   })
 
   it('keeps the minus when the amount changes, and the plus of an income', async () => {
@@ -543,6 +613,37 @@ describe('deleting and restoring a transaction', () => {
     expect(await stored(row.id)).toBeNull()
     expect(await links(row.id)).toEqual([])
   })
+
+  it('restores the event and the shop with the row', async () => {
+    await insertEvent()
+    await insertShop()
+    const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+    const before = await stored(row.id)
+
+    const deleted = await deleteTransaction(row.id)
+    await restoreTransaction(deleted)
+
+    expect(await stored(row.id)).toEqual(before)
+  })
+
+  it.each([
+    ['event', 'DELETE FROM events WHERE id = ?', 'ramadan', 'The event no longer exists'],
+    ['shop', 'DELETE FROM shops WHERE id = ?', 'ak-gaya', 'The shop no longer exists'],
+  ])(
+    'refuses to restore, naming the %s, when it was deleted since',
+    async (_name, sql, id, message) => {
+      await insertEvent()
+      await insertShop()
+      const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
+      const deleted = await deleteTransaction(row.id)
+      await tx.execute(sql, [id])
+
+      const failure = restoreTransaction(deleted)
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow(message)
+      expect(await stored(row.id)).toBeNull()
+    },
+  )
 
   it('refuses to delete a transaction that is gone', async () => {
     await expect(deleteTransaction('nowhere')).rejects.toThrow(IntegrityError)

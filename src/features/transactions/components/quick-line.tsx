@@ -26,6 +26,8 @@ interface QuickLineProps {
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  events: { id: string; name: string }[]
+  shops: { id: string; name: string }[]
   lastCategories: Record<string, string>
   date: string
   walletId: string
@@ -46,6 +48,8 @@ export function QuickLine({
   wallets,
   items,
   people,
+  events,
+  shops,
   lastCategories,
   date,
   walletId,
@@ -64,6 +68,8 @@ export function QuickLine({
     wallets,
     items,
     people,
+    events,
+    shops,
     lastCategories,
     date,
     walletId,
@@ -71,7 +77,14 @@ export function QuickLine({
   })
   const { typing } = reading
   const suggestions = typing
-    ? suggestionsFor(typing.list, typing.text, { items, categories, wallets, people })
+    ? suggestionsFor(typing.list, typing.text, {
+        items,
+        categories,
+        wallets,
+        people,
+        events,
+        shops,
+      })
     : []
   const highlight = highlighted(suggestions, moved)
 
@@ -103,7 +116,7 @@ export function QuickLine({
 
   async function take(suggestion: Suggestion) {
     const created = suggestion.create
-      ? await createName(typing!.list as 'item' | 'person', suggestion.name)
+      ? await createName(typing!.list as 'item' | 'person' | 'event' | 'shop', suggestion.name)
       : undefined
     if (created && 'refusal' in created) {
       setRefusal(created.refusal)
@@ -194,6 +207,8 @@ export function QuickLine({
           categories={categories}
           items={items}
           people={people}
+          events={events}
+          shops={shops}
         />
       </div>
     </div>

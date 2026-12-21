@@ -12,6 +12,8 @@ const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'my-son', name: 'My son' },
 ]
+const events = [{ id: 'ramadan', name: 'Ramadan 2026' }]
+const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -23,12 +25,16 @@ const args = (text: string) => ({
   wallets,
   items,
   people,
+  events,
+  shops,
   reading: readQuickLine({
     text,
     categories,
     wallets,
     items,
     people,
+    events,
+    shops,
     lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
@@ -73,6 +79,14 @@ export const WithPeople = meta.story({
   args: args('@wife @my_son chocolate 20'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+  },
+})
+
+export const WithAnEventAndAShop = meta.story({
+  args: args('^ramadan_2026 shop:ak_gaya potato 40'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
+    await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
   },
 })
 

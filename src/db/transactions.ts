@@ -18,6 +18,8 @@ const transactionColumns = [
   'note',
   'to_finish as toFinish',
   'created_at as createdAt',
+  'event_id as eventId',
+  'shop_id as shopId',
 ] as const
 
 /** The ids of the people, as JSON text, because a live query returns plain rows. */
@@ -68,6 +70,8 @@ export interface TransactionDraft {
   itemId: string | null
   /** A repeated id is stored once. */
   personIds: string[]
+  eventId: string | null
+  shopId: string | null
   note: string
   toFinish: boolean
 }
@@ -93,6 +97,12 @@ export async function addTransaction(draft: TransactionDraft) {
     for (const personId of personIds) {
       await assertExists(tx, 'people', personId, 'The person')
     }
+    if (draft.eventId) {
+      await assertExists(tx, 'events', draft.eventId, 'The event')
+    }
+    if (draft.shopId) {
+      await assertExists(tx, 'shops', draft.shopId, 'The shop')
+    }
 
     const rate = await rateOn(tx, wallet.currency, draft.date)
     const now = new Date().toISOString()
@@ -108,6 +118,8 @@ export async function addTransaction(draft: TransactionDraft) {
       to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
       created_at: now,
       updated_at: now,
+      event_id: draft.eventId,
+      shop_id: draft.shopId,
     }
     await insertRow(tx, row)
     for (const personId of personIds) {
@@ -124,7 +136,7 @@ export async function addTransaction(draft: TransactionDraft) {
 /** A change keeps the rules of adding, but a wallet or category the row already has may be archived. */
 export async function changeTransaction(
   id: string,
-  changes: Partial<Omit<TransactionDraft, 'personIds'>>,
+  changes: Partial<Omit<TransactionDraft, 'personIds' | 'eventId' | 'shopId'>>,
 ) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
@@ -229,6 +241,12 @@ export async function restoreTransaction({ row, personLinks }: DeletedTransactio
     for (const link of personLinks) {
       await assertExists(tx, 'people', link.person_id, 'The person')
     }
+    if (row.event_id) {
+      await assertExists(tx, 'events', row.event_id, 'The event')
+    }
+    if (row.shop_id) {
+      await assertExists(tx, 'shops', row.shop_id, 'The shop')
+    }
     await insertRow(tx, row)
     for (const link of personLinks) {
       await insertPersonLink(tx, link)
@@ -265,7 +283,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -278,6 +296,8 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.to_finish,
       row.created_at,
       row.updated_at,
+      row.event_id,
+      row.shop_id,
     ],
   )
 }

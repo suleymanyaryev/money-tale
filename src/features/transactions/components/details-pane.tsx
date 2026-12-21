@@ -23,6 +23,8 @@ interface DetailsPaneProps {
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  events: { id: string; name: string; startDate: string | null; endDate: string | null }[]
+  shops: { id: string; name: string }[]
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -34,6 +36,8 @@ export function DetailsPane({
   looks,
   items,
   people,
+  events,
+  shops,
   categories,
   wallets,
 }: DetailsPaneProps) {
@@ -50,10 +54,21 @@ export function DetailsPane({
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const saved = savedRow(row)
-  const lists = { currency: wallet.currency, today, items, people, categories, wallets }
+  const lists = {
+    currency: wallet.currency,
+    today,
+    items,
+    people,
+    events,
+    shops,
+    categories,
+    wallets,
+  }
   const active = {
     items,
     people,
+    events,
+    shops,
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
@@ -148,6 +163,7 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
+              event={events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}
             />
@@ -158,7 +174,7 @@ export function DetailsPane({
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>
         <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {asQuickLine(row, { items, people, categories, wallets })}
+          {asQuickLine(row, { items, people, events, shops, categories, wallets })}
         </code>
       </div>
 

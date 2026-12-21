@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
-import { peopleText } from '../logic/marker-text'
+import { eventText, peopleText, shopText } from '../logic/marker-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
 interface ReadsAsProps {
@@ -12,9 +12,20 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   people: { id: string; name: string }[]
+  events: { id: string; name: string }[]
+  shops: { id: string; name: string }[]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, people }: ReadsAsProps) {
+export function ReadsAs({
+  text,
+  reading,
+  wallets,
+  categories,
+  items,
+  people,
+  events,
+  shops,
+}: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
@@ -53,6 +64,18 @@ export function ReadsAs({ text, reading, wallets, categories, items, people }: R
         value: peopleText(fields.personIds, people) || '—',
         source: fields.personIds.length > 0 ? 'typed' : '',
         muted: fields.personIds.length === 0,
+      },
+      {
+        field: 'Event',
+        value: eventText(fields.eventId, events) || '—',
+        source: fields.eventId ? 'typed' : '',
+        muted: !fields.eventId,
+      },
+      {
+        field: 'Shop',
+        value: shopText(fields.shopId, shops) || '—',
+        source: fields.shopId ? 'typed' : '',
+        muted: !fields.shopId,
       },
       {
         field: 'Date',

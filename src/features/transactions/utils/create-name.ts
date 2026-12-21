@@ -1,8 +1,10 @@
+import { addEvent } from '@/db/events'
 import { addItem } from '@/db/items'
 import { addPerson } from '@/db/people'
+import { addShop } from '@/db/shops'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 
-const adders = { item: addItem, person: addPerson }
+const adders = { item: addItem, person: addPerson, event: addEvent, shop: addShop }
 
 /** Makes the entry that "Create …" offered, in the list the name is typed for. */
 export async function createName(

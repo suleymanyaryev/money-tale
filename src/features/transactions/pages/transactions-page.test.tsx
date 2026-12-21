@@ -19,6 +19,8 @@ const queries = vi.hoisted(() => ({
   rates: {},
   items: {},
   people: {},
+  events: {},
+  shops: {},
   lastCategories: {},
 }))
 const stored = vi.hoisted(() => ({
@@ -27,6 +29,8 @@ const stored = vi.hoisted(() => ({
   rates: [] as unknown[],
   items: [] as unknown[],
   people: [] as unknown[],
+  events: [] as unknown[],
+  shops: [] as unknown[],
   lastCategories: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
@@ -79,6 +83,12 @@ vi.mock('@/db/use-live-query', async () => {
       if (query === queries.people) {
         return stored.people
       }
+      if (query === queries.events) {
+        return stored.events
+      }
+      if (query === queries.shops) {
+        return stored.shops
+      }
       if (query === queries.lastCategories) {
         return stored.lastCategories
       }
@@ -115,6 +125,10 @@ const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
 const addPerson = vi.hoisted(() => vi.fn())
 vi.mock('@/db/people', () => ({ peopleQuery: queries.people, addPerson }))
+const addEvent = vi.hoisted(() => vi.fn())
+vi.mock('@/db/events', () => ({ eventsQuery: queries.events, addEvent }))
+const addShop = vi.hoisted(() => vi.fn())
+vi.mock('@/db/shops', () => ({ shopsQuery: queries.shops, addShop }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
@@ -152,6 +166,8 @@ function saved(
     categoryId: string | null
     itemId?: string | null
     personIds?: string[]
+    eventId?: string | null
+    shopId?: string | null
     date: string
     walletId: string
   },
@@ -167,6 +183,8 @@ function saved(
     itemId: input.itemId ?? null,
     // A live query returns the ids as JSON text.
     personIds: JSON.stringify(input.personIds ?? []),
+    eventId: input.eventId ?? null,
+    shopId: input.shopId ?? null,
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     createdAt: id,
@@ -185,10 +203,28 @@ beforeEach(() => {
     { id: 'wife', name: 'Wife' },
     { id: 'my-son', name: 'My son' },
   ]
+  stored.events = [
+    { id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null },
+    { id: 'renovation', name: 'Renovation', startDate: null, endDate: null },
+  ]
+  stored.shops = [
+    { id: 'ak-gaya', name: 'Ak gaya' },
+    { id: 'bereket', name: 'Bereket bazaar' },
+  ]
   stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
   stored.rows = []
   addItem.mockReset().mockImplementation((name: string) => {
     stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  addEvent.mockReset().mockImplementation((name: string) => {
+    stored.events = [...stored.events, { id: `new-${name}`, name, startDate: null, endDate: null }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  addShop.mockReset().mockImplementation((name: string) => {
+    stored.shops = [...stored.shops, { id: `new-${name}`, name }]
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
@@ -378,6 +414,8 @@ describe('entering a line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      eventId: null,
+      shopId: null,
       note: '',
       toFinish: false,
     })
@@ -498,6 +536,8 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   rate: 1,
   categoryId: null,
   personIds: '[]',
+  eventId: null,
+  shopId: null,
   note: '',
   toFinish: 0,
   createdAt: id,
@@ -835,6 +875,8 @@ describe('entering the whole line', () => {
       categoryId: 'taxi',
       itemId: null,
       personIds: [],
+      eventId: null,
+      shopId: null,
       note: 'at the door',
       toFinish: false,
     })
@@ -1210,6 +1252,132 @@ describe('people', () => {
   })
 })
 
+describe('events and shops', () => {
+  it('shows the event and the shop typed in Reads as, with their source', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '^ramadan_2026 shop:ak_gaya potato 40')
+
+    expect(box().getByText('Event').nextSibling?.textContent).toBe('^Ramadan_2026typed')
+    expect(box().getByText('Shop').nextSibling?.textContent).toBe('shop:Ak_gayatyped')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
+  })
+
+  it('saves the event and the shop with the line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '^renovation shop:bereket_bazaar 40{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: 'renovation', shopId: 'bereket' }),
+    )
+  })
+
+  it.each([
+    ['^renovation ^ramadan_2026 40', 'A line has one event.'],
+    ['shop:ak_gaya shop:bereket_bazaar 40', 'A line has one shop.'],
+    ['^ramazan 40', 'No event “ramazan”. Pick one, or choose Create …'],
+    ['shop:bazaar 40', 'No shop “bazaar”. Pick one, or choose Create …'],
+  ])('cannot save %s, and says why', async (line, reason) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), line)
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByRole('status').textContent).toContain(`Nothing saved. ${reason}`)
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addEvent).not.toHaveBeenCalled()
+    expect(addShop).not.toHaveBeenCalled()
+  })
+
+  it('warns of the same event typed twice, and still saves', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '^renovation ^Renovation 20')
+    expect(box().getByText('^Renovation twice, kept once')).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'renovation' }))
+  })
+
+  it('suggests from the events and the shops, and writes the taken name with _', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 ^ra')
+    expect(options()).toEqual(['Ramadan 2026', 'Create “ra”'])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', '20 ^Ramadan_2026 ')
+
+    await user.type(quickLine(), 'shop:bere')
+    expect(options()).toEqual(['Bereket bazaar', 'Create “bere”'])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', '20 ^Ramadan_2026 shop:Bereket_bazaar ')
+    expect(addEvent).not.toHaveBeenCalled()
+    expect(addShop).not.toHaveBeenCalled()
+  })
+
+  it('takes "Create …" for an event and a shop on Tab, making an event with no dates', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 ^Eid_2027{Tab}')
+    await user.type(quickLine(), 'shop:Gul_bazaar{Tab}')
+
+    expect(addEvent).toHaveBeenCalledWith('Eid 2027')
+    expect(addShop).toHaveBeenCalledWith('Gul bazaar')
+    expect(addItem).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', '20 ^Eid_2027 shop:Gul_bazaar ')
+    expect(box().getByText('Event').nextSibling?.textContent).toBe('^Eid_2027typed')
+  })
+
+  it('never takes "Create …" for an event on a plain Enter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 ^eid{Enter}')
+
+    expect(addEvent).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('says why when the shop cannot be created', async () => {
+    addShop.mockRejectedValue(new IntegrityError('Another shop already has this name.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 shop:gul{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain('Another shop already has this name.')
+  })
+
+  it('shows the event in the day-card row and the grid, and both in the details pane, but the shop not in the row', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '^ramadan_2026 shop:ak_gaya /taxi 20{Enter}')
+
+    const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
+    expect(within(card).getByText('^Ramadan_2026 · Cash')).toBeTruthy()
+    const grid = within(screen.getByRole('grid', { name: 'Batch' }))
+    expect(grid.getByText('^Ramadan_2026')).toBeTruthy()
+    expect(grid.getByText('shop:Ak_gaya')).toBeTruthy()
+
+    await user.click(within(card).getByRole('button'))
+    expect(storedOf('Event')).toBe('from 2026-02-18')
+    expect(within(valueOf('Event')).getByText('^Ramadan_2026')).toBeTruthy()
+    expect(storedOf('Shop')).toBe('linked')
+    expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
+    expect(
+      within(pane()).getByText('20.00 /Taxi $Cash ^Ramadan_2026 shop:Ak_gaya date:2026-12-18'),
+    ).toBeTruthy()
+  })
+})
+
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
 describe('the example lines', () => {
@@ -1472,6 +1640,8 @@ describe('the batch grid', () => {
       categoryId: null,
       itemId: null,
       personIds: [],
+      eventId: null,
+      shopId: null,
       note: '',
       toFinish: false,
     })
@@ -1641,7 +1811,7 @@ describe('the batch grid', () => {
     render(<TransactionsPage />)
     await enterTwo(user)
 
-    await user.keyboard('{ArrowUp}llllll')
+    await user.keyboard('{ArrowUp}lllllll')
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
@@ -1792,12 +1962,25 @@ describe('the details pane', () => {
       within(fields())
         .getAllByRole('rowheader')
         .map((header) => header.textContent),
-    ).toEqual(['Item', 'Category', 'Amount', 'Wallet', 'People', 'Date', 'Note', 'To finish'])
+    ).toEqual([
+      'Item',
+      'Category',
+      'Amount',
+      'Wallet',
+      'People',
+      'Event',
+      'Shop',
+      'Date',
+      'Note',
+      'To finish',
+    ])
     expect(storedOf('Item')).toBe('none')
     expect(storedOf('Category')).toBe('expense category')
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
     expect(storedOf('Wallet')).toBe('TMT, rate 1')
     expect(storedOf('People')).toBe('none')
+    expect(storedOf('Event')).toBe('none')
+    expect(storedOf('Shop')).toBe('none')
     expect(storedOf('Date')).toBe('2026-12-18')
     expect(storedOf('Note')).toBe('kept as typed, 7 characters')
     expect(storedOf('To finish')).toBe('to finish: no')
@@ -1913,7 +2096,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -1978,7 +2161,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -1998,7 +2181,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

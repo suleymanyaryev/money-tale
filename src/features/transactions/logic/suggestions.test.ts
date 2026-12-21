@@ -6,9 +6,11 @@ const lists = {
   categories: [{ name: 'Taxi' }, { name: 'Fruits' }, { name: 'Fruits & veggies' }],
   wallets: [{ name: 'Cash' }, { name: 'Dollars' }],
   people: [{ name: 'Wife' }, { name: 'Son' }, { name: 'My wife' }],
+  events: [{ name: 'Ramadan 2026' }, { name: 'Renovation' }],
+  shops: [{ name: 'Ak gaya' }, { name: 'Bereket bazaar' }],
 }
 
-const names = (list: 'item' | 'category' | 'wallet' | 'person', text: string) =>
+const names = (list: Parameters<typeof suggestionsFor>[0], text: string) =>
   suggestionsFor(list, text, lists).map(({ name, create }) => (create ? `+${name}` : name))
 
 describe('suggestions for a name', () => {
@@ -64,6 +66,28 @@ describe('suggestions for a person', () => {
 
   it('lists every person right after the @, without "Create …"', () => {
     expect(names('person', '')).toEqual(['Wife', 'Son', 'My wife'])
+  })
+})
+
+describe('suggestions for an event and a shop', () => {
+  it('offers the events and the shops that hold the typed text', () => {
+    expect(names('event', 'REN')).toEqual(['Renovation', '+REN'])
+    expect(names('shop', 'baz')).toEqual(['Bereket bazaar', '+baz'])
+  })
+
+  it('offers "Create …" for an unknown event or shop, keeping the letter case typed', () => {
+    expect(names('event', 'Eid 2027')).toEqual(['+Eid 2027'])
+    expect(names('shop', 'Gül bazaar')).toEqual(['+Gül bazaar'])
+  })
+
+  it('does not offer "Create …" when the event or shop has that name', () => {
+    expect(names('event', 'renovation')).toEqual(['Renovation'])
+    expect(names('shop', 'ak gaya')).toEqual(['Ak gaya'])
+  })
+
+  it('lists every event or shop right after the marker, without "Create …"', () => {
+    expect(names('event', '')).toEqual(['Ramadan 2026', 'Renovation'])
+    expect(names('shop', '')).toEqual(['Ak gaya', 'Bereket bazaar'])
   })
 })
 
@@ -126,6 +150,11 @@ describe('the text a taken suggestion writes', () => {
 
   it('writes a person name as one word', () => {
     expect(takenText('person', 'My wife')).toBe('My_wife')
+  })
+
+  it('writes an event or shop name as one word', () => {
+    expect(takenText('event', 'Ramadan 2026')).toBe('Ramadan_2026')
+    expect(takenText('shop', 'Ak gaya')).toBe('Ak_gaya')
   })
 
   it('writes an item name as it is, because an item runs over spaces', () => {

@@ -6,12 +6,12 @@ Spec: `../spec.md` (Tables; Database functions; The quick-line reader; The Trans
 
 **Blocked by:** 02 (People from the quick line)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The `events` table (`name`, `start_date`, `end_date`, `created_at`, `updated_at`) and the `shops` table (`name`, `created_at`, `updated_at`) exist, local-only; `transactions` gains `event_id` and `shop_id`, indexed; all are in the released list of the schema test
-- [ ] Adding an event or a shop follows the name rules; an event is added with no dates
-- [ ] Adding a transaction takes an event and a shop and refuses one that does not exist; restore is refused when the event or shop is gone
-- [ ] The reader reads `^` and `shop:` with `_` for spaces, one of each per line; two different ones are unreadable, the same one twice is kept once with a warning; neither says it comes in milestone 5
-- [ ] Suggestions and "Create …" work after `^` and `shop:`
-- [ ] "Reads as" shows Event and Shop; the day-card row shows the event; the grid shows the event in its column and the shop in More; the details pane shows both, the event with its dates in "Stored as"; the written-back quick line includes both
-- [ ] Tests on real SQLite cover names and add, delete, restore with an event and a shop; pure tests cover the reader rules, suggestions and write-back
+- [x] The `events` table (`name`, `start_date`, `end_date`, `created_at`, `updated_at`) and the `shops` table (`name`, `created_at`, `updated_at`) exist, local-only; `transactions` gains `event_id` and `shop_id`, indexed; all are in the released list of the schema test
+- [x] Adding an event or a shop follows the name rules; an event is added with no dates
+- [x] Adding a transaction takes an event and a shop and refuses one that does not exist; restore is refused when the event or shop is gone
+- [x] The reader reads `^` and `shop:` with `_` for spaces, one of each per line; two different ones are unreadable, the same one twice is kept once with a warning; neither says it comes in milestone 5
+- [x] Suggestions and "Create …" work after `^` and `shop:`
+- [x] "Reads as" shows Event and Shop; the day-card row shows the event; the grid shows the event in its column and the shop in More; the details pane shows both, the event with its dates in "Stored as"; the written-back quick line includes both
+- [x] Tests on real SQLite cover names and add, delete, restore with an event and a shop; pure tests cover the reader rules, suggestions and write-back

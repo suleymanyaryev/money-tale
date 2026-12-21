@@ -20,6 +20,8 @@ const lists = {
     { id: 'wife', name: 'Wife' },
     { id: 'my-wife', name: 'My wife' },
   ],
+  events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
+  shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
 }
 
 const baseRow: GridRow = {
@@ -31,6 +33,8 @@ const baseRow: GridRow = {
   categoryId: null,
   walletId: 'cash',
   personIds: [],
+  eventId: null,
+  shopId: null,
   note: '',
   toFinish: false,
 }
@@ -139,6 +143,21 @@ describe('reading a cell', () => {
     })
   })
 
+  it('does not change the event or the shop from a cell yet', () => {
+    expect(readCell('event', '^ramadan_2026', lists)).toEqual({
+      ok: false,
+      reason: 'The event cannot be changed here yet.',
+    })
+    expect(readCell('shop', 'shop:ak_gaya', lists)).toEqual({
+      ok: false,
+      reason: 'The shop cannot be changed here yet.',
+    })
+    expect(readCell('more', 'shop:ak_gaya', lists)).toEqual({
+      ok: false,
+      reason: 'The shop cannot be changed here yet.',
+    })
+  })
+
   it('keeps a note trimmed', () => {
     expect(readCell('note', '  for school ', lists)).toEqual({
       ok: true,
@@ -157,6 +176,8 @@ describe('the text of a cell', () => {
     categoryId: 'taxi',
     walletId: 'cash',
     personIds: ['wife', 'my-wife'],
+    eventId: 'ramadan',
+    shopId: 'ak-gaya',
     note: 'x',
     toFinish: false,
   }
@@ -169,25 +190,40 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')
-    expect(cellText(row, 'more', lists)).toBe('date:2026-12-18')
-    expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe('date:2026-12-18 ?')
+    expect(cellText(row, 'event', lists)).toBe('^Ramadan_2026')
+    expect(cellText(row, 'shop', lists)).toBe('shop:Ak_gaya')
+    expect(cellText(row, 'more', lists)).toBe('date:2026-12-18 shop:Ak_gaya')
+    expect(cellText({ ...row, toFinish: true }, 'more', lists)).toBe(
+      'date:2026-12-18 shop:Ak_gaya ?',
+    )
   })
 
   it('shows the date in More only when the row is on another day than the add pane', () => {
     const same = { ...lists, batchDate: '2026-12-18' }
-    expect(cellText(row, 'more', same)).toBe('')
-    expect(cellText({ ...row, toFinish: true }, 'more', same)).toBe('?')
-    expect(cellText({ ...row, date: '2026-12-17' }, 'more', same)).toBe('date:2026-12-17')
-    expect(cellText({ ...row, date: '2026-12-17', toFinish: true }, 'more', same)).toBe(
+    const plain = { ...row, shopId: null }
+    expect(cellText(plain, 'more', same)).toBe('')
+    expect(cellText({ ...plain, toFinish: true }, 'more', same)).toBe('?')
+    expect(cellText({ ...plain, date: '2026-12-17' }, 'more', same)).toBe('date:2026-12-17')
+    expect(cellText({ ...plain, date: '2026-12-17', toFinish: true }, 'more', same)).toBe(
       'date:2026-12-17 ?',
     )
   })
 
   it('is empty for a field that has no value', () => {
-    const empty = { ...row, itemId: null, categoryId: null, amount: null, personIds: [] }
+    const empty = {
+      ...row,
+      itemId: null,
+      categoryId: null,
+      amount: null,
+      personIds: [],
+      eventId: null,
+      shopId: null,
+    }
     expect(cellText(empty, 'item', lists)).toBe('')
     expect(cellText(empty, 'category', lists)).toBe('')
     expect(cellText(empty, 'amount', lists)).toBe('')
     expect(cellText(empty, 'people', lists)).toBe('')
+    expect(cellText(empty, 'event', lists)).toBe('')
+    expect(cellText(empty, 'more', lists)).toBe('date:2026-12-18')
   })
 })
