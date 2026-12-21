@@ -61,7 +61,7 @@ function keyName(key: string) {
   return arrow ?? (key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1))
 }
 
-/** True while keys belong to a text field, so single-key shortcuts must not run. */
+/** True while keys belong to a text field, so most Alt shortcuts must not run. */
 export function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false
