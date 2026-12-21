@@ -70,6 +70,15 @@ describe('the timeline of an event', () => {
     })
   })
 
+  it('draws a start after today with no end as a mark, not a bar of negative width', () => {
+    const timeline = eventTimeline({ startDate: '2026-10-01', endDate: null }, today)
+    expect(timeline).toMatchObject({
+      text: '1 Oct 2026 → goes on',
+      from: (273 / 365) * 100,
+      to: (273 / 365) * 100,
+    })
+  })
+
   it('starts an end with no start at the first day of the year', () => {
     const timeline = eventTimeline({ startDate: null, endDate: '2026-04-11' }, today)
     expect(timeline).toMatchObject({

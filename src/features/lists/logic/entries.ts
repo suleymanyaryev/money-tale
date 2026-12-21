@@ -57,10 +57,12 @@ export function eventTimeline(
   if (!startDate && !endDate) {
     return undefined
   }
+  const from = startDate ? shareOfYear(startDate, today) : 0
   return {
     text: `${startDate ? dayText(startDate) : 'no start'} → ${endDate ? dayText(endDate) : 'goes on'}`,
-    from: startDate ? shareOfYear(startDate, today) : 0,
-    to: shareOfYear(endDate ?? today, today),
+    from,
+    // A start after today has not run yet, so with no end the bar is only its start.
+    to: Math.max(from, shareOfYear(endDate ?? today, today)),
     today: shareOfYear(today, today),
   }
 }
