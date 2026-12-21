@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { setMainCurrency } from '@/db/data-settings'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { CurrencyCode } from '@/shared/money/currencies'
 
 export function useSaveMainCurrency() {

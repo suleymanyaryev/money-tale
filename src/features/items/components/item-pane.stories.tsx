@@ -1,5 +1,5 @@
 import { expect, fn } from 'storybook/test'
-import { NameTakenError } from '@/db/integrity'
+import { NameTakenError } from '@/shared/errors/integrity-error'
 import preview from '../../../../.storybook/preview'
 import type { ItemRow } from '../logic/item-tree'
 import { ItemPane } from './item-pane'

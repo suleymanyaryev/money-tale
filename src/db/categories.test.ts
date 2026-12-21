@@ -9,7 +9,7 @@ import {
   unarchiveCategories,
   type CategoryDraft,
 } from './categories'
-import { IntegrityError, NameTakenError } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 

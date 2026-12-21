@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError } from '@/db/integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { MainCurrencySettings } from './main-currency-settings'
 
 // The live queries and the data settings table need the real database, which cannot start under test.

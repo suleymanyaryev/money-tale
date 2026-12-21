@@ -1,7 +1,8 @@
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
 import { db, powerSync } from './database'
-import { assertExists, assertUnique, IntegrityError, NameTakenError } from './integrity'
+import { assertExists, assertUnique } from './integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 

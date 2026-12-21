@@ -1,5 +1,5 @@
 import { useForm } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'

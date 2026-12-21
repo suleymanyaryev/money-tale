@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IntegrityError, NameTakenError } from '@/db/integrity'
+import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'

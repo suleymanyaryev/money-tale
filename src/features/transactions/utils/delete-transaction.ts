@@ -1,5 +1,5 @@
-import { IntegrityError } from '@/db/integrity'
 import { deleteTransaction, restoreTransaction } from '@/db/transactions'
+import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { rejectionKey } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
@@ -26,33 +26,22 @@ export async function deleteWithUndo(id: string) {
     return
   }
 
-  try {
+  await attempt('Could not delete the transaction', async () => {
     const row = await deleteTransaction(id)
     const place = useBatch.getState().ids.indexOf(id)
     leaveBatch(id)
     if (useList.getState().chosen === id) {
       useList.setState({ chosen: undefined })
     }
-    showMessage('Transaction deleted.', async () => {
-      try {
+    showMessage('Transaction deleted.', () =>
+      undo(async () => {
         await restoreTransaction(row)
-      } catch (error) {
-        if (!(error instanceof IntegrityError)) {
-          throw error
+        if (place !== -1) {
+          useBatch.setState(({ ids }) => ({
+            ids: ids.toSpliced(Math.min(place, ids.length), 0, id),
+          }))
         }
-        showMessage(`Not undone. ${error.message}`)
-        return
-      }
-      if (place !== -1) {
-        useBatch.setState(({ ids }) => ({ ids: ids.toSpliced(Math.min(place, ids.length), 0, id) }))
-      }
-    })
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      showMessage(error.message)
-    } else {
-      console.error('Could not delete the transaction', error)
-      showMessage('Could not delete the transaction.')
-    }
-  }
+      }),
+    )
+  })
 }

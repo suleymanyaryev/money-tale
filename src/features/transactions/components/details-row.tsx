@@ -1,0 +1,104 @@
+import type { RefObject } from 'react'
+import { cn } from '@/shared/lib/cn'
+import type { CategoryLook } from '../logic/category-looks'
+import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
+import type { ListedTransaction } from '../logic/day-cards'
+import { detailsEditKey } from '../logic/details-keys'
+import { storedAs, type DetailField } from '../logic/details'
+import { useDetails } from '../stores/details'
+import { useGrid } from '../stores/grid'
+import { CellEditor } from './cell-editor'
+import { DetailValue } from './detail-value'
+
+const titles: Record<DetailField, string> = {
+  item: 'Item',
+  category: 'Category',
+  amount: 'Amount',
+  wallet: 'Wallet',
+  date: 'Date',
+  note: 'Note',
+  finish: 'To finish',
+}
+
+interface DetailsRowProps {
+  field: DetailField
+  index: number
+  row: ListedTransaction
+  saved: GridRow
+  lists: Parameters<typeof cellText>[2]
+  editorLists: Parameters<typeof CellEditor>[0]['lists']
+  look: CategoryLook | undefined
+  categoryKind: 'expense' | 'income' | undefined
+  itemName: string | undefined
+  onEnd: (
+    field: CellField,
+    end: { text: string; create: boolean },
+    key: Parameters<typeof detailsEditKey>[0],
+  ) => void
+  /** For the current field, which takes the focus when it is not edited. */
+  focusRef: RefObject<HTMLTableCellElement | null>
+}
+
+export function DetailsRow({
+  field,
+  index,
+  row,
+  saved,
+  lists,
+  editorLists,
+  look,
+  categoryKind,
+  itemName,
+  onEnd,
+  focusRef,
+}: DetailsRowProps) {
+  const at = useDetails((state) => state.at)
+  const editing = useDetails((state) => state.editing)
+  const rejected = useGrid((state) => state.rejected)
+  const current = index === at
+  const rejection = rejected[rejectionKey(row.id, field)]
+  return (
+    <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
+      <th scope="row" className="px-2 font-normal text-muted">
+        {titles[field]}
+      </th>
+      <td
+        ref={current && editing === undefined ? focusRef : undefined}
+        role="gridcell"
+        tabIndex={current ? 0 : -1}
+        aria-selected={current}
+        aria-invalid={rejection ? true : undefined}
+        onClick={() => useDetails.setState({ at: index })}
+        onFocus={() => !current && useDetails.setState({ at: index })}
+        className={cn(
+          'border-x border-edge px-2 outline-none',
+          current && 'ring-2 ring-accent ring-inset',
+          rejection && 'bg-danger-soft text-danger',
+        )}
+      >
+        {current && editing !== undefined && field !== 'finish' ? (
+          <CellEditor
+            field={field}
+            initial={editing}
+            lists={editorLists}
+            onEnd={(end, key) => onEnd(field, end, key)}
+          />
+        ) : (
+          <DetailValue
+            field={field}
+            row={row}
+            text={field === 'finish' ? '' : cellText(saved, field, lists)}
+            look={look}
+            currency={lists.currency}
+            rejection={rejection}
+          />
+        )}
+      </td>
+      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted">
+        {rejection
+          ? 'not kept'
+          : storedAs(field, row, { currency: lists.currency, categoryKind, itemName })}
+      </td>
+    </tr>
+  )
+}

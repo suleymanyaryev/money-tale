@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
-import { assertExists, assertUnique, IntegrityError } from './integrity'
+import { assertExists, assertUnique } from './integrity'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
