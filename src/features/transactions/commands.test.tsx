@@ -265,16 +265,16 @@ describe('continuing a receipt', () => {
   })
 
   it('does not offer to put a transfer on the open receipt', () => {
-    const addIn = 'Transaction: add to the open receipt'
+    const title = 'Transaction: add to the open receipt'
     open.rows = [{ date: '2026-12-18', personIds: '[]', tagIds: '[]' }]
     useList.setState({ chosen: 'a' })
     rows.stored = [{ id: 'a', receiptId: null, transferId: 'transfer-1' }]
     renderHook(() => useTransactionsCommands())
-    expect(titles()).not.toContain(addIn)
+    expect(titles()).not.toContain(title)
     cleanup()
 
     rows.stored = [{ id: 'a', receiptId: null }]
     renderHook(() => useTransactionsCommands())
-    expect(titles()).toContain(addIn)
+    expect(titles()).toContain(title)
   })
 })

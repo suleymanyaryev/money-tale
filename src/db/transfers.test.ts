@@ -259,35 +259,35 @@ describe('a fee on a transfer', () => {
   })
 })
 
-describe('deleting a transfer', () => {
-  const everything = async () => ({
-    rows: await allRows(),
-    tags: await tx.getAll('SELECT * FROM transaction_tags ORDER BY id'),
+const everything = async () => ({
+  rows: await allRows(),
+  tags: await tx.getAll('SELECT * FROM transaction_tags ORDER BY id'),
+})
+const addTaxi = () =>
+  addTransaction({
+    date: '2026-12-18',
+    walletId: 'cash',
+    amount: 500,
+    categoryId: 'taxi',
+    itemId: null,
+    personIds: [],
+    eventId: null,
+    shopId: null,
+    tagIds: ['gift'],
+    note: '',
+    toFinish: false,
   })
-  const taxi = () =>
-    addTransaction({
-      date: '2026-12-18',
-      walletId: 'cash',
-      amount: 500,
-      categoryId: 'taxi',
-      itemId: null,
-      personIds: [],
-      eventId: null,
-      shopId: null,
-      tagIds: ['gift'],
-      note: '',
-      toFinish: false,
-    })
-  const add = (extra = {}) =>
-    addTransfer(draft({ fee: 500, tagIds: ['gift', 'home-ag'], note: 'savings', ...extra }))
+const addWithFee = (extra = {}) =>
+  addTransfer(draft({ fee: 500, tagIds: ['gift', 'home-ag'], note: 'savings', ...extra }))
 
+describe('deleting a transfer', () => {
   it('removes both halves, the fee and the tag links, and nothing else', async () => {
-    await taxi()
+    await addTaxi()
     await addTransfer(draft({ tagIds: ['gift'] }))
     const before = await everything()
     const balancesBefore = await balances()
 
-    const { out } = await add()
+    const { out } = await addWithFee()
     await deleteTransfer(out.transfer_id!)
 
     expect(await everything()).toEqual(before)
@@ -299,7 +299,7 @@ describe('deleting a transfer', () => {
     await tx.execute(
       "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r', 'USD', 19.5, '2026-12-01', 'now', 'now')",
     )
-    const { out } = await add({ fromWalletId: 'dollars', toWalletId: 'dollars-2' })
+    const { out } = await addWithFee({ fromWalletId: 'dollars', toWalletId: 'dollars-2' })
     const before = await everything()
     const balancesBefore = await balances()
     expect(before.rows).toHaveLength(3)
@@ -314,7 +314,7 @@ describe('deleting a transfer', () => {
   })
 
   it('is refused when the transfer has gone', async () => {
-    const { out } = await add()
+    const { out } = await addWithFee()
     await deleteTransfer(out.transfer_id!)
     await expect(deleteTransfer(out.transfer_id!)).rejects.toThrow('The transfer no longer exists.')
   })
@@ -324,7 +324,7 @@ describe('deleting a transfer', () => {
     ['the to wallet has gone', "DELETE FROM wallets WHERE id = 'home'", 'The wallet no longer'],
     ['a tag has gone', "DELETE FROM tags WHERE id = 'gift'", 'The tag no longer exists'],
   ])('is not undone when %s', async (_name, change, words) => {
-    const { out } = await add()
+    const { out } = await addWithFee()
     const deleted = await deleteTransfer(out.transfer_id!)
     await tx.execute(change)
 
@@ -335,7 +335,7 @@ describe('deleting a transfer', () => {
   })
 
   it.each(['cash', 'home'])('is not undone when the wallet %s is archived since', async (id) => {
-    const { out } = await add()
+    const { out } = await addWithFee()
     const deleted = await deleteTransfer(out.transfer_id!)
     await saveWallet({ id, name: id, currency: 'TMT', openingBalance: 0 })
     await archiveWallet(id)
@@ -345,8 +345,8 @@ describe('deleting a transfer', () => {
   })
 
   it('starts from the id of any of its rows', async () => {
-    const { out, into, fee } = await add()
-    const { id } = await taxi()
+    const { out, into, fee } = await addWithFee()
+    const { id } = await addTaxi()
 
     for (const row of [out, into, fee!]) {
       expect(await transferIdOf(row.id)).toBe(out.transfer_id)
@@ -359,7 +359,10 @@ describe('deleting a transfer', () => {
 describe.each(['out', 'into', 'fee'] as const)(
   'the ordinary functions, given the %s row',
   (part) => {
-    const idOf = async () => (await addTransfer(draft({ fee: 500 })))[part]!.id
+    async function idOf() {
+      const added = await addTransfer(draft({ fee: 500 }))
+      return added[part]!.id
+    }
 
     it('do not delete it alone', async () => {
       const id = await idOf()
