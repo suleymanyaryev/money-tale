@@ -3,6 +3,7 @@ import { editableAmount, parseAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { readWas } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
@@ -128,11 +129,7 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       return readDate(typed, lists.today)
     }
     case 'before discount': {
-      if (!typed) {
-        return { ok: true, change: { priceBeforeDiscount: null } }
-      }
-      const price = parseAmount(typed, lists.currency)
-      return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+      return readBeforeDiscount(typed, lists.currency)
     }
     case 'note': {
       return { ok: true, change: { note: typed } }
@@ -141,6 +138,14 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       return readMore(typed, lists)
     }
   }
+}
+
+function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { priceBeforeDiscount: null } }
+  }
+  const price = parseAmount(typed, currency)
+  return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
@@ -154,45 +159,42 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
  * the mark, the shop or the price before discount, a missing date keeps the day.
  */
 function readMore(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = { toFinish: false }
+  const change: CellChange = { toFinish: false, priceBeforeDiscount: null }
   const shopWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
   for (const word of words) {
-    if (word === '?' && !change.toFinish) {
-      change.toFinish = true
-    } else if (word.startsWith('date:') && change.date === undefined) {
-      const date = readDay(word.slice('date:'.length), lists.today)
-      if (!date) {
-        return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
-      }
-      change.date = date
-    } else if (word.startsWith('was:') && change.priceBeforeDiscount === undefined) {
-      const typedPrice = word.slice('was:'.length)
-      if (!typedPrice) {
-        return { ok: false, reason: 'Type the price before discount after was:.' }
-      }
-      const price = parseAmount(typedPrice, lists.currency)
-      if (!price.ok) {
-        return price
-      }
-      change.priceBeforeDiscount = price.minor
-    } else if (word.startsWith('shop:')) {
+    if (word.startsWith('shop:')) {
       shopWords.push(word)
-    } else {
-      return { ok: false, reason: 'Only ?, date:, shop: and was: go in More.' }
+      continue
     }
+    const reading = readMoreWord(word, change, lists)
+    if (!reading.ok) {
+      return reading
+    }
+    Object.assign(change, reading.change)
   }
   const { ids, reason } = readMarkerCell(shopWords.join(' '), 'shop', lists)
   return reason
     ? { ok: false, reason }
-    : {
-        ok: true,
-        change: {
-          ...change,
-          shopId: ids[0] ?? null,
-          priceBeforeDiscount: change.priceBeforeDiscount ?? null,
-        },
-      }
+    : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
+}
+
+/** A word of a kind that `earlier` already has is refused. */
+function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): CellReading {
+  if (word === '?' && !earlier.toFinish) {
+    return { ok: true, change: { toFinish: true } }
+  }
+  if (word.startsWith('date:') && earlier.date === undefined) {
+    const date = readDay(word.slice('date:'.length), lists.today)
+    return date
+      ? { ok: true, change: { date } }
+      : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+  }
+  if (word.startsWith('was:') && earlier.priceBeforeDiscount === null) {
+    const price = readWas(word, lists.currency)
+    return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+  }
+  return { ok: false, reason: 'Only ?, date:, shop: and was: go in More.' }
 }
 
 function readDate(typed: string, today: string): CellReading {

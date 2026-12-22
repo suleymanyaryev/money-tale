@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { convertMinor, parseAmount } from '@/shared/money/money'
+import { convertMinor, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
@@ -360,16 +360,18 @@ export function readSlots(text: string, words: Word[], lists: Lists, today: stri
 const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>
   pieces.find((piece): piece is Extract<Piece, { kind: K }> => piece.kind === kind)
 
+export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
+  const price = word.slice('was:'.length)
+  return price
+    ? parseAmount(price, currency)
+    : { ok: false, reason: 'Type the price before discount after was:.' }
+}
+
 function readNumber(word: Word, currency: CurrencyCode): Piece {
   const { start, end } = word
 
   if (word.text.startsWith('was:')) {
-    const price = word.text.slice('was:'.length)
-    const was = parseAmount(price, currency)
-    if (!price) {
-      const reason = 'Type the price before discount after was:.'
-      return { kind: 'unreadable', start, end, reason }
-    }
+    const was = readWas(word.text, currency)
     return was.ok
       ? { kind: 'discount', start, end, was: was.minor }
       : { kind: 'unreadable', start, end, reason: was.reason }
@@ -403,10 +405,9 @@ function readDiscount(
       ? { paid, before: typed, percentOff: discount.percent }
       : { reason: 'The amount is too small for this percent.' }
   }
-  if (discount && typed !== undefined && discount.was <= typed) {
-    return { reason: 'The price before discount must be more than the amount.' }
-  }
-  return { before: discount?.was }
+  return discount && typed !== undefined && discount.was <= typed
+    ? { reason: 'The price before discount must be more than the amount.' }
+    : { before: discount?.was }
 }
 
 function readNote(text: string, start: number): Piece {
