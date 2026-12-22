@@ -2,13 +2,19 @@ import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import { dayText, type LatestTransaction } from '../logic/entries'
 
-export function LatestTransactions({ transactions }: { transactions: LatestTransaction[] }) {
+interface LatestTransactionsProps {
+  transactions: LatestTransaction[]
+  /** Whether nothing else uses the entry either. */
+  deletable: boolean
+}
+
+export function LatestTransactions({ transactions, deletable }: LatestTransactionsProps) {
   return (
     <div>
       <h3 className="text-sm font-semibold">Latest transactions</h3>
       {transactions.length === 0 ? (
         <p className="mt-1 rounded-xl border border-edge bg-surface px-3 py-2 text-muted">
-          None, so it can be deleted
+          {deletable ? 'None, so it can be deleted' : 'None'}
         </p>
       ) : (
         <ul

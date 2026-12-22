@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dayText, eventTimeline, mergeChoices, sortEntries, type Entry } from './entries'
 
-const entry = (id: string, name: string): Entry => ({ id, name, uses: 0 })
+const entry = (id: string, name: string): Entry => ({ id, name, uses: 0, inHeader: 0 })
 
 describe('sorting entries', () => {
   it('sorts by name without regard to letter case and in the Turkmen alphabet', () => {

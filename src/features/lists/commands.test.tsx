@@ -58,8 +58,8 @@ beforeEach(() => {
   route.pathname = '/lists/people'
   route.navigate.mockReset()
   stored.people = [
-    { id: 'wife', name: 'Wife', uses: 3 },
-    { id: 'mom', name: 'Mom', uses: 0 },
+    { id: 'wife', name: 'Wife', uses: 3, inHeader: 0 },
+    { id: 'mom', name: 'Mom', uses: 0, inHeader: 0 },
   ]
   deletePerson.mockReset().mockResolvedValue({ id: 'mom', name: 'Mom' })
   useUndoStore.setState({ message: undefined })
@@ -116,8 +116,14 @@ it('does not offer Delete for a person a transaction uses, but still Merge', () 
   expect(find('Merge person')).toBeDefined()
 })
 
+it('does not offer Delete for a person that only a receipt header uses', () => {
+  stored.people = [{ id: 'mom', name: 'Mom', uses: 0, inHeader: 1 }]
+  useChosenEntry.setState({ chosen: 'mom' })
+  expect(find('Delete person')).toBeUndefined()
+})
+
 it('does not offer Merge when there is no other person to merge into', () => {
-  stored.people = [{ id: 'mom', name: 'Mom', uses: 0 }]
+  stored.people = [{ id: 'mom', name: 'Mom', uses: 0, inHeader: 0 }]
   useChosenEntry.setState({ chosen: 'mom' })
   expect(find('Merge person')).toBeUndefined()
   expect(find('Delete person')).toBeDefined()
@@ -140,8 +146,8 @@ describe('on another tab', () => {
   beforeEach(() => {
     route.pathname = '/lists/events'
     stored.people = [
-      { id: 'ram', name: 'Ramadan', uses: 3 },
-      { id: 'wed', name: 'Wedding', uses: 0 },
+      { id: 'ram', name: 'Ramadan', uses: 3, inHeader: 0 },
+      { id: 'wed', name: 'Wedding', uses: 0, inHeader: 0 },
     ]
     deleteEvent.mockReset().mockResolvedValue({ id: 'wed', name: 'Wedding' })
   })
