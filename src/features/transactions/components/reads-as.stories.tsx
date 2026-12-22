@@ -23,7 +23,7 @@ const wallets = [
   { id: 'card', name: 'Card', currency: 'TMT' as const },
 ]
 
-const args = (text: string) => ({
+const args = (text: string, receipt?: { shopId: string | null }) => ({
   text,
   categories,
   wallets,
@@ -41,6 +41,7 @@ const args = (text: string) => ({
     lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
+    receipt,
     today: '2026-12-18',
   }),
 })
@@ -130,6 +131,14 @@ export const WithAnEventAndAShop = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
     await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
+  },
+})
+
+export const OnAReceipt = meta.story({
+  args: args('$card potato 40', { shopId: 'ak-gaya' }),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText('receipt')).toHaveLength(2)
+    await expect(canvas.getByText('typed, this line')).toBeVisible()
   },
 })
 

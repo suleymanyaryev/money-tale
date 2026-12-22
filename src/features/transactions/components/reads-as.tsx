@@ -15,6 +15,8 @@ interface ReadsAsProps {
   names: MarkerNames
 }
 
+const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
+
 interface Row {
   field: string
   value: string
@@ -49,7 +51,7 @@ function markerRows(
     {
       field: 'Shop',
       value: shopText(fields.shopId, shops) || '—',
-      source: fields.shopId ? 'typed' : '',
+      source: fields.shopSource ?? '',
       muted: !fields.shopId,
     },
   ]
@@ -95,13 +97,13 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     {
       field: 'Wallet',
       value: wallet?.name ?? '—',
-      source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
+      source: fields.walletSource === 'typed' ? 'typed, this line' : sources[fields.walletSource],
     },
     ...markerRows(fields, names),
     {
       field: 'Date',
       value: dayHeading(fields.date),
-      source: fields.dateSource === 'typed' ? 'typed' : 'set at the top',
+      source: sources[fields.dateSource],
     },
     {
       field: 'Note',
@@ -138,7 +140,14 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
               <span className={cn('truncate', muted && 'text-muted', warn && 'text-caution')}>
                 {value}
               </span>
-              <span className="shrink-0 text-xs text-muted">{source}</span>
+              <span
+                className={cn(
+                  'shrink-0 text-xs',
+                  source === 'receipt' ? 'text-anchor' : 'text-muted',
+                )}
+              >
+                {source}
+              </span>
             </dd>
           </div>
         ))}

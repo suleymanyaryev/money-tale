@@ -71,6 +71,13 @@ export const Empty = meta.story({
   },
 })
 
+export const AReceiptWithNoLines = meta.story({
+  args: { rows: [], onReceipt: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('No lines on this receipt yet')).toBeVisible()
+  },
+})
+
 export const SavedRows = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()

@@ -4,6 +4,7 @@ import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
+import { openReceiptQuery } from '@/db/receipts'
 import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
 import {
@@ -54,13 +55,18 @@ export function TransactionsPage() {
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
+  const openReceipt = useLiveQuery(openReceiptQuery)
+  const receipt = openReceipt?.[0]
   const date = remembered?.date ?? today
+  const enteringDate = receipt?.date ?? date
   const listWallet = useList((state) => state.walletId)
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
   const paneOpen = useList((state) => state.paneOpen)
-  const newId = useBatch((state) => state.ids.at(-1))
-  const month = listMonth ?? date.slice(0, 7)
+  const newSingleId = useBatch((state) => state.ids.at(-1))
+  const newLineId = useBatch((state) => state.newLine)
+  const newId = receipt ? newLineId : newSingleId
+  const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
@@ -78,6 +84,7 @@ export function TransactionsPage() {
     !main ||
     !rows ||
     !chosenRows ||
+    !openReceipt ||
     !remembered
   ) {
     return null
@@ -126,7 +133,7 @@ export function TransactionsPage() {
               names={names}
               month={month}
               cards={dayCards(rows, today, !shownWallet)}
-              addingDate={adding ? date : undefined}
+              addingDate={adding ? enteringDate : undefined}
               newId={adding ? newId : undefined}
             />
           </Pane>
@@ -152,6 +159,7 @@ export function TransactionsPage() {
                   looks={looks}
                   date={date}
                   walletId={walletId}
+                  receipt={receipt}
                   today={today}
                   text={remembered.text}
                   adding={adding}

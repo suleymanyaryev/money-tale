@@ -19,6 +19,9 @@ export interface ListedTransaction {
   /** Signed like the amount. */
   priceBeforeDiscount: number | null
   createdAt: string
+  receiptId: string | null
+  /** The line's place in its receipt. */
+  position: number | null
 }
 
 export interface DayCard {

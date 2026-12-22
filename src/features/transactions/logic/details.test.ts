@@ -19,6 +19,8 @@ const row: ListedTransaction = {
   toFinish: 0,
   priceBeforeDiscount: null,
   createdAt: 't1',
+  receiptId: null,
+  position: null,
 }
 
 const stored = (

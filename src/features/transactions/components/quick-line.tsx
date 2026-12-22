@@ -30,6 +30,8 @@ interface QuickLineProps {
   lastCategories: Record<string, string>
   date: string
   walletId: string
+  /** What else the open receipt gives its lines. Missing when none is open. */
+  receipt?: { shopId: string | null }
   today: string
   initialText: string
 }
@@ -54,6 +56,7 @@ export function QuickLine({
   lastCategories,
   date,
   walletId,
+  receipt,
   today,
   initialText,
 }: QuickLineProps) {
@@ -78,6 +81,7 @@ export function QuickLine({
       lastCategories,
       date,
       walletId,
+      receipt,
       today,
     })
   const line = lineAt(text, cursor)
@@ -126,7 +130,9 @@ export function QuickLine({
       return
     }
     setEntering(true)
-    const { saved, left } = await enterLines(entered, read, enterLine)
+    const { saved, left } = await enterLines(entered, read, (draft) =>
+      enterLine(draft, receipt !== undefined),
+    )
     setEntering(false)
     const firstLeft = left[0]
     if (firstLeft?.text !== entered) {
@@ -217,7 +223,7 @@ export function QuickLine({
           onPick={(suggestion) => void take(suggestion)}
         />
       )}
-      {batchIsEmpty && text === '' && (
+      {batchIsEmpty && !receipt && text === '' && (
         <ul aria-label="Example lines" className="grid gap-1 text-[13px]">
           {examples.map(([line, shows]) => (
             <li key={line} className="flex items-baseline gap-3">

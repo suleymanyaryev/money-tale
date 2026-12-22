@@ -26,6 +26,8 @@ const row: ListedTransaction = {
   toFinish: 0,
   priceBeforeDiscount: null,
   createdAt: 'a',
+  receiptId: null,
+  position: null,
 }
 
 const meta = preview.meta({

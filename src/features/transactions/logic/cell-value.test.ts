@@ -458,3 +458,66 @@ describe('the text of a cell', () => {
     expect(cellText(empty, 'more', lists)).toBe('date:2026-12-18')
   })
 })
+
+describe('the More cell of a receipt line', () => {
+  const onReceipt = { ...lists, onReceipt: true }
+
+  it('shows no date and no shop, which the receipt sets', () => {
+    const row = {
+      ...baseRow,
+      date: '2026-12-01',
+      shopId: 'ak-gaya',
+      priceBeforeDiscount: -500,
+      toFinish: true,
+    }
+    expect(cellText(row, 'more', { ...onReceipt, batchDate: '2026-12-18' })).toBe('was:5.00 ?')
+  })
+
+  it('leaves the shop alone when it is changed', () => {
+    expect(readCell('more', '? was:5', onReceipt)).toEqual({
+      ok: true,
+      change: { toFinish: true, priceBeforeDiscount: 500 },
+    })
+    expect(readCell('more', '', onReceipt)).toEqual({
+      ok: true,
+      change: { toFinish: false, priceBeforeDiscount: null },
+    })
+  })
+
+  it.each([
+    ['shop:ak_gaya', 'The shop is set on the receipt.'],
+    ['? date:12-18', 'The date is set on the receipt.'],
+  ])('refuses %s', (text, reason) => {
+    expect(readCell('more', text, onReceipt)).toEqual({ ok: false, reason })
+  })
+
+  it('suggests no shops', () => {
+    expect(typedName('more', 'shop:ak', onReceipt)).toBeUndefined()
+    expect(typedName('more', 'shop:ak', lists)).toMatchObject({ list: 'shop', text: 'ak' })
+  })
+})
+
+describe('a shop by its plain name, as on the slip', () => {
+  it('reads and shows the name, with its spaces', () => {
+    expect(readCell('shop name', ' ak gaya ', lists)).toEqual({
+      ok: true,
+      change: { shopId: 'ak-gaya' },
+    })
+    expect(readCell('shop name', '', lists)).toEqual({ ok: true, change: { shopId: null } })
+    expect(cellText({ ...baseRow, shopId: 'ak-gaya' }, 'shop name', lists)).toBe('Ak gaya')
+    expect(cellText(baseRow, 'shop name', lists)).toBe('')
+  })
+
+  it('says how to make an unknown one', () => {
+    expect(readCell('shop name', 'bazaar', lists)).toEqual({
+      ok: false,
+      reason: 'No shop “bazaar”. Pick one, or choose Create “bazaar”.',
+    })
+  })
+
+  it('suggests shops for the whole text', () => {
+    const typed = typedName('shop name', 'ak g', lists)
+    expect(typed).toMatchObject({ list: 'shop', text: 'ak g' })
+    expect(typed?.completed('Ak gaya')).toBe('Ak gaya')
+  })
+})

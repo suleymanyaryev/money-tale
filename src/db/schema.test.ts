@@ -67,6 +67,8 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
       event_id: 'TEXT',
       shop_id: 'TEXT',
+      receipt_id: 'TEXT',
+      position: 'INTEGER',
       price_before_discount: 'INTEGER',
     },
   },
@@ -108,6 +110,19 @@ const released: Record<string, { view: string; columns: Record<string, string> }
   local_transaction_tags: {
     view: 'transaction_tags',
     columns: { transaction_id: 'TEXT', tag_id: 'TEXT' },
+  },
+  local_receipts: {
+    view: 'receipts',
+    columns: {
+      date: 'TEXT',
+      wallet_id: 'TEXT',
+      shop_id: 'TEXT',
+      event_id: 'TEXT',
+      printed_total: 'INTEGER',
+      note: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
   },
 }
 
@@ -235,13 +250,13 @@ describe('released schema', () => {
 })
 
 describe('transactions table', () => {
-  it('is indexed by date, wallet, category, item, event and shop, for the list and the balances', () => {
+  it('is indexed by date, wallet, category, item, event, shop and receipt, for the list and the balances', () => {
     const transactions = appSchema.tables.find(
       (candidate) => candidate.name === 'local_transactions',
     )
     const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
     expect(new Set(indexed)).toEqual(
-      new Set(['category_id', 'date', 'event_id', 'item_id', 'shop_id', 'wallet_id']),
+      new Set(['category_id', 'date', 'event_id', 'item_id', 'receipt_id', 'shop_id', 'wallet_id']),
     )
   })
 })

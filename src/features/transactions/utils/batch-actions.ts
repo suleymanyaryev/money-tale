@@ -1,23 +1,45 @@
+import { rejectionKey } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { focusDateField, selectCell } from './grid-selection'
+import { focusFirstField, selectCell } from './grid-selection'
 import { showAddPane } from './open-add'
 
-/** The transactions stay saved, and the list still shows them. */
+export function leaveBatch(gone: string[]) {
+  useBatch.setState(({ ids, empty }) => ({
+    ids: ids.filter((id) => !gone.includes(id)),
+    empty: Object.fromEntries(Object.entries(empty).filter(([id]) => !gone.includes(id))),
+  }))
+  useGrid.setState(({ rejected }) => ({
+    rejected: Object.fromEntries(
+      Object.entries(rejected).filter(([key]) =>
+        gone.every((id) => !key.startsWith(rejectionKey(id, ''))),
+      ),
+    ),
+  }))
+}
+
+/**
+ * The transactions stay saved, and the list still shows them. The open receipt stays with its rows
+ * that are not saved yet.
+ */
 export function clearBatch() {
-  const hadCell = useGrid.getState().selected !== undefined
-  useBatch.setState({ ids: [], empty: {} })
-  useGrid.setState({ rejected: {} })
-  if (hadCell) {
-    focusDateField()
+  const { ids, empty } = useBatch.getState()
+  const gone = ids.filter((id) => !empty[id]?.onReceipt)
+  const { selected } = useGrid.getState()
+  leaveBatch(gone)
+  if (selected && gone.includes(selected.rowId)) {
+    focusFirstField()
   }
 }
 
-export function addEmptyRow() {
+export function addEmptyRow(onReceipt: boolean) {
   const id = `empty-${crypto.randomUUID()}`
   useBatch.setState(({ ids, empty }) => ({
     ids: [...ids, id],
-    empty: { ...empty, [id]: { itemId: null, amount: null, categoryId: null, note: '' } },
+    empty: {
+      ...empty,
+      [id]: { itemId: null, amount: null, categoryId: null, note: '', onReceipt },
+    },
   }))
   // Not openAdd, which would move the cursor to the quick line.
   showAddPane()

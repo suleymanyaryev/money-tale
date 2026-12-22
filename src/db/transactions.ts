@@ -8,7 +8,7 @@ import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
 import type { Database } from './schema'
 
-const transactionColumns = [
+export const transactionColumns = [
   'id',
   'date',
   'wallet_id as walletId',
@@ -21,6 +21,8 @@ const transactionColumns = [
   'created_at as createdAt',
   'event_id as eventId',
   'shop_id as shopId',
+  'receipt_id as receiptId',
+  'position',
   'price_before_discount as priceBeforeDiscount',
 ] as const
 
@@ -48,8 +50,8 @@ const linkedIdsOf = <Alias extends string>({ table, column, parent }: Links, ali
     alias,
   )
 
-const personIdsColumn = linkedIdsOf(personLinks, 'personIds')
-const tagIdsColumn = linkedIdsOf(tagLinks, 'tagIds')
+export const personIdsColumn = linkedIdsOf(personLinks, 'personIds')
+export const tagIdsColumn = linkedIdsOf(tagLinks, 'tagIds')
 
 /** Inside a day the rows keep the order they were entered in. */
 export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
@@ -109,7 +111,15 @@ export interface TransactionDraft {
   priceBeforeDiscount?: number | null
 }
 
-export async function addTransaction(draft: TransactionDraft) {
+export const addTransaction = (draft: TransactionDraft) =>
+  powerSync.writeTransaction((tx) => insertTransaction(tx, draft))
+
+/** Adds inside a write that does more. `place` is the line's place in its receipt. */
+export async function insertTransaction(
+  tx: WriteTx,
+  draft: TransactionDraft,
+  place?: { receiptId: string; position: number },
+) {
   if (!draft.date) {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -122,56 +132,56 @@ export async function addTransaction(draft: TransactionDraft) {
   const beforeDiscount = draft.priceBeforeDiscount ?? null
   assertAboveAmount(beforeDiscount, draft.amount)
 
-  return powerSync.writeTransaction(async (tx) => {
-    const wallet = await readWallet(tx, draft.walletId)
-    const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
-    if (draft.itemId) {
-      await assertExists(tx, 'items', draft.itemId, 'The item')
-    }
-    const personIds = [...new Set(draft.personIds)]
-    await assertAllExist(tx, personLinks, personIds)
-    if (draft.eventId) {
-      await assertExists(tx, 'events', draft.eventId, 'The event')
-    }
-    if (draft.shopId) {
-      await assertExists(tx, 'shops', draft.shopId, 'The shop')
-    }
-    const tagIds = [...new Set(draft.tagIds)]
-    await assertAllExist(tx, tagLinks, tagIds)
+  const wallet = await readWallet(tx, draft.walletId)
+  const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
+  if (draft.itemId) {
+    await assertExists(tx, 'items', draft.itemId, 'The item')
+  }
+  const personIds = [...new Set(draft.personIds)]
+  await assertAllExist(tx, personLinks, personIds)
+  if (draft.eventId) {
+    await assertExists(tx, 'events', draft.eventId, 'The event')
+  }
+  if (draft.shopId) {
+    await assertExists(tx, 'shops', draft.shopId, 'The shop')
+  }
+  const tagIds = [...new Set(draft.tagIds)]
+  await assertAllExist(tx, tagLinks, tagIds)
 
-    const rate = await rateOn(tx, wallet.currency, draft.date)
-    const now = new Date().toISOString()
-    const row: Database['transactions'] = {
-      id: crypto.randomUUID(),
-      date: draft.date,
-      wallet_id: draft.walletId,
-      amount: signOf(category) * draft.amount,
-      rate,
-      category_id: draft.categoryId,
-      item_id: draft.itemId,
-      note: draft.note,
-      to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
-      created_at: now,
-      updated_at: now,
-      event_id: draft.eventId,
-      shop_id: draft.shopId,
-      price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+  const rate = await rateOn(tx, wallet.currency, draft.date)
+  const now = new Date().toISOString()
+  const row: Database['transactions'] = {
+    id: crypto.randomUUID(),
+    date: draft.date,
+    wallet_id: draft.walletId,
+    amount: signOf(category) * draft.amount,
+    rate,
+    category_id: draft.categoryId,
+    item_id: draft.itemId,
+    note: draft.note,
+    to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
+    created_at: now,
+    updated_at: now,
+    event_id: draft.eventId,
+    shop_id: draft.shopId,
+    receipt_id: place?.receiptId ?? null,
+    position: place?.position ?? null,
+    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+  }
+  await insertRow(tx, row)
+  for (const [links, ids] of [
+    [personLinks, personIds],
+    [tagLinks, tagIds],
+  ] as const) {
+    for (const id of ids) {
+      await insertLink(tx, links, {
+        id: crypto.randomUUID(),
+        transaction_id: row.id,
+        [links.column]: id,
+      })
     }
-    await insertRow(tx, row)
-    for (const [links, ids] of [
-      [personLinks, personIds],
-      [tagLinks, tagIds],
-    ] as const) {
-      for (const id of ids) {
-        await insertLink(tx, links, {
-          id: crypto.randomUUID(),
-          transaction_id: row.id,
-          [links.column]: id,
-        })
-      }
-    }
-    return row
-  })
+  }
+  return row
 }
 
 /**
@@ -196,6 +206,7 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       [id],
     ))!
 
+    assertAsReceiptSets(old, changes)
     const walletId = changes.walletId ?? old.wallet_id
     const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
     const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
@@ -276,6 +287,22 @@ function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
   }
 }
 
+/** The lines of a receipt share its date and shop. The values a line has already may be sent again. */
+function assertAsReceiptSets(
+  old: Database['transactions'],
+  { date = old.date, shopId = old.shop_id }: Partial<TransactionDraft>,
+) {
+  if (!old.receipt_id) {
+    return
+  }
+  if (date !== old.date) {
+    throw new IntegrityError('The receipt sets the date. Change it in the receipt’s header.')
+  }
+  if (shopId !== old.shop_id) {
+    throw new IntegrityError('The receipt sets the shop. Change it in the receipt’s header.')
+  }
+}
+
 /** The id after a change, which must exist unless it is the one the row already has. */
 async function changedId(
   tx: WriteTx,
@@ -338,6 +365,14 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
       'SELECT * FROM transactions WHERE id = ?',
       [id],
     ))!
+    if (row.receipt_id) {
+      const lines = await tx.getAll('SELECT id FROM transactions WHERE receipt_id = ?', [
+        row.receipt_id,
+      ])
+      if (lines.length === 1) {
+        throw new IntegrityError('This is the receipt’s only line, so it cannot be deleted yet.')
+      }
+    }
     const deleted = {
       row,
       personLinks: await tx.getAll<Database['transaction_people']>(
@@ -393,7 +428,7 @@ export async function restoreTransaction(deleted: DeletedTransaction) {
   })
 }
 
-async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
+export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
   await assertExists(tx, 'wallets', id, 'The wallet')
   const wallet = (await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
     id,
@@ -422,7 +457,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -437,6 +472,8 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.updated_at,
       row.event_id,
       row.shop_id,
+      row.receipt_id,
+      row.position,
       row.price_before_discount,
     ],
   )

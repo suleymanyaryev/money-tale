@@ -17,6 +17,8 @@ export interface EmptyRow {
   tagIds?: string[]
   eventId?: string | null
   shopId?: string | null
+  /** It becomes a line of the open receipt, and goes when that closes. */
+  onReceipt?: boolean
   /** Unsigned minor units. */
   priceBeforeDiscount?: number | null
   /** The id it was saved under, until the live query has the saved row to take its place. */
@@ -70,4 +72,18 @@ export function gridRows(
         ]
       : []
   })
+}
+
+/** The grid shows the whole open receipt and nothing else. `receiptId` is null before the first line. */
+export function receiptRows(
+  receiptId: string | null,
+  ids: string[],
+  lines: ListedTransaction[],
+  empty: Record<string, EmptyRow>,
+  top: { date: string; walletId: string },
+) {
+  const unsaved = ids.filter((id) => empty[id]?.onReceipt)
+  const swappedSoon = new Set(unsaved.map((id) => empty[id]!.savedAs))
+  const own = lines.filter((line) => line.receiptId === receiptId && !swappedSoon.has(line.id))
+  return gridRows([...own.map(({ id }) => id), ...unsaved], own, empty, top)
 }

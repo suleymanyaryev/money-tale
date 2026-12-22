@@ -22,10 +22,13 @@ interface CellEditorProps {
     events: { id: string; name: string }[]
     shops: { id: string; name: string }[]
     tags: { id: string; name: string }[]
+    onReceipt?: boolean
   }
+  /** Leaving the field in any way ends the edit, also a click elsewhere. */
+  keepsWhenLeft?: boolean
   /**
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
-   * from the key what to do next. No key means the prefix moved the focus elsewhere, and the edit
+   * from the key what to do next. No key means the focus moved elsewhere, and the edit
    * is kept as Tab keeps it. `create` says the text is a new item that must be made first.
    */
   onEnd: (end: { text: string; create?: CreatableList }, key: KeyPress | undefined) => void
@@ -40,7 +43,13 @@ const enterKey: KeyPress = {
   shiftKey: false,
 }
 
-export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
+export function CellEditor({
+  field,
+  initial,
+  lists,
+  keepsWhenLeft = false,
+  onEnd,
+}: CellEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(initial)
   // Nothing is suggested until something is typed, so the suggestions do not hide the value. An
@@ -52,10 +61,17 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
   const highlight = highlighted(suggestions, moved)
   useEffect(() => inputRef.current?.focus(), [])
 
+  // An owner that moves the focus as the edit ends also makes the field lose it, which is no second end.
+  const endedRef = useRef(false)
+
   function end(
     key: KeyPress | undefined,
     chosen = highlight === undefined ? undefined : suggestions[highlight],
   ) {
+    if (endedRef.current) {
+      return
+    }
+    endedRef.current = true
     onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create }, key)
   }
 
@@ -112,18 +128,22 @@ export function CellEditor({ field, initial, lists, onEnd }: CellEditorProps) {
           setMoved(undefined)
         }}
         onKeyDown={onKeyDown}
-        // Only the prefix moving the focus ends the edit; a click elsewhere or the window losing
-        // the focus does not.
-        onBlur={(event) =>
-          event.relatedTarget && useCommandStore.getState().armed && end(undefined)
-        }
+        // In a cell only the prefix moving the focus ends the edit; a click elsewhere does not. A
+        // window losing the focus never does, and leaves the field the active element.
+        onBlur={(event) => {
+          const byPrefix = event.relatedTarget && useCommandStore.getState().armed
+          const left = keepsWhenLeft && document.activeElement !== event.currentTarget
+          if (byPrefix || left) {
+            end(undefined)
+          }
+        }}
         onFocus={(event) => initial.length > 1 && event.currentTarget.select()}
         className="w-full min-w-0 rounded-sm border border-accent bg-surface px-1.5 text-ink outline-none"
       />
       {suggestions.length > 0 && (
         <div
           ref={placeUnder}
-          className="fixed z-50 w-96 rounded-ui border border-edge bg-surface p-2 font-normal text-ink shadow-lg"
+          className="fixed z-50 w-96 max-w-[90vw] rounded-ui border border-edge bg-surface p-2 text-sm font-normal text-ink shadow-lg"
         >
           <SuggestionList
             suggestions={suggestions}

@@ -35,6 +35,9 @@ export interface TransactionLine {
   priceBeforeDiscount: number | null
 }
 
+/** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
+type Source = 'typed' | 'top' | 'receipt'
+
 /** What the line says so far, and where each value comes from. */
 interface ReadFields {
   currency: CurrencyCode
@@ -48,15 +51,17 @@ interface ReadFields {
   categorySource?: 'typed' | 'item'
   itemId: string | null
   walletId: string
-  walletSource: 'typed' | 'top'
+  walletSource: Source
   /** Each once, in the order typed. */
   personIds: string[]
   eventId: string | null
   shopId: string | null
+  /** Missing when there is no shop. */
+  shopSource?: 'typed' | 'receipt'
   /** Each once, in the order typed. */
   tagIds: string[]
   date: string
-  dateSource: 'typed' | 'top'
+  dateSource: Source
   /** Missing when no note is typed. */
   note?: string
   toFinish: boolean
@@ -103,9 +108,11 @@ interface QuickLineInput {
   tags: Named[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
-  /** The add pane's day and wallet, which a line uses unless it says otherwise. */
+  /** The day and wallet of the open receipt or of the add pane, which a line uses unless it says otherwise. */
   date: string
   walletId: string
+  /** What else the open receipt gives its lines. Missing when none is open. */
+  receipt?: { shopId: string | null }
   today: string
 }
 
@@ -165,6 +172,7 @@ export function readQuickLine({
   lastCategories,
   date,
   walletId,
+  receipt,
   today,
 }: QuickLineInput): QuickLineReading {
   const topCurrency = wallets.find((wallet) => wallet.id === walletId)?.currency
@@ -177,6 +185,7 @@ export function readQuickLine({
     wordsOf(text),
     { categories, wallets, items, people, tags, events, shops },
     today,
+    receipt !== undefined,
   )
 
   const typedWallet = slots
@@ -241,6 +250,8 @@ export function readQuickLine({
   const categoryId = category?.id ?? filled ?? null
   const noCategory = categoryId ? undefined : ('no category' as const)
   const filledFrom = filled ? ('item' as const) : undefined
+  const top = receipt ? 'receipt' : 'top'
+  const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
   const fields: ReadFields = {
     currency,
     amount: discount.paid ?? amount?.minor,
@@ -250,13 +261,14 @@ export function readQuickLine({
     categorySource: category ? 'typed' : filledFrom,
     itemId: item?.id ?? null,
     walletId: wallet?.id ?? walletId,
-    walletSource: wallet ? 'typed' : 'top',
+    walletSource: wallet ? 'typed' : top,
     personIds: typedPeople.ids,
     tagIds: typedTags.ids,
     eventId: event?.id ?? null,
-    shopId: shop?.id ?? null,
+    shopId: shop?.id ?? receipt?.shopId ?? null,
+    shopSource: shop ? 'typed' : shopOfReceipt,
     date: typedDate?.date ?? date,
-    dateSource: typedDate ? 'typed' : 'top',
+    dateSource: typedDate ? 'typed' : top,
     note: note?.text,
     toFinish: Boolean(typedFinish) || !categoryId,
     toFinishSource: typedFinish ? 'typed' : noCategory,
@@ -321,11 +333,23 @@ function repeatWarnings(text: string, pieces: Piece[]) {
     .map((piece) => `${text.slice(piece.start, piece.end)} twice, kept once`)
 }
 
+/** Why a word cannot stand on a receipt line: every line keeps the date and the shop of its receipt. */
+export function setOnReceipt(word: string) {
+  const field = /^(date|shop):/.exec(word)?.[1]
+  return field && `The ${field} is set on the receipt.`
+}
+
 /**
  * An amount and a discount stay words here, because they take their decimals from the wallet,
  * wherever that is typed.
  */
-export function readSlots(text: string, words: Word[], lists: Lists, today: string) {
+export function readSlots(
+  text: string,
+  words: Word[],
+  lists: Lists,
+  today: string,
+  onReceipt = false,
+) {
   const slots: (Piece[] | Word)[] = []
   let typing: TypingName | undefined
   for (let i = 0; i < words.length;) {
@@ -340,6 +364,9 @@ export function readSlots(text: string, words: Word[], lists: Lists, today: stri
     } else if (word.text.startsWith(';')) {
       slots.push([readNote(text, word.start)])
       break
+    } else if (onReceipt && setOnReceipt(word.text)) {
+      slots.push([unread([word], setOnReceipt(word.text)!)])
+      i++
     } else if (word.text.startsWith('date:')) {
       slots.push([readDate(word, today)])
       i++
