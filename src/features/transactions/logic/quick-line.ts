@@ -1,6 +1,7 @@
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
+import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import {
   amountOfPrice,
   type Quantity,
@@ -31,6 +32,7 @@ type Piece =
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
   | { kind: 'period'; start: number; end: number; periodStart: string; periodEnd: string }
   | { kind: 'original amount'; start: number; end: number; minor: number; currency: CurrencyCode }
+  | { kind: 'rate'; start: number; end: number; rate: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -55,6 +57,8 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   /** Unsigned minor units of `originalCurrency`. */
   originalAmount: number | null
   originalCurrency: CurrencyCode | null
+  /** None when it is the one of the rate list. */
+  rate: number | null
 }
 
 /** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
@@ -73,6 +77,8 @@ interface ReadFields extends QuantityOrNone, PeriodOrNone {
   /** Minor units of `originalCurrency`. */
   originalAmount: number | null
   originalCurrency: CurrencyCode | null
+  /** The one typed for this line. */
+  rate: number | null
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
   categorySource?: 'typed' | 'item' | 'product'
@@ -177,6 +183,7 @@ interface QuickLineInput extends LastUsed {
   walletId: string
   /** Missing when no receipt is open. */
   receipt?: ReceiptValues
+  mainCurrency: CurrencyCode
   today: string
 }
 
@@ -190,7 +197,6 @@ const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
-  { is: (word) => word.startsWith('rate:'), reason: 'A rate on a line comes in milestone 8.' },
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
 ]
 
@@ -211,6 +217,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   discount: 'discount',
   period: 'period',
   'original amount': 'original amount',
+  rate: 'rate',
   category: 'category',
   wallet: 'wallet',
   finish: '? mark',
@@ -236,6 +243,7 @@ export function readQuickLine({
   date,
   walletId,
   receipt,
+  mainCurrency,
   today,
 }: QuickLineInput): QuickLineReading {
   const topWallet = wallets.find((wallet) => wallet.id === walletId)
@@ -268,7 +276,11 @@ export function readQuickLine({
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const earlier = new Map<string, Piece>()
   const single = slots
-    .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency, typedQuantity)] : slot))
+    .flatMap((slot) =>
+      'text' in slot
+        ? [readNumber(slot, { currency, mainCurrency, quantity: typedQuantity })]
+        : slot,
+    )
     .map((piece): Piece => {
       const label = oneOf[piece.kind]
       if (!label) {
@@ -346,6 +358,7 @@ export function readQuickLine({
     periodEnd: period?.periodEnd ?? null,
     originalAmount: original?.minor ?? null,
     originalCurrency: original?.currency ?? null,
+    rate: first(pieces, 'rate')?.rate ?? null,
     ...filled,
     itemId,
     productId: product?.id ?? null,
@@ -391,6 +404,7 @@ export function readQuickLine({
     priceBeforeDiscount: fields.priceBeforeDiscount,
     originalAmount: fields.originalAmount,
     originalCurrency: fields.originalCurrency,
+    rate: fields.rate,
     quantity: fields.quantity,
     unitId: fields.unitId,
     sizeQuantity: fields.sizeQuantity,
@@ -525,8 +539,8 @@ export function setOnReceipt(word: string) {
 
 /**
  * An amount and a discount stay words here, because they take their decimals from the wallet, an
- * original amount because it may not be in the wallet's currency, and a price per unit because it
- * needs the quantity, wherever those are typed.
+ * original amount and a rate because the wallet's currency decides whether they may be typed, and a
+ * price per unit because it needs the quantity, wherever those are typed.
  */
 export function readSlots(
   text: string,
@@ -552,6 +566,7 @@ export function readSlots(
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
       word.text.startsWith('orig:') ||
+      word.text.startsWith('rate:') ||
       word.text.startsWith('*')
     ) {
       slots.push(word)
@@ -600,6 +615,16 @@ export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
     : { ok: false, reason: 'Type the price before discount after was:.' }
 }
 
+export function readRate(
+  word: string,
+  currency: CurrencyCode,
+  mainCurrency: CurrencyCode,
+): ParsedRate {
+  return currency === mainCurrency
+    ? { ok: false, reason: mainRateReason(mainCurrency) }
+    : parseRate(word.slice('rate:'.length))
+}
+
 function readPricePerUnit(
   { text, start, end }: Word,
   currency: CurrencyCode,
@@ -621,7 +646,14 @@ function readPricePerUnit(
   return { kind: 'amount', start, end, minor, pricePerUnit: price.minor }
 }
 
-function readNumber(word: Word, currency: CurrencyCode, quantity: number | undefined): Piece {
+function readNumber(
+  word: Word,
+  {
+    currency,
+    mainCurrency,
+    quantity,
+  }: { currency: CurrencyCode; mainCurrency: CurrencyCode; quantity: number | undefined },
+): Piece {
   const { start, end } = word
 
   if (word.text.startsWith('was:')) {
@@ -635,6 +667,12 @@ function readNumber(word: Word, currency: CurrencyCode, quantity: number | undef
     return original.ok
       ? { kind: 'original amount', start, end, minor: original.minor, currency: original.currency }
       : { kind: 'unreadable', start, end, reason: original.reason }
+  }
+  if (word.text.startsWith('rate:')) {
+    const read = readRate(word.text, currency, mainCurrency)
+    return read.ok
+      ? { kind: 'rate', start, end, rate: read.rate }
+      : { kind: 'unreadable', start, end, reason: read.reason }
   }
   if (word.text.startsWith('*')) {
     return readPricePerUnit(word, currency, quantity)

@@ -3,6 +3,7 @@ import preview from '../../../../.storybook/preview'
 import { headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { Slip } from './slip'
+import { rates } from './story-fixtures'
 
 const filled = {
   id: 'r1',
@@ -36,6 +37,7 @@ const meta = preview.meta({
       printedTotal: null,
     },
     lines: [],
+    rates,
     today: '2026-12-21',
     wallets: [
       { id: 'cash', name: 'Home balance', currency: 'TMT', archived: 0 },
