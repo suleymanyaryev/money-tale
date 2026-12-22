@@ -1,6 +1,6 @@
 # Quantity, units and products
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/07-quantity-units-and-products.md`. Product rules: the sections "Items, products and quantity", "The entering place" and "Quick line" (with "Quantity and amount") of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`, "Items, products and units". Words in **bold** are defined in `GLOSSARY.md`. Builds on `.scratch/entering-single-lines/spec.md`, `.scratch/people-events-tags-and-shops/spec.md` and `.scratch/receipts/spec.md`.
 
