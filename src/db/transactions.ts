@@ -14,6 +14,9 @@ import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './r
 import type { Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
 
+/** 1 or 0. A refund has no column of its own (docs/adr/0004-the-amount-is-signed.md). */
+const refundColumn = sql<number>`(transactions.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = transactions.category_id AND categories.kind = 'expense'))`
+
 export const transactionColumns = [
   'id',
   'date',
@@ -40,6 +43,7 @@ export const transactionColumns = [
   'original_amount as originalAmount',
   'original_currency as originalCurrency',
   'transfer_id as transferId',
+  refundColumn.as('refund'),
 ] as const
 
 /**
@@ -145,7 +149,7 @@ export const purchasesQuery = (itemId: string, productId: string | null) =>
 export interface TransactionDraft {
   date: string
   walletId: string
-  /** Whole minor units, unsigned. Adding gives it the sign of the category. */
+  /** Whole minor units, unsigned. Adding gives it the sign of the category, or of a refund. */
   amount: number
   categoryId: string | null
   /** A product brings its own item, whatever is given here. */
@@ -164,6 +168,8 @@ export interface TransactionDraft {
   /** Unsigned minor units of `originalCurrency`, which is not the wallet's. */
   originalAmount?: number | null
   originalCurrency?: CurrencyCode | null
+  /** Money back, which needs an expense category. */
+  refund?: boolean
   /** Main currency per one unit of the wallet's. Without one the row takes the rate of the list. */
   rate?: number | null
   /** Whole thousandths of the unit. */
@@ -203,6 +209,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     wallet.currency,
   )
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
+  const sign = signOf(category, draft.refund)
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
   const itemId = product?.item_id ?? draft.itemId
   if (itemId) {
@@ -232,7 +239,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     id: crypto.randomUUID(),
     date: draft.date,
     wallet_id: draft.walletId,
-    amount: signOf(category) * draft.amount,
+    amount: sign * draft.amount,
     rate,
     category_id: draft.categoryId,
     item_id: itemId,
@@ -245,10 +252,10 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     shop_id: draft.shopId,
     receipt_id: place?.receiptId ?? null,
     position: place?.position ?? null,
-    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    price_before_discount: beforeDiscount && sign * beforeDiscount,
     ...quantity,
     ...period,
-    original_amount: original.amount && signOf(category) * original.amount,
+    original_amount: original.amount && sign * original.amount,
     original_currency: original.currency,
     transfer_id: null,
   }
@@ -295,6 +302,7 @@ export async function updateTransaction(
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
+  const sign = signOf(category, changes.refund ?? (await isRefund(tx, old)))
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -327,7 +335,7 @@ export async function updateTransaction(
     ...old,
     date,
     wallet_id: walletId,
-    amount: signOf(category) * amount,
+    amount: sign * amount,
     rate: await changedRate(tx, old, changes.rate, wallet.currency, date),
     category_id: categoryId,
     item_id: itemId,
@@ -337,10 +345,10 @@ export async function updateTransaction(
     updated_at: new Date().toISOString(),
     event_id: eventId,
     shop_id: shopId,
-    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    price_before_discount: beforeDiscount && sign * beforeDiscount,
     ...quantity,
     ...period,
-    original_amount: original.amount && signOf(category) * original.amount,
+    original_amount: original.amount && sign * original.amount,
     original_currency: original.currency,
   }
   await tx.execute(
@@ -661,9 +669,18 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   return category
 }
 
-/** Plus for an income category, minus for an expense category or none. */
-const signOf = (category: Database['categories'] | undefined) =>
-  category?.kind === 'income' ? 1 : -1
+/** Plus for an income category or a refund, minus for an expense category or none. */
+function signOf(category: Database['categories'] | undefined, refund = false) {
+  if (refund && category?.kind !== 'expense') {
+    throw new IntegrityError('A refund needs an expense category.')
+  }
+  return refund || category?.kind === 'income' ? 1 : -1
+}
+
+async function isRefund(tx: WriteTx, { amount, category_id }: Database['transactions']) {
+  const category = category_id ? await readCategory(tx, category_id, false) : undefined
+  return amount > 0 && category?.kind === 'expense'
+}
 
 export async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(

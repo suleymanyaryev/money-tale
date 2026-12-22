@@ -27,6 +27,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   note: 'airport',
   toFinish: false,
   priceBeforeDiscount: null,
+  refund: false,
   rate: 1,
   quantity: null,
   unitId: null,
@@ -125,6 +126,15 @@ export const WithAnEventAndAShop = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
     await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
+  },
+})
+
+export const ARefund = meta.story({
+  args: { rows: [row('a', { amount: 1200, refund: true, note: 'returned, was expired' })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('!refund')).toBeVisible()
+    await expect(canvas.getByText('refund')).toBeVisible()
+    await expect(canvas.getByText('12.00 TMT')).toBeVisible()
   },
 })
 

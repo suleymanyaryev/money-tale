@@ -9,6 +9,7 @@ import { rowDetails } from '../logic/row-details'
 import { CategoryLabel } from './category-label'
 import { FinishMark } from './finish-mark'
 import { ListRow, type ListRowState } from './list-row'
+import { RefundMark } from './refund-mark'
 
 interface TransactionRowProps extends ListRowState {
   row: ListedTransaction
@@ -47,8 +48,11 @@ export function TransactionRow({
         />
       </span>
       <span className="grid justify-items-end">
-        <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
-          {signedAmount(row.amount, currency)}
+        <span className="flex items-baseline gap-1.5">
+          {row.refund === 1 && <RefundMark />}{' '}
+          <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
+            {signedAmount(row.amount, currency)}
+          </span>
         </span>
         {row.toFinish === 1 && <FinishMark />}
       </span>

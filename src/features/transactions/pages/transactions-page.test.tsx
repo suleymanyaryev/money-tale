@@ -248,6 +248,7 @@ function saved(
     priceBeforeDiscount?: number | null
     originalAmount?: number | null
     originalCurrency?: string | null
+    refund?: boolean
     rate?: number | null
     quantity?: number | null
     unitId?: string | null
@@ -259,7 +260,7 @@ function saved(
     walletId: string
   },
 ) {
-  const sign = input.categoryId === 'salary' ? 1 : -1
+  const sign = input.categoryId === 'salary' || input.refund ? 1 : -1
   return {
     id,
     date: input.date,
@@ -277,6 +278,7 @@ function saved(
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     priceBeforeDiscount: input.priceBeforeDiscount ? sign * input.priceBeforeDiscount : null,
+    refund: input.refund ? 1 : 0,
     quantity: input.quantity ?? null,
     unitId: input.unitId ?? null,
     sizeQuantity: input.sizeQuantity ?? null,
@@ -471,6 +473,7 @@ beforeEach(() => {
             id: row.id,
             amount: row.amount,
             priceBeforeDiscount: (row as unknown as Prices).priceBeforeDiscount,
+            refund: (row as unknown as { refund: number }).refund,
             currency: 'TMT',
             headerCurrency: 'TMT',
           }))
@@ -491,8 +494,11 @@ beforeEach(() => {
           return row
         }
         // The sign is the database's work and is tested there. Here it only has to be plausible.
-        const sign =
-          (change.categoryId ?? (row as { categoryId?: string }).categoryId) === 'salary' ? 1 : -1
+        const { categoryId, refund } = { ...row, ...change } as {
+          categoryId?: string
+          refund?: number | boolean
+        }
+        const sign = categoryId === 'salary' || refund ? 1 : -1
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
         const toFinish = typeof change.toFinish === 'boolean' && {
@@ -508,7 +514,16 @@ beforeEach(() => {
           originalAmount: sign * change.originalAmount,
         }
         const rate = change.rate === undefined ? row.rate : ((change.rate as number | null) ?? 1)
-        return { ...row, ...change, amount, ...original, rate, ...toFinish, ...links }
+        return {
+          ...row,
+          ...change,
+          amount,
+          refund: refund ? 1 : 0,
+          ...original,
+          rate,
+          ...toFinish,
+          ...links,
+        }
       })
       live.changed()
       return Promise.resolve({})
@@ -756,6 +771,7 @@ describe('entering a line', () => {
       priceBeforeDiscount: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -888,6 +904,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -1225,6 +1242,7 @@ describe('entering the whole line', () => {
       priceBeforeDiscount: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -3386,6 +3404,7 @@ describe('the batch grid', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
     expect(within(grid()).queryByText('not saved')).toBeNull()
@@ -3585,6 +3604,7 @@ describe('the batch grid', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
   })
@@ -3688,6 +3708,7 @@ describe('the batch grid', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
     expect(grid().textContent).toContain('shop:Ak_gaya')
@@ -3701,6 +3722,7 @@ describe('the batch grid', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
   })
@@ -3725,6 +3747,7 @@ describe('the batch grid', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
     expect(grid().textContent).not.toContain('was:')
@@ -3821,6 +3844,132 @@ describe('the batch grid', () => {
     render(<WithCommands />)
 
     expect(screen.getByText(/^Enter saves a line · .*B 1 the list · .*B 2 the batch$/)).toBeTruthy()
+  })
+})
+
+describe('a refund', () => {
+  it('is typed with the category of the item, and shows as money back in the grid and the day', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato 12 !refund ; returned')
+    const box = within(screen.getByRole('region', { name: 'Reads as' }))
+    expect(box.getByText('Refund').nextSibling?.textContent).toBe('yestyped')
+    await user.keyboard('{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 1200, categoryId: 'taxi', refund: true }),
+    )
+    expect(within(grid()).getByText('refund')).toBeTruthy()
+    expect(within(grid()).getByText('12.00 TMT')).toBeTruthy()
+    expect(rowOf('Today 18 December 2026', /refund \+12\.00 TMT/)).toBeTruthy()
+  })
+
+  it('takes money out of the outflow and of what the batch paid, and is no inflow', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/taxi 12 !refund{Enter}')
+
+    const flows = within(screen.getByRole('region', { name: 'Month flows' }))
+    expect(flows.getByText('Inflow').nextSibling?.textContent).toBe('0.00')
+    expect(flows.getByText('Outflow').nextSibling?.textContent).toBe('−8.00')
+    expect(screen.getByText('8.00 TMT out')).toBeTruthy()
+  })
+
+  it('stays in the line with the reason when the category is of income', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/salary 12 !refund{Enter}')
+
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(screen.getByText('Nothing saved. A refund needs an expense category.')).toBeTruthy()
+  })
+
+  it('is offered no last price', async () => {
+    stored.purchases = [
+      {
+        itemId: 'potato',
+        productId: null,
+        amount: -30_000,
+        currency: 'TMT',
+        quantity: 2000,
+        unitId: 'unit-pack',
+        sizeQuantity: null,
+        sizeUnitId: null,
+        shopId: 'ak-gaya',
+        date: '2026-12-12',
+        createdAt: '2026-12-12T10:00:00.000Z',
+      },
+    ]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x2 pack ')
+    expect(screen.getByText(/^last 150/)).toBeTruthy()
+    await user.type(quickLine(), '!refund')
+    expect(screen.queryByText(/^last 150/)).toBeNull()
+  })
+
+  it('is set and cleared with !refund in the More cell', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}!refund{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ refund: true }),
+    )
+    expect(selectedCell().textContent).toBe('!refund')
+
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ refund: false }),
+    )
+    expect(within(grid()).queryByText('refund')).toBeNull()
+  })
+
+  it('is saved from an empty row whose mark was typed before its amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllllllll{Enter}!refund{Enter}')
+    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 2000, refund: true }),
+    )
+  })
+
+  it('is switched with Enter in the details, which offer it only in an expense category', async () => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' }),
+      entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
+      entry('c', '2026-12-18', 'cash', -500),
+    ]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    expect(storedOf('Refund')).toBe('none')
+    await user.click(valueOf('Refund'))
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { refund: true })
+    expect(valueOf('Refund').textContent).toBe('yes')
+    expect(storedOf('Amount')).toBe('+20.00 TMT, money in')
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { refund: false })
+    expect(valueOf('Refund').textContent).toBe('no')
+
+    await choose(user, /Salary/)
+    expect(within(fields()).queryByRole('rowheader', { name: 'Refund' })).toBeNull()
+    await choose(user, /No category/)
+    expect(within(fields()).queryByRole('rowheader', { name: 'Refund' })).toBeNull()
   })
 })
 
@@ -4094,6 +4243,7 @@ describe('the details pane', () => {
       'Before discount',
       'Period',
       'Original amount',
+      'Refund',
       'Wallet',
       'People',
       'Tags',
@@ -4223,7 +4373,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -4265,7 +4415,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}Dollars{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
     expect(storedOf('Wallet')).toBe('not kept')
@@ -4288,7 +4438,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjj{Enter}@wife @my_son{Tab}')
+    await user.keyboard('{Enter}jjjjjjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
     expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
@@ -4377,7 +4527,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
 
@@ -4390,7 +4540,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjj{Enter}#gift{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
     expect(storedOf('People')).toBe('not kept')
@@ -4404,7 +4554,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -5448,6 +5598,21 @@ describe('a receipt', () => {
     expect(totalCheck().textContent).toContain('1 line, paid25.00')
   })
 
+  it('brings the total check to a typed paid total, with a refund on the receipt', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 50{Enter}/taxi 12 !refund{Enter}')
+    expect(totalCheck().textContent).toContain('2 lines, paid38.00')
+
+    await user.click(field('Discount'))
+    await user.keyboard('33{Enter}')
+
+    expect(screen.getByText('5.00 TMT off 1 line.')).toBeTruthy()
+    expect(totalCheck().textContent).toContain('2 lines, paid33.00')
+    expect(receiptLines()[0]!.textContent).toContain('45.00')
+    expect(receiptLines()[1]!.textContent).toContain('12.00')
+  })
+
   it('keeps a refused discount in its field with the reason, until it is emptied', async () => {
     const user = await startReceiptByKey()
     await user.click(field('Discount'))
@@ -5533,6 +5698,7 @@ describe('repeating the last row', () => {
       periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
+      refund: false,
       rate: null,
     })
     expect(screen.queryByText('not saved')).toBeNull()

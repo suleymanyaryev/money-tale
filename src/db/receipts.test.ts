@@ -698,6 +698,7 @@ describe('a discount on the receipt', () => {
         id: first.id,
         amount: -1500,
         priceBeforeDiscount: -2000,
+        refund: 0,
         currency: 'TMT',
         headerCurrency: 'TMT',
       },
@@ -705,9 +706,42 @@ describe('a discount on the receipt', () => {
         id: second.id,
         amount: -700,
         priceBeforeDiscount: null,
+        refund: 0,
         currency: 'USD',
         headerCurrency: 'TMT',
       },
+    ])
+  })
+
+  it('tells which lines are refunds, and leaves one as it is when it gets no new price', async () => {
+    for (const [id, kind] of [
+      ['food', 'expense'],
+      ['found', 'income'],
+    ]) {
+      await tx.execute(
+        'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, 0, ?, ?)',
+        [id, id, kind, 'car', 'blue', 'now', 'now'],
+      )
+    }
+    await startReceipt(header)
+    await addReceiptLine(line({ categoryId: 'food' }))
+    const refund = await addReceiptLine(line({ categoryId: 'food', amount: 1200, refund: true }))
+    await addReceiptLine(line({ categoryId: 'found', amount: 300 }))
+
+    const spread = vi.fn((lines: DiscountableLine[]) => takeOne(lines.slice(0, 1)))
+    await discountReceipt(spread)
+
+    expect(spread.mock.lastCall![0]).toMatchObject([
+      { amount: -1500, refund: 0 },
+      { amount: 1200, refund: 1 },
+      { amount: 300, refund: 0 },
+    ])
+    const [, after] = await stored()
+    expect(after).toEqual(refund)
+    expect(await rowsOf(receiptLinesQuery(refund.receipt_id!))).toMatchObject([
+      { refund: 0 },
+      { refund: 1, amount: 1200 },
+      { refund: 0 },
     ])
   })
 

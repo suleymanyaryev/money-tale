@@ -73,6 +73,7 @@ export const headerRow = ({
   note,
   printedTotal,
   priceBeforeDiscount: null,
+  refund: false,
   rate: null,
   quantity: null,
   unitId: null,

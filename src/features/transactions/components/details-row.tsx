@@ -10,7 +10,13 @@ import {
 } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
-import { isShownOnly, storedAs, type DetailField, type ShownOnlyField } from '../logic/details'
+import {
+  isMark,
+  isShownOnly,
+  storedAs,
+  type DetailField,
+  type ShownOnlyField,
+} from '../logic/details'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
@@ -27,6 +33,7 @@ const titles: Record<DetailField, string> = {
   period: 'Period',
   'original amount': 'Original amount',
   'implied rate': 'Implied rate',
+  refund: 'Refund',
   rate: 'Rate',
   wallet: 'Wallet',
   people: 'People',
@@ -82,7 +89,7 @@ export function DetailsRow({
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const onlyShown = isShownOnly(field)
-  const editable = !onlyShown && field !== 'finish'
+  const editable = !onlyShown && !isMark(field)
   function text() {
     // The product, which the cell's own text would be, has the row below it.
     if (field === 'item') {
