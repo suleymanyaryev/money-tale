@@ -358,7 +358,11 @@ export function QuickLine({
               onKeyDown={onKeyDown}
               onFocus={clearSelection}
               onScroll={(event) => setScrolled(event.currentTarget.scrollTop)}
-              className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
+              className={cn(
+                'resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre',
+                // Room for the chip, so the end of a long line is not typed under it.
+                proposal !== undefined && 'pr-32',
+              )}
             />
             {fields && last && (
               <LastPriceHint

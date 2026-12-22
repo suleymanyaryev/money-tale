@@ -229,12 +229,15 @@ export const LastPriceBesideALongText = meta.story({
   play: async ({ canvas }) => {
     const hint = canvas.getByText(/^last 150\.00/)
     await expect(hint.scrollWidth).toBeGreaterThan(hint.clientWidth)
-    // Text that leaves no room for the chip pushes it out of the field, and is never covered by it.
-    const input = canvas.getByRole('textbox', { name: 'Quick line' })
-    await userEvent.type(input, 'hole family and more')
-    const chip = canvas.getByRole('button', { name: 'Tab 300.00' })
-    await expect(chip.getBoundingClientRect().left).toBeGreaterThan(
-      input.getBoundingClientRect().right,
+    // The chip stays in view, and what is typed goes on before it.
+    const input = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'Quick line' })
+    await userEvent.type(input, 'hole family and more, and for the guests who come on Friday')
+    const field = input.getBoundingClientRect()
+    const chip = canvas.getByRole('button', { name: 'Tab 300.00' }).getBoundingClientRect()
+    await expect(chip.right).toBeLessThanOrEqual(field.right)
+    await expect(chip.left).toBeGreaterThan(field.left)
+    await expect(field.right - chip.left).toBeLessThan(
+      Number.parseFloat(getComputedStyle(input).paddingRight),
     )
   },
 })
