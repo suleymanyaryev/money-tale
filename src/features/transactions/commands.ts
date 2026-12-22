@@ -8,6 +8,8 @@ import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
+import { useLastRow } from './hooks/use-last-row'
+import { useTransactions } from './hooks/use-transactions'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
@@ -15,8 +17,10 @@ import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
+import { stepReceiptDate } from './utils/edit-cell'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
+import { repeatRow } from './utils/repeat-row'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -26,8 +30,9 @@ export function useTransactionsCommands() {
   const date = remembered?.date ?? today
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
   const walletId = (wallets?.find(({ id }) => id === remembered?.walletId) ?? wallets?.[0])?.id
-  const receipt = useLiveQuery(openReceiptQuery)?.[0]
+  const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
+  const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
@@ -71,6 +76,18 @@ export function useTransactionsCommands() {
         },
       },
       {
+        id: 'repeat-row',
+        title: 'Add pane: repeat the last row',
+        shortcut: 'alt+a',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        usable: lastRow !== undefined,
+        run: () => {
+          void navigate({ to: '/' })
+          void repeatRow(lastRow!, onReceipt)
+        },
+      },
+      {
         id: 'receipt',
         title: onReceipt ? 'Receipt: close' : 'Receipt: start',
         shortcut: 'prefix r',
@@ -107,8 +124,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+[',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: !onReceipt,
-        run: () => void stepDate(-1, today),
+        run: () => void (onReceipt ? stepReceiptDate(-1) : stepDate(-1, today)),
       },
       {
         id: 'date-forward',
@@ -116,8 +132,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+]',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: !onReceipt,
-        run: () => void stepDate(1, today),
+        run: () => void (onReceipt ? stepReceiptDate(1) : stepDate(1, today)),
       },
       { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
       { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
@@ -159,6 +174,7 @@ export function useTransactionsCommands() {
     dateMonth,
     gridRowId,
     inGrid,
+    lastRow,
     navigate,
     onReceipt,
     today,

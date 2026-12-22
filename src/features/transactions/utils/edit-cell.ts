@@ -1,6 +1,6 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { addReceiptLine, changeReceiptHeader } from '@/db/receipts'
+import { addReceiptLine, changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -11,16 +11,19 @@ import {
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import { shiftDay } from '../logic/days'
 import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
 import { unfoldOpenReceipt } from './fold-receipt'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
+type Edit = [field: CellField, text: string, lists: Lists, create?: CreatableList]
 
 const listOf = {
   item: 'items',
@@ -50,22 +53,25 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
+export function editCell(row: GridRow, ...edit: Edit) {
+  const change = keepCell(row, ...edit)
+  useGrid.setState({ keeping: { rowId: row.id, change } })
+  return change
+}
+
 /**
  * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or that the database refuses, is
  * not kept: it stays in the cell, marked with its reason. `create` makes the item first.
  */
-export async function editCell(
+async function keepCell(
   row: GridRow,
-  field: CellField,
-  text: string,
-  lists: Lists,
-  create?: CreatableList,
-) {
+  ...[field, text, lists, create]: Edit
+): Promise<CellChange | undefined> {
   if (
     text === cellText(row, field, lists) &&
     useGrid.getState().rejected[rejectionKey(row.id, field)] === undefined
   ) {
-    return
+    return {}
   }
   let readFrom = lists
   if (create) {
@@ -86,7 +92,13 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () => save(row, change, lists.currency))
+  const kept = await keepOrReject(
+    row.id,
+    field,
+    () => text,
+    () => save(row, change, lists.currency),
+  )
+  return kept ? change : undefined
 }
 
 async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
@@ -98,34 +110,58 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
     return
   }
   if (row.id === headerRowId) {
-    return changeReceiptHeader(change)
+    await changeReceiptHeader(change)
+    if (change.date) {
+      useList.setState({ month: undefined })
+    }
+    return
   }
-  return row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change)
+  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
+}
+
+/** A refused step leaves the day it stepped to in the slip's date field. */
+export async function stepReceiptDate(days: number) {
+  let date = ''
+  await keepOrReject(
+    headerRowId,
+    'date',
+    () => date,
+    async () => {
+      await stepDate((from) => (date = shiftDay(from, days)))
+      useList.setState({ month: undefined })
+    },
+  )
 }
 
 /** "To finish" is a yes or no, so it is switched and not typed. */
 export async function switchFinish(row: GridRow) {
-  await keepOrReject(row.id, 'finish', row.toFinish ? 'no' : 'yes', () =>
-    changeTransaction(row.id, { toFinish: !row.toFinish }),
+  await keepOrReject(
+    row.id,
+    'finish',
+    () => (row.toFinish ? 'no' : 'yes'),
+    () => changeTransaction(row.id, { toFinish: !row.toFinish }),
   )
 }
 
 async function keepOrReject(
   rowId: string,
   field: KeptField,
-  text: string,
+  /** Read once the change is refused, as a step knows its day only then. */
+  text: () => string,
   save: () => Promise<unknown>,
 ) {
   try {
     await save()
     keep(rowId, field)
+    return true
   } catch (error) {
     if (error instanceof IntegrityError) {
-      reject(rowId, field, text, error.message)
+      reject(rowId, field, text(), error.message)
     } else {
       console.error('Could not save the change', error)
-      reject(rowId, field, text, 'Could not save the change.')
+      reject(rowId, field, text(), 'Could not save the change.')
     }
+    return false
   }
 }
 

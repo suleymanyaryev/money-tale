@@ -6,10 +6,12 @@ import {
   assertNameFree,
   checkedName,
   deleteNamed,
+  inHeaderOf,
   latestTransactions,
-  mergeOnTransactions,
-  restoreOnTransactions,
+  mergeOnColumn,
+  restoreOnColumn,
   usesOf,
+  type ColumnMove,
   type NamedList,
 } from './named-lists'
 import type { Database } from './schema'
@@ -18,6 +20,7 @@ const events = {
   table: 'events',
   noun: 'event',
   use: { table: 'transactions', column: 'event_id' },
+  header: { table: 'receipts', column: 'event_id', key: 'eventId' },
 } as const satisfies NamedList<'events'>
 
 export const eventsQuery = db
@@ -26,7 +29,14 @@ export const eventsQuery = db
 
 export const eventsUsesQuery = db
   .selectFrom('events')
-  .select(['id', 'name', 'start_date as startDate', 'end_date as endDate', usesOf(events)])
+  .select([
+    'id',
+    'name',
+    'start_date as startDate',
+    'end_date as endDate',
+    usesOf(events),
+    inHeaderOf(events),
+  ])
 
 export const latestTransactionsOfEventQuery = (eventId: string) =>
   latestTransactions().where('t.event_id', '=', eventId)
@@ -60,9 +70,9 @@ export async function saveEvent({ id, name, startDate, endDate }: EventDraft) {
 }
 
 export const mergeEvent = (mergedId: string, keepId: string) =>
-  mergeOnTransactions(events, mergedId, keepId)
+  mergeOnColumn(events, mergedId, keepId)
 
 export const deleteEvent = (id: string) => deleteNamed(events, id)
 
-export const restoreEvent = (row: Database['events'], movedIds?: string[]) =>
-  restoreOnTransactions(events, row, movedIds)
+export const restoreEvent = (row: Database['events'], moved?: ColumnMove) =>
+  restoreOnColumn(events, row, moved)

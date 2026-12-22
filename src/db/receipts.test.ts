@@ -11,6 +11,7 @@ import {
   receiptLinesQuery,
   receiptsByIdsQuery,
   startReceipt,
+  stepReceiptDate,
   undoDiscount,
   type DiscountableLine,
   type ReceiptHeader,
@@ -112,6 +113,28 @@ const linksOf = async (table: string, column: string, id: string) => {
 const receipts = () => tx.getAll<Record<string, unknown>>('SELECT * FROM receipts')
 const stored = () =>
   tx.getAll<Record<string, unknown>>('SELECT * FROM transactions ORDER BY position')
+
+/** One line as the header, one with its own wallet and event, one that adds a tag and a person and drops the header's. */
+async function threeLines() {
+  await startReceipt({ ...header, ...shared })
+  const plain = await addReceiptLine(line(shared))
+  const own = await addReceiptLine(line({ ...shared, walletId: 'dollars', eventId: 'wedding' }))
+  const adds = await addReceiptLine(line({ ...shared, personIds: [], tagIds: ['work'] }))
+  return [plain.id, own.id, adds.id] as const
+}
+const linkIds = async (table: string) => {
+  const links = await tx.getAll<{ id: string }>(`SELECT id FROM ${table}`)
+  return links.map(({ id }) => id)
+}
+const columnOfLines = async (column: string) => {
+  const rows = await stored()
+  return rows.map((row) => row[column])
+}
+const lineOf = async (id: string) => {
+  const rows = await stored()
+  return rows.find((row) => row.id === id)
+}
+const back = () => stepReceiptDate((date) => (date === '2026-12-10' ? '2026-12-09' : '2026-12-08'))
 
 describe('the open receipt', () => {
   it('is none until one is started, and none again once it is closed', async () => {
@@ -256,14 +279,161 @@ describe('the header of a receipt with no lines', () => {
     )
     expect(await open()).toEqual({ id: null, ...header })
   })
+})
 
-  it('cannot be changed after the first line', async () => {
+it('changes a field of a header with no lines whose tag has been deleted since', async () => {
+  await startReceipt({ ...header, ...shared })
+  await tx.execute('DELETE FROM tags WHERE id = ?', ['home-ag'])
+  await changeReceiptHeader({ date: '2026-12-11' })
+  expect(await open()).toMatchObject({ date: '2026-12-11', tagIds: [] })
+})
+
+describe('the header of a receipt with lines', () => {
+  beforeEach(async () => {
+    for (const [date, rate] of [
+      ['2026-12-05', 19.5],
+      ['2026-12-12', 20.5],
+    ]) {
+      await tx.execute('INSERT INTO rates (id, currency, start_date, rate) VALUES (?, ?, ?, ?)', [
+        date,
+        'USD',
+        date,
+        rate,
+      ])
+    }
+  })
+
+  it('gives a new date to every line, with the rate of that day', async () => {
+    await threeLines()
+    await changeReceiptHeader({ date: '2026-12-12' })
+    expect(await open()).toMatchObject({ ...header, ...shared, date: '2026-12-12' })
+    expect(await stored()).toMatchObject([
+      { date: '2026-12-12', wallet_id: 'cash', rate: 1 },
+      { date: '2026-12-12', wallet_id: 'dollars', rate: 20.5 },
+      { date: '2026-12-12', wallet_id: 'cash', rate: 1 },
+    ])
+  })
+
+  it('gives a new shop to every line, and clears it from every line', async () => {
+    await threeLines()
+    await changeReceiptHeader({ shopId: 'bereket' })
+    expect(await open()).toMatchObject({ shopId: 'bereket' })
+    expect(await columnOfLines('shop_id')).toEqual(['bereket', 'bereket', 'bereket'])
+    await changeReceiptHeader({ shopId: null })
+    expect(await open()).toMatchObject({ shopId: null })
+    expect(await columnOfLines('shop_id')).toEqual([null, null, null])
+  })
+
+  it('gives a new wallet to the lines that had the old one, with its rate', async () => {
     await startReceipt(header)
     await addReceiptLine(line())
-    await expect(changeReceiptHeader({ date: '2026-12-11' })).rejects.toThrow(
-      'only before the first line',
-    )
+    await addReceiptLine(line({ walletId: 'card' }))
+    const [, ownBefore] = await stored()
+    await changeReceiptHeader({ walletId: 'dollars' })
+    expect(await open()).toMatchObject({ walletId: 'dollars' })
+    const [first, own] = await stored()
+    expect(first).toMatchObject({ wallet_id: 'dollars', rate: 19.5, amount: -1500 })
+    expect(own).toEqual(ownBefore)
+  })
+
+  it('gives a new event to the lines that had the old one, and clears it from them', async () => {
+    await threeLines()
+    await changeReceiptHeader({ eventId: null })
+    expect(await columnOfLines('event_id')).toEqual([null, 'wedding', null])
+    await changeReceiptHeader({ eventId: 'ramadan' })
+    expect(await columnOfLines('event_id')).toEqual(['ramadan', 'wedding', 'ramadan'])
+    expect(await open()).toMatchObject({ eventId: 'ramadan' })
+  })
+
+  it('takes a removed tag from every line, and keeps one typed on a line only', async () => {
+    const [plain, own, adds] = await threeLines()
+    await changeReceiptHeader({ tagIds: [] })
+    expect(await open()).toMatchObject({ tagIds: [] })
+    expect(await linksOf('transaction_tags', 'tag_id', plain)).toEqual([])
+    expect(await linksOf('transaction_tags', 'tag_id', own)).toEqual([])
+    expect(await linksOf('transaction_tags', 'tag_id', adds)).toEqual(['work'])
+  })
+
+  it('gives an added tag to the lines that lack it, and does not bring back a dropped one', async () => {
+    const [plain, own, adds] = await threeLines()
+    const lineLinks = await linkIds('transaction_tags')
+    const headerLinks = await linkIds('receipt_tags')
+    await changeReceiptHeader({ tagIds: ['home-ag', 'work'] })
+    expect(await open()).toMatchObject({ tagIds: ['home-ag', 'work'] })
+    expect(await linksOf('transaction_tags', 'tag_id', plain)).toEqual(['home-ag', 'work'])
+    expect(await linksOf('transaction_tags', 'tag_id', own)).toEqual(['home-ag', 'work'])
+    expect(await linksOf('transaction_tags', 'tag_id', adds)).toEqual(['work'])
+    // Links that stay keep their rows.
+    expect(await linkIds('transaction_tags')).toEqual(expect.arrayContaining(lineLinks))
+    expect(await linkIds('receipt_tags')).toEqual(expect.arrayContaining(headerLinks))
+  })
+
+  it('takes a removed person from every line, and gives them an added one', async () => {
+    const [plain, own, adds] = await threeLines()
+    await changeReceiptHeader({ personIds: ['wife'] })
+    expect(await open()).toMatchObject({ personIds: ['wife'] })
+    for (const [id, people] of [
+      [plain, ['wife']],
+      [own, ['wife']],
+      [adds, []],
+    ] as const) {
+      expect(await linksOf('transaction_people', 'person_id', id)).toEqual(people)
+    }
+    await changeReceiptHeader({ personIds: ['wife', 'son'] })
+    expect(await linksOf('transaction_people', 'person_id', plain)).toEqual(['son', 'wife'])
+    expect(await linksOf('transaction_people', 'person_id', adds)).toEqual(['son'])
+  })
+
+  it('leaves the lines of another receipt alone', async () => {
+    const [first] = await threeLines()
+    const before = await lineOf(first)
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await changeReceiptHeader({ date: '2026-12-11', walletId: 'card' })
+    expect(await lineOf(first)).toEqual(before)
+  })
+
+  it('changes nothing when one line has no rate', async () => {
+    await threeLines()
+    const lines = await stored()
+    const receipt = await receipts()
+    await expect(
+      changeReceiptHeader({ date: '2026-12-01', shopId: 'bereket', tagIds: [] }),
+    ).rejects.toThrow('No USD rate on 1 Dec')
+    expect(await stored()).toEqual(lines)
+    expect(await receipts()).toEqual(receipt)
+    expect(await open()).toMatchObject({ ...header, ...shared })
+  })
+
+  it.each([
+    ['“old” is archived', { walletId: 'old' }],
+    ['The shop no longer exists', { shopId: 'gone' }],
+    ['The event no longer exists', { eventId: 'gone' }],
+    ['The person no longer exists', { personIds: ['gone'] }],
+    ['The tag no longer exists', { tagIds: ['gone'] }],
+  ])('refuses what cannot be used, also when no line would take it: %s', async (reason, change) => {
+    await startReceipt(header)
+    await addReceiptLine(line({ walletId: 'card', eventId: 'wedding' }))
+    const lines = await stored()
+    await expect(changeReceiptHeader(change)).rejects.toThrow(reason)
+    expect(await stored()).toEqual(lines)
     expect(await open()).toMatchObject(header)
+  })
+})
+
+describe('stepping the date of the open receipt', () => {
+  it('counts from the stored date, so quick steps all count', async () => {
+    await startReceipt(header)
+    await Promise.all([back(), back()])
+    expect(await open()).toEqual({ id: null, ...header, date: '2026-12-08' })
+  })
+
+  it('changes the lines too', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await Promise.all([back(), back()])
+    expect(await open()).toMatchObject({ date: '2026-12-08' })
+    expect(await stored()).toMatchObject([{ date: '2026-12-08' }])
   })
 })
 

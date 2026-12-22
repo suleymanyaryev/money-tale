@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
+import { isInHeader, type HeaderUse } from './header-uses'
 import { assertExists, assertUnique } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
@@ -54,8 +55,17 @@ export async function saveWallet(draft: WalletDraft) {
         'SELECT currency FROM wallets WHERE id = ?',
         [draft.id],
       )
-      if (before!.currency !== draft.currency && (await hasTransactions(tx, draft.id))) {
-        throw new IntegrityError('The currency cannot change, because the wallet has transactions.')
+      if (before!.currency !== draft.currency) {
+        if (await hasTransactions(tx, draft.id)) {
+          throw new IntegrityError(
+            'The currency cannot change, because the wallet has transactions.',
+          )
+        }
+        if (await isInHeader(tx, header, draft.id)) {
+          throw new IntegrityError(
+            'The currency cannot change, because the wallet is in the header of a receipt.',
+          )
+        }
       }
       await tx.execute(
         'UPDATE wallets SET name = ?, currency = ?, opening_balance = ?, updated_at = ? WHERE id = ?',
@@ -99,6 +109,8 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
     await tx.execute(update, [here.position, now, neighbour.id])
   })
 }
+
+const header: HeaderUse = { table: 'receipts', column: 'wallet_id', key: 'walletId' }
 
 async function hasTransactions(tx: WriteTx, walletId: string) {
   return Boolean(
@@ -151,6 +163,11 @@ export async function deleteWallet(id: string) {
     await assertExists(tx, 'wallets', id)
     if (await hasTransactions(tx, id)) {
       throw new IntegrityError('This wallet has transactions, so it cannot be deleted.')
+    }
+    if (await isInHeader(tx, header, id)) {
+      throw new IntegrityError(
+        'This wallet is in the header of a receipt, so it cannot be deleted.',
+      )
     }
     const row = await tx.getOptional<Database['wallets']>('SELECT * FROM wallets WHERE id = ?', [
       id,

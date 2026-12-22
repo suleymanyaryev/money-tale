@@ -11,14 +11,18 @@ const remembered = vi.hoisted(() => ({
   value: undefined as { date: string | undefined } | undefined,
 }))
 const stepDate = vi.hoisted(() => vi.fn())
+const stepReceiptDate = vi.hoisted(() => vi.fn())
 const deleteChosen = vi.hoisted(() => vi.fn())
 const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
+vi.mock('./utils/edit-cell', () => ({ stepReceiptDate }))
 vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
-const open = vi.hoisted(() => ({ rows: [] as { date: string }[] }))
+const open = vi.hoisted(() => ({
+  rows: [] as { date: string; personIds: string; tagIds: string }[],
+}))
 const startReceipt = vi.hoisted(() => vi.fn())
 const closeReceipt = vi.hoisted(() => vi.fn())
 const continueReceipt = vi.hoisted(() => vi.fn())
@@ -42,13 +46,18 @@ vi.mock('@/db/use-live-query', () => ({
   },
 }))
 vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
+const repeatRow = vi.hoisted(() => vi.fn())
 vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
+vi.mock('./utils/repeat-row', () => ({ repeatRow }))
+const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
+vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
+  stepReceiptDate.mockReset()
   deleteChosen.mockReset()
   deleteSelectedRow.mockReset()
   enterDetails.mockReset()
@@ -56,6 +65,8 @@ beforeEach(() => {
   closeReceipt.mockReset()
   continueReceipt.mockReset()
   rows.stored = []
+  repeatRow.mockReset()
+  last.row = undefined
   open.rows = []
   wallets.rows = [
     { id: 'old', archived: 1 },
@@ -82,6 +93,15 @@ describe('transactions commands', () => {
     expect(stepDate).toHaveBeenLastCalledWith(1, '2026-12-18')
   })
 
+  it('steps the date of the open receipt instead', () => {
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
+    command('Add pane: date a day back').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(-1)
+    command('Add pane: date a day forward').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(1)
+    expect(stepDate).not.toHaveBeenCalled()
+  })
+
   it('works on the Transactions page, also in the quick line, with Alt+[ and Alt+]', () => {
     const back = command('Add pane: date a day back')
     expect(back).toMatchObject({ shortcut: 'alt+[', shortcutPage: '/', worksWhileTyping: true })
@@ -101,6 +121,21 @@ describe('the batch commands', () => {
       shortcutPage: '/',
       worksWhileTyping: true,
     })
+  })
+})
+
+describe('Alt+A', () => {
+  it('repeats the last row, working in the quick line', () => {
+    last.row = { id: 't1' }
+    const repeat = command('Add pane: repeat the last row')
+    expect(repeat).toMatchObject({ shortcut: 'alt+a', shortcutPage: '/', worksWhileTyping: true })
+    repeat.run()
+    expect(repeatRow).toHaveBeenCalledWith({ id: 't1' }, false)
+  })
+
+  it('is offered only when there is a row to repeat', () => {
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Add pane: repeat the last row')
   })
 })
 
@@ -182,7 +217,7 @@ describe('prefix r', () => {
   })
 
   it('closes the open one, whose date the list’s month follows', () => {
-    open.rows = [{ date: '2026-03-04' }]
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
     command('Receipt: close').run()
     expect(closeReceipt).toHaveBeenCalled()
     command('List: previous month').run()

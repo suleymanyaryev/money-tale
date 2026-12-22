@@ -2,6 +2,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { whyNotDelete } from './logic/entries'
 import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
 import { openMergeSelect } from './utils/open-merge-select'
@@ -36,7 +37,7 @@ export function useListsCommands() {
             },
           ]
         : []),
-      ...(openTab && chosen?.uses === 0
+      ...(openTab && chosen && !whyNotDelete(chosen)
         ? [
             {
               id: `delete-${openTab.noun}`,
