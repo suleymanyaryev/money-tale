@@ -1195,21 +1195,20 @@ describe('reading a rate', () => {
   })
 })
 
-describe('reading pieces of later milestones', () => {
-  it.each([['fee:5', 'A transfer fee comes in milestone 8.']])(
-    'names the milestone of %s',
-    (piece, reason) => {
-      const reading = read(`20 ${piece}`)
-      expect(reading.draft).toBeUndefined()
-      expect(reading.pieces[1]).toEqual({
-        kind: 'unreadable',
-        start: 3,
-        end: 3 + piece.length,
-        reason,
-      })
+describe('a fee', () => {
+  it.each(['fee:5', 'fee:'])(
+    '%s on a line with no > is unreadable and names /commission',
+    (piece) => {
+      const reason = 'Only a transfer has a fee. For a fee paid elsewhere, type /commission.'
+      expect(unreadable(`${piece} potato 20`)).toMatchObject([
+        { start: 0, end: piece.length, reason },
+      ])
+      expect(read(`20 ${piece}`).cannotSave).toBe(reason)
     },
   )
+})
 
+describe('reading a word that is no piece', () => {
   it('says an unknown name: is not a field', () => {
     expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')
   })

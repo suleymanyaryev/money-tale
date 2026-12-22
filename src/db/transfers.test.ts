@@ -44,6 +44,7 @@ beforeEach(async () => {
   await insertWallet('dollars', 'USD')
   await insertWallet('old', 'TMT', 1)
   await insertCategory('transfer', null)
+  await insertCategory('commission', 'expense')
   await insertCategory('taxi', 'expense')
   await insertTag('home-ag')
   await insertTag('gift')
@@ -194,6 +195,60 @@ describe('adding a transfer', () => {
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow(words)
     expect(await allRows()).toEqual([])
+  })
+})
+
+describe('a fee on a transfer', () => {
+  it('is a third row, an expense in Commission on the from wallet', async () => {
+    const added = await addTransfer(draft({ fee: 500, tagIds: ['gift'], note: 'savings' }))
+
+    const [out, into, fee, ...others] = await allRows()
+    expect(others).toEqual([])
+    expect(added).toEqual({ out, into, fee })
+    expect([out!.amount, into!.amount]).toEqual([-52_000, 52_000])
+    expect(fee).toMatchObject({
+      date: '2026-12-18',
+      wallet_id: 'cash',
+      amount: -500,
+      rate: 1,
+      category_id: 'commission',
+      note: '',
+      to_finish: 0,
+      transfer_id: out!.transfer_id,
+    })
+    expect(await tagsOf(String(fee!.id))).toEqual([])
+    // The rows are read by time, so different times are rising ones.
+    const times = [out, into, fee].map((row) => String(row!.created_at))
+    expect(new Set(times).size).toBe(3)
+  })
+
+  it('leaves the from wallet lower by the amount and the fee', async () => {
+    await addTransfer(draft({ fee: 500 }))
+    expect(await balances()).toMatchObject({ cash: 47_500, home: 152_000 })
+  })
+
+  it('takes the rate valid on the date for the from wallet', async () => {
+    await insertWallet('dollars-2', 'USD')
+    await tx.execute(
+      "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r', 'USD', 19.5, '2026-12-01', 'now', 'now')",
+    )
+    const { fee } = await addTransfer(
+      draft({ fromWalletId: 'dollars', toWalletId: 'dollars-2', fee: 500 }),
+    )
+    expect(fee?.rate).toBe(19.5)
+  })
+
+  it.each([0, -500])('of %d is refused and writes nothing', async (fee) => {
+    await expect(addTransfer(draft({ fee }))).rejects.toThrow('A fee must be above zero')
+    expect(await allRows()).toEqual([])
+  })
+
+  it('is in the month’s list of the from wallet and not in that of the to wallet', async () => {
+    await addTransfer(draft({ fee: 500 }))
+    const feeRow = { amount: -500, categoryId: 'commission', otherWalletId: null }
+
+    expect(await month('cash')).toMatchObject([{ amount: -52_000, otherWalletId: 'home' }, feeRow])
+    expect(await month('home')).toMatchObject([{ amount: 52_000, otherWalletId: 'cash' }])
   })
 })
 

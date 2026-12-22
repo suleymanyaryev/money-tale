@@ -97,6 +97,7 @@ export function DayCard({
               <TransferRow
                 key={entry.half.id}
                 half={entry.half}
+                fee={entry.fee}
                 look={looks.get('transfer')}
                 names={names}
                 wallets={wallets}

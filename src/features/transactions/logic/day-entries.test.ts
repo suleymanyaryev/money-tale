@@ -109,6 +109,23 @@ describe('the rows of a day card', () => {
     ])
   })
 
+  it('has the fee of a transfer on its entry, beside the half that is listed', () => {
+    const transfer = { transferId: 't1' }
+    const out = row('out', { ...transfer, categoryId: 'transfer', otherWalletId: 'home' })
+    const into = row('into', { ...transfer, categoryId: 'transfer', walletId: 'home', amount: 100 })
+    const fee = row('fee', { ...transfer, categoryId: 'commission', amount: -5 })
+
+    const entries = dayEntries([out, into, fee, row('taxi')], all)
+    expect(entries).toEqual([
+      { kind: 'transfer', half: out, fee },
+      { kind: 'transaction', row: row('taxi') },
+    ])
+    expect(listStops(entries)).toEqual(['transaction-out', 'transaction-taxi'])
+    expect(dayEntries([out, fee], { ...all, inMain: false })).toEqual([
+      { kind: 'transfer', half: out, fee },
+    ])
+  })
+
   it('stops the keyboard on a receipt and on the lines that show', () => {
     expect(listStops(dayEntries(rows, { ...all, openId: 'r1' }))).toEqual([
       'transaction-taxi',
