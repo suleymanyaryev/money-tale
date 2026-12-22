@@ -4,7 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
-import { rejectionKey } from '../logic/cell-value'
+import { rejectionKey, type CellField } from '../logic/cell-value'
 import type { MarkerNames } from '../logic/marker-text'
 import { headerRow, headerRowId, slipFields, type OpenReceipt } from '../logic/slip'
 import { totalCheck } from '../logic/total-check'
@@ -21,6 +21,16 @@ interface SlipProps {
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   names: MarkerNames
+}
+
+const looks: Partial<Record<CellField, { placeholder: string; className: string }>> = {
+  'shop name': {
+    placeholder: 'Shop',
+    className: 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
+  },
+  tags: { placeholder: '#home-ag', className: 'text-(--color-cat-amber)' },
+  people: { placeholder: '@wife', className: 'text-(--color-cat-teal)' },
+  event: { placeholder: '^Ramadan_2026', className: 'text-(--color-cat-purple)' },
 }
 
 export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
@@ -63,16 +73,13 @@ export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
             field={field}
             id={id}
             label={label}
-            placeholder={isShop ? 'Shop' : undefined}
+            placeholder={looks[field]?.placeholder}
             row={row}
             lists={lists}
             editorLists={editorLists}
             last={index === slipFields.length - 1}
             onMove={(by) => move(index, by)}
-            className={cn(
-              isShop && 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
-              inCheck && 'tabular-nums [&_input]:text-right',
-            )}
+            className={cn(looks[field]?.className, inCheck && 'tabular-nums [&_input]:text-right')}
           />
         </div>
       )

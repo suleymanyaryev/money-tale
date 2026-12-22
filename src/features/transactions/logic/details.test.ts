@@ -165,6 +165,35 @@ describe('as a quick line', () => {
     expect(reading.draft).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
   })
 
+  it('writes a receipt line as the single line that would store the same fields', () => {
+    const { text, reading } = readBack({
+      receiptId: 'r1',
+      position: 2,
+      personIds: ['wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+    })
+
+    expect(text).toBe(
+      'Potato 20.00 /Taxi $Cash @Wife #home-ag ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
+    )
+    expect(reading.draft).toEqual({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 2000,
+      categoryId: 'taxi',
+      itemId: 'potato',
+      personIds: ['wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+      note: 'airport',
+      toFinish: false,
+      priceBeforeDiscount: null,
+    })
+  })
+
   it('writes the tags after the people, and reads back to the same tags', () => {
     const { text, reading } = readBack({ personIds: ['wife'], tagIds: ['my-tag', 'home-ag'] })
 

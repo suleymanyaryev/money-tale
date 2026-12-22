@@ -6,6 +6,9 @@ export interface OpenReceipt {
   date: string
   walletId: string
   shopId: string | null
+  eventId: string | null
+  personIds: string[]
+  tagIds: string[]
   note: string
   /** Minor units of the wallet's currency. */
   printedTotal: number | null
@@ -19,6 +22,9 @@ export const slipFields = [
   { field: 'shop name', id: 'slip-shop', label: 'Shop' },
   { field: 'date', id: 'slip-date', label: 'Date' },
   { field: 'wallet', id: 'slip-wallet', label: 'Wallet' },
+  { field: 'tags', id: 'slip-tags', label: 'Tags' },
+  { field: 'people', id: 'slip-people', label: 'People' },
+  { field: 'event', id: 'slip-event', label: 'Event' },
   { field: 'note', id: 'slip-note', label: 'Note' },
   { field: 'printed total', id: 'slip-printed-total', label: 'Printed total', inCheck: true },
 ] as const
@@ -30,6 +36,9 @@ export const headerRow = ({
   date,
   walletId,
   shopId,
+  eventId,
+  personIds,
+  tagIds,
   note,
   printedTotal,
 }: OpenReceipt): GridRow => ({
@@ -38,12 +47,12 @@ export const headerRow = ({
   date,
   walletId,
   shopId,
+  eventId,
+  personIds,
+  tagIds,
   itemId: null,
   amount: null,
   categoryId: null,
-  personIds: [],
-  eventId: null,
-  tagIds: [],
   note,
   printedTotal,
   priceBeforeDiscount: null,

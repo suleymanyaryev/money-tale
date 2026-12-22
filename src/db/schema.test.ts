@@ -124,6 +124,14 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
     },
   },
+  local_receipt_people: {
+    view: 'receipt_people',
+    columns: { receipt_id: 'TEXT', person_id: 'TEXT' },
+  },
+  local_receipt_tags: {
+    view: 'receipt_tags',
+    columns: { receipt_id: 'TEXT', tag_id: 'TEXT' },
+  },
 }
 
 interface SchemaTable {
@@ -276,5 +284,16 @@ describe('transaction_tags table', () => {
     const links = appSchema.tables.find((candidate) => candidate.name === 'local_transaction_tags')
     const indexed = links?.indexes.flatMap((index) => index.columns.map((c) => c.name))
     expect(new Set(indexed)).toEqual(new Set(['transaction_id', 'tag_id']))
+  })
+})
+
+describe.each([
+  ['receipt_people', 'person_id'],
+  ['receipt_tags', 'tag_id'],
+])('%s table', (view, column) => {
+  it('is indexed by both of its columns, for the header of a receipt and the receipts of a name', () => {
+    const links = appSchema.tables.find((candidate) => candidate.name === `local_${view}`)
+    const indexed = links?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(new Set(indexed)).toEqual(new Set(['receipt_id', column]))
   })
 })

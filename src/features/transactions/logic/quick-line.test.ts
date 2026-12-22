@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine } from './quick-line'
+import { readQuickLine, type ReceiptValues } from './quick-line'
 
 const categories = [
   { id: 'taxi', name: 'Taxi' },
@@ -865,7 +865,14 @@ describe('reading pieces of later milestones', () => {
   })
 })
 
-const onReceipt = (text: string, shopId: string | null = 'ak-gaya') =>
+const header: ReceiptValues = {
+  shopId: 'ak-gaya',
+  eventId: 'ramadan',
+  personIds: ['wife', 'my-wife'],
+  tagIds: ['home-ag'],
+}
+
+const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
   readQuickLine({
     text,
     categories,
@@ -878,7 +885,7 @@ const onReceipt = (text: string, shopId: string | null = 'ak-gaya') =>
     lastCategories,
     date: '2026-12-10',
     walletId: 'cash',
-    receipt: { shopId },
+    receipt: { ...header, ...receipt },
     today: '2026-12-18',
   })
 
@@ -899,7 +906,7 @@ describe('a line of an open receipt', () => {
   })
 
   it('names no source for the shop while the receipt has none', () => {
-    const { fields } = onReceipt('potato 40', null)
+    const { fields } = onReceipt('potato 40', { shopId: null })
     expect(fields).toMatchObject({ shopId: null })
     expect(fields?.shopSource).toBeUndefined()
   })
@@ -925,6 +932,95 @@ describe('a line of an open receipt', () => {
     ])
   })
 
+  it('takes the people, tags and event of the receipt and says so', () => {
+    const { draft, fields } = onReceipt('potato 40')
+    expect(draft).toMatchObject({
+      personIds: ['wife', 'my-wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+    })
+    expect(fields).toMatchObject({
+      peopleSource: 'receipt',
+      tagsSource: 'receipt',
+      eventSource: 'receipt',
+    })
+  })
+
+  it('names no source for what neither the receipt nor the line has', () => {
+    const { fields } = onReceipt('40', { eventId: null, personIds: [], tagIds: [] })
+    expect(fields?.peopleSource).toBeUndefined()
+    expect(fields?.tagsSource).toBeUndefined()
+    expect(fields?.eventSource).toBeUndefined()
+  })
+
+  it('adds people and tags to those of the receipt', () => {
+    const { draft, fields } = onReceipt('potato 40 #gift @son')
+    expect(draft).toMatchObject({
+      personIds: ['wife', 'my-wife', 'son'],
+      tagIds: ['home-ag', 'gift'],
+    })
+    expect(fields).toMatchObject({
+      peopleSource: 'typed',
+      tagsSource: 'typed',
+      eventSource: 'receipt',
+    })
+  })
+
+  it('keeps a person or tag the receipt already has once', () => {
+    expect(onReceipt('40 #Home-ag @wife').draft).toMatchObject({
+      personIds: ['wife', 'my-wife'],
+      tagIds: ['home-ag'],
+    })
+  })
+
+  it('replaces the event', () => {
+    const { draft, fields } = onReceipt('40 ^renovation')
+    expect(draft).toMatchObject({ eventId: 'renovation' })
+    expect(fields).toMatchObject({ eventSource: 'typed' })
+  })
+
+  it('drops a person and a tag of the receipt, and still reads the item after it', () => {
+    const { draft, fields, pieces } = onReceipt('40 #-home-ag @-My_wife potato')
+    expect(draft).toMatchObject({ personIds: ['wife'], tagIds: [], itemId: 'potato' })
+    expect(fields).toMatchObject({ peopleSource: 'typed', tagsSource: 'typed' })
+    expect(pieces.slice(1, 3)).toEqual([
+      { kind: 'dropped tag', start: 3, end: 12, id: 'home-ag' },
+      { kind: 'dropped person', start: 13, end: 22, id: 'my-wife' },
+    ])
+  })
+
+  it('swaps a tag of the receipt for another one', () => {
+    expect(onReceipt('40 #-home-ag #gift').draft).toMatchObject({ tagIds: ['gift'] })
+  })
+
+  it.each([
+    ['#-gift', 'The receipt has no tag “gift”.'],
+    ['#-nowhere', 'The receipt has no tag “nowhere”.'],
+    ['@-son', 'The receipt has no person “son”.'],
+    ['#-', 'Type a tag name after #-.'],
+    ['@-', 'Type a person name after @-.'],
+    ['^-ramadan_2026', 'No event “-ramadan 2026”. Pick one, or choose Create …'],
+  ])('cannot read %s', (word, reason) => {
+    const reading = onReceipt(`potato 40 ${word}`)
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe(reason)
+  })
+
+  it('reports a name being dropped with the names of the receipt only', () => {
+    expect(onReceipt('40 #-ho').typing).toEqual({
+      list: 'tag',
+      start: 5,
+      end: 7,
+      text: 'ho',
+      only: [{ id: 'home-ag', name: 'home-ag' }],
+    })
+    expect(onReceipt('40 @-').typing).toMatchObject({
+      list: 'person',
+      start: 5,
+      only: [{ name: 'Wife' }, { name: 'My wife' }],
+    })
+  })
+
   it('suggests no shops', () => {
     expect(onReceipt('40 shop:ak').typing).toBeUndefined()
   })
@@ -932,4 +1028,32 @@ describe('a line of an open receipt', () => {
 
 it('names a typed shop as typed outside a receipt', () => {
   expect(read('shop:ak_gaya 40').fields?.shopSource).toBe('typed')
+})
+
+it.each([
+  ['#-home-ag', 'Only a quick line of an open receipt can drop a tag.'],
+  ['@-wife', 'Only a quick line of an open receipt can drop a person.'],
+])('cannot read the drop %s with no receipt open, and suggests nothing for it', (word, reason) => {
+  const reading = read(`40 ${word}`)
+  expect(reading.draft).toBeUndefined()
+  expect(reading.cannotSave).toBe(reason)
+  expect(reading.typing).toBeUndefined()
+})
+
+it('still reads a tag whose own name starts with a minus', () => {
+  const { draft } = readQuickLine({
+    text: '40 #-10',
+    categories,
+    wallets,
+    items,
+    people,
+    tags: [...tags, { id: 'minus', name: '-10' }],
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'cash',
+    today: '2026-12-18',
+  })
+  expect(draft?.tagIds).toEqual(['minus'])
 })

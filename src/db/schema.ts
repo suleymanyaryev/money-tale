@@ -151,6 +151,18 @@ export const appSchema = new Schema({
     created_at: column.text,
     updated_at: column.text,
   }),
+  /** One row per receipt and person, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_receipt_people: local(
+    'receipt_people',
+    { receipt_id: column.text, person_id: column.text },
+    { receipt_id: ['receipt_id'], person_id: ['person_id'] },
+  ),
+  /** One row per receipt and tag, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_receipt_tags: local(
+    'receipt_tags',
+    { receipt_id: column.text, tag_id: column.text },
+    { receipt_id: ['receipt_id'], tag_id: ['tag_id'] },
+  ),
 })
 
 interface KeyValueRow {
@@ -263,5 +275,15 @@ export interface Database {
     note: string | null
     created_at: string
     updated_at: string
+  }
+  receipt_people: {
+    id: string
+    receipt_id: string
+    person_id: string
+  }
+  receipt_tags: {
+    id: string
+    receipt_id: string
+    tag_id: string
   }
 }

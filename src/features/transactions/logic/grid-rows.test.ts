@@ -125,6 +125,20 @@ describe('the rows of the grid while a receipt is open', () => {
     ])
   })
 
+  it('give a row that is not saved the people, tags and event of the receipt, unless it has its own', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+    const own = { personIds: [], tagIds: ['work'], eventId: null }
+    const rows = receiptRows(
+      null,
+      ['a', 'b'],
+      [],
+      { a: { ...empty, onReceipt: true }, b: { ...empty, onReceipt: true, ...own } },
+      receipt,
+    )
+    expect(rows[0]).toMatchObject({ personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' })
+    expect(rows[1]).toMatchObject(own)
+  })
+
   it('leave out the lines of the receipt that was open before, still there for a moment', () => {
     expect(receiptRows('r2', [], [line], {}, top)).toEqual([])
     expect(receiptRows(null, [], [line], {}, top)).toEqual([])

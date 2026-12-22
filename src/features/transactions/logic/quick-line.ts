@@ -9,6 +9,8 @@ type Marked<Kind extends string> = Kind extends unknown
 
 type Piece =
   | Marked<'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
+  /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
+  | Marked<'dropped person' | 'dropped tag'>
   | { kind: 'amount'; start: number; end: number; minor: number }
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
@@ -52,14 +54,20 @@ interface ReadFields {
   itemId: string | null
   walletId: string
   walletSource: Source
-  /** Each once, in the order typed. */
+  /** Each once, those of the receipt first and then in the order typed. */
   personIds: string[]
+  /** `typed` as soon as the line adds or drops one. Missing when neither the receipt nor the line names anyone. */
+  peopleSource?: 'typed' | 'receipt'
   eventId: string | null
+  /** Missing when there is no event. */
+  eventSource?: 'typed' | 'receipt'
   shopId: string | null
   /** Missing when there is no shop. */
   shopSource?: 'typed' | 'receipt'
-  /** Each once, in the order typed. */
+  /** Each once, those of the receipt first and then in the order typed. */
   tagIds: string[]
+  /** As `peopleSource`. */
+  tagsSource?: 'typed' | 'receipt'
   date: string
   dateSource: Source
   /** Missing when no note is typed. */
@@ -75,6 +83,16 @@ export interface TypingName {
   start: number
   end: number
   text: string
+  /** Set while a drop is typed: the names of the receipt, which are all that can be dropped. */
+  only?: Named[]
+}
+
+/** What the open receipt gives its lines beside the date and wallet. */
+export interface ReceiptValues {
+  shopId: string | null
+  eventId: string | null
+  personIds: string[]
+  tagIds: string[]
 }
 
 export interface QuickLineReading {
@@ -111,8 +129,8 @@ interface QuickLineInput {
   /** The day and wallet of the open receipt or of the add pane, which a line uses unless it says otherwise. */
   date: string
   walletId: string
-  /** What else the open receipt gives its lines. Missing when none is open. */
-  receipt?: { shopId: string | null }
+  /** Missing when no receipt is open. */
+  receipt?: ReceiptValues
   today: string
 }
 
@@ -185,7 +203,7 @@ export function readQuickLine({
     wordsOf(text),
     { categories, wallets, items, people, tags, events, shops },
     today,
-    receipt !== undefined,
+    receipt,
   )
 
   const typedWallet = slots
@@ -231,10 +249,10 @@ export function readQuickLine({
       : piece,
   )
 
-  const typedPeople = keepOnce(text, pieces, 'person')
-  const typedTags = keepOnce(text, pieces, 'tag')
+  const linkedPeople = readLinked(text, pieces, 'person', receipt?.personIds)
+  const linkedTags = readLinked(text, pieces, 'tag', receipt?.tagIds)
   const warnings = [
-    ...new Set([...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]),
+    ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
@@ -252,6 +270,7 @@ export function readQuickLine({
   const filledFrom = filled ? ('item' as const) : undefined
   const top = receipt ? 'receipt' : 'top'
   const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
+  const eventOfReceipt = receipt?.eventId ? ('receipt' as const) : undefined
   const fields: ReadFields = {
     currency,
     amount: discount.paid ?? amount?.minor,
@@ -262,9 +281,12 @@ export function readQuickLine({
     itemId: item?.id ?? null,
     walletId: wallet?.id ?? walletId,
     walletSource: wallet ? 'typed' : top,
-    personIds: typedPeople.ids,
-    tagIds: typedTags.ids,
-    eventId: event?.id ?? null,
+    personIds: linkedPeople.ids,
+    peopleSource: linkedPeople.source,
+    tagIds: linkedTags.ids,
+    tagsSource: linkedTags.source,
+    eventId: event?.id ?? receipt?.eventId ?? null,
+    eventSource: event ? 'typed' : eventOfReceipt,
     shopId: shop?.id ?? receipt?.shopId ?? null,
     shopSource: shop ? 'typed' : shopOfReceipt,
     date: typedDate?.date ?? date,
@@ -304,6 +326,30 @@ export const wordsOf = (text: string) =>
     start: match.index,
     end: match.index + match[0].length,
   }))
+
+/** The people or tags of the line: those of the receipt it does not drop, and those it adds. */
+function readLinked(
+  text: string,
+  pieces: Piece[],
+  kind: 'person' | 'tag',
+  ofReceipt: string[] = [],
+) {
+  const typed = keepOnce(text, pieces, kind)
+  const dropped = `dropped ${kind}` as const
+  const drops = new Set<string>()
+  for (const piece of pieces) {
+    if (piece.kind === dropped) {
+      drops.add(piece.id)
+    }
+  }
+  const kept = ofReceipt.filter((id) => !drops.has(id))
+  const fromReceipt = ofReceipt.length > 0 ? ('receipt' as const) : undefined
+  return {
+    ids: [...new Set([...kept, ...typed.ids])],
+    source: typed.ids.length + drops.size > 0 ? ('typed' as const) : fromReceipt,
+    warnings: typed.warnings,
+  }
+}
 
 function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {
   const ids: string[] = []
@@ -348,7 +394,7 @@ export function readSlots(
   words: Word[],
   lists: Lists,
   today: string,
-  onReceipt = false,
+  receipt?: ReceiptValues,
 ) {
   const slots: (Piece[] | Word)[] = []
   let typing: TypingName | undefined
@@ -364,7 +410,7 @@ export function readSlots(
     } else if (word.text.startsWith(';')) {
       slots.push([readNote(text, word.start)])
       break
-    } else if (onReceipt && setOnReceipt(word.text)) {
+    } else if (receipt && setOnReceipt(word.text)) {
       slots.push([unread([word], setOnReceipt(word.text)!)])
       i++
     } else if (word.text.startsWith('date:')) {
@@ -372,7 +418,7 @@ export function readSlots(
       i++
     } else {
       const run = nameRun(words, i)
-      const read = readRun(run, lists)
+      const read = readRun(run, lists, receipt)
       slots.push(read.pieces)
       typing = read.typing
       i += run.length
@@ -482,7 +528,7 @@ interface ReadRun {
   typing?: TypingName
 }
 
-function readRun(run: Word[], lists: Lists): ReadRun {
+function readRun(run: Word[], lists: Lists, receipt?: ReceiptValues): ReadRun {
   const first = run[0]!.text
   const start = run[0]!.start
   const end = run.at(-1)!.end
@@ -492,7 +538,9 @@ function readRun(run: Word[], lists: Lists): ReadRun {
   }
   const named = namedMarkers.find(({ prefix }) => first.startsWith(prefix))
   if (named) {
-    return readName(run, lists[named.list], named.kind, named.prefix, lists.items)
+    return (named.kind === 'person' || named.kind === 'tag') && isDrop(first, lists[named.list])
+      ? readDrop(run, lists[named.list], named.kind, lists.items, receipt)
+      : readName(run, lists[named.list], named.kind, named.prefix, lists.items)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -524,6 +572,45 @@ function readItem(run: Word[], items: Named[]): ReadRun {
     ? { kind: 'item', start: typing.start, end: typing.end, id: found.id }
     : unread(run, `No item “${typed}”. Pick one, or choose Create …`)
   return { pieces: [piece], typing }
+}
+
+/** A person or tag whose own name starts with a minus can still be typed. */
+const isDrop = (word: string, list: Named[]) =>
+  word[1] === '-' &&
+  list.every(({ name }) => name.toLowerCase() !== word.slice(1).replaceAll('_', ' ').toLowerCase())
+
+function readDrop(
+  run: Word[],
+  list: Named[],
+  kind: 'person' | 'tag',
+  items: Named[],
+  receipt: ReceiptValues | undefined,
+): ReadRun {
+  const marker = run[0]!
+  const { start, end } = marker
+  const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
+  const refused = (reason: string, typing?: TypingName): ReadRun => ({
+    pieces: [unread([marker], reason), ...(rest?.pieces ?? [])],
+    typing: rest?.typing ?? typing,
+  })
+  if (!receipt) {
+    return refused(`Only a quick line of an open receipt can drop a ${kind}.`)
+  }
+
+  const ids = kind === 'person' ? receipt.personIds : receipt.tagIds
+  const only = list.filter(({ id }) => ids.includes(id))
+  const text = marker.text.slice(2).replaceAll('_', ' ')
+  const typing: TypingName = { list: kind, start: start + 2, end, text, only }
+  if (!text) {
+    return refused(`Type a ${kind} name after ${marker.text}.`, typing)
+  }
+  const found = only.find(({ name }) => name.toLowerCase() === text.toLowerCase())
+  return found
+    ? {
+        pieces: [{ kind: `dropped ${kind}`, start, end, id: found.id }, ...(rest?.pieces ?? [])],
+        typing: rest?.typing ?? typing,
+      }
+    : refused(`The receipt has no ${kind} “${text}”.`, typing)
 }
 
 function readName(

@@ -23,7 +23,15 @@ export async function startReceipt(top: { date: string; walletId: string }) {
   keepEditedField()
   showAddPane()
   await attempt('Could not start the receipt', async () => {
-    await receipts.startReceipt({ ...top, shopId: null, note: '', printedTotal: null })
+    await receipts.startReceipt({
+      ...top,
+      shopId: null,
+      eventId: null,
+      personIds: [],
+      tagIds: [],
+      note: '',
+      printedTotal: null,
+    })
     // The rows of the batch leave the grid while the receipt is open.
     useGrid.setState({ selected: undefined, editing: undefined })
     useNextFocus.setState({ part: 'slip' })

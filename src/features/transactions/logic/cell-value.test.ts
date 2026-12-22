@@ -208,6 +208,11 @@ describe('reading a cell', () => {
       ok: false,
       reason: 'No person “ali”. Pick one, or choose Create …',
     })
+    expect(readCell('tags', '#-home-ag', lists)).toEqual({
+      ok: false,
+      reason: 'Only a quick line of an open receipt can drop a tag.',
+    })
+    expect(typedName('tags', '#-ho', lists)).toBeUndefined()
     expect(readCell('tags', '#work', lists)).toEqual({
       ok: false,
       reason: 'No tag “work”. Pick one, or choose Create …',

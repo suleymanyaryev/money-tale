@@ -7,6 +7,7 @@ import {
   openReceiptQuery,
   receiptLinesQuery,
   startReceipt,
+  type ReceiptHeader,
 } from './receipts'
 import { testDb } from './test-db'
 import { changeTransaction, deleteTransaction, restoreTransaction } from './transactions'
@@ -32,23 +33,32 @@ beforeEach(async () => {
       [id, id, currency, archived, 'now', 'now'],
     )
   }
-  for (const id of ['ak-gaya', 'bereket']) {
-    await tx.execute('INSERT INTO shops (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
-      id,
-      id,
-      'now',
-      'now',
-    ])
+  for (const [table, ids] of [
+    ['shops', ['ak-gaya', 'bereket']],
+    ['people', ['wife', 'son']],
+    ['tags', ['home-ag', 'work']],
+    ['events', ['ramadan', 'wedding']],
+  ] as const) {
+    for (const id of ids) {
+      await tx.execute(
+        `INSERT INTO ${table} (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+        [id, id, 'now', 'now'],
+      )
+    }
   }
 })
 
-const header = {
+const header: ReceiptHeader = {
   date: '2026-12-10',
   walletId: 'cash',
-  shopId: 'ak-gaya' as string | null,
+  shopId: 'ak-gaya',
+  eventId: null,
+  personIds: [],
+  tagIds: [],
   note: '',
-  printedTotal: null as number | null,
+  printedTotal: null,
 }
+const shared = { eventId: 'ramadan', personIds: ['son', 'wife'], tagIds: ['home-ag'] }
 
 const line = (extra = {}) => ({
   date: header.date,
@@ -69,17 +79,29 @@ function rowsOf<T>(query: { compile: () => { sql: string; parameters: readonly u
   const { sql, parameters } = query.compile()
   return tx.getAll<T>(sql, [...parameters])
 }
-interface Open {
+interface Open extends Omit<ReceiptHeader, 'personIds' | 'tagIds'> {
   id: string | null
-  date: string
-  walletId: string
-  shopId: string | null
-  note: string
-  printedTotal: number | null
+  personIds: string
+  tagIds: string
 }
 const open = async () => {
   const [row] = await rowsOf<Open>(openReceiptQuery)
-  return row
+  return (
+    row && {
+      ...row,
+      personIds: JSON.parse(row.personIds) as string[],
+      tagIds: JSON.parse(row.tagIds) as string[],
+    }
+  )
+}
+const linksOf = async (table: string, column: string, id: string) => {
+  const parent = table.startsWith('receipt') ? 'receipt_id' : 'transaction_id'
+  const links = await tx.getAll<{ id: string; other: string }>(
+    `SELECT id, ${column} AS other FROM ${table} WHERE ${parent} = ? ORDER BY other`,
+    [id],
+  )
+  expect(new Set(links.map((link) => link.id)).size).toBe(links.length)
+  return links.map(({ other }) => other)
 }
 const receipts = () => tx.getAll<Record<string, unknown>>('SELECT * FROM receipts')
 const stored = () =>
@@ -129,11 +151,34 @@ describe('the header of a receipt with no lines', () => {
       date: '2026-12-11',
       walletId: 'card',
       shopId: 'bereket',
+      eventId: null,
+      personIds: [],
+      tagIds: [],
       note: '',
       printedTotal: null,
     })
     await changeReceiptHeader({ shopId: null })
     expect(await open()).toMatchObject({ date: '2026-12-11', shopId: null })
+  })
+
+  it('keeps the people, tags and event, the names in their order', async () => {
+    await startReceipt(header)
+    await changeReceiptHeader({ personIds: ['wife', 'son'] })
+    await changeReceiptHeader({ tagIds: ['home-ag'] })
+    await changeReceiptHeader({ eventId: 'ramadan' })
+    expect(await open()).toEqual({ id: null, ...header, ...shared })
+    await changeReceiptHeader({ personIds: [], eventId: null })
+    expect(await open()).toEqual({ id: null, ...header, tagIds: ['home-ag'] })
+  })
+
+  it.each([
+    ['person', { personIds: ['wife', 'gone'] }],
+    ['tag', { tagIds: ['gone'] }],
+    ['event', { eventId: 'gone' }],
+  ])('refuses the %s when it no longer exists', async (noun, change) => {
+    await startReceipt(header)
+    await expect(changeReceiptHeader(change)).rejects.toThrow(`The ${noun} no longer exists`)
+    expect(await open()).toEqual({ id: null, ...header })
   })
 
   it('refuses a wallet or shop that cannot be used', async () => {
@@ -205,6 +250,27 @@ describe('adding a line to the open receipt', () => {
     ])
   })
 
+  it('stores the people, tags and event of the header on the receipt', async () => {
+    await startReceipt({ ...header, ...shared })
+    const { receipt_id: id } = await addReceiptLine(line())
+    expect(await receipts()).toMatchObject([{ id, event_id: 'ramadan' }])
+    expect(await linksOf('receipt_people', 'person_id', id!)).toEqual(['son', 'wife'])
+    expect(await linksOf('receipt_tags', 'tag_id', id!)).toEqual(['home-ag'])
+    expect(await open()).toEqual({ id, ...header, ...shared })
+  })
+
+  it('keeps the people, tags and event of each line its own', async () => {
+    await startReceipt({ ...header, ...shared })
+    const first = await addReceiptLine(line(shared))
+    const own = { eventId: 'wedding', personIds: [], tagIds: ['home-ag', 'work'] }
+    const second = await addReceiptLine(line(own))
+    expect(await stored()).toMatchObject([{ event_id: 'ramadan' }, { event_id: 'wedding' }])
+    expect(await linksOf('transaction_people', 'person_id', first.id)).toEqual(['son', 'wife'])
+    expect(await linksOf('transaction_people', 'person_id', second.id)).toEqual([])
+    expect(await linksOf('transaction_tags', 'tag_id', second.id)).toEqual(['home-ag', 'work'])
+    expect(await open()).toMatchObject(shared)
+  })
+
   it('gives later lines rising positions, and makes one receipt of quick ones', async () => {
     await startReceipt(header)
     await Promise.all([100, 200, 300].map((amount) => addReceiptLine(line({ amount }))))
@@ -241,6 +307,7 @@ describe('adding a line to the open receipt', () => {
       'No USD rate on 10 Dec',
     )
     expect(await receipts()).toEqual([])
+    expect(await tx.getAll('SELECT * FROM receipt_tags')).toEqual([])
     expect(await stored()).toEqual([])
     expect(await open()).toEqual({ id: null, ...header })
   })
@@ -279,6 +346,26 @@ describe('the lines of a receipt', () => {
     expect(await stored()).toMatchObject([
       { date: '2026-12-10', shop_id: 'ak-gaya', wallet_id: 'card', position: 1 },
     ])
+  })
+
+  it('change their wallet, people, tags and event without changing another line or the header', async () => {
+    await startReceipt({ ...header, ...shared })
+    const first = await addReceiptLine(line(shared))
+    const second = await addReceiptLine(line(shared))
+    await changeTransaction(first.id, {
+      walletId: 'card',
+      eventId: null,
+      personIds: ['wife'],
+      tagIds: ['work'],
+    })
+    expect(await stored()).toMatchObject([
+      { wallet_id: 'card', event_id: null },
+      { wallet_id: 'cash', event_id: 'ramadan' },
+    ])
+    expect(await linksOf('transaction_people', 'person_id', first.id)).toEqual(['wife'])
+    expect(await linksOf('transaction_people', 'person_id', second.id)).toEqual(['son', 'wife'])
+    expect(await linksOf('transaction_tags', 'tag_id', second.id)).toEqual(['home-ag'])
+    expect(await open()).toMatchObject({ walletId: 'cash', ...shared })
   })
 
   it('cannot lose the only one, and take back a deleted one at its position', async () => {
