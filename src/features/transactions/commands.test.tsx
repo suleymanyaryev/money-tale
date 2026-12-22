@@ -18,6 +18,20 @@ vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => reme
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
 vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
+const open = vi.hoisted(() => ({ rows: [] as { date: string }[] }))
+const startReceipt = vi.hoisted(() => vi.fn())
+const closeReceipt = vi.hoisted(() => vi.fn())
+const wallets = vi.hoisted(() => ({
+  query: {},
+  rows: [] as { id: string; archived: number }[],
+}))
+vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
+vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: (query: object) => (query === wallets.query ? wallets.rows : open.rows),
+}))
+vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt }))
+vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
@@ -27,6 +41,13 @@ beforeEach(() => {
   deleteChosen.mockReset()
   deleteSelectedRow.mockReset()
   enterDetails.mockReset()
+  startReceipt.mockReset()
+  closeReceipt.mockReset()
+  open.rows = []
+  wallets.rows = [
+    { id: 'old', archived: 1 },
+    { id: 'cash', archived: 0 },
+  ]
   useList.setState({ month: undefined, chosen: undefined })
   useGrid.setState({ selected: undefined })
   usePaneStore.setState({ activeNumber: 1 })
@@ -136,5 +157,28 @@ describe('prefix d', () => {
       .filter(({ shortcut }) => shortcut === 'prefix d')
       .map(({ title }) => title)
     expect(listed).toEqual(['Transaction: delete', 'Batch: delete the row'])
+  })
+})
+
+describe('prefix r', () => {
+  it('starts a receipt on the date and wallet of the add pane, or the first active wallet', () => {
+    const start = command('Receipt: start')
+    expect(start).toMatchObject({ shortcut: 'prefix r', shortcutPage: '/' })
+    start.run()
+    expect(startReceipt).toHaveBeenCalledWith({ date: '2026-12-31', walletId: 'cash' })
+  })
+
+  it('closes the open one, whose date the list’s month follows', () => {
+    open.rows = [{ date: '2026-03-04' }]
+    command('Receipt: close').run()
+    expect(closeReceipt).toHaveBeenCalled()
+    command('List: previous month').run()
+    expect(useList.getState().month).toBe('2026-02')
+  })
+
+  it('is not offered without a wallet', () => {
+    wallets.rows = []
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Receipt: start')
   })
 })

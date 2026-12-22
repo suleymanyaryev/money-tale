@@ -5,13 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
+import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
+import { useNextFocus } from '../stores/next-focus'
 import { TransactionsPage } from './transactions-page'
 
 const queries = vi.hoisted(() => ({
@@ -24,6 +27,7 @@ const queries = vi.hoisted(() => ({
   events: {},
   shops: {},
   lastCategories: {},
+  openReceipt: {},
 }))
 const stored = vi.hoisted(() => ({
   wallets: [] as unknown[],
@@ -38,6 +42,7 @@ const stored = vi.hoisted(() => ({
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
+  openReceipt: undefined as OpenReceipt | undefined,
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
 const live = vi.hoisted(() => {
@@ -58,6 +63,7 @@ const live = vi.hoisted(() => {
   }
 })
 interface RowQuery {
+  receiptId?: string
   month?: string
   walletId?: string
   ids?: string[]
@@ -71,39 +77,21 @@ vi.mock('@/db/use-live-query', async () => {
         const value = stored.settings[query.setting as string]
         return value === undefined ? [] : [{ value }]
       }
-      if (query === queries.wallets) {
-        return stored.wallets
+      const name = Object.keys(queries).find(
+        (key) => queries[key as keyof typeof queries] === query,
+      )
+      if (name === 'openReceipt') {
+        return stored.openReceipt ? [stored.openReceipt] : []
       }
-      if (query === queries.categories) {
-        return stored.categories
+      if (name) {
+        return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
       }
-      if (query === queries.rates) {
-        return stored.rates
-      }
-      if (query === queries.items) {
-        return stored.items
-      }
-      if (query === queries.people) {
-        return stored.people
-      }
-      if (query === queries.tags) {
-        return stored.tags
-      }
-      if (query === queries.events) {
-        return stored.events
-      }
-      if (query === queries.shops) {
-        return stored.shops
-      }
-      if (query === queries.lastCategories) {
-        return stored.lastCategories
-      }
-      const { month, walletId, ids } = query as RowQuery
-      return stored.rows?.filter((row) =>
+      const { month, walletId, ids, receiptId } = query as RowQuery
+      return receiptId === undefined ? stored.rows?.filter((row) =>
         ids
           ? ids.includes(row.id)
           : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
-      )
+      ) : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId);
     },
   }
 })
@@ -126,6 +114,17 @@ vi.mock('@/db/transactions', () => ({
   changeTransaction,
   deleteTransaction,
   restoreTransaction,
+}))
+const receipts = vi.hoisted(() => ({
+  startReceipt: vi.fn(),
+  closeReceipt: vi.fn(),
+  changeReceiptHeader: vi.fn(),
+  addReceiptLine: vi.fn(),
+}))
+vi.mock('@/db/receipts', () => ({
+  openReceiptQuery: queries.openReceipt,
+  receiptLinesQuery: (receiptId: string) => ({ receiptId }),
+  ...receipts,
 }))
 const addItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({ itemsQuery: queries.items, addItem }))
@@ -262,6 +261,35 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve({ id: row.id })
   })
+  stored.openReceipt = undefined
+  receipts.startReceipt.mockReset().mockImplementation((header: OpenReceipt) => {
+    stored.openReceipt = { ...header, id: null }
+    live.changed()
+    return Promise.resolve()
+  })
+  receipts.closeReceipt.mockReset().mockImplementation(() => {
+    stored.openReceipt = undefined
+    live.changed()
+    return Promise.resolve()
+  })
+  receipts.changeReceiptHeader.mockReset().mockImplementation((changes: Partial<OpenReceipt>) => {
+    stored.openReceipt = { ...stored.openReceipt!, ...changes }
+    live.changed()
+    return Promise.resolve()
+  })
+  receipts.addReceiptLine.mockReset().mockImplementation((draft: Parameters<typeof saved>[1]) => {
+    const { date, shopId, id } = stored.openReceipt!
+    const receiptId = id ?? `r${++count}`
+    const row = {
+      ...saved(`t${++count}`, { ...draft, date, shopId }),
+      receiptId,
+      position: count,
+    }
+    stored.openReceipt = { ...stored.openReceipt!, id: receiptId }
+    stored.rows = [...stored.rows!, row]
+    live.changed()
+    return Promise.resolve({ id: row.id })
+  })
   changeTransaction
     .mockReset()
     .mockImplementation((id: string, change: Record<string, unknown>) => {
@@ -313,7 +341,8 @@ beforeEach(() => {
       void saveSetting(key, change(stored.settings[key]))
       return Promise.resolve()
     })
-  useBatch.setState({ ids: [], empty: {} })
+  useBatch.setState({ ids: [], empty: {}, newLine: undefined })
+  useNextFocus.setState({ part: undefined })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
   useDetails.setState({ at: 0, editing: undefined, focus: false })
@@ -3269,5 +3298,234 @@ describe('Tab in a pane', () => {
     await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
+  })
+})
+
+const slip = () => screen.getByRole('complementary', { name: 'Receipt' })
+const field = (name: string) => within(slip()).getByRole('textbox', { name })
+const receiptLines = () => within(grid()).getAllByRole('row').slice(1)
+
+async function startReceiptByKey() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  await prefix(user, 'r')
+  return user
+}
+
+describe('a receipt', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+  })
+
+  it('starts with the date and wallet filled in and the cursor on the shop, from any pane', async () => {
+    const user = await startReceiptByKey()
+    expect(hasFocus(field('Edit shop name'))).toBe(true)
+    expect(field('Date')).toHaveProperty('value', '2026-12-18')
+    expect(field('Wallet')).toHaveProperty('value', 'Cash')
+    expect(screen.queryByLabelText('Date for all')).toBeNull()
+
+    await prefix(user, 'r')
+    await prefix(user, '1')
+    await prefix(user, 'r')
+    expect(hasFocus(field('Edit shop name'))).toBe(true)
+  })
+
+  it('starts from the details of a transaction by going back to the add pane', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000)]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('j{Enter}')
+    act(() => useList.setState({ chosen: 'a' }))
+    await prefix(user, '2')
+    await prefix(user, 'r')
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(hasFocus(field('Edit shop name'))).toBe(true)
+  })
+
+  it('fills the header by keyboard, then types lines that take it', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('ak{Enter}')
+    expect(field('Edit shop name')).toHaveProperty('value', 'Ak gaya')
+    await user.keyboard('{Enter}')
+    expect(hasFocus(field('Edit date'))).toBe(true)
+    await user.keyboard('{Control>}a{/Control}12-10{Tab}')
+    expect(hasFocus(field('Edit wallet'))).toBe(true)
+    await user.keyboard('{Control>}a{/Control}card{Enter}')
+    expect(hasFocus(field('Edit wallet'))).toBe(true)
+    expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
+    expect(field('Date')).toHaveProperty('value', '2026-12-10')
+
+    await prefix(user, '3')
+    expect(field('Wallet')).toHaveProperty('value', 'Card')
+    await user.keyboard('potato 20{Enter}')
+    await user.keyboard('$cash bread 5{Enter}')
+
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(receipts.addReceiptLine).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ date: '2026-12-10', walletId: 'card', shopId: 'ak-gaya' }),
+    )
+    expect(receipts.addReceiptLine).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ walletId: 'cash', shopId: 'ak-gaya' }),
+    )
+    expect(receiptLines()).toHaveLength(2)
+    expect(hasFocus(quickLine())).toBe(true)
+    // The list follows the date of the receipt.
+    expect(screen.getByRole('button', { name: /Potato/ })).toBeTruthy()
+  })
+
+  it('names the receipt as the source of the date, wallet and shop', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('ak gaya{Tab}')
+    await prefix(user, '3')
+    const reads = within(screen.getByRole('region', { name: 'Reads as' }))
+    expect(reads.getAllByText('receipt')).toHaveLength(3)
+    await user.keyboard('$card 5')
+    expect(reads.getAllByText('receipt')).toHaveLength(2)
+  })
+
+  it('makes the shop that Create offers', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('Teke bazaar{Tab}')
+    expect(addShop).toHaveBeenCalledWith('Teke bazaar')
+    expect(field('Shop')).toHaveProperty('value', 'Teke bazaar')
+    expect(hasFocus(field('Edit date'))).toBe(true)
+  })
+
+  it('walks back with Shift+Tab, and on to the grid with Tab', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Tab}{Tab}{Shift>}{Tab}{/Shift}')
+    expect(hasFocus(field('Edit date'))).toBe(true)
+    await user.keyboard('{Tab}{Tab}')
+    const close = within(slip()).getByRole('button', { name: /Close receipt/ })
+    expect(hasFocus(close)).toBe(true)
+
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    await prefix(user, '2')
+    act(() => screen.getByRole('textbox', { name: 'Wallet' }).focus())
+    await user.keyboard('{Tab}')
+    const [cell] = within(grid()).getAllByRole('gridcell')
+    expect(hasFocus(cell!)).toBe(true)
+  })
+
+  it('keeps a value that cannot be read in its field with the reason, until it can', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Tab}{Control>}a{/Control}13-45{Tab}')
+    expect(field('Date')).toHaveProperty('value', '13-45')
+    expect(field('Date').getAttribute('aria-invalid')).toBe('true')
+    expect(slip().textContent).toContain('Not kept. Type a real day')
+    expect(receipts.changeReceiptHeader).not.toHaveBeenCalled()
+
+    await user.click(field('Date'))
+    await user.keyboard('{Control>}a{/Control}12-17{Tab}')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ date: '2026-12-17' })
+    expect(slip().textContent).not.toContain('Not kept')
+  })
+
+  it('keeps a field left by a click, and gives back the old value on Escape', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('bereket bazaar')
+    await user.click(quickLine())
+    expect(field('Shop')).toHaveProperty('value', 'Bereket bazaar')
+    await user.click(field('Shop'))
+    await user.keyboard('x{Escape}')
+    expect(field('Edit shop name')).toHaveProperty('value', 'Bereket bazaar')
+  })
+
+  it('closes with the same key, back on the date field when a header field had the keyboard', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, 'r')
+    expect(screen.queryByRole('complementary', { name: 'Receipt' })).toBeNull()
+    expect(hasFocus(screen.getByLabelText('Date for all'))).toBe(true)
+  })
+
+  it('leaves the keyboard and the text in the quick line, and the date and wallet for single lines', async () => {
+    stored.settings = { 'add-pane-date': '2026-12-15', 'add-pane-wallet': 'card' }
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato')
+    await prefix(user, 'r')
+    expect(quickLine()).toHaveProperty('value', 'potato')
+    await user.keyboard('{Tab}{Control>}a{/Control}12-01{Tab}{Control>}a{/Control}cash{Tab}')
+    await prefix(user, '3')
+    await prefix(user, 'r')
+    expect(hasFocus(quickLine())).toBe(true)
+    expect(quickLine()).toHaveProperty('value', 'potato')
+
+    await user.keyboard(' 20{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-12-15', walletId: 'card', shopId: null }),
+    )
+  })
+
+  it('shows only the lines of the receipt in the grid, and only the single ones after it', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 7{Enter}')
+    await prefix(user, 'r')
+    expect(screen.getByText('No lines on this receipt yet')).toBeTruthy()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    expect(receiptLines()).toHaveLength(1)
+    expect(grid().textContent).toContain('Potato')
+
+    await user.keyboard('{Alt>}c{/Alt}')
+    expect(grid().textContent).toContain('Potato')
+    await prefix(user, 'r')
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+    expect(stored.rows).toHaveLength(2)
+  })
+
+  it('goes to the date field when the selected line leaves the grid', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    await prefix(user, '2')
+    act(() => within(grid()).getAllByRole('gridcell')[0]!.focus())
+    await prefix(user, 'r')
+    expect(hasFocus(screen.getByLabelText('Date for all'))).toBe(true)
+    expect(useGrid.getState().selected).toBeUndefined()
+  })
+
+  it('makes an empty row its line, and discards one that is not saved when it closes', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l12{Tab}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 1200, walletId: 'cash' }),
+    )
+    expect(receiptLines()).toHaveLength(1)
+
+    await user.keyboard('{Alt>}r{/Alt}')
+    expect(screen.getByText('not saved')).toBeTruthy()
+    await user.keyboard('{Alt>}c{/Alt}')
+    expect(screen.getByText('not saved')).toBeTruthy()
+    await prefix(user, 'r')
+    expect(useBatch.getState()).toMatchObject({ ids: [], empty: {} })
+  })
+
+  it('refuses a shop and a date in the More cell of a line', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[8]!)
+    await user.keyboard('{Enter}shop:bereket_bazaar{Enter}')
+    expect(screen.getByText('Not kept. The shop is set on the receipt.')).toBeTruthy()
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('is open when the app opens with one, with the cursor in the quick line', () => {
+    stored.openReceipt = { id: 'r1', date: '2026-11-05', walletId: 'card', shopId: 'ak-gaya' }
+    stored.rows = [
+      entry('a', '2026-11-05', 'card', -2000, { receiptId: 'r1', position: 1 }),
+      entry('b', '2026-11-05', 'card', -500),
+    ]
+    render(<WithCommands />)
+    expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
+    expect(receiptLines()).toHaveLength(1)
+    expect(hasFocus(quickLine())).toBe(true)
   })
 })
