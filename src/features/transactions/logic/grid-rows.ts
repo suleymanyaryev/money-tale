@@ -1,12 +1,13 @@
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
+import type { OriginalAmount } from './original-amount'
 
 /**
  * A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount.
  * Its unit and size are dropped when it is saved with no quantity.
  */
-export interface EmptyRow extends Partial<QuantityOrNone> {
+export interface EmptyRow extends Partial<QuantityOrNone>, Partial<OriginalAmount> {
   itemId: string | null
   productId?: string | null
   /** Unsigned minor units. */
@@ -63,6 +64,8 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   unitId: row.unitId,
   sizeQuantity: row.sizeQuantity,
   sizeUnitId: row.sizeUnitId,
+  originalAmount: row.originalAmount,
+  originalCurrency: row.originalCurrency,
 })
 
 export function gridRows(
@@ -96,6 +99,8 @@ export function gridRows(
             unitId: unsaved.unitId ?? null,
             sizeQuantity: unsaved.sizeQuantity ?? null,
             sizeUnitId: unsaved.sizeUnitId ?? null,
+            originalAmount: unsaved.originalAmount ?? null,
+            originalCurrency: unsaved.originalCurrency ?? null,
           },
         ]
       : []

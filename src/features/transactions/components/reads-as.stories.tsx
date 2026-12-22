@@ -107,6 +107,15 @@ export const WithAPercentOff = meta.story({
   },
 })
 
+export const WithAnOriginalAmount = meta.story({
+  args: args('/taxi 900 orig:50usd'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Original amount')).toBeVisible()
+    await expect(canvas.getByText('50.00 USD')).toBeVisible()
+    await expect(canvas.getByText('900.00 TMT')).toBeVisible()
+  },
+})
+
 export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {

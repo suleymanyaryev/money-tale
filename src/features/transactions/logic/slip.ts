@@ -77,5 +77,7 @@ export const headerRow = ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  originalAmount: null,
+  originalCurrency: null,
   toFinish: false,
 })

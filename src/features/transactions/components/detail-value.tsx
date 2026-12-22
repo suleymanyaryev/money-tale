@@ -3,6 +3,7 @@ import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailDate, type DetailField } from '../logic/details'
+import { shownOriginalAmount } from '../logic/original-amount'
 import { CategoryLabel } from './category-label'
 
 interface DetailValueProps {
@@ -37,6 +38,9 @@ export function DetailValue({ field, row, text, look, currency, rejection }: Det
         {formatAmount(Math.abs(row.priceBeforeDiscount), currency)}
       </span>
     )
+  }
+  if (field === 'original amount' && row.originalAmount !== null) {
+    return <span className="tabular-nums">{shownOriginalAmount(row)}</span>
   }
   if (field === 'date') {
     return detailDate(row.date)

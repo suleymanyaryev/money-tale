@@ -68,3 +68,14 @@ export function convertMinor(minor: number, rate: number) {
   // 0 - n, because -0 would not equal 0 when two amounts are compared.
   return minor < 0 ? 0 - Number(rounded) : Number(rounded)
 }
+
+/** What one unit of the original currency cost in the paid one, for showing only: it is rounded to six digits. */
+export function impliedRate(
+  paid: number,
+  paidIn: CurrencyCode,
+  original: number,
+  originalIn: CurrencyCode,
+) {
+  const rate = (paid / original) * 10 ** (decimalsOf(originalIn) - decimalsOf(paidIn))
+  return Number(rate.toPrecision(6))
+}

@@ -12,6 +12,7 @@ import {
   asQuickLine,
   detailDate,
   detailFields,
+  impliedRateText,
   pricePerUnitText,
   signedAmount,
 } from '../logic/details'
@@ -55,7 +56,8 @@ export function DetailsPane({
   const fields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
-      (field !== 'price per unit' || row.quantity !== null),
+      (field !== 'price per unit' || row.quantity !== null) &&
+      (field !== 'implied rate' || row.originalAmount !== null),
   )
   // One that is not shown, as the product of a transaction with none, gives way to the next.
   const field = useDetails((state) => state.field)
@@ -184,6 +186,7 @@ export function DetailsPane({
               shown={{
                 product: productName ?? '',
                 'price per unit': pricePerUnitText(row, names.units, wallet.currency),
+                'implied rate': impliedRateText(row, wallet.currency),
                 receipt: check
                   ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
                   : '',

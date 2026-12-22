@@ -237,6 +237,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     note: filled.note,
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
+    originalAmount: filled.originalAmount ?? null,
+    originalCurrency: filled.originalCurrency ?? null,
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,

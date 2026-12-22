@@ -8,6 +8,7 @@ import {
 } from '@/shared/quantity/quantity'
 import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
+import { readOriginalAmount } from './original-amount'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { sumAmount } from './sum-amount'
 
@@ -25,6 +26,7 @@ type Piece =
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
+  | { kind: 'original amount'; start: number; end: number; minor: number; currency: CurrencyCode }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -46,6 +48,9 @@ export interface TransactionLine extends QuantityOrNone {
   toFinish: boolean
   /** Unsigned, and more than the amount. */
   priceBeforeDiscount: number | null
+  /** Unsigned minor units of `originalCurrency`. */
+  originalAmount: number | null
+  originalCurrency: CurrencyCode | null
 }
 
 /** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
@@ -61,6 +66,9 @@ interface ReadFields extends QuantityOrNone {
   priceBeforeDiscount: number | null
   /** The percent typed, when the amount is what it left. */
   percentOff?: string
+  /** Minor units of `originalCurrency`. */
+  originalAmount: number | null
+  originalCurrency: CurrencyCode | null
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
   categorySource?: 'typed' | 'item' | 'product'
@@ -179,7 +187,6 @@ const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
   { is: (word) => word.startsWith('period:'), reason: 'Periods come in milestone 8.' },
-  { is: (word) => word.startsWith('orig:'), reason: 'The original amount comes in milestone 8.' },
   { is: (word) => word.startsWith('rate:'), reason: 'A rate on a line comes in milestone 8.' },
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
 ]
@@ -199,6 +206,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   amount: 'amount',
   quantity: 'quantity',
   discount: 'discount',
+  'original amount': 'original amount',
   category: 'category',
   wallet: 'wallet',
   finish: '? mark',
@@ -298,6 +306,7 @@ export function readQuickLine({
   const productId = first(pieces, 'product')?.id
   const product = products.find(({ id }) => id === productId)
   const itemId = product?.itemId ?? first(pieces, 'item')?.id ?? null
+  const original = first(pieces, 'original amount')
   const category = first(pieces, 'category')
   const wallet = first(pieces, 'wallet')
   const typedDate = first(pieces, 'date')
@@ -328,6 +337,8 @@ export function readQuickLine({
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
+    originalAmount: original?.minor ?? null,
+    originalCurrency: original?.currency ?? null,
     ...filled,
     itemId,
     productId: product?.id ?? null,
@@ -371,6 +382,8 @@ export function readQuickLine({
     note: fields.note ?? '',
     toFinish: fields.toFinish,
     priceBeforeDiscount: fields.priceBeforeDiscount,
+    originalAmount: fields.originalAmount,
+    originalCurrency: fields.originalCurrency,
     quantity: fields.quantity,
     unitId: fields.unitId,
     sizeQuantity: fields.sizeQuantity,
@@ -502,8 +515,9 @@ export function setOnReceipt(word: string) {
 }
 
 /**
- * An amount and a discount stay words here, because they take their decimals from the wallet, and a
- * price per unit its quantity, wherever those are typed.
+ * An amount and a discount stay words here, because they take their decimals from the wallet, an
+ * original amount because it may not be in the wallet's currency, and a price per unit because it
+ * needs the quantity, wherever those are typed.
  */
 export function readSlots(
   text: string,
@@ -528,6 +542,7 @@ export function readSlots(
       amountWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
+      word.text.startsWith('orig:') ||
       word.text.startsWith('*')
     ) {
       slots.push(word)
@@ -602,6 +617,12 @@ function readNumber(word: Word, currency: CurrencyCode, quantity: number | undef
     return was.ok
       ? { kind: 'discount', start, end, was: was.minor }
       : { kind: 'unreadable', start, end, reason: was.reason }
+  }
+  if (word.text.startsWith('orig:')) {
+    const original = readOriginalAmount(word.text.slice('orig:'.length), currency)
+    return original.ok
+      ? { kind: 'original amount', start, end, minor: original.minor, currency: original.currency }
+      : { kind: 'unreadable', start, end, reason: original.reason }
   }
   if (word.text.startsWith('*')) {
     return readPricePerUnit(word, currency, quantity)

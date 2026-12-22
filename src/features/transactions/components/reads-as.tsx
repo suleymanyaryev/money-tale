@@ -5,6 +5,7 @@ import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
+import { shownOriginalAmount } from '../logic/original-amount'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
 import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
@@ -85,16 +86,20 @@ function amountRows(
           value: `${formatAmount(amount, currency)} ${currency}`,
           source: percentOff ? `${percentOff}% off` : source,
         }
-  if (priceBeforeDiscount === null) {
-    return [amountRow]
-  }
   return [
     amountRow,
-    {
-      field: 'Was',
-      value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
-      source: percentOff ? source : 'typed',
-    },
+    ...(priceBeforeDiscount === null
+      ? []
+      : [
+          {
+            field: 'Was',
+            value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
+            source: percentOff ? source : 'typed',
+          },
+        ]),
+    ...(fields.originalAmount === null
+      ? []
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
   ]
 }
 

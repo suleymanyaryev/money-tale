@@ -31,6 +31,8 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  originalAmount: null,
+  originalCurrency: null,
   ...extra,
 })
 

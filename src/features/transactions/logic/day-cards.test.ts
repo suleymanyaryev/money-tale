@@ -21,6 +21,8 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,

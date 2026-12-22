@@ -10,11 +10,13 @@ const tags = [
   { id: 'gift', name: 'gift' },
 ]
 const events = [{ id: 'renovation', name: 'Renovation' }]
+const noOriginal = { originalAmount: null, originalCurrency: null }
 const row = {
   personIds: ['wife', 'son'],
   tagIds: ['home-ag', 'gift'],
   eventId: 'renovation',
   note: 'airport',
+  ...noOriginal,
 }
 
 describe('the smaller line of a day-card row', () => {
@@ -24,16 +26,25 @@ describe('the smaller line of a day-card row', () => {
     ).toBe('Sweets · @Wife @Son · #home-ag #gift · ^Renovation · airport · Cash')
   })
 
+  it('names the original amount after the note, unsigned', () => {
+    expect(
+      rowDetails(
+        { ...row, originalAmount: -5000, originalCurrency: 'USD' },
+        { categoryName: undefined, people, tags, events, walletName: 'Cash' },
+      ),
+    ).toBe('@Wife @Son · #home-ag #gift · ^Renovation · airport · orig 50.00 USD · Cash')
+  })
+
   it('shows a row with only tags', () => {
     expect(
       rowDetails(
-        { personIds: [], tagIds: ['gift'], eventId: null, note: '' },
+        { personIds: [], tagIds: ['gift'], eventId: null, note: '', ...noOriginal },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),
     ).toBe('#gift')
     expect(
       rowDetails(
-        { personIds: [], tagIds: [], eventId: 'renovation', note: '' },
+        { personIds: [], tagIds: [], eventId: 'renovation', note: '', ...noOriginal },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),
     ).toBe('^Renovation')
@@ -42,13 +53,13 @@ describe('the smaller line of a day-card row', () => {
   it('leaves out what the row does not have', () => {
     expect(
       rowDetails(
-        { personIds: [], tagIds: [], eventId: null, note: '' },
+        { personIds: [], tagIds: [], eventId: null, note: '', ...noOriginal },
         { categoryName: 'Sweets', people, tags, events, walletName: undefined },
       ),
     ).toBe('Sweets')
     expect(
       rowDetails(
-        { personIds: ['son'], tagIds: [], eventId: null, note: '' },
+        { personIds: ['son'], tagIds: [], eventId: null, note: '', ...noOriginal },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),
     ).toBe('@Son')

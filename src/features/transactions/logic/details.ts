@@ -1,10 +1,11 @@
 import { oneWord } from '@/shared/names/one-word'
-import { editableAmount, formatAmount } from '@/shared/money/money'
+import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { originalAmountWord } from './original-amount'
 import { quantityText } from './quantity-text'
 
 export const detailFields = [
@@ -15,6 +16,8 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'original amount',
+  'implied rate',
   'wallet',
   'people',
   'tags',
@@ -27,7 +30,7 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
-const shownOnlyFields = ['product', 'price per unit', 'receipt'] as const
+const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
 export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
@@ -48,6 +51,18 @@ export function pricePerUnitText(
   const price = `${formatAmount(pricePerUnit(Math.abs(amount), quantity), currency)} ${currency}`
   const unit = units.find(({ id }) => id === unitId)?.name
   return unit ? `${price} per ${unit}` : price
+}
+
+/** Empty with no original amount. */
+export function impliedRateText(
+  { amount, originalAmount, originalCurrency }: ListedTransaction,
+  currency: CurrencyCode,
+) {
+  if (originalAmount === null || originalCurrency === null) {
+    return ''
+  }
+  const rate = impliedRate(amount, currency, originalAmount, originalCurrency)
+  return `1 ${originalCurrency} = ${rate} ${currency}`
 }
 
 export const detailDate = (date: string) =>
@@ -90,13 +105,19 @@ export function storedAs(
     case 'quantity': {
       return row.quantity === null ? 'none' : `${row.quantity} thousandths`
     }
-    case 'price per unit': {
+    case 'price per unit':
+    case 'implied rate': {
       return 'worked out, not kept'
     }
     case 'before discount': {
       return row.priceBeforeDiscount === null
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
+    }
+    case 'original amount': {
+      return row.originalAmount !== null && row.originalCurrency !== null
+        ? signedAmount(row.originalAmount, row.originalCurrency)
+        : 'none'
     }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
@@ -177,6 +198,7 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    originalAmountWord(row),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),
