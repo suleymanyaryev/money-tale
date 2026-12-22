@@ -1,6 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { formatAmount } from '@/shared/money/money'
+import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
@@ -9,15 +11,20 @@ import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
 import { detailsEditKey, detailsKey } from '../logic/details-keys'
+import { linesText, receiptName } from '../logic/receipt-text'
+import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
 import { focusList } from '../utils/focus-list'
+import { continueReceipt } from '../utils/receipt-actions'
 import { DetailsRow } from './details-row'
 
 interface DetailsPaneProps {
   row: ListedTransaction
+  /** The one it is a line of. */
+  receipt: SavedReceipt | undefined
   today: string
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
@@ -29,6 +36,7 @@ interface DetailsPaneProps {
 
 export function DetailsPane({
   row,
+  receipt,
   today,
   looks,
   items,
@@ -63,6 +71,8 @@ export function DetailsPane({
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
+  const check = receipt && totalCheck(receipt.lines, receipt, wallets)
+  const receiptCurrency = wallets.find(({ id }) => id === receipt?.walletId)?.currency
   const place = { at, count: detailFields.length, field: detailFields[at]! }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -151,6 +161,11 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
+              receiptText={
+                check
+                  ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
+                  : ''
+              }
               event={names.events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}
@@ -158,6 +173,12 @@ export function DetailsPane({
           ))}
         </tbody>
       </table>
+
+      {row.receiptId && (
+        <Button className="mt-3" onClick={() => void continueReceipt(row.receiptId!)}>
+          Continue receipt
+        </Button>
+      )}
 
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>

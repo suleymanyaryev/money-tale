@@ -1,7 +1,10 @@
 import { slipFields } from '../logic/slip'
 import { useGrid } from '../stores/grid'
+import { unfoldOpenReceipt } from './fold-receipt'
 
 export function selectCell(rowId: string, col: number) {
+  // A line of the open receipt shows in the list too.
+  unfoldOpenReceipt()
   useGrid.setState({ selected: { rowId, col }, editing: undefined })
 }
 

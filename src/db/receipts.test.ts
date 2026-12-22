@@ -4,9 +4,12 @@ import {
   addReceiptLine,
   changeReceiptHeader,
   closeReceipt,
+  continueReceipt,
+  linesOfReceiptsQuery,
   discountReceipt,
   openReceiptQuery,
   receiptLinesQuery,
+  receiptsByIdsQuery,
   startReceipt,
   stepReceiptDate,
   undoDiscount,
@@ -163,6 +166,67 @@ describe('the open receipt', () => {
     expect(await open()).toBeUndefined()
     await expect(addReceiptLine(line())).rejects.toThrow('No receipt is open')
     expect(await stored()).toHaveLength(1)
+  })
+})
+
+async function enter(notes: string[]) {
+  await startReceipt({ ...header, ...shared, printedTotal: 3000 })
+  for (const note of notes) {
+    await addReceiptLine(line({ note }))
+  }
+  return (await closeReceipt()) as { id: string }
+}
+
+describe('a saved receipt', () => {
+  it('is named when it closes, and one with no lines is not', async () => {
+    const { id } = await enter(['a'])
+    expect(await receipts()).toMatchObject([{ id }])
+    await startReceipt(header)
+    expect(await closeReceipt()).not.toHaveProperty('id')
+    expect(await closeReceipt()).toBeUndefined()
+  })
+
+  it('is open again with its header when continued, and takes a new line at the end', async () => {
+    const { id } = await enter(['a', 'b'])
+    expect(await continueReceipt(id)).toBeUndefined()
+    expect(await open()).toEqual({ id, ...header, ...shared, printedTotal: 3000 })
+    await addReceiptLine(line({ note: 'c' }))
+    const lines = await rowsOf<{ note: string; position: number }>(receiptLinesQuery(id))
+    expect(lines.map(({ note, position }) => [note, position])).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['c', 3],
+    ])
+  })
+
+  it('takes the place of the open one, which it names', async () => {
+    const first = await enter(['a'])
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'b' }))
+    const second = (await open())!.id
+    expect(await continueReceipt(first.id)).toEqual({ id: second })
+    expect(await open()).toMatchObject({ id: first.id })
+    expect(await receipts()).toHaveLength(2)
+  })
+
+  it('cannot be continued once it has gone, and the open one stays open', async () => {
+    await startReceipt(header)
+    await expect(continueReceipt('gone')).rejects.toThrow('The receipt no longer exists')
+    expect(await open()).toMatchObject({ id: null })
+  })
+
+  it('is read with others by id, with the lines of each', async () => {
+    const first = await enter(['a', 'b'])
+    const second = await enter(['c'])
+    await enter(['d'])
+    const ids = [first.id, second.id]
+    expect(await rowsOf(receiptsByIdsQuery(ids))).toHaveLength(2)
+    expect(await rowsOf(receiptsByIdsQuery([first.id]))).toEqual([
+      { id: first.id, shopId: 'ak-gaya', walletId: 'cash', printedTotal: 3000 },
+    ])
+    const lines = await rowsOf<{ receiptId: string }>(linesOfReceiptsQuery(ids))
+    expect(lines).toHaveLength(3)
+    expect(lines).toContainEqual({ receiptId: second.id, walletId: 'cash', amount: -1500 })
   })
 })
 

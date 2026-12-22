@@ -82,11 +82,37 @@ export const receiptLinesQuery = (receiptId: string) =>
     .where('receipt_id', '=', receiptId)
     .orderBy('position')
 
+export const receiptsByIdsQuery = (ids: string[]) =>
+  db
+    .selectFrom('receipts')
+    .select(['id', 'shop_id as shopId', 'wallet_id as walletId', 'printed_total as printedTotal'])
+    .where('id', 'in', ids)
+
+export const linesOfReceiptsQuery = (receiptIds: string[]) =>
+  db
+    .selectFrom('transactions')
+    .select(['receipt_id as receiptId', 'wallet_id as walletId', 'amount'])
+    .where('receipt_id', 'in', receiptIds)
+
 export const startReceipt = (header: ReceiptHeader) =>
   powerSync.writeTransaction((tx) => writeOpen(tx, header))
 
+/** Returns what was open: the id of a receipt, or a header that had no lines and is now gone. */
 export const closeReceipt = () =>
-  powerSync.writeTransaction((tx) => tx.execute('DELETE FROM settings WHERE id = ?', [openKey]))
+  powerSync.writeTransaction(async (tx) => {
+    const was = await readSetting(tx)
+    await tx.execute('DELETE FROM settings WHERE id = ?', [openKey])
+    return was
+  })
+
+/** Closes the one that is open, and returns it as closing does. */
+export const continueReceipt = (id: string) =>
+  powerSync.writeTransaction(async (tx) => {
+    await assertExists(tx, 'receipts', id, 'The receipt')
+    const was = await readSetting(tx)
+    await writeOpen(tx, { id })
+    return was
+  })
 
 export const changeReceiptHeader = (changes: Partial<ReceiptHeader>) =>
   powerSync.writeTransaction((tx) => changeOpen(tx, () => changes))
@@ -362,12 +388,16 @@ async function changeHeaderLinks(
   }
 }
 
-async function readOpen(tx: WriteTx) {
+async function readSetting(tx: WriteTx) {
   const setting = await tx.getOptional<{ value: string }>(
     'SELECT value FROM settings WHERE id = ?',
     [openKey],
   )
-  const open = setting && (JSON.parse(setting.value) as OpenSetting)
+  return setting ? (JSON.parse(setting.value) as OpenSetting) : undefined
+}
+
+async function readOpen(tx: WriteTx) {
+  const open = await readSetting(tx)
   const gone =
     open &&
     'id' in open &&

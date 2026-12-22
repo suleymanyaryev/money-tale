@@ -28,6 +28,7 @@ export function clearBatch() {
   const gone = ids.filter((id) => !empty[id]?.onReceipt)
   const { selected } = useGrid.getState()
   leaveBatch(gone)
+  useBatch.setState({ receipts: [] })
   if (selected && gone.includes(selected.rowId)) {
     focusFirstField()
   }

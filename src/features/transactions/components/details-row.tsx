@@ -24,6 +24,7 @@ const titles: Record<DetailField, string> = {
   date: 'Date',
   note: 'Note',
   finish: 'To finish',
+  receipt: 'Receipt',
 }
 
 interface DetailsRowProps {
@@ -36,6 +37,7 @@ interface DetailsRowProps {
   look: CategoryLook | undefined
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  receiptText: string
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
@@ -56,6 +58,7 @@ export function DetailsRow({
   look,
   categoryKind,
   itemName,
+  receiptText,
   event,
   onEnd,
   focusRef,
@@ -64,7 +67,8 @@ export function DetailsRow({
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const current = index === at
-  const rejection = rejected[rejectionKey(row.id, field)]
+  const editable = field !== 'finish' && field !== 'receipt'
+  const rejection = field === 'receipt' ? undefined : rejected[rejectionKey(row.id, field)]
   return (
     <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
       <th scope="row" className="px-2 font-normal text-muted">
@@ -84,7 +88,7 @@ export function DetailsRow({
           rejection && 'bg-danger-soft text-danger',
         )}
       >
-        {current && editing !== undefined && field !== 'finish' ? (
+        {current && editing !== undefined && editable ? (
           <CellEditor
             field={field}
             initial={editing}
@@ -95,7 +99,7 @@ export function DetailsRow({
           <DetailValue
             field={field}
             row={row}
-            text={field === 'finish' ? '' : cellText(saved, field, lists)}
+            text={editable ? cellText(saved, field, lists) : receiptText}
             look={look}
             currency={lists.currency}
             rejection={rejection}

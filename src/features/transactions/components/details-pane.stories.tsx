@@ -34,6 +34,7 @@ const meta = preview.meta({
   component: DetailsPane,
   args: {
     row,
+    receipt: undefined,
     today: '2026-12-21',
     looks,
     items: [{ id: 'ride', name: 'Ride' }],
@@ -158,5 +159,25 @@ export const ARefusedValue = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('1.234 · Use at most 2 decimals.')).toBeVisible()
     await expect(canvas.getByText('not kept')).toBeVisible()
+  },
+})
+
+export const AReceiptLine = meta.story({
+  args: {
+    row: { ...row, shopId: 'ak-gaya', receiptId: 'r1', position: 1 },
+    receipt: {
+      id: 'r1',
+      shopId: 'ak-gaya',
+      walletId: 'cash',
+      printedTotal: null,
+      lines: [
+        { walletId: 'cash', amount: -2000 },
+        { walletId: 'cash', amount: -5400 },
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Ak gaya · 2 lines · 74.00 TMT')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Continue receipt' })).toBeVisible()
   },
 })

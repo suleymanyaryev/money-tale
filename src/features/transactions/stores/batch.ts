@@ -9,6 +9,8 @@ import type { EmptyRow } from '../logic/grid-rows'
 export const useBatch = create<{
   ids: string[]
   empty: Record<string, EmptyRow>
+  /** The receipts closed in this batch, in closing order. */
+  receipts: string[]
   /** The receipt line just entered, for the list to show. */
   newLine: string | undefined
-}>(() => ({ ids: [], empty: {}, newLine: undefined }))
+}>(() => ({ ids: [], empty: {}, receipts: [], newLine: undefined }))

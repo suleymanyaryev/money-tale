@@ -18,6 +18,7 @@ export const detailFields = [
   'date',
   'note',
   'finish',
+  'receipt',
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
@@ -75,7 +76,7 @@ export function storedAs(
       return eventDates(row.eventId, event)
     }
     case 'shop': {
-      return row.shopId ? 'linked' : 'none'
+      return linkedOne(row.shopId)
     }
     case 'date': {
       return row.date
@@ -86,9 +87,13 @@ export function storedAs(
     case 'finish': {
       return `to finish: ${row.toFinish ? 'yes' : 'no'}`
     }
+    case 'receipt': {
+      return linkedOne(row.receiptId)
+    }
   }
 }
 
+const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
 function eventDates(eventId: string | null, event: StoredContext['event']) {

@@ -6,8 +6,9 @@ import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useNextFocus } from '../stores/next-focus'
 import { leaveBatch } from './batch-actions'
+import { unfoldOpenReceipt } from './fold-receipt'
 import { keepEditedField } from './keep-edited-field'
-import { showAddPane } from './open-add'
+import { openAdd, showAddPane } from './open-add'
 
 export async function startReceipt(top: { date: string; walletId: string }) {
   keepEditedField()
@@ -28,18 +29,39 @@ export async function startReceipt(top: { date: string; walletId: string }) {
   })
 }
 
+type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
+
+function leaveReceipt(left: Left) {
+  useGrid.setState({ selected: undefined, editing: undefined })
+  const { ids, empty } = useBatch.getState()
+  leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
+  useBatch.setState((batch) => ({
+    newLine: undefined,
+    receipts: left && 'id' in left ? [...new Set([...batch.receipts, left.id])] : batch.receipts,
+  }))
+}
+
 export async function closeReceipt() {
   keepEditedField()
   // By the active pane, as the palette has the focus itself. Pane 2 loses the slip and the lines.
   const fieldGoes = usePaneStore.getState().activeNumber === 2
   showAddPane()
   await attempt('Could not close the receipt', async () => {
-    await receipts.closeReceipt()
-    useGrid.setState({ selected: undefined, editing: undefined })
-    const { ids, empty } = useBatch.getState()
-    leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
+    leaveReceipt(await receipts.closeReceipt())
     if (fieldGoes) {
       useNextFocus.setState({ part: 'cards' })
+    }
+  })
+}
+
+export async function continueReceipt(id: string) {
+  openAdd()
+  await attempt('Could not continue the receipt', async () => {
+    const left = await receipts.continueReceipt(id)
+    unfoldOpenReceipt()
+    // Continuing the open one only goes back to it, so its rows that are not saved stay.
+    if (!(left && 'id' in left && left.id === id)) {
+      leaveReceipt(left)
     }
   })
 }

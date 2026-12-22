@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { CommandPalette } from '@/shared/commands/command-palette'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { usePaneStore } from '@/shared/panes/pane-moves'
@@ -44,6 +45,8 @@ const stored = vi.hoisted(() => ({
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
   openReceipt: undefined as OpenReceipt | undefined,
+  /** The stored receipts, by id. */
+  receipts: Object.fromEntries<OpenReceipt>([]),
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
 const live = vi.hoisted(() => {
@@ -65,6 +68,8 @@ const live = vi.hoisted(() => {
 })
 interface RowQuery {
   receiptId?: string
+  receiptIds?: string[]
+  linesOf?: string[]
   month?: string
   walletId?: string
   ids?: string[]
@@ -97,7 +102,15 @@ vi.mock('@/db/use-live-query', async () => {
       if (name) {
         return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
       }
-      const { month, walletId, ids, receiptId } = query as RowQuery
+      const { month, walletId, ids, receiptId, receiptIds, linesOf } = query as RowQuery
+      if (receiptIds) {
+        return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
+      }
+      if (linesOf) {
+        return stored.rows?.filter(
+          (row) => 'receiptId' in row && linesOf.includes(row.receiptId as string),
+        )
+      }
       return receiptId === undefined
         ? stored.rows?.filter((row) =>
             ids
@@ -131,6 +144,7 @@ vi.mock('@/db/transactions', () => ({
 const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
   closeReceipt: vi.fn(),
+  continueReceipt: vi.fn(),
   changeReceiptHeader: vi.fn(),
   stepReceiptDate: vi.fn(),
   addReceiptLine: vi.fn(),
@@ -140,6 +154,8 @@ const receipts = vi.hoisted(() => ({
 vi.mock('@/db/receipts', () => ({
   openReceiptQuery: queries.openReceipt,
   receiptLinesQuery: (receiptId: string) => ({ receiptId }),
+  receiptsByIdsQuery: (receiptIds: string[]) => ({ receiptIds }),
+  linesOfReceiptsQuery: (linesOf: string[]) => ({ linesOf }),
   ...receipts,
 }))
 const addItem = vi.hoisted(() => vi.fn())
@@ -218,6 +234,17 @@ function saved(
   }
 }
 
+/** Returns what closing does: the id of what was open, or its header before the first line. */
+function leaveOpenReceipt() {
+  const open = stored.openReceipt
+  stored.openReceipt = undefined
+  if (!open?.id) {
+    return open
+  }
+  stored.receipts[open.id] = open
+  return { id: open.id }
+}
+
 beforeEach(() => {
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
@@ -278,15 +305,22 @@ beforeEach(() => {
     return Promise.resolve({ id: row.id })
   })
   stored.openReceipt = undefined
+  stored.receipts = {}
   receipts.startReceipt.mockReset().mockImplementation((header: OpenReceipt) => {
     stored.openReceipt = { ...header, id: null }
     live.changed()
     return Promise.resolve()
   })
   receipts.closeReceipt.mockReset().mockImplementation(() => {
-    stored.openReceipt = undefined
+    const left = leaveOpenReceipt()
     live.changed()
-    return Promise.resolve()
+    return Promise.resolve(left)
+  })
+  receipts.continueReceipt.mockReset().mockImplementation((id: string) => {
+    const left = leaveOpenReceipt()
+    stored.openReceipt = stored.receipts[id]
+    live.changed()
+    return Promise.resolve(left)
   })
   receipts.changeReceiptHeader.mockReset().mockImplementation((changes: Partial<OpenReceipt>) => {
     stored.openReceipt = { ...stored.openReceipt!, ...changes }
@@ -372,12 +406,15 @@ beforeEach(() => {
     const row = stored.rows!.find((found) => found.id === id)
     stored.rows = stored.rows!.filter((found) => found.id !== id)
     live.changed()
-    return Promise.resolve(row)
+    return Promise.resolve({
+      row: { receipt_id: row && 'receiptId' in row ? row.receiptId : null },
+      stored: row,
+    })
   })
   restoreTransaction
     .mockReset()
-    .mockImplementation((row: (typeof stored.rows & object)[number]) => {
-      stored.rows = [...stored.rows!, row]
+    .mockImplementation((deleted: { stored: (typeof stored.rows & object)[number] }) => {
+      stored.rows = [...stored.rows!, deleted.stored]
       live.changed()
       return Promise.resolve()
     })
@@ -393,10 +430,17 @@ beforeEach(() => {
       void saveSetting(key, change(stored.settings[key]))
       return Promise.resolve()
     })
-  useBatch.setState({ ids: [], empty: {}, newLine: undefined })
+  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined })
   useNextFocus.setState({ part: undefined })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
-  useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  useList.setState({
+    walletId: undefined,
+    month: undefined,
+    chosen: undefined,
+    receiptRow: undefined,
+    unfolded: {},
+    paneOpen: false,
+  })
   useDetails.setState({ at: 0, editing: undefined, focus: false })
   useUndoStore.setState({ message: undefined })
 })
@@ -2531,6 +2575,7 @@ describe('the details pane', () => {
       'Date',
       'Note',
       'To finish',
+      'Receipt',
     ])
     expect(storedOf('Item')).toBe('none')
     expect(storedOf('Category')).toBe('expense category')
@@ -3963,5 +4008,203 @@ describe('repeating the last row', () => {
     )
     expect(receiptLines()).toHaveLength(2)
     expect(hasFocus(selectedCell())).toBe(true)
+  })
+})
+
+const receiptOf = (id: string, extra: Partial<OpenReceipt> = {}): OpenReceipt => ({
+  id,
+  date: '2026-12-18',
+  walletId: 'cash',
+  shopId: 'ak-gaya',
+  eventId: null,
+  personIds: [],
+  tagIds: [],
+  note: '',
+  printedTotal: null,
+  ...extra,
+})
+const lineOf = (id: string, receiptId: string, position: number, extra = {}) =>
+  entry(id, '2026-12-18', 'cash', -1000, { receiptId, position, shopId: 'ak-gaya', ...extra })
+const todayCard = 'Today 18 December 2026'
+const receiptRow = () => rowOf(todayCard, /Ak gaya/)
+const listedRows = () =>
+  within(day(todayCard))
+    .getAllByRole('button')
+    .map(({ id }) => id)
+const isUnfolded = () => receiptRow().getAttribute('aria-expanded')
+const closedReceipts = () =>
+  within(screen.getByRole('list', { name: 'Closed receipts' })).getAllByRole('button')
+
+describe('a saved receipt', () => {
+  beforeEach(() => {
+    scrollIntoView.mockReset()
+    Element.prototype.scrollIntoView = scrollIntoView
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.receipts = { r1: receiptOf('r1') }
+    stored.rows = [
+      entry('taxi', '2026-12-18', 'cash', -500),
+      lineOf('milk', 'r1', 1),
+      lineOf('tea', 'r1', 2, { walletId: 'card' }),
+      entry('bus', '2026-12-18', 'cash', -200),
+    ]
+  })
+
+  it('is one row that folds and unfolds by keyboard, which passes over folded lines', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    expect(receiptRow().textContent).toMatch(/Ak gaya\s*2 lines\s*−20.00 TMT/)
+    await prefix(user, '1')
+    await user.keyboard('jj')
+    expect(hasFocus(receiptRow())).toBe(true)
+    expect(isUnfolded()).toBe('false')
+    await user.keyboard('j')
+    expect(chosen()).toEqual(['transaction-bus'])
+
+    await user.keyboard('k{Enter}')
+    expect(isUnfolded()).toBe('true')
+    expect(hasFocus(receiptRow())).toBe(true)
+    expect(listedRows()).toEqual([
+      'transaction-taxi',
+      'receipt-row-r1',
+      'transaction-milk',
+      'transaction-tea',
+      'transaction-bus',
+    ])
+    await user.keyboard('j')
+    expect(chosen()).toEqual(['transaction-milk'])
+    await user.keyboard('{Enter}')
+    expect(hasFocus(current())).toBe(true)
+    await user.keyboard('hk{Enter}')
+    expect(isUnfolded()).toBe('false')
+  })
+
+  it('shows the add pane while its row has the keyboard, and is not deleted by prefix d', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, '1')
+    await user.keyboard('j')
+    expect(pane()).toBeTruthy()
+    scrollIntoView.mockClear()
+    await user.keyboard('j')
+    expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
+    expect(quickLine()).toBeTruthy()
+    // The list stays where it is.
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    await prefix(user, 'd')
+    expect(deleteTransaction).not.toHaveBeenCalled()
+    await user.click(receiptRow())
+    expect(isUnfolded()).toBe('true')
+  })
+
+  it('counts only the lines of the chosen wallet, and does not show without any', async () => {
+    stored.wallets = [...stored.wallets, wallet('empty', 'Empty', 0)]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.selectOptions(wallets(), 'card')
+    expect(receiptRow().textContent).toMatch(/1 line\s*−10.00/)
+    await user.selectOptions(wallets(), 'empty')
+    expect(screen.queryByRole('button', { name: /Ak gaya/ })).toBeNull()
+  })
+
+  it('unfolds for a line brought back by undo', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(receiptRow())
+    await user.click(rowOf(todayCard, /Card/))
+    await prefix(user, 'd')
+    await user.click(receiptRow())
+    expect(isUnfolded()).toBe('false')
+    await prefix(user, 'u')
+    expect(isUnfolded()).toBe('true')
+    expect(listedRows()).toContain('transaction-tea')
+  })
+
+  it('unfolds while open for a line just entered or selected in the grid, and folds on closing', async () => {
+    stored.openReceipt = stored.receipts.r1
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    expect(receiptRow().textContent).toContain('2 lines, open')
+    expect(isUnfolded()).toBe('true')
+    await user.click(receiptRow())
+    expect(isUnfolded()).toBe('false')
+    await user.type(quickLine(), '7{Enter}')
+    expect(isUnfolded()).toBe('true')
+
+    await user.click(receiptRow())
+    expect(isUnfolded()).toBe('false')
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    expect(isUnfolded()).toBe('true')
+
+    await prefix(user, 'r')
+    expect(isUnfolded()).toBe('false')
+  })
+
+  it('is a button above the grid once closed, which continues it', async () => {
+    stored.receipts.r1 = receiptOf('r1', { printedTotal: 2500 })
+    stored.openReceipt = stored.receipts.r1
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    expect(screen.queryByRole('list', { name: 'Closed receipts' })).toBeNull()
+    await prefix(user, 'r')
+    const [button] = closedReceipts()
+    expect(button!.textContent).toMatch(/Ak gaya 2 lines · 20.00\s+5.00 missing/)
+    expect(button!.tabIndex).toBe(0)
+
+    await user.click(button!)
+    expect(receipts.continueReceipt).toHaveBeenCalledWith('r1')
+    expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
+    expect(receiptLines()).toHaveLength(2)
+    expect(hasFocus(quickLine())).toBe(true)
+    await user.keyboard('5{Enter}')
+    expect(receiptLines()).toHaveLength(3)
+
+    await prefix(user, 'r')
+    expect(closedReceipts()).toHaveLength(1)
+    await user.keyboard('{Alt>}c{/Alt}')
+    expect(screen.queryByRole('list', { name: 'Closed receipts' })).toBeNull()
+    expect(receiptRow()).toBeTruthy()
+  })
+
+  it('is named in the details of a line, from where it is continued in place of the open one', async () => {
+    stored.receipts.r2 = receiptOf('r2', { shopId: 'bereket' })
+    stored.rows!.push(lineOf('soap', 'r2', 1, { shopId: 'bereket' }))
+    stored.openReceipt = stored.receipts.r2
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(rowOf(todayCard, /5.00/))
+    expect(valueOf('Receipt').textContent).toBe('none')
+    expect(within(pane()).queryByRole('button', { name: 'Continue receipt' })).toBeNull()
+
+    await user.click(receiptRow())
+    await user.click(rowOf(todayCard, /Card/))
+    expect(valueOf('Receipt').textContent).toBe('Ak gaya · 2 lines · 20.00 TMT')
+    await user.click(valueOf('Receipt'))
+    await user.keyboard('{Enter}')
+    expect(within(fields()).queryByRole('textbox')).toBeNull()
+
+    await user.click(within(pane()).getByRole('button', { name: 'Continue receipt' }))
+    expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
+    expect(hasFocus(quickLine())).toBe(true)
+    await prefix(user, 'r')
+    expect(closedReceipts().map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Bereket bazaar'),
+      expect.stringContaining('Ak gaya'),
+    ])
+  })
+
+  it('is continued from its row by the command', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <WithCommands />
+        <CommandPalette />
+      </>,
+    )
+    await prefix(user, '1')
+    await user.keyboard('jj{Meta>}k{/Meta}')
+    await user.keyboard('continue{Enter}')
+    expect(receipts.continueReceipt).toHaveBeenCalledWith('r1')
+    expect(receiptLines()).toHaveLength(2)
+    expect(hasFocus(quickLine())).toBe(true)
   })
 })

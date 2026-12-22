@@ -10,7 +10,7 @@ const press = (key: string, extra = {}) => ({
   shiftKey: false,
   ...extra,
 })
-const at = (index: number, field: 'amount' | 'finish' = 'amount') => ({
+const at = (index: number, field: 'amount' | 'finish' | 'receipt' = 'amount') => ({
   at: index,
   count: 7,
   field,
@@ -34,6 +34,8 @@ describe('the keys of the details pane', () => {
   it('edits a field with Enter, and switches "to finish"', () => {
     expect(detailsKey(press('Enter'), at(2))).toEqual({ kind: 'edit' })
     expect(detailsKey(press('Enter'), at(6, 'finish'))).toEqual({ kind: 'switch' })
+    // The receipt of a line is only shown there.
+    expect(detailsKey(press('Enter'), at(6, 'receipt'))).toBeUndefined()
   })
 
   it('goes to the list with h only', () => {

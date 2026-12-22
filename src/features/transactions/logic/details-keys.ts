@@ -25,6 +25,9 @@ export function detailsKey(
     return { kind: 'select', at: Math.max(0, at - 1) }
   }
   if (is('enter')) {
+    if (field === 'receipt') {
+      return undefined
+    }
     return { kind: field === 'finish' ? 'switch' : 'edit' }
   }
   return is('h') ? { kind: 'list' } : undefined
