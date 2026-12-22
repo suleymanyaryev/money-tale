@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellText, readCell, typedName, type GridRow } from './cell-value'
+import { cellText, readCell, shownColumns, typedName, type GridRow } from './cell-value'
 
 const lists = {
   currency: 'TMT' as const,
@@ -508,6 +508,114 @@ describe('the More cell of a receipt line', () => {
   it('suggests no shops', () => {
     expect(typedName('more', 'shop:ak', onReceipt)).toBeUndefined()
     expect(typedName('more', 'shop:ak', lists)).toMatchObject({ list: 'shop', text: 'ak' })
+  })
+})
+
+describe('the More cell with Event and Note folded into it', () => {
+  const folded = { ...lists, folded: true }
+  const onReceipt = { ...folded, onReceipt: true }
+  const nothing = {
+    eventId: null,
+    note: '',
+    toFinish: false,
+    shopId: null,
+    priceBeforeDiscount: null,
+  }
+
+  it('shows them with their markers around what it holds else, the note last', () => {
+    const row = {
+      ...baseRow,
+      eventId: 'ramadan',
+      note: 'for school',
+      shopId: 'ak-gaya',
+      toFinish: true,
+    }
+    expect(cellText(row, 'more', folded)).toBe(
+      '^Ramadan_2026 date:2026-12-18 shop:Ak_gaya ? ; for school',
+    )
+    expect(cellText(row, 'more', onReceipt)).toBe('^Ramadan_2026 ? ; for school')
+    expect(cellText({ ...row, eventId: null, note: '' }, 'more', onReceipt)).toBe('?')
+  })
+
+  it('reads them beside the others, and clears each that is missing', () => {
+    expect(
+      readCell('more', '? ^ramadan_2026 shop:ak_gaya date:12-17 ; for shop:x; twice ', folded),
+    ).toEqual({
+      ok: true,
+      change: {
+        eventId: 'ramadan',
+        note: 'for shop:x; twice',
+        toFinish: true,
+        shopId: 'ak-gaya',
+        date: '2026-12-17',
+        priceBeforeDiscount: null,
+      },
+    })
+    expect(readCell('more', '^ramadan_2026', folded)).toEqual({
+      ok: true,
+      change: { ...nothing, eventId: 'ramadan' },
+    })
+    expect(readCell('more', ';airport', folded)).toEqual({
+      ok: true,
+      change: { ...nothing, note: 'airport' },
+    })
+    expect(readCell('more', '', folded)).toEqual({ ok: true, change: nothing })
+  })
+
+  it('takes a date and a shop on a receipt line only as words of the note', () => {
+    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt)).toEqual({
+      ok: true,
+      change: { ...nothing, eventId: 'ramadan', note: 'ask shop:bereket', shopId: undefined },
+    })
+    expect(readCell('more', 'shop:ak_gaya ; x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'The shop is set on the receipt.',
+    })
+  })
+
+  it.each([
+    ['^eid', 'No event “eid”. Pick one, or choose Create …'],
+    ['#home-ag', 'Only ^, ?, date:, shop:, was: and ; go in More.'],
+  ])('refuses %s', (text, reason) => {
+    expect(readCell('more', text, folded)).toEqual({ ok: false, reason })
+  })
+
+  it('refuses two events, and what does not go on a receipt line', () => {
+    const two = { ...folded, events: [...lists.events, { id: 'eid', name: 'Eid' }] }
+    expect(readCell('more', '^eid ^ramadan_2026', two)).toEqual({
+      ok: false,
+      reason: 'Only one event goes here.',
+    })
+    expect(readCell('more', 'x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'Only ^, ?, was: and ; go in More.',
+    })
+  })
+
+  it('suggests events, and shops where they go, but nothing in the note', () => {
+    const typed = typedName('more', '? ^ram', folded)
+    expect(typed).toMatchObject({ list: 'event', text: 'ram' })
+    expect(typed?.completed('Ramadan 2026')).toBe('? ^Ramadan_2026')
+    expect(typedName('more', '^ramadan_2026 shop:ak', folded)).toMatchObject({ list: 'shop' })
+    expect(typedName('more', '^ram', onReceipt)).toMatchObject({ list: 'event', text: 'ram' })
+    expect(typedName('more', 'shop:ak', onReceipt)).toBeUndefined()
+    expect(typedName('more', '; ^ram', folded)).toBeUndefined()
+  })
+
+  it('takes neither while they are columns', () => {
+    const reason = 'Only ?, date:, shop: and was: go in More.'
+    expect(readCell('more', '^ramadan_2026', lists)).toEqual({ ok: false, reason })
+    expect(readCell('more', '; x', lists)).toEqual({ ok: false, reason })
+    expect(typedName('more', '^ram', lists)).toBeUndefined()
+  })
+})
+
+describe('the columns of the grid', () => {
+  it('leave out Event and Note when they are folded, and keep the places of the others', () => {
+    const fields = (folded: boolean) => shownColumns(folded).map(({ field }) => field)
+    expect(fields(false).slice(-3)).toEqual(['event', 'note', 'more'])
+    expect(fields(true).slice(-2)).toEqual(['tags', 'more'])
+    expect(shownColumns(true).at(-1)).toEqual(shownColumns(false).at(-1))
   })
 })
 

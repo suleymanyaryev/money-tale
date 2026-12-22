@@ -24,6 +24,7 @@ interface CellEditorProps {
     tags: { id: string; name: string }[]
     units: { id: string; name: string }[]
     onReceipt?: boolean
+    folded?: boolean
   }
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
   keepsWhenLeft?: boolean

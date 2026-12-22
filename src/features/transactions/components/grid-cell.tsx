@@ -2,8 +2,8 @@ import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
-import { columnLooks } from '../logic/column-looks'
-import type { GridField, GridRow } from '../logic/cell-value'
+import { columnLook } from '../logic/column-looks'
+import { gridFields, type GridField, type GridRow } from '../logic/cell-value'
 import { selectCell } from '../utils/grid-selection'
 import { CellContent } from './cell-content'
 import { CellEditor } from './cell-editor'
@@ -12,6 +12,7 @@ interface GridCellProps {
   row: GridRow
   field: GridField
   col: number
+  folded: boolean
   tabbable: boolean
   selected: boolean
   /** The text the edit starts with, while this cell is edited. */
@@ -30,6 +31,7 @@ export function GridCell({
   row,
   field,
   col,
+  folded,
   tabbable,
   selected,
   editing,
@@ -48,15 +50,15 @@ export function GridCell({
       tabIndex={tabbable ? 0 : -1}
       aria-selected={selected}
       aria-invalid={rejection ? true : undefined}
-      title={rejection?.reason}
+      title={rejection?.reason ?? (text || undefined)}
       onFocus={() => !selected && selectCell(row.id, col)}
       className={cn(
-        'px-2 outline-none',
+        // A column may be narrower than what is typed in it, so the editor reaches over its neighbours.
+        'relative px-1 outline-none [&_input]:absolute [&_input]:inset-y-1.5 [&_input]:z-1 [&_input]:w-[max(calc(100%-0.5rem),min(10rem,40cqw))]',
+        col > gridFields.indexOf('amount') ? '[&_input]:right-1' : '[&_input]:left-1',
+        folded && field === 'more' && '[&_input]:w-[min(20rem,60cqw)]',
         field === 'item' && 'font-semibold',
-        columnLooks[field],
-        // It takes the whole quantity too, so its editor reaches over the cells after it.
-        field === 'qty' &&
-          'relative [&_input]:absolute [&_input]:inset-y-1.5 [&_input]:left-1 [&_input]:z-1 [&_input]:w-40',
+        columnLook(field, folded),
         field === 'size' && 'text-muted',
         field === 'people' && 'text-(--color-cat-teal)',
         field === 'tags' && 'text-(--color-cat-amber)',
@@ -65,7 +67,8 @@ export function GridCell({
         rejection && 'bg-danger-soft text-danger',
       )}
     >
-      {editing === undefined ? (
+      {/* It stays under the editor, so the column keeps its width. */}
+      <span className={cn('block truncate', editing !== undefined && 'invisible')}>
         <CellContent
           row={row}
           field={field}
@@ -74,7 +77,8 @@ export function GridCell({
           currency={currency}
           rejection={rejection}
         />
-      ) : (
+      </span>
+      {editing !== undefined && (
         <CellEditor field={field} initial={editing} lists={lists} onEnd={onEnd} />
       )}
     </td>

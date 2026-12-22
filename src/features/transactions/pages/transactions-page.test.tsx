@@ -2329,6 +2329,106 @@ async function enterTwo(user: ReturnType<typeof userEvent.setup>) {
   await user.type(quickLine(), '/taxi 20{Enter}/salary 9000{Enter}')
 }
 
+const titles = () =>
+  within(grid())
+    .getAllByRole('columnheader')
+    .map(({ textContent }) => textContent)
+
+describe('a narrow batch grid', () => {
+  // happy-dom has no layout, so the test says how wide the grid is.
+  let resize: (width: number) => void
+  beforeEach(() => {
+    let width = 1200
+    const measured = new Set<() => void>()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly measure: () => void) {}
+        observe() {
+          measured.add(this.measure)
+        }
+        disconnect() {
+          measured.delete(this.measure)
+        }
+      },
+    )
+    resize = (to) => {
+      width = to
+      act(() => {
+        for (const measure of measured) {
+          measure()
+        }
+      })
+    }
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  it('folds Event and Note into More, and unfolds them when there is room again', () => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { eventId: 'ramadan', note: 'to school' }),
+    ]
+    useBatch.setState({ ids: ['a'] })
+    render(<TransactionsPage />)
+    expect(titles()).toEqual(expect.arrayContaining(['Event', 'Note', 'More']))
+
+    resize(900)
+    expect(titles()).not.toEqual(expect.arrayContaining(['Event']))
+    expect(titles()).not.toEqual(expect.arrayContaining(['Note']))
+    expect(within(grid()).getByText('^Ramadan_2026 ; to school')).toBeTruthy()
+
+    resize(1200)
+    expect(within(grid()).getByText('^Ramadan_2026')).toBeTruthy()
+    expect(within(grid()).getByText('to school')).toBeTruthy()
+  })
+
+  it('goes from Tags to More by key, where the event and the note are changed and cleared', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    resize(900)
+    act(() => within(grid()).getAllByRole('gridcell')[9]!.focus())
+    expect(selectedCell().textContent).toBe('')
+    await user.keyboard('l{Enter}{Control>}a{/Control}^ram{Enter} ; home{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ eventId: 'ramadan', note: 'home' }),
+    )
+    expect(selectedCell().textContent).toBe('^Ramadan_2026 ; home')
+
+    await user.keyboard('{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ eventId: null, note: '' }),
+    )
+  })
+
+  it('keeps a note being typed when it folds, and goes on in More', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.keyboard('{Enter}airport')
+    resize(900)
+    expect(await within(grid()).findByText('; airport')).toBeTruthy()
+    expect(hasFocus(selectedCell())).toBe(true)
+    expect(selectedCell().textContent).toBe('; airport')
+  })
+
+  it('leaves the cursor in the quick line when it folds', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.click(quickLine())
+    resize(900)
+    expect(hasFocus(quickLine())).toBe(true)
+  })
+})
+
 describe('the batch grid', () => {
   it('moves one cell with the arrows and h j k l, and the list follows the row', async () => {
     const user = userEvent.setup()
