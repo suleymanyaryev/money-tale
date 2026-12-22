@@ -61,6 +61,7 @@ export const appSchema = new Schema({
    * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
+   * `price_before_discount` has the sign of `amount` and is further from zero.
    */
   local_transactions: local(
     'transactions',
@@ -79,6 +80,7 @@ export const appSchema = new Schema({
       shop_id: column.text,
       receipt_id: column.text,
       position: column.integer,
+      price_before_discount: column.integer,
     },
     {
       date: ['date'],
@@ -206,6 +208,7 @@ export interface Database {
     shop_id: string | null
     receipt_id: string | null
     position: number | null
+    price_before_discount: number | null
   }
   items: {
     id: string

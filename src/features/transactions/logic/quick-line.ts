@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { convertMinor, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { sumAmount } from './sum-amount'
 
@@ -9,6 +10,9 @@ type Marked<Kind extends string> = Kind extends unknown
 type Piece =
   | Marked<'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
   | { kind: 'amount'; start: number; end: number; minor: number }
+  /** The price typed with `was:`, or the percent typed with `-10%`. */
+  | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
+  | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -27,6 +31,8 @@ export interface TransactionLine {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Unsigned, and more than the amount. */
+  priceBeforeDiscount: number | null
 }
 
 /** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
@@ -35,8 +41,11 @@ type Source = 'typed' | 'top' | 'receipt'
 /** What the line says so far, and where each value comes from. */
 interface ReadFields {
   currency: CurrencyCode
-  /** Minor units of the currency. Missing until an amount is typed. */
+  /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
+  priceBeforeDiscount: number | null
+  /** The percent typed, when the amount is what it left. */
+  percentOff?: string
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
   categorySource?: 'typed' | 'item'
@@ -115,15 +124,13 @@ interface Word {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
-const discountWord = /^-\d+%$/
+const percentWord = /^-\d+(?:[.,]\d+)?%$/
 const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => quantityWord.test(word), reason: 'Quantity comes in milestone 7.' },
   { is: (word) => word.startsWith('*'), reason: 'Price per unit comes in milestone 7.' },
-  { is: (word) => word.startsWith('was:'), reason: 'Discounts come in milestone 6.' },
-  { is: (word) => discountWord.test(word), reason: 'Discounts come in milestone 6.' },
   { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
   { is: (word) => word.startsWith('period:'), reason: 'Periods come in milestone 8.' },
@@ -144,6 +151,7 @@ export const namedMarkers = [
 const oneOf: Partial<Record<Piece['kind'], string>> = {
   item: 'item',
   amount: 'amount',
+  discount: 'discount',
   category: 'category',
   wallet: 'wallet',
   finish: '? mark',
@@ -188,8 +196,8 @@ export function readQuickLine({
     )
   const currency = wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topCurrency
   const earlier = new Map<Piece['kind'], Piece>()
-  const pieces = slots
-    .flatMap((slot) => ('text' in slot ? [readAmount(slot, currency)] : slot))
+  const single = slots
+    .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency)] : slot))
     .map((piece): Piece => {
       const label = oneOf[piece.kind]
       if (!label) {
@@ -210,12 +218,24 @@ export function readQuickLine({
       return piece
     })
 
+  const amount = first(single, 'amount')
+  const discount = readDiscount(first(single, 'discount'), amount?.minor)
+  const pieces = single.map((piece) =>
+    piece.kind === 'discount' && discount.reason
+      ? {
+          kind: 'unreadable' as const,
+          start: piece.start,
+          end: piece.end,
+          reason: discount.reason,
+        }
+      : piece,
+  )
+
   const typedPeople = keepOnce(text, pieces, 'person')
   const typedTags = keepOnce(text, pieces, 'tag')
   const warnings = [
     ...new Set([...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
-  const amount = first(pieces, 'amount')
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
   const wallet = first(pieces, 'wallet')
@@ -234,7 +254,9 @@ export function readQuickLine({
   const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
   const fields: ReadFields = {
     currency,
-    amount: amount?.minor,
+    amount: discount.paid ?? amount?.minor,
+    priceBeforeDiscount: discount.before ?? null,
+    percentOff: discount.percentOff,
     categoryId,
     categorySource: category ? 'typed' : filledFrom,
     itemId: item?.id ?? null,
@@ -271,6 +293,7 @@ export function readQuickLine({
     tagIds: fields.tagIds,
     note: fields.note ?? '',
     toFinish: fields.toFinish,
+    priceBeforeDiscount: fields.priceBeforeDiscount,
   }
   return { pieces, typing, fields, draft, warnings }
 }
@@ -316,7 +339,10 @@ export function setOnReceipt(word: string) {
   return field && `The ${field} is set on the receipt.`
 }
 
-/** An amount stays a word here, because it takes its decimals from the wallet, wherever that is typed. */
+/**
+ * An amount and a discount stay words here, because they take their decimals from the wallet,
+ * wherever that is typed.
+ */
 export function readSlots(
   text: string,
   words: Word[],
@@ -329,7 +355,7 @@ export function readSlots(
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (amountWord.test(word.text)) {
+    if (amountWord.test(word.text) || percentWord.test(word.text) || word.text.startsWith('was:')) {
       slots.push(word)
       i++
     } else if (word.text === '?') {
@@ -361,13 +387,54 @@ export function readSlots(
 const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>
   pieces.find((piece): piece is Extract<Piece, { kind: K }> => piece.kind === kind)
 
-function readAmount(word: Word, currency: CurrencyCode): Piece {
+export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
+  const price = word.slice('was:'.length)
+  return price
+    ? parseAmount(price, currency)
+    : { ok: false, reason: 'Type the price before discount after was:.' }
+}
+
+function readNumber(word: Word, currency: CurrencyCode): Piece {
   const { start, end } = word
 
+  if (word.text.startsWith('was:')) {
+    const was = readWas(word.text, currency)
+    return was.ok
+      ? { kind: 'discount', start, end, was: was.minor }
+      : { kind: 'unreadable', start, end, reason: was.reason }
+  }
+  if (percentWord.test(word.text)) {
+    return { kind: 'discount', start, end, percent: word.text.slice(1, -1).replace(',', '.') }
+  }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
     ? { kind: 'amount', start, end, minor: parsed.minor }
     : { kind: 'unreadable', start, end, reason: parsed.reason }
+}
+
+function readDiscount(
+  discount: Extract<Piece, { kind: 'discount' }> | undefined,
+  typed: number | undefined,
+): { paid?: number; before?: number; percentOff?: string; reason?: string } {
+  if (discount?.percent !== undefined) {
+    const percent = Number(discount.percent)
+    if (percent <= 0 || percent >= 100) {
+      return { reason: 'Type a percent above 0 and below 100.' }
+    }
+    if (typed === undefined) {
+      return { reason: 'A percent needs an amount on the line.' }
+    }
+    const [whole, fraction = ''] = discount.percent.split('.', 2)
+    const left = 10 ** (fraction.length + 2) - Number(whole! + fraction)
+    // Built from the digits, because 1 - 12.1 / 100 in floating point is not exactly 0.879.
+    const paid = convertMinor(typed, Number(`${left}e-${fraction.length + 2}`))
+    return paid > 0 && paid < typed
+      ? { paid, before: typed, percentOff: discount.percent }
+      : { reason: 'The amount is too small for this percent.' }
+  }
+  return discount && typed !== undefined && discount.was <= typed
+    ? { reason: 'The price before discount must be more than the amount.' }
+    : { before: discount?.was }
 }
 
 function readNote(text: string, start: number): Piece {
@@ -388,7 +455,7 @@ const endsName = (word: string) =>
   amountWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
-  discountWord.test(word) ||
+  percentWord.test(word) ||
   /^\w+:/.test(word)
 
 /** A name runs until the next marker or number. */

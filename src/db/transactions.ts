@@ -23,6 +23,7 @@ export const transactionColumns = [
   'shop_id as shopId',
   'receipt_id as receiptId',
   'position',
+  'price_before_discount as priceBeforeDiscount',
 ] as const
 
 const personLinks = {
@@ -106,6 +107,8 @@ export interface TransactionDraft {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Unsigned like the amount, and more than it. */
+  priceBeforeDiscount?: number | null
 }
 
 export const addTransaction = (draft: TransactionDraft) =>
@@ -126,6 +129,8 @@ export async function insertTransaction(
   if (!draft.amount) {
     throw new IntegrityError('A transaction needs an amount')
   }
+  const beforeDiscount = draft.priceBeforeDiscount ?? null
+  assertAboveAmount(beforeDiscount, draft.amount)
 
   const wallet = await readWallet(tx, draft.walletId)
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
@@ -161,6 +166,7 @@ export async function insertTransaction(
     shop_id: draft.shopId,
     receipt_id: place?.receiptId ?? null,
     position: place?.position ?? null,
+    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
   }
   await insertRow(tx, row)
   for (const [links, ids] of [
@@ -200,13 +206,7 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       [id],
     ))!
 
-    if (old.receipt_id && changes.date !== undefined && changes.date !== old.date) {
-      throw new IntegrityError('The receipt sets the date. Change it in the receipt’s header.')
-    }
-    if (old.receipt_id && changes.shopId !== undefined && changes.shopId !== old.shop_id) {
-      throw new IntegrityError('The receipt sets the shop. Change it in the receipt’s header.')
-    }
-
+    assertAsReceiptSets(old, changes)
     const walletId = changes.walletId ?? old.wallet_id
     const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
     const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
@@ -229,13 +229,20 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
     await assertAllExist(tx, personLinks, changes.personIds)
     await assertAllExist(tx, tagLinks, changes.tagIds)
 
+    const amount = changes.amount ?? Math.abs(old.amount)
+    const beforeDiscount =
+      changes.priceBeforeDiscount === undefined
+        ? old.price_before_discount && Math.abs(old.price_before_discount)
+        : changes.priceBeforeDiscount
+    assertAboveAmount(beforeDiscount, amount)
+
     const date = changes.date ?? old.date
     const takesRate = walletId !== old.wallet_id || date !== old.date
     const row: Database['transactions'] = {
       ...old,
       date,
       wallet_id: walletId,
-      amount: signOf(category) * (changes.amount ?? Math.abs(old.amount)),
+      amount: signOf(category) * amount,
       rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
       category_id: categoryId,
       item_id: itemId,
@@ -244,9 +251,10 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       updated_at: new Date().toISOString(),
       event_id: eventId,
       shop_id: shopId,
+      price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     }
     await tx.execute(
-      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ? WHERE id = ?',
+      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
       [
         row.date,
         row.wallet_id,
@@ -259,6 +267,7 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
         row.updated_at,
         row.event_id,
         row.shop_id,
+        row.price_before_discount,
         id,
       ],
     )
@@ -270,6 +279,28 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
     }
     return row
   })
+}
+
+function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
+  if (priceBeforeDiscount !== null && priceBeforeDiscount <= amount) {
+    throw new IntegrityError('The price before discount must be more than the amount.')
+  }
+}
+
+/** The lines of a receipt share its date and shop. The values a line has already may be sent again. */
+function assertAsReceiptSets(
+  old: Database['transactions'],
+  { date = old.date, shopId = old.shop_id }: Partial<TransactionDraft>,
+) {
+  if (!old.receipt_id) {
+    return
+  }
+  if (date !== old.date) {
+    throw new IntegrityError('The receipt sets the date. Change it in the receipt’s header.')
+  }
+  if (shopId !== old.shop_id) {
+    throw new IntegrityError('The receipt sets the shop. Change it in the receipt’s header.')
+  }
 }
 
 /** The id after a change, which must exist unless it is the one the row already has. */
@@ -426,7 +457,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -443,6 +474,7 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.shop_id,
       row.receipt_id,
       row.position,
+      row.price_before_discount,
     ],
   )
 }

@@ -9,6 +9,7 @@ export const detailFields = [
   'item',
   'category',
   'amount',
+  'before discount',
   'wallet',
   'people',
   'tags',
@@ -55,6 +56,11 @@ export function storedAs(
     }
     case 'amount': {
       return `${signedAmount(row.amount, currency)}, money ${row.amount > 0 ? 'in' : 'out'}`
+    }
+    case 'before discount': {
+      return row.priceBeforeDiscount === null
+        ? 'none'
+        : signedAmount(row.priceBeforeDiscount, currency)
     }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
@@ -124,6 +130,8 @@ export function asQuickLine(
   return [
     items.find(({ id }) => id === row.itemId)?.name,
     editableAmount(Math.abs(row.amount), wallet.currency),
+    row.priceBeforeDiscount !== null &&
+      `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

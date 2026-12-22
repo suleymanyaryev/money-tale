@@ -31,5 +31,6 @@ export const headerRow = ({ date, walletId, shopId }: OpenReceipt): GridRow => (
   eventId: null,
   tagIds: [],
   note: '',
+  priceBeforeDiscount: null,
   toFinish: false,
 })

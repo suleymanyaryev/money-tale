@@ -24,6 +24,7 @@ const row: ListedTransaction = {
   shopId: null,
   note: 'airport',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -105,6 +106,17 @@ export const WithAnEventAndAShop = meta.story({
       canvas.getByText(
         'Ride 20.00 /Taxi $Cash ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
       ),
+    ).toBeVisible()
+  },
+})
+
+export const Discounted = meta.story({
+  args: { row: { ...row, priceBeforeDiscount: -2500 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('rowheader', { name: 'Before discount' })).toBeVisible()
+    await expect(canvas.getByText('−25.00 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 was:25.00 /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })

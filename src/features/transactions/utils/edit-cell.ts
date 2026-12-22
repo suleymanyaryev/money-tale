@@ -140,6 +140,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     tagIds: filled.tagIds ?? [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
+    priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
   })
   if (filled.onReceipt) {
     useBatch.setState({ newLine: id })

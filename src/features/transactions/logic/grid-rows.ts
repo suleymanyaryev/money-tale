@@ -19,6 +19,8 @@ export interface EmptyRow {
   shopId?: string | null
   /** It becomes a line of the open receipt, and goes when that closes. */
   onReceipt?: boolean
+  /** Unsigned minor units. */
+  priceBeforeDiscount?: number | null
   /** The id it was saved under, until the live query has the saved row to take its place. */
   savedAs?: string
 }
@@ -37,6 +39,7 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   tagIds: row.tagIds,
   note: row.note,
   toFinish: row.toFinish === 1,
+  priceBeforeDiscount: row.priceBeforeDiscount,
 })
 
 export function gridRows(
@@ -64,6 +67,7 @@ export function gridRows(
             shopId: unsaved.shopId ?? null,
             tagIds: unsaved.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
+            priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
           },
         ]
       : []

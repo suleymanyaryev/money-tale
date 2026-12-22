@@ -69,6 +69,7 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       shop_id: 'TEXT',
       receipt_id: 'TEXT',
       position: 'INTEGER',
+      price_before_discount: 'INTEGER',
     },
   },
   local_items: {

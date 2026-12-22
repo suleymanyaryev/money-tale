@@ -77,8 +77,17 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
       : {
           field: 'Amount',
           value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
-          source: 'typed',
+          source: fields.percentOff ? `${fields.percentOff}% off` : 'typed',
         },
+    ...(fields.priceBeforeDiscount === null
+      ? []
+      : [
+          {
+            field: 'Was',
+            value: `${formatAmount(fields.priceBeforeDiscount, fields.currency)} ${fields.currency}`,
+            source: 'typed',
+          },
+        ]),
     {
       field: 'Category',
       value: category?.name ?? 'none',

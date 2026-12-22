@@ -16,6 +16,8 @@ export interface ListedTransaction {
   tagIds: string[]
   note: string
   toFinish: number
+  /** Signed like the amount. */
+  priceBeforeDiscount: number | null
   createdAt: string
   receiptId: string | null
   /** The line's place in its receipt. */

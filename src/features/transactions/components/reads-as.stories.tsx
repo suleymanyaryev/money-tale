@@ -67,6 +67,23 @@ export const Read = meta.story({
   },
 })
 
+export const WithAPriceBeforeDiscount = meta.story({
+  args: args('potato 185 was:210'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('185.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('210.00 TMT')).toBeVisible()
+  },
+})
+
+export const WithAPercentOff = meta.story({
+  args: args('potato 300 -10%'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('270.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('10% off')).toBeVisible()
+    await expect(canvas.getByText('300.00 TMT')).toBeVisible()
+  },
+})
+
 export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {
