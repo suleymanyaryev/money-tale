@@ -34,4 +34,4 @@ Choices where the spec is silent:
 - A value kept in More clears what the details had refused for the same field, and the other way round.
 - "Repeat the last row" is not offered while the last row is a transfer.
 
-Known limit: a transfer is in the batch as its out half. In the list of the to wallet alone, its row is not marked as the new one or as the one selected in the grid.
+The list of the to wallet alone first did not mark its row as new or as selected in the grid. That was fixed after the code review of the milestone.

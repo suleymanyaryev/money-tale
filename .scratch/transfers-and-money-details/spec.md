@@ -397,7 +397,7 @@ Stories: the day card (a same-currency transfer, an exchange with a fee, one wal
 13. `orig:` is refused in the wallet's own currency, and takes no part in any total in this milestone.
 14. `>` and `=` stand between spaces.
 
-**The prototype** is in the worktree `money-tale/.claude/worktrees/agent-a30be6c9e1acf70ac` (branch `worktree-agent-a30be6c9e1acf70ac`, not committed): run `pnpm prototype:transfers` there and open `/prototype-transfers?variant=A&show=add`. The user chose variant A, "Same columns", on 2026-12-23: a transfer looks like the transactions it is made of, in the grid's existing columns and as one line in the day card, and the money details are muted words in the row's small details. B (a transfer row with its own cells, chips for the money details) and C (two wallet cards with an arrow) were not chosen, as too far from how transactions look today. Its code is not to be copied: it has no tests, storage, reader or keys.
+**The prototype** showed three variants in a throwaway worktree, deleted when the milestone was built. The user chose variant A, "Same columns", on 2026-12-23: a transfer looks like the transactions it is made of, in the grid's existing columns and as one line in the day card, and the money details are muted words in the row's small details. B (a transfer row with its own cells, chips for the money details) and C (two wallet cards with an arrow) were not chosen, as too far from how transactions look today.
 
 **Settled with variant A**, accepted by the user on 2026-12-23. Where these differ from the sections above, these win:
 
@@ -407,7 +407,7 @@ Stories: the day card (a same-currency transfer, an exchange with a fee, one wal
 4. A period is written for reading as `Oct 2026` and `Jun – Nov 2026` in the day card and in the details' shown value. It is still typed, and written back as a quick line, as `2026-10` and `2026-06..2026-11`.
 5. The offer of a rate also says the list's rate when there is one: `1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?`
 
-**Settled while building**, by the agent that ran the tickets, on 2026-12-23, not yet confirmed by the user. Where these differ from the sections above, these win:
+**Settled while building**, by the agent that ran the tickets, and accepted by the user, on 2026-12-23. Where these differ from the sections above, these win:
 
 1. The rows of the month query carry the other half's wallet and amount, so that a list filtered to one wallet can name it.
 2. Details open when a row is chosen, not on Enter. Until ticket 10, a chosen transfer row is marked and can be deleted (ticket 09), and the pane shows no editable details for it.
