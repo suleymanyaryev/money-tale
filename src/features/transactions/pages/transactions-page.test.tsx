@@ -485,7 +485,7 @@ beforeEach(() => {
     })
   useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined })
   useNextFocus.setState({ part: undefined })
-  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+  useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useList.setState({
     walletId: undefined,
@@ -2377,6 +2377,28 @@ describe('the batch grid', () => {
     expect(screen.getByRole('button', { name: 'This month' }).getAttribute('aria-pressed')).toBe(
       'true',
     )
+  })
+
+  it('keeps the value being typed in a cell when Alt+R adds an empty row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[0]!)
+    await user.keyboard('{Enter}{Control>}a{/Control}bread{Alt>}r{/Alt}')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'bread' })
+    expect(useBatch.getState().ids).toHaveLength(2)
+    expect(selectedRow().textContent).toContain('not saved')
+  })
+
+  it('adds no empty row with Alt+R when the value being typed is refused, which stays in its cell', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[1]!)
+    await user.keyboard('1x{Alt>}r{/Alt}')
+    expect(selectedCell().textContent).toContain('1x')
+    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(useBatch.getState().ids).toEqual(['t1'])
   })
 
   it('leaves a category empty when its text is deleted and Enter is pressed', async () => {
@@ -4721,5 +4743,88 @@ describe('a line entered before the screen shows the receipt opened or closed', 
 
     await user.keyboard('{Enter}')
     expect(addTransaction).toHaveBeenCalledOnce()
+  })
+})
+
+const unsaved = () => {
+  const { ids, empty } = useBatch.getState()
+  return ids.flatMap((id) => empty[id] ?? [])
+}
+
+describe('a row added before the screen shows the receipt opened or closed', () => {
+  const single = entry('t0', '2026-12-18', 'cash', -900, { itemId: 'bread' })
+  const milk = lineOf('milk', 'r2', 1, { itemId: 'potato', walletId: 'card' })
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.receipts = { r2: receiptOf('r2') }
+    stored.rows = [single, milk]
+    useBatch.setState({ ids: ['t0'] })
+  })
+
+  it('is empty on the receipt just started, and is a single one after closing', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: true }]))
+    expect(hasFocus(selectedCell())).toBe(true)
+
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    screenFollows(undefined)
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: false }]))
+    expect(hasFocus(selectedCell())).toBe(true)
+  })
+
+  it('repeats the last line of the receipt continued, and the last single row after closing', async () => {
+    receipts.continueReceipt.mockResolvedValue(undefined)
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => void continueReceipt('r2'))
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows(stored.receipts.r2)
+    await waitFor(() =>
+      expect(unsaved()).toMatchObject([{ onReceipt: true, itemId: 'potato', walletId: 'card' }]),
+    )
+
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows(undefined)
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: false, itemId: 'bread' }]))
+  })
+
+  it('repeats nothing on a receipt just started, also not once it has a line', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    expect(receiptLines()).toHaveLength(1)
+    expect(unsaved()).toEqual([])
+  })
+
+  it('is not added, and says why, when the receipt never shows', async () => {
+    const starting = Promise.withResolvers<void>()
+    receipts.startReceipt.mockReturnValue(starting.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    vi.useFakeTimers()
+    starting.resolve()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    vi.useRealTimers()
+    expect(screen.getByText(/^Nothing saved. The receipt did not open or close/)).toBeTruthy()
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    expect(unsaved()).toEqual([])
   })
 })

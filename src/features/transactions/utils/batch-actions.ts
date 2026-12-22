@@ -3,6 +3,7 @@ import type { EmptyRow } from '../logic/grid-rows'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { focusFirstField, selectCell } from './grid-selection'
+import { finishEdit } from './keep-edited-field'
 import { showAddPane } from './open-add'
 
 export function leaveBatch(gone: string[]) {
@@ -49,7 +50,12 @@ export function addUnsaved(row: EmptyRow) {
   return id
 }
 
-export function addEmptyRow(onReceipt: boolean) {
+/** A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
+export async function addEmptyRow(onReceipt: boolean) {
+  const { refused } = await finishEdit()
+  if (refused) {
+    return
+  }
   const id = addUnsaved({ itemId: null, amount: null, categoryId: null, note: '', onReceipt })
   selectCell(id, 0)
 }

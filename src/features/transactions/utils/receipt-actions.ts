@@ -17,7 +17,7 @@ type AskedFor = string | null | undefined
 /** How long after its write a receipt may take to show, in milliseconds. */
 const showLimit = 1000
 
-async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
+async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id }
   useReceiptSwitch.setState({ to })
   try {
@@ -25,13 +25,13 @@ async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
     // Another tab may change the receipt before it shows here, and then it never does.
     setTimeout(() => giveUp(to), showLimit)
   } catch (error) {
-    useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+    useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined })
     throw error
   }
 }
 
 const switchReceipt = (id: AskedFor, failure: string, work: () => Promise<void>) =>
-  attempt(failure, () => holdEnterUntil(id, work))
+  attempt(failure, () => holdEntryUntil(id, work))
 
 /** Undoes the leaving of a line. `removed` is the receipt that went with it, which may open again. */
 export async function returnLine(
@@ -42,7 +42,7 @@ export async function returnLine(
     await work()
     return
   }
-  await holdEnterUntil(removed.row.id, async () => {
+  await holdEntryUntil(removed.row.id, async () => {
     if ((await work()) !== 'open') {
       useReceiptSwitch.setState({ to: undefined })
       return
@@ -57,12 +57,12 @@ export async function returnLine(
 }
 
 function giveUp(on: { id: AskedFor }) {
-  const { to, enterWaits } = useReceiptSwitch.getState()
+  const { to, enterWaits, rowWaits } = useReceiptSwitch.getState()
   if (to !== on) {
     return
   }
-  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
-  if (enterWaits) {
+  useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined })
+  if (enterWaits || rowWaits) {
     showMessage(
       'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
     )

@@ -9,4 +9,6 @@ export const useReceiptSwitch = create<{
   to: { id: string | null | undefined } | undefined
   /** Enter was pressed in the meantime. */
   enterWaits: boolean
-}>(() => ({ to: undefined, enterWaits: false }))
+  /** So was the key for this row. */
+  rowWaits: 'empty' | 'repeated' | undefined
+}>(() => ({ to: undefined, enterWaits: false, rowWaits: undefined }))

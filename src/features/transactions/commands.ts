@@ -13,6 +13,7 @@ import { useTransactions } from './hooks/use-transactions'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
+import { useReceiptSwitch } from './stores/receipt-switch'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
@@ -33,6 +34,7 @@ export function useTransactionsCommands() {
   const walletId = (wallets?.find(({ id }) => id === remembered?.walletId) ?? wallets?.[0])?.id
   const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
+  const switching = useReceiptSwitch((state) => state.to !== undefined)
   const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
@@ -56,6 +58,14 @@ export function useTransactionsCommands() {
       goToList()
       useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
     }
+    // The receipt and the last row known here are of before the switch, until the page shows it.
+    const addRow = (row: 'empty' | 'repeated', add: () => Promise<void>) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState({ rowWaits: row })
+      } else {
+        void add()
+      }
+    }
     return [
       {
         id: 'add-transactions',
@@ -75,7 +85,7 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         run: () => {
           void navigate({ to: '/' })
-          addEmptyRow(onReceipt)
+          addRow('empty', () => addEmptyRow(onReceipt))
         },
       },
       {
@@ -84,10 +94,10 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: lastRow !== undefined,
+        usable: lastRow !== undefined || switching,
         run: () => {
           void navigate({ to: '/' })
-          void repeatRow(lastRow!, onReceipt)
+          addRow('repeated', () => repeatRow(lastRow!, onReceipt))
         },
       },
       {
@@ -206,6 +216,7 @@ export function useTransactionsCommands() {
     lastRow,
     navigate,
     onReceipt,
+    switching,
     today,
     walletId,
   ])

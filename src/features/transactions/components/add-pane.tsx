@@ -11,6 +11,7 @@ import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useReceiptSwitch } from '../stores/receipt-switch'
+import { addWaitingRow } from '../utils/add-waiting-row'
 import { swapSavedRows } from '../utils/edit-cell'
 import { focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
@@ -55,6 +56,7 @@ export function AddPane({
   adding,
 }: AddPaneProps) {
   const switchTo = useReceiptSwitch((state) => state.to)
+  const rowWaits = useReceiptSwitch((state) => state.rowWaits)
   useEffect(() => endSwitch(receipt), [receipt, switchTo])
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
@@ -73,6 +75,7 @@ export function AddPane({
   const rows = receipt
     ? receiptRows(receipt.id, ids, lines ?? [], empty, top)
     : gridRows(ids, found ?? [], empty, top)
+  useEffect(() => addWaitingRow(receipt, rows), [receipt, rows, rowWaits, switchTo])
 
   return (
     <div className="grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
