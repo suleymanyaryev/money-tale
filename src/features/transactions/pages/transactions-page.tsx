@@ -13,9 +13,9 @@ import {
   lastCategoryOfItemsQuery,
   lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
-  transactionsByIdsQuery,
   transactionsOfMonthQuery,
 } from '@/db/transactions'
+import { wholeTransfersQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
@@ -29,10 +29,12 @@ import { Button } from '@/shared/ui/button'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
 import { DetailsPane } from '../components/details-pane'
+import { TransferDetails } from '../components/transfer-details'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
-import { dayCards } from '../logic/day-cards'
+import { dayCards, type ListedTransaction } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
+import { transferOf } from '../logic/transfer-details'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useReceipts } from '../hooks/use-receipts'
 import { useTransactions } from '../hooks/use-transactions'
@@ -49,11 +51,15 @@ function BackToList() {
   )
 }
 
-function ChosenDetails(props: ComponentProps<typeof DetailsPane>) {
-  return props.row.transferId ? (
-    <p className="text-muted">A transfer cannot be changed here yet.</p>
+/** `rows` are the chosen one and, of a transfer, all of its rows. */
+function ChosenDetails({
+  rows,
+  ...props
+}: Omit<ComponentProps<typeof DetailsPane>, 'row'> & { rows: ListedTransaction[] }) {
+  return rows[0]!.transferId ? (
+    <TransferDetails transfer={transferOf(rows)} {...props} />
   ) : (
-    <DetailsPane {...props} />
+    <DetailsPane row={rows[0]!} {...props} />
   )
 }
 
@@ -90,7 +96,7 @@ export function TransactionsPage() {
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+  const chosenRows = useTransactions(wholeTransfersQuery(chosenId ? [chosenId] : []))
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -222,7 +228,7 @@ export function TransactionsPage() {
               <BackToList />
               <div className="px-5 pt-4 pb-5">
                 <ChosenDetails
-                  row={chosen}
+                  rows={chosenRows}
                   receipt={chosenReceipt}
                   today={today}
                   looks={looks}

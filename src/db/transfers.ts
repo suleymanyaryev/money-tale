@@ -134,18 +134,7 @@ export interface TransferChange extends Partial<Omit<TransferDraft, 'amountIn' |
 /** Changes every row that a value stands in, so the halves and the fee never drift apart. */
 export const changeTransfer = (transferId: string, changes: TransferChange) =>
   powerSync.writeTransaction(async (tx) => {
-    if (changes.date === '') {
-      throw new IntegrityError('A transfer needs a date')
-    }
-    if (changes.fromWalletId === '' || changes.toWalletId === '') {
-      throw new IntegrityError('A transfer needs a wallet on both sides')
-    }
-    if (changes.amountOut === 0 || changes.amountIn === 0) {
-      throw new IntegrityError('A transfer needs an amount')
-    }
-    if (typeof changes.fee === 'number' && changes.fee <= 0) {
-      throw new IntegrityError(feeReason)
-    }
+    assertNotEmptied(changes)
     const old = await readTransfer(tx, transferId)
     const fromWalletId = changes.fromWalletId ?? old.out.wallet_id
     const toWalletId = changes.toWalletId ?? old.into.wallet_id
@@ -172,31 +161,55 @@ export const changeTransfer = (transferId: string, changes: TransferChange) =>
       await setLinks(tx, tagLinks, into.id, changes.tagIds)
     }
 
-    if (old.fee && changes.fee === null) {
-      await tx.execute('DELETE FROM transactions WHERE id = ?', [old.fee.id])
-      return { out, into }
-    }
-    if (old.fee) {
-      const amount = changes.fee ? -changes.fee : old.fee.amount
-      const fee = await changeRow(tx, old.fee, { date, wallet: from, amount, note: '' })
-      return { out, into, fee }
-    }
-    if (!changes.fee) {
-      return { out, into }
-    }
-    const fee = await newRow(tx, {
-      transferId,
-      date,
-      wallet: from,
-      amount: -changes.fee,
-      categoryId: 'commission',
-      note: '',
-      // After both halves, also when they were written this millisecond or by a clock ahead of this one.
-      at: new Date(Math.max(Date.now(), Date.parse(old.into.created_at) + 1)).toISOString(),
-    })
-    await insertRow(tx, fee)
+    const fee = await changeFee(tx, old, { fee: changes.fee, date, wallet: from })
     return { out, into, fee }
   })
+
+function assertNotEmptied(changes: TransferChange) {
+  if (changes.date === '') {
+    throw new IntegrityError('A transfer needs a date')
+  }
+  if (changes.fromWalletId === '' || changes.toWalletId === '') {
+    throw new IntegrityError('A transfer needs a wallet on both sides')
+  }
+  if (changes.amountOut === 0 || changes.amountIn === 0) {
+    throw new IntegrityError('A transfer needs an amount')
+  }
+  if (typeof changes.fee === 'number' && changes.fee <= 0) {
+    throw new IntegrityError(feeReason)
+  }
+}
+
+async function changeFee(
+  tx: WriteTx,
+  old: Awaited<ReturnType<typeof readTransfer>>,
+  { fee, date, wallet }: { fee?: number | null; date: string; wallet: Database['wallets'] },
+) {
+  if (old.fee && fee === null) {
+    await tx.execute('DELETE FROM transactions WHERE id = ?', [old.fee.id])
+    return
+  }
+  if (old.fee) {
+    const amount = fee ? -fee : old.fee.amount
+    return changeRow(tx, old.fee, { date, wallet, amount, note: '' })
+  }
+  if (!fee) {
+    return
+  }
+  // After both halves, also when they were written this millisecond or by a clock ahead of this one.
+  const at = Math.max(Date.now(), Date.parse(old.into.created_at) + 1)
+  const row = await newRow(tx, {
+    transferId: old.out.transfer_id!,
+    date,
+    wallet,
+    amount: -fee,
+    categoryId: 'commission',
+    note: '',
+    at: new Date(at).toISOString(),
+  })
+  await insertRow(tx, row)
+  return row
+}
 
 async function readTransfer(tx: WriteTx, transferId: string) {
   const rows = await tx.getAll<Database['transactions']>(

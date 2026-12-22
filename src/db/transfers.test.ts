@@ -313,11 +313,17 @@ describe('a fee on a transfer', () => {
   })
 })
 
+const addRates = () =>
+  tx.execute(
+    "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r1', 'USD', 19.2, '2026-12-01', 'now', 'now'), ('r2', 'USD', 19.6, '2026-12-20', 'now', 'now')",
+  )
+
+const whole = async (id: string) => {
+  const { sql, parameters } = wholeTransfersQuery([id]).compile()
+  return tx.getAll<{ id: string }>(sql, [...(parameters as string[])])
+}
+
 describe('changing a transfer', () => {
-  const addRates = () =>
-    tx.execute(
-      "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r1', 'USD', 19.2, '2026-12-01', 'now', 'now'), ('r2', 'USD', 19.6, '2026-12-20', 'now', 'now')",
-    )
   const exchange = {
     fromWalletId: 'dollars',
     toWalletId: 'cash',
@@ -331,6 +337,10 @@ describe('changing a transfer', () => {
     const before = await allRows()
     await changeTransfer(out.transfer_id!, change)
     return { before, after: await allRows() }
+  }
+  const column = async (name: string) => {
+    const rows = await allRows()
+    return rows.map((row) => row[name])
   }
   const updated = expect.any(String) as string
 
@@ -368,7 +378,7 @@ describe('changing a transfer', () => {
       note: 'bazaar',
       fromWalletId: 'dollars-2',
     })
-    expect((await allRows()).map((row) => row.rate)).toEqual([19.2, 1, 19.2])
+    expect(await column('rate')).toEqual([19.2, 1, 19.2])
   })
 
   it('changes the note of both halves and gives the fee none', async () => {
@@ -409,7 +419,7 @@ describe('changing a transfer', () => {
     ])
 
     await changeTransfer(String(before[0]!.transfer_id), { amountIn: 200_000 })
-    expect((await allRows()).map((row) => row.amount)).toEqual([-10_100, 200_000, -500])
+    expect(await column('amount')).toEqual([-10_100, 200_000, -500])
   })
 
   it('changes the from wallet and takes the fee with it', async () => {
@@ -430,7 +440,7 @@ describe('changing a transfer', () => {
     await tx.execute("UPDATE wallets SET archived = 1 WHERE id = 'cash'")
 
     await changeTransfer(out.transfer_id!, { fromWalletId: 'cash', note: 'savings' })
-    expect((await allRows()).map((row) => row.note)).toEqual(['savings', 'savings'])
+    expect(await column('note')).toEqual(['savings', 'savings'])
   })
 
   it('adds a fee to a transfer with none, as adding the transfer would', async () => {
@@ -500,11 +510,6 @@ describe('changing a transfer', () => {
 })
 
 describe('the rows of a transfer', () => {
-  const whole = async (id: string) => {
-    const { sql, parameters } = wholeTransfersQuery([id]).compile()
-    return tx.getAll<{ id: string }>(sql, [...(parameters as string[])])
-  }
-
   it('are the same three from either half', async () => {
     const { out, into, fee } = await addTransfer(draft({ fee: 500, tagIds: ['gift'] }))
     await addTransfer(draft())

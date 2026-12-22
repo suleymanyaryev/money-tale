@@ -10,6 +10,8 @@ import { CreateProduct } from './create-product'
 
 interface CellEditorProps {
   field: CellField
+  /** What the field is called, when that is not its own name. */
+  name?: string
   initial: string
   /** The active ones, which a new choice comes from. */
   lists: {
@@ -51,6 +53,7 @@ const enterKey: KeyPress = {
 
 export function CellEditor({
   field,
+  name = field,
   initial,
   lists,
   proposal,
@@ -157,7 +160,7 @@ export function CellEditor({
     <>
       <input
         ref={inputRef}
-        aria-label={`Edit ${field}`}
+        aria-label={`Edit ${name}`}
         autoComplete="off"
         spellCheck={false}
         value={text}

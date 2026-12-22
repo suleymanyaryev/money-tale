@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
 import {
   cellText,
@@ -21,6 +20,7 @@ import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { DetailValue } from './detail-value'
+import { FieldRow } from './field-row'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
@@ -102,54 +102,34 @@ export function DetailsRow({
   }
   const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
   return (
-    <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
-      <th scope="row" className="px-2 font-normal text-muted">
-        {titles[field]}
-      </th>
-      <td
-        ref={current && editing === undefined ? focusRef : undefined}
-        role="gridcell"
-        tabIndex={current ? 0 : -1}
-        aria-selected={current}
-        aria-invalid={rejection ? true : undefined}
-        onClick={() => useDetails.setState({ field })}
-        onFocus={() => !current && useDetails.setState({ field })}
-        className={cn(
-          'border-x border-edge px-2 outline-none',
-          current && 'ring-2 ring-accent ring-inset',
-          rejection && 'bg-danger-soft text-danger',
-        )}
-      >
-        {current && editing !== undefined && editable ? (
+    <FieldRow
+      field={field}
+      title={titles[field]}
+      current={current}
+      rejection={rejection}
+      focusRef={focusRef}
+      editor={
+        current &&
+        editing !== undefined &&
+        editable && (
           <CellEditor
             field={field}
             initial={editing}
             lists={editorLists}
             onEnd={(end, key) => onEnd(field, end, key)}
           />
-        ) : (
-          <DetailValue
-            field={field}
-            row={row}
-            text={text()}
-            look={look}
-            currency={lists.currency}
-            rejection={rejection}
-          />
-        )}
-      </td>
-      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
-        {rejection
-          ? 'not kept'
-          : storedAs(field, row, {
-              currency: lists.currency,
-              mainCurrency: lists.rates.main,
-              categoryKind,
-              itemName,
-              productName,
-              event,
-            })}
-      </td>
-    </tr>
+        )
+      }
+      storedAs={storedAs(field, row, {
+        currency: lists.currency,
+        mainCurrency: lists.rates.main,
+        categoryKind,
+        itemName,
+        productName,
+        event,
+      })}
+    >
+      <DetailValue field={field} row={row} text={text()} look={look} currency={lists.currency} />
+    </FieldRow>
   )
 }

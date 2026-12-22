@@ -22,6 +22,7 @@ import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from
 import { readRate, readWas, setOnReceipt, type LastUsed, type Product } from './quick-line'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
+import type { TransferField } from './transfer-details'
 
 export const gridFields = [
   'item',
@@ -629,5 +630,5 @@ const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: Currency
   priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
-export const rejectionKey = (rowId: string, field: CellField | MarkField | '') =>
+export const rejectionKey = (rowId: string, field: CellField | MarkField | TransferField | '') =>
   `${rowId}:${field}`

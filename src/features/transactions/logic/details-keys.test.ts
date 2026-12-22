@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DetailField } from './details'
 import { detailsEditKey, detailsKey } from './details-keys'
+import type { TransferField } from './transfer-details'
 
 const press = (key: string, extra = {}) => ({
   key,
@@ -11,7 +12,7 @@ const press = (key: string, extra = {}) => ({
   shiftKey: false,
   ...extra,
 })
-const at = (index: number, field: DetailField = 'amount') => ({
+const at = (index: number, field: DetailField | TransferField = 'amount') => ({
   at: index,
   count: 7,
   field,

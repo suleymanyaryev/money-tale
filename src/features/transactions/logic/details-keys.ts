@@ -1,11 +1,12 @@
 import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
 import { isMark, isShownOnly, type DetailField } from './details'
 import type { KeyPress } from './key-press'
+import type { TransferField } from './transfer-details'
 
 interface Place {
   at: number
   count: number
-  field: DetailField
+  field: DetailField | TransferField
 }
 
 export type DetailsAction =
@@ -26,7 +27,7 @@ export function detailsKey(
     return { kind: 'select', at: Math.max(0, at - 1) }
   }
   if (is('enter')) {
-    if (isShownOnly(field)) {
+    if (field === 'exchange rate' || isShownOnly(field)) {
       return undefined
     }
     return { kind: isMark(field) ? 'switch' : 'edit' }
@@ -36,7 +37,7 @@ export function detailsKey(
 
 export function detailsEditKey(
   press: KeyPress,
-  { at, count }: Place,
+  { at, count }: Omit<Place, 'field'>,
 ): { kind: 'keep'; to: number } | { kind: 'cancel' } | undefined {
   if (matchesShortcut(press, 'escape')) {
     return { kind: 'cancel' }
