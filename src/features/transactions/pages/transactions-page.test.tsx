@@ -165,7 +165,17 @@ vi.mock('@/db/transactions', () => ({
   restoreTransaction,
 }))
 const addTransfer = vi.hoisted(() => vi.fn())
-vi.mock('@/db/transfers', () => ({ addTransfer }))
+const deleteTransfer = vi.hoisted(() => vi.fn())
+const restoreTransfer = vi.hoisted(() => vi.fn())
+vi.mock('@/db/transfers', () => ({
+  addTransfer,
+  deleteTransfer,
+  restoreTransfer,
+  transferIdOf: (id: string) => {
+    const row = stored.rows?.find((found) => found.id === id)
+    return Promise.resolve(row && 'transferId' in row ? row.transferId : undefined)
+  },
+}))
 const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
   closeReceipt: vi.fn(),
@@ -560,6 +570,17 @@ beforeEach(() => {
     })
   })
   restoreTransaction
+    .mockReset()
+    .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+  deleteTransfer.mockReset().mockImplementation((transferId: string) => {
+    const was = before()
+    stored.rows = stored.rows!.filter(
+      (row) => !('transferId' in row) || row.transferId !== transferId,
+    )
+    live.changed()
+    return Promise.resolve({ was })
+  })
+  restoreTransfer
     .mockReset()
     .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
   receipts.takeOutOfReceipt.mockReset().mockImplementation((id: string) => {
@@ -1448,6 +1469,57 @@ describe('a transfer', () => {
       'Nothing saved. A receipt holds only what was bought. Close it to type a transfer.',
     )
     expect(addTransfer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['all wallets', undefined, /Cash → Card/],
+    ['the from wallet', 'cash', /To Card/],
+    ['the to wallet', 'card', /From Cash/],
+  ])(
+    'is deleted whole with prefix d and comes back with prefix u in the list of %s',
+    async (_name, walletId, title) => {
+      const user = userEvent.setup()
+      render(<WithCommands />)
+      await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
+      await user.type(quickLine(), '/taxi 20{Enter}')
+      await user.type(quickLine(), '$card /taxi 30{Enter}')
+      if (walletId) {
+        await user.selectOptions(wallets(), walletId)
+      }
+      const listed = () =>
+        within(day(today))
+          .getAllByRole('listitem')
+          .map(({ textContent }) => textContent)
+      const before = listed()
+      await user.click(rowOf(today, title))
+
+      await prefix(user, 'd')
+      expect(deleteTransfer).toHaveBeenCalledExactlyOnceWith('transfer-1')
+      expect(deleteTransaction).not.toHaveBeenCalled()
+      expect(undoNow().text).toBe('Transfer deleted.')
+      expect(listed()).toEqual(before.slice(1))
+      const next = rowOf(today, walletId === 'card' ? /−30\.00/ : /−20\.00/).id
+      expect(chosen()).toEqual([next])
+      expect(focusedButton()).toBe(next)
+
+      await prefix(user, 'u')
+      expect(restoreTransfer).toHaveBeenCalledOnce()
+      expect(listed()).toEqual(before)
+    },
+  )
+
+  it('says why when it cannot come back', async () => {
+    restoreTransfer.mockRejectedValue(
+      new IntegrityError('“Card” is archived. Bring it back to use it.'),
+    )
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+    await user.click(rowOf(today, /Cash → Card/))
+
+    await prefix(user, 'd')
+    await prefix(user, 'u')
+    expect(undoNow().text).toBe('Not undone. “Card” is archived. Bring it back to use it.')
   })
 
   it('offers wallets after $ on both sides', async () => {
