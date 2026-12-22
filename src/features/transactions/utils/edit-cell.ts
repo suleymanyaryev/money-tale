@@ -1,4 +1,5 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import type { CurrencyCode } from '@/shared/money/currencies'
 import { addReceiptLine, changeReceiptHeader } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
@@ -15,6 +16,7 @@ import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { createListName } from './create-list-name'
+import { discountLines } from './discount-lines'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
@@ -83,10 +85,17 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () => save(row, change))
+  await keepOrReject(row.id, field, text, () => save(row, change, lists.currency))
 }
 
-function save(row: GridRow, change: CellChange) {
+async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
+  if (change.discount) {
+    return discountLines(change.discount, currency)
+  }
+  // An emptied discount field only loses what it refused.
+  if (change.discount === null) {
+    return
+  }
   if (row.id === headerRowId) {
     return changeReceiptHeader(change)
   }
