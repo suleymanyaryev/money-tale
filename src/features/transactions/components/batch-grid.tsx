@@ -6,6 +6,7 @@ import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CreatableList } from '../logic/suggestions'
 import { gridFields, rejectionKey, type GridField, type GridRow } from '../logic/cell-value'
+import { columnLooks } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
 import { clearBatch } from '../utils/batch-actions'
@@ -30,6 +31,10 @@ interface BatchGridProps {
 
 const titles: Record<GridField, string> = {
   item: 'Item',
+  qty: 'Qty',
+  unit: 'Unit',
+  size: 'Size',
+  'per unit': 'Per unit',
   amount: 'Amount',
   category: 'Category',
   wallet: 'Wallet',
@@ -157,7 +162,7 @@ export function BatchGrid({
           role="grid"
           aria-label="Batch"
           onKeyDown={onKeyDown}
-          className="w-full min-w-[660px] text-left"
+          className="w-full min-w-[900px] text-left"
         >
           <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
             <tr>
@@ -165,7 +170,7 @@ export function BatchGrid({
                 <th
                   key={field}
                   scope="col"
-                  className={cn('px-2 py-1.5 font-normal', field === 'amount' && 'text-right')}
+                  className={cn('px-2 py-1.5 font-normal whitespace-nowrap', columnLooks[field])}
                 >
                   {titles[field]}
                 </th>

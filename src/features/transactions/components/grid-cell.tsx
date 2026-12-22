@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
+import { columnLooks } from '../logic/column-looks'
 import type { GridField, GridRow } from '../logic/cell-value'
 import { selectCell } from '../utils/grid-selection'
 import { CellContent } from './cell-content'
@@ -52,7 +53,11 @@ export function GridCell({
       className={cn(
         'px-2 outline-none',
         field === 'item' && 'font-semibold',
-        field === 'amount' && 'text-right tabular-nums',
+        columnLooks[field],
+        // It takes the whole quantity too, so its editor reaches over the cells after it.
+        field === 'qty' &&
+          'relative [&_input]:absolute [&_input]:inset-y-1.5 [&_input]:left-1 [&_input]:z-1 [&_input]:w-40',
+        field === 'size' && 'text-muted',
         field === 'people' && 'text-(--color-cat-teal)',
         field === 'tags' && 'text-(--color-cat-amber)',
         field === 'event' && 'text-(--color-cat-purple)',

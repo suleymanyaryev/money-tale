@@ -60,6 +60,10 @@ describe('the rows of the batch grid', () => {
         note: 'x',
         toFinish: true,
         priceBeforeDiscount: -600,
+        quantity: null,
+        unitId: null,
+        sizeQuantity: null,
+        sizeUnitId: null,
       },
     ])
   })
@@ -161,9 +165,17 @@ describe('the rows of the grid while a receipt is open', () => {
 })
 
 describe('a repeated row', () => {
-  it('copies all of a single row but its amount, its note and its price before discount', () => {
-    expect(repeated(savedRow(saved), false)).toEqual({
+  it('copies all of a single row but its quantity, amount, note and price before discount', () => {
+    const packs = {
+      quantity: 2000,
+      unitId: 'unit-pack',
+      sizeQuantity: 40_000,
+      sizeUnitId: 'unit-item',
+    }
+    expect(repeated(savedRow({ ...saved, ...packs }), false)).toEqual({
+      ...packs,
       itemId: 'potato',
+      quantity: null,
       amount: null,
       categoryId: 'taxi',
       walletId: 'card',

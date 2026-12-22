@@ -42,7 +42,7 @@ interface DetailsRowProps {
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
   /** What the fields that are only shown hold. */
-  shown: Record<'quantity' | 'price per unit' | 'receipt', string>
+  shown: Record<'price per unit' | 'receipt', string>
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
@@ -71,7 +71,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const onlyShown = field === 'quantity' || field === 'price per unit' || field === 'receipt'
+  const onlyShown = field === 'price per unit' || field === 'receipt'
   const editable = !onlyShown && field !== 'finish'
   const shownText = onlyShown ? shown[field] : ''
   const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
