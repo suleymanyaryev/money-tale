@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { isMeasure, measures, whyNotUnitName } from '@/shared/quantity/quantity'
 import { db, powerSync } from './database'
 import { assertExists, assertUnique } from './integrity'
@@ -7,13 +7,11 @@ import type { WriteTx } from './migrations'
 import { latestTransactions } from './named-lists'
 import type { Database } from './schema'
 
-/** The built-in measures and the counted units together. */
 export const unitsQuery = db
   .selectFrom('units')
   .select(['id', 'name'])
   .orderBy(sql`name COLLATE NOCASE`)
 
-/** Every column that names a unit. */
 const uses = [
   { table: 'transactions', column: 'unit_id' },
   { table: 'transactions', column: 'size_unit_id' },
@@ -93,6 +91,20 @@ export function assertSize({
   }
   if (!unitId || isMeasure(unitId)) {
     throw new IntegrityError('A size needs a counted unit, such as pack.')
+  }
+}
+
+/** `had` are those the row has already, which need no check. */
+export async function assertUnitsExist(
+  tx: WriteTx,
+  { unitId, sizeUnitId }: { unitId: string | null; sizeUnitId: string | null },
+  had: (string | null)[] = [],
+) {
+  if (unitId && !had.includes(unitId)) {
+    await assertExists(tx, 'units', unitId, 'The unit')
+  }
+  if (sizeUnitId && !had.includes(sizeUnitId)) {
+    await assertExists(tx, 'units', sizeUnitId, 'The unit of the size')
   }
 }
 
@@ -201,9 +213,8 @@ function checkedName(name: string) {
 }
 
 async function assertNameFree(tx: WriteTx, name: string, exceptId?: string) {
-  await assertUnique(tx, 'units', 'name', name, { exceptId }).catch((error: unknown) => {
-    throw error instanceof NameTakenError
-      ? new NameTakenError('Another unit already has this name.')
-      : error
+  await assertUnique(tx, 'units', 'name', name, {
+    exceptId,
+    message: 'Another unit already has this name.',
   })
 }

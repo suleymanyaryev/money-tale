@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import {
   headerUseSql,
@@ -110,10 +110,9 @@ export async function assertNameFree<T extends NamedTable>(
   name: string,
   exceptId?: string,
 ) {
-  await assertUnique(tx, table, 'name', name, { exceptId }).catch((error: unknown) => {
-    throw error instanceof NameTakenError
-      ? new NameTakenError(`Another ${noun} already has this name.`)
-      : error
+  await assertUnique(tx, table, 'name', name, {
+    exceptId,
+    message: `Another ${noun} already has this name.`,
   })
 }
 
