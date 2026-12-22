@@ -3736,6 +3736,18 @@ describe('a receipt', () => {
     expect(useBatch.getState()).toMatchObject({ ids: [], empty: {} })
   })
 
+  it('leaves no row behind in the batch when a line filled in the grid closes with it', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l12{Tab}')
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    expect(receiptLines()).toHaveLength(2)
+
+    await prefix(user, 'r')
+    expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
+  })
+
   it('refuses a shop and a date in the More cell of a line', async () => {
     const user = await startReceiptByKey()
     await prefix(user, '3')

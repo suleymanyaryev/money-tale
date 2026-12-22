@@ -204,9 +204,13 @@ export function swapSavedRows(found: { id: string }[]) {
   if (!emptyId) {
     return
   }
+  const { onReceipt } = empty[emptyId]!
   const savedAs = empty[emptyId]!.savedAs!
   useBatch.setState(({ ids }) => ({
-    ids: ids.map((id) => (id === emptyId ? savedAs : id)),
+    // A line of the receipt is read from the database, and is no single row once that closes.
+    ids: onReceipt
+      ? ids.filter((id) => id !== emptyId)
+      : ids.map((id) => (id === emptyId ? savedAs : id)),
     empty: withoutKey(empty, emptyId),
   }))
   useGrid.setState(({ selected }) => ({

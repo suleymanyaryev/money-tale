@@ -434,6 +434,23 @@ describe('reading transactions', () => {
     expect(chosenIds.toSorted(byName)).toEqual(['gift', 'home-ag'])
   })
 
+  it('reads a row stored before receipts and discounts as a single one with neither', async () => {
+    await tx.execute(
+      'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id) VALUES (?, ?, ?, ?, 1, ?, NULL, ?, 0, ?, ?, NULL, NULL)',
+      ['old', '2026-12-18', seed.tmtWallet, -1500, seed.expense, 'lunch', 'now', 'now'],
+    )
+    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([
+      {
+        id: 'old',
+        amount: -1500,
+        note: 'lunch',
+        receiptId: null,
+        position: null,
+        priceBeforeDiscount: null,
+      },
+    ])
+  })
+
   it('lists the transactions with the given ids', async () => {
     const one = await addTransaction(draft())
     await addTransaction(draft())

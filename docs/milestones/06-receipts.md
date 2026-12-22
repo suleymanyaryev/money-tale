@@ -28,15 +28,15 @@ Every discount is here, because a receipt discount lives on as each line's price
 
 ## Done when
 
-- [ ] A receipt of twenty lines can be entered and closed without the mouse
-- [ ] Every line stores its own date, wallet, shop, event, people and tags
-- [ ] Changing the header's wallet changes the lines that had the old wallet and leaves a line with its own wallet alone
-- [ ] `#-home-ag` drops the header's tag on one line
-- [ ] The footer shows the number of lines, the paid sum, the printed total and the difference, and the receipt can be closed while they differ
-- [ ] A discount typed as a percent or as the paid total is spread over the lines, and the lines add up exactly to the paid total
-- [ ] A line taken out keeps its date, wallet and shop, and a receipt with no lines left disappears
-- [ ] Ten pasted lines with one unreadable line make nine rows and leave that line in the quick line
-- [ ] The open receipt is still open after the app is closed and opened
+- [x] A receipt of twenty lines can be entered and closed without the mouse
+- [x] Every line stores its own date, wallet, shop, event, people and tags
+- [x] Changing the header's wallet changes the lines that had the old wallet and leaves a line with its own wallet alone
+- [x] `#-home-ag` drops the header's tag on one line
+- [x] The footer shows the number of lines, the paid sum, the printed total and the difference, and the receipt can be closed while they differ
+- [x] A discount typed as a percent or as the paid total is spread over the lines, and the lines add up exactly to the paid total
+- [x] A line taken out keeps its date, wallet and shop, and a receipt with no lines left disappears
+- [x] Ten pasted lines with one unreadable line make nine rows and leave that line in the quick line
+- [x] The open receipt is still open after the app is closed and opened
 
 ## Tables released
 

@@ -47,10 +47,14 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(wallets).toContainText('Cash · 80.00 TMT')
 
   // Enter on the last cell of the grid keeps the edit and stays in the grid.
+  const grid = page.getByRole('grid', { name: 'Batch' })
+  await expect(grid.getByRole('row')).toHaveCount(3)
   await prefix(page, '2')
   await page.keyboard.press('j')
   await page.keyboard.press('ArrowRight')
+  await expect(grid.getByRole('gridcell', { name: '12.00', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Edit amount')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('13')
   await page.keyboard.press('Enter')
