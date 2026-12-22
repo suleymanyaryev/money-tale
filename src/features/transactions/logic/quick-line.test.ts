@@ -71,6 +71,7 @@ describe('reading an amount', () => {
       shopId: null,
       note: '',
       toFinish: true,
+      priceBeforeDiscount: null,
     })
   })
 
@@ -756,13 +757,82 @@ describe('reading a shop', () => {
   })
 })
 
+describe('reading a discount', () => {
+  it('reads was: as the price before discount and the amount as paid', () => {
+    const reading = read('potato 185 was:210')
+
+    expect(reading.draft).toMatchObject({
+      itemId: 'potato',
+      amount: 18_500,
+      priceBeforeDiscount: 21_000,
+    })
+    expect(reading.fields).toMatchObject({ amount: 18_500, priceBeforeDiscount: 21_000 })
+  })
+
+  it('reads a percent as taken off the typed amount', () => {
+    const reading = read('potato 300 -10%')
+
+    expect(reading.draft).toMatchObject({ amount: 27_000, priceBeforeDiscount: 30_000 })
+    expect(reading.fields).toMatchObject({ percentOff: '10' })
+  })
+
+  it.each([
+    ['300 -12.5%', 26_250, 30_000],
+    ['300 -12,5%', 26_250, 30_000],
+    ['100+200 -10%', 27_000, 30_000],
+    // Half a unit goes away from zero: 502.5 and 4.5 are paid as 503 and 5.
+    ['10.05 -50%', 503, 1005],
+    ['0.09 -50%', 5, 9],
+    ['1.01 -33.3%', 67, 101],
+    ['-10% 300', 27_000, 30_000],
+  ])('reads %s to the last minor unit', (text, amount, priceBeforeDiscount) => {
+    expect(read(text).draft).toMatchObject({ amount, priceBeforeDiscount })
+  })
+
+  it('ends a name, and an item may follow', () => {
+    expect(read('potato -12.5% 300').draft).toMatchObject({ itemId: 'potato', amount: 26_250 })
+    expect(read('185 was:210 labneh cheese').draft).toMatchObject({
+      itemId: 'labneh',
+      priceBeforeDiscount: 21_000,
+    })
+    expect(read('300 -10% potato').draft).toMatchObject({ itemId: 'potato', amount: 27_000 })
+  })
+
+  it.each([
+    ['185 was:185', 'was:185', 'The price before discount must be more than the amount.'],
+    ['185 was:25', 'was:25', 'The price before discount must be more than the amount.'],
+    ['was:25 185', 'was:25', 'The price before discount must be more than the amount.'],
+    ['185 was:', 'was:', 'Type the price before discount after was:.'],
+    ['185 was:cheap', 'was:cheap', 'Type a number, such as 1840.50.'],
+    ['185 was:200+10', 'was:200+10', 'Type a number, such as 1840.50.'],
+    ['185 was:210.123', 'was:210.123', 'Use at most 2 decimals.'],
+    ['300 -0%', '-0%', 'Type a percent above 0 and below 100.'],
+    ['300 -0.0%', '-0.0%', 'Type a percent above 0 and below 100.'],
+    ['300 -100%', '-100%', 'Type a percent above 0 and below 100.'],
+    ['300 -100.5%', '-100.5%', 'Type a percent above 0 and below 100.'],
+    ['potato -10%', '-10%', 'A percent needs an amount on the line.'],
+    ['185 was:210 -10%', '-10%', 'A line has one discount.'],
+    ['300 -10% was:310', 'was:310', 'A line has one discount.'],
+    ['0.01 -10%', '-10%', 'The amount is too small for this percent.'],
+    ['0.01 -99%', '-99%', 'The amount is too small for this percent.'],
+  ])('says why %s cannot be read', (text, piece, reason) => {
+    const found = unreadable(text)
+
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(found[0]).toMatchObject({ reason })
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('keeps asking for the amount while only was: is typed', () => {
+    expect(read('potato was:210').cannotSave).toBe('Add an amount')
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['x2', 'Quantity comes in milestone 7.'],
     ['x1.21 kg', 'Quantity comes in milestone 7.'],
     ['*9.62', 'Price per unit comes in milestone 7.'],
-    ['was:25', 'Discounts come in milestone 6.'],
-    ['-10%', 'Discounts come in milestone 6.'],
     ['!refund', 'Refunds come in milestone 8.'],
     ['>', 'Transfers come in milestone 8.'],
     ['period:2026-10', 'Periods come in milestone 8.'],

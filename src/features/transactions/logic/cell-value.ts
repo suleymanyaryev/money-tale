@@ -1,8 +1,9 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { editableAmount } from '@/shared/money/money'
+import { editableAmount, parseAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { readWas } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
@@ -18,8 +19,8 @@ export const gridFields = [
   'more',
 ] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date and the shop, which the details pane edits on its own. */
-export type CellField = GridField | 'date' | 'shop'
+/** The grid's fields, and those of the More cell that the details pane edits on their own. */
+export type CellField = GridField | 'date' | 'shop' | 'before discount'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -37,6 +38,8 @@ export interface GridRow {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Signed or not as the amount is. */
+  priceBeforeDiscount: number | null
 }
 
 interface NamedLists {
@@ -68,6 +71,7 @@ export interface CellChange {
   date?: string
   note?: string
   toFinish?: boolean
+  priceBeforeDiscount?: number | null
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -124,6 +128,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'date': {
       return readDate(typed, lists.today)
     }
+    case 'before discount': {
+      return readBeforeDiscount(typed, lists.currency)
+    }
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
@@ -133,6 +140,14 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
   }
 }
 
+function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { priceBeforeDiscount: null } }
+  }
+  const price = parseAmount(typed, currency)
+  return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+}
+
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
   const marker = markerOfField[field]!
   const { ids, reason } = readMarkerCell(typed, marker, lists)
@@ -140,32 +155,46 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:` and `shop:`, as in the quick line. A missing `?` clears the mark and a missing
- * `shop:` clears the shop, a missing date keeps the day.
+ * `?`, `date:`, `shop:` and `was:`, as in the quick line. A missing `?`, `shop:` or `was:` clears
+ * the mark, the shop or the price before discount, a missing date keeps the day.
  */
 function readMore(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = { toFinish: false }
+  const change: CellChange = { toFinish: false, priceBeforeDiscount: null }
   const shopWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
   for (const word of words) {
-    if (word === '?' && !change.toFinish) {
-      change.toFinish = true
-    } else if (word.startsWith('date:') && change.date === undefined) {
-      const date = readDay(word.slice('date:'.length), lists.today)
-      if (!date) {
-        return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
-      }
-      change.date = date
-    } else if (word.startsWith('shop:')) {
+    if (word.startsWith('shop:')) {
       shopWords.push(word)
-    } else {
-      return { ok: false, reason: 'Only ?, date: and shop: go in More.' }
+      continue
     }
+    const reading = readMoreWord(word, change, lists)
+    if (!reading.ok) {
+      return reading
+    }
+    Object.assign(change, reading.change)
   }
   const { ids, reason } = readMarkerCell(shopWords.join(' '), 'shop', lists)
   return reason
     ? { ok: false, reason }
     : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
+}
+
+/** A word of a kind that `earlier` already has is refused. */
+function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): CellReading {
+  if (word === '?' && !earlier.toFinish) {
+    return { ok: true, change: { toFinish: true } }
+  }
+  if (word.startsWith('date:') && earlier.date === undefined) {
+    const date = readDay(word.slice('date:'.length), lists.today)
+    return date
+      ? { ok: true, change: { date } }
+      : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+  }
+  if (word.startsWith('was:') && earlier.priceBeforeDiscount === null) {
+    const price = readWas(word, lists.currency)
+    return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+  }
+  return { ok: false, reason: 'Only ?, date:, shop: and was: go in More.' }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -248,17 +277,29 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'date': {
       return row.date
     }
+    case 'before discount': {
+      return beforeDiscountText(row, lists.currency)
+    }
     case 'note': {
       return row.note
     }
     case 'more': {
       const date = row.date === lists.batchDate ? '' : `date:${row.date}`
-      return [date, shopText(row.shopId, lists.shops), row.toFinish ? '?' : '']
+      const price = beforeDiscountText(row, lists.currency)
+      return [
+        date,
+        shopText(row.shopId, lists.shops),
+        price && `was:${price}`,
+        row.toFinish ? '?' : '',
+      ]
         .filter(Boolean)
         .join(' ')
     }
   }
 }
+
+const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: CurrencyCode) =>
+  priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
 export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`

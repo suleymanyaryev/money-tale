@@ -177,6 +177,7 @@ function saved(
     tagIds?: string[]
     eventId?: string | null
     shopId?: string | null
+    priceBeforeDiscount?: number | null
     date: string
     walletId: string
   },
@@ -197,6 +198,7 @@ function saved(
     shopId: input.shopId ?? null,
     note: '',
     toFinish: input.categoryId ? 0 : 1,
+    priceBeforeDiscount: input.priceBeforeDiscount ? sign * input.priceBeforeDiscount : null,
     createdAt: id,
   }
 }
@@ -463,6 +465,7 @@ describe('entering a line', () => {
       shopId: null,
       note: '',
       toFinish: false,
+      priceBeforeDiscount: null,
     })
     expect(quickLine()).toHaveProperty('value', '')
     const batch = screen.getByRole('grid', { name: 'Batch' })
@@ -586,6 +589,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   shopId: null,
   note: '',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: id,
   ...extra,
 })
@@ -911,6 +915,7 @@ describe('entering the whole line', () => {
       shopId: null,
       note: 'at the door',
       toFinish: false,
+      priceBeforeDiscount: null,
     })
     expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
       'value',
@@ -1799,6 +1804,7 @@ describe('the batch grid', () => {
       shopId: null,
       note: '',
       toFinish: false,
+      priceBeforeDiscount: null,
     })
     expect(within(grid()).queryByText('not saved')).toBeNull()
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
@@ -1970,6 +1976,7 @@ describe('the batch grid', () => {
       date: '2026-12-17',
       toFinish: true,
       shopId: null,
+      priceBeforeDiscount: null,
     })
   })
 
@@ -2064,11 +2071,52 @@ describe('the batch grid', () => {
 
     await prefix(user, '2')
     await user.keyboard('jllllllll{Enter}shop:ak_gaya{Enter}')
-    expect(changeTransaction).toHaveBeenLastCalledWith('t2', { toFinish: false, shopId: 'ak-gaya' })
+    expect(changeTransaction).toHaveBeenLastCalledWith('t2', {
+      toFinish: false,
+      shopId: 'ak-gaya',
+      priceBeforeDiscount: null,
+    })
     expect(grid().textContent).toContain('shop:Ak_gaya')
 
     await user.keyboard('{Enter}{Backspace}{Enter}')
-    expect(changeTransaction).toHaveBeenLastCalledWith('t2', { toFinish: false, shopId: null })
+    expect(changeTransaction).toHaveBeenLastCalledWith('t2', {
+      toFinish: false,
+      shopId: null,
+      priceBeforeDiscount: null,
+    })
+  })
+
+  it('keeps was: from the quick line, shows it in the More cell, and clears it there', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 300 -10%{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 27_000, priceBeforeDiscount: 30_000 }),
+    )
+    expect(grid().textContent).toContain('was:300.00')
+
+    await prefix(user, '2')
+    await user.keyboard('llllllll{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      toFinish: false,
+      shopId: null,
+      priceBeforeDiscount: null,
+    })
+    expect(grid().textContent).not.toContain('was:')
+  })
+
+  it('saves an empty row with the price before discount typed before its amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllll{Enter}was:25{Enter}')
+    expect(addTransaction).not.toHaveBeenCalled()
+    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 2000, priceBeforeDiscount: 2500 }),
+    )
   })
 
   it('has the help text for the keys of an empty quick line', () => {
@@ -2183,6 +2231,7 @@ describe('the details pane', () => {
       'Item',
       'Category',
       'Amount',
+      'Before discount',
       'Wallet',
       'People',
       'Tags',
@@ -2302,7 +2351,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jj{Enter}7.5{Tab}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { amount: 750 })
-    expect(current()).toBe(valueOf('Wallet'))
+    expect(current()).toBe(valueOf('Before discount'))
   })
 
   it('edits the date, as a whole date or as month and day', async () => {
@@ -2310,7 +2359,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -2352,7 +2401,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjj{Enter}Dollars{Enter}')
+    await user.keyboard('{Enter}jjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
     expect(storedOf('Wallet')).toBe('not kept')
@@ -2375,7 +2424,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjj{Enter}@wife @my_son{Tab}')
+    await user.keyboard('{Enter}jjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
     expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
@@ -2386,12 +2435,26 @@ describe('the details pane', () => {
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { eventId: 'renovation' })
   })
 
+  it('sets and clears the price before discount', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjj{Enter}25.5{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { priceBeforeDiscount: 2550 })
+    expect(valueOf('Before discount').textContent).toBe('25.50')
+
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { priceBeforeDiscount: null })
+    expect(valueOf('Before discount').textContent).toBe('none')
+  })
+
   it('sets and clears the Shop as shop:Name', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
 
@@ -2404,7 +2467,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjj{Enter}#gift{Enter}')
+    await user.keyboard('{Enter}jjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
     expect(storedOf('People')).toBe('not kept')
@@ -2418,7 +2481,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -2438,7 +2501,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

@@ -60,6 +60,7 @@ export const appSchema = new Schema({
    * `amount` is signed whole minor units of the wallet's currency: plus for an income category,
    * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
+   * `price_before_discount` has the sign of `amount` and is further from zero.
    */
   local_transactions: local(
     'transactions',
@@ -76,6 +77,7 @@ export const appSchema = new Schema({
       updated_at: column.text,
       event_id: column.text,
       shop_id: column.text,
+      price_before_discount: column.integer,
     },
     {
       date: ['date'],
@@ -186,6 +188,7 @@ export interface Database {
     updated_at: string
     event_id: string | null
     shop_id: string | null
+    price_before_discount: number | null
   }
   items: {
     id: string

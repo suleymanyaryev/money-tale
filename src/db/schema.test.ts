@@ -67,6 +67,7 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       updated_at: 'TEXT',
       event_id: 'TEXT',
       shop_id: 'TEXT',
+      price_before_discount: 'INTEGER',
     },
   },
   local_items: {

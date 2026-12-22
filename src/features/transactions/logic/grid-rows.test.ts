@@ -15,6 +15,7 @@ const saved = {
   shopId: 'ak-gaya',
   note: 'x',
   toFinish: 1,
+  priceBeforeDiscount: -600,
   createdAt: 'a',
 }
 const top = { date: '2026-12-18', walletId: 'cash' }
@@ -52,6 +53,7 @@ describe('the rows of the batch grid', () => {
         shopId: 'ak-gaya',
         note: 'x',
         toFinish: true,
+        priceBeforeDiscount: -600,
       },
     ])
   })
@@ -67,6 +69,13 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a'], [], { a: { ...empty, date: '2026-12-01', toFinish: true } }, top)
 
     expect(rows[0]).toMatchObject({ date: '2026-12-01', toFinish: true })
+  })
+
+  it('give an empty row no price before discount, unless it was given one', () => {
+    const given = { ...empty, priceBeforeDiscount: 600 }
+    const rows = gridRows(['a', 'b'], [], { a: empty, b: given }, top)
+
+    expect(rows.map(({ priceBeforeDiscount }) => priceBeforeDiscount)).toEqual([null, 600])
   })
 
   it('give an empty row no people', () => {

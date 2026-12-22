@@ -35,6 +35,7 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   shopId: null,
   note: '',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: id,
   ...extra,
 })

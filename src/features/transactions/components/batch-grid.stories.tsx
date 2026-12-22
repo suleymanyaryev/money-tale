@@ -23,6 +23,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   shopId: null,
   note: 'airport',
   toFinish: false,
+  priceBeforeDiscount: null,
   ...extra,
 })
 

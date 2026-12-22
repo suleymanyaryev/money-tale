@@ -110,6 +110,7 @@ const draft = (extra = {}) => ({
   tagIds: [] as string[],
   note: '',
   toFinish: false,
+  priceBeforeDiscount: null as number | null,
   ...extra,
 })
 
@@ -736,6 +737,82 @@ describe('changing a transaction', () => {
 
     await changeTransaction(row.id, { note: 'x' })
     expect((await stored(row.id))!.updated_at).not.toBe('then')
+  })
+})
+
+describe('the price before discount', () => {
+  const tooLow = 'The price before discount must be more than the amount.'
+
+  it('is stored with the sign of the amount, and is empty when none is given', async () => {
+    const out = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+    const incoming = await addTransaction(
+      draft({ categoryId: seed.income, priceBeforeDiscount: 2100 }),
+    )
+    const plain = await addTransaction(draft())
+
+    expect(await stored(out.id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+    expect(await stored(incoming.id)).toMatchObject({ amount: 1500, price_before_discount: 2100 })
+    expect(await stored(plain.id)).toMatchObject({ price_before_discount: null })
+  })
+
+  it('is returned with the transaction, by month and by id', async () => {
+    const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+
+    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([
+      { id, priceBeforeDiscount: -2100 },
+    ])
+    expect(await compiled(transactionsByIdsQuery([id]))).toMatchObject([
+      { id, priceBeforeDiscount: -2100 },
+    ])
+  })
+
+  it.each([
+    ['equal to', 1500],
+    ['below', 1499],
+  ])('is refused when it is %s the amount', async (_name, priceBeforeDiscount) => {
+    const failure = addTransaction(draft({ priceBeforeDiscount }))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(tooLow)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it('is set, kept by other changes, and cleared', async () => {
+    const { id } = await addTransaction(draft())
+
+    await changeTransaction(id, { priceBeforeDiscount: 2100 })
+    expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+    await changeTransaction(id, { note: 'on sale', amount: 1600 })
+    expect(await stored(id)).toMatchObject({ amount: -1600, price_before_discount: -2100 })
+    await changeTransaction(id, { priceBeforeDiscount: null })
+    expect(await stored(id)).toMatchObject({ amount: -1600, price_before_discount: null })
+  })
+
+  it('flips with the amount when the category is of the other kind, in both directions', async () => {
+    const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+
+    await changeTransaction(id, { categoryId: seed.income })
+    expect(await stored(id)).toMatchObject({ amount: 1500, price_before_discount: 2100 })
+    await changeTransaction(id, { categoryId: null })
+    expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+  })
+
+  it.each([
+    ['a price not above the amount', { priceBeforeDiscount: 1500 }],
+    ['an amount that reaches the price', { amount: 2100 }],
+  ])('refuses %s and changes nothing', async (_name, change) => {
+    const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+    const before = await stored(id)
+
+    await expect(changeTransaction(id, change)).rejects.toThrow(tooLow)
+    expect(await stored(id)).toEqual(before)
+  })
+
+  it('comes back when a deleted transaction is restored', async () => {
+    const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+
+    await restoreTransaction(await deleteTransaction(id))
+    expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
   })
 })
 
