@@ -618,7 +618,7 @@ describe('remembering', () => {
 
     await user.type(quickLine(), '/ta')
     expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '/ta')
-    await user.keyboard('{Escape}')
+    await user.keyboard('{Escape}{Escape}')
     expect(saveSetting).toHaveBeenLastCalledWith('quick-line-text', '')
   })
 
@@ -1308,6 +1308,21 @@ describe('suggestions', () => {
 
     expect(quickLine()).toHaveProperty('value', '5 Pot roast ')
     expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('close on Esc, which keeps the text, and open again with the next letter', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/ta{Escape}')
+    expect(suggestions()).toBeNull()
+    expect(quickLine()).toHaveProperty('value', '/ta')
+    expect(quickLine().matches(':focus')).toBe(true)
+
+    await user.keyboard('x{Backspace}')
+    expect(options()).toEqual(['Taxi'])
+    await user.keyboard('{Escape}{Escape}')
+    expect(quickLine()).toHaveProperty('value', '')
   })
 
   it('are taken by a click', async () => {
@@ -2063,7 +2078,7 @@ describe('several lines', () => {
 
     await user.click(quickLine())
     putCursorAt(10)
-    await user.keyboard('{Escape}')
+    await user.keyboard('{Escape}{Escape}')
 
     expect(textarea().value).toBe(joined('1 mango', '3 mango'))
   })
@@ -3424,7 +3439,7 @@ describe('keys without the prefix', () => {
     render(<WithCommands />)
     await enterTwo(user)
 
-    await user.keyboard('x{Escape}')
+    await user.keyboard('x{Escape}{Escape}')
     expect(quickLine()).toHaveProperty('value', '')
     await user.keyboard('{Escape}{ArrowUp}')
     expect(quickLine().matches(':focus')).toBe(true)
@@ -3838,7 +3853,7 @@ describe('a receipt', () => {
     await user.click(quickLine())
     expect(field('Shop')).toHaveProperty('value', 'Bereket bazaar')
     await user.click(field('Shop'))
-    await user.keyboard('x{Escape}')
+    await user.keyboard('x{Escape}{Escape}')
     expect(field('Edit shop name')).toHaveProperty('value', 'Bereket bazaar')
   })
 

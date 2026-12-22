@@ -29,7 +29,7 @@ import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
-import { SuggestionList } from './suggestion-list'
+import { SuggestionPopover } from './suggestion-popover'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
@@ -86,6 +86,8 @@ export function QuickLine({
   const busy = entering || enterWaits
   // Where the arrows put the choice among the suggestions, until the text changes.
   const [moved, setMoved] = useState<number>()
+  // Esc closed the suggestions, until the text or the place in it changes.
+  const [closed, setClosed] = useState(false)
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
   const read = (line: string) =>
     readQuickLine({
@@ -104,19 +106,20 @@ export function QuickLine({
   const line = lineAt(text, cursor)
   const reading = read(line.text)
   const { typing } = reading
-  const suggestions = typing
-    ? suggestionsFor(
-        typing.list,
-        typing.text,
-        {
-          items,
-          categories,
-          wallets: wallets.filter(({ archived }) => !archived),
-          ...names,
-        },
-        typing.only,
-      )
-    : []
+  const suggestions =
+    typing && !closed
+      ? suggestionsFor(
+          typing.list,
+          typing.text,
+          {
+            items,
+            categories,
+            wallets: wallets.filter(({ archived }) => !archived),
+            ...names,
+          },
+          typing.only,
+        )
+      : []
   const highlight = highlighted(suggestions, moved)
 
   const lineCount = text.split('\n').length
@@ -140,6 +143,7 @@ export function QuickLine({
     setResult(undefined)
     setIsLeft(false)
     setMoved(undefined)
+    setClosed(false)
   }
 
   function changeAndPlaceCursor(next: string, nextCursor: number) {
@@ -253,6 +257,8 @@ export function QuickLine({
       } else {
         void enter(text)
       }
+    } else if (event.key === 'Escape' && suggestions.length > 0) {
+      setClosed(true)
     } else if (event.key === 'Escape') {
       clearLine()
     }
@@ -260,13 +266,6 @@ export function QuickLine({
 
   return (
     <div className="grid gap-2 border-t border-edge bg-sunk px-5 py-3">
-      {suggestions.length > 0 && (
-        <SuggestionList
-          suggestions={suggestions}
-          highlight={highlight}
-          onPick={(suggestion) => void take(suggestion)}
-        />
-      )}
       {batchIsEmpty && !receipt && text === '' && (
         <ul aria-label="Example lines" className="grid gap-1 text-[13px]">
           {examples.map(([line, shows]) => (
@@ -279,28 +278,39 @@ export function QuickLine({
       )}
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-2">
-          <textarea
-            ref={inputRef}
-            aria-label="Quick line"
-            placeholder="/taxi 20+15+20"
-            autoComplete="off"
-            rows={Math.min(lineCount, shownLines)}
-            readOnly={busy}
-            value={text}
-            onChange={(event) => change(event.target.value, event.target.selectionStart)}
-            onSelect={(event) => {
-              const { selectionStart } = event.currentTarget
-              if (selectionStart === cursor) {
-                return
-              }
-              setCursor(selectionStart)
-              setMoved(undefined)
-            }}
-            onPaste={onPaste}
-            onKeyDown={onKeyDown}
-            onFocus={clearSelection}
-            className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
-          />
+          <div className="relative grid">
+            {suggestions.length > 0 && (
+              <SuggestionPopover
+                suggestions={suggestions}
+                highlight={highlight}
+                onPick={(suggestion) => void take(suggestion)}
+                className="absolute inset-x-0 bottom-full mb-1"
+              />
+            )}
+            <textarea
+              ref={inputRef}
+              aria-label="Quick line"
+              placeholder="/taxi 20+15+20"
+              autoComplete="off"
+              rows={Math.min(lineCount, shownLines)}
+              readOnly={busy}
+              value={text}
+              onChange={(event) => change(event.target.value, event.target.selectionStart)}
+              onSelect={(event) => {
+                const { selectionStart } = event.currentTarget
+                if (selectionStart === cursor) {
+                  return
+                }
+                setCursor(selectionStart)
+                setMoved(undefined)
+                setClosed(false)
+              }}
+              onPaste={onPaste}
+              onKeyDown={onKeyDown}
+              onFocus={clearSelection}
+              className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
+            />
+          </div>
           <p
             role="status"
             className={cn(
