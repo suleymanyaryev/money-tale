@@ -71,6 +71,8 @@ export const openReceiptQuery = db
   .where('settings.id', '=', openKey)
   .where(headerValue('receipts.date', '$.date'), 'is not', null)
 
+export const readOpenReceipt = () => openReceiptQuery.executeTakeFirst()
+
 export const receiptLinesQuery = (receiptId: string) =>
   db
     .selectFrom('transactions')

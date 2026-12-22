@@ -5,7 +5,8 @@ import { create } from 'zustand'
  * after the key, and a line read before that would take the header, or the lack of one, of before.
  */
 export const useReceiptSwitch = create<{
-  to: 'new' | 'none' | { id: string } | undefined
+  /** As in the open receipt: null before its first line, undefined for none. */
+  to: { id: string | null | undefined; written: boolean } | undefined
   /** Enter was pressed in the meantime. */
   enterWaits: boolean
 }>(() => ({ to: undefined, enterWaits: false }))
