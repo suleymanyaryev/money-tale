@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastPrice, lastPriceText, type Purchase } from './last-price'
+import { lastPlaceText, lastPrice, lastPriceText, type Purchase } from './last-price'
 
 const bought = (extra: Partial<Purchase> = {}): Purchase => ({
   amount: -920,
@@ -253,6 +253,14 @@ describe('the text', () => {
   it('leaves out a unit or a shop the purchase does not have', () => {
     expect(text({ unitId: null })).toBe('last 9.20 at Kamil, 2 Dec')
     expect(text({ shopId: null })).toBe('last 9.20/kg, 2 Dec')
+  })
+
+  it('says only the shop and the day under the grid', () => {
+    const place = (shopId: string | null) =>
+      lastPlaceText({ shopId, date: '2026-12-02' }, names.shops, line.date)
+
+    expect(place('kamil')).toBe('Kamil, 2 Dec')
+    expect(place(null)).toBe('2 Dec')
   })
 
   it('has the year of a day in another year', () => {

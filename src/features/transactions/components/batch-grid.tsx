@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
@@ -12,7 +12,7 @@ import {
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
-import { columnLook, storedLook } from '../logic/column-looks'
+import { columnLook, lastLook, storedLook } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
@@ -21,6 +21,7 @@ import { editCell, editStart } from '../utils/edit-cell'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { BatchRow } from './batch-row'
+import { LastBought } from './last-bought'
 
 interface BatchGridProps {
   today: string
@@ -196,13 +197,19 @@ export function BatchGrid({
           <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
             <tr>
               {columns.map(({ field }) => (
-                <th
-                  key={field}
-                  scope="col"
-                  className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
-                >
-                  {titles[field]}
-                </th>
+                <Fragment key={field}>
+                  <th
+                    scope="col"
+                    className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
+                  >
+                    {titles[field]}
+                  </th>
+                  {field === 'per unit' && (
+                    <th scope="col" className={cn('truncate py-1.5 font-normal', lastLook)}>
+                      Last
+                    </th>
+                  )}
+                </Fragment>
               ))}
               <th scope="col" className={cn('px-1 py-1.5 font-normal', storedLook)}>
                 <span className="flex flex-wrap items-center justify-end gap-x-2 overflow-hidden">
@@ -239,6 +246,16 @@ export function BatchGrid({
           </tbody>
         </table>
       </div>
+      {/* It keeps its place with nothing to say, so the grid keeps its height. */}
+      <p className="min-h-5 px-5 pt-1 text-xs text-muted">
+        {selectedRow !== -1 && (
+          <LastBought
+            row={rows[selectedRow]!}
+            shops={names.shops}
+            currency={listsFor(rows[selectedRow]!).currency}
+          />
+        )}
+      </p>
       {reason && (
         <p role="status" className="px-5 pt-1 text-xs font-semibold text-danger">
           Not kept. {reason}

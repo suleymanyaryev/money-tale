@@ -56,6 +56,8 @@ export interface GridRow {
   id: string
   saved: boolean
   date: string
+  /** Missing until the row is saved. */
+  createdAt?: string
   itemId: string | null
   /** Its item is `itemId`. */
   productId: string | null

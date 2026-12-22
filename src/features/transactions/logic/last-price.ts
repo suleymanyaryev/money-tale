@@ -26,7 +26,7 @@ interface PricedLine extends Unit {
   amount?: number | null
 }
 
-interface LastPrice {
+export interface LastPrice {
   /** Unsigned minor units, for one `unitId`. */
   price: number
   /** A measure is always the base of its kind, such as kg. Null when the purchase had no unit. */
@@ -118,6 +118,29 @@ export function lastPrice(purchases: Purchase[], line: PricedLine): LastPrice | 
   }
 }
 
+/** A change below half a percent is still not equal. */
+export function changeText({ than, percent }: NonNullable<LastPrice['change']>) {
+  if (than === 'equal') {
+    return '='
+  }
+  return `${than === 'dearer' ? '▲' : '▼'} ${percent === 0 ? '<1' : percent} %`
+}
+
+/** The day has its year when that is not the year of the line. */
+const dayText = (date: string, lineDate: string) =>
+  dateOf(date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: date.slice(0, 4) === lineDate.slice(0, 4) ? undefined : 'numeric',
+  })
+
+export const lastPlaceText = (
+  { shopId, date }: Pick<LastPrice, 'shopId' | 'date'>,
+  shops: { id: string; name: string }[],
+  lineDate: string,
+) =>
+  [shops.find(({ id }) => id === shopId)?.name, dayText(date, lineDate)].filter(Boolean).join(', ')
+
 export function lastPriceText(
   { price, unitId, shopId, date, isShopOfLine }: LastPrice,
   { units, shops }: Record<'units' | 'shops', { id: string; name: string }[]>,
@@ -127,15 +150,10 @@ export function lastPriceText(
   const shop = shops.find(({ id }) => id === shopId)
   const amount = formatAmount(price, line.currency)
   const elsewhere = shop && `at ${shop.name}`
-  const day = dateOf(date).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: date.slice(0, 4) === line.date.slice(0, 4) ? undefined : 'numeric',
-  })
   const words = [
     'last',
     unit ? `${amount}/${unit.name}` : amount,
     isShopOfLine ? 'here' : elsewhere,
   ]
-  return `${words.filter(Boolean).join(' ')}, ${day}`
+  return `${words.filter(Boolean).join(' ')}, ${dayText(date, line.date)}`
 }

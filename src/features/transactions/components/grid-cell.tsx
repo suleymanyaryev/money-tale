@@ -22,6 +22,7 @@ interface GridCellProps {
   look: CategoryLook | undefined
   currency: CurrencyCode
   lists: Parameters<typeof CellEditor>[0]['lists']
+  proposal: string | undefined
   onEnd: Parameters<typeof CellEditor>[0]['onEnd']
   /** For the selected cell, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>
@@ -40,6 +41,7 @@ export function GridCell({
   look,
   currency,
   lists,
+  proposal,
   onEnd,
   focusRef,
 }: GridCellProps) {
@@ -83,7 +85,13 @@ export function GridCell({
         />
       </span>
       {editing !== undefined && (
-        <CellEditor field={field} initial={editing} lists={lists} onEnd={onEnd} />
+        <CellEditor
+          field={field}
+          initial={editing}
+          lists={lists}
+          proposal={proposal}
+          onEnd={onEnd}
+        />
       )}
     </td>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
-import { highlighted, suggestionKey } from '@/shared/suggestions/suggestions'
+import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
 import type { Product } from '../logic/quick-line'
@@ -24,6 +24,8 @@ interface CellEditorProps {
     onReceipt?: boolean
     folded?: boolean
   }
+  /** The amount offered while the field is empty. */
+  proposal?: string | undefined
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
   keepsWhenLeft?: boolean
   /**
@@ -47,6 +49,7 @@ export function CellEditor({
   field,
   initial,
   lists,
+  proposal,
   keepsWhenLeft = false,
   onEnd,
 }: CellEditorProps) {
@@ -58,8 +61,14 @@ export function CellEditor({
   const [moved, setMoved] = useState<number>()
   const [closed, setClosed] = useState(false)
   const typed = touched && text.trim() !== '' ? typedName(field, text, lists) : undefined
-  const suggestions = typed && !closed ? suggestionsFor(typed.list, typed.text, lists) : []
-  const highlight = highlighted(suggestions, moved, typed?.text)
+  const proposes = proposal !== undefined && text.trim() === ''
+  const proposed: Suggestion[] = proposes ? [{ name: proposal }] : []
+  const offered = () => (typed ? suggestionsFor(typed.list, typed.text, lists) : proposed)
+  const suggestions = closed ? [] : offered()
+  // Leaving the field takes the highlighted one, and an amount is taken only on purpose.
+  const highlight =
+    proposes && moved === undefined ? undefined : highlighted(suggestions, moved, typed?.text)
+  const completed = (name: string) => typed?.completed(name) ?? name
   useEffect(() => inputRef.current?.focus(), [])
 
   // An owner that moves the focus as the edit ends also makes the field lose it, which is no second end.
@@ -75,7 +84,7 @@ export function CellEditor({
     endedRef.current = true
     // Only the bare text of the quick line offers a product to create.
     const create = chosen?.create === 'product' ? undefined : chosen?.create
-    onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create }, key)
+    onEnd({ text: chosen ? completed(chosen.name) : text, create }, key)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -89,7 +98,7 @@ export function CellEditor({
     if (suggested?.kind === 'move') {
       event.preventDefault()
       setMoved(suggested.to)
-    } else if (suggested?.kind === 'take') {
+    } else if (suggested?.kind === 'take' && !(proposes && event.shiftKey)) {
       event.preventDefault()
       end(event, suggested.suggestion)
     } else if (chosen && event.key === 'Enter') {
@@ -98,7 +107,7 @@ export function CellEditor({
         end(event, chosen)
       } else {
         // A name that only holds the typed text is completed, so a typo does not become another name.
-        setText(typed!.completed(chosen.name))
+        setText(completed(chosen.name))
         setMoved(undefined)
       }
     } else if (event.key === 'Escape' && suggestions.length > 0) {
