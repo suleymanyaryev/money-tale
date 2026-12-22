@@ -1,5 +1,4 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import type { CurrencyCode } from '@/shared/money/currencies'
 import { changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
@@ -109,7 +108,7 @@ async function keepCell(
     row.id,
     field,
     () => text,
-    () => save(row, change, unitFilled, lists.currency),
+    () => save(row, change, unitFilled, lists),
   )
   if (!kept) {
     return
@@ -140,9 +139,9 @@ function clearReplaced(rowId: string, change: CellChange) {
   }
 }
 
-async function save(row: GridRow, change: CellChange, unitFilled: boolean, currency: CurrencyCode) {
+async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   if (change.discount) {
-    return discountLines(change.discount, currency)
+    return discountLines(change.discount, lists.currency)
   }
   // An emptied discount field only loses what it refused.
   if (change.discount === null) {
@@ -155,7 +154,9 @@ async function save(row: GridRow, change: CellChange, unitFilled: boolean, curre
     }
     return
   }
-  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change, unitFilled))
+  await (row.saved
+    ? changeTransaction(row.id, change)
+    : fillEmptyRow(row, change, unitFilled, lists))
 }
 
 /** A refused step leaves the day it stepped to in the slip's date field. */
@@ -211,12 +212,17 @@ async function keepOrReject(
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean) {
+async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
+  const newWallet = lists.wallets.find(({ id }) => id === change.walletId)
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
     ...(change.unitId !== undefined && { unitFilled }),
+    // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
+    // goes with a wallet of another currency.
+    ...(change.rate && { walletId: row.walletId }),
+    ...(newWallet && newWallet.currency !== lists.currency && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
@@ -243,6 +249,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     originalAmount: filled.originalAmount ?? null,
     originalCurrency: filled.originalCurrency ?? null,
     refund: filled.refund ?? false,
+    rate: filled.rate ?? null,
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,

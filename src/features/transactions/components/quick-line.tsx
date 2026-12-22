@@ -17,6 +17,7 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
 import { lastPrice, lastPriceText } from '../logic/last-price'
+import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine, type LastUsed, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
@@ -38,6 +39,7 @@ interface QuickLineProps {
   items: { id: string; name: string }[]
   names: MarkerNames
   lastUsed: LastUsed
+  rates: RateList
   date: string
   walletId: string
   /** Missing when no receipt is open. */
@@ -66,6 +68,7 @@ export function QuickLine({
   items,
   names,
   lastUsed,
+  rates,
   date,
   walletId,
   receipt,
@@ -103,6 +106,7 @@ export function QuickLine({
       date,
       walletId,
       receipt,
+      mainCurrency: rates.main,
       today,
     })
   const line = lineAt(text, cursor)
@@ -389,6 +393,7 @@ export function QuickLine({
           categories={categories}
           items={items}
           names={names}
+          rates={rates}
         />
       </div>
     </div>

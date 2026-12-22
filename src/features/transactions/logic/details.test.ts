@@ -48,6 +48,7 @@ const stored = (
   const changed = { ...row, ...changes }
   return storedAs(field, changed, {
     currency: 'TMT',
+    mainCurrency: 'TMT',
     categoryKind,
     itemName: changed.itemId ? 'Potato' : undefined,
     productName: changed.productId ? 'Potato bag' : undefined,
@@ -88,8 +89,7 @@ describe('stored as', () => {
     expect(stored('implied rate')).toBe('worked out, not kept')
     expect(stored('refund')).toBe('none')
     expect(stored('refund', { amount: 2000, refund: 1 })).toBe('money in, expense category')
-    expect(stored('wallet')).toBe('TMT, rate 1')
-    expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
+    expect(stored('wallet')).toBe('TMT')
     expect(stored('date')).toBe('2026-12-18')
     expect(stored('people')).toBe('none')
     expect(stored('people', { personIds: ['wife', 'son'] })).toBe('2 linked')
@@ -104,12 +104,30 @@ describe('stored as', () => {
   })
 })
 
+it('says a rate as the main currency for one unit of the other', () => {
+  expect(
+    storedAs(
+      'rate',
+      { ...row, rate: 19.5 },
+      {
+        currency: 'USD',
+        mainCurrency: 'TMT',
+        categoryKind: undefined,
+        itemName: undefined,
+        productName: undefined,
+        event: undefined,
+      },
+    ),
+  ).toBe('1 USD = 19.5 TMT')
+})
+
 const ofEvent = (event?: { startDate: string | null; endDate: string | null }) =>
   storedAs(
     'event',
     { ...row, eventId: event ? 'ramadan' : null },
     {
       currency: 'TMT',
+      mainCurrency: 'TMT',
       categoryKind: undefined,
       itemName: undefined,
       productName: undefined,
@@ -213,6 +231,10 @@ describe('as a quick line', () => {
       { id: 'unit-pack', name: 'pack' },
       { id: 'unit-item', name: 'item' },
     ],
+    rates: {
+      main: 'TMT' as const,
+      entries: [{ currency: 'USD' as const, rate: 19.2, startDate: '2025-01-01' }],
+    },
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
     const line = { ...row, ...changes }
@@ -228,6 +250,7 @@ describe('as a quick line', () => {
         // Deliberately not the line's own day and wallet, so the line has to say them.
         date: '2026-01-01',
         walletId: 'home-safe',
+        mainCurrency: 'TMT',
         today: '2026-12-21',
       }),
     }
@@ -256,6 +279,7 @@ describe('as a quick line', () => {
       toFinish: false,
       priceBeforeDiscount: null,
       refund: false,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -276,6 +300,7 @@ describe('as a quick line', () => {
       lastUnits: {},
       date: '2026-12-18',
       walletId: 'cash',
+      mainCurrency: 'TMT',
       today: '2026-12-21',
     })
     const { text, reading } = readBack({
@@ -326,6 +351,7 @@ describe('as a quick line', () => {
       toFinish: false,
       priceBeforeDiscount: null,
       refund: false,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -359,6 +385,7 @@ describe('as a quick line', () => {
       itemId: 'labneh',
       categoryId: 'fruits-veggies',
       walletId: 'home-safe',
+      rate: 19.2,
       date: '2025-02-03',
       toFinish: 1,
       note: 'a; b',
@@ -380,6 +407,7 @@ describe('as a quick line', () => {
       toFinish: true,
       priceBeforeDiscount: null,
       refund: false,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -510,6 +538,19 @@ describe('as a quick line', () => {
       priceBeforeDiscount: 2550,
       categoryId: 'taxi',
     })
+  })
+
+  it('writes a rate that is not the one of the list for its date, and reads back to the same one', () => {
+    const dollars = { walletId: 'home-safe', rate: 19.5 }
+    const { text, reading } = readBack({ ...dollars, priceBeforeDiscount: -2550 })
+
+    expect(text).toBe('Potato 20.00 was:25.50 rate:19.5 /Taxi $Home_safe date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({ rate: 19.5, amount: 2000, walletId: 'home-safe' })
+
+    const listed = readBack({ ...dollars, rate: 19.2 })
+    expect(listed.text).toBe('Potato 20.00 /Taxi $Home_safe date:2026-12-18 ; airport')
+    expect(listed.reading.draft).toMatchObject({ rate: null })
   })
 
   it('leaves out what the transaction does not have, and reads back as to finish', () => {

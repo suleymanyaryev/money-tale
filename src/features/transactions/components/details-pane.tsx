@@ -20,6 +20,7 @@ import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
+import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
@@ -40,6 +41,7 @@ interface DetailsPaneProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
+  rates: RateList
 }
 
 export function DetailsPane({
@@ -52,14 +54,17 @@ export function DetailsPane({
   lastUsed,
   categories,
   wallets,
+  rates,
 }: DetailsPaneProps) {
+  const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const fields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
       (field !== 'price per unit' || row.quantity !== null) &&
       (field !== 'implied rate' || row.originalAmount !== null) &&
-      (field !== 'refund' || category?.kind === 'expense'),
+      (field !== 'refund' || category?.kind === 'expense') &&
+      (field !== 'rate' || wallet.currency !== rates.main),
   )
   // One that is not shown, as the product of a transaction with none, gives way to the next.
   const field = useDetails((state) => state.field)
@@ -74,11 +79,11 @@ export function DetailsPane({
       focusRef.current?.focus()
     }
   }, [focus, current, editing])
-  const wallet = wallets.find(({ id }) => id === row.walletId)!
   const productName = names.products.find(({ id }) => id === row.productId)?.name
   const saved = savedRow(row)
   const lists = {
     currency: wallet.currency,
+    rates,
     today,
     items,
     ...names,
@@ -209,7 +214,7 @@ export function DetailsPane({
       <div className="mt-4 max-w-[720px]">
         <p className="mb-1 text-xs text-muted">As a quick line</p>
         <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {asQuickLine(row, { items, ...names, categories, wallets })}
+          {asQuickLine(row, { items, ...names, categories, wallets, rates })}
         </code>
       </div>
 

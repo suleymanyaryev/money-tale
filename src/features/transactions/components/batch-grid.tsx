@@ -12,6 +12,7 @@ import {
   type GridRow,
 } from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
+import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
@@ -36,6 +37,7 @@ interface BatchGridProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
+  rates: RateList
 }
 
 export function BatchGrid({
@@ -49,6 +51,7 @@ export function BatchGrid({
   lastUsed,
   categories,
   wallets,
+  rates,
 }: BatchGridProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
@@ -111,6 +114,7 @@ export function BatchGrid({
   function listsFor(row: GridRow) {
     return {
       currency: wallets.find(({ id }) => id === row.walletId)!.currency,
+      rates,
       today,
       batchDate: date,
       onReceipt,

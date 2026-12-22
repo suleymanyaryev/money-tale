@@ -2,6 +2,7 @@ import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { ReadsAs } from './reads-as'
+import { rates } from './story-fixtures'
 
 const categories = [
   { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
@@ -39,6 +40,7 @@ const units = [
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
+  { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
 ]
 
 const args = (text: string, receipt?: ReceiptValues) => ({
@@ -47,6 +49,7 @@ const args = (text: string, receipt?: ReceiptValues) => ({
   wallets,
   items,
   names: { people, tags, events, shops, units, products },
+  rates,
   reading: readQuickLine({
     text,
     categories,
@@ -64,6 +67,7 @@ const args = (text: string, receipt?: ReceiptValues) => ({
     date: '2026-12-18',
     walletId: 'cash',
     receipt,
+    mainCurrency: rates.main,
     today: '2026-12-18',
   }),
 })
@@ -136,6 +140,29 @@ export const ARefundOfIncome = meta.story({
   args: args('/salary 12 !refund'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/A refund needs an expense category/)).toBeVisible()
+  },
+})
+
+export const ARateFromTheList = meta.story({
+  args: args('$dollars potato 5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('19.2')).toBeVisible()
+    await expect(canvas.getByText('from your rates')).toBeVisible()
+  },
+})
+
+export const ATypedRate = meta.story({
+  args: args('$dollars potato 5 rate:19.5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('19.5')).toBeVisible()
+    await expect(canvas.queryByText('from your rates')).toBeNull()
+  },
+})
+
+export const NoRateForTheDay = meta.story({
+  args: args('$dollars potato 5 date:11-30'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none for this day')).toBeVisible()
   },
 })
 

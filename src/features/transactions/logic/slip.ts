@@ -74,6 +74,7 @@ export const headerRow = ({
   printedTotal,
   priceBeforeDiscount: null,
   refund: false,
+  rate: null,
   quantity: null,
   unitId: null,
   sizeQuantity: null,

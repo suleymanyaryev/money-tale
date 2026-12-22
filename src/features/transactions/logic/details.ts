@@ -5,6 +5,7 @@ import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
+import { typedRateText, type RateList } from './list-rate'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
@@ -22,6 +23,7 @@ export const detailFields = [
   'original amount',
   'implied rate',
   'refund',
+  'rate',
   'wallet',
   'people',
   'tags',
@@ -87,6 +89,7 @@ export const detailDate = (date: string) =>
 
 interface StoredContext {
   currency: CurrencyCode
+  mainCurrency: CurrencyCode
   /** Missing when the transaction has no category, null for the built-in Transfer. */
   categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
@@ -99,7 +102,7 @@ interface StoredContext {
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName, productName, event }: StoredContext,
+  { currency, mainCurrency, categoryKind, itemName, productName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
@@ -138,8 +141,11 @@ export function storedAs(
     case 'refund': {
       return refundStored(row)
     }
+    case 'rate': {
+      return `1 ${currency} = ${row.rate} ${mainCurrency}`
+    }
     case 'wallet': {
-      return `${currency}, rate ${row.rate}`
+      return currency
     }
     case 'people': {
       return linked(row.personIds.length)
@@ -213,6 +219,7 @@ interface Names {
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
   units: { id: string; name: string }[]
+  rates: RateList
 }
 
 /**
@@ -221,7 +228,7 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
@@ -235,6 +242,7 @@ export function asQuickLine(
     row.periodStart !== null && `period:${periodText(row)}`,
     originalAmountWord(row),
     row.refund === 1 && '!refund',
+    typedRateText(row, wallet.currency, rates),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

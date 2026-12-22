@@ -6,17 +6,29 @@ Spec: `../spec.md` (What a row may hold; Database functions: transactions, Rate;
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `rate:19.5` on a line in a wallet of another currency stores 19.5 on that row, and every other row and the rate list are unchanged (a done-when line)
-- [ ] `rate:` in a main currency wallet is refused with the reason; a rate of zero, below zero or not a number is refused; `.` and `,` both work
-- [ ] A line with a typed rate saves on a day the list has no rate for
-- [ ] When the date changes, a rate that differs from the list's rate for the old date is kept, and one that equals it follows the list to the new date
-- [ ] A move to a wallet of another currency takes the list's rate for the new currency; a move within one currency keeps the rate
-- [ ] `rate:` on a line with no `>` no longer says it comes in milestone 8
-- [ ] "Reads as" has a Rate row only in a wallet of another currency, saying "from your rates" or "typed"
-- [ ] The details pane has a Rate row only in a wallet of another currency; typing changes it, clearing puts back the list's rate for the row's date
-- [ ] The More cell writes `rate:` only when the stored rate differs from the list's rate for the row's date; it reads `rate:`, and a missing one puts the list's rate back
-- [ ] Written back as a quick line it has `rate:` only when it differs from the list's, and reads again to the same fields
-- [ ] The day total in the main currency uses the row's own rate
-- [ ] Stories: a details pane with a typed rate
+- [x] `rate:19.5` on a line in a wallet of another currency stores 19.5 on that row, and every other row and the rate list are unchanged (a done-when line)
+- [x] `rate:` in a main currency wallet is refused with the reason; a rate of zero, below zero or not a number is refused; `.` and `,` both work
+- [x] A line with a typed rate saves on a day the list has no rate for
+- [x] When the date changes, a rate that differs from the list's rate for the old date is kept, and one that equals it follows the list to the new date
+- [x] A move to a wallet of another currency takes the list's rate for the new currency; a move within one currency keeps the rate
+- [x] `rate:` on a line with no `>` no longer says it comes in milestone 8
+- [x] "Reads as" has a Rate row only in a wallet of another currency, saying "from your rates" or "typed"
+- [x] The details pane has a Rate row only in a wallet of another currency; typing changes it, clearing puts back the list's rate for the row's date
+- [x] The More cell writes `rate:` only when the stored rate differs from the list's rate for the row's date; it reads `rate:`, and a missing one puts the list's rate back
+- [x] Written back as a quick line it has `rate:` only when it differs from the list's, and reads again to the same fields
+- [x] The day total in the main currency uses the row's own rate
+- [x] Stories: a details pane with a typed rate
+
+## Comments
+
+Choices where the spec is silent:
+
+- The refusal in a main currency wallet reads "TMT is the main currency, so its rate is always 1.", in the quick line, in More and from the database.
+- The Rate row of "Reads as" says "none for this day" when the list has no rate for the day and none is typed, as Enter will be refused.
+- "Stored as" in the details writes `1 USD = 19.5 TMT`. The Wallet row there now says only the currency.
+- A rate typed in the More cell of a row that is not saved yet keeps that row on its wallet, so a later change of the wallet at the top does not put the rate on another currency. Picking a wallet of another currency for the row itself drops the typed rate, as for a saved row.
+- "Repeat the last row" does not copy a rate.
+- When a rate of the list is changed later, older rows keep their rate, as before. They then differ from the list, so More and the quick line show `rate:` for them, and a date change keeps it (Further Notes, choice 11).
+- The day total already used each row's own rate; a test in `day-cards.test.ts` proves it.

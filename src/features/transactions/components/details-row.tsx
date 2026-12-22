@@ -34,6 +34,7 @@ const titles: Record<DetailField, string> = {
   'original amount': 'Original amount',
   'implied rate': 'Implied rate',
   refund: 'Refund',
+  rate: 'Rate',
   wallet: 'Wallet',
   people: 'People',
   tags: 'Tags',
@@ -142,6 +143,7 @@ export function DetailsRow({
           ? 'not kept'
           : storedAs(field, row, {
               currency: lists.currency,
+              mainCurrency: lists.rates.main,
               categoryKind,
               itemName,
               productName,
