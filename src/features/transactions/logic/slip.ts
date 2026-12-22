@@ -78,5 +78,7 @@ export const headerRow = ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   toFinish: false,
 })

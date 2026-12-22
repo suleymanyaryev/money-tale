@@ -37,7 +37,8 @@ export function suggestionsFor(
   }
   const sources = {
     item: lists.items,
-    category: lists.categories,
+    // By name, as one the user gave this name earlier cannot be typed either.
+    category: lists.categories.filter(({ name }) => name.toLowerCase() !== 'transfer'),
     wallet: lists.wallets,
     person: lists.people,
     event: lists.events,

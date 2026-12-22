@@ -6,6 +6,7 @@ import { dayHeading } from '../logic/days'
 import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
+import { periodForReading } from '../logic/period'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
 import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
@@ -149,6 +150,9 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
+    ...(fields.periodStart === null
+      ? []
+      : [{ field: 'Period', value: periodForReading(fields), source: 'typed' }]),
     ...rateRows(fields, rates),
     {
       field: 'Category',

@@ -1,4 +1,6 @@
+import type { PeriodOrNone } from '@/shared/date/period'
 import { eventText, peopleText, tagsText } from './marker-text'
+import { periodForReading } from './period'
 
 interface RowDetails {
   /** Shown here only next to an item, as the row's title is the item otherwise. */
@@ -11,7 +13,12 @@ interface RowDetails {
 }
 
 export const rowDetails = (
-  row: { personIds: string[]; tagIds: string[]; eventId: string | null; note: string },
+  row: PeriodOrNone & {
+    personIds: string[]
+    tagIds: string[]
+    eventId: string | null
+    note: string
+  },
   { categoryName, people, tags, events, walletName }: RowDetails,
 ) =>
   [
@@ -19,6 +26,7 @@ export const rowDetails = (
     peopleText(row.personIds, people),
     tagsText(row.tagIds, tags),
     eventText(row.eventId, events),
+    periodForReading(row),
     row.note,
     walletName,
   ]

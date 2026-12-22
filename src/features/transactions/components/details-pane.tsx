@@ -38,7 +38,7 @@ interface DetailsPaneProps {
   names: MarkerNames
   lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */
-  categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   rates: RateList
 }

@@ -194,6 +194,7 @@ it('does not offer Merge when no active category of the same kind is left to mer
     { id: 'solo', name: 'Solo', kind: 'expense', parent_id: null, archived: 0 },
     { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
     { id: 'pay', name: 'Pay', kind: 'income', parent_id: null, archived: 0 },
+    { id: 'commission', name: 'Commission', kind: 'expense', parent_id: null, archived: 0 },
   ]
   useChosenCategory.setState({ chosen: 'solo' })
   expect(find('Merge category')).toBeUndefined()

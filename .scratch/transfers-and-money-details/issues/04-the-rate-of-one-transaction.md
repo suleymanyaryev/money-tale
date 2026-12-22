@@ -28,7 +28,7 @@ Choices where the spec is silent:
 - The refusal in a main currency wallet reads "TMT is the main currency, so its rate is always 1.", in the quick line, in More and from the database.
 - The Rate row of "Reads as" says "none for this day" when the list has no rate for the day and none is typed, as Enter will be refused.
 - "Stored as" in the details writes `1 USD = 19.5 TMT`. The Wallet row there now says only the currency.
-- A rate typed in the More cell of a row that is not saved yet keeps that row on its wallet, so a later change of the wallet at the top does not put the rate on another currency. If the wallet of the row itself is changed before it is saved, the typed rate stays and has to be cleared in More.
+- A rate typed in the More cell of a row that is not saved yet keeps that row on its wallet, so a later change of the wallet at the top does not put the rate on another currency. Picking a wallet of another currency for the row itself drops the typed rate, as for a saved row.
 - "Repeat the last row" does not copy a rate.
 - When a rate of the list is changed later, older rows keep their rate, as before. They then differ from the list, so More and the quick line show `rate:` for them, and a date change keeps it (Further Notes, choice 11).
 - The day total already used each row's own rate; a test in `day-cards.test.ts` proves it.

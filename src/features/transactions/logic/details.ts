@@ -6,6 +6,7 @@ import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { typedRateText, type RateList } from './list-rate'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { periodText } from './period'
 import { quantityText } from './quantity-text'
 
 export const detailFields = [
@@ -16,6 +17,7 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'period',
   'rate',
   'wallet',
   'people',
@@ -63,8 +65,8 @@ export const detailDate = (date: string) =>
 interface StoredContext {
   currency: CurrencyCode
   mainCurrency: CurrencyCode
-  /** Missing when the transaction has no category. */
-  categoryKind: 'expense' | 'income' | undefined
+  /** Missing when the transaction has no category, null for the built-in Transfer. */
+  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
   /** Missing when the transaction has no event. */
@@ -85,6 +87,9 @@ export function storedAs(
       return namedOne('product', productName)
     }
     case 'category': {
+      if (categoryKind === null) {
+        return 'built in, neither expense nor income'
+      }
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
     }
     case 'amount': {
@@ -100,6 +105,9 @@ export function storedAs(
       return row.priceBeforeDiscount === null
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
+    }
+    case 'period': {
+      return monthsStored(row)
     }
     case 'rate': {
       return `1 ${currency} = ${row.rate} ${mainCurrency}`
@@ -132,6 +140,15 @@ export function storedAs(
       return linkedOne(row.receiptId)
     }
   }
+}
+
+function monthsStored({ periodStart, periodEnd }: ListedTransaction) {
+  if (periodStart === null) {
+    return 'none'
+  }
+  return periodStart === periodEnd
+    ? `one month, ${periodStart}`
+    : `from ${periodStart} to ${periodEnd}`
 }
 
 const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
@@ -184,6 +201,7 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    row.periodStart !== null && `period:${periodText(row)}`,
     typedRateText(row, wallet.currency, rates),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,

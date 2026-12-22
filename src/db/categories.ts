@@ -1,3 +1,4 @@
+import { builtInCategories, isBuiltInCategory } from '@/shared/category/built-in-categories'
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
 import { db, powerSync } from './database'
@@ -6,7 +7,7 @@ import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
-/** Every category, archived ones too. The tree and the colour of a child are worked out by the page. */
+/** Every category, archived and built-in ones too. The tree and the colour of a child are worked out by the page. */
 export const categoriesQuery = db
   .selectFrom('categories')
   .select(['id', 'name', 'kind', 'parent_id', 'icon', 'color', 'archived'])
@@ -27,8 +28,10 @@ export interface CategoryDraft {
   color: CategoryColor | null
 }
 
-type CategoryRow = Database['categories']
-type CategoryKind = CategoryRow['kind']
+type StoredCategory = Database['categories']
+type CategoryKind = NonNullable<StoredCategory['kind']>
+/** One the user manages, so not a built-in one. */
+type CategoryRow = StoredCategory & { kind: CategoryKind }
 
 export async function saveCategory(draft: CategoryDraft) {
   const name = draft.name.trim()
@@ -43,6 +46,7 @@ export async function saveCategory(draft: CategoryDraft) {
 
 async function insertCategory(tx: WriteTx, name: string, draft: CategoryDraft) {
   const parent = draft.parentId ? await readParent(tx, draft.parentId) : undefined
+  assertNotReserved(name)
   const kind = parent?.kind ?? draft.kind
   await assertNameFree(tx, name, { kind, parentId: draft.parentId })
 
@@ -70,6 +74,10 @@ async function updateCategory(tx: WriteTx, id: string, name: string, draft: Cate
   const row = await readCategory(tx, id)
   if (row.archived) {
     throw new IntegrityError('An archived category cannot be changed. Bring it back first.')
+  }
+  // A name from before the app had its own is kept.
+  if (name.toLowerCase() !== row.name.toLowerCase()) {
+    assertNotReserved(name)
   }
 
   let kind = row.kind
@@ -119,8 +127,16 @@ async function updateCategory(tx: WriteTx, id: string, name: string, draft: Cate
 
 async function readCategory(tx: WriteTx, id: string, subject?: string) {
   await assertExists(tx, 'categories', id, subject)
-  return (await tx.getOptional<CategoryRow>('SELECT * FROM categories WHERE id = ?', [id]))!
+  const row = (await tx.getOptional<StoredCategory>('SELECT * FROM categories WHERE id = ?', [id]))!
+  if (!isOfUser(row)) {
+    throw new IntegrityError(
+      `“${row.name}” is built in. It cannot be changed, merged, archived or deleted, or hold other categories.`,
+    )
+  }
+  return row
 }
+
+const isOfUser = (row: StoredCategory): row is CategoryRow => !isBuiltInCategory(row.id)
 
 async function readParent(tx: WriteTx, id: string) {
   const parent = await readCategory(tx, id, 'The parent')
@@ -137,6 +153,15 @@ const sayNameTaken = (message: string) => (error: unknown) => {
   throw error instanceof NameTakenError ? new NameTakenError(message) : error
 }
 
+const isReserved = (name: string) =>
+  builtInCategories.some((category) => category.name.toLowerCase() === name.toLowerCase())
+
+function assertNotReserved(name: string) {
+  if (isReserved(name)) {
+    throw new NameTakenError('A built-in category has this name. Use another.')
+  }
+}
+
 /** A name is used once under a parent, and once among the top-level categories of a kind. */
 async function assertNameFree(
   tx: WriteTx,
@@ -144,6 +169,10 @@ async function assertNameFree(
   place: { kind: CategoryKind; parentId: string | null },
   exceptId?: string,
 ) {
+  // Only a category from before the built-in ones gets here with such a name. Theirs is no clash.
+  if (isReserved(name)) {
+    return
+  }
   const sameGroup: Record<string, string | null> = place.parentId
     ? { parent_id: place.parentId }
     : { parent_id: null, kind: place.kind }
@@ -162,7 +191,7 @@ async function assertNameFree(
 /** Returns the ids it changed, so that undo can bring back exactly those. */
 export async function archiveCategory(id: string) {
   return powerSync.writeTransaction(async (tx) => {
-    await assertExists(tx, 'categories', id)
+    await readCategory(tx, id)
     const rows = await tx.getAll<{ id: string }>(
       'SELECT id FROM categories WHERE archived = 0 AND (id = ? OR parent_id = ?)',
       [id, id],
