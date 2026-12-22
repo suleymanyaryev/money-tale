@@ -700,6 +700,33 @@ describe('a discount on the receipt', () => {
     ])
   })
 
+  it('leaves a refund as it is, and still gets a line of income', async () => {
+    for (const [id, kind] of [
+      ['food', 'expense'],
+      ['found', 'income'],
+    ]) {
+      await tx.execute(
+        'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, 0, ?, ?)',
+        [id, id, kind, 'car', 'blue', 'now', 'now'],
+      )
+    }
+    await startReceipt(header)
+    await addReceiptLine(line({ categoryId: 'food' }))
+    const refund = await addReceiptLine(line({ categoryId: 'food', amount: 1200, refund: true }))
+    await addReceiptLine(line({ categoryId: 'found', amount: 300 }))
+
+    const { before } = await discountReceipt(takeOne)
+
+    expect(before.map(({ amount }) => amount)).toEqual([-1500, 300])
+    const [, after] = await stored()
+    expect(after).toEqual(refund)
+    expect(await rowsOf(receiptLinesQuery(refund.receipt_id!))).toMatchObject([
+      { refund: 0 },
+      { refund: 1, amount: 1200 },
+      { refund: 0 },
+    ])
+  })
+
   it('gets no lines before the first one', async () => {
     await startReceipt(header)
     const spread = vi.fn(() => [])

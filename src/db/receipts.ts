@@ -324,7 +324,8 @@ type LinePrice = Pick<DiscountableLine, 'id' | 'amount' | 'priceBeforeDiscount'>
 
 /**
  * `spread` gives the new prices, or throws to refuse. It gets the lines as this write finds them, so
- * a line another tab has just added is discounted too. Returns what `undoDiscount` needs.
+ * a line another tab has just added is discounted too, but never a refund, as money back has no
+ * discount. Returns what `undoDiscount` needs.
  */
 export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice[]) {
   return powerSync.writeTransaction(async (tx) => {
@@ -338,7 +339,9 @@ export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice
             JOIN wallets AS own ON own.id = line.wallet_id
             JOIN receipts ON receipts.id = line.receipt_id
             JOIN wallets AS header ON header.id = receipts.wallet_id
-            WHERE line.receipt_id = ? ORDER BY line.position`,
+            LEFT JOIN categories ON categories.id = line.category_id
+            WHERE line.receipt_id = ? AND NOT (line.amount > 0 AND categories.kind = 'expense')
+            ORDER BY line.position`,
             [open.id],
           )
         : []
