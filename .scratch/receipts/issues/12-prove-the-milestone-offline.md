@@ -6,12 +6,17 @@ Spec: `../spec.md` (Testing Decisions, 4; Further Notes, When this ships). Miles
 
 **Blocked by:** 01 to 11 (every other ticket)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The end-to-end test runs the flow above offline and by keyboard only, beside the earlier milestones' flows
-- [ ] A receipt of twenty lines is entered and closed without the mouse (in this test or a page test)
-- [ ] Data from milestone 5 opens unchanged after the update
-- [ ] The Transactions page is readable at phone width with a receipt open, in light and dark; the report says that only an emulated phone was used
-- [ ] Every "Done when" box in `docs/milestones/06-receipts.md` is covered by a test and ticked, and the common list in `docs/milestones/README.md` holds
-- [ ] The feature scope's "The entering place" describes the slip, the grid showing one receipt at a time, the markers in the slip's fields, and receipts as folding rows in the day cards; the architecture document's line about the transactions feature names receipts
-- [ ] `pnpm check` and `pnpm build && pnpm e2e` pass
+- [x] The end-to-end test runs the flow above offline and by keyboard only, beside the earlier milestones' flows
+- [x] A receipt of twenty lines is entered and closed without the mouse (in this test or a page test)
+- [x] Data from milestone 5 opens unchanged after the update
+- [x] The Transactions page is readable at phone width with a receipt open, in light and dark; the report says that only an emulated phone was used
+- [x] Every "Done when" box in `docs/milestones/06-receipts.md` is covered by a test and ticked, and the common list in `docs/milestones/README.md` holds
+- [x] The feature scope's "The entering place" describes the slip, the grid showing one receipt at a time, the markers in the slip's fields, and receipts as folding rows in the day cards; the architecture document's line about the transactions feature names receipts
+- [x] `pnpm check` and `pnpm build && pnpm e2e` pass
+
+## Comments
+
+- Milestone 5 data was checked once by hand: data entered in a build of `main` was opened after the in-app update to this build, and the list, balances and unsent text were the same. The lasting test is only on the database query (`src/db/transactions.test.ts`), as the repo keeps no old build.
+- Phone width was only emulated (375 px in Chrome and WebKit), not checked on a real phone.
