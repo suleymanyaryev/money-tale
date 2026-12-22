@@ -1,5 +1,6 @@
 import { sql } from 'kysely'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { isMeasure } from '@/shared/quantity/quantity'
 import { db, powerSync } from './database'
 import { assertUnique } from './integrity'
 import type { WriteTx } from './migrations'
@@ -31,6 +32,30 @@ export async function addUnit(name: string) {
     ])
     return row
   })
+}
+
+/** What a size needs, on a transaction and as the usual one of a product. */
+export function assertSize({
+  unitId,
+  sizeQuantity,
+  sizeUnitId,
+}: {
+  unitId: string | null
+  sizeQuantity: number | null
+  sizeUnitId: string | null
+}) {
+  if ((sizeQuantity === null) !== !sizeUnitId) {
+    throw new IntegrityError('A size needs both its number and its unit.')
+  }
+  if (sizeQuantity === null) {
+    return
+  }
+  if (sizeQuantity <= 0) {
+    throw new IntegrityError('A size is more than zero.')
+  }
+  if (!unitId || isMeasure(unitId)) {
+    throw new IntegrityError('A size needs a counted unit, such as pack.')
+  }
 }
 
 function checkedName(name: string) {

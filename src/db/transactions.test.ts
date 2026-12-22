@@ -7,6 +7,7 @@ import {
   changeTransaction,
   deleteTransaction,
   lastCategoryOfItemsQuery,
+  lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
   restoreTransaction,
   transactionsByIdsQuery,
@@ -966,6 +967,162 @@ describe('the quantity', () => {
 
     const { sql, parameters } = lastUnitOfItemsQuery.compile()
     expect(await tx.getAll(sql, [...parameters])).toEqual([{ itemId: 'potato', unitId: 'kg' }])
+  })
+})
+
+describe('the product', () => {
+  beforeEach(async () => {
+    for (const id of ['kg', 'pack', 'bottle']) {
+      await tx.execute('INSERT INTO units (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+        id,
+        id,
+        'now',
+        'now',
+      ])
+    }
+    await insertItem('powder')
+    await insertItem('potato')
+    await insertProduct('persil', { unitId: 'pack', sizeQuantity: 3000, sizeUnitId: 'kg' })
+    await insertProduct('ariel')
+  })
+
+  async function insertProduct(
+    id: string,
+    { unitId = null, sizeQuantity = null, sizeUnitId = null }: Partial<Usual> = {},
+  ) {
+    await tx.execute(
+      'INSERT INTO products (id, name, item_id, unit_id, size_quantity, size_unit_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, id, 'powder', unitId, sizeQuantity, sizeUnitId, 'now', 'now'],
+    )
+  }
+  interface Usual {
+    unitId: string | null
+    sizeQuantity: number | null
+    sizeUnitId: string | null
+  }
+  const usualOf = (id: string) =>
+    tx.getOptional(
+      'SELECT unit_id AS unitId, size_quantity AS sizeQuantity, size_unit_id AS sizeUnitId FROM products WHERE id = ?',
+      [id],
+    )
+  const noUsual = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+
+  it.each([null, 'potato', 'gone'])(
+    'is stored with its own item when the draft names the item %s',
+    async (itemId) => {
+      const row = await addTransaction(draft({ productId: 'persil', itemId }))
+
+      expect(await stored(row.id)).toMatchObject({ product_id: 'persil', item_id: 'powder' })
+      for (const query of [transactionsOfMonthQuery('2026-12'), transactionsByIdsQuery([row.id])]) {
+        const { sql, parameters } = query.compile()
+        expect(await tx.getAll(sql, [...parameters])).toMatchObject([
+          { productId: 'persil', itemId: 'powder' },
+        ])
+      }
+    },
+  )
+
+  it('is empty when none is given, and refused when it is gone', async () => {
+    const row = await addTransaction(draft({ itemId: 'potato' }))
+    expect(await stored(row.id)).toMatchObject({ product_id: null, item_id: 'potato' })
+
+    await expect(addTransaction(draft({ productId: 'gone' }))).rejects.toThrow(
+      'The product no longer exists',
+    )
+    await expect(changeTransaction(row.id, { productId: 'gone' })).rejects.toThrow(
+      'The product no longer exists',
+    )
+    expect(await stored(row.id)).toEqual(row)
+  })
+
+  it('brings its item when it is set by a change, and leaves it when it is cleared', async () => {
+    const row = await addTransaction(draft({ itemId: 'potato' }))
+
+    await changeTransaction(row.id, { productId: 'persil', itemId: 'potato' })
+    expect(await stored(row.id)).toMatchObject({ product_id: 'persil', item_id: 'powder' })
+
+    await changeTransaction(row.id, { productId: null })
+    expect(await stored(row.id)).toMatchObject({ product_id: null, item_id: 'powder' })
+  })
+
+  it('goes when the item changes to another or is cleared, and stays with its own', async () => {
+    const row = await addTransaction(draft({ productId: 'persil' }))
+
+    await changeTransaction(row.id, { itemId: 'powder' })
+    expect(await stored(row.id)).toMatchObject({ product_id: 'persil', item_id: 'powder' })
+    await changeTransaction(row.id, { itemId: 'potato' })
+    expect(await stored(row.id)).toMatchObject({ product_id: null, item_id: 'potato' })
+
+    await changeTransaction(row.id, { productId: 'persil' })
+    await changeTransaction(row.id, { itemId: null })
+    expect(await stored(row.id)).toMatchObject({ product_id: null, item_id: null })
+  })
+
+  it('stays when any other field changes', async () => {
+    const row = await addTransaction(draft({ productId: 'persil' }))
+
+    await changeTransaction(row.id, { amount: 900, note: 'fixed', categoryId: null })
+    expect(await stored(row.id)).toMatchObject({ product_id: 'persil', item_id: 'powder' })
+  })
+
+  it('comes back when a deleted transaction is restored, unless it is gone', async () => {
+    const row = await addTransaction(draft({ productId: 'persil' }))
+
+    await restoreTransaction(await deleteTransaction(row.id))
+    expect(await stored(row.id)).toEqual(row)
+
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute('DELETE FROM products WHERE id = ?', ['persil'])
+    await expect(restoreTransaction(deleted)).rejects.toThrow('The product no longer exists')
+  })
+
+  it('takes the unit and size of the first line that gives it one, and keeps them after', async () => {
+    await addTransaction(draft({ productId: 'ariel' }))
+    await addTransaction(draft({ productId: 'ariel', quantity: 1000 }))
+    expect(await usualOf('ariel')).toEqual(noUsual)
+
+    const size = { sizeQuantity: 4000, sizeUnitId: 'kg' }
+    await addTransaction(draft({ productId: 'ariel', quantity: 2000, unitId: 'pack', ...size }))
+    expect(await usualOf('ariel')).toEqual({ unitId: 'pack', ...size })
+
+    await addTransaction(draft({ productId: 'ariel', quantity: 1000, unitId: 'bottle' }))
+    expect(await usualOf('ariel')).toEqual({ unitId: 'pack', ...size })
+  })
+
+  it('takes them from a change of the product or the unit, but not of another field', async () => {
+    const row = await addTransaction(draft({ quantity: 1000, unitId: 'pack' }))
+    await changeTransaction(row.id, { productId: 'ariel' })
+    expect(await usualOf('ariel')).toEqual({ ...noUsual, unitId: 'pack' })
+
+    await tx.execute('UPDATE products SET unit_id = NULL WHERE id = ?', ['ariel'])
+    await changeTransaction(row.id, { note: 'fixed' })
+    expect(await usualOf('ariel')).toEqual(noUsual)
+    await changeTransaction(row.id, { unitId: 'bottle' })
+    expect(await usualOf('ariel')).toEqual({ ...noUsual, unitId: 'bottle' })
+  })
+
+  it('takes nothing from a line that is refused', async () => {
+    const refused = draft({ productId: 'ariel', quantity: 1000, unitId: 'pack', sizeQuantity: 1 })
+    await expect(addTransaction(refused)).rejects.toThrow(IntegrityError)
+    expect(await usualOf('ariel')).toEqual(noUsual)
+  })
+
+  it('has the category of its newest transaction that has one', async () => {
+    await insertCategory('category-food', 'expense')
+    for (const [day, categoryId, productId] of [
+      ['01', seed.expense, 'persil'],
+      ['02', 'category-food', 'persil'],
+      ['03', null, 'persil'],
+      ['04', seed.expense, null],
+    ] as const) {
+      const { id } = await addTransaction(draft({ categoryId, productId, itemId: 'powder' }))
+      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [day, id])
+    }
+
+    const { sql, parameters } = lastCategoryOfProductsQuery.compile()
+    expect(await tx.getAll(sql, [...parameters])).toEqual([
+      { productId: 'persil', categoryId: 'category-food' },
+    ])
   })
 })
 
