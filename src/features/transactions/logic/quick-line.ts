@@ -118,7 +118,8 @@ interface QuickLineInput {
   text: string
   /** The active ones. */
   categories: Named[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
   items: Named[]
   people: Named[]
@@ -194,15 +195,23 @@ export function readQuickLine({
   receipt,
   today,
 }: QuickLineInput): QuickLineReading {
-  const topCurrency = wallets.find((wallet) => wallet.id === walletId)?.currency
-  if (!topCurrency) {
+  const topWallet = wallets.find((wallet) => wallet.id === walletId)
+  if (!topWallet) {
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
   const { slots, typing } = readSlots(
     text,
     wordsOf(text),
-    { categories, wallets, items, people, tags, events, shops },
+    {
+      categories,
+      wallets: wallets.filter(({ archived }) => !archived),
+      items,
+      people,
+      tags,
+      events,
+      shops,
+    },
     today,
     receipt,
   )
@@ -213,7 +222,8 @@ export function readQuickLine({
       (slot): slot is Extract<Piece, { kind: 'wallet' }> =>
         'kind' in slot && slot.kind === 'wallet',
     )
-  const currency = wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topCurrency
+  const currency =
+    wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const earlier = new Map<Piece['kind'], Piece>()
   const single = slots
     .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency)] : slot))
@@ -298,8 +308,9 @@ export function readQuickLine({
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
-  if (problem) {
-    return { pieces, typing, fields, cannotSave: problem.reason, warnings }
+  const cannotSave = problem?.reason ?? archivedReason(fields.walletId, topWallet)
+  if (cannotSave) {
+    return { pieces, typing, fields, cannotSave, warnings }
   }
   if (fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
@@ -320,6 +331,14 @@ export function readQuickLine({
   }
   return { pieces, typing, fields, draft, warnings }
 }
+
+const archivedReason = (
+  walletId: string,
+  { id, name, archived }: QuickLineInput['wallets'][number],
+) =>
+  archived && walletId === id
+    ? `“${name}” is archived. Bring it back, type $ and another wallet, or change it on the slip.`
+    : undefined
 
 export const wordsOf = (text: string) =>
   [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({

@@ -33,7 +33,8 @@ import { SuggestionList } from './suggestion-list'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** Every one, archived ones too, because the receipt may keep one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastCategories: Record<string, string>
@@ -102,7 +103,12 @@ export function QuickLine({
     ? suggestionsFor(
         typing.list,
         typing.text,
-        { items, categories, wallets, ...names },
+        {
+          items,
+          categories,
+          wallets: wallets.filter(({ archived }) => !archived),
+          ...names,
+        },
         typing.only,
       )
     : []

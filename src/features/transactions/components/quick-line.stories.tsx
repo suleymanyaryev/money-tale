@@ -12,8 +12,8 @@ const meta = preview.meta({
       { id: 'salary', name: 'Salary' },
     ],
     wallets: [
-      { id: 'cash', name: 'Cash', currency: 'TMT' },
-      { id: 'card', name: 'Card', currency: 'TMT' },
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
+      { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
     names: {

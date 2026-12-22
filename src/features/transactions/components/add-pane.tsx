@@ -123,7 +123,7 @@ export function AddPane({
       <Pane number={3} usable={adding} start={focusQuickLine} open={showAddPane}>
         <QuickLine
           categories={categories.filter(({ archived }) => !archived)}
-          wallets={wallets.filter(({ archived }) => !archived)}
+          wallets={wallets}
           items={items}
           names={names}
           lastCategories={lastCategories}

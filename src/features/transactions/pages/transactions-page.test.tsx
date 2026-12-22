@@ -3838,6 +3838,24 @@ describe('a receipt', () => {
     expect(useList.getState().month).toBeUndefined()
   })
 
+  it('takes a line with its own wallet while the wallet of the header is archived', async () => {
+    stored.wallets = [...stored.wallets, wallet('old', 'Old', 0, { archived: 1 })]
+    stored.openReceipt = { ...receiptOf('r1'), walletId: 'old' }
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    expect(box().getByText('Old')).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText(/^Nothing saved. “Old” is archived/)).toBeTruthy()
+
+    await user.keyboard(' $')
+    expect(options()).not.toContain('Old')
+    await user.keyboard('cash{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ walletId: 'cash', amount: 2000 }),
+    )
+  })
+
   it('checks the sum against the printed total as lines are added, changed and deleted', async () => {
     const user = await startReceiptByKey()
     const check = within(totalCheck())

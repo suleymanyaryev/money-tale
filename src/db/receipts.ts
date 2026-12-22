@@ -215,7 +215,6 @@ async function placeAtEnd(tx: WriteTx) {
   }
 
   const { formerId: id = crypto.randomUUID(), ...header } = open
-  await readWallet(tx, header.walletId)
   await assertNamesExist(tx, header)
   const now = new Date().toISOString()
   await insertReceipt(tx, {
