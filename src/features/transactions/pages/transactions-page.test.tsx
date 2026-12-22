@@ -1542,6 +1542,216 @@ describe('events and shops', () => {
 
 const examples = () => screen.queryByRole('list', { name: 'Example lines' })
 
+const statusText = () => screen.getByRole('status').textContent
+const textarea = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Quick line' })
+const joined = (...typed: string[]) => typed.join('\n')
+// happy-dom moves the cursor without the event that a browser sends.
+const putCursorAt = (at: number) => {
+  textarea().setSelectionRange(at, at)
+  fireEvent(document, new Event('selectionchange'))
+}
+const savedAmounts = () =>
+  addTransaction.mock.calls.map(([draft]) => (draft as { amount: number }).amount)
+
+describe('several lines', () => {
+  it('are saved when pasted, in their order, and the unreadable one stays', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(
+      '/taxi 1\r\n/taxi 2\r\n\r\n/taxi 3\r\nmango 4\r\n/taxi 5\r\n/taxi 6\r\n/taxi 7\r\n/taxi 8\r\n/taxi 9\r\n/taxi 10\r\n',
+    )
+
+    expect(savedAmounts()).toEqual([100, 200, 300, 500, 600, 700, 800, 900, 1000])
+    expect(within(grid()).getAllByText('Taxi')).toHaveLength(9)
+    expect(textarea().value).toBe('mango 4')
+    expect(stored.settings['quick-line-text']).toBe('mango 4')
+    expect(statusText()).toBe('9 saved, 1 left. No item “mango”. Pick one, or choose Create …')
+    expect(addItem).not.toHaveBeenCalled()
+  })
+
+  it('make no person, tag, event or shop when pasted', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('1 @ali', '2 #new', '3 ^new', '4 shop:new'))
+
+    expect(textarea().value).toBe(joined('1 @ali', '2 #new', '3 ^new', '4 shop:new'))
+    expect(statusText()).toContain('0 saved, 4 left. No person “ali”.')
+    for (const add of [addPerson, addTag, addEvent, addShop, addTransaction]) {
+      expect(add).not.toHaveBeenCalled()
+    }
+  })
+
+  it('leave no blank line behind when the only one is unreadable', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste('mango 4\n')
+
+    expect(textarea().value).toBe('mango 4')
+    expect(statusText()).toBe('Nothing saved. No item “mango”. Pick one, or choose Create …')
+  })
+
+  it('say how many were saved when none is left', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('1', '2'))
+
+    expect(textarea().value).toBe('')
+    expect(statusText()).toBe('2 saved')
+    await user.type(quickLine(), '3')
+    expect(statusText()).toContain('Enter saves the line')
+  })
+
+  it('are only inserted when the pasted text has no line break', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi ')
+    await user.paste('20')
+
+    expect(textarea().value).toBe('/taxi 20')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('take the text already typed as the start of the first one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi {ArrowLeft}')
+    await user.paste(joined('20', '30'))
+
+    expect(addTransaction).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ amount: 2000, categoryId: 'taxi' }),
+    )
+    expect(savedAmounts()).toEqual([2000, 3000])
+  })
+
+  it('replace the selected text when pasted', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango')
+    textarea().select()
+    await user.paste(joined('20', '30'))
+
+    expect(savedAmounts()).toEqual([2000, 3000])
+  })
+
+  it('are all entered on Enter, and one that saving refuses stays too', async () => {
+    stored.settings = { 'quick-line-text': joined('/taxi 1', '2 $card', 'mango 3 ') }
+    const add = addTransaction.getMockImplementation()!
+    addTransaction.mockImplementation((draft: { walletId: string }) =>
+      draft.walletId === 'card'
+        ? Promise.reject(new IntegrityError('No USD rate on 18 Dec'))
+        : (add(draft) as unknown),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    expect(textarea().value).toBe(joined('/taxi 1', '2 $card', 'mango 3 '))
+
+    await user.click(quickLine())
+    await user.keyboard('{Enter}')
+
+    expect(textarea().value).toBe(joined('2 $card', 'mango 3 '))
+    expect(statusText()).toBe('1 saved, 2 left. No USD rate on 18 Dec')
+  })
+
+  it('are read and suggested for the line with the cursor, first the first one left', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('1 mango', '2', '7 @w'))
+
+    expect(textarea().selectionStart).toBe('1 mango'.length)
+    expect(box().getByText('Amount').nextSibling?.textContent).toContain('1.00')
+    expect(options()).toEqual(['Create “mango”'])
+
+    putCursorAt(joined('1 mango', '7 @w').length)
+    expect(box().getByText('Amount').nextSibling?.textContent).toContain('7.00')
+    expect(options()).toEqual(['Wife', 'Create “w”'])
+  })
+
+  it('change only at the line with the cursor when a suggestion is taken', async () => {
+    stored.settings = { 'quick-line-text': joined('5 br', '7 @w') }
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    putCursorAt(4)
+    expect(options()).toEqual(['Bread', 'Create “br”'])
+    await user.keyboard('{Tab}')
+
+    expect(textarea().value).toBe(joined('5 Bread ', '7 @w'))
+    expect(textarea().selectionStart).toBe('5 Bread '.length)
+    await user.keyboard('6')
+    expect(textarea().value).toBe(joined('5 Bread 6', '7 @w'))
+  })
+
+  it('keep what is typed in the middle while "Create …" is still being made', async () => {
+    stored.settings = { 'quick-line-text': joined('5 @ali', '7 @w') }
+    let created!: () => void
+    addPerson.mockImplementation(
+      (name: string) =>
+        new Promise((resolve) => {
+          created = () => resolve({ id: `new-${name}`, name })
+        }),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    putCursorAt(6)
+    await user.keyboard('{Tab} @bo')
+    await act(async () => {
+      created()
+      await Promise.resolve()
+    })
+
+    expect(textarea().value).toBe(joined('5 @ali @bo', '7 @w'))
+  })
+
+  it('go one at a time on Esc, the one with the cursor', async () => {
+    stored.settings = { 'quick-line-text': joined('1 mango', '2 mango', '3 mango') }
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    putCursorAt(10)
+    await user.keyboard('{Escape}')
+
+    expect(textarea().value).toBe(joined('1 mango', '3 mango'))
+  })
+
+  it('are entered once when Enter is pressed again while they are being saved', async () => {
+    let finish!: () => void
+    addTransaction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ id: 't1' })
+        }),
+    )
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20{Enter}{Enter}')
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finish()
+      await Promise.resolve()
+    })
+    expect(textarea().value).toBe('')
+  })
+})
+
 describe('the example lines', () => {
   it('show six lines, with a person and a tag, while the batch is empty and nothing is typed', () => {
     render(<TransactionsPage />)
