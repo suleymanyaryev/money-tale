@@ -284,6 +284,9 @@ interface AddedIn {
 export const addToReceipt = (id: string): Promise<AddedIn> =>
   powerSync.writeTransaction(async (tx) => {
     const before = await readTransaction(tx, id)
+    if (before.transfer_id) {
+      throw new IntegrityError('A receipt holds only what was bought, not a transfer or its fee.')
+    }
     assertInNoReceipt(before)
     const { place, date, shopId } = await placeAtEnd(tx)
     await updateTransaction(tx, id, { date, shopId })

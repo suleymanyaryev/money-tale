@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { addTransaction, deleteTransaction, transactionsOfMonthQuery } from './transactions'
-import { addTransfer } from './transfers'
-import { saveWallet, walletsQuery } from './wallets'
+import { addToReceipt, startReceipt } from './receipts'
+import {
+  addTransaction,
+  changeTransaction,
+  deleteTransaction,
+  transactionsOfMonthQuery,
+  type TransactionDraft,
+} from './transactions'
+import { addTransfer, deleteTransfer, restoreTransfer, transferIdOf } from './transfers'
+import { archiveWallet, saveWallet, walletsQuery } from './wallets'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -252,14 +259,177 @@ describe('a fee on a transfer', () => {
   })
 })
 
-describe('the ordinary functions', () => {
-  it('do not delete one half alone', async () => {
-    const { out } = await addTransfer(draft())
+describe('deleting a transfer', () => {
+  const everything = async () => ({
+    rows: await allRows(),
+    tags: await tx.getAll('SELECT * FROM transaction_tags ORDER BY id'),
+  })
+  const taxi = () =>
+    addTransaction({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 500,
+      categoryId: 'taxi',
+      itemId: null,
+      personIds: [],
+      eventId: null,
+      shopId: null,
+      tagIds: ['gift'],
+      note: '',
+      toFinish: false,
+    })
+  const add = (extra = {}) =>
+    addTransfer(draft({ fee: 500, tagIds: ['gift', 'home-ag'], note: 'savings', ...extra }))
 
-    await expect(deleteTransaction(out.id)).rejects.toThrow(IntegrityError)
-    expect(await allRows()).toHaveLength(2)
+  it('removes both halves, the fee and the tag links, and nothing else', async () => {
+    await taxi()
+    await addTransfer(draft({ tagIds: ['gift'] }))
+    const before = await everything()
+    const balancesBefore = await balances()
+
+    const { out } = await add()
+    await deleteTransfer(out.transfer_id!)
+
+    expect(await everything()).toEqual(before)
+    expect(await balances()).toEqual(balancesBefore)
+  })
+
+  it('is undone to the same rows and links, with their rates and times', async () => {
+    await insertWallet('dollars-2', 'USD')
+    await tx.execute(
+      "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r', 'USD', 19.5, '2026-12-01', 'now', 'now')",
+    )
+    const { out } = await add({ fromWalletId: 'dollars', toWalletId: 'dollars-2' })
+    const before = await everything()
+    const balancesBefore = await balances()
+    expect(before.rows).toHaveLength(3)
+    expect(before.tags).toHaveLength(4)
+
+    const deleted = await deleteTransfer(out.transfer_id!)
+    await tx.execute("UPDATE rates SET rate = 20 WHERE id = 'r'")
+    await restoreTransfer(deleted)
+
+    expect(await everything()).toEqual(before)
+    expect(await balances()).toEqual(balancesBefore)
+  })
+
+  it('is refused when the transfer has gone', async () => {
+    const { out } = await add()
+    await deleteTransfer(out.transfer_id!)
+    await expect(deleteTransfer(out.transfer_id!)).rejects.toThrow('The transfer no longer exists.')
+  })
+
+  it.each([
+    ['the from wallet has gone', "DELETE FROM wallets WHERE id = 'cash'", 'The wallet no longer'],
+    ['the to wallet has gone', "DELETE FROM wallets WHERE id = 'home'", 'The wallet no longer'],
+    ['a tag has gone', "DELETE FROM tags WHERE id = 'gift'", 'The tag no longer exists'],
+  ])('is not undone when %s', async (_name, change, words) => {
+    const { out } = await add()
+    const deleted = await deleteTransfer(out.transfer_id!)
+    await tx.execute(change)
+
+    const failure = restoreTransfer(deleted)
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(words)
+    expect(await everything()).toEqual({ rows: [], tags: [] })
+  })
+
+  it.each(['cash', 'home'])('is not undone when the wallet %s is archived since', async (id) => {
+    const { out } = await add()
+    const deleted = await deleteTransfer(out.transfer_id!)
+    await saveWallet({ id, name: id, currency: 'TMT', openingBalance: 0 })
+    await archiveWallet(id)
+
+    await expect(restoreTransfer(deleted)).rejects.toThrow(`“${id}” is archived`)
+    expect(await everything()).toEqual({ rows: [], tags: [] })
+  })
+
+  it('starts from the id of any of its rows', async () => {
+    const { out, into, fee } = await add()
+    const { id } = await taxi()
+
+    for (const row of [out, into, fee!]) {
+      expect(await transferIdOf(row.id)).toBe(out.transfer_id)
+    }
+    expect(await transferIdOf(id)).toBeUndefined()
+    expect(await transferIdOf('gone')).toBeUndefined()
   })
 })
+
+describe.each(['out', 'into', 'fee'] as const)(
+  'the ordinary functions, given the %s row',
+  (part) => {
+    const idOf = async () => (await addTransfer(draft({ fee: 500 })))[part]!.id
+
+    it('do not delete it alone', async () => {
+      const id = await idOf()
+      const failure = deleteTransaction(id)
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow('A part of a transfer cannot be deleted alone.')
+      expect(await allRows()).toHaveLength(3)
+    })
+
+    it('do not change any field of it', async () => {
+      const changes: Required<TransactionDraft> = {
+        date: '2026-12-19',
+        walletId: 'cash',
+        amount: 700,
+        categoryId: 'taxi',
+        itemId: 'potato',
+        productId: 'chips',
+        personIds: ['son'],
+        eventId: 'ramadan',
+        shopId: 'bereket',
+        tagIds: ['gift'],
+        note: 'changed',
+        toFinish: true,
+        priceBeforeDiscount: 90_000,
+        originalAmount: 100,
+        originalCurrency: 'USD',
+        refund: true,
+        rate: 2,
+        quantity: 1000,
+        unitId: 'kg',
+        unitFilled: true,
+        sizeQuantity: 1000,
+        sizeUnitId: 'kg',
+        periodStart: '2026-10',
+        periodEnd: '2026-10',
+      }
+      const id = await idOf()
+      const before = await allRows()
+      for (const [field, value] of Object.entries(changes)) {
+        const failure = changeTransaction(id, { [field]: value })
+        await expect(failure, field).rejects.toThrow(IntegrityError)
+        await expect(failure, field).rejects.toThrow(
+          'A transfer has only a date, wallets, amounts, tags, a note and a fee.',
+        )
+      }
+      expect(await allRows()).toEqual(before)
+    })
+
+    it('do not put it on the open receipt', async () => {
+      const id = await idOf()
+      const before = await allRows()
+      await startReceipt({
+        date: '2026-12-18',
+        walletId: 'cash',
+        shopId: null,
+        eventId: null,
+        personIds: [],
+        tagIds: [],
+        note: '',
+        printedTotal: null,
+      })
+
+      const failure = addToReceipt(id)
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow('A receipt holds only what was bought')
+      expect(await allRows()).toEqual(before)
+      expect(await tx.getAll('SELECT * FROM receipts')).toEqual([])
+    })
+  },
+)
 
 describe('the month’s transactions', () => {
   it('carry the wallet and amount of the other half, also in the list of one wallet', async () => {
