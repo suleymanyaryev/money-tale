@@ -26,6 +26,7 @@ export const slipFields = [
   { field: 'people', id: 'slip-people', label: 'People' },
   { field: 'event', id: 'slip-event', label: 'Event' },
   { field: 'note', id: 'slip-note', label: 'Note' },
+  { field: 'discount', id: 'slip-discount', label: 'Discount', inCheck: true },
   { field: 'printed total', id: 'slip-printed-total', label: 'Printed total', inCheck: true },
 ] as const
 
