@@ -26,13 +26,13 @@ export const transactionColumns = [
   'price_before_discount as priceBeforeDiscount',
 ] as const
 
-const personLinks = {
+export const personLinks = {
   table: 'transaction_people',
   column: 'person_id',
   parent: 'people',
   noun: 'The person',
 } as const
-const tagLinks = {
+export const tagLinks = {
   table: 'transaction_tags',
   column: 'tag_id',
   parent: 'tags',
@@ -317,7 +317,7 @@ async function changedId(
   return id
 }
 
-async function assertAllExist(tx: WriteTx, { parent, noun }: Links, ids: string[] = []) {
+export async function assertAllExist(tx: WriteTx, { parent, noun }: Links, ids: string[] = []) {
   for (const id of ids) {
     await assertExists(tx, parent, id, noun)
   }
