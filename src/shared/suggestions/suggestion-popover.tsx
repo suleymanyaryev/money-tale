@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { Suggestion } from './suggestions'
-import { SuggestionRow } from './suggestion-row'
+import { SuggestionGroup } from './suggestion-group'
 
 interface SuggestionPopoverProps {
   suggestions: Suggestion[]
@@ -26,18 +26,7 @@ export function SuggestionPopover({
   keys = '↑ ↓ choose · Enter or Tab takes · Tab creates · Esc closes',
 }: SuggestionPopoverProps) {
   const groups = [...new Set(suggestions.map(({ group }) => group))]
-  const rowsOf = (group: Suggestion['group']) =>
-    suggestions.map(
-      (suggestion, index) =>
-        suggestion.group === group && (
-          <SuggestionRow
-            key={`${suggestion.create} ${suggestion.name}`}
-            suggestion={suggestion}
-            chosen={index === highlight}
-            onPick={() => onPick(suggestion)}
-          />
-        ),
-    )
+  const chosen = highlight === undefined ? undefined : suggestions[highlight]
 
   return (
     <div
@@ -58,17 +47,13 @@ export function SuggestionPopover({
           className="min-h-0 overflow-y-auto py-1"
         >
           {groups.map((group) => (
-            <ul key={group ?? ''} role={group ? 'group' : 'presentation'} aria-label={group}>
-              {group && (
-                <li
-                  aria-hidden
-                  className="px-3 pt-1 text-[11px] font-semibold tracking-wide text-muted uppercase"
-                >
-                  {group}
-                </li>
-              )}
-              {rowsOf(group)}
-            </ul>
+            <SuggestionGroup
+              key={group ?? ''}
+              heading={group}
+              suggestions={suggestions.filter((suggestion) => suggestion.group === group)}
+              chosen={chosen}
+              onPick={onPick}
+            />
           ))}
         </div>
       )}
