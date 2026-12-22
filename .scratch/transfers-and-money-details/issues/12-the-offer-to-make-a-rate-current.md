@@ -14,12 +14,12 @@ Spec: `../spec.md` (The offer to make a rate current; Settled with variant A, 5;
 - [x] Taking it saves a rate for the other currency that starts on the transfer's date, replacing one that starts that day; it then shows in Settings
 - [x] No stored transaction changes when it is taken
 - [x] The message uses the one message place the undo message uses, which gains an action with its own label; it never takes the focus and goes when the next message comes
-- [ ] Once the amounts of a saved exchange can be changed (ticket 10), a change of either shows the offer by the same rule
+- [x] Once the amounts of a saved exchange can be changed (ticket 10), a change of either shows the offer by the same rule
 - [x] Story: the message with an action
 
 ## Comments
 
-Not met: the offer after a change of a saved exchange. Ticket 10 was not in the integration branch yet when this was finished. It needs one call, `offerRate` (below), after a change of either amount.
+The offer after a change of a saved exchange came with ticket 10, in `utils/edit-transfer.ts`, and is proved in the page test.
 
 Choices where the spec is silent:
 

@@ -39,10 +39,10 @@ export type DetailField = (typeof detailFields)[number]
 const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
-export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
+export const isShownOnly = (field: string): field is ShownOnlyField =>
   shownOnlyFields.some((shownOnly) => shownOnly === field)
 
-export const isMark = (field: DetailField): field is MarkField =>
+export const isMark = (field: string): field is MarkField =>
   field === 'refund' || field === 'finish'
 
 export function markText(field: MarkField, row: ListedTransaction) {
@@ -191,7 +191,7 @@ const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} â€
 const refundStored = ({ refund }: ListedTransaction) =>
   refund ? 'money in, expense category' : 'none'
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
-const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
+export const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
 function eventDates(eventId: string | null, event: StoredContext['event']) {
   if (!eventId) {

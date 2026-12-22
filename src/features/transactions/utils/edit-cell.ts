@@ -15,6 +15,8 @@ import {
 import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
 import { headerRowId } from '../logic/slip'
+import type { CreatableList } from '../logic/suggestions'
+import type { TransferField } from '../logic/transfer-details'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -36,9 +38,9 @@ const listOf = {
   unit: 'units',
 } as const
 
-type KeptField = CellField | MarkField
+type KeptField = CellField | MarkField | TransferField
 
-function reject(rowId: string, field: KeptField, text: string, reason: string) {
+export function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
     rejected: { ...rejected, [rejectionKey(rowId, field)]: { text, reason } },
   }))
@@ -87,15 +89,12 @@ async function keepCell(
       reject(row.id, field, text, blocked)
       return
     }
-    // The text ends with the name that "Create …" offered, which is made before it is read.
-    const name = typedName(field, text, lists)!.text.trim()
-    const created = await createListName(create, name)
+    const created = await createTypedName(field, text, create, lists)
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
     }
-    const key = listOf[create]
-    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name }] }
+    readFrom = created
   }
   const reading = readCell(field, text, readFrom, current)
   if (!reading.ok) {
@@ -115,6 +114,25 @@ async function keepCell(
   }
   clearReplaced(row.id, change)
   return change
+}
+
+/**
+ * The text ends with the name that "Create …" offered, which is made before the text is read. Gives
+ * the lists with it.
+ */
+export async function createTypedName(
+  field: CellField,
+  text: string,
+  create: CreatableList,
+  lists: Lists,
+): Promise<Lists | { refusal: string }> {
+  const name = typedName(field, text, lists)!.text.trim()
+  const created = await createListName(create, name)
+  if ('refusal' in created) {
+    return created
+  }
+  const key = listOf[create]
+  return { ...lists, [key]: [...lists[key], { id: created.id, name }] }
 }
 
 /** The screen may not show the last value kept in the row yet, which a unit, size or price needs. */
@@ -189,7 +207,7 @@ export async function switchMark(row: GridRow, field: MarkField) {
   )
 }
 
-async function keepOrReject(
+export async function keepOrReject(
   rowId: string,
   field: KeptField,
   /** Read once the change is refused, as a step knows its day only then. */

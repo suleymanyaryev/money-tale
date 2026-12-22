@@ -13,17 +13,9 @@ interface DetailValueProps {
   text: string
   look: CategoryLook | undefined
   currency: CurrencyCode
-  rejection: { text: string; reason: string } | undefined
 }
 
-export function DetailValue({ field, row, text, look, currency, rejection }: DetailValueProps) {
-  if (rejection) {
-    return (
-      <span className="block truncate">
-        {rejection.text} · {rejection.reason}
-      </span>
-    )
-  }
+export function DetailValue({ field, row, text, look, currency }: DetailValueProps) {
   if (field === 'category') {
     return <CategoryLabel look={look} size={18} />
   }

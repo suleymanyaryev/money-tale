@@ -11,7 +11,15 @@ import {
   transactionsOfMonthQuery,
   type TransactionDraft,
 } from './transactions'
-import { addTransfer, deleteTransfer, restoreTransfer, transferIdOf } from './transfers'
+import {
+  addTransfer,
+  changeTransfer,
+  deleteTransfer,
+  restoreTransfer,
+  transferIdOf,
+  wholeTransfersQuery,
+  type TransferChange,
+} from './transfers'
 import { archiveWallet, saveWallet, walletsQuery } from './wallets'
 
 vi.mock('./database', async () => {
@@ -327,6 +335,248 @@ describe('a fee on a transfer', () => {
 
     expect(await month('cash')).toMatchObject([{ amount: -52_000, otherWalletId: 'home' }, feeRow])
     expect(await month('home')).toMatchObject([{ amount: 52_000, otherWalletId: 'cash' }])
+  })
+})
+
+const addRates = () =>
+  tx.execute(
+    "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r1', 'USD', 19.2, '2026-12-01', 'now', 'now'), ('r2', 'USD', 19.6, '2026-12-20', 'now', 'now')",
+  )
+
+const whole = async (id: string) => {
+  const { sql, parameters } = wholeTransfersQuery([id]).compile()
+  return tx.getAll<{ id: string }>(sql, [...(parameters as string[])])
+}
+
+const column = async (name: string) => {
+  const rows = await allRows()
+  return rows.map((row) => row[name])
+}
+
+describe('changing a transfer', () => {
+  const exchange = {
+    fromWalletId: 'dollars',
+    toWalletId: 'cash',
+    amountOut: 10_000,
+    amountIn: 195_000,
+    fee: 500,
+  }
+  /** Adds it, changes it, and gives the rows before and after. */
+  async function changed(extra: object, change: TransferChange) {
+    const { out } = await addTransfer(draft(extra))
+    const before = await allRows()
+    await changeTransfer(out.transfer_id!, change)
+    return { before, after: await allRows() }
+  }
+  const updated = expect.any(String) as string
+
+  it('moves both halves and the fee to a new date, each with the rate of the list on it', async () => {
+    await addRates()
+    const { before, after } = await changed(exchange, { date: '2026-12-21' })
+
+    const moved = { date: '2026-12-21', updated_at: updated }
+    expect(after).toEqual([
+      { ...before[0], ...moved, rate: 19.6 },
+      { ...before[1], ...moved, rate: 1 },
+      { ...before[2], ...moved, rate: 19.6 },
+    ])
+  })
+
+  it('refuses a date with no rate, and moves nothing', async () => {
+    await addRates()
+    const { out } = await addTransfer(draft(exchange))
+    const before = await allRows()
+
+    await expect(changeTransfer(out.transfer_id!, { date: '2026-11-30' })).rejects.toThrow(
+      'No USD rate on 30 Nov',
+    )
+    expect(await allRows()).toEqual(before)
+  })
+
+  it('keeps the rates when anything but the date changes', async () => {
+    await addRates()
+    await insertWallet('dollars-2', 'USD')
+    const { out } = await addTransfer(draft(exchange))
+    await tx.execute("UPDATE rates SET rate = 25 WHERE id = 'r1'")
+
+    await changeTransfer(out.transfer_id!, {
+      amountOut: 11_000,
+      note: 'bazaar',
+      fromWalletId: 'dollars-2',
+    })
+    expect(await column('rate')).toEqual([19.2, 1, 19.2])
+  })
+
+  it('changes the note of both halves and gives the fee none', async () => {
+    const { before, after } = await changed({ fee: 500 }, { note: 'savings' })
+    const noted = { note: 'savings', updated_at: updated }
+    expect(after).toEqual([{ ...before[0], ...noted }, { ...before[1], ...noted }, before[2]])
+  })
+
+  it('changes the tags of both halves and gives the fee none', async () => {
+    const { out, into, fee } = await addTransfer(draft({ fee: 500, tagIds: ['gift'] }))
+
+    await changeTransfer(out.transfer_id!, { tagIds: ['home-ag', 'home-ag'] })
+    expect(await tagsOf(out.id)).toEqual(['home-ag'])
+    expect(await tagsOf(into.id)).toEqual(['home-ag'])
+    expect(await tagsOf(fee!.id)).toEqual([])
+
+    await changeTransfer(out.transfer_id!, { tagIds: [] })
+    expect(await tagsOf(out.id)).toEqual([])
+    expect(await tagsOf(into.id)).toEqual([])
+  })
+
+  it.each(['amountOut', 'amountIn'])(
+    'keeps the halves equal in one currency when %s changes',
+    async (side) => {
+      const { after } = await changed({ fee: 500 }, { [side]: 60_000 })
+      expect(after.map((row) => row.amount)).toEqual([-60_000, 60_000, -500])
+      expect(await balances()).toMatchObject({ cash: 39_500, home: 160_000 })
+    },
+  )
+
+  it('changes the amount out and the amount in of an exchange each alone', async () => {
+    await addRates()
+    const { before, after } = await changed(exchange, { amountOut: 10_100 })
+    expect(after).toEqual([
+      { ...before[0], amount: -10_100, updated_at: updated },
+      before[1],
+      before[2],
+    ])
+
+    await changeTransfer(String(before[0]!.transfer_id), { amountIn: 200_000 })
+    expect(await column('amount')).toEqual([-10_100, 200_000, -500])
+  })
+
+  it('changes the from wallet and takes the fee with it', async () => {
+    await insertWallet('safe', 'TMT')
+    const { after } = await changed({ fee: 500 }, { fromWalletId: 'safe' })
+    expect(after.map((row) => row.wallet_id)).toEqual(['safe', 'home', 'safe'])
+    expect(await balances()).toMatchObject({ cash: 100_000, safe: 47_500, home: 152_000 })
+  })
+
+  it('changes the to wallet and leaves the fee', async () => {
+    await insertWallet('safe', 'TMT')
+    const { after } = await changed({ fee: 500 }, { toWalletId: 'safe' })
+    expect(after.map((row) => row.wallet_id)).toEqual(['cash', 'safe', 'cash'])
+  })
+
+  it('takes other changes with a wallet that was archived since', async () => {
+    const { out } = await addTransfer(draft())
+    await tx.execute("UPDATE wallets SET archived = 1 WHERE id = 'cash'")
+
+    await changeTransfer(out.transfer_id!, { fromWalletId: 'cash', note: 'savings' })
+    expect(await column('note')).toEqual(['savings', 'savings'])
+  })
+
+  it('adds a fee to a transfer with none, as adding the transfer would', async () => {
+    await addRates()
+    const { before, after } = await changed({ ...exchange, fee: undefined }, { fee: 700 })
+
+    expect(after.slice(0, 2)).toEqual(before)
+    expect(after).toHaveLength(3)
+    expect(after[2]).toMatchObject({
+      date: '2026-12-18',
+      wallet_id: 'dollars',
+      amount: -700,
+      rate: 19.2,
+      category_id: 'commission',
+      note: '',
+      transfer_id: before[0]!.transfer_id,
+    })
+  })
+
+  it('changes a fee and nothing beside it', async () => {
+    const { before, after } = await changed({ fee: 500 }, { fee: 700 })
+    expect(after).toEqual([
+      before[0],
+      before[1],
+      { ...before[2], amount: -700, updated_at: updated },
+    ])
+  })
+
+  it('removes a fee and keeps the transfer', async () => {
+    const { before, after } = await changed({ fee: 500 }, { fee: null })
+    expect(after).toEqual([before[0], before[1]])
+  })
+
+  it('takes the removal of a fee it does not have', async () => {
+    const { before, after } = await changed({}, { fee: null })
+    expect(after).toEqual(before)
+  })
+
+  it.each<[string, TransferChange, string]>([
+    ['the to wallet on the from side', { fromWalletId: 'home' }, 'two different wallets'],
+    ['the from wallet on the to side', { toWalletId: 'cash' }, 'two different wallets'],
+    ['a from wallet of another currency', { fromWalletId: 'dollars' }, '“dollars” is in USD'],
+    ['a to wallet of another currency', { toWalletId: 'dollars' }, '“dollars” is in USD'],
+    ['an archived wallet', { toWalletId: 'old' }, '“old” is archived'],
+    ['a wallet that is gone', { toWalletId: 'gone' }, 'The wallet'],
+    ['no wallet', { fromWalletId: '' }, 'wallet'],
+    ['no date', { date: '' }, 'date'],
+    ['a zero amount out', { amountOut: 0 }, 'amount'],
+    ['a zero amount in', { amountIn: 0 }, 'amount'],
+    ['unequal amounts in one currency', { amountOut: 1, amountIn: 2 }, 'must be equal'],
+    ['a zero fee', { fee: 0 }, 'A fee must be above zero'],
+    ['a fee below zero', { fee: -500 }, 'A fee must be above zero'],
+    ['a tag that is gone', { tagIds: ['gone'] }, 'The tag'],
+  ])('refuses %s and writes nothing', async (_name, change, words) => {
+    const { out } = await addTransfer(draft({ fee: 500 }))
+    const before = await allRows()
+
+    const failure = changeTransfer(out.transfer_id!, { note: 'other', ...change })
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(words)
+    expect(await allRows()).toEqual(before)
+  })
+
+  it('refuses a transfer that is gone', async () => {
+    await expect(changeTransfer('gone', { note: 'x' })).rejects.toThrow('no longer exists')
+  })
+})
+
+describe('the rows of a transfer', () => {
+  it('are the same three from either half', async () => {
+    const { out, into, fee } = await addTransfer(draft({ fee: 500, tagIds: ['gift'] }))
+    await addTransfer(draft())
+
+    const rows = await whole(out.id)
+    expect(rows).toMatchObject([
+      { id: out.id, amount: -52_000, tagIds: '["gift"]' },
+      { id: into.id, amount: 52_000, tagIds: '["gift"]' },
+      { id: fee!.id, amount: -500, tagIds: '[]' },
+    ])
+    expect(await whole(into.id)).toEqual(rows)
+  })
+
+  it('are only the row itself for an ordinary transaction', async () => {
+    const taxi = await addTransaction({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 500,
+      categoryId: 'taxi',
+      itemId: null,
+      personIds: [],
+      eventId: null,
+      shopId: null,
+      tagIds: [],
+      note: '',
+      toFinish: false,
+    })
+    await addTransaction({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 700,
+      categoryId: 'taxi',
+      itemId: null,
+      personIds: [],
+      eventId: null,
+      shopId: null,
+      tagIds: [],
+      note: '',
+      toFinish: false,
+    })
+    expect(await whole(taxi.id)).toMatchObject([{ id: taxi.id }])
   })
 })
 
