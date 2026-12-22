@@ -9,8 +9,8 @@ interface CellContentProps {
   row: GridRow
   field: GridField
   text: string
-  /** Only in the item cell. */
-  productName: string | undefined
+  /** Only in the item cell, when its text is the name of a product. */
+  itemOfProduct: string | undefined
   look: CategoryLook | undefined
   currency: CurrencyCode
   rejection: { text: string; reason: string } | undefined
@@ -20,7 +20,7 @@ export function CellContent({
   row,
   field,
   text,
-  productName,
+  itemOfProduct,
   look,
   currency,
   rejection,
@@ -28,10 +28,10 @@ export function CellContent({
   if (rejection) {
     return <span className="truncate">{rejection.text}</span>
   }
-  if (productName) {
+  if (itemOfProduct) {
     return (
       <span className="truncate">
-        {productName} <span className="ml-1 text-xs font-normal text-muted">{text}</span>
+        {text} <span className="ml-1 text-xs font-normal text-muted">{itemOfProduct}</span>
       </span>
     )
   }

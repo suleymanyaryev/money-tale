@@ -42,6 +42,7 @@ const meta = preview.meta({
     receipt: undefined,
     today: '2026-12-21',
     looks,
+    lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
     items: [
       { id: 'ride', name: 'Ride' },
       { id: 'powder', name: 'Washing powder' },

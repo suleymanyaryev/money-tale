@@ -55,7 +55,7 @@ export function SlipField({
     }
     // An untouched text may be older than a save that came through since, so it is not kept.
     if (end.text !== editing?.text || (rejection && key?.key === 'Enter')) {
-      void editCell(row, field, end.text, lists, end.create)
+      void editCell(row, field, end, lists)
     }
     if (last && key?.key === 'Enter') {
       edit(end.text)

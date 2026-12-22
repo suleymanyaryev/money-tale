@@ -2,11 +2,11 @@ import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
-import type { CreatableList } from '../logic/suggestions'
 import {
   cellText,
   gridFields,
   rejectionKey,
+  type CellEnd,
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
@@ -27,11 +27,7 @@ interface BatchRowProps {
   look: CategoryLook | undefined
   lists: Parameters<typeof cellText>[2]
   editorLists: Parameters<typeof CellEditor>[0]['lists']
-  onEnd: (
-    field: GridField,
-    end: { text: string; create?: CreatableList },
-    key: Parameters<typeof gridKey>[1] | undefined,
-  ) => void
+  onEnd: (field: GridField, end: CellEnd, key: Parameters<typeof gridKey>[1] | undefined) => void
   /** For the selected cell, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>
 }

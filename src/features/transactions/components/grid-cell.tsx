@@ -27,6 +27,11 @@ interface GridCellProps {
   focusRef: RefObject<HTMLTableCellElement | null>
 }
 
+const itemBesideProduct = (
+  { itemId, productId }: GridRow,
+  items: { id: string; name: string }[],
+) => (productId ? items.find(({ id }) => id === itemId)?.name : undefined)
+
 export function GridCell({
   row,
   field,
@@ -43,9 +48,8 @@ export function GridCell({
   onEnd,
   focusRef,
 }: GridCellProps) {
-  const productName =
-    field === 'item' ? lists.products.find(({ id }) => id === row.productId)?.name : undefined
-  const whole = [productName, text].filter(Boolean).join(' ')
+  const itemOfProduct = field === 'item' ? itemBesideProduct(row, lists.items) : undefined
+  const whole = [text, itemOfProduct].filter(Boolean).join(' ')
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
@@ -76,7 +80,7 @@ export function GridCell({
           row={row}
           field={field}
           text={text}
-          productName={productName}
+          itemOfProduct={itemOfProduct}
           look={look}
           currency={currency}
           rejection={rejection}

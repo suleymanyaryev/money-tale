@@ -174,9 +174,10 @@ describe('a repeated row', () => {
       sizeQuantity: 40_000,
       sizeUnitId: 'unit-item',
     }
-    expect(repeated(savedRow({ ...saved, ...packs }), false)).toEqual({
+    const product = { itemId: 'powder', productId: 'persil' }
+    expect(repeated(savedRow({ ...saved, ...packs, ...product }), false)).toEqual({
       ...packs,
-      itemId: 'potato',
+      ...product,
       quantity: null,
       amount: null,
       categoryId: 'taxi',
