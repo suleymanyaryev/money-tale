@@ -836,6 +836,80 @@ describe('the price before discount', () => {
   })
 })
 
+describe('the period', () => {
+  const october = { periodStart: '2026-10', periodEnd: '2026-10' }
+  const halfYear = { periodStart: '2026-06', periodEnd: '2026-11' }
+
+  it.each([
+    ['one month', october],
+    ['several months', halfYear],
+  ])('is stored for %s, and read back by month and by id', async (_name, period) => {
+    const row = await addTransaction(draft(period))
+
+    expect(await stored(row.id)).toMatchObject({
+      period_start: period.periodStart,
+      period_end: period.periodEnd,
+    })
+    // The month is that of the date, whatever the period says.
+    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([period])
+    expect(await compiled(transactionsOfMonthQuery('2026-10'))).toEqual([])
+    expect(await compiled(transactionsByIdsQuery([row.id]))).toMatchObject([period])
+  })
+
+  it('is on an income as on an expense, and is empty when none is given', async () => {
+    const income = await addTransaction(draft({ ...october, categoryId: seed.income }))
+    const plain = await addTransaction(draft())
+
+    expect(await stored(income.id)).toMatchObject({ amount: 1500, period_start: '2026-10' })
+    expect(await stored(plain.id)).toMatchObject({ period_start: null, period_end: null })
+  })
+
+  const refusals: [string, Record<string, unknown>, string][] = [
+    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'both its months'],
+    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'both its months'],
+    ['months in the wrong order', { periodStart: '2026-11', periodEnd: '2026-06' }, 'is before'],
+    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'There is no month 2026-13'],
+    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'Type months'],
+    ['empty text', { periodStart: '', periodEnd: '' }, 'Type months'],
+  ]
+
+  it.each(refusals)('refuses to add %s', async (_name, period, reason) => {
+    const failure = addTransaction(draft(period))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(reason)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each(refusals)('refuses to change a transaction to %s', async (_name, period, reason) => {
+    const row = await addTransaction(draft(halfYear))
+
+    await expect(changeTransaction(row.id, period)).rejects.toThrow(reason)
+    expect(await stored(row.id)).toEqual(row)
+  })
+
+  it('is set, kept by other changes, and cleared', async () => {
+    const { id } = await addTransaction(draft())
+
+    await changeTransaction(id, halfYear)
+    await changeTransaction(id, { note: 'fee', amount: 900, date: '2026-12-01' })
+    expect(await stored(id)).toMatchObject({
+      amount: -900,
+      period_start: '2026-06',
+      period_end: '2026-11',
+    })
+    await changeTransaction(id, { periodStart: null, periodEnd: null })
+    expect(await stored(id)).toMatchObject({ period_start: null, period_end: null, note: 'fee' })
+  })
+
+  it('comes back when a deleted transaction is restored', async () => {
+    const row = await addTransaction(draft(halfYear))
+
+    await restoreTransaction(await deleteTransaction(row.id))
+    expect(await stored(row.id)).toEqual(row)
+  })
+})
+
 describe('the quantity', () => {
   beforeEach(async () => {
     for (const id of ['kg', 'g', 'pack', 'piece']) {
