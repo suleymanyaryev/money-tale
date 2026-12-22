@@ -407,6 +407,18 @@ Stories: the day card (a same-currency transfer, an exchange with a fee, one wal
 4. A period is written for reading as `Oct 2026` and `Jun – Nov 2026` in the day card and in the details' shown value. It is still typed, and written back as a quick line, as `2026-10` and `2026-06..2026-11`.
 5. The offer of a rate also says the list's rate when there is one: `1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?`
 
+**Settled while building**, by the agent that ran the tickets, on 2026-12-23, not yet confirmed by the user. Where these differ from the sections above, these win:
+
+1. The rows of the month query carry the other half's wallet and amount, so that a list filtered to one wallet can name it.
+2. Details open when a row is chosen, not on Enter. Until ticket 10, a chosen transfer row is marked and can be deleted (ticket 09), and the pane shows no editable details for it.
+3. The page loads the rates it needs to know the list's rate on a row's own date, not only the rates valid today.
+4. The offer of a rate is taken with the key that acts on the message today (prefix, then `u`), and the message shows that key with the action's own label. When a transfer of another day also gives "Saved on …", one message says both and keeps the offer.
+5. The "Built in" group is a component of its own with a story, and its rows are not buttons.
+6. A receipt discount leaves refund lines out fully: they are not discounted, and they do not lower the sum a percent is taken from. Lines in an income category work as before. The total check still counts a refund.
+7. A change of wallet to the currency of a stored original amount is refused with the reason, on a single line and through the header of a receipt. The original amount never disappears silently.
+8. A database that already has a user category named Transfer or Commission keeps it as it is. Where a name is looked up, the built-in one wins, so `/commission` means one thing.
+9. With the new Rate row in the details, the Wallet row no longer says the rate.
+
 **Done-when lines and where they are proven:** "two halves and a fee, shown as one row" in the transfers database tests and the day entries tests; "changing the date, amount or note on one half" and "deleting one deletes both and the fee" in the transfers database tests; "equal amounts on both sides" and "the total of all wallets does not change" in the transfers database tests; "offers to make its rate the current one" in the offer's pure tests and the page test; "refused inside an open receipt" in the reader tests and the receipts database tests; "`!refund` is refused with an income category, and a refund raises the wallet's balance" in the reader and transactions database tests; "`rate:19.5` on one line changes that line only" in the transactions database tests.
 
 **When this ships:** tick the boxes in `docs/milestones/08-transfers-and-money-details.md` and check its common list in `docs/milestones/README.md`. Add the five columns to the released list in the schema test. In the feature scope, say that `date:` may follow on a transfer, that a refund needs a category, and what `rate:` means on an exchange. The data model's `kind` line for categories already says it is empty for Transfer.
