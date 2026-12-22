@@ -8,13 +8,13 @@ import {
   typedName,
   rejectionKey,
   type CellChange,
+  type CellEnd,
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
 import { headerRowId } from '../logic/slip'
-import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -25,7 +25,7 @@ import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
-type Edit = [field: CellField, text: string, lists: Lists, create?: CreatableList]
+type Edit = [field: CellField, end: CellEnd, lists: Lists]
 
 const listOf = {
   item: 'items',
@@ -67,12 +67,11 @@ export function editCell(row: GridRow, ...edit: Edit) {
 
 /**
  * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or
- * that the database refuses, is not kept: it stays in the cell, marked with its reason. `create`
- * makes the new name first, in the list it says.
+ * that the database refuses, is not kept: it stays in the cell, marked with its reason.
  */
 async function keepCell(
   row: GridRow,
-  ...[field, text, lists, create]: Edit
+  ...[field, { text, create, product }, lists]: Edit
 ): Promise<CellChange | undefined> {
   if (
     text === cellText(row, field, lists) &&
@@ -81,7 +80,7 @@ async function keepCell(
     return {}
   }
   const current = await afterLastEdit(row)
-  let readFrom = lists
+  let readFrom = product ? { ...lists, products: [...lists.products, product] } : lists
   if (create) {
     const blocked = blockedOn(field, current)
     if (blocked) {
@@ -128,6 +127,7 @@ async function afterLastEdit(row: GridRow): Promise<GridRow> {
 function clearReplaced(rowId: string, change: CellChange) {
   const replaced: CellField[] = [
     ...(change.amount === undefined ? [] : (['amount', 'per unit'] as const)),
+    ...(change.categoryId === undefined ? [] : (['category'] as const)),
     ...(change.quantity === undefined ? [] : (['qty', 'quantity'] as const)),
     ...(change.unitId === undefined ? [] : (['unit'] as const)),
     ...(change.sizeUnitId === undefined ? [] : (['size'] as const)),
@@ -223,6 +223,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange) {
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
+    productId: filled.productId,
     personIds: filled.personIds ?? row.personIds,
     eventId: filled.eventId === undefined ? row.eventId : filled.eventId,
     shopId: filled.shopId ?? null,

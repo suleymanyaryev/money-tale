@@ -1,8 +1,13 @@
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
-import type { CreatableList } from '../logic/suggestions'
-import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
+import {
+  cellText,
+  rejectionKey,
+  type CellEnd,
+  type CellField,
+  type GridRow,
+} from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
 import { storedAs, type DetailField } from '../logic/details'
@@ -48,7 +53,7 @@ interface DetailsRowProps {
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
-    end: { text: string; create?: CreatableList },
+    end: CellEnd,
     key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) => void
   /** For the current field, which takes the focus when it is not edited. */
@@ -76,7 +81,16 @@ export function DetailsRow({
   const rejected = useGrid((state) => state.rejected)
   const onlyShown = field === 'product' || field === 'price per unit' || field === 'receipt'
   const editable = !onlyShown && field !== 'finish'
-  const shownText = onlyShown ? shown[field] : ''
+  function text() {
+    // The product, which the cell's own text would be, has the row below it.
+    if (field === 'item') {
+      return itemName ?? ''
+    }
+    if (onlyShown) {
+      return shown[field]
+    }
+    return editable ? cellText(saved, field, lists) : ''
+  }
   const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
   return (
     <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
@@ -108,7 +122,7 @@ export function DetailsRow({
           <DetailValue
             field={field}
             row={row}
-            text={editable ? cellText(saved, field, lists) : shownText}
+            text={text()}
             look={look}
             currency={lists.currency}
             rejection={rejection}

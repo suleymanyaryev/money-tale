@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
-import { typedName, type CellField } from '../logic/cell-value'
+import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
+import type { LastUsed } from '../logic/pick-item'
 import type { Product } from '../logic/quick-line'
 import {
+  bareTextSuggestions,
   highlighted,
   suggestionKey,
   suggestionsFor,
-  type CreatableList,
+  type Suggestion,
 } from '../logic/suggestions'
+import { CreateProduct } from './create-product'
 import { SuggestionPopover } from './suggestion-popover'
 
 interface CellEditorProps {
@@ -25,6 +28,7 @@ interface CellEditorProps {
     tags: { id: string; name: string }[]
     units: { id: string; name: string }[]
     products: Product[]
+    lastUsed?: LastUsed
     onReceipt?: boolean
   }
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
@@ -32,10 +36,12 @@ interface CellEditorProps {
   /**
    * Enter, Tab or Escape (or a click on a suggestion, as Enter) ended the edit. The owner decides
    * from the key what to do next. No key means the focus moved elsewhere, and the edit
-   * is kept as Tab keeps it. `create` says the text is a new item that must be made first.
+   * is kept as Tab keeps it.
    */
-  onEnd: (end: { text: string; create?: CreatableList }, key: KeyPress | undefined) => void
+  onEnd: (end: CellEnd, key: KeyPress | undefined) => void
 }
+
+const popoverPlace = 'fixed w-96 max-w-[90vw]'
 
 const enterKey: KeyPress = {
   key: 'Enter',
@@ -60,8 +66,14 @@ export function CellEditor({
   const [touched, setTouched] = useState(false)
   const [moved, setMoved] = useState<number>()
   const [closed, setClosed] = useState(false)
+  // Set once "Create product …" is taken, while its item field has the keyboard.
+  const [newProduct, setNewProduct] = useState<string>()
   const typed = touched && text.trim() !== '' ? typedName(field, text, lists) : undefined
-  const suggestions = typed && !closed ? suggestionsFor(typed.list, typed.text, lists) : []
+  const offered = () =>
+    typed!.list === 'item'
+      ? bareTextSuggestions(typed!.text, { ...lists, lastUnits: lists.lastUsed?.lastUnits ?? {} })
+      : suggestionsFor(typed!.list, typed!.text, lists)
+  const suggestions = typed && !closed ? offered() : []
   const highlight = highlighted(suggestions, moved, typed?.text)
   useEffect(() => inputRef.current?.focus(), [])
 
@@ -76,9 +88,17 @@ export function CellEditor({
       return
     }
     endedRef.current = true
-    // Only the bare text of the quick line offers a product to create.
+    // Leaving the field makes no product, which needs its item first.
     const create = chosen?.create === 'product' ? undefined : chosen?.create
     onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create }, key)
+  }
+
+  function take(key: KeyPress, suggestion: Suggestion) {
+    if (suggestion.create === 'product') {
+      setNewProduct(suggestion.name)
+    } else {
+      end(key, suggestion)
+    }
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -94,11 +114,11 @@ export function CellEditor({
       setMoved(suggested.to)
     } else if (suggested?.kind === 'take') {
       event.preventDefault()
-      end(event, suggested.suggestion)
+      take(event, suggested.suggestion)
     } else if (chosen && event.key === 'Enter') {
       event.preventDefault()
       if (chosen.create || chosen.name.toLowerCase() === typed?.text.trim().toLowerCase()) {
-        end(event, chosen)
+        take(event, chosen)
       } else {
         // A name that only holds the typed text is completed, so a typo does not become another name.
         setText(typed!.completed(chosen.name))
@@ -137,6 +157,7 @@ export function CellEditor({
           setTouched(true)
           setMoved(undefined)
           setClosed(false)
+          setNewProduct(undefined)
         }}
         onKeyDown={onKeyDown}
         // In a cell only the prefix moving the focus ends the edit; a click elsewhere does not. A
@@ -148,16 +169,36 @@ export function CellEditor({
             end(undefined)
           }
         }}
-        onFocus={(event) => initial.length > 1 && event.currentTarget.select()}
+        onFocus={(event) => !touched && initial.length > 1 && event.currentTarget.select()}
         className="w-full min-w-0 rounded-sm border border-accent bg-surface px-1.5 text-ink outline-none"
       />
-      {suggestions.length > 0 && (
+      {newProduct !== undefined && (
+        <CreateProduct
+          ref={placeUnder}
+          name={newProduct}
+          lists={lists}
+          onCreated={(product) => {
+            endedRef.current = true
+            onEnd({ text: product.name, product }, enterKey)
+          }}
+          onCancel={(focusMoved) => {
+            setNewProduct(undefined)
+            if (!focusMoved) {
+              inputRef.current?.focus()
+            } else if (useCommandStore.getState().armed) {
+              end(undefined)
+            }
+          }}
+          className={popoverPlace}
+        />
+      )}
+      {newProduct === undefined && suggestions.length > 0 && (
         <SuggestionPopover
           ref={placeUnder}
           suggestions={suggestions}
           highlight={highlight}
-          onPick={(suggestion) => end(enterKey, suggestion)}
-          className="fixed w-96 max-w-[90vw]"
+          onPick={(suggestion) => take(enterKey, suggestion)}
+          className={popoverPlace}
         />
       )}
     </>

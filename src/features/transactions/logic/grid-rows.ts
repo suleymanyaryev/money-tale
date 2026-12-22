@@ -4,6 +4,7 @@ import type { ListedTransaction } from './day-cards'
 /** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
 export interface EmptyRow {
   itemId: string | null
+  productId?: string | null
   /** Unsigned minor units. */
   amount: number | null
   categoryId: string | null
@@ -79,7 +80,7 @@ export function gridRows(
             ...unsaved,
             id,
             saved: false,
-            productId: null,
+            productId: unsaved.productId ?? null,
             date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
             personIds: unsaved.personIds ?? top.personIds ?? [],
@@ -138,6 +139,7 @@ export function followHeader<T extends LineValues>(
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
   itemId: row.itemId,
+  productId: row.productId,
   quantity: null,
   unitId: row.unitId,
   sizeQuantity: row.sizeQuantity,

@@ -124,6 +124,7 @@ export function AddPane({
           looks={looks}
           items={items}
           names={names}
+          lastUsed={{ lastCategories, lastProductCategories, lastUnits }}
           categories={categories}
           wallets={wallets}
         />
