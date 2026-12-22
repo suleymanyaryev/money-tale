@@ -5,13 +5,21 @@ import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CreatableList } from '../logic/suggestions'
-import { gridFields, rejectionKey, type GridField, type GridRow } from '../logic/cell-value'
-import { columnLooks } from '../logic/column-looks'
+import {
+  gridFields,
+  rejectionKey,
+  shownColumns,
+  type GridField,
+  type GridRow,
+} from '../logic/cell-value'
+import { columnLook, storedLook } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
+import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
 import { clearBatch } from '../utils/batch-actions'
 import { editCell, editStart } from '../utils/edit-cell'
 import { selectCell } from '../utils/grid-selection'
+import { finishEdit } from '../utils/keep-edited-field'
 import { BatchRow } from './batch-row'
 
 interface BatchGridProps {
@@ -70,12 +78,29 @@ export function BatchGrid({
     }
     focusRef.current?.focus()
   }, [selected, editing])
+  const { folded, watchWidth } = useFolded(leaveFoldedCell)
+  const columns = shownColumns(folded)
   const newestId = rows.findLast(({ saved }) => saved)?.id
   useEffect(() => {
     const row = document.querySelector(`[data-row="${CSS.escape(newestId ?? '')}"]`)
     row?.scrollIntoView({ block: 'nearest' })
   }, [newestId])
   const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
+
+  /** An event or note that is selected goes on in the More cell, which holds it now. */
+  function leaveFoldedCell(grid: HTMLElement) {
+    const now = useGrid.getState()
+    const kept = shownColumns(true)
+    if (!now.selected || kept.some(({ col }) => col === now.selected!.col)) {
+      return
+    }
+    const hasFocus = grid.contains(document.activeElement)
+    if (now.editing !== undefined) {
+      void finishEdit()
+    }
+    leftRef.current = !hasFocus
+    useGrid.setState({ selected: { ...now.selected, col: kept.at(-1)!.col }, editing: undefined })
+  }
 
   if (rows.length === 0) {
     return (
@@ -103,6 +128,7 @@ export function BatchGrid({
       today,
       batchDate: date,
       onReceipt,
+      folded,
       items,
       ...names,
       categories,
@@ -116,7 +142,7 @@ export function BatchGrid({
     }
     const action = gridKey({ row: selectedRow, col: selected.col, editing: false }, event, {
       rows: rows.length,
-      cols: gridFields.length,
+      cols: columns.map(({ col }) => col),
     })
     if (!action) {
       return
@@ -145,7 +171,7 @@ export function BatchGrid({
     }
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {
       rows: rows.length,
-      cols: gridFields.length,
+      cols: columns.map(({ col }) => col),
     })
     if (action?.kind === 'keep') {
       selectCell(rows[action.to.row]!.id, action.to.col)
@@ -157,26 +183,29 @@ export function BatchGrid({
 
   return (
     <div className={cn('grid min-h-0 content-start', onReceipt && 'pt-3')}>
-      <div className="min-h-0 overflow-auto px-5">
+      <div
+        ref={watchWidth}
+        className={cn('min-h-0 overflow-auto lg:@container', onReceipt ? 'px-3' : 'px-5')}
+      >
         <table
           role="grid"
           aria-label="Batch"
           onKeyDown={onKeyDown}
-          className="w-full min-w-[900px] text-left"
+          className="w-full min-w-[900px] text-left lg:min-w-0 lg:text-[13px]"
         >
           <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
             <tr>
-              {gridFields.map((field) => (
+              {columns.map(({ field }) => (
                 <th
                   key={field}
                   scope="col"
-                  className={cn('px-2 py-1.5 font-normal whitespace-nowrap', columnLooks[field])}
+                  className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
                 >
                   {titles[field]}
                 </th>
               ))}
-              <th scope="col" className="px-2 py-1.5 font-normal">
-                <span className="flex items-center justify-end gap-2">
+              <th scope="col" className={cn('px-1 py-1.5 font-normal', storedLook)}>
+                <span className="flex flex-wrap items-center justify-end gap-x-2 overflow-hidden">
                   Stored
                   <button
                     type="button"
@@ -196,10 +225,12 @@ export function BatchGrid({
                 <BatchRow
                   key={row.id}
                   row={row}
+                  columns={columns}
+                  folded={folded}
                   first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   lists={lists}
-                  editorLists={{ items, ...names, ...active, onReceipt }}
+                  editorLists={{ items, ...names, ...active, onReceipt, folded }}
                   onEnd={(field, end, key) => void onEnd(row, field, end, key)}
                   focusRef={focusRef}
                 />

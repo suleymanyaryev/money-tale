@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { gridKey, type GridState } from './grid-keys'
 
-const size = { rows: 3, cols: 5 }
+const size = { rows: 3, cols: [0, 1, 2, 3, 4] }
 const press = (key: string, extra = {}) => ({
   key,
   code: '',
@@ -82,6 +82,20 @@ describe('a selected cell', () => {
     expect(gridKey(selected(0, 1), press('d', { ctrlKey: true }), size)).toBeUndefined()
     expect(gridKey(selected(0, 1), press('Tab'), size)).toBeUndefined()
     expect(gridKey(selected(0, 1), press('['), size)).toBeUndefined()
+  })
+})
+
+describe('a grid with columns that are not shown', () => {
+  const gap = { rows: 3, cols: [0, 1, 4] }
+
+  it('passes over them with the arrows and Tab', () => {
+    expect(gridKey(selected(0, 1), press('l'), gap)).toMatchObject({ to: { row: 0, col: 4 } })
+    expect(gridKey(selected(0, 4), press('h'), gap)).toMatchObject({ to: { row: 0, col: 1 } })
+    expect(gridKey(editing(0, 1), press('Tab'), gap)).toMatchObject({ to: { row: 0, col: 4 } })
+    expect(gridKey(editing(0, 4), press('Tab'), gap)).toMatchObject({ to: { row: 1, col: 0 } })
+    expect(gridKey(editing(1, 0), press('Tab', { shiftKey: true }), gap)).toMatchObject({
+      to: { row: 0, col: 4 },
+    })
   })
 })
 
