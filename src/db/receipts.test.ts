@@ -183,6 +183,15 @@ describe('the open receipt', () => {
     ])
   })
 
+  it('refuses a line in the Transfer category and stores nothing', async () => {
+    await startReceipt(header)
+    await expect(addReceiptLine(line({ categoryId: 'transfer' }))).rejects.toThrow(
+      /Transfer is only for/,
+    )
+    expect(await stored()).toEqual([])
+    expect(await receipts()).toEqual([])
+  })
+
   it('is none when the setting names a receipt that has gone', async () => {
     await startReceipt(header)
     await addReceiptLine(line())

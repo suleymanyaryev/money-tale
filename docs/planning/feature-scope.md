@@ -110,8 +110,9 @@ Rules:
 
 - The main currency is locked once any transaction exists.
 - Rates are never fetched. The official rate is far from the rate the user really gets.
-- A new transaction takes the rate valid on its date. It keeps that rate; changing a rate later never changes old transactions.
+- A new transaction takes the rate valid on its date, unless another one is typed on it. It keeps that rate; changing a rate later never changes old transactions.
 - Saving an exchange transfer offers to make its rate the current one.
+- An original amount is never in the wallet's own currency. A wallet with the currency of a stored original amount is refused, also when it comes from a receipt header.
 - Reports convert each transaction with its own stored rate. The total of all wallet balances, and the debt totals, use today's rate.
 
 ## Categories
@@ -143,6 +144,8 @@ Rules:
 | Debt | a debt transaction | neither income nor expense |
 | Correction | "count the wallet" | its own line in reports |
 | Commission | the fee of a transfer, or picked by hand for a fee paid elsewhere | expense |
+
+No other category can take the name of a built-in one. One that had such a name before the built-in one existed keeps it, and the name then means the built-in one wherever it is typed.
 
 Starting list:
 
@@ -230,14 +233,14 @@ Rules:
 - Lines keep the order on the paper.
 - A line taken out becomes a single transaction and keeps its date, wallet and shop. A transaction added to a receipt takes the receipt's date and shop. A receipt with no lines left disappears.
 - The total check compares the printed total with the sum of the paid amounts. A receipt can be closed while the two differ.
-- A transaction stores the amount really paid and an optional price before discount. A receipt discount is typed as a percent or as the paid total; the app spreads it over the lines by their share and puts the rounding leftover on the largest line.
+- A transaction stores the amount really paid and an optional price before discount. A receipt discount is typed as a percent or as the paid total; the app spreads it over the lines by their share and puts the rounding leftover on the largest line. A refund line is never changed by it: a percent is taken from the other lines, and a paid total is the total on the paper with the refunds in it.
 - Balances and reports use the paid amount. The price before discount is for showing and for price history.
 - A receipt is paid from one wallet. For a receipt paid from two wallets, or partly in another currency, the user transfers between the wallets first and enters the whole receipt on one wallet.
 - A transfer or a debt transaction is never a receipt line.
 
 ## Refunds and periods
 
-- A **Refund** is a transaction in the same expense category as the original, with the refund mark. It counts as money back and lowers that category's total. It is not linked to the original transaction.
+- A **Refund** is a transaction in the same expense category as the original, with the refund mark. It counts as money back and lowers that category's total. It is not linked to the original transaction. It always needs that category: a refund with none is refused.
 - A **Period** is an optional first and last month on any transaction, for a salary, fee or bill paid for other months than its date. A report can filter by it.
 
 ## Moving by keyboard
@@ -364,13 +367,13 @@ Quantity and amount:
 - Amount: a bare number with `.` or `,` as the decimal mark and no thousands separator. A sum works (`20+15+20`); only the total is stored.
 - `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64. It needs a quantity on the line.
 - Discount on one line: `was:25` gives the price before discount. `-10%` after the amount means the typed amount is the price before discount.
-- `!refund` is refused with an income category.
+- `!refund` needs an expense category, typed or filled in: it is refused with an income category and with none.
 - A period is months only, with no season words.
 
 Debt and transfer:
 
 - Debt: `/debt @ali -500` is money out to Ali, `/debt @ali +500` is money in from Ali. This is the only place a sign is typed. Exactly one person is required.
-- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. Only tags and a note may follow.
+- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. Only `date:`, tags and a note may follow. On an exchange `rate:` is the main currency per one unit of the other currency, whichever of the two leaves, and it is refused when neither wallet holds the main currency. On any other line it is the rate of that one transaction.
 
 On a receipt line:
 
@@ -420,7 +423,7 @@ Rules:
 - A **Transfer** is two linked transactions: one out of the from wallet, one into the to wallet. The app creates both; a half is never created alone.
 - The halves change only together. Changing the date, amount or note on one changes the other, and deleting one deletes both.
 - Same currency: the two amounts are always equal. Exchange: each half holds its own amount in its wallet's currency, and the rate is shown from the two amounts.
-- A transfer has a note and tags, equal on both halves. It has no item, shop, person, event, refund mark, discount or period.
+- A transfer has a note and tags, equal on both halves. It has no item, shop, person, event, refund mark, discount, original amount or period.
 - A list filtered to one wallet shows that wallet's half.
 - A **Fee** is saved as a third transaction: an expense in the built-in Commission category on the from wallet, linked to the transfer and deleted with it. Its amount can be changed on its own. Reports and search see it like any expense.
 - Reports never count a transfer as income or expense.
