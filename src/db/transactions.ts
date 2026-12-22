@@ -1,5 +1,6 @@
 import { sql } from 'kysely'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import { periodProblem } from '@/shared/date/period'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
@@ -33,6 +34,8 @@ export const transactionColumns = [
   'unit_id as unitId',
   'size_quantity as sizeQuantity',
   'size_unit_id as sizeUnitId',
+  'period_start as periodStart',
+  'period_end as periodEnd',
   'original_amount as originalAmount',
   'original_currency as originalCurrency',
 ] as const
@@ -155,6 +158,9 @@ export interface TransactionDraft {
   /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
   sizeQuantity?: number | null
   sizeUnitId?: string | null
+  /** Months as `2026-10`. Both or neither, and equal for one month. */
+  periodStart?: string | null
+  periodEnd?: string | null
 }
 
 export const addTransaction = (draft: TransactionDraft) =>
@@ -202,6 +208,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     { quantity: null, unit_id: null, size_quantity: null, size_unit_id: null },
     draft,
   )
+  const period = changedPeriod({ period_start: null, period_end: null }, draft)
 
   const rate = await rateOn(tx, wallet.currency, draft.date)
   const now = new Date().toISOString()
@@ -224,6 +231,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     position: place?.position ?? null,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     ...quantity,
+    ...period,
     original_amount: original.amount && signOf(category) * original.amount,
     original_currency: original.currency,
   }
@@ -287,6 +295,7 @@ export async function updateTransaction(
   await assertAllExist(tx, tagLinks, changes.tagIds)
 
   const quantity = await changedQuantity(tx, old, changes)
+  const period = changedPeriod(old, changes)
 
   const amount = changes.amount ?? Math.abs(old.amount)
   const beforeDiscount =
@@ -314,11 +323,12 @@ export async function updateTransaction(
     shop_id: shopId,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     ...quantity,
+    ...period,
     original_amount: original.amount && signOf(category) * original.amount,
     original_currency: original.currency,
   }
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, original_amount = ?, original_currency = ? WHERE id = ?',
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ?, original_amount = ?, original_currency = ? WHERE id = ?',
     [
       row.date,
       row.wallet_id,
@@ -337,6 +347,8 @@ export async function updateTransaction(
       row.unit_id,
       row.size_quantity,
       row.size_unit_id,
+      row.period_start,
+      row.period_end,
       row.original_amount,
       row.original_currency,
       id,
@@ -483,6 +495,19 @@ async function changedQuantity(
   }
 }
 
+/** The two months after a change, checked together because each needs the other. */
+function changedPeriod(
+  old: Pick<Database['transactions'], 'period_start' | 'period_end'>,
+  { periodStart = old.period_start, periodEnd = old.period_end }: Partial<TransactionDraft>,
+) {
+  const problem =
+    periodStart === null && periodEnd === null ? undefined : periodProblem(periodStart, periodEnd)
+  if (problem) {
+    throw new IntegrityError(problem)
+  }
+  return { period_start: periodStart, period_end: periodEnd }
+}
+
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
 async function setLinks(
   tx: WriteTx,
@@ -603,6 +628,9 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
 }
 
 async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
+  if (id === 'transfer') {
+    throw new IntegrityError('Transfer is only for a transfer between two wallets.')
+  }
   await assertExists(tx, 'categories', id, 'The category')
   const category = (await tx.getOptional<Database['categories']>(
     'SELECT * FROM categories WHERE id = ?',
@@ -620,7 +648,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, original_amount, original_currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end, original_amount, original_currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -643,6 +671,8 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.unit_id,
       row.size_quantity,
       row.size_unit_id,
+      row.period_start,
+      row.period_end,
       row.original_amount,
       row.original_currency,
     ],

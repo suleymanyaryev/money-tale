@@ -243,6 +243,8 @@ function saved(
     unitId?: string | null
     sizeQuantity?: number | null
     sizeUnitId?: string | null
+    periodStart?: string | null
+    periodEnd?: string | null
     date: string
     walletId: string
   },
@@ -269,6 +271,8 @@ function saved(
     unitId: input.unitId ?? null,
     sizeQuantity: input.sizeQuantity ?? null,
     sizeUnitId: input.sizeUnitId ?? null,
+    periodStart: input.periodStart ?? null,
+    periodEnd: input.periodEnd ?? null,
     originalAmount: input.originalAmount ? sign * input.originalAmount : null,
     originalCurrency: input.originalCurrency ?? null,
     createdAt: id,
@@ -723,6 +727,8 @@ describe('entering a line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
     expect(quickLine()).toHaveProperty('value', '')
     const batch = screen.getByRole('grid', { name: 'Batch' })
@@ -852,6 +858,8 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   originalAmount: null,
   originalCurrency: null,
   createdAt: id,
@@ -1187,6 +1195,8 @@ describe('entering the whole line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
     expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
       'value',
@@ -3238,6 +3248,8 @@ describe('the batch grid', () => {
       note: '',
       toFinish: false,
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -3434,6 +3446,8 @@ describe('the batch grid', () => {
       toFinish: true,
       shopId: null,
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -3534,6 +3548,8 @@ describe('the batch grid', () => {
       toFinish: false,
       shopId: 'ak-gaya',
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -3544,6 +3560,8 @@ describe('the batch grid', () => {
       toFinish: false,
       shopId: null,
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -3565,10 +3583,45 @@ describe('the batch grid', () => {
       toFinish: false,
       shopId: null,
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
     expect(grid().textContent).not.toContain('was:')
+  })
+
+  it('keeps period: from the quick line, shows it in the More cell, and clears it there', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/salary 9000 period:2026-06..2026-11{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ periodStart: '2026-06', periodEnd: '2026-11' }),
+    )
+    expect(rowOf('Today 18 December 2026', /Salary/).textContent).toContain('Jun – Nov 2026')
+
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll')
+    expect(selectedCell().textContent).toBe('period:2026-06..2026-11')
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ periodStart: null, periodEnd: null }),
+    )
+    expect(selectedCell().textContent).toBe('')
+  })
+
+  it('saves an empty row with the period typed before its amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllllllll{Enter}period:2026-10{Enter}')
+    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 2000, periodStart: '2026-10', periodEnd: '2026-10' }),
+    )
   })
 
   it('keeps orig: from the quick line, says it in Reads as and the day card, and changes and clears it in More', async () => {
@@ -3697,6 +3750,60 @@ const choose = (
   date = 'Today 18 December 2026',
 ) => user.click(rowOf(date, text))
 
+const offeredNames = () =>
+  within(screen.getByRole('listbox', { name: 'Suggestions' }))
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+
+describe('the built-in categories', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('cash', 'Cash', 100_000)]
+    stored.categories = [
+      category('transport', 'Transport'),
+      category('transfer', 'Transfer', { kind: null }),
+      category('commission', 'Commission'),
+    ]
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'transport' })]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  })
+
+  it('save an expense in Commission from the quick line, which never offers Transfer', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+
+    await user.type(quickLine(), 'commission 5{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'commission', amount: 500 }),
+    )
+  })
+
+  it('offer Commission and not Transfer in a cell of the grid', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/transport 5{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllll{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('n')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+  })
+
+  it('offer Commission and not Transfer in the details', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Transport/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('n')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+  })
+})
+
 describe('the details pane', () => {
   beforeEach(() => {
     stored.wallets = [
@@ -3739,6 +3846,7 @@ describe('the details pane', () => {
       'Amount',
       'Quantity',
       'Before discount',
+      'Period',
       'Original amount',
       'Wallet',
       'People',
@@ -3868,7 +3976,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -3910,7 +4018,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjj{Enter}Dollars{Enter}')
+    await user.keyboard('{Enter}jjjjjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
     expect(storedOf('Wallet')).toBe('not kept')
@@ -3933,7 +4041,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}@wife @my_son{Tab}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
     expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
@@ -3942,6 +4050,29 @@ describe('the details pane', () => {
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { tagIds: ['gift'] })
     await user.keyboard('{Enter}^renovation{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { eventId: 'renovation' })
+  })
+
+  it('sets the period, shows it for reading and stored in words, and clears it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjj{Enter}2026-06..2026-11{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', {
+      periodStart: '2026-06',
+      periodEnd: '2026-11',
+    })
+    expect(valueOf('Period').textContent).toBe('Jun – Nov 2026')
+    expect(storedOf('Period')).toBe('from 2026-06 to 2026-11')
+
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit period' })).toHaveProperty(
+      'value',
+      '2026-06..2026-11',
+    )
+    await user.keyboard('{Control>}a{/Control}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { periodStart: null, periodEnd: null })
+    expect(valueOf('Period').textContent).toBe('none')
   })
 
   it('sets and clears the price before discount', async () => {
@@ -3963,7 +4094,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}1 usd{Enter}')
+    await user.keyboard('{Enter}jjjjjj{Enter}1 usd{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', {
       originalAmount: 100,
       originalCurrency: 'USD',
@@ -3987,7 +4118,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}50 tmt{Enter}')
+    await user.keyboard('{Enter}jjjjjj{Enter}50 tmt{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('Original amount').textContent).toBe(
       '50 tmt · The original amount cannot be in TMT, the currency of the wallet.',
@@ -3999,7 +4130,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
 
@@ -4012,7 +4143,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}#gift{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
     expect(storedOf('People')).toBe('not kept')
@@ -4026,7 +4157,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -4046,7 +4177,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjjjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',
@@ -5151,6 +5282,8 @@ describe('repeating the last row', () => {
       note: '',
       toFinish: false,
       priceBeforeDiscount: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })

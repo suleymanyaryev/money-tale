@@ -30,6 +30,8 @@ const row: ListedTransaction = {
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   originalAmount: null,
   originalCurrency: null,
   createdAt: 't1',
@@ -40,7 +42,7 @@ const row: ListedTransaction = {
 const stored = (
   field: DetailField,
   changes: Partial<ListedTransaction> = {},
-  categoryKind?: 'expense' | 'income',
+  categoryKind?: 'expense' | 'income' | null,
 ) => {
   const changed = { ...row, ...changes }
   return storedAs(field, changed, {
@@ -61,6 +63,9 @@ describe('stored as', () => {
     expect(stored('category', {}, 'expense')).toBe('expense category')
     expect(stored('category', { amount: 900_000 }, 'income')).toBe('income category')
     expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
+    expect(stored('category', { categoryId: 'transfer' }, null)).toBe(
+      'built in, neither expense nor income',
+    )
     expect(stored('amount')).toBe('−20.00 TMT, money out')
     expect(stored('amount', { amount: 900_000 })).toBe('+9,000.00 TMT, money in')
     expect(stored('quantity')).toBe('none')
@@ -68,6 +73,13 @@ describe('stored as', () => {
     expect(stored('price per unit', { quantity: 1210 })).toBe('worked out, not kept')
     expect(stored('before discount')).toBe('none')
     expect(stored('before discount', { priceBeforeDiscount: -2550 })).toBe('−25.50 TMT')
+    expect(stored('period')).toBe('none')
+    expect(stored('period', { periodStart: '2026-10', periodEnd: '2026-10' })).toBe(
+      'one month, 2026-10',
+    )
+    expect(stored('period', { periodStart: '2026-06', periodEnd: '2026-11' })).toBe(
+      'from 2026-06 to 2026-11',
+    )
     expect(stored('original amount')).toBe('none')
     expect(stored('original amount', { originalAmount: -5000, originalCurrency: 'USD' })).toBe(
       '−50.00 USD',
@@ -244,6 +256,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -311,6 +325,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -362,6 +378,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
       originalAmount: null,
       originalCurrency: null,
     })
@@ -440,6 +458,17 @@ describe('as a quick line', () => {
       expect(reading.draft).toMatchObject({ amount: 2000, priceBeforeDiscount: 2550 })
     },
   )
+
+  it.each([
+    [{ periodStart: '2026-10', periodEnd: '2026-10' }, 'period:2026-10'],
+    [{ periodStart: '2026-06', periodEnd: '2026-11' }, 'period:2026-06..2026-11'],
+  ])('writes the period %j as %s after was:, and reads back to the same one', (period, written) => {
+    const { text, reading } = readBack({ ...period, priceBeforeDiscount: -2550 })
+
+    expect(text).toBe(`Potato 20.00 was:25.50 ${written} /Taxi $Cash date:2026-12-18 ; airport`)
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({ ...period, amount: 2000, priceBeforeDiscount: 2550 })
+  })
 
   it.each([
     ['money out', -90_000, -5000],

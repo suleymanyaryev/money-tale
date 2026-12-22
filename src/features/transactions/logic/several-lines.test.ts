@@ -20,6 +20,8 @@ const draft = (note: string): TransactionLine => ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   originalAmount: null,
   originalCurrency: null,
 })

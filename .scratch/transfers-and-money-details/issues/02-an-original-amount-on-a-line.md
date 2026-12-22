@@ -25,7 +25,7 @@ Spec: `../spec.md` (Tables; What a row may hold; Database functions: transaction
 
 ## Comments
 
-- Written back, and in the More cell, it is `orig:50.00usd`: with the currency's decimals as `was:` has, and the code in small letters. The day card says `orig 50.00 USD`, as variant A of the prototype does.
+- Written back, and in the More cell, it is `orig:50.00usd`: with the currency's decimals as `was:` has, and the code in small letters. The day card says `orig 50.00 USD`, as variant A of the prototype does, after the period and before the note.
 - "Reads as" shows the Original amount row only when one is typed, as the Was row.
 - The implied rate is rounded to six digits (`1 USD = 19.5198 TMT`) and its row shows only with an original amount.
 - "Repeat the last row" does not copy the original amount, as it copies no amount.

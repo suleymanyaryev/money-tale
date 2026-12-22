@@ -493,6 +493,16 @@ describe('the note and the printed total of a receipt', () => {
 })
 
 describe('adding a line to the open receipt', () => {
+  it('keeps the period of the line, also when the header moves to another day', async () => {
+    const period = { period_start: '2026-06', period_end: '2026-11' }
+    await startReceipt(header)
+    await addReceiptLine(line({ periodStart: '2026-06', periodEnd: '2026-11' }))
+    expect(await stored()).toMatchObject([period])
+
+    await changeReceiptHeader({ date: '2026-12-11' })
+    expect(await stored()).toMatchObject([{ ...period, date: '2026-12-11' }])
+  })
+
   it('creates the receipt with the first line', async () => {
     await startReceipt(header)
     await addReceiptLine(line())

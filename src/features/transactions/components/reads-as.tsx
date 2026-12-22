@@ -6,6 +6,7 @@ import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import { shownOriginalAmount } from '../logic/original-amount'
+import { periodForReading } from '../logic/period'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
 import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
@@ -86,20 +87,16 @@ function amountRows(
           value: `${formatAmount(amount, currency)} ${currency}`,
           source: percentOff ? `${percentOff}% off` : source,
         }
+  if (priceBeforeDiscount === null) {
+    return [amountRow]
+  }
   return [
     amountRow,
-    ...(priceBeforeDiscount === null
-      ? []
-      : [
-          {
-            field: 'Was',
-            value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
-            source: percentOff ? source : 'typed',
-          },
-        ]),
-    ...(fields.originalAmount === null
-      ? []
-      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
+    {
+      field: 'Was',
+      value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
+      source: percentOff ? source : 'typed',
+    },
   ]
 }
 
@@ -131,6 +128,12 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
+    ...(fields.periodStart === null
+      ? []
+      : [{ field: 'Period', value: periodForReading(fields), source: 'typed' }]),
+    ...(fields.originalAmount === null
+      ? []
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
     {
       field: 'Category',
       value: category?.name ?? 'none',

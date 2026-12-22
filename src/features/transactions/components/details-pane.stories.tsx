@@ -31,6 +31,8 @@ const row: ListedTransaction = {
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   originalAmount: null,
   originalCurrency: null,
   createdAt: 'a',
@@ -151,6 +153,17 @@ export const Discounted = meta.story({
     await expect(canvas.getByText('−25.00 TMT')).toBeVisible()
     await expect(
       canvas.getByText('Ride 20.00 was:25.00 /Taxi $Cash date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
+export const WithAPeriod = meta.story({
+  args: { row: { ...row, periodStart: '2026-06', periodEnd: '2026-11' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Jun – Nov 2026' })).toBeVisible()
+    await expect(canvas.getByText('from 2026-06 to 2026-11')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 period:2026-06..2026-11 /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })
