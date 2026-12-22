@@ -21,6 +21,7 @@ interface Lists {
 /** What the row has, which decides what its cells take and what a pick fills. */
 export interface RowValues {
   saved: boolean
+  itemId: string | null
   productId: string | null
   categoryId: string | null
   quantity: number | null
@@ -83,7 +84,12 @@ function usualCategory(
   return categoryId ? { categoryId } : {}
 }
 
-function usualUnit(itemId: string, product: Product | undefined, { units, lastUsed }: Lists) {
+/** The unit of a product comes only from the product, as in the quick line. */
+export function usualUnit(
+  itemId: string | null,
+  product: Product | undefined,
+  { units, lastUsed }: Pick<Lists, 'units' | 'lastUsed'>,
+) {
   if (product) {
     const { unitId, sizeQuantity, sizeUnitId } = product
     return unitId ? { unitId, sizeQuantity, sizeUnitId } : {}

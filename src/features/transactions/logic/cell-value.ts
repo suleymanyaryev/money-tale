@@ -146,6 +146,7 @@ export type CellReading = { ok: true; change: CellChange } | { ok: false; reason
 
 const noValues: RowValues = {
   saved: true,
+  itemId: null,
   productId: null,
   categoryId: null,
   quantity: null,
@@ -202,7 +203,7 @@ export function readCell(
     case 'unit':
     case 'size':
     case 'per unit': {
-      return readQuantityField(field, typed, lists.units, lists.currency, row)
+      return readQuantityField(field, typed, lists, row)
     }
     case 'shop name': {
       const shop = named(lists.shops)

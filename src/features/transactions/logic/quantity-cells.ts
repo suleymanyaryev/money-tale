@@ -1,7 +1,8 @@
 import { editableAmount, type ParsedAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { amountOfPrice, formatQuantity, isMeasure, pricePerUnit } from '@/shared/quantity/quantity'
-import { wordsOf } from './quick-line'
+import { usualUnit, type LastUsed, type RowValues } from './pick-item'
+import { wordsOf, type Product } from './quick-line'
 import { quantityText } from './quantity-text'
 import { pickUnit, readQuantity, readSize, type Quantity } from './read-quantity'
 import { sumAmount } from './sum-amount'
@@ -9,6 +10,13 @@ import { sumAmount } from './sum-amount'
 interface Unit {
   id: string
   name: string
+}
+
+interface Lists {
+  units: Unit[]
+  products: Product[]
+  lastUsed?: LastUsed
+  currency: CurrencyCode
 }
 
 export type QuantityField = 'qty' | 'quantity' | 'unit' | 'size' | 'per unit'
@@ -41,10 +49,10 @@ export function blockedOn(field: string, { quantity, unitId }: RowQuantity) {
 export function readQuantityField(
   field: QuantityField,
   typed: string,
-  units: Unit[],
-  currency: CurrencyCode,
-  row: RowQuantity,
+  lists: Lists,
+  row: RowValues,
 ): QuantityReading {
+  const { units, currency } = lists
   const blocked = typed ? blockedOn(field, row) : undefined
   if (blocked) {
     return refused(blocked)
@@ -52,7 +60,7 @@ export function readQuantityField(
   switch (field) {
     case 'qty':
     case 'quantity': {
-      return readWhole(field, typed, units)
+      return readWhole(typed, lists, row)
     }
     case 'unit': {
       return readUnit(typed, units)
@@ -66,8 +74,7 @@ export function readQuantityField(
   }
 }
 
-/** Only the Qty cell stands beside a unit and a size, which a number alone leaves as they are. */
-function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): QuantityReading {
+function readWhole(typed: string, lists: Lists, row: RowValues): QuantityReading {
   if (!typed) {
     return { ok: true, change: { quantity: null, unitId: null, ...noSize } }
   }
@@ -76,7 +83,7 @@ function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): Qua
     return refused('Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).')
   }
   const words = wordsOf(text)
-  const { length, reading } = readQuantity(words, units)
+  const { length, reading } = readQuantity(words, lists.units)
   if (!reading.ok) {
     return reading
   }
@@ -89,8 +96,17 @@ function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): Qua
         : `No unit “${left.text}”. ${pickUnit}`,
     )
   }
-  const numberOnly = field === 'qty' && value.unitId === null
-  return { ok: true, change: numberOnly ? { quantity: value.quantity } : value }
+  if (value.unitId) {
+    return { ok: true, change: value }
+  }
+  const product = lists.products.find(({ id }) => id === row.productId)
+  // A product made just now may not be in the lists yet, and has no usual unit.
+  const isKnown = row.productId === null || product !== undefined
+  const fills = isKnown && row.quantity === null && row.unitId === null
+  return {
+    ok: true,
+    change: { quantity: value.quantity, ...(fills && usualUnit(row.itemId, product, lists)) },
+  }
 }
 
 /** As the quick line reads it. Undefined when no number follows. */

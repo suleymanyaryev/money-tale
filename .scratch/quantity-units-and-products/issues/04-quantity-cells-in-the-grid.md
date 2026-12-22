@@ -29,7 +29,7 @@ Spec: `../spec.md` (The grid: Qty, Unit, Size and Per unit cells, Stored, Repeat
 
 Choices where the spec is silent:
 
-- A number alone in the Qty cell leaves the unit and size of the row. A text with a unit sets all three, so `2 pack` drops an old size. In the details row, which shows the whole quantity, a number alone also drops the unit.
+- A number alone in the Qty cell leaves the unit and size of the row. A text with a unit sets all three, so `2 pack` drops an old size. A first quantity on a row with no unit takes the unit and size that the quick line would fill. The details row follows the same rule; until the code review a number alone there dropped the unit.
 - A change from one counted unit to another keeps the size.
 - The Unit and Per unit cells are refused without a quantity on a row that is not saved yet too. Emptying the Unit cell is always allowed. "Create unit …" makes no unit on a row that would refuse it.
 - The Size cell takes its text with or without brackets. Taking a unit inside a bracket closes the bracket, because it ends the edit.
