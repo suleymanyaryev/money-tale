@@ -794,3 +794,72 @@ describe('reading pieces of later milestones', () => {
     expect(read('-20').draft).toBeUndefined()
   })
 })
+
+const onReceipt = (text: string, shopId: string | null = 'ak-gaya') =>
+  readQuickLine({
+    text,
+    categories,
+    wallets,
+    items,
+    people,
+    tags,
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'cash',
+    receipt: { shopId },
+    today: '2026-12-18',
+  })
+
+describe('a line of an open receipt', () => {
+  it('takes the date, wallet and shop of the receipt and says so', () => {
+    const reading = onReceipt('potato 40')
+    expect(reading.draft).toMatchObject({
+      date: '2026-12-10',
+      walletId: 'cash',
+      shopId: 'ak-gaya',
+      itemId: 'potato',
+    })
+    expect(reading.fields).toMatchObject({
+      dateSource: 'receipt',
+      walletSource: 'receipt',
+      shopSource: 'receipt',
+    })
+  })
+
+  it('names no source for the shop while the receipt has none', () => {
+    const { fields } = onReceipt('potato 40', null)
+    expect(fields).toMatchObject({ shopId: null })
+    expect(fields?.shopSource).toBeUndefined()
+  })
+
+  it('takes another wallet for this line only', () => {
+    const reading = onReceipt('$dollars 40')
+    expect(reading.draft).toMatchObject({ walletId: 'dollars', shopId: 'ak-gaya' })
+    expect(reading.fields).toMatchObject({ walletSource: 'typed', currency: 'USD' })
+  })
+
+  it.each([
+    ['shop:bereket_bazaar', 'The shop is set on the receipt.'],
+    ['shop:nowhere', 'The shop is set on the receipt.'],
+    ['date:12-09', 'The date is set on the receipt.'],
+  ])('cannot read %s, and still reads the item after it', (word, reason) => {
+    const reading = onReceipt(`40 ${word} potato`)
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe(reason)
+    expect(reading.pieces).toEqual([
+      expect.objectContaining({ kind: 'amount' }),
+      { kind: 'unreadable', start: 3, end: 3 + word.length, reason },
+      expect.objectContaining({ kind: 'item', id: 'potato' }),
+    ])
+  })
+
+  it('suggests no shops', () => {
+    expect(onReceipt('40 shop:ak').typing).toBeUndefined()
+  })
+})
+
+it('names a typed shop as typed outside a receipt', () => {
+  expect(read('shop:ak_gaya 40').fields?.shopSource).toBe('typed')
+})

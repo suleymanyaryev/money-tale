@@ -17,6 +17,9 @@ export interface ListedTransaction {
   note: string
   toFinish: number
   createdAt: string
+  receiptId: string | null
+  /** The line's place in its receipt. */
+  position: number | null
 }
 
 export interface DayCard {

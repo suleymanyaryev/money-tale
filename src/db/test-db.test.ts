@@ -69,10 +69,10 @@ describe('testDb', () => {
   })
 })
 
-describe('databaseMock', () => {
-  const add = (tx: ReturnType<typeof testDb>, id: string) =>
-    tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [id, 'x'])
+const add = (tx: ReturnType<typeof testDb>, id: string) =>
+  tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [id, 'x'])
 
+describe('databaseMock', () => {
   it('undoes everything a failed write transaction wrote, as the real database does', async () => {
     const tx = testDb()
     const { powerSync } = databaseMock()

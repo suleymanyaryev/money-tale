@@ -69,7 +69,10 @@ interface Open {
   walletId: string
   shopId: string | null
 }
-const open = async () => (await rowsOf<Open>(openReceiptQuery))[0]
+const open = async () => {
+  const [row] = await rowsOf<Open>(openReceiptQuery)
+  return row
+}
 const receipts = () => tx.getAll<Record<string, unknown>>('SELECT * FROM receipts')
 const stored = () =>
   tx.getAll<Record<string, unknown>>('SELECT * FROM transactions ORDER BY position')

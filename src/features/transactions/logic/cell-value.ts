@@ -2,6 +2,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { readMarkerCell } from './marker-cell'
+import { setOnReceipt } from './quick-line'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
@@ -18,8 +19,11 @@ export const gridFields = [
   'more',
 ] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date and the shop, which the details pane edits on its own. */
-export type CellField = GridField | 'date' | 'shop'
+/**
+ * The grid's fields, and the date and the shop, which the details pane edits on its own. `shop name`
+ * is the shop on a receipt's slip, written with no `shop:` as nothing else goes there.
+ */
+export type CellField = GridField | 'date' | 'shop' | 'shop name'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -45,6 +49,8 @@ interface NamedLists {
   today: string
   /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
   batchDate?: string
+  /** The row is a line of a receipt, which sets the date and the shop. */
+  onReceipt?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -115,6 +121,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
     }
+    case 'shop name': {
+      return readShopName(typed, lists)
+    }
     case 'people':
     case 'tags':
     case 'event':
@@ -128,9 +137,16 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       return { ok: true, change: { note: typed } }
     }
     case 'more': {
-      return readMore(typed, lists)
+      return lists.onReceipt ? readMoreOnReceipt(typed, lists) : readMore(typed, lists)
     }
   }
+}
+
+function readShopName(typed: string, { shops }: NamedLists): CellReading {
+  const shop = shops.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
+  return !typed || shop
+    ? { ok: true, change: { shopId: shop?.id ?? null } }
+    : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
@@ -166,6 +182,17 @@ function readMore(typed: string, lists: NamedLists): CellReading {
   return reason
     ? { ok: false, reason }
     : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
+}
+
+/** The receipt sets the date and the shop, so neither goes here and a missing one clears nothing. */
+function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
+  const words = typed.split(/\s+/).filter(Boolean)
+  const other = words.find((word) => word !== '?')
+  if (other) {
+    return { ok: false, reason: setOnReceipt(other) ?? 'Only ? goes in More.' }
+  }
+  const reading = readMore(typed, lists)
+  return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -206,6 +233,12 @@ export function typedName(
   if (field === 'item' || field === 'category' || field === 'wallet') {
     return { list: field, text, completed: (name) => name }
   }
+  if (field === 'shop name') {
+    return { list: 'shop', text, completed: (name) => name }
+  }
+  if (field === 'more' && lists.onReceipt) {
+    return undefined
+  }
   const marker = markerOfField[field]
   const typing = marker && readMarkerCell(text, marker, lists).typing
   if (!marker || typing?.list !== marker) {
@@ -245,6 +278,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'shop': {
       return shopText(row.shopId, lists.shops)
     }
+    case 'shop name': {
+      return lists.shops.find(({ id }) => id === row.shopId)?.name ?? ''
+    }
     case 'date': {
       return row.date
     }
@@ -252,6 +288,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
+      if (lists.onReceipt) {
+        return row.toFinish ? '?' : ''
+      }
       const date = row.date === lists.batchDate ? '' : `date:${row.date}`
       return [date, shopText(row.shopId, lists.shops), row.toFinish ? '?' : '']
         .filter(Boolean)

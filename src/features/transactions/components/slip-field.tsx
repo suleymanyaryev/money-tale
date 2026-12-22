@@ -1,0 +1,103 @@
+import { useState } from 'react'
+import { cn } from '@/shared/lib/cn'
+import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
+import { useGrid } from '../stores/grid'
+import { editCell } from '../utils/edit-cell'
+import { CellEditor } from './cell-editor'
+
+interface SlipFieldProps {
+  field: CellField
+  id: string
+  label: string
+  placeholder?: string
+  /** The header as a row. */
+  row: GridRow
+  lists: Parameters<typeof cellText>[2]
+  editorLists: Parameters<typeof CellEditor>[0]['lists']
+  /** Enter stays on the last field, as nothing plain leads out of the slip but Tab. */
+  last: boolean
+  onMove: (by: -1 | 1) => void
+  className?: string
+}
+
+/** Edited from the moment it has the keyboard until it is left, which keeps the value. */
+export function SlipField({
+  field,
+  id,
+  label,
+  placeholder,
+  row,
+  lists,
+  editorLists,
+  last,
+  onMove,
+  className,
+}: SlipFieldProps) {
+  const rejection = useGrid((state) => state.rejected[rejectionKey(row.id, field)])
+  const text = rejection?.text ?? cellText(row, field, lists)
+  const [editing, setEditing] = useState<{ text: string; times: number }>()
+  const edit = (from: string) =>
+    setEditing((before) => ({ text: from, times: (before?.times ?? 0) + 1 }))
+
+  const onEnd: Parameters<typeof CellEditor>[0]['onEnd'] = (end, key) => {
+    if (key?.key === 'Escape') {
+      edit(text)
+      return
+    }
+    void editCell(row, field, end.text, lists, end.create)
+    if (last && key?.key === 'Enter') {
+      edit(end.text)
+      return
+    }
+    setEditing(undefined)
+    if (key) {
+      onMove(key.key === 'Tab' && key.shiftKey ? -1 : 1)
+    }
+  }
+
+  return (
+    // The keyboard comes back to this element, as the editor in it goes each time it is left.
+    <div
+      id={id}
+      tabIndex={-1}
+      onFocus={() => !editing && edit(text)}
+      onMouseDown={(event) => {
+        if (editing) {
+          return
+        }
+        event.preventDefault()
+        edit(text)
+      }}
+      className={cn(
+        'min-w-0 outline-none [&_input]:rounded-ui [&_input]:px-2 [&_input]:py-1',
+        className,
+      )}
+    >
+      {editing ? (
+        <CellEditor
+          key={editing.times}
+          field={field}
+          initial={editing.text}
+          lists={editorLists}
+          keepsWhenLeft
+          onEnd={onEnd}
+        />
+      ) : (
+        <input
+          readOnly
+          aria-label={label}
+          aria-invalid={rejection ? true : undefined}
+          title={rejection?.reason}
+          placeholder={placeholder}
+          value={text}
+          className={cn(
+            'w-full min-w-0 border',
+            rejection
+              ? 'border-danger-edge bg-danger-soft text-danger'
+              : 'border-field bg-surface text-ink',
+          )}
+        />
+      )}
+    </div>
+  )
+}

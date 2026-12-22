@@ -25,6 +25,8 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   createdAt: 'a',
+  receiptId: null,
+  position: null,
 }
 
 const meta = preview.meta({

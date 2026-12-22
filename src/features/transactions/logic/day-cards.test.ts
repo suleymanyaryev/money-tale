@@ -16,6 +16,8 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   note: '',
   toFinish: 0,
   createdAt: id,
+  receiptId: null,
+  position: null,
 })
 
 describe('day cards', () => {

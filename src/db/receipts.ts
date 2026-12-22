@@ -24,10 +24,10 @@ export interface ReceiptHeader {
  * one the setting holds the header itself, and after it the id of the receipt.
  */
 const openKey = 'open-receipt'
-type OpenSetting = { id: string } | ReceiptHeader
+type OpenSetting = ReceiptHeader | { id: string }
 
-const headerValue = <T>(column: 'date' | 'wallet_id' | 'shop_id', field: keyof ReceiptHeader) =>
-  sql<T>`coalesce(${sql.ref(`receipts.${column}`)}, json_extract(settings.value, ${`$.${field}`}))`
+const headerValue = <T>(column: string, path: string) =>
+  sql<T>`coalesce(${sql.ref(column)}, json_extract(settings.value, ${path}))`
 
 /**
  * At most one row, with no `id` before the first line. The setting and the receipt are read
@@ -41,12 +41,12 @@ export const openReceiptQuery = db
   )
   .select([
     'receipts.id',
-    headerValue<string>('date', 'date').as('date'),
-    headerValue<string>('wallet_id', 'walletId').as('walletId'),
-    headerValue<string | null>('shop_id', 'shopId').as('shopId'),
+    headerValue<string>('receipts.date', '$.date').as('date'),
+    headerValue<string>('receipts.wallet_id', '$.walletId').as('walletId'),
+    headerValue<string | null>('receipts.shop_id', '$.shopId').as('shopId'),
   ])
   .where('settings.id', '=', openKey)
-  .where(headerValue('date', 'date'), 'is not', null)
+  .where(headerValue('receipts.date', '$.date'), 'is not', null)
 
 export const receiptLinesQuery = (receiptId: string) =>
   db

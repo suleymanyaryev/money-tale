@@ -1,4 +1,5 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { addReceiptLine, changeReceiptHeader } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -9,6 +10,7 @@ import {
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
@@ -81,9 +83,14 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () =>
-    row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change),
-  )
+  await keepOrReject(row.id, field, text, () => save(row, change))
+}
+
+function save(row: GridRow, change: CellChange) {
+  if (row.id === headerRowId) {
+    return changeReceiptHeader(change)
+  }
+  return row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change)
 }
 
 /** "To finish" is a yes or no, so it is switched and not typed. */
@@ -120,7 +127,8 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     return
   }
 
-  const { id } = await addTransaction({
+  const add = filled.onReceipt ? addReceiptLine : addTransaction
+  const { id } = await add({
     date: filled.date ?? row.date,
     walletId: filled.walletId ?? row.walletId,
     amount: filled.amount,
@@ -133,6 +141,9 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     note: filled.note,
     toFinish: filled.toFinish ?? false,
   })
+  if (filled.onReceipt) {
+    useBatch.setState({ newLine: id })
+  }
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
 }

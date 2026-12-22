@@ -18,6 +18,8 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   createdAt: 't1',
+  receiptId: null,
+  position: null,
 }
 
 const stored = (

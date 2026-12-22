@@ -36,6 +36,8 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   note: '',
   toFinish: 0,
   createdAt: id,
+  receiptId: null,
+  position: null,
   ...extra,
 })
 const card = (rows: ListedTransaction[], total: number) => ({

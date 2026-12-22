@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridRows } from './grid-rows'
+import { gridRows, receiptRows } from './grid-rows'
 
 const saved = {
   id: 't1',
@@ -16,6 +16,8 @@ const saved = {
   note: 'x',
   toFinish: 1,
   createdAt: 'a',
+  receiptId: null,
+  position: null,
 }
 const top = { date: '2026-12-18', walletId: 'cash' }
 const empty = { itemId: null, amount: null, categoryId: null, note: '' }
@@ -93,5 +95,40 @@ describe('the rows of the batch grid', () => {
 
   it('leave out an id that is not found yet', () => {
     expect(gridRows(['t1', 'unknown'], [saved], {}, top)).toHaveLength(1)
+  })
+})
+
+describe('the rows of the grid while a receipt is open', () => {
+  const line = { ...saved, receiptId: 'r1', position: 1 }
+
+  it('are its lines, then its rows that are not saved, and nothing of the batch', () => {
+    const rows = receiptRows(
+      'r1',
+      ['t9', 'single', 'new'],
+      [line, { ...line, id: 't2', position: 2 }],
+      { single: empty, new: { ...empty, onReceipt: true } },
+      top,
+    )
+    expect(rows.map(({ id, saved: isSaved }) => [id, isSaved])).toEqual([
+      ['t1', true],
+      ['t2', true],
+      ['new', false],
+    ])
+  })
+
+  it('leave out the lines of the receipt that was open before, still there for a moment', () => {
+    expect(receiptRows('r2', [], [line], {}, top)).toEqual([])
+    expect(receiptRows(null, [], [line], {}, top)).toEqual([])
+  })
+
+  it('show a row just saved once, under its old id until it is swapped', () => {
+    const rows = receiptRows(
+      'r1',
+      ['new'],
+      [line],
+      { new: { ...empty, onReceipt: true, savedAs: 't1' } },
+      top,
+    )
+    expect(rows.map(({ id }) => id)).toEqual(['new'])
   })
 })
