@@ -1,6 +1,6 @@
 # Transfers and money details
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/08-transfers-and-money-details.md`. Product rules: the sections "Transfers and fees", "Currencies and rates", "Refunds and periods", "The entering place" and "Quick line" (with "Debt and transfer") of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`, "Transactions" and "Categories". Decisions already made: `docs/adr/0002-transfer-is-two-linked-transactions.md` and `docs/adr/0004-the-amount-is-signed.md`. Words in **bold** are defined in `GLOSSARY.md`. Builds on `.scratch/wallets-currencies-and-rates/spec.md`, `.scratch/entering-single-lines/spec.md`, `.scratch/receipts/spec.md` and `.scratch/quantity-units-and-products/spec.md`.
 
