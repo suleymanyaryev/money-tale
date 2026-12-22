@@ -11,6 +11,8 @@ import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
+import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
+import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
@@ -18,14 +20,7 @@ import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
-import {
-  bareTextSuggestions,
-  highlighted,
-  suggestionKey,
-  suggestionsFor,
-  takenText,
-  type Suggestion,
-} from '../logic/suggestions'
+import { bareTextSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
@@ -35,7 +30,6 @@ import { clearSelection } from '../utils/grid-selection'
 import { CreateProduct } from './create-product'
 import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
-import { SuggestionPopover } from './suggestion-popover'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]

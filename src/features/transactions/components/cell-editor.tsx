@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
+import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
+import { highlighted, suggestionKey } from '@/shared/suggestions/suggestions'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
 import type { Product } from '../logic/quick-line'
-import {
-  highlighted,
-  suggestionKey,
-  suggestionsFor,
-  type CreatableList,
-} from '../logic/suggestions'
-import { SuggestionPopover } from './suggestion-popover'
+import { suggestionsFor, type CreatableList } from '../logic/suggestions'
 
 interface CellEditorProps {
   field: CellField
