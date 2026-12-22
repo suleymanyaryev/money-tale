@@ -1,6 +1,7 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine } from '../logic/quick-line'
+import type { ReceiptValues } from '../logic/read-pieces'
 import { ReadsAs } from './reads-as'
 import { rates } from './story-fixtures'
 

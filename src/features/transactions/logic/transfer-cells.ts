@@ -1,6 +1,6 @@
 import { oneWord } from '@/shared/names/one-word'
 import type { GridColumn, GridField, GridRow } from './cell-value'
-import { readNumber, readSlots, wordsOf, type Piece } from './quick-line'
+import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
   readTransferField,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine, type ReceiptValues } from './quick-line'
+import { readQuickLine } from './quick-line'
+import type { ReceiptValues } from './read-pieces'
 
 const read = (text: string, receipt?: ReceiptValues) =>
   readQuickLine({

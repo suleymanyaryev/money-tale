@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent, type Ref } from 'react'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
-import type { Product } from '../logic/quick-line'
+import type { Product } from '../logic/read-pieces'
 import { suggestionsFor } from '../logic/suggestions'
 import { createListName, createProduct } from '../utils/create-list-name'
 

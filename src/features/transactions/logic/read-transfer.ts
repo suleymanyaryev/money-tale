@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
 import { transferRate, type TransferRate } from './transfer-rate'
-import type { Piece, QuickLineReading, TypingName } from './quick-line'
+import type { Piece, TypingName } from './read-pieces'
 
 export interface TransferLine {
   kind: 'transfer'
@@ -54,6 +54,16 @@ const allowed = new Set<Piece['kind']>([
   'unreadable',
 ])
 
+interface TransferReading {
+  pieces: Piece[]
+  typing: TypingName | undefined
+  transferFields: TransferFields
+  /** Present only when every piece is readable and nothing is missing. */
+  transferDraft?: TransferLine
+  cannotSave?: string
+  warnings: string[]
+}
+
 /** How a word that could not be read shows what it was meant as. The last one is for a bare name. */
 const neverHas: [RegExp, string][] = [
   [/^@/, 'person'],
@@ -100,7 +110,7 @@ export function readTransfer({
   /** The date at the top. */
   date: string
   onReceipt: boolean
-}): QuickLineReading {
+}): TransferReading {
   const wallets = typed.filter((piece) => piece.kind === 'wallet')
   const from = wallets.find(({ start }) => start < arrow)
   const to = wallets.find(({ start }) => start > arrow)

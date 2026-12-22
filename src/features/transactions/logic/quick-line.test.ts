@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine, type ReceiptValues } from './quick-line'
+import { readQuickLine } from './quick-line'
+import type { ReceiptValues } from './read-pieces'
 
 const categories: { id: string; name: string; kind: 'expense' | 'income' | null }[] = [
   { id: 'taxi', name: 'Taxi', kind: 'expense' },
