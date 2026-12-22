@@ -21,6 +21,7 @@ const transactionColumns = [
   'created_at as createdAt',
   'event_id as eventId',
   'shop_id as shopId',
+  'price_before_discount as priceBeforeDiscount',
 ] as const
 
 const personLinks = {
@@ -104,6 +105,8 @@ export interface TransactionDraft {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Unsigned like the amount, and more than it. */
+  priceBeforeDiscount?: number | null
 }
 
 export async function addTransaction(draft: TransactionDraft) {
@@ -116,6 +119,8 @@ export async function addTransaction(draft: TransactionDraft) {
   if (!draft.amount) {
     throw new IntegrityError('A transaction needs an amount')
   }
+  const beforeDiscount = draft.priceBeforeDiscount ?? null
+  assertAboveAmount(beforeDiscount, draft.amount)
 
   return powerSync.writeTransaction(async (tx) => {
     const wallet = await readWallet(tx, draft.walletId)
@@ -150,6 +155,7 @@ export async function addTransaction(draft: TransactionDraft) {
       updated_at: now,
       event_id: draft.eventId,
       shop_id: draft.shopId,
+      price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     }
     await insertRow(tx, row)
     for (const [links, ids] of [
@@ -212,13 +218,20 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
     await assertAllExist(tx, personLinks, changes.personIds)
     await assertAllExist(tx, tagLinks, changes.tagIds)
 
+    const amount = changes.amount ?? Math.abs(old.amount)
+    const beforeDiscount =
+      changes.priceBeforeDiscount === undefined
+        ? old.price_before_discount && Math.abs(old.price_before_discount)
+        : changes.priceBeforeDiscount
+    assertAboveAmount(beforeDiscount, amount)
+
     const date = changes.date ?? old.date
     const takesRate = walletId !== old.wallet_id || date !== old.date
     const row: Database['transactions'] = {
       ...old,
       date,
       wallet_id: walletId,
-      amount: signOf(category) * (changes.amount ?? Math.abs(old.amount)),
+      amount: signOf(category) * amount,
       rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
       category_id: categoryId,
       item_id: itemId,
@@ -227,9 +240,10 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
       updated_at: new Date().toISOString(),
       event_id: eventId,
       shop_id: shopId,
+      price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     }
     await tx.execute(
-      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ? WHERE id = ?',
+      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
       [
         row.date,
         row.wallet_id,
@@ -242,6 +256,7 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
         row.updated_at,
         row.event_id,
         row.shop_id,
+        row.price_before_discount,
         id,
       ],
     )
@@ -253,6 +268,12 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
     }
     return row
   })
+}
+
+function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
+  if (priceBeforeDiscount !== null && priceBeforeDiscount <= amount) {
+    throw new IntegrityError('The price before discount must be more than the amount.')
+  }
 }
 
 /** The id after a change, which must exist unless it is the one the row already has. */
@@ -401,7 +422,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -416,6 +437,7 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.updated_at,
       row.event_id,
       row.shop_id,
+      row.price_before_discount,
     ],
   )
 }
