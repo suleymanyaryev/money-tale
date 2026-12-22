@@ -3662,4 +3662,30 @@ describe('a receipt', () => {
     expect(within(slip()).queryByText(/Not kept/)).toBeNull()
     expect(receipts.discountReceipt).toHaveBeenCalledTimes(calls)
   })
+
+  it('tries a refused discount again on Enter, not when its field is only passed', async () => {
+    const user = await startReceiptByKey()
+    await user.click(field('Discount'))
+    await user.keyboard('10%{Enter}')
+    await prefix(user, '3')
+    await user.keyboard('potato 30{Enter}')
+
+    await user.click(field('Discount'))
+    await user.keyboard('{Tab}')
+    expect(totalCheck().textContent).toContain('1 line, paid30.00')
+    await user.click(field('Discount'))
+    await user.keyboard('{Enter}')
+    expect(totalCheck().textContent).toContain('1 line, paid27.00')
+  })
+
+  it('leaves a value that was saved while its field was open and untouched', async () => {
+    const user = await startReceiptByKey()
+    await user.click(field('Printed total'))
+    act(() => {
+      stored.openReceipt = { ...stored.openReceipt!, printedTotal: 2700 }
+      live.changed()
+    })
+    await user.click(field('Discount'))
+    expect(field('Printed total')).toHaveProperty('value', '27.00')
+  })
 })
