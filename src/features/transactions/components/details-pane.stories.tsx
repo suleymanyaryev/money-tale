@@ -223,3 +223,22 @@ export const AReceiptLine = meta.story({
     await expect(canvas.getByRole('button', { name: 'Continue receipt' })).toBeVisible()
   },
 })
+
+export const WithAProduct = meta.story({
+  args: {
+    row: {
+      ...row,
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 1000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Washing powder' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg' })).toBeVisible()
+    await expect(canvas.getByText('product “Persil 3kg”')).toBeVisible()
+  },
+})

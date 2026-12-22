@@ -161,3 +161,10 @@ export const EditingWithSuggestions = meta.story({
     await expect(canvas.getByRole('option', { name: 'Salary' })).toBeVisible()
   },
 })
+
+export const WithAProduct = meta.story({
+  args: { rows: [row('a', { itemId: 'powder', productId: 'persil' })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeVisible()
+  },
+})

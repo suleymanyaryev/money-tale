@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatQuantity, isMeasure, measures, parseQuantity, pricePerUnit } from './quantity'
+import {
+  amountOfPrice,
+  formatQuantity,
+  isMeasure,
+  measures,
+  parseQuantity,
+  pricePerUnit,
+} from './quantity'
 
 describe('measures', () => {
   it('are the six built-in units, each with its kind and its factor to the base of the kind', () => {
@@ -71,5 +78,24 @@ describe('the price per unit', () => {
     [100, 3000, 33],
   ])('of %i minor units for %i thousandths is %i', (minor, thousandths, price) => {
     expect(pricePerUnit(minor, thousandths)).toBe(price)
+  })
+})
+
+describe('the amount from a price per unit', () => {
+  it.each([
+    [962, 1210, 1164],
+    [15_000, 2000, 30_000],
+    // Halves go away from zero: 0.5, 1.5 and 100.5.
+    [1, 500, 1],
+    [3, 500, 2],
+    [100, 1005, 101],
+    [1, 499, 0],
+    [1, 1, 0],
+    [999, 1, 1],
+    // Above what a floating point number multiplies exactly.
+    [123_456_789_012, 1_000_001, 123_456_912_468_789],
+    [9_007_199_254_741, 1500, 13_510_798_882_112],
+  ])('of %i minor units for %i thousandths is %i', (price, thousandths, minor) => {
+    expect(amountOfPrice(price, thousandths)).toBe(minor)
   })
 })

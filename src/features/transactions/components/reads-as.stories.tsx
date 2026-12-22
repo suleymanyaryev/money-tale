@@ -141,6 +141,31 @@ export const FilledFromAProduct = meta.story({
   },
 })
 
+export const WithAPricePerUnit = meta.story({
+  args: args('potato x1.21 kg *9.62'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+  },
+})
+
+export const APricePerUnitWithAPercentOff = meta.story({
+  args: args('potato x1.21 kg *9.62 -10%'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('10.48 TMT')).toBeVisible()
+    await expect(canvas.getByText('10% off')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+  },
+})
+
+export const APricePerUnitWithNoQuantity = meta.story({
+  args: args('potato *9.62'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/needs a quantity on the line/)).toBeVisible()
+  },
+})
+
 export const AnUnreadableQuantity = meta.story({
   args: args('potato x2 kg (40 item) 300'),
   play: async ({ canvas }) => {

@@ -5,6 +5,7 @@ import type { Entry } from '../logic/entries'
 import { chooseEntry } from '../utils/choose-entry'
 import type { List } from '../utils/lists'
 import { EntryPane } from './entry-pane'
+import { MeasurePane } from './measure-pane'
 
 interface ChosenEntryProps {
   list: List
@@ -21,17 +22,22 @@ export function ChosenEntry({ list, entry, entries }: ChosenEntryProps) {
       <Button data-phone-back className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
         <ArrowLeft size={14} aria-hidden /> {list.title}
       </Button>
-      <EntryPane
-        entry={entry}
-        entries={entries}
-        noun={list.noun}
-        latest={latest ?? []}
-        onSave={(draft) => list.save(entry.id, draft)}
-        onMerge={(keepId) =>
-          void list.mergeWithUndo(entry.id, keepId, entries.find(({ id }) => id === keepId)!.name)
-        }
-        onDelete={() => void list.deleteWithUndo(entry.id)}
-      />
+      {entry.builtIn ? (
+        <MeasurePane name={entry.name} latest={latest ?? []} />
+      ) : (
+        <EntryPane
+          entry={entry}
+          entries={entries}
+          noun={list.noun}
+          latest={latest ?? []}
+          check={list.check}
+          onSave={(draft) => list.save(entry.id, draft)}
+          onMerge={(keepId) =>
+            void list.mergeWithUndo(entry.id, keepId, entries.find(({ id }) => id === keepId)!.name)
+          }
+          onDelete={() => void list.deleteWithUndo(entry.id)}
+        />
+      )}
     </>
   )
 }

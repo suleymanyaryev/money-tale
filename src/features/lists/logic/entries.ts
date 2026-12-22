@@ -3,10 +3,14 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 export interface Entry {
   id: string
   name: string
-  /** How many transactions use it. */
+  /** How many transactions use it. For a unit, how many times it is used. */
   uses: number
-  /** 1 when the header of a receipt uses it, also when no transaction does. */
-  inHeader: number
+  /** How many of the uses are by products. Only a unit has it. */
+  productUses?: number
+  /** 1 when the header of a receipt uses it, also when no transaction does. No header has units. */
+  inHeader?: number
+  /** 1 for a measure, a unit that nothing can change. Only a unit has it. */
+  builtIn?: number
   /** Only an event has dates, each null while not set. */
   startDate?: string | null
   endDate?: string | null
@@ -26,15 +30,20 @@ export interface LatestTransaction {
 const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
 
 export const sortEntries = (entries: Entry[]) =>
-  entries.toSorted((a, b) => collator.compare(a.name, b.name))
+  entries.toSorted(
+    (a, b) => (b.builtIn ?? 0) - (a.builtIn ?? 0) || collator.compare(a.name, b.name),
+  )
 
 export const mergeChoices = (entries: Entry[], chosenId: string) =>
-  sortEntries(entries).filter(({ id }) => id !== chosenId)
+  sortEntries(entries).filter(({ id, builtIn }) => id !== chosenId && !builtIn)
 
 /** Undefined when the entry can be deleted. */
-export function whyNotDelete({ uses, inHeader }: Entry) {
-  if (uses > 0) {
+export function whyNotDelete({ uses, productUses = 0, inHeader }: Entry) {
+  if (uses > productUses) {
     return 'Cannot be deleted while it has transactions.'
+  }
+  if (productUses > 0) {
+    return 'Cannot be deleted while a product uses it.'
   }
   return inHeader ? 'Cannot be deleted while it is in the header of a receipt.' : undefined
 }

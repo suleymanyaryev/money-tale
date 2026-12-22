@@ -51,8 +51,12 @@ export function DetailsPane({
   categories,
   wallets,
 }: DetailsPaneProps) {
-  const fields = detailFields.filter((field) => field !== 'price per unit' || row.quantity !== null)
-  // The field stays current when another transaction is chosen, which may have one field less.
+  const fields = detailFields.filter(
+    (field) =>
+      (field !== 'product' || row.productId !== null) &&
+      (field !== 'price per unit' || row.quantity !== null),
+  )
+  // The field stays current when another transaction is chosen, which may have fewer fields.
   const at = Math.min(
     useDetails((state) => state.at),
     fields.length - 1,

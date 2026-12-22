@@ -64,7 +64,9 @@ describe('adding a product', () => {
   })
 
   it('refuses an empty name and an item that is gone', async () => {
-    await expect(addProduct({ name: ' ', itemId: powder })).rejects.toThrow('A product needs a name')
+    await expect(addProduct({ name: ' ', itemId: powder })).rejects.toThrow(
+      'A product needs a name',
+    )
     await expect(addProduct({ name: 'Persil', itemId: 'gone' })).rejects.toThrow(IntegrityError)
     expect(await listed()).toEqual([])
   })

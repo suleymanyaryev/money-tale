@@ -210,3 +210,16 @@ export const TheOpenReceipt = meta.story({
     )
   },
 })
+
+export const WithAProduct = meta.story({
+  args: {
+    card: card(
+      [row('a', { itemId: 'powder', productId: 'persil', quantity: 1000, unitId: 'unit-pack' })],
+      -2000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Persil 3kg')).toBeVisible()
+    await expect(canvas.queryByText('Washing powder')).toBeNull()
+  },
+})

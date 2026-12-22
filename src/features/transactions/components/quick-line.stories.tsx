@@ -83,6 +83,15 @@ export const WithSuggestions = meta.story({
   },
 })
 
+export const WithProductsAndItems = meta.story({
+  args: { initialText: 'p' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('group', { name: 'Products' })).toBeVisible()
+    await expect(canvas.getByRole('group', { name: 'Items' })).toBeVisible()
+    await expect(canvas.getByRole('group', { name: 'Create' })).toBeVisible()
+  },
+})
+
 export const WithUnitSuggestions = meta.story({
   args: { initialText: 'potato 300 x2 pa' },
   play: async ({ canvas }) => {
@@ -104,6 +113,7 @@ export const SuggestionsMoveNothing = meta.story({
     const before = places()
     for (const [name, option] of [
       ['pot', 'Potato'],
+      ['pers', /^Persil 3kg/],
       ['/ta', 'Taxi'],
       ['$ca', 'Cash'],
       ['@wi', 'Wife'],
@@ -125,6 +135,13 @@ export const SuggestionsMoveNothing = meta.story({
       await expect(places()).toEqual(before)
       await userEvent.type(input, '{Backspace}'.repeat(name.length))
     }
+    await userEvent.type(input, 'ariel{ArrowUp}{Enter}')
+    const item = canvas.getByRole('textbox', { name: 'Item of “ariel”' })
+    await userEvent.type(item, 'pow')
+    await expect(canvas.getByRole('option', { name: 'Washing powder' })).toBeVisible()
+    await expect(places()).toEqual(before)
+    await userEvent.keyboard('{Escape}')
+    await expect(input).toHaveFocus()
   },
 })
 

@@ -11,6 +11,12 @@ export const measures = {
 /** Any other unit is a counted one. */
 export const isMeasure = (unitId: string) => Object.hasOwn(measures, unitId)
 
+/** Undefined for a name the quick line can read. Anything else would end the unit there, or read as a number, a size or a field. */
+export const whyNotUnitName = (name: string) =>
+  /^\p{L}[^\s;:()]*$/u.test(name)
+    ? undefined
+    : 'A unit name is one word that starts with a letter, such as pack.'
+
 export type ParsedQuantity = { ok: true; thousandths: number } | { ok: false; reason: string }
 
 /** Reads typed text into whole thousandths from its digits, never by multiplying a decimal number. */
@@ -38,3 +44,7 @@ export const formatQuantity = (thousandths: number) => String(thousandths / 1000
 /** Rounded to whole minor units, for showing only. `minor` is unsigned. */
 export const pricePerUnit = (minor: number, thousandths: number) =>
   Math.round((minor * 1000) / thousandths)
+
+/** Whole minor units, with a half going away from zero. `price` is unsigned and for one unit. */
+export const amountOfPrice = (price: number, thousandths: number) =>
+  Number((BigInt(price) * BigInt(thousandths) + 500n) / 1000n)

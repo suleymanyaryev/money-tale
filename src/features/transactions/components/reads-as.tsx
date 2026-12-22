@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
+import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
@@ -74,6 +75,33 @@ function quantityRow(
   }
 }
 
+function amountRows(fields: NonNullable<QuickLineReading['fields']>, typed: boolean): Row[] {
+  const { amount, priceBeforeDiscount, percentOff, pricePerUnit, quantity, currency } = fields
+  const source =
+    pricePerUnit === undefined || quantity === null
+      ? 'typed'
+      : `${formatQuantity(quantity)} × ${formatAmount(pricePerUnit, currency)}`
+  const amountRow =
+    amount === undefined
+      ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
+      : {
+          field: 'Amount',
+          value: `${formatAmount(amount, currency)} ${currency}`,
+          source: percentOff ? `${percentOff}% off` : source,
+        }
+  if (priceBeforeDiscount === null) {
+    return [amountRow]
+  }
+  return [
+    amountRow,
+    {
+      field: 'Was',
+      value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
+      source: percentOff ? source : 'typed',
+    },
+  ]
+}
+
 export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
@@ -101,22 +129,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     },
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
-    fields.amount === undefined
-      ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
-      : {
-          field: 'Amount',
-          value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
-          source: fields.percentOff ? `${fields.percentOff}% off` : 'typed',
-        },
-    ...(fields.priceBeforeDiscount === null
-      ? []
-      : [
-          {
-            field: 'Was',
-            value: `${formatAmount(fields.priceBeforeDiscount, fields.currency)} ${fields.currency}`,
-            source: 'typed',
-          },
-        ]),
+    ...amountRows(fields, typed),
     {
       field: 'Category',
       value: category?.name ?? 'none',
