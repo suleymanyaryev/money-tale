@@ -424,7 +424,7 @@ beforeEach(() => {
   const putBack = (was: ReturnType<typeof before>) => {
     Object.assign(stored, was)
     live.changed()
-    return Promise.resolve(was.openReceipt?.id ? 'open' : 'closed')
+    return Promise.resolve(Boolean(was.openReceipt?.id))
   }
   deleteTransaction.mockReset().mockImplementation((id: string) => {
     const was = before()
@@ -4685,7 +4685,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await prefix(user, 'd')
     await prefix(user, 'r')
     expect(screen.getByLabelText('Date for all')).toBeTruthy()
-    restoreTransaction.mockResolvedValue('open')
+    restoreTransaction.mockResolvedValue(true)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
@@ -4705,12 +4705,12 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    const undoing = Promise.withResolvers<'open'>()
+    const undoing = Promise.withResolvers<boolean>()
     restoreTransaction.mockReturnValue(undoing.promise)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
-    await endsWithNothingSaved(() => undoing.resolve('open'))
+    await endsWithNothingSaved(() => undoing.resolve(true))
   })
 
   it('goes where the screen says when an undo leaves the receipt closed', async () => {
@@ -4721,7 +4721,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    restoreTransaction.mockResolvedValue('closed')
+    restoreTransaction.mockResolvedValue(false)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')

@@ -1,6 +1,6 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { addReceiptLine, changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
+import { changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -20,7 +20,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
-import { unfoldOpenReceipt } from './fold-receipt'
+import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
@@ -61,8 +61,9 @@ export function editCell(row: GridRow, ...edit: Edit) {
 }
 
 /**
- * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or that the database refuses, is
- * not kept: it stays in the cell, marked with its reason. `create` makes the item first.
+ * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or
+ * that the database refuses, is not kept: it stays in the cell, marked with its reason. `create`
+ * makes the new name first, in the list it says.
  */
 async function keepCell(
   row: GridRow,
@@ -182,7 +183,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     return
   }
 
-  const add = filled.onReceipt ? addReceiptLine : addTransaction
+  const add = filled.onReceipt ? saveReceiptLine : addTransaction
   const { id } = await add({
     date: filled.date ?? row.date,
     walletId: filled.walletId ?? row.walletId,
@@ -197,10 +198,6 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
   })
-  if (filled.onReceipt) {
-    unfoldOpenReceipt()
-    useBatch.setState({ newLine: id })
-  }
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
 }

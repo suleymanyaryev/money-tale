@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
+import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
@@ -26,21 +27,6 @@ export const transactionColumns = [
   'position',
   'price_before_discount as priceBeforeDiscount',
 ] as const
-
-export const personLinks = {
-  table: 'transaction_people',
-  column: 'person_id',
-  parent: 'people',
-  noun: 'The person',
-} as const
-export const tagLinks = {
-  table: 'transaction_tags',
-  column: 'tag_id',
-  parent: 'tags',
-  noun: 'The tag',
-} as const
-
-type Links = typeof personLinks | typeof tagLinks
 
 /**
  * JSON text, because a live query returns plain rows. Sorted by name: the link tables keep no
@@ -328,12 +314,6 @@ async function changedId(
   return id
 }
 
-export async function assertAllExist(tx: WriteTx, { parent, noun }: Links, ids: string[] = []) {
-  for (const id of ids) {
-    await assertExists(tx, parent, id, noun)
-  }
-}
-
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
 async function setLinks(
   tx: WriteTx,
@@ -397,7 +377,7 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
 
 /**
  * Puts the row and its links back as they were, unless something they point at has gone or been
- * archived since. Returns whether its receipt, if it has one, is open now.
+ * archived since. Returns whether its receipt is open now, or nothing for a line in no receipt.
  */
 export function restoreTransaction(deleted: DeletedTransaction) {
   const { row } = deleted
@@ -426,7 +406,7 @@ export function restoreTransaction(deleted: DeletedTransaction) {
       deleted.tagLinks.map((link) => link.tag_id),
     )
     const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
-    const receiptIs = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
+    const isOpen = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
     await insertRow(tx, row)
     for (const link of deleted.personLinks) {
       await insertLink(tx, personLinks, link)
@@ -434,7 +414,7 @@ export function restoreTransaction(deleted: DeletedTransaction) {
     for (const link of deleted.tagLinks) {
       await insertLink(tx, tagLinks, link)
     }
-    return receiptIs
+    return isOpen
   })
 }
 

@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
-import { takePercentOff } from './percent-off'
+import { readPercent, takePercentOff } from './percent-off'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -144,7 +144,7 @@ interface Word {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
-const percentWord = /^-\d+(?:[.,]\d+)?%$/
+const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
@@ -347,7 +347,6 @@ export const wordsOf = (text: string) =>
     end: match.index + match[0].length,
   }))
 
-/** The people or tags of the line: those of the receipt it does not drop, and those it adds. */
 function readLinked(
   text: string,
   pieces: Piece[],
@@ -421,7 +420,7 @@ export function readSlots(
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (amountWord.test(word.text) || percentWord.test(word.text) || word.text.startsWith('was:')) {
+    if (amountWord.test(word.text) || percentOf(word.text) || word.text.startsWith('was:')) {
       slots.push(word)
       i++
     } else if (word.text === '?') {
@@ -469,8 +468,9 @@ function readNumber(word: Word, currency: CurrencyCode): Piece {
       ? { kind: 'discount', start, end, was: was.minor }
       : { kind: 'unreadable', start, end, reason: was.reason }
   }
-  if (percentWord.test(word.text)) {
-    return { kind: 'discount', start, end, percent: word.text.slice(1, -1).replace(',', '.') }
+  const percent = percentOf(word.text)
+  if (percent) {
+    return { kind: 'discount', start, end, percent }
   }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
@@ -514,7 +514,7 @@ const endsName = (word: string) =>
   amountWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
-  percentWord.test(word) ||
+  percentOf(word) !== undefined ||
   /^\w+:/.test(word)
 
 /** A name runs until the next marker or number. */

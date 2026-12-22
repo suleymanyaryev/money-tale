@@ -23,11 +23,11 @@ import {
   type Suggestion,
 } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
-import { useGrid } from '../stores/grid'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
+import { clearSelection } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
 import { SuggestionList } from './suggestion-list'
 
@@ -295,7 +295,7 @@ export function QuickLine({
             }}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
-            onFocus={() => useGrid.setState({ selected: undefined, editing: undefined })}
+            onFocus={clearSelection}
             className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
           />
           <p

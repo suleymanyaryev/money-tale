@@ -4,6 +4,7 @@ import { readDay } from './days'
 import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { readPercent } from './percent-off'
 import { readWas, setOnReceipt } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
@@ -97,9 +98,7 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
   switch (field) {
     case 'item': {
       const item = named(lists.items)
-      return !typed || item
-        ? { ok: true, change: { itemId: item?.id ?? null } }
-        : { ok: false, reason: `No item “${typed}”. Pick one, or choose Create “${typed}”.` }
+      return readCreatable('item', typed, { itemId: item?.id ?? null }, item)
     }
     case 'category': {
       const category = named(lists.categories)
@@ -133,7 +132,8 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
         : { ok: false, reason: 'Type an amount above zero.' }
     }
     case 'shop name': {
-      return readShopName(typed, lists)
+      const shop = named(lists.shops)
+      return readCreatable('shop', typed, { shopId: shop?.id ?? null }, shop)
     }
     case 'people':
     case 'tags':
@@ -162,12 +162,15 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
   }
 }
 
-function readShopName(typed: string, { shops }: NamedLists): CellReading {
-  const shop = shops.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
-  return !typed || shop
-    ? { ok: true, change: { shopId: shop?.id ?? null } }
-    : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
-}
+const readCreatable = (
+  noun: 'item' | 'shop',
+  typed: string,
+  change: CellChange,
+  found: { id: string } | undefined,
+): CellReading =>
+  !typed || found
+    ? { ok: true, change }
+    : { ok: false, reason: `No ${noun} “${typed}”. Pick one, or choose Create “${typed}”.` }
 
 function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
   if (!typed) {
@@ -194,9 +197,9 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
   if (!typed) {
     return { ok: true, change: { discount: null } }
   }
-  const percent = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(typed)?.[1]
+  const percent = readPercent(typed)
   if (percent) {
-    return { ok: true, change: { discount: { percent: percent.replace(',', '.') } } }
+    return { ok: true, change: { discount: { percent } } }
   }
   if (!/^[\d\s.,-]+$/.test(typed)) {
     return { ok: false, reason: 'Type a percent, such as 10%, or the paid total.' }

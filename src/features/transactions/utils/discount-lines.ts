@@ -5,6 +5,7 @@ import { formatAmount } from '@/shared/money/money'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { spreadDiscount, type Discount } from '../logic/discount-spread'
+import { linesText } from '../logic/receipt-text'
 
 const sumOf = (lines: { amount: number }[]) =>
   lines.reduce((total, { amount }) => total + amount, 0)
@@ -21,7 +22,5 @@ export async function discountLines(discount: Discount, currency: CurrencyCode) 
   const off = discount.percent
     ? `${discount.percent} %`
     : `${formatAmount(sumOf(after) - sumOf(before), currency)} ${currency}`
-  showMessage(`${off} off ${after.length} ${after.length === 1 ? 'line' : 'lines'}.`, () =>
-    undo(() => undoDiscount(done)),
-  )
+  showMessage(`${off} off ${linesText(after.length)}.`, () => undo(() => undoDiscount(done)))
 }

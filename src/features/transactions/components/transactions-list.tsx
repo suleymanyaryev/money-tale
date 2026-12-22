@@ -39,7 +39,7 @@ interface TransactionsListProps {
 }
 
 const onRow = (target: EventTarget): target is HTMLElement =>
-  target instanceof HTMLElement && target.id.startsWith('transaction-')
+  target instanceof HTMLElement && target.id.startsWith(transactionStop(''))
 
 const onReceiptRow = () =>
   document.activeElement instanceof HTMLElement &&
@@ -81,7 +81,7 @@ export function TransactionsList({
       return
     }
     const box = boxRef.current
-    const rowId = CSS.escape(`transaction-${newId}`)
+    const rowId = CSS.escape(transactionStop(newId ?? ''))
     const row = box?.querySelector(`#${rowId}`)
     // A new line is centred, so it never lands under the undo message at the bottom of the list.
     const target = row ?? box?.querySelector(`[data-day="${CSS.escape(addingDate ?? '')}"]`)
@@ -110,7 +110,7 @@ export function TransactionsList({
         document.querySelector<HTMLElement>(`#${CSS.escape(stop)}`)?.focus()
       }
     } else if (onRow(event.target) && matchesShortcut(event, 'enter')) {
-      enterDetails(event.target.id.slice('transaction-'.length))
+      enterDetails(event.target.id.slice(transactionStop('').length))
     } else if (matchesShortcut(event, '[')) {
       useList.setState({ month: shiftMonth(month, -1) })
     } else if (matchesShortcut(event, ']')) {

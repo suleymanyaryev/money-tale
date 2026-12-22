@@ -6,10 +6,6 @@ import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useTransactions } from './use-transactions'
 
-/**
- * The last row of the grid, saved or not: a line of the open receipt, or a single row. The date and
- * wallet are those of a single row that has none of its own.
- */
 export function useLastRow(receipt: OpenReceipt | undefined, date: string, walletId: string) {
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)

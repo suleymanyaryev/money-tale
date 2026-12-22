@@ -10,6 +10,7 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
+import { enteringWalletId } from './logic/entering-wallet'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
@@ -31,7 +32,7 @@ export function useTransactionsCommands() {
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
-  const walletId = (wallets?.find(({ id }) => id === remembered?.walletId) ?? wallets?.[0])?.id
+  const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
   const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
   const switching = useReceiptSwitch((state) => state.to !== undefined)

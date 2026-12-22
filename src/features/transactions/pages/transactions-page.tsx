@@ -27,6 +27,7 @@ import { DetailsPane } from '../components/details-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
+import { enteringWalletId } from '../logic/entering-wallet'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useReceipts } from '../hooks/use-receipts'
 import { useTransactions } from '../hooks/use-transactions'
@@ -98,8 +99,7 @@ export function TransactionsPage() {
   const names = { people, tags, events, shops }
 
   const active = wallets.filter(({ archived }) => !archived)
-  // A remembered wallet that is archived or gone falls back to the first active one.
-  const walletId = active.find(({ id }) => id === remembered.walletId)?.id ?? active[0]?.id
+  const walletId = enteringWalletId(active, remembered.walletId)
   const looks = categoryLooks(categories)
   const itemNames = new Map(items.map(({ id, name }) => [id, name]))
   const lastCategories = Object.fromEntries(

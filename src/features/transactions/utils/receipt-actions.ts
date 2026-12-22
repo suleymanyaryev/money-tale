@@ -9,6 +9,7 @@ import { useNextFocus } from '../stores/next-focus'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { leaveBatch } from './batch-actions'
 import { unfoldOpenReceipt } from './fold-receipt'
+import { clearSelection } from './grid-selection'
 import { keepEditedField } from './keep-edited-field'
 import { openAdd, showAddPane } from './open-add'
 
@@ -36,14 +37,14 @@ const switchReceipt = (id: AskedFor, failure: string, work: () => Promise<void>)
 /** Undoes the leaving of a line. `removed` is the receipt that went with it, which may open again. */
 export async function returnLine(
   removed: { row: { id: string }; wasOpen: boolean } | undefined,
-  work: () => Promise<'open' | 'closed' | undefined>,
+  work: () => Promise<boolean | undefined>,
 ) {
   if (!removed?.wasOpen) {
     await work()
     return
   }
   await holdEntryUntil(removed.row.id, async () => {
-    if ((await work()) !== 'open') {
+    if (!(await work())) {
       useReceiptSwitch.setState({ to: undefined })
       return
     }
@@ -51,7 +52,7 @@ export async function returnLine(
     const rowId = useGrid.getState().selected?.rowId
     // The rows of the batch leave the grid if the slip was closed since.
     if (rowId && ids.includes(rowId) && !empty[rowId]?.onReceipt) {
-      useGrid.setState({ selected: undefined, editing: undefined })
+      clearSelection()
     }
   })
 }
@@ -90,7 +91,7 @@ export async function startReceipt(top: { date: string; walletId: string }) {
       printedTotal: null,
     })
     // The rows of the batch leave the grid while the receipt is open.
-    useGrid.setState({ selected: undefined, editing: undefined })
+    clearSelection()
     useNextFocus.setState({ part: 'slip' })
   })
 }
@@ -98,7 +99,7 @@ export async function startReceipt(top: { date: string; walletId: string }) {
 type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
 
 function leaveReceipt(left: Left) {
-  useGrid.setState({ selected: undefined, editing: undefined })
+  clearSelection()
   const { ids, empty } = useBatch.getState()
   leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
   useBatch.setState((batch) => ({

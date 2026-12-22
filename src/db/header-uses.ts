@@ -19,6 +19,14 @@ export async function isInHeader(tx: WriteTx, use: HeaderUse, id: string) {
   return Boolean(await tx.getOptional(`${headerUseSql(use, '?')} LIMIT 1`, [id, id]))
 }
 
+export async function readOpenSetting(tx: WriteTx) {
+  const setting = await tx.getOptional<{ value: string }>(
+    'SELECT value FROM settings WHERE id = ?',
+    [openKey],
+  )
+  return setting?.value
+}
+
 export interface OpenHeaderMove {
   before: string
   after: string
@@ -31,14 +39,11 @@ export async function mergeInOpenHeader(
   fromId: string,
   toId: string,
 ): Promise<OpenHeaderMove | undefined> {
-  const setting = await tx.getOptional<{ value: string }>(
-    'SELECT value FROM settings WHERE id = ?',
-    [openKey],
-  )
+  const setting = await readOpenSetting(tx)
   if (!setting) {
     return undefined
   }
-  const header = JSON.parse(setting.value) as Record<string, unknown>
+  const header = JSON.parse(setting) as Record<string, unknown>
   const named = header[key]
   if (named !== fromId && !(Array.isArray(named) && named.includes(fromId))) {
     return undefined
@@ -48,7 +53,7 @@ export async function mergeInOpenHeader(
     : toId
   const after = JSON.stringify({ ...header, [key]: merged })
   await tx.execute('UPDATE settings SET value = ? WHERE id = ?', [after, openKey])
-  return { before: setting.value, after }
+  return { before: setting, after }
 }
 
 /** A header changed or closed since the merge stays as it is. */
