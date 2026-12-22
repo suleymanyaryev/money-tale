@@ -157,6 +157,11 @@ const bareLists = {
   lastUnits: { potato: 'kg' },
 }
 
+const chosen = (text: string) => {
+  const found = bareTextSuggestions(text, bareLists)
+  return found[highlighted(found, undefined, text)!]!.name
+}
+
 describe('suggestions for the bare text', () => {
   it('groups the products, the items and what can be created', () => {
     expect(bareTextSuggestions('pow', bareLists)).toEqual([
@@ -185,10 +190,6 @@ describe('suggestions for the bare text', () => {
   })
 
   it('chooses the best match first, whichever group it is in, and a product before an item', () => {
-    const chosen = (text: string) => {
-      const found = bareTextSuggestions(text, bareLists)
-      return found[highlighted(found, undefined, text)!]!.name
-    }
     expect(chosen('potato')).toBe('Potato')
     expect(chosen('was')).toBe('Washing powder')
     expect(chosen('powder')).toBe('Persil powder 3kg')

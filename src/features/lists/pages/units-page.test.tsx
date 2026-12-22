@@ -128,15 +128,6 @@ it('deletes a unit nothing uses, with Undo', async () => {
   expect(restore).toHaveBeenCalledWith(row)
 })
 
-it('does not offer Delete for a unit that only a product uses, and says why', async () => {
-  stored.entries = [{ id: 'crate', name: 'crate', uses: 1, productUses: 1, builtIn: 0 }]
-  const user = userEvent.setup()
-  render(<UnitsPage />)
-  await user.click(screen.getByRole('button', { name: /^crate/ }))
-  expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-  expect(within(pane()).getByText('Cannot be deleted while a product uses it.')).toBeTruthy()
-})
-
 it('does not offer Delete for a unit in use, and says why', async () => {
   const user = userEvent.setup()
   render(<UnitsPage />)

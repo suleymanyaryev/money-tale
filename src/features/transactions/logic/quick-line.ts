@@ -319,12 +319,13 @@ export function readQuickLine({
   const typedFinish = first(pieces, 'finish')
   // The category last used may have been archived since.
   const active = (last: string | undefined) => categories.find(({ id }) => id === last)?.id
-  const ofProduct = product && active(lastProductCategories[product.id])
-  const ofItem = itemId ? active(lastCategories[itemId]) : undefined
-  const categoryId = category?.id ?? ofProduct ?? ofItem ?? null
+  const filled = readCategory(
+    category?.id,
+    active(lastProductCategories[product?.id ?? '']),
+    active(lastCategories[itemId ?? '']),
+  )
+  const { categoryId } = filled
   const noCategory = categoryId ? undefined : ('no category' as const)
-  const filledFromItem = ofItem ? ('item' as const) : undefined
-  const filledFrom = ofProduct ? ('product' as const) : filledFromItem
   const top = receipt ? 'receipt' : 'top'
   const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
   const eventOfReceipt = receipt?.eventId ? ('receipt' as const) : undefined
@@ -334,8 +335,7 @@ export function readQuickLine({
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
-    categoryId,
-    categorySource: category ? 'typed' : filledFrom,
+    ...filled,
     itemId,
     productId: product?.id ?? null,
     ...quantity,
@@ -384,6 +384,20 @@ export function readQuickLine({
     sizeUnitId: fields.sizeUnitId,
   }
   return { pieces, typing, fields, draft, warnings }
+}
+
+function readCategory(
+  typed: string | undefined,
+  ofProduct: string | undefined,
+  ofItem: string | undefined,
+): Pick<ReadFields, 'categoryId' | 'categorySource'> {
+  if (typed) {
+    return { categoryId: typed, categorySource: 'typed' }
+  }
+  if (ofProduct) {
+    return { categoryId: ofProduct, categorySource: 'product' }
+  }
+  return ofItem ? { categoryId: ofItem, categorySource: 'item' } : { categoryId: null }
 }
 
 /** The unit last used with the item may be gone since. */
@@ -720,8 +734,8 @@ const unread = (run: Word[], reason: string): Piece => ({
 function readItem(run: Word[], { items, products }: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
   const named = ({ name }: Named) => name.toLowerCase() === typed.toLowerCase()
-  const product = products.find(named)
-  const found = product ?? items.find(named)
+  const product = products.find((candidate) => named(candidate))
+  const found = product ?? items.find((candidate) => named(candidate))
   const typing: TypingName = {
     list: 'item',
     start: run[0]!.start,

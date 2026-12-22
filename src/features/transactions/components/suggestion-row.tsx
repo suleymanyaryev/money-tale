@@ -8,22 +8,12 @@ interface SuggestionRowProps {
   onPick: () => void
 }
 
-const labelOf = ({ name, create }: Suggestion) => {
-  switch (create) {
-    case undefined: {
-      return name
-    }
-    case 'item':
-    case 'unit': {
-      return `Create ${create} “${name}”`
-    }
-    case 'product': {
-      return `Create product “${name}” of …`
-    }
-    default: {
-      return `Create “${name}”`
-    }
+function labelOf({ name, create }: Suggestion) {
+  if (create === 'product') {
+    return `Create product “${name}” of …`
   }
+  const noun = create === 'item' || create === 'unit' ? `${create} ` : ''
+  return create ? `Create ${noun}“${name}”` : name
 }
 
 export function SuggestionRow({ suggestion, chosen, onPick }: SuggestionRowProps) {

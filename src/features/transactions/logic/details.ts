@@ -70,10 +70,10 @@ export function storedAs(
 ) {
   switch (field) {
     case 'item': {
-      return itemName ? `item “${itemName}”` : 'none'
+      return namedOne('item', itemName)
     }
     case 'product': {
-      return productName ? `product “${productName}”` : 'none'
+      return namedOne('product', productName)
     }
     case 'category': {
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
@@ -122,6 +122,7 @@ export function storedAs(
   }
 }
 
+const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 

@@ -17,7 +17,8 @@ let powder: string
 beforeEach(async () => {
   tx = testDb()
   await runMigrations(tx)
-  powder = (await addItem('Washing powder')).id
+  const item = await addItem('Washing powder')
+  powder = item.id
 })
 
 const listed = () => {
@@ -44,8 +45,8 @@ describe('adding a product', () => {
   })
 
   it('takes a usual unit and size', async () => {
-    const pack = (await addUnit('pack')).id
-    const usual = { unitId: pack, sizeQuantity: 3000, sizeUnitId: 'kg' }
+    const pack = await addUnit('pack')
+    const usual = { unitId: pack.id, sizeQuantity: 3000, sizeUnitId: 'kg' }
     await addProduct({ name: 'Persil 3kg', itemId: powder, ...usual })
 
     expect(await listed()).toMatchObject([usual])

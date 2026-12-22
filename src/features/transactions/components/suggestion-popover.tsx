@@ -50,29 +50,27 @@ export function SuggestionPopover({
       )}
     >
       {suggestions.length > 0 && (
-        <ul
+        <div
           role="listbox"
           aria-label="Suggestions"
           // A list that scrolls must be reachable by keyboard. Tab never gets here, as it takes a suggestion.
           tabIndex={0}
           className="min-h-0 overflow-y-auto py-1"
         >
-          {groups.map((group) =>
-            group ? (
-              <li key={group} role="group" aria-label={group}>
-                <p
+          {groups.map((group) => (
+            <ul key={group ?? ''} role={group ? 'group' : 'presentation'} aria-label={group}>
+              {group && (
+                <li
                   aria-hidden
                   className="px-3 pt-1 text-[11px] font-semibold tracking-wide text-muted uppercase"
                 >
                   {group}
-                </p>
-                <ul role="presentation">{rowsOf(group)}</ul>
-              </li>
-            ) : (
-              rowsOf(group)
-            ),
-          )}
-        </ul>
+                </li>
+              )}
+              {rowsOf(group)}
+            </ul>
+          ))}
+        </div>
       )}
       {children}
       <p className="border-t border-edge px-3 py-1 text-xs text-muted">{keys}</p>

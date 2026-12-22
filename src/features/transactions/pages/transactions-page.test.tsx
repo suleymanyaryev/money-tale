@@ -1815,6 +1815,8 @@ const putCursorAt = (at: number) => {
 const savedAmounts = () =>
   addTransaction.mock.calls.map(([draft]) => (draft as { amount: number }).amount)
 
+const itemField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Item of/ })
+
 describe('a product', () => {
   beforeEach(() => {
     stored.categories = [category('taxi', 'Taxi'), category('household', 'Household')]
@@ -1835,8 +1837,6 @@ describe('a product', () => {
     stored.lastProductCategories = [{ productId: 'persil', categoryId: 'household' }]
     stored.lastUnits = []
   })
-  const itemField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Item of/ })
-  const hasFocus = (element: Element) => element.matches(':focus')
 
   it('is picked in the quick line, fills the rest but the amount, and shows wherever the row does', async () => {
     const user = userEvent.setup()

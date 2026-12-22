@@ -334,9 +334,11 @@ async function changedItem(
 ) {
   const kept = itemId === old.item_id ? old.product_id : null
   const nextId = productId === undefined ? kept : productId
-  return nextId && nextId !== old.product_id
-    ? { itemId: (await readProduct(tx, nextId)).item_id, productId: nextId }
-    : { itemId: nextId ? old.item_id : itemId, productId: nextId }
+  if (nextId && nextId !== old.product_id) {
+    const product = await readProduct(tx, nextId)
+    return { itemId: product.item_id, productId: nextId }
+  }
+  return { itemId: nextId ? old.item_id : itemId, productId: nextId }
 }
 
 function assertNotEmptied(changes: Partial<TransactionDraft>) {
@@ -500,10 +502,9 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
 export function restoreTransaction(deleted: DeletedTransaction) {
   return powerSync.writeTransaction(async (tx) => {
     const { product_id: productId } = deleted.row
+    const product = productId ? await readProduct(tx, productId) : undefined
     // The product may be under another item since.
-    const row = productId
-      ? { ...deleted.row, item_id: (await readProduct(tx, productId)).item_id }
-      : deleted.row
+    const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
       await readCategory(tx, row.category_id)
