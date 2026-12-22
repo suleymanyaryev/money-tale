@@ -19,6 +19,9 @@ const read = (line: string) =>
   line.includes('bad') ? { cannotSave: `Cannot read ${line}` } : { draft: draft(line) }
 const save = () => Promise.resolve(undefined)
 
+const refuseTwo = (line: TransactionLine) =>
+  Promise.resolve(line.note === 'two' ? 'No USD rate on 18 Dec' : undefined)
+
 describe('entering several lines', () => {
   it('saves the readable lines in their order and leaves the others with the reason', async () => {
     const enter = vi.fn(save)
@@ -41,10 +44,7 @@ describe('entering several lines', () => {
   })
 
   it('leaves a line that saving refuses in its place among the unreadable ones', async () => {
-    const enter = (line: TransactionLine) =>
-      Promise.resolve(line.note === 'two' ? 'No USD rate on 18 Dec' : undefined)
-
-    expect(await enterLines('one\ntwo\nbad', read, enter)).toEqual({
+    expect(await enterLines('one\ntwo\nbad', read, refuseTwo)).toEqual({
       saved: [draft('one')],
       left: [
         { text: 'two', reason: 'No USD rate on 18 Dec' },

@@ -15,7 +15,10 @@ export async function enterLines(
 ) {
   const saved: TransactionLine[] = []
   const left: { text: string; reason: string }[] = []
-  for (const line of text.split('\n').filter((typed) => typed.trim() !== '')) {
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') {
+      continue
+    }
     const { draft, cannotSave } = read(line)
     // One after the other, because the order of saving is the order of the rows.
     const reason = draft ? await enter(draft) : cannotSave
