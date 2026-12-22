@@ -35,7 +35,7 @@ Spec: `../spec.md` (Tables; What a row may hold; Database functions: transfers, 
 - Halves are left out of the totals of all wallets in one place, `rowValue`, by the category `transfer`. So a fee, which is in Commission, will count with no further change there.
 - The pieces of a transfer line may stand in any order around the two wallets, so `$cash 520 > $home` reads too.
 - A `>` with a wallet missing on either side is itself the unreadable piece. An archived wallet reads as on any line: `No wallet “old”.`
-- An unknown name on a transfer line keeps its usual reason ("No item or product …"), not "A transfer has no item."
+- A word that a transfer never has is refused as such also when it cannot be read ("A transfer has no item."), and a line with `>` suggests only wallets and tags, and creates only tags. Changed after the code review of the milestone.
 - Until ticket 07 a line between wallets of two currencies says "ready", and Enter then refuses it with the database's reason. `rate:` on a transfer line is unreadable, with the reason of an ordinary line in a main currency wallet.
 - Choosing a transfer's row marks it and shows one sentence in place of the details ("A transfer cannot be changed here yet."), as "Settled while building", 2 says. `ChosenDetails` in the page is where ticket 10 puts the real ones.
 - The ordinary delete already refuses a half, because the delete key works on a chosen row and would have left the other half alone. Ticket 09 adds the rest.

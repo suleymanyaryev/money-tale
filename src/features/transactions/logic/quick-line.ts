@@ -335,9 +335,10 @@ export function readQuickLine({
     })
 
   if (arrow) {
-    const reading = readTransfer({
+    return readTransfer({
       text,
       pieces: single,
+      typing,
       arrow: arrow.start,
       nouns: oneOf,
       tags: keepOnce(text, single, 'tag'),
@@ -347,7 +348,6 @@ export function readQuickLine({
       date,
       onReceipt: receipt !== undefined,
     })
-    return { ...reading, typing }
   }
 
   const amount = first(single, 'amount')

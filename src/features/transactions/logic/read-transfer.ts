@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
 import { exchangeRate, type ExchangeRate } from './exchange-rate'
-import type { Piece, QuickLineReading } from './quick-line'
+import type { Piece, QuickLineReading, TypingName } from './quick-line'
 
 export interface TransferLine {
   date: string
@@ -54,12 +54,29 @@ const allowed = new Set<Piece['kind']>([
   'unreadable',
 ])
 
+/** How a word that could not be read shows what it was meant as. The last one is for a bare name. */
+const neverHas: [RegExp, string][] = [
+  [/^@/, 'person'],
+  [/^\^/, 'event'],
+  [/^shop:/, 'shop'],
+  [/^\//, 'category'],
+  [/^x\d/i, 'quantity'],
+  [/^\*/, 'price per unit'],
+  [/^(?:was:|-.*%$)/, 'discount'],
+  [/^orig:/, 'original amount'],
+  [/^period:/, 'period'],
+  [/^!/, '!refund mark'],
+  [/^\?/, '? mark'],
+  [/^(?!\w+:|[$>=;#]|[\d.,+]+$)/, 'item'],
+]
+
 export const oneCurrencyReason = (currency: CurrencyCode) =>
   `Both wallets are in ${currency}, so what leaves is what arrives.`
 
 export function readTransfer({
   text,
   pieces: typed,
+  typing,
   arrow,
   nouns,
   tags,
@@ -71,6 +88,7 @@ export function readTransfer({
 }: {
   text: string
   pieces: Piece[]
+  typing: TypingName | undefined
   /** Where `>` stands. */
   arrow: number
   nouns: Partial<Record<Piece['kind'], string>>
@@ -82,7 +100,7 @@ export function readTransfer({
   /** The date at the top. */
   date: string
   onReceipt: boolean
-}): Omit<QuickLineReading, 'typing'> {
+}): QuickLineReading {
   const wallets = typed.filter((piece) => piece.kind === 'wallet')
   const from = wallets.find(({ start }) => start < arrow)
   const to = wallets.find(({ start }) => start > arrow)
@@ -129,6 +147,12 @@ export function readTransfer({
     if (piece.kind === 'amount in' || piece.kind === 'rate') {
       return reasonAgainstExchange(piece.kind)
     }
+    // An amount may be worked out from a price per unit.
+    if (piece.kind === 'unreadable' || piece.kind === 'amount') {
+      const word = text.slice(piece.start, piece.end)
+      const meant = neverHas.find(([looks]) => looks.test(word))?.[1]
+      return meant && `A transfer has no ${meant}.`
+    }
     return allowed.has(piece.kind)
       ? undefined
       : `A transfer has no ${nouns[piece.kind] ?? 'person'}.`
@@ -154,7 +178,13 @@ export function readTransfer({
     dateSource: typedDate ? 'typed' : 'top',
     note: pieces.find((piece) => piece.kind === 'note')?.text,
   }
-  const reading = { pieces, transferFields, warnings: tags.warnings }
+  const reading = {
+    pieces,
+    // A name of any other list is refused, so none is suggested or made for it.
+    typing: typing?.list === 'wallet' || typing?.list === 'tag' ? typing : undefined,
+    transferFields,
+    warnings: tags.warnings,
+  }
   const { amountIn, note = '' } = transferFields
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
   if (problem || !from || !to) {
