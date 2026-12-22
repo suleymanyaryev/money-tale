@@ -149,7 +149,6 @@ const receipts = vi.hoisted(() => ({
   continueReceipt: vi.fn(),
   changeReceiptHeader: vi.fn(),
   stepReceiptDate: vi.fn(),
-  readOpenReceipt: vi.fn(),
   addReceiptLine: vi.fn(),
   discountReceipt: vi.fn(),
   undoDiscount: vi.fn(),
@@ -340,7 +339,6 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve(left)
   })
-  receipts.readOpenReceipt.mockReset().mockImplementation(() => Promise.resolve(stored.openReceipt))
   receipts.changeReceiptHeader.mockReset().mockImplementation((changes: Partial<OpenReceipt>) => {
     stored.openReceipt = { ...stored.openReceipt!, ...changes }
     live.changed()
@@ -501,6 +499,9 @@ beforeEach(() => {
   useUndoStore.setState({ message: undefined })
 })
 afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const quickLine = () => screen.getByRole('textbox', { name: 'Quick line' })
 
@@ -4410,6 +4411,25 @@ const screenFollows = (open: OpenReceipt | undefined) =>
     live.changed()
   })
 
+/** Enter is waiting. Ends the write and lets the limit pass, with or without another answer. */
+async function endsWithNothingSaved(finishWrite: () => void, answer?: () => void) {
+  vi.useFakeTimers()
+  finishWrite()
+  await act(() => vi.advanceTimersByTimeAsync(900))
+  answer?.()
+  expect(quickLine()).toHaveProperty('readOnly', true)
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  vi.useRealTimers()
+
+  expect(screen.getByText(/^Nothing saved. The receipt did not open or close/)).toBeTruthy()
+  expect(quickLine()).toHaveProperty('value', 'potato 20')
+  expect(quickLine()).toHaveProperty('readOnly', false)
+  // An answer after the limit saves nothing by itself.
+  screenFollows(stored.receipts.r2)
+  expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+  expect(addTransaction).not.toHaveBeenCalled()
+}
+
 describe('a line entered before the screen shows the receipt opened or closed', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn()
@@ -4424,7 +4444,6 @@ describe('a line entered before the screen shows the receipt opened or closed', 
   it('is a single line after closing', async () => {
     stored.openReceipt = stored.receipts.r2
     receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
-    receipts.readOpenReceipt.mockResolvedValue(undefined)
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20')
@@ -4443,7 +4462,6 @@ describe('a line entered before the screen shows the receipt opened or closed', 
 
   it('is the first line of a receipt just started', async () => {
     receipts.startReceipt.mockResolvedValue(undefined)
-    receipts.readOpenReceipt.mockResolvedValue({ id: null })
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20')
@@ -4458,14 +4476,12 @@ describe('a line entered before the screen shows the receipt opened or closed', 
   it('takes the header of the receipt continued, not of the one before', async () => {
     stored.openReceipt = stored.receipts.r1
     receipts.continueReceipt.mockResolvedValue({ id: 'r1' })
-    receipts.readOpenReceipt.mockResolvedValue({ id: 'r2' })
     const user = userEvent.setup()
     render(<WithCommands />)
     act(() => void continueReceipt('r2'))
     await user.keyboard('potato 20{Enter}')
     // An answer from before the write does not end the wait.
     screenFollows(stored.receipts.r1)
-    await waitFor(() => expect(receipts.readOpenReceipt).toHaveBeenCalled())
     expect(receipts.addReceiptLine).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('readOnly', true)
 
@@ -4475,35 +4491,41 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     )
   })
 
-  it.each([
-    ['after the write', false],
-    ['before the write is known to be done', true],
-  ])('stays, and says why, when another tab changes the receipt %s', async (_, early) => {
-    stored.openReceipt = stored.receipts.r1
-    const continuing = Promise.withResolvers<{ id: string }>()
+  it('stays, and says why, when a receipt continued never shows', async () => {
+    const continuing = Promise.withResolvers<undefined>()
     receipts.continueReceipt.mockReturnValue(continuing.promise)
-    receipts.readOpenReceipt.mockResolvedValue({ id: early ? 'r1' : 'r2' })
     const user = userEvent.setup()
     render(<WithCommands />)
     act(() => void continueReceipt('r2'))
     await user.keyboard('potato 20{Enter}')
-    if (early) {
-      screenFollows(stored.receipts.r1)
-    }
-    continuing.resolve({ id: 'r1' })
-    await act(() => continuing.promise)
-    if (!early) {
-      receipts.readOpenReceipt.mockResolvedValue({ id: 'r1' })
-      screenFollows(stored.receipts.r1)
-    }
-
-    expect(await screen.findByText(/^Nothing saved. The open receipt has changed/)).toBeTruthy()
-    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
-    expect(addTransaction).not.toHaveBeenCalled()
-    expect(quickLine()).toHaveProperty('value', 'potato 20')
-    expect(quickLine()).toHaveProperty('readOnly', false)
+    await endsWithNothingSaved(() => continuing.resolve(undefined))
     await user.keyboard('{Enter}')
     expect(receipts.addReceiptLine).toHaveBeenCalledOnce()
+  })
+
+  it('stays, and says why, when a receipt started never shows', async () => {
+    const starting = Promise.withResolvers<void>()
+    receipts.startReceipt.mockReturnValue(starting.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'r')
+    await user.keyboard('{Enter}')
+    await endsWithNothingSaved(() => starting.resolve())
+  })
+
+  it('stays, and says why, when another receipt shows instead', async () => {
+    stored.openReceipt = stored.receipts.r1
+    const continuing = Promise.withResolvers<{ id: string }>()
+    receipts.continueReceipt.mockReturnValue(continuing.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => void continueReceipt('r2'))
+    await user.keyboard('potato 20{Enter}')
+    await endsWithNothingSaved(
+      () => continuing.resolve({ id: 'r1' }),
+      () => screenFollows(stored.receipts.r1),
+    )
   })
 
   it('goes into the receipt that an undo opens again', async () => {
@@ -4516,7 +4538,6 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await prefix(user, 'r')
     expect(screen.getByLabelText('Date for all')).toBeTruthy()
     restoreTransaction.mockResolvedValue('open')
-    receipts.readOpenReceipt.mockResolvedValue({ id: 'r2' })
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
@@ -4528,7 +4549,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     )
   })
 
-  it('stays, and says why, when another tab changes the receipt that an undo opened', async () => {
+  it('stays, and says why, when the receipt that an undo opened never shows', async () => {
     stored.openReceipt = stored.receipts.r2
     stored.rows = [lineOf('milk', 'r2', 1)]
     const user = userEvent.setup()
@@ -4536,20 +4557,12 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    restoreTransaction.mockResolvedValue('open')
-    receipts.readOpenReceipt.mockResolvedValue({ id: 'r2' })
+    const undoing = Promise.withResolvers<'open'>()
+    restoreTransaction.mockReturnValue(undoing.promise)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
-    expect(quickLine()).toHaveProperty('readOnly', true)
-
-    receipts.readOpenReceipt.mockResolvedValue({ id: 'r1' })
-    screenFollows(stored.receipts.r1)
-    expect(await screen.findByText(/^Nothing saved. The open receipt has changed/)).toBeTruthy()
-    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
-    expect(addTransaction).not.toHaveBeenCalled()
-    expect(quickLine()).toHaveProperty('value', 'potato 20')
-    expect(quickLine()).toHaveProperty('readOnly', false)
+    await endsWithNothingSaved(() => undoing.resolve('open'))
   })
 
   it('goes where the screen says when an undo leaves the receipt closed', async () => {
