@@ -52,21 +52,34 @@ export function editableAmount(minor: number, code: CurrencyCode) {
   return `${negative ? '-' : ''}${whole}.${fraction}`
 }
 
+/** The rate as `digits` / 10 ** `scale`, from its digits as typed. */
+function digitsOf(rate: number) {
+  const [mantissa = '', exponent = '0'] = String(rate).split('e', 2)
+  const [whole, fraction = ''] = mantissa.split('.', 2)
+  return { digits: BigInt(whole + fraction), scale: fraction.length - Number(exponent) }
+}
+
 /**
  * Minor units times a rate, rounded to whole units with a half going away from zero.
  * It works on the digits of the rate as typed: 100 * 1.005 in floating point is 100.49999999999999.
  */
 export function convertMinor(minor: number, rate: number) {
-  const [mantissa = '', exponent = '0'] = String(rate).split('e', 2)
-  const [whole, fraction = ''] = mantissa.split('.', 2)
-  const scale = fraction.length - Number(exponent)
-  const product = BigInt(Math.abs(minor)) * BigInt(whole + fraction)
+  const { digits, scale } = digitsOf(rate)
+  const product = BigInt(Math.abs(minor)) * digits
   const rounded =
     scale > 0
       ? (product * 2n + 10n ** BigInt(scale)) / (2n * 10n ** BigInt(scale))
       : product * 10n ** BigInt(-scale)
   // 0 - n, because -0 would not equal 0 when two amounts are compared.
   return minor < 0 ? 0 - Number(rounded) : Number(rounded)
+}
+
+/** Unsigned minor units divided by a rate, rounded as `convertMinor` rounds. */
+export function divideMinor(minor: number, rate: number) {
+  const { digits, scale } = digitsOf(rate)
+  const dividend = BigInt(minor) * 10n ** BigInt(Math.max(scale, 0))
+  const divisor = digits * 10n ** BigInt(Math.max(-scale, 0))
+  return Number((dividend * 2n + divisor) / (2n * divisor))
 }
 
 /** What one unit of the original currency cost in the paid one, for showing only: it is rounded to six digits. */
