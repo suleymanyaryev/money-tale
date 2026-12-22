@@ -4,9 +4,12 @@ import {
   addReceiptLine,
   changeReceiptHeader,
   closeReceipt,
+  discountReceipt,
   openReceiptQuery,
   receiptLinesQuery,
   startReceipt,
+  undoDiscount,
+  type DiscountableLine,
 } from './receipts'
 import { testDb } from './test-db'
 import { changeTransaction, deleteTransaction, restoreTransaction } from './transactions'
@@ -293,5 +296,121 @@ describe('the lines of a receipt', () => {
       { note: 'a', position: 1, receipt_id: first.receipt_id },
       { note: 'b', position: 2 },
     ])
+  })
+})
+
+describe('a discount on the receipt', () => {
+  /** Takes 100 off every line it is given. */
+  const takeOne = (lines: DiscountableLine[]) =>
+    lines.map(({ id, amount, priceBeforeDiscount }) => ({
+      id,
+      amount: amount + 100,
+      priceBeforeDiscount: priceBeforeDiscount ?? amount,
+    }))
+  const prices = async () => (await stored()).map((row) => [row.amount, row.price_before_discount])
+
+  it('gets the lines by position, with their currency and that of the header', async () => {
+    await tx.execute(
+      'INSERT INTO rates (id, currency, start_date, rate, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ['usd', 'USD', '2026-01-01', 19.5, 'now', 'now'],
+    )
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'other receipt' }))
+    await startReceipt(header)
+    const first = await addReceiptLine(line({ priceBeforeDiscount: 2000 }))
+    const second = await addReceiptLine(line({ walletId: 'dollars', amount: 700 }))
+    const spread = vi.fn(() => [])
+    await discountReceipt(spread)
+    expect(spread).toHaveBeenCalledWith([
+      {
+        id: first.id,
+        amount: -1500,
+        priceBeforeDiscount: -2000,
+        currency: 'TMT',
+        headerCurrency: 'TMT',
+      },
+      {
+        id: second.id,
+        amount: -700,
+        priceBeforeDiscount: null,
+        currency: 'USD',
+        headerCurrency: 'TMT',
+      },
+    ])
+  })
+
+  it('gets no lines before the first one', async () => {
+    await startReceipt(header)
+    const spread = vi.fn(() => [])
+    await discountReceipt(spread)
+    expect(spread).toHaveBeenCalledWith([])
+  })
+
+  it('changes the amount and price of its lines only, and a later line keeps its own', async () => {
+    await startReceipt(header)
+    const first = await addReceiptLine(line({ note: 'a' }))
+    await addReceiptLine(line({ amount: 900, priceBeforeDiscount: 1000 }))
+    await discountReceipt(takeOne)
+    await addReceiptLine(line({ amount: 500 }))
+    expect(await prices()).toEqual([
+      [-1400, -1500],
+      [-800, -1000],
+      [-500, null],
+    ])
+    const [changed] = await stored()
+    expect(changed).toEqual({
+      ...first,
+      amount: -1400,
+      price_before_discount: -1500,
+      updated_at: changed!.updated_at,
+    })
+  })
+
+  it('is undone to the amounts and prices before it', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await addReceiptLine(line({ amount: 900, priceBeforeDiscount: 1000 }))
+    const done = await discountReceipt(takeOne)
+    await closeReceipt()
+    await undoDiscount(done)
+    expect(await prices()).toEqual([
+      [-1500, null],
+      [-900, -1000],
+    ])
+  })
+
+  it('changes nothing when the spread refuses', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await expect(
+      discountReceipt(() => {
+        throw new Error('too small')
+      }),
+    ).rejects.toThrow('too small')
+    expect(await prices()).toEqual([[-1500, null]])
+  })
+
+  it('is not undone at all when one line has changed or gone since', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const second = await addReceiptLine(line())
+    const done = await discountReceipt(takeOne)
+
+    await changeTransaction(second.id, { amount: 1200 })
+    await expect(undoDiscount(done)).rejects.toThrow(
+      'The amount of a line has changed since the discount.',
+    )
+    expect(await prices()).toEqual([
+      [-1400, -1500],
+      [-1200, -1500],
+    ])
+
+    await deleteTransaction(second.id)
+    await expect(undoDiscount(done)).rejects.toThrow('A line no longer exists')
+    expect(await prices()).toEqual([[-1400, -1500]])
+  })
+
+  it('is refused with no receipt open', async () => {
+    await expect(discountReceipt(takeOne)).rejects.toThrow('No receipt is open')
   })
 })

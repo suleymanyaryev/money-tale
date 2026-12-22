@@ -130,6 +130,70 @@ export function addReceiptLine(draft: TransactionDraft) {
   })
 }
 
+export interface DiscountableLine {
+  id: string
+  /** Signed minor units, as the price is. */
+  amount: number
+  priceBeforeDiscount: number | null
+  currency: string
+  headerCurrency: string
+}
+
+type LinePrice = Pick<DiscountableLine, 'id' | 'amount' | 'priceBeforeDiscount'>
+
+/**
+ * `spread` gives the new prices, or throws to refuse. It gets the lines as this write finds them, so
+ * a line another tab has just added is discounted too. Returns what `undoDiscount` needs.
+ */
+export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice[]) {
+  return powerSync.writeTransaction(async (tx) => {
+    const open = await readOpen(tx)
+    const lines =
+      'id' in open
+        ? await tx.getAll<DiscountableLine>(
+            `SELECT line.id, line.amount, line.price_before_discount AS priceBeforeDiscount,
+              own.currency, header.currency AS headerCurrency
+            FROM transactions AS line
+            JOIN wallets AS own ON own.id = line.wallet_id
+            JOIN receipts ON receipts.id = line.receipt_id
+            JOIN wallets AS header ON header.id = receipts.wallet_id
+            WHERE line.receipt_id = ? ORDER BY line.position`,
+            [open.id],
+          )
+        : []
+    const after = spread(lines)
+    await writePrices(tx, after)
+    const changed = new Set(after.map(({ id }) => id))
+    return { before: lines.filter(({ id }) => changed.has(id)), after }
+  })
+}
+
+export async function undoDiscount({ before, after }: { before: LinePrice[]; after: LinePrice[] }) {
+  await powerSync.writeTransaction(async (tx) => {
+    for (const { id, amount, priceBeforeDiscount } of after) {
+      await assertExists(tx, 'transactions', id, 'A line')
+      const now = (await tx.getOptional<{ amount: number; price: number | null }>(
+        'SELECT amount, price_before_discount AS price FROM transactions WHERE id = ?',
+        [id],
+      ))!
+      if (now.amount !== amount || now.price !== priceBeforeDiscount) {
+        throw new IntegrityError('The amount of a line has changed since the discount.')
+      }
+    }
+    await writePrices(tx, before)
+  })
+}
+
+async function writePrices(tx: WriteTx, lines: LinePrice[]) {
+  const now = new Date().toISOString()
+  for (const { id, amount, priceBeforeDiscount } of lines) {
+    await tx.execute(
+      'UPDATE transactions SET amount = ?, price_before_discount = ?, updated_at = ? WHERE id = ?',
+      [amount, priceBeforeDiscount, now, id],
+    )
+  }
+}
+
 /** The note and the printed total belong to the receipt only, so no line changes with them. */
 async function changePaper(
   tx: WriteTx,
