@@ -55,7 +55,7 @@ export function AddPane({
   adding,
 }: AddPaneProps) {
   const switchTo = useReceiptSwitch((state) => state.to)
-  useEffect(() => void endSwitch(receipt), [receipt, switchTo])
+  useEffect(() => endSwitch(receipt), [receipt, switchTo])
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(

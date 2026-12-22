@@ -14,14 +14,16 @@ import { openAdd, showAddPane } from './open-add'
 
 type AskedFor = string | null | undefined
 
+/** How long after its write a receipt may take to show, in milliseconds. */
+const showLimit = 1000
+
 async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
-  const to = { id, written: false }
+  const to = { id }
   useReceiptSwitch.setState({ to })
   try {
     await work()
-    if (useReceiptSwitch.getState().to === to) {
-      useReceiptSwitch.setState({ to: { id, written: true } })
-    }
+    // Another tab may change the receipt before it shows here, and then it never does.
+    setTimeout(() => giveUp(to), showLimit)
   } catch (error) {
     useReceiptSwitch.setState({ to: undefined, enterWaits: false })
     throw error
@@ -54,25 +56,23 @@ export async function returnLine(
   })
 }
 
-/** Runs for every answer of the live query, and once more when the write is done. */
-export async function endSwitch(shown: { id: string | null } | undefined) {
-  const { to } = useReceiptSwitch.getState()
-  if (to && shown?.id === to.id) {
-    useReceiptSwitch.setState({ to: undefined })
-    return
-  }
-  if (!to?.written) {
-    return
-  }
-  // The screen may only be late. It has settled when it shows what the database holds.
-  const open = await receipts.readOpenReceipt().catch(() => shown)
-  const { to: now, enterWaits } = useReceiptSwitch.getState()
-  if (now !== to || open?.id !== shown?.id) {
+function giveUp(on: { id: AskedFor }) {
+  const { to, enterWaits } = useReceiptSwitch.getState()
+  if (to !== on) {
     return
   }
   useReceiptSwitch.setState({ to: undefined, enterWaits: false })
   if (enterWaits) {
-    showMessage('Nothing saved. The open receipt has changed since.')
+    showMessage(
+      'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
+    )
+  }
+}
+
+export function endSwitch(shown: { id: string | null } | undefined) {
+  const { to } = useReceiptSwitch.getState()
+  if (to && shown?.id === to.id) {
+    useReceiptSwitch.setState({ to: undefined })
   }
 }
 

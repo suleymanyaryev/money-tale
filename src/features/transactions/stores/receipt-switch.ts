@@ -6,7 +6,7 @@ import { create } from 'zustand'
  */
 export const useReceiptSwitch = create<{
   /** As in the open receipt: null before its first line, undefined for none. */
-  to: { id: string | null | undefined; written: boolean } | undefined
+  to: { id: string | null | undefined } | undefined
   /** Enter was pressed in the meantime. */
   enterWaits: boolean
 }>(() => ({ to: undefined, enterWaits: false }))
