@@ -73,6 +73,7 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
         .whereRef('other.category_id', '=', 'transactions.category_id')
         .whereRef('other.id', '!=', 'transactions.id')
       return [
+        otherHalf.select('other.id').as('otherId'),
         otherHalf.select('other.wallet_id').as('otherWalletId'),
         otherHalf.select('other.amount').as('otherAmount'),
       ]

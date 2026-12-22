@@ -427,7 +427,7 @@ beforeEach(() => {
       [walletId, amount]: [string, number],
       [otherWalletId, otherAmount]: [string, number],
     ) => ({
-      ...saved(`t${++count}`, {
+      ...saved('', {
         amount: Math.abs(amount),
         categoryId: 'transfer',
         tagIds,
@@ -444,8 +444,10 @@ beforeEach(() => {
       [fromWalletId, 0 - amountOut],
       [toWalletId, arrived],
     ]
-    const out = half(left!, came!)
-    const into = half(came!, left!)
+    const outId = `t${++count}`
+    const intoId = `t${++count}`
+    const out = { ...half(left!, came!), id: outId, otherId: intoId }
+    const into = { ...half(came!, left!), id: intoId, otherId: outId }
     const ofFee = { categoryId: 'commission', date, walletId: fromWalletId }
     const fees = fee
       ? [{ ...saved(`t${++count}`, { ...ofFee, amount: fee }), transferId: 'transfer-1' }]
@@ -5396,6 +5398,42 @@ describe('a transfer in the batch grid', () => {
     await prefix(user, 'u')
     await prefix(user, 'n')
     expect(gridTexts()).toEqual(before)
+  })
+
+  it('is new, scrolled to and marked as selected in the list of the to wallet', async () => {
+    const scrolledTo = vi.fn()
+    Element.prototype.scrollIntoView = scrolledTo
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.selectOptions(wallets(), 'card')
+    scrolledTo.mockClear()
+    await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
+
+    const row = rowOf(today, /From Cash/)
+    expect(row.getAttribute('aria-current')).toBe('true')
+    expect(scrolledTo).toHaveBeenCalledWith({ block: 'center' })
+    expect(scrolledTo.mock.contexts).toContain(row)
+
+    await prefix(user, '2')
+    expect(inGrid()).toEqual([row.id])
+  })
+
+  it('stays the chosen row when the list goes from one of its wallets to the other', async () => {
+    const user = await entered('/taxi 20 $card', '$cash > $card 520', '/taxi 7 $card')
+    await user.click(rowOf(today, /Cash → Card/))
+    for (const [walletId, title] of [
+      ['card', /From Cash/],
+      ['cash', /To Card/],
+      ['', /Cash → Card/],
+    ] as const) {
+      await user.selectOptions(wallets(), walletId)
+      expect(rowOf(today, title).getAttribute('aria-pressed')).toBe('true')
+    }
+
+    await user.selectOptions(wallets(), 'card')
+    act(() => rowOf(today, /From Cash/).focus())
+    await user.keyboard('j')
+    expect(rowOf(today, /7\.00/).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('gets a cell it has when the row above it is deleted', async () => {

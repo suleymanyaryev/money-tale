@@ -37,6 +37,7 @@ export interface ListedTransaction extends QuantityOrNone, PeriodOrNone, Origina
 
 export interface MonthTransaction extends ListedTransaction {
   /** Of the other half, when the row is half of a transfer. */
+  otherId: string | null
   otherWalletId: string | null
   otherAmount: number | null
 }

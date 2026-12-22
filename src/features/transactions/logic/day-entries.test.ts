@@ -31,6 +31,7 @@ const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransactio
   receiptId: null,
   position: null,
   transferId: null,
+  otherId: null,
   otherWalletId: null,
   otherAmount: null,
   ...extra,
