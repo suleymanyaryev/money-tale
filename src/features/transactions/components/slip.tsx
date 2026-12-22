@@ -23,7 +23,7 @@ interface SlipProps {
   names: MarkerNames
 }
 
-const looks: Partial<Record<CellField, { placeholder: string; className: string }>> = {
+const looks: Partial<Record<CellField, { placeholder: string; className?: string }>> = {
   'shop name': {
     placeholder: 'Shop',
     className: 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
@@ -31,6 +31,7 @@ const looks: Partial<Record<CellField, { placeholder: string; className: string 
   tags: { placeholder: '#home-ag', className: 'text-(--color-cat-amber)' },
   people: { placeholder: '@wife', className: 'text-(--color-cat-teal)' },
   event: { placeholder: '^Ramadan_2026', className: 'text-(--color-cat-purple)' },
+  discount: { placeholder: '10% or total' },
 }
 
 export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
