@@ -5,7 +5,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine } from '../logic/quick-line'
+import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
 import {
   highlighted,
@@ -30,8 +30,8 @@ interface QuickLineProps {
   lastCategories: Record<string, string>
   date: string
   walletId: string
-  /** What else the open receipt gives its lines. Missing when none is open. */
-  receipt?: { shopId: string | null }
+  /** Missing when no receipt is open. */
+  receipt?: ReceiptValues
   today: string
   initialText: string
 }
@@ -88,12 +88,12 @@ export function QuickLine({
   const reading = read(line.text)
   const { typing } = reading
   const suggestions = typing
-    ? suggestionsFor(typing.list, typing.text, {
-        items,
-        categories,
-        wallets,
-        ...names,
-      })
+    ? suggestionsFor(
+        typing.list,
+        typing.text,
+        { items, categories, wallets, ...names },
+        typing.only,
+      )
     : []
   const highlight = highlighted(suggestions, moved)
 

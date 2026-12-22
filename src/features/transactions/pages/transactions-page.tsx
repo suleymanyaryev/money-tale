@@ -55,7 +55,7 @@ export function TransactionsPage() {
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
-  const openReceipt = useLiveQuery(openReceiptQuery)
+  const openReceipt = useTransactions(openReceiptQuery)
   const receipt = openReceipt?.[0]
   const date = remembered?.date ?? today
   const enteringDate = receipt?.date ?? date

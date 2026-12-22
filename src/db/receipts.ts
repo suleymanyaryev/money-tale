@@ -4,10 +4,13 @@ import { db, powerSync } from './database'
 import { assertExists } from './integrity'
 import type { WriteTx } from './migrations'
 import {
+  assertAllExist,
   insertTransaction,
   personIdsColumn,
+  personLinks,
   readWallet,
   tagIdsColumn,
+  tagLinks,
   transactionColumns,
   type TransactionDraft,
 } from './transactions'
@@ -17,6 +20,9 @@ export interface ReceiptHeader {
   date: string
   walletId: string
   shopId: string | null
+  eventId: string | null
+  personIds: string[]
+  tagIds: string[]
   /** The note of the receipt itself. */
   note: string
   /** Minor units of the wallet's currency. */
@@ -33,6 +39,14 @@ type OpenSetting = ReceiptHeader | { id: string }
 const headerValue = <T>(column: string, path: string) =>
   sql<T>`coalesce(${sql.ref(column)}, json_extract(settings.value, ${path}))`
 
+/** JSON text, sorted by name as the ids of a transaction are. */
+const headerIds = (
+  table: 'receipt_people' | 'receipt_tags',
+  { column, parent }: typeof personLinks | typeof tagLinks,
+  path: string,
+) =>
+  sql<string>`(SELECT json_group_array(named.id ORDER BY named.name COLLATE NOCASE) FROM ${sql.table(parent)} AS named WHERE named.id IN (SELECT ${sql.ref(column)} FROM ${sql.table(table)} WHERE receipt_id = receipts.id UNION SELECT value FROM json_each(settings.value, ${path})))`
+
 /**
  * At most one row, with no `id` before the first line. The setting and the receipt are read
  * together: read one after the other, a new receipt would be missing for a moment and its slip
@@ -48,6 +62,9 @@ export const openReceiptQuery = db
     headerValue<string>('receipts.date', '$.date').as('date'),
     headerValue<string>('receipts.wallet_id', '$.walletId').as('walletId'),
     headerValue<string | null>('receipts.shop_id', '$.shopId').as('shopId'),
+    headerValue<string | null>('receipts.event_id', '$.eventId').as('eventId'),
+    headerIds('receipt_people', personLinks, '$.personIds').as('personIds'),
+    headerIds('receipt_tags', tagLinks, '$.tagIds').as('tagIds'),
     headerValue<string>('receipts.note', '$.note').as('note'),
     headerValue<number | null>('receipts.printed_total', '$.printedTotal').as('printedTotal'),
   ])
@@ -86,6 +103,11 @@ export async function changeReceiptHeader(changes: Partial<ReceiptHeader>) {
     if (changes.shopId) {
       await assertExists(tx, 'shops', changes.shopId, 'The shop')
     }
+    if (changes.eventId) {
+      await assertExists(tx, 'events', changes.eventId, 'The event')
+    }
+    await assertAllExist(tx, personLinks, changes.personIds)
+    await assertAllExist(tx, tagLinks, changes.tagIds)
     await writeOpen(tx, { ...open, ...changes })
   })
 }
@@ -113,8 +135,13 @@ export function addReceiptLine(draft: TransactionDraft) {
       )
     }
 
-    const { date, walletId, shopId, note, printedTotal } = open
+    const { date, walletId, shopId, eventId, personIds, tagIds, note, printedTotal } = open
     await readWallet(tx, walletId)
+    if (eventId) {
+      await assertExists(tx, 'events', eventId, 'The event')
+    }
+    await assertAllExist(tx, personLinks, personIds)
+    await assertAllExist(tx, tagLinks, tagIds)
     const id = crypto.randomUUID()
     const row = await insertTransaction(
       tx,
@@ -122,9 +149,23 @@ export function addReceiptLine(draft: TransactionDraft) {
       { receiptId: id, position: 1 },
     )
     await tx.execute(
-      'INSERT INTO receipts (id, date, wallet_id, shop_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, date, walletId, shopId, note, printedTotal, row.created_at, row.updated_at],
+      'INSERT INTO receipts (id, date, wallet_id, shop_id, event_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, date, walletId, shopId, eventId, note, printedTotal, row.created_at, row.updated_at],
     )
+    for (const personId of personIds) {
+      await tx.execute('INSERT INTO receipt_people (id, receipt_id, person_id) VALUES (?, ?, ?)', [
+        crypto.randomUUID(),
+        id,
+        personId,
+      ])
+    }
+    for (const tagId of tagIds) {
+      await tx.execute('INSERT INTO receipt_tags (id, receipt_id, tag_id) VALUES (?, ?, ?)', [
+        crypto.randomUUID(),
+        id,
+        tagId,
+      ])
+    }
     await writeOpen(tx, { id })
     return row
   })

@@ -33,19 +33,19 @@ function markerRows(
     {
       field: 'People',
       value: peopleText(fields.personIds, people) || '—',
-      source: fields.personIds.length > 0 ? 'typed' : '',
+      source: fields.peopleSource ?? '',
       muted: fields.personIds.length === 0,
     },
     {
       field: 'Tags',
       value: tagsText(fields.tagIds, tags) || '—',
-      source: fields.tagIds.length > 0 ? 'typed' : '',
+      source: fields.tagsSource ?? '',
       muted: fields.tagIds.length === 0,
     },
     {
       field: 'Event',
       value: eventText(fields.eventId, events) || '—',
-      source: fields.eventId ? 'typed' : '',
+      source: fields.eventSource ?? '',
       muted: !fields.eventId,
     },
     {

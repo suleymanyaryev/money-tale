@@ -13,11 +13,6 @@ import { closeReceipt } from '../utils/receipt-actions'
 import { SlipField } from './slip-field'
 import { TotalCheckPanel } from './total-check-panel'
 
-const placeholders: Partial<Record<CellField, string>> = {
-  'shop name': 'Shop',
-  discount: '10% or total',
-}
-
 interface SlipProps {
   receipt: OpenReceipt
   /** The saved lines of the receipt. */
@@ -26,6 +21,17 @@ interface SlipProps {
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   names: MarkerNames
+}
+
+const looks: Partial<Record<CellField, { placeholder: string; className?: string }>> = {
+  'shop name': {
+    placeholder: 'Shop',
+    className: 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
+  },
+  tags: { placeholder: '#home-ag', className: 'text-(--color-cat-amber)' },
+  people: { placeholder: '@wife', className: 'text-(--color-cat-teal)' },
+  event: { placeholder: '^Ramadan_2026', className: 'text-(--color-cat-purple)' },
+  discount: { placeholder: '10% or total' },
 }
 
 export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
@@ -68,16 +74,13 @@ export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
             field={field}
             id={id}
             label={label}
-            placeholder={placeholders[field]}
+            placeholder={looks[field]?.placeholder}
             row={row}
             lists={lists}
             editorLists={editorLists}
             last={index === slipFields.length - 1}
             onMove={(by) => move(index, by)}
-            className={cn(
-              isShop && 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
-              inCheck && 'tabular-nums [&_input]:text-right',
-            )}
+            className={cn(looks[field]?.className, inCheck && 'tabular-nums [&_input]:text-right')}
           />
         </div>
       )

@@ -82,7 +82,17 @@ vi.mock('@/db/use-live-query', async () => {
         (key) => queries[key as keyof typeof queries] === query,
       )
       if (name === 'openReceipt') {
-        return stored.openReceipt ? [stored.openReceipt] : []
+        const open = stored.openReceipt
+        // A live query returns the ids as JSON text.
+        return open
+          ? [
+              {
+                ...open,
+                personIds: JSON.stringify(open.personIds),
+                tagIds: JSON.stringify(open.tagIds),
+              },
+            ]
+          : []
       }
       if (name) {
         return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
@@ -3389,6 +3399,15 @@ describe('a receipt', () => {
     await user.keyboard('{Control>}a{/Control}12-10{Tab}')
     expect(hasFocus(field('Edit wallet'))).toBe(true)
     await user.keyboard('{Control>}a{/Control}card{Enter}')
+    await user.keyboard('#home{Enter}{Enter}')
+    await user.keyboard('@wife{Tab}')
+    await user.keyboard('^ram{Tab}')
+    expect(field('Tags')).toHaveProperty('value', '#home-ag')
+    expect(field('People')).toHaveProperty('value', '@Wife')
+    await prefix(user, '2')
+    act(() => field('Event').focus())
+    expect(field('Edit event')).toHaveProperty('value', '^Ramadan_2026')
+    await user.keyboard('{Enter}')
     expect(hasFocus(field('Edit note'))).toBe(true)
     await user.keyboard('for guests{Enter}')
     expect(hasFocus(field('Edit discount'))).toBe(true)
@@ -3406,7 +3425,14 @@ describe('a receipt', () => {
     expect(addTransaction).not.toHaveBeenCalled()
     expect(receipts.addReceiptLine).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ date: '2026-12-10', walletId: 'card', shopId: 'ak-gaya' }),
+      expect.objectContaining({
+        date: '2026-12-10',
+        walletId: 'card',
+        shopId: 'ak-gaya',
+        tagIds: ['home-ag'],
+        personIds: ['wife'],
+        eventId: 'ramadan',
+      }),
     )
     expect(receipts.addReceiptLine).toHaveBeenNthCalledWith(
       2,
@@ -3428,6 +3454,59 @@ describe('a receipt', () => {
     expect(reads.getAllByText('receipt')).toHaveLength(2)
   })
 
+  it('saves a line that drops the tag of the receipt, which the suggestions name', async () => {
+    stored.openReceipt = {
+      id: 'r1',
+      date: '2026-12-18',
+      walletId: 'cash',
+      shopId: null,
+      eventId: null,
+      personIds: ['wife'],
+      tagIds: ['home-ag'],
+      note: '',
+      printedTotal: null,
+    }
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const reads = within(screen.getByRole('region', { name: 'Reads as' }))
+    expect(reads.getAllByText('receipt')).toHaveLength(4)
+
+    await user.type(quickLine(), 'potato 20 #-')
+    const suggested = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(suggested.map((option) => option.textContent)).toEqual([
+      expect.stringContaining('home-ag'),
+    ])
+    await user.keyboard('{Tab}')
+    expect(quickLine()).toHaveProperty('value', 'potato 20 #-home-ag ')
+    expect(reads.getAllByText('receipt')).toHaveLength(3)
+    await user.keyboard('{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledWith(
+      expect.objectContaining({ tagIds: [], personIds: ['wife'] }),
+    )
+    expect(field('Tags')).toHaveProperty('value', '#home-ag')
+  })
+
+  it('gives an empty row the people, tags and event of the header', async () => {
+    const user = await startReceiptByKey()
+    act(() => field('Tags').focus())
+    await user.keyboard('#gift{Tab}')
+    await user.keyboard('{Alt>}r{/Alt}')
+    expect(grid().textContent).toContain('#gift')
+    await user.keyboard('l12{Tab}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 1200, tagIds: ['gift'] }),
+    )
+  })
+
+  it('makes the tag that Create offers', async () => {
+    const user = await startReceiptByKey()
+    act(() => field('Tags').focus())
+    await user.keyboard('#gift #new_year{Tab}')
+    expect(addTag).toHaveBeenCalledWith('new year')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ tagIds: ['gift', 'new-new year'] })
+    expect(field('Tags')).toHaveProperty('value', '#gift #new_year')
+  })
+
   it('makes the shop that Create offers', async () => {
     const user = await startReceiptByKey()
     await user.keyboard('Teke bazaar{Tab}')
@@ -3440,7 +3519,7 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     await user.keyboard('{Tab}{Tab}{Shift>}{Tab}{/Shift}')
     expect(hasFocus(field('Edit date'))).toBe(true)
-    await user.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}')
     const close = within(slip()).getByRole('button', { name: /Close receipt/ })
     expect(hasFocus(close)).toBe(true)
 
@@ -3565,6 +3644,9 @@ describe('a receipt', () => {
       date: '2026-11-05',
       walletId: 'card',
       shopId: 'ak-gaya',
+      eventId: null,
+      personIds: [],
+      tagIds: [],
       note: 'for guests',
       printedTotal: 2500,
     }
