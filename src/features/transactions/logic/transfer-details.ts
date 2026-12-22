@@ -8,6 +8,7 @@ import type { ListedTransaction } from './day-cards'
 import { detailDate, linked } from './details'
 import { transferRate, transferRateText } from './transfer-rate'
 import { tagsText } from './marker-text'
+import type { Wallet } from './wallet'
 
 /** The stored rows of one transfer. */
 export interface Transfer {
@@ -55,12 +56,12 @@ export const typedAs: Record<TypedTransferField, CellField> = {
 }
 
 interface Lists {
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  wallets: Wallet[]
   tags: { id: string; name: string }[]
 }
 
 /** The wallets of the two halves. A fee is of the from wallet. */
-export function walletsOf({ out, into }: Transfer, wallets: Lists['wallets']) {
+export function walletsOf({ out, into }: Transfer, wallets: Wallet[]) {
   const from = wallets.find(({ id }) => id === out.walletId)!
   const to = wallets.find(({ id }) => id === into.walletId)!
   return { from, to, isExchange: from.currency !== to.currency }
@@ -139,11 +140,7 @@ export function shownTransferValue(
   }
 }
 
-export function transferStoredAs(
-  transfer: Transfer,
-  field: TransferField,
-  wallets: Lists['wallets'],
-) {
+export function transferStoredAs(transfer: Transfer, field: TransferField, wallets: Wallet[]) {
   const { out, into, fee } = transfer
   const { from, to, isExchange } = walletsOf(transfer, wallets)
   switch (field) {

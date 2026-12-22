@@ -1,4 +1,3 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
 import type { ComponentProps } from 'react'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
@@ -17,6 +16,7 @@ import {
   type TransferField,
   type TypedTransferField,
 } from '../logic/transfer-details'
+import type { Wallet } from '../logic/wallet'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { editTransfer, transferEditStart } from '../utils/edit-transfer'
@@ -41,7 +41,7 @@ interface TransferDetailsProps {
   today: string
   names: MarkerNames
   /** Every one, archived ones too, because a transfer may keep one. */
-  wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
+  wallets: Wallet[]
   rates: RateList
 }
 

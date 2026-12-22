@@ -17,6 +17,7 @@ import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { readTransfer, type TransferFields, type TransferLine } from './read-transfer'
 import { sumAmount } from './sum-amount'
+import type { Wallet } from './wallet'
 
 type Marked<Kind extends string> = Kind extends unknown
   ? { kind: Kind; start: number; end: number; id: string }
@@ -184,7 +185,7 @@ interface QuickLineInput extends LastUsed {
   /** The active ones. */
   categories: (Named & { kind: 'expense' | 'income' | null })[]
   /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
-  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
+  wallets: Wallet[]
   /** All of them. */
   items: Named[]
   products: Product[]
@@ -518,10 +519,7 @@ function readUnit(
   }
 }
 
-const archivedReason = (
-  walletId: string,
-  { id, name, archived }: QuickLineInput['wallets'][number],
-) =>
+const archivedReason = (walletId: string, { id, name, archived }: Wallet) =>
   archived && walletId === id
     ? `“${name}” is archived. Bring it back, type $ and another wallet, or change it on the slip.`
     : undefined

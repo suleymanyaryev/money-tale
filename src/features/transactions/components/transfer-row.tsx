@@ -1,9 +1,9 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MonthTransaction } from '../logic/day-cards'
 import { signedAmount, unsignedAmount } from '../logic/amount-text'
 import type { MarkerNames } from '../logic/marker-text'
 import { rowDetails } from '../logic/row-details'
+import type { Wallet } from '../logic/wallet'
 import { CategoryLabel } from './category-label'
 import { ListRow, type ListRowState } from './list-row'
 
@@ -12,7 +12,7 @@ interface TransferRowProps extends ListRowState {
   fee: MonthTransaction | undefined
   look: CategoryLook | undefined
   names: MarkerNames
-  wallets: Map<string, { name: string; currency: CurrencyCode }>
+  wallets: Map<string, Pick<Wallet, 'name' | 'currency'>>
   /** All wallets are shown, so the row stands for both halves. */
   bothHalves: boolean
 }

@@ -1,4 +1,3 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
 import { oneWord } from '@/shared/names/one-word'
 import type { GridColumn, GridField, GridRow } from './cell-value'
 import { readNumber, readSlots, wordsOf, type Piece } from './quick-line'
@@ -11,6 +10,7 @@ import {
   type TransferFieldChange,
   type TypedTransferField,
 } from './transfer-details'
+import type { Wallet } from './wallet'
 
 export type TransferCell = TypedTransferField | 'more'
 
@@ -46,7 +46,7 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
 }
 
 type ReadLists = Omit<Parameters<typeof readTransferField>[2], 'wallets'> & {
-  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
+  wallets: Wallet[]
 }
 
 type Reading = { ok: true; change: TransferFieldChange } | { ok: false; reason: string }

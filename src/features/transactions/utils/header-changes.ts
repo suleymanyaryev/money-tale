@@ -1,21 +1,19 @@
 import { showMessage } from '@/shared/undo/undo-store'
-import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CellChange, GridRow } from '../logic/cell-value'
 import { followHeader, type LineValues } from '../logic/grid-rows'
 import { changesLines } from '../logic/slip'
+import type { Wallet } from '../logic/wallet'
 import { useBatch } from '../stores/batch'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 
 /** How long after its write a receipt or its header may take to show, in milliseconds. */
 export const showLimit = 1000
 
-type Wallets = { id: string; currency: CurrencyCode }[]
-
 /** Holds lines until the screen shows the change. `row` is the header on the screen, for what a line can have its own of. */
 export function trackHeaderChange(
   kept: Promise<CellChange | undefined>,
   row: LineValues = {},
-  wallets: Wallets = [],
+  wallets: Wallet[] = [],
 ) {
   const key = Symbol('header change')
   const done = settle(key, kept, row, wallets)
@@ -26,7 +24,7 @@ async function settle(
   key: symbol,
   kept: Promise<CellChange | undefined>,
   row: LineValues,
-  wallets: Wallets,
+  wallets: Wallet[],
 ) {
   const stored = await kept
   if (!stored || !changesLines(stored)) {

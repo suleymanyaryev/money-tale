@@ -24,6 +24,7 @@ import { readRate, readWas, setOnReceipt, type LastUsed, type Product } from './
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
+import type { Wallet } from './wallet'
 
 export const gridFields = [
   'item',
@@ -128,7 +129,7 @@ interface NamedLists {
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
-  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
+  wallets: Wallet[]
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
