@@ -28,6 +28,7 @@ const row: ListedTransaction = {
   createdAt: 't1',
   receiptId: null,
   position: null,
+  transferId: null,
 }
 
 const stored = (

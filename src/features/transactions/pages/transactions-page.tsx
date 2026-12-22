@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
@@ -45,6 +46,14 @@ function BackToList() {
     <Button className="m-3 lg:hidden" onClick={() => useList.setState({ paneOpen: false })}>
       <ArrowLeft size={14} aria-hidden /> Back to the list
     </Button>
+  )
+}
+
+function ChosenDetails(props: ComponentProps<typeof DetailsPane>) {
+  return props.row.transferId ? (
+    <p className="text-muted">A transfer cannot be changed here yet.</p>
+  ) : (
+    <DetailsPane {...props} />
   )
 }
 
@@ -207,7 +216,7 @@ export function TransactionsPage() {
             <section aria-label="Transaction" className="min-h-0 overflow-auto">
               <BackToList />
               <div className="px-5 pt-4 pb-5">
-                <DetailsPane
+                <ChosenDetails
                   row={chosen}
                   receipt={chosenReceipt}
                   today={today}

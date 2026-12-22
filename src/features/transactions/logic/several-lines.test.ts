@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TransactionLine } from './quick-line'
+import type { TransferLine } from './read-transfer'
 import { enterLines, lineAt } from './several-lines'
 
 const draft = (note: string): TransactionLine => ({
@@ -27,7 +28,7 @@ const read = (line: string) =>
   line.includes('bad') ? { cannotSave: `Cannot read ${line}` } : { draft: draft(line) }
 const save = () => Promise.resolve(undefined)
 
-const refuseTwo = (line: TransactionLine) =>
+const refuseTwo = (line: TransactionLine | TransferLine) =>
   Promise.resolve(line.note === 'two' ? 'No USD rate on 18 Dec' : undefined)
 
 describe('entering several lines', () => {
@@ -42,6 +43,25 @@ describe('entering several lines', () => {
       { text: 'bad 1', reason: 'Cannot read bad 1' },
       { text: 'bad 2', reason: 'Cannot read bad 2' },
     ])
+  })
+
+  it('saves a transfer among ordinary lines, in its place', async () => {
+    const transferDraft = {
+      date: '2026-12-18',
+      fromWalletId: 'cash',
+      toWalletId: 'home',
+      amountOut: 52_000,
+      tagIds: [],
+      note: '',
+    }
+    const readBoth = (line: string) => (line.includes('>') ? { transferDraft } : read(line))
+    const enter = vi.fn(save)
+
+    const { saved, left } = await enterLines('one\n$cash > $home 520\ntwo', readBoth, enter)
+
+    expect(enter.mock.calls.flat()).toEqual([draft('one'), transferDraft, draft('two')])
+    expect(saved).toEqual([draft('one'), transferDraft, draft('two')])
+    expect(left).toEqual([])
   })
 
   it('skips blank lines', async () => {

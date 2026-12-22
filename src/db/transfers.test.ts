@@ -76,6 +76,11 @@ const balances = async () => {
   return Object.fromEntries(wallets.map(({ id, balance }) => [id, balance]))
 }
 
+const month = async (walletId?: string) => {
+  const { sql, parameters } = transactionsOfMonthQuery('2026-12', walletId).compile()
+  return tx.getAll<object>(sql, [...(parameters as string[])])
+}
+
 describe('adding a transfer', () => {
   it('writes a half out of the one wallet and an equal half into the other, linked', async () => {
     await addTransfer(draft({ note: 'savings' }))
@@ -200,11 +205,6 @@ describe('the ordinary functions', () => {
 })
 
 describe('the month’s transactions', () => {
-  const month = async (walletId?: string) => {
-    const { sql, parameters } = transactionsOfMonthQuery('2026-12', walletId).compile()
-    return tx.getAll<object>(sql, [...(parameters as string[])])
-  }
-
   it('carry the wallet and amount of the other half, also in the list of one wallet', async () => {
     const { out } = await addTransfer(draft())
     const half = { transferId: out.transfer_id }

@@ -12,13 +12,14 @@ import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
 import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
+import { readTransfer, type TransferFields, type TransferLine } from './read-transfer'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
   ? { kind: Kind; start: number; end: number; id: string }
   : never
 
-type Piece =
+export type Piece =
   | Marked<'item' | 'product' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
   /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
   | Marked<'dropped person' | 'dropped tag'>
@@ -29,6 +30,8 @@ type Piece =
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
   | { kind: 'period'; start: number; end: number; periodStart: string; periodEnd: string }
+  /** The `>` between the two wallets of a transfer. */
+  | { kind: 'arrow'; start: number; end: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -119,10 +122,14 @@ export interface ReceiptValues {
 export interface QuickLineReading {
   pieces: Piece[]
   typing?: TypingName
-  /** Missing only when the wallet at the top is missing. */
+  /** Of an ordinary line. Missing on a transfer line, and when the wallet at the top is missing. */
   fields?: ReadFields
+  /** Of a line with `>`. */
+  transferFields?: TransferFields
   /** Present only when every piece is readable and there is an amount. */
   draft?: TransactionLine
+  /** As `draft`, for a transfer line. A line gives one or the other. */
+  transferDraft?: TransferLine
   /** Why Enter saves nothing. */
   cannotSave?: string
   /** What was read in a way the user may not mean, which never stops Enter. */
@@ -181,7 +188,6 @@ const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
-  { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
   { is: (word) => word.startsWith('orig:'), reason: 'The original amount comes in milestone 8.' },
   { is: (word) => word.startsWith('rate:'), reason: 'A rate on a line comes in milestone 8.' },
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
@@ -209,6 +215,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   date: 'date',
   event: 'event',
   shop: 'shop',
+  arrow: '>',
 }
 
 export function readQuickLine({
@@ -258,11 +265,18 @@ export function readQuickLine({
   const typedQuantity = first(named, 'quantity')?.quantity
   const currency =
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
+  const arrow = first(named, 'arrow')
+  const labelOf = ({ kind, start }: Piece) => {
+    if (!arrow || kind !== 'wallet') {
+      return oneOf[kind]
+    }
+    return start < arrow.start ? 'wallet before >' : 'wallet after >'
+  }
   const earlier = new Map<string, Piece>()
   const single = slots
     .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency, typedQuantity)] : slot))
     .map((piece): Piece => {
-      const label = oneOf[piece.kind]
+      const label = labelOf(piece)
       if (!label) {
         return piece
       }
@@ -280,6 +294,20 @@ export function readQuickLine({
       earlier.set(label, piece)
       return piece
     })
+
+  if (arrow) {
+    const reading = readTransfer({
+      text,
+      pieces: single,
+      arrow: arrow.start,
+      nouns: oneOf,
+      tags: keepOnce(text, single, 'tag'),
+      currency,
+      date,
+      onReceipt: receipt !== undefined,
+    })
+    return { ...reading, typing }
+  }
 
   const amount = first(single, 'amount')
   const discount = readDiscount(first(single, 'discount'), amount?.minor)
@@ -544,6 +572,9 @@ export function readSlots(
     } else if (word.text === '?') {
       slots.push([{ kind: 'finish', start: word.start, end: word.end }])
       i++
+    } else if (word.text.startsWith('>')) {
+      slots.push([readArrow(word)])
+      i++
     } else if (word.text.startsWith(';')) {
       slots.push([readNote(text, word.start)])
       break
@@ -645,6 +676,11 @@ function readDiscount(
     ? { reason: 'The price before discount must be more than the amount.' }
     : { before: discount?.was }
 }
+
+const readArrow = (word: Word): Piece =>
+  word.text === '>'
+    ? { kind: 'arrow', start: word.start, end: word.end }
+    : unread([word], 'Put a space on each side of >.')
 
 function readNote(text: string, start: number): Piece {
   const note = text.slice(start + 1).trim()

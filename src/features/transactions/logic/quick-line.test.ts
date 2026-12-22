@@ -1078,7 +1078,6 @@ describe('reading a period', () => {
 describe('reading pieces of later milestones', () => {
   it.each([
     ['!refund', 'Refunds come in milestone 8.'],
-    ['>', 'Transfers come in milestone 8.'],
     ['orig:50usd', 'The original amount comes in milestone 8.'],
     ['rate:19.5', 'A rate on a line comes in milestone 8.'],
     ['fee:5', 'A transfer fee comes in milestone 8.'],

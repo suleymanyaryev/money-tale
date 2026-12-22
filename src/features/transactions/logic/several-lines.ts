@@ -1,4 +1,5 @@
 import type { QuickLineReading, TransactionLine } from './quick-line'
+import type { TransferLine } from './read-transfer'
 
 export function lineAt(text: string, cursor: number) {
   const start = text.slice(0, cursor).lastIndexOf('\n') + 1
@@ -9,17 +10,18 @@ export function lineAt(text: string, cursor: number) {
 
 export async function enterLines(
   text: string,
-  read: (line: string) => Pick<QuickLineReading, 'draft' | 'cannotSave'>,
+  read: (line: string) => Pick<QuickLineReading, 'draft' | 'transferDraft' | 'cannotSave'>,
   /** Saves one line, or returns why it is refused. */
-  enter: (line: TransactionLine) => Promise<string | undefined>,
+  enter: (line: TransactionLine | TransferLine) => Promise<string | undefined>,
 ) {
-  const saved: TransactionLine[] = []
+  const saved: (TransactionLine | TransferLine)[] = []
   const left: { text: string; reason: string }[] = []
   for (const line of text.split('\n')) {
     if (line.trim() === '') {
       continue
     }
-    const { draft, cannotSave } = read(line)
+    const { draft: transaction, transferDraft, cannotSave } = read(line)
+    const draft = transaction ?? transferDraft
     // One after the other, because the order of saving is the order of the rows.
     const reason = draft ? await enter(draft) : cannotSave
     if (reason) {

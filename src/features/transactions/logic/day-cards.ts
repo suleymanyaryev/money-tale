@@ -27,6 +27,14 @@ export interface ListedTransaction extends QuantityOrNone, PeriodOrNone {
   receiptId: string | null
   /** The line's place in its receipt. */
   position: number | null
+  /** Shared by the rows of one transfer. */
+  transferId: string | null
+}
+
+export interface MonthTransaction extends ListedTransaction {
+  /** Of the other half, when the row is half of a transfer. */
+  otherWalletId: string | null
+  otherAmount: number | null
 }
 
 export interface DayCard {
@@ -37,8 +45,8 @@ export interface DayCard {
   monthYear: string
   /** In the main currency at each row's own stored rate, or in the wallet's currency. */
   total: number
-  rows: ListedTransaction[]
-  /** The same rows, with those of a receipt together. */
+  rows: MonthTransaction[]
+  /** The same rows, with those of a receipt or of a transfer together. */
   entries: DayEntry[]
 }
 
@@ -54,7 +62,7 @@ function titleOf(date: string, today: string) {
 
 /** Groups rows that are already in order. A day is where its first row is. */
 export function dayCards(
-  rows: ListedTransaction[],
+  rows: MonthTransaction[],
   today: string,
   inMain: boolean,
   folding: Folding,

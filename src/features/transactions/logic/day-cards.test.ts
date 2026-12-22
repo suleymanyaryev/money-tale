@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dayCards } from './day-cards'
+import { dayCards, type MonthTransaction } from './day-cards'
 
-const row = (id: string, date: string, amount: number, rate = 1) => ({
+const row = (id: string, date: string, amount: number, rate = 1): MonthTransaction => ({
   id,
   date,
   walletId: 'w',
@@ -26,6 +26,9 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   createdAt: id,
   receiptId: null,
   position: null,
+  transferId: null,
+  otherWalletId: null,
+  otherAmount: null,
 })
 
 const folding = { openId: undefined, unfolded: {} }
@@ -85,6 +88,16 @@ describe('day cards', () => {
     )
 
     expect(card?.total).toBe(-750)
+  })
+
+  it('leaves a transfer out of the total of all wallets, and counts the half of one wallet', () => {
+    const half = { transferId: 't1', categoryId: 'transfer' }
+    const out = { ...row('out', '2026-12-18', -52_000), ...half }
+    const into = { ...row('into', '2026-12-18', 52_000, 1.5), ...half }
+    const taxi = row('taxi', '2026-12-18', -100)
+
+    expect(dayCards([taxi, out, into], '2026-12-20', true, folding)[0]?.total).toBe(-100)
+    expect(dayCards([taxi, out], '2026-12-20', false, folding)[0]?.total).toBe(-52_100)
   })
 
   it('gives no cards for no rows', () => {
