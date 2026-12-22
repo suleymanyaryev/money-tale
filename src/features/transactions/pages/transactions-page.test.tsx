@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,8 @@ import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { useNextFocus } from '../stores/next-focus'
+import { useReceiptSwitch } from '../stores/receipt-switch'
+import { continueReceipt } from '../utils/receipt-actions'
 import { TransactionsPage } from './transactions-page'
 
 const queries = vi.hoisted(() => ({
@@ -432,6 +434,7 @@ beforeEach(() => {
     })
   useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined })
   useNextFocus.setState({ part: undefined })
+  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useList.setState({
     walletId: undefined,
@@ -4206,5 +4209,88 @@ describe('a saved receipt', () => {
     expect(receipts.continueReceipt).toHaveBeenCalledWith('r1')
     expect(receiptLines()).toHaveLength(2)
     expect(hasFocus(quickLine())).toBe(true)
+  })
+})
+
+/** The live query answers a moment after the write is done. */
+const screenFollows = (open: OpenReceipt | undefined) =>
+  act(() => {
+    stored.openReceipt = open
+    live.changed()
+  })
+
+describe('a line entered before the screen shows the receipt opened or closed', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.settings = { 'add-pane-date': '2026-12-15', 'add-pane-wallet': 'cash' }
+    stored.receipts = {
+      r1: receiptOf('r1', { walletId: 'cash' }),
+      r2: receiptOf('r2', { walletId: 'card', date: '2026-12-17' }),
+    }
+  })
+
+  it('is a single line after closing', async () => {
+    stored.openReceipt = stored.receipts.r2
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'r')
+    await user.keyboard('{Enter}')
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', 'potato 20')
+
+    screenFollows(undefined)
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2026-12-15', walletId: 'cash', shopId: null }),
+    )
+    await waitFor(() => expect(quickLine()).toHaveProperty('value', ''))
+  })
+
+  it('is the first line of a receipt just started', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'r')
+    await user.keyboard('{Enter}')
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(receipts.addReceiptLine).toHaveBeenCalledOnce()
+    await waitFor(() => expect(quickLine()).toHaveProperty('value', ''))
+  })
+
+  it('takes the header of the receipt continued, not of the one before', async () => {
+    stored.openReceipt = stored.receipts.r1
+    receipts.continueReceipt.mockResolvedValue({ id: 'r1' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => void continueReceipt('r2'))
+    await user.keyboard('potato 20{Enter}')
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+
+    screenFollows(stored.receipts.r2)
+    expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2026-12-17', walletId: 'card' }),
+    )
+  })
+
+  it('stays in the quick line when the receipt could not be started', async () => {
+    const starting = Promise.withResolvers<void>()
+    receipts.startReceipt.mockReturnValue(starting.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'r')
+    await user.keyboard('{Enter}')
+    starting.reject(new IntegrityError('The wallet is gone.'))
+    expect(await screen.findByText('The wallet is gone.')).toBeTruthy()
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', 'potato 20')
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledOnce()
   })
 })

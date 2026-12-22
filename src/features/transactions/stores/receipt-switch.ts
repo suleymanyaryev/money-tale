@@ -1,0 +1,11 @@
+import { create } from 'zustand'
+
+/**
+ * The receipt the user has asked for, until the screen shows it. The live query answers a moment
+ * after the key, and a line read before that would take the header, or the lack of one, of before.
+ */
+export const useReceiptSwitch = create<{
+  to: 'new' | 'none' | { id: string } | undefined
+  /** Enter was pressed in the meantime. */
+  enterWaits: boolean
+}>(() => ({ to: undefined, enterWaits: false }))
