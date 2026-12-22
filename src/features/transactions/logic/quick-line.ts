@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { convertMinor, parseAmount, type ParsedAmount } from '@/shared/money/money'
+import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
+import { takePercentOff } from './percent-off'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -417,20 +418,13 @@ function readDiscount(
   typed: number | undefined,
 ): { paid?: number; before?: number; percentOff?: string; reason?: string } {
   if (discount?.percent !== undefined) {
-    const percent = Number(discount.percent)
-    if (percent <= 0 || percent >= 100) {
-      return { reason: 'Type a percent above 0 and below 100.' }
-    }
     if (typed === undefined) {
       return { reason: 'A percent needs an amount on the line.' }
     }
-    const [whole, fraction = ''] = discount.percent.split('.', 2)
-    const left = 10 ** (fraction.length + 2) - Number(whole! + fraction)
-    // Built from the digits, because 1 - 12.1 / 100 in floating point is not exactly 0.879.
-    const paid = convertMinor(typed, Number(`${left}e-${fraction.length + 2}`))
-    return paid > 0 && paid < typed
-      ? { paid, before: typed, percentOff: discount.percent }
-      : { reason: 'The amount is too small for this percent.' }
+    const paid = takePercentOff(typed, discount.percent)
+    return paid.ok
+      ? { paid: paid.minor, before: typed, percentOff: discount.percent }
+      : { reason: paid.reason }
   }
   return discount && typed !== undefined && discount.was <= typed
     ? { reason: 'The price before discount must be more than the amount.' }
