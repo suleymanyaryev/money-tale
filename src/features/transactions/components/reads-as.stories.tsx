@@ -1,11 +1,13 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine } from '../logic/quick-line'
+import type { ReceiptValues } from '../logic/read-pieces'
 import { ReadsAs } from './reads-as'
+import { rates } from './story-fixtures'
 
 const categories = [
-  { id: 'taxi', name: 'Taxi' },
-  { id: 'salary', name: 'Salary' },
+  { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
+  { id: 'salary', name: 'Salary', kind: 'income' as const },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -39,6 +41,7 @@ const units = [
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
+  { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
 ]
 
 const args = (text: string, receipt?: ReceiptValues) => ({
@@ -47,6 +50,7 @@ const args = (text: string, receipt?: ReceiptValues) => ({
   wallets,
   items,
   names: { people, tags, events, shops, units, products },
+  rates,
   reading: readQuickLine({
     text,
     categories,
@@ -64,6 +68,7 @@ const args = (text: string, receipt?: ReceiptValues) => ({
     date: '2026-12-18',
     walletId: 'cash',
     receipt,
+    mainCurrency: rates.main,
     today: '2026-12-18',
   }),
 })
@@ -104,6 +109,137 @@ export const WithAPercentOff = meta.story({
     await expect(canvas.getByText('270.00 TMT')).toBeVisible()
     await expect(canvas.getByText('10% off')).toBeVisible()
     await expect(canvas.getByText('300.00 TMT')).toBeVisible()
+  },
+})
+
+export const WithAPeriod = meta.story({
+  args: args('/salary 9000 period:2026-06..2026-11'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Period')).toBeVisible()
+    await expect(canvas.getByText('Jun – Nov 2026')).toBeVisible()
+  },
+})
+
+export const WithAnOriginalAmount = meta.story({
+  args: args('/taxi 900 orig:50usd'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Original amount')).toBeVisible()
+    await expect(canvas.getByText('50.00 USD')).toBeVisible()
+    await expect(canvas.getByText('900.00 TMT')).toBeVisible()
+  },
+})
+
+export const ARefund = meta.story({
+  args: args('potato 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Refund')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ARefundOfIncome = meta.story({
+  args: args('/salary 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/A refund needs an expense category/)).toBeVisible()
+  },
+})
+
+export const ARateFromTheList = meta.story({
+  args: args('$dollars potato 5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('19.2')).toBeVisible()
+    await expect(canvas.getByText('from your rates')).toBeVisible()
+  },
+})
+
+export const ATypedRate = meta.story({
+  args: args('$dollars potato 5 rate:19.5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('19.5')).toBeVisible()
+    await expect(canvas.queryByText('from your rates')).toBeNull()
+  },
+})
+
+export const NoRateForTheDay = meta.story({
+  args: args('$dollars potato 5 date:11-30'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none for this day')).toBeVisible()
+  },
+})
+
+export const ATransfer = meta.story({
+  args: args('$cash > $card 200+320 #home-ag ; savings'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'From',
+      'To',
+      'Amount',
+      'Fee',
+      'Tags',
+      'Date',
+      'Note',
+    ])
+    await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const AnExchangeFromTheAmountIn = meta.story({
+  args: args('$dollars > $cash 100 = 1950'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'From',
+      'To',
+      'Amount out',
+      'Amount in',
+      'Rate',
+      'Fee',
+      'Tags',
+      'Date',
+      'Note',
+    ])
+    await expect(canvas.getByText('1,950.00 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('worked out')
+  },
+})
+
+export const AnExchangeFromTheRate = meta.story({
+  args: args('$cash > $dollars 1950 rate:19.5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('100.00 USD').nextSibling).toHaveTextContent('worked out')
+    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ATransferWithAFee = meta.story({
+  args: args('$cash > $card 520 fee:5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('5.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const AnExchangeWithNoAmountIn = meta.story({
+  args: args('$dollars > $cash 100'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('needed')).toBeVisible()
+    await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
+  },
+})
+
+export const AnExchangeWithNoRateForTheDay = meta.story({
+  args: args('$dollars > $cash 100 = 1950 date:11-30'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none for this day')).toBeVisible()
+  },
+})
+
+export const AnUnfinishedTransfer = meta.story({
+  args: args('$cash >'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Type \$ and a wallet after >/)).toBeVisible()
+    await expect(canvas.getAllByText('needed')).toHaveLength(2)
   },
 })
 

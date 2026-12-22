@@ -4,12 +4,15 @@ import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
-import type { LastUsed, Product } from '../logic/quick-line'
+import type { LastUsed } from '../logic/quick-line'
+import type { Product } from '../logic/read-pieces'
 import { itemAndProductSuggestions, suggestionsFor } from '../logic/suggestions'
 import { CreateProduct } from './create-product'
 
 interface CellEditorProps {
   field: CellField
+  /** What the field is called, when that is not its own name. */
+  name?: string
   initial: string
   /** The active ones, which a new choice comes from. */
   lists: {
@@ -51,6 +54,7 @@ const enterKey: KeyPress = {
 
 export function CellEditor({
   field,
+  name = field,
   initial,
   lists,
   proposal,
@@ -157,7 +161,7 @@ export function CellEditor({
     <>
       <input
         ref={inputRef}
-        aria-label={`Edit ${field}`}
+        aria-label={`Edit ${name}`}
         autoComplete="off"
         spellCheck={false}
         value={text}

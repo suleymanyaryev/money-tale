@@ -1,0 +1,33 @@
+import type { ListedTransaction } from './day-cards'
+
+/** For tests and stories. */
+export const outHalf: ListedTransaction = {
+  id: 'out',
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: -52_000,
+  rate: 1,
+  categoryId: 'transfer',
+  itemId: null,
+  productId: null,
+  personIds: [],
+  tagIds: ['gift'],
+  eventId: null,
+  shopId: null,
+  note: 'savings',
+  toFinish: 0,
+  priceBeforeDiscount: null,
+  refund: 0,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
+  createdAt: 'a',
+  receiptId: null,
+  position: null,
+  transferId: 'transfer-1',
+}

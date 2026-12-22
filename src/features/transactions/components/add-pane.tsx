@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { receiptLinesQuery } from '@/db/receipts'
-import { transactionsByIdsQuery } from '@/db/transactions'
+import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Pane } from '@/shared/panes/pane'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import { gridRows, receiptRows } from '../logic/grid-rows'
+import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
@@ -26,10 +27,11 @@ import { Slip } from './slip'
 interface AddPaneProps {
   /** Every wallet, archived ones too, because a batch row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
-  categories: { id: string; name: string; archived: number }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastUsed: LastUsed
+  rates: RateList
   looks: Map<string, CategoryLook>
   /** The date and wallet for single lines, kept while a receipt is open. */
   date: string
@@ -47,6 +49,7 @@ export function AddPane({
   items,
   names,
   lastUsed,
+  rates,
   looks,
   date,
   walletId,
@@ -61,7 +64,7 @@ export function AddPane({
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
-    transactionsByIdsQuery(
+    transactionsWithTransferPartsQuery(
       ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
     ),
   )
@@ -97,6 +100,7 @@ export function AddPane({
             today={today}
             wallets={wallets}
             names={names}
+            rates={rates}
           />
         ) : (
           <div>
@@ -121,6 +125,7 @@ export function AddPane({
           lastUsed={lastUsed}
           categories={categories}
           wallets={wallets}
+          rates={rates}
         />
       </Pane>
 
@@ -131,6 +136,7 @@ export function AddPane({
           items={items}
           names={names}
           lastUsed={lastUsed}
+          rates={rates}
           date={top.date}
           walletId={top.walletId}
           receipt={receipt}

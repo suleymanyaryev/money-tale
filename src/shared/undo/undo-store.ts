@@ -2,8 +2,10 @@ import { create } from 'zustand'
 
 interface Message {
   text: string
-  /** A message without it has no Undo button. */
-  undo?: () => Promise<void>
+  /** A message without it has no button. */
+  action?: () => Promise<void>
+  /** What the button says, when it does something else than undo. */
+  label?: string
 }
 
 /** The one message on screen: the latest. Shown by UndoMessage. */
@@ -17,13 +19,13 @@ export const useUndoStore = create<{
 export const placeMessageHere = (element: HTMLElement | null) =>
   useUndoStore.setState({ place: element ?? undefined })
 
-export const showMessage = (text: string, undo?: () => Promise<void>) =>
-  useUndoStore.setState({ message: { text, undo } })
+export const showMessage = (text: string, action?: () => Promise<void>, label?: string) =>
+  useUndoStore.setState({ message: { text, action, label } })
 
-export async function runUndo(undo: () => Promise<void>) {
+export async function runAction(action: () => Promise<void>) {
   useUndoStore.setState({ message: undefined })
   try {
-    await undo()
+    await action()
   } catch (error) {
     console.error('Could not undo', error)
     showMessage('Could not undo.')

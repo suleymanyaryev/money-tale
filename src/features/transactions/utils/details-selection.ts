@@ -1,8 +1,9 @@
 import type { DetailField } from '../logic/details'
+import type { TransferField } from '../logic/transfer-details'
 import { useDetails } from '../stores/details'
 import { chooseTransaction } from './choose-transaction'
 
-export function selectField(field: DetailField) {
+export function selectField(field: DetailField | TransferField) {
   useDetails.setState({ field, editing: undefined, focus: true })
 }
 

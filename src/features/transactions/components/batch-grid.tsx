@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
@@ -12,15 +12,19 @@ import {
   type GridRow,
 } from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
+import { editableColumns, transferCells } from '../logic/transfer-cells'
+import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
 import { editCell, editStart } from '../utils/edit-cell'
+import { editTransfer, transferEditStart } from '../utils/edit-transfer'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { BatchHead } from './batch-head'
 import { BatchRow } from './batch-row'
 import { LastBought } from './last-bought'
+import { TransferBatchRow } from './transfer-batch-row'
 
 interface BatchGridProps {
   today: string
@@ -36,6 +40,7 @@ interface BatchGridProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
+  rates: RateList
 }
 
 export function BatchGrid({
@@ -49,6 +54,7 @@ export function BatchGrid({
   lastUsed,
   categories,
   wallets,
+  rates,
 }: BatchGridProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
@@ -105,12 +111,18 @@ export function BatchGrid({
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
+  // The keys walk over the cells that can be edited.
+  const size = { cols: rows.map((row) => editableColumns(row, columns).map(({ col }) => col)) }
+  const selectedField = selected && gridFields[selected.col]!
+  const refusedField =
+    selectedField && rows[selectedRow]?.transfer ? transferCells[selectedField] : selectedField
   const reason =
-    selected && rejected[rejectionKey(selected.rowId, gridFields[selected.col]!)]?.reason
+    selected && refusedField && rejected[rejectionKey(selected.rowId, refusedField)]?.reason
 
   function listsFor(row: GridRow) {
     return {
       currency: wallets.find(({ id }) => id === row.walletId)!.currency,
+      rates,
       today,
       batchDate: date,
       onReceipt,
@@ -127,10 +139,7 @@ export function BatchGrid({
     if (!selected || selectedRow === -1) {
       return
     }
-    const action = gridKey({ row: selectedRow, col: selected.col, editing: false }, event, {
-      rows: rows.length,
-      cols: columns.map(({ col }) => col),
-    })
+    const action = gridKey({ row: selectedRow, col: selected.col, editing: false }, event, size)
     if (!action) {
       return
     }
@@ -140,9 +149,17 @@ export function BatchGrid({
       selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
       const field = gridFields[selected.col]!
-      useGrid.setState({ editing: action.text ?? editStart(row, field, listsFor(row)) })
+      const start = row.transfer
+        ? transferEditStart(row.transfer, transferCells[field]!, listsFor(row))
+        : editStart(row, field, listsFor(row))
+      useGrid.setState({ editing: action.text ?? start })
     }
   }
+
+  const keepEdit = (row: GridRow, field: GridField, end: CellEnd) =>
+    row.transfer
+      ? editTransfer(row.transfer, transferCells[field]!, end, listsFor(row))
+      : editCell(row, field, end, listsFor(row))
 
   async function onEnd(
     row: GridRow,
@@ -153,16 +170,13 @@ export function BatchGrid({
     if (!key) {
       leftRef.current = true
       useGrid.setState({ editing: undefined })
-      await editCell(row, field, end, listsFor(row))
+      await keepEdit(row, field, end)
       return
     }
-    const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {
-      rows: rows.length,
-      cols: columns.map(({ col }) => col),
-    })
+    const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, size)
     if (action?.kind === 'keep') {
       selectCell(rows[action.to.row]!.id, action.to.col)
-      await editCell(row, field, end, listsFor(row))
+      await keepEdit(row, field, end)
     } else {
       useGrid.setState({ editing: undefined })
     }
@@ -183,19 +197,24 @@ export function BatchGrid({
           <BatchHead columns={columns} folded={folded} />
           <tbody>
             {rows.map((row, rowIndex) => {
-              const lists = listsFor(row)
-              return (
+              const props = {
+                columns,
+                folded,
+                first: rowIndex === 0,
+                lists: listsFor(row),
+                editorLists: { items, ...names, ...active, lastUsed, onReceipt, folded },
+                onEnd: (field, end, key) => void onEnd(row, field, end, key),
+                focusRef,
+              } satisfies Partial<ComponentProps<typeof BatchRow>>
+              const { transfer } = row
+              return transfer ? (
+                <TransferBatchRow key={row.id} row={{ ...row, transfer }} {...props} />
+              ) : (
                 <BatchRow
                   key={row.id}
                   row={row}
-                  columns={columns}
-                  folded={folded}
-                  first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
-                  lists={lists}
-                  editorLists={{ items, ...names, ...active, lastUsed, onReceipt, folded }}
-                  onEnd={(field, end, key) => void onEnd(row, field, end, key)}
-                  focusRef={focusRef}
+                  {...props}
                 />
               )
             })}

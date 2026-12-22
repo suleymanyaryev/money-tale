@@ -36,7 +36,12 @@ export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number })
   const at = ids.indexOf(rowId)
   const next = ids[at + 1] ?? ids[at - 1]
   if (next) {
-    selectCell(next, col)
+    const cells = document.querySelectorAll<HTMLElement>(
+      `[data-row="${CSS.escape(next)}"] [data-col]`,
+    )
+    const cols = [...cells].map(({ dataset }) => Number(dataset.col))
+    // A transfer has no cell to select in some columns.
+    selectCell(next, cols.find((shown) => shown >= col) ?? cols.at(-1)!)
   } else {
     focusFirstField()
   }

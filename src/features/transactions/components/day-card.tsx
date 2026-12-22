@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -7,6 +8,7 @@ import type { DayCard as DayCardData, ListedTransaction } from '../logic/day-car
 import { receiptStop, transactionStop } from '../logic/day-entries'
 import { ReceiptRow } from './receipt-row'
 import { TransactionRow } from './transaction-row'
+import { TransferRow } from './transfer-row'
 
 interface DayCardProps {
   card: DayCardData
@@ -42,6 +44,13 @@ export function DayCard({
   tabbableStop,
   adding,
 }: DayCardProps) {
+  const stateOf = (id: string) => ({
+    chosen: id === chosenId,
+    isNew: id === newId,
+    inGrid: id === gridRowId,
+    tabbable: transactionStop(id) === tabbableStop,
+  })
+
   function transactionRow(row: ListedTransaction) {
     const wallet = wallets.get(row.walletId)!
     return (
@@ -53,10 +62,7 @@ export function DayCard({
         names={names}
         currency={wallet.currency}
         walletName={showWallet ? wallet.name : undefined}
-        chosen={row.id === chosenId}
-        isNew={row.id === newId}
-        inGrid={row.id === gridRowId}
-        tabbable={transactionStop(row.id) === tabbableStop}
+        {...stateOf(row.id)}
       />
     )
   }
@@ -83,8 +89,25 @@ export function DayCard({
         </span>
       </div>
       <ul className="pb-1">
-        {card.entries.map((entry) =>
-          entry.kind === 'receipt' ? (
+        {card.entries.map((entry) => {
+          if (entry.kind === 'transaction') {
+            return transactionRow(entry.row)
+          }
+          if (entry.kind === 'transfer') {
+            return (
+              <TransferRow
+                key={entry.half.id}
+                half={entry.half}
+                fee={entry.fee}
+                look={looks.get(transferCategory.id)}
+                names={names}
+                wallets={wallets}
+                bothHalves={showWallet}
+                {...stateOf(entry.half.id)}
+              />
+            )
+          }
+          return (
             <ReceiptRow
               key={entry.id}
               receipt={entry}
@@ -94,10 +117,8 @@ export function DayCard({
             >
               {entry.lines.map((row) => transactionRow(row))}
             </ReceiptRow>
-          ) : (
-            transactionRow(entry.row)
-          ),
-        )}
+          )
+        })}
       </ul>
     </section>
   )

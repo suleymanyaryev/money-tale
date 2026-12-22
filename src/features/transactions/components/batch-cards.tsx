@@ -22,7 +22,13 @@ const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
   useTakeFocus('cards', dateFieldId)
   const wallet = wallets.find(({ id }) => id === walletId)!
-  const outRows = rows.filter((row) => row.amount! < 0)
+  // Of a transfer only the fee has left the wallets, as in the totals of the list.
+  const outRows = rows.flatMap((row) => {
+    if (row.transfer) {
+      return row.transfer.fee ?? []
+    }
+    return row.amount! < 0 || row.refund ? row : []
+  })
   const sameCurrency = outRows.filter(
     (row) => wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
   )

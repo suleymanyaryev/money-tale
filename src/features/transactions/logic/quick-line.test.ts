@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine, type ReceiptValues } from './quick-line'
+import { readQuickLine } from './quick-line'
+import type { ReceiptValues } from './read-pieces'
 
-const categories = [
-  { id: 'taxi', name: 'Taxi' },
-  { id: 'fruits', name: 'Fruits' },
-  { id: 'fruits-veggies', name: 'Fruits & veggies' },
-  { id: 'cafe', name: 'Кафе' },
+const categories: { id: string; name: string; kind: 'expense' | 'income' | null }[] = [
+  { id: 'taxi', name: 'Taxi', kind: 'expense' },
+  { id: 'fruits', name: 'Fruits', kind: 'expense' },
+  { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' },
+  { id: 'cafe', name: 'Кафе', kind: 'expense' },
+  { id: 'salary', name: 'Salary', kind: 'income' },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -87,10 +89,15 @@ const wallets = [
   { id: 'home safe', name: 'Home safe', currency: 'TMT' as const },
 ]
 
-const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
+const read = (
+  text: string,
+  walletId = 'cash',
+  today = '2026-12-18',
+  knownCategories = categories,
+) =>
   readQuickLine({
     text,
-    categories,
+    categories: knownCategories,
     wallets,
     items,
     products,
@@ -104,8 +111,16 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     lastUnits,
     date: '2026-12-10',
     walletId,
+    mainCurrency: 'TMT',
     today,
   })
+
+const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
+  read(text, 'cash', '2026-12-18', [
+    ...ofUser,
+    { id: 'transfer', name: 'Transfer', kind: null },
+    { id: 'commission', name: 'Commission', kind: 'expense' },
+  ])
 
 const unreadable = (text: string) =>
   read(text).pieces.filter((piece) => piece.kind === 'unreadable')
@@ -113,6 +128,7 @@ const unreadable = (text: string) =>
 describe('reading an amount', () => {
   it('reads a bare number into minor units of the wallet currency', () => {
     expect(read('20').draft).toEqual({
+      kind: 'transaction',
       date: '2026-12-10',
       walletId: 'cash',
       amount: 2000,
@@ -126,10 +142,16 @@ describe('reading an amount', () => {
       note: '',
       toFinish: true,
       priceBeforeDiscount: null,
+      refund: false,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
     })
   })
 
@@ -240,6 +262,29 @@ describe('reading a category', () => {
       start: 0,
       end: 10,
       reason: 'No category “groceries”. Categories are added on the Categories page.',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('reads /commission as any category', () => {
+    const { draft } = readWithBuiltIn('/commission 5')
+    expect(draft).toMatchObject({ categoryId: 'commission', amount: 500, toFinish: false })
+  })
+
+  it('takes the built-in Commission before one the user made earlier', () => {
+    const { draft } = readWithBuiltIn('/commission 5', [
+      { id: 'mine', name: 'Commission', kind: 'expense' },
+    ])
+    expect(draft).toMatchObject({ categoryId: 'commission' })
+  })
+
+  it.each(['/transfer 5', '/TRANSFER 5'])('refuses %j and says how a transfer is typed', (text) => {
+    const reading = readWithBuiltIn(text, [{ id: 'mine', name: 'Transfer', kind: 'expense' }])
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 9,
+      reason: 'For a transfer, type $from > $to amount in the quick line.',
     })
     expect(reading.draft).toBeUndefined()
   })
@@ -385,6 +430,8 @@ describe('what a product fills', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
     const reading = read('persil 3kg x1')
     expect(reading.fields?.amount).toBeUndefined()
@@ -984,25 +1031,186 @@ describe('reading a discount', () => {
   })
 })
 
-describe('reading pieces of later milestones', () => {
-  it.each([
-    ['!refund', 'Refunds come in milestone 8.'],
-    ['>', 'Transfers come in milestone 8.'],
-    ['period:2026-10', 'Periods come in milestone 8.'],
-    ['orig:50usd', 'The original amount comes in milestone 8.'],
-    ['rate:19.5', 'A rate on a line comes in milestone 8.'],
-    ['fee:5', 'A transfer fee comes in milestone 8.'],
-  ])('names the milestone of %s', (piece, reason) => {
-    const reading = read(`20 ${piece}`)
-    expect(reading.draft).toBeUndefined()
-    expect(reading.pieces[1]).toEqual({
-      kind: 'unreadable',
-      start: 3,
-      end: 3 + piece.length,
-      reason,
+describe('reading a period', () => {
+  it('reads one month and several', () => {
+    expect(read('/taxi @wife 9000 period:2026-11').draft).toMatchObject({
+      amount: 900_000,
+      categoryId: 'taxi',
+      periodStart: '2026-11',
+      periodEnd: '2026-11',
+    })
+    expect(read('/taxi 600 period:2026-06..2026-11').draft).toMatchObject({
+      periodStart: '2026-06',
+      periodEnd: '2026-11',
     })
   })
 
+  it('leaves the date alone, and an item name may follow it', () => {
+    expect(read('period:2026-10 potato 5').draft).toMatchObject({
+      date: '2026-12-10',
+      itemId: 'potato',
+      amount: 500,
+      periodStart: '2026-10',
+    })
+  })
+
+  const form = 'Type months, such as 2026-10 or 2026-06..2026-11.'
+  it.each([
+    ['period:', form],
+    ['period:10', form],
+    ['period:winter', form],
+    ['period:2026-10-01', form],
+    ['period:2026-06..2026-07..2026-08', form],
+    ['period:..', form],
+    ['period:2026-13', `There is no month 2026-13. ${form}`],
+    ['period:2026-06..2026-00', `There is no month 2026-00. ${form}`],
+    ['period:2026-06..', 'A period needs both its months, such as 2026-06..2026-11.'],
+    ['period:..2026-11', 'A period needs both its months, such as 2026-06..2026-11.'],
+    [
+      'period:2026-11..2026-06',
+      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
+    ],
+  ])('cannot read %s', (piece, reason) => {
+    const text = `20 ${piece} potato`
+    expect(unreadable(text)).toEqual([
+      { kind: 'unreadable', start: 3, end: 3 + piece.length, reason },
+    ])
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('refuses a second one', () => {
+    expect(unreadable('20 period:2026-10 period:2026-10')).toEqual([
+      { kind: 'unreadable', start: 18, end: 32, reason: 'A line has one period.' },
+    ])
+  })
+})
+
+describe('reading an original amount', () => {
+  it('stands beside the paid amount and changes nothing else', () => {
+    const plain = read('/taxi @wife 900 ^ramadan_2026')
+    const reading = read('/taxi @wife 900 orig:50usd ^ramadan_2026')
+
+    expect(reading.draft).toEqual({
+      ...plain.draft,
+      amount: 90_000,
+      originalAmount: 5000,
+      originalCurrency: 'USD',
+    })
+    expect(reading.fields).toMatchObject({
+      amount: 90_000,
+      originalAmount: 5000,
+      originalCurrency: 'USD',
+    })
+  })
+
+  it.each([
+    ['orig:50.5usd', 5050, 'USD'],
+    ['orig:50,5USD', 5050, 'USD'],
+    ['orig:0.01Eur', 1, 'EUR'],
+  ] as const)('reads %s with the decimals of its currency', (piece, amount, currency) => {
+    expect(read(`900 ${piece}`).draft).toMatchObject({
+      originalAmount: amount,
+      originalCurrency: currency,
+    })
+  })
+
+  it('ends a name, and an item may follow', () => {
+    expect(read('potato orig:50usd 900').draft).toMatchObject({ itemId: 'potato', amount: 90_000 })
+    expect(read('900 orig:50usd labneh cheese').draft).toMatchObject({
+      itemId: 'labneh',
+      originalAmount: 5000,
+    })
+  })
+
+  const help = 'Type a number and its currency, such as 50usd.'
+  it.each([
+    ['900 orig:', 'orig:', help],
+    ['900 orig:50', 'orig:50', help],
+    ['900 orig:usd', 'orig:usd', help],
+    ['900 orig:50xyz', 'orig:50xyz', 'No currency “XYZ”.'],
+    ['900 orig:50usdt', 'orig:50usdt', 'No currency “USDT”.'],
+    [
+      '900 orig:50tmt',
+      'orig:50tmt',
+      'The original amount cannot be in TMT, the currency of the wallet.',
+    ],
+    [
+      'orig:50usd 900 $dollars',
+      'orig:50usd',
+      'The original amount cannot be in USD, the currency of the wallet.',
+    ],
+    ['900 orig:0usd', 'orig:0usd', 'Type an amount above zero.'],
+    ['900 orig:-50usd', 'orig:-50usd', 'Type an amount above zero.'],
+    ['900 orig:+50usd', 'orig:+50usd', 'Type a number, such as 1840.50.'],
+    ['900 orig:20+30usd', 'orig:20+30usd', 'Type a number, such as 1840.50.'],
+    ['900 orig:50.123usd', 'orig:50.123usd', 'Use at most 2 decimals.'],
+    ['900 orig:50usd orig:40eur', 'orig:40eur', 'A line has one original amount.'],
+  ])('says why %s cannot be read', (text, piece, reason) => {
+    const found = unreadable(text)
+
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(found[0]).toMatchObject({ reason })
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('is read on a receipt line too', () => {
+    expect(onReceipt('potato 900 orig:50usd').draft).toMatchObject({
+      shopId: 'ak-gaya',
+      originalAmount: 5000,
+      originalCurrency: 'USD',
+    })
+  })
+})
+
+describe('reading a rate', () => {
+  it.each([
+    ['$dollars potato 5 rate:19.5', 19.5],
+    ['rate:19,5 potato 5 $dollars', 19.5],
+    ['$dollars rate:20 potato 5', 20],
+  ])('reads %s', (text, rate) => {
+    const { draft, fields } = read(text)
+    expect(draft).toMatchObject({ rate, walletId: 'dollars', itemId: 'potato', amount: 500 })
+    expect(fields).toMatchObject({ rate })
+  })
+
+  it('has none when none is typed', () => {
+    expect(read('$dollars 5').draft).toMatchObject({ rate: null })
+  })
+
+  it.each([
+    ['5 rate:19.5', 'rate:19.5', 'TMT is the main currency, so its rate is always 1.'],
+    ['$dollars 5 rate:0', 'rate:0', 'A rate must be above zero.'],
+    ['$dollars 5 rate:-2', 'rate:-2', 'A rate must be above zero.'],
+    ['$dollars 5 rate:abc', 'rate:abc', 'Type a number, such as 19.5.'],
+    ['$dollars 5 rate:', 'rate:', 'Type a number, such as 19.5.'],
+    ['$dollars 5 rate:19.5 rate:20', 'rate:20', 'A line has one rate.'],
+  ])('refuses %s', (text, piece, reason) => {
+    const reading = read(text)
+    const found = unreadable(text)
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(reading.cannotSave).toBe(reason)
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('is read on a receipt line too', () => {
+    expect(onReceipt('$dollars 5 rate:19.5').draft).toMatchObject({ rate: 19.5 })
+  })
+})
+
+describe('a fee', () => {
+  it.each(['fee:5', 'fee:'])(
+    '%s on a line with no > is unreadable and names /commission',
+    (piece) => {
+      const reason = 'Only a transfer has a fee. For a fee paid elsewhere, type /commission.'
+      expect(unreadable(`${piece} potato 20`)).toMatchObject([
+        { start: 0, end: piece.length, reason },
+      ])
+      expect(read(`20 ${piece}`).cannotSave).toBe(reason)
+    },
+  )
+})
+
+describe('reading a word that is no piece', () => {
   it('says an unknown name: is not a field', () => {
     expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')
   })
@@ -1015,6 +1223,75 @@ describe('reading pieces of later milestones', () => {
 
   it('reads a negative number as no amount at all', () => {
     expect(read('-20').draft).toBeUndefined()
+  })
+})
+
+describe('reading !refund', () => {
+  it('marks the line as money back in the category typed', () => {
+    const reading = read('/taxi 12 !refund ; returned')
+
+    expect(reading.pieces[2]).toEqual({ kind: 'refund', start: 9, end: 16 })
+    expect(reading.fields).toMatchObject({ refund: true, categoryId: 'taxi' })
+    expect(reading.draft).toMatchObject({ refund: true, amount: 1200, note: 'returned' })
+  })
+
+  it('takes the category filled in from the item or the product', () => {
+    expect(read('potato 12 !refund').draft).toMatchObject({ refund: true, categoryId: 'fruits' })
+    expect(read('persil 3kg 12 !refund').draft).toMatchObject({
+      refund: true,
+      categoryId: 'fruits',
+    })
+  })
+
+  it('works in the built-in Commission, for a fee given back', () => {
+    expect(readWithBuiltIn('/commission 5 !refund').draft).toMatchObject({
+      refund: true,
+      categoryId: 'commission',
+    })
+  })
+
+  it('is one word, so an item may follow it', () => {
+    expect(read('!refund potato 5').draft).toMatchObject({ refund: true, itemId: 'potato' })
+  })
+
+  it('keeps the quantity and the price before discount', () => {
+    expect(read('potato x2 kg 12 was:15 !refund').draft).toMatchObject({
+      refund: true,
+      quantity: 2000,
+      priceBeforeDiscount: 1500,
+    })
+  })
+
+  it('is not on a line that does not say so', () => {
+    expect(read('potato 12').draft?.refund).toBe(false)
+  })
+
+  it.each([
+    ['an income category', '/salary 12 !refund'],
+    ['no category', '12 !refund'],
+    ['an item with no category yet', 'kiwi 12 !refund'],
+  ])('is refused with %s', (_name, text) => {
+    const reading = read(text)
+
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A refund needs an expense category.')
+    expect(unreadable(text)).toEqual([
+      {
+        kind: 'unreadable',
+        start: text.indexOf('!'),
+        end: text.length,
+        reason: 'A refund needs an expense category.',
+      },
+    ])
+    expect(reading.fields?.refund).toBe(false)
+  })
+
+  it.each(['!', '!ref', '!refunds', '!paid'])('does not read %s', (word) => {
+    expect(unreadable(`/taxi 12 ${word}`)[0]?.reason).toBe('Only !refund goes after !.')
+  })
+
+  it('stands on a line once', () => {
+    expect(read('/taxi 12 !refund !refund').cannotSave).toBe('A line has one !refund mark.')
   })
 })
 
@@ -1043,6 +1320,7 @@ const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
     date: '2026-12-10',
     walletId: 'cash',
     receipt: { ...header, ...receipt },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1066,6 +1344,14 @@ describe('a line of an open receipt', () => {
     const { fields } = onReceipt('potato 40', { shopId: null })
     expect(fields).toMatchObject({ shopId: null })
     expect(fields?.shopSource).toBeUndefined()
+  })
+
+  it('can have its own period', () => {
+    expect(onReceipt('potato 40 period:2026-10').draft).toMatchObject({
+      date: '2026-12-10',
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
+    })
   })
 
   it('takes another wallet for this line only', () => {
@@ -1214,6 +1500,7 @@ it('still reads a tag whose own name starts with a minus', () => {
     lastProductCategories,
     date: '2026-12-10',
     walletId: 'cash',
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
   expect(draft?.tagIds).toEqual(['minus'])
@@ -1237,6 +1524,7 @@ const readOnOld = (text: string) =>
     date: '2026-12-10',
     walletId: 'old',
     receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1491,6 +1779,7 @@ const readExample = (text: string) =>
       { id: 'sleepy', name: 'Sleepy newborn' },
       { id: 'water', name: 'Water' },
       { id: 'pepsi', name: 'Pepsi' },
+      { id: 'juice', name: 'Juice' },
     ],
     products,
     people: [...people, { id: 'guests', name: 'Guests' }],
@@ -1498,12 +1787,13 @@ const readExample = (text: string) =>
     events,
     shops,
     units,
-    lastCategories,
+    lastCategories: { ...lastCategories, juice: 'fruits' },
     lastProductCategories,
     lastUnits,
     date: '2026-12-10',
     walletId: 'home',
     receipt: { shopId: 'ak-gaya', eventId: null, personIds: [], tagIds: ['home-ag'] },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1568,12 +1858,131 @@ describe('the example receipt lines of the feature scope', () => {
         categoryId: 'fruits-veggies',
       },
     ],
+    [
+      'juice x1 item 12 !refund ; returned, was expired',
+      {
+        itemId: 'juice',
+        quantity: 1000,
+        unitId: 'unit-item',
+        amount: 1200,
+        categoryId: 'fruits',
+        refund: true,
+        note: 'returned, was expired',
+      },
+    ],
   ])('reads %s', (text, fields) => {
     expect(readExample(text).draft).toMatchObject({
       ...fields,
       shopId: 'ak-gaya',
       tagIds: ['home-ag'],
     })
+  })
+})
+
+const readSingleExample = (text: string) =>
+  readQuickLine({
+    text,
+    categories: [
+      ...categories,
+      { id: 'pharmacy', name: 'Pharmacy', kind: 'expense' },
+      { id: 'gifts', name: 'Gifts', kind: 'expense' },
+      { id: 'barbershop', name: 'Barbershop', kind: 'expense' },
+    ],
+    wallets: [...wallets, { id: 'usd', name: 'USD', currency: 'USD' }],
+    items,
+    products,
+    people: ['father', 'ykjam', 'sisters'].map((name) => ({ id: name, name })),
+    tags,
+    events: [{ id: 'birthday', name: 'Wife birthday' }],
+    shops,
+    units,
+    lastCategories,
+    lastProductCategories,
+    lastUnits,
+    date: '2026-12-10',
+    walletId: 'cash',
+    mainCurrency: 'TMT',
+    today: '2026-12-18',
+  })
+
+describe('the example single lines of the feature scope', () => {
+  const blank = {
+    kind: 'transaction',
+    date: '2026-12-10',
+    walletId: 'cash',
+    itemId: null,
+    productId: null,
+    quantity: null,
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
+    priceBeforeDiscount: null,
+    refund: false,
+    originalAmount: null,
+    originalCurrency: null,
+    rate: null,
+    periodStart: null,
+    periodEnd: null,
+    personIds: [],
+    tagIds: [],
+    eventId: null,
+    shopId: null,
+    note: '',
+    toFinish: false,
+  }
+
+  it.each([
+    ['/taxi 20+15+20', { categoryId: 'taxi', amount: 5500 }],
+    [
+      '/pharmacy @father 86 ; blood pressure pills',
+      {
+        categoryId: 'pharmacy',
+        amount: 8600,
+        personIds: ['father'],
+        note: 'blood pressure pills',
+      },
+    ],
+    [
+      '/salary @ykjam 9000 period:2026-11',
+      {
+        categoryId: 'salary',
+        amount: 900_000,
+        personIds: ['ykjam'],
+        periodStart: '2026-11',
+        periodEnd: '2026-11',
+      },
+    ],
+    [
+      '/gifts @sisters 900 orig:50usd ^wife_birthday',
+      {
+        categoryId: 'gifts',
+        amount: 90_000,
+        personIds: ['sisters'],
+        originalAmount: 5000,
+        originalCurrency: 'USD',
+        eventId: 'birthday',
+      },
+    ],
+    ['/barbershop 40 ?', { categoryId: 'barbershop', amount: 4000, toFinish: true }],
+  ])('reads %s', (text, fields) => {
+    expect(readSingleExample(text).draft).toEqual({ ...blank, ...fields })
+  })
+
+  it('reads the transfer, which is no transaction', () => {
+    const reading = readSingleExample('$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar')
+
+    expect(reading.transferDraft).toEqual({
+      kind: 'transfer',
+      date: '2026-12-10',
+      fromWalletId: 'usd',
+      toWalletId: 'cash',
+      amountOut: 10_000,
+      amountIn: 195_000,
+      fee: 500,
+      tagIds: [],
+      note: 'exchanged at the bazaar',
+    })
+    expect(reading.draft).toBeUndefined()
   })
 })
 
@@ -1627,6 +2036,7 @@ describe('a known name with a number or a unit in it', () => {
       lastUnits,
       date: '2026-12-10',
       walletId: 'cash',
+      mainCurrency: 'TMT',
       today: '2026-12-18',
     })
 

@@ -5,8 +5,11 @@ import { addUnsaved } from './batch-actions'
 import { afterHeaderChanges } from './header-changes'
 import { finishEdit } from './keep-edited-field'
 
-/** A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
+/** Nothing for a transfer, which is typed whole. A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
 export async function repeatRow(row: GridRow, onReceipt: boolean) {
+  if (row.transfer) {
+    return
+  }
   const edit = finishEdit()
   // The live query may not have the changes yet: those of the header, or that of the row itself.
   const followed = afterHeaderChanges(row)

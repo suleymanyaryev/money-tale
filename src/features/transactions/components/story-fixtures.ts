@@ -1,4 +1,5 @@
 import type { Purchase } from '../logic/last-price'
+import type { RateList } from '../logic/list-rate'
 
 export const units = [
   { id: 'kg', name: 'kg' },
@@ -16,6 +17,11 @@ export const products = [
     sizeUnitId: 'kg',
   },
 ]
+
+export const rates: RateList = {
+  main: 'TMT',
+  entries: [{ currency: 'USD', rate: 19.2, startDate: '2026-12-01' }],
+}
 
 /** A kilogram for 9.20, at Ak gaya. */
 export const bought = (extra: Partial<Purchase> & { itemId?: string } = {}) => ({

@@ -6,7 +6,7 @@ const saved = {
   date: '2026-12-10',
   walletId: 'card',
   amount: -500,
-  rate: 1,
+  rate: 19.5,
   categoryId: 'taxi',
   itemId: 'potato',
   productId: 'potato-bag',
@@ -17,13 +17,19 @@ const saved = {
   note: 'x',
   toFinish: 1,
   priceBeforeDiscount: -600,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: -5000,
+  originalCurrency: 'USD' as const,
   createdAt: 'a',
   receiptId: null,
   position: null,
+  transferId: null,
 }
 const top = { date: '2026-12-18', walletId: 'cash' }
 const empty = { itemId: null, amount: null, categoryId: null, note: '' }
@@ -42,6 +48,20 @@ describe('the rows of the batch grid', () => {
       ['empty-1', false],
       ['t2', true],
     ])
+  })
+
+  it('show a transfer as one row, in the place of its out half', () => {
+    const half = { ...saved, id: 'out', categoryId: 'transfer', transferId: 'transfer-1' }
+    const into = { ...half, id: 'into', amount: 500 }
+    const fee = { ...half, id: 'fee', categoryId: 'commission', amount: -5 }
+    const rows = gridRows(['t1', 'out', 'a'], [fee, into, half, saved], { a: empty }, top)
+
+    expect(rows.map(({ id }) => id)).toEqual(['t1', 'out', 'a'])
+    expect(rows[1]).toMatchObject({
+      amount: -500,
+      categoryId: null,
+      transfer: { out: half, into, fee },
+    })
   })
 
   it('show a saved transaction as it is stored', () => {
@@ -63,10 +83,16 @@ describe('the rows of the batch grid', () => {
         note: 'x',
         toFinish: true,
         priceBeforeDiscount: -600,
+        refund: false,
+        rate: 19.5,
         quantity: null,
         unitId: null,
         sizeQuantity: null,
         sizeUnitId: null,
+        periodStart: null,
+        periodEnd: null,
+        originalAmount: -5000,
+        originalCurrency: 'USD',
       },
     ])
   })
@@ -89,6 +115,21 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a', 'b'], [], { a: empty, b: given }, top)
 
     expect(rows.map(({ priceBeforeDiscount }) => priceBeforeDiscount)).toEqual([null, 600])
+  })
+
+  it('give an empty row no original amount, unless it was given one', () => {
+    const given = { ...empty, originalAmount: 5000, originalCurrency: 'USD' as const }
+    const rows = gridRows(['a', 'b'], [], { a: empty, b: given }, top)
+
+    expect(rows[0]).toMatchObject({ originalAmount: null, originalCurrency: null })
+    expect(rows[1]).toMatchObject({ originalAmount: 5000, originalCurrency: 'USD' })
+  })
+
+  it('keep the refund mark of a saved row, and the one an empty row was given', () => {
+    const back = { ...saved, amount: 500, refund: 1 }
+    const rows = gridRows(['t1', 'a'], [back], { a: { ...empty, refund: true } }, top)
+
+    expect(rows.map(({ refund }) => refund)).toEqual([true, true])
   })
 
   it('give an empty row no people', () => {

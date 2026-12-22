@@ -2,7 +2,9 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
-import { detailDate, type DetailField } from '../logic/details'
+import { detailDate, isMark, markText, type DetailField } from '../logic/details'
+import { shownOriginalAmount } from '../logic/original-amount'
+import { periodForReading } from '../logic/period'
 import { CategoryLabel } from './category-label'
 
 interface DetailValueProps {
@@ -11,22 +13,14 @@ interface DetailValueProps {
   text: string
   look: CategoryLook | undefined
   currency: CurrencyCode
-  rejection: { text: string; reason: string } | undefined
 }
 
-export function DetailValue({ field, row, text, look, currency, rejection }: DetailValueProps) {
-  if (rejection) {
-    return (
-      <span className="block truncate">
-        {rejection.text} · {rejection.reason}
-      </span>
-    )
-  }
+export function DetailValue({ field, row, text, look, currency }: DetailValueProps) {
   if (field === 'category') {
     return <CategoryLabel look={look} size={18} />
   }
-  if (field === 'finish') {
-    return row.toFinish ? 'yes' : 'no'
+  if (isMark(field)) {
+    return markText(field, row)
   }
   if (field === 'amount') {
     return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
@@ -37,6 +31,12 @@ export function DetailValue({ field, row, text, look, currency, rejection }: Det
         {formatAmount(Math.abs(row.priceBeforeDiscount), currency)}
       </span>
     )
+  }
+  if (field === 'period' && row.periodStart !== null) {
+    return periodForReading(row)
+  }
+  if (field === 'original amount' && row.originalAmount !== null) {
+    return <span className="tabular-nums">{shownOriginalAmount(row)}</span>
   }
   if (field === 'date') {
     return detailDate(row.date)

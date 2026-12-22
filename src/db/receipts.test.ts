@@ -26,6 +26,7 @@ import {
   changeTransaction,
   deleteTransaction,
   restoreTransaction,
+  transactionsByIdsQuery,
 } from './transactions'
 
 vi.mock('./database', async () => {
@@ -180,6 +181,15 @@ describe('the open receipt', () => {
     expect(await rowsOf(receiptLinesQuery(receipt!.id!))).toMatchObject([
       { quantity: 2000, unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'piece' },
     ])
+  })
+
+  it('refuses a line in the Transfer category and stores nothing', async () => {
+    await startReceipt(header)
+    await expect(addReceiptLine(line({ categoryId: 'transfer' }))).rejects.toThrow(
+      /Transfer is only for/,
+    )
+    expect(await stored()).toEqual([])
+    expect(await receipts()).toEqual([])
   })
 
   it('is none when the setting names a receipt that has gone', async () => {
@@ -492,6 +502,16 @@ describe('the note and the printed total of a receipt', () => {
 })
 
 describe('adding a line to the open receipt', () => {
+  it('keeps the period of the line, also when the header moves to another day', async () => {
+    const period = { period_start: '2026-06', period_end: '2026-11' }
+    await startReceipt(header)
+    await addReceiptLine(line({ periodStart: '2026-06', periodEnd: '2026-11' }))
+    expect(await stored()).toMatchObject([period])
+
+    await changeReceiptHeader({ date: '2026-12-11' })
+    expect(await stored()).toMatchObject([{ ...period, date: '2026-12-11' }])
+  })
+
   it('creates the receipt with the first line', async () => {
     await startReceipt(header)
     await addReceiptLine(line())
@@ -687,6 +707,7 @@ describe('a discount on the receipt', () => {
         id: first.id,
         amount: -1500,
         priceBeforeDiscount: -2000,
+        refund: 0,
         currency: 'TMT',
         headerCurrency: 'TMT',
       },
@@ -694,9 +715,42 @@ describe('a discount on the receipt', () => {
         id: second.id,
         amount: -700,
         priceBeforeDiscount: null,
+        refund: 0,
         currency: 'USD',
         headerCurrency: 'TMT',
       },
+    ])
+  })
+
+  it('tells which lines are refunds, and leaves one as it is when it gets no new price', async () => {
+    for (const [id, kind] of [
+      ['food', 'expense'],
+      ['found', 'income'],
+    ]) {
+      await tx.execute(
+        'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, 0, ?, ?)',
+        [id, id, kind, 'car', 'blue', 'now', 'now'],
+      )
+    }
+    await startReceipt(header)
+    await addReceiptLine(line({ categoryId: 'food' }))
+    const refund = await addReceiptLine(line({ categoryId: 'food', amount: 1200, refund: true }))
+    await addReceiptLine(line({ categoryId: 'found', amount: 300 }))
+
+    const spread = vi.fn((lines: DiscountableLine[]) => takeOne(lines.slice(0, 1)))
+    await discountReceipt(spread)
+
+    expect(spread.mock.lastCall![0]).toMatchObject([
+      { amount: -1500, refund: 0 },
+      { amount: 1200, refund: 1 },
+      { amount: 300, refund: 0 },
+    ])
+    const [, after] = await stored()
+    expect(after).toEqual(refund)
+    expect(await rowsOf(receiptLinesQuery(refund.receipt_id!))).toMatchObject([
+      { refund: 0 },
+      { refund: 1, amount: 1200 },
+      { refund: 0 },
     ])
   })
 
@@ -773,6 +827,24 @@ describe('a discount on the receipt', () => {
 
   it('is refused with no receipt open', async () => {
     await expect(discountReceipt(takeOne)).rejects.toThrow('No receipt is open')
+  })
+})
+
+describe('a line with an original amount', () => {
+  it('keeps it, and refuses a wallet of that currency for the whole receipt', async () => {
+    await insertDollarRates()
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const { id } = await addReceiptLine(line({ originalAmount: 5000, originalCurrency: 'USD' }))
+    const before = await everything()
+    expect(await rowsOf(transactionsByIdsQuery([id]))).toMatchObject([
+      { amount: -1500, originalAmount: -5000, originalCurrency: 'USD' },
+    ])
+
+    await expect(changeReceiptHeader({ walletId: 'dollars' })).rejects.toThrow(
+      'The original amount cannot be in USD, the currency of the wallet.',
+    )
+    expect(await everything()).toEqual(before)
   })
 })
 

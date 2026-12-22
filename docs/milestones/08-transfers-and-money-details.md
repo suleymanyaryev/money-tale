@@ -27,14 +27,14 @@ The quick line now also reads `>` between two wallets, `=` and `fee:` on a trans
 
 ## Done when
 
-- [ ] `$usd > $cash 100 = 1950 fee:5` makes two halves and a fee, shown as one row
-- [ ] Changing the date, amount or note on one half changes the other, and deleting one deletes both and the fee
-- [ ] A same-currency transfer always has equal amounts on both sides
-- [ ] The total of all wallets does not change after a same-currency transfer without a fee
-- [ ] Saving an exchange transfer offers to make its rate the current one
-- [ ] A transfer is refused inside an open receipt
-- [ ] `!refund` is refused with an income category, and a refund raises the wallet's balance
-- [ ] `rate:19.5` on one line changes that line only
+- [x] `$usd > $cash 100 = 1950 fee:5` makes two halves and a fee, shown as one row
+- [x] Changing the date, amount or note on one half changes the other, and deleting one deletes both and the fee
+- [x] A same-currency transfer always has equal amounts on both sides
+- [x] The total of all wallets does not change after a same-currency transfer without a fee
+- [x] Saving an exchange transfer offers to make its rate the current one
+- [x] A transfer is refused inside an open receipt
+- [x] `!refund` is refused with an income category, and a refund raises the wallet's balance
+- [x] `rate:19.5` on one line changes that line only
 
 ## Tables released
 

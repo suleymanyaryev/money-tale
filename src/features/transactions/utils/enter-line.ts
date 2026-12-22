@@ -1,17 +1,24 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { addTransaction } from '@/db/transactions'
+import { addTransfer } from '@/db/transfers'
 import type { TransactionLine } from '../logic/quick-line'
+import type { TransferLine } from '../logic/read-transfer'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { saveReceiptLine } from './save-receipt-line'
 
-export async function enterLine(line: TransactionLine, onReceipt: boolean) {
+const joinBatch = (id: string) => useBatch.setState(({ ids }) => ({ ids: [...ids, id] }))
+
+export async function enterLine(line: TransactionLine | TransferLine, onReceipt: boolean) {
   try {
-    if (onReceipt) {
+    if (line.kind === 'transfer') {
+      const { out } = await addTransfer(line)
+      joinBatch(out.id)
+    } else if (onReceipt) {
       await saveReceiptLine(line)
     } else {
       const { id } = await addTransaction(line)
-      useBatch.setState((state) => ({ ids: [...state.ids, id] }))
+      joinBatch(id)
     }
     useList.setState({ month: undefined })
   } catch (error) {

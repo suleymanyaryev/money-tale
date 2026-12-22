@@ -1,5 +1,4 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import type { CurrencyCode } from '@/shared/money/currencies'
 import { changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
@@ -11,10 +10,13 @@ import {
   type CellEnd,
   type CellField,
   type GridRow,
+  type MarkField,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
 import { headerRowId } from '../logic/slip'
+import type { CreatableList } from '../logic/suggestions'
+import type { TransferField } from '../logic/transfer-details'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -36,15 +38,15 @@ const listOf = {
   unit: 'units',
 } as const
 
-type KeptField = CellField | 'finish'
+type KeptField = CellField | MarkField | TransferField
 
-function reject(rowId: string, field: KeptField, text: string, reason: string) {
+export function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
     rejected: { ...rejected, [rejectionKey(rowId, field)]: { text, reason } },
   }))
 }
 
-function keep(rowId: string, field: KeptField) {
+export function forgetRejected(rowId: string, field: KeptField) {
   useGrid.setState(({ rejected }) => ({
     rejected: withoutKey(rejected, rejectionKey(rowId, field)),
   }))
@@ -56,10 +58,10 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
-export function editCell(row: GridRow, ...edit: Edit) {
-  const change = keepCell(row, ...edit)
+export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Lists) {
+  const change = keepCell(row, field, end, lists)
   if (row.id === headerRowId) {
-    trackHeaderChange(change, row)
+    trackHeaderChange(change, row, lists.wallets)
   }
   useGrid.setState({ keeping: { row, change } })
   return change
@@ -87,15 +89,12 @@ async function keepCell(
       reject(row.id, field, text, blocked)
       return
     }
-    // The text ends with the name that "Create …" offered, which is made before it is read.
-    const name = typedName(field, text, lists)!.text.trim()
-    const created = await createListName(create, name)
+    const created = await createTypedName(field, text, create, lists)
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
     }
-    const key = listOf[create]
-    readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name }] }
+    readFrom = created
   }
   const reading = readCell(field, text, readFrom, current)
   if (!reading.ok) {
@@ -108,13 +107,33 @@ async function keepCell(
     row.id,
     field,
     () => text,
-    () => save(row, change, unitFilled, lists.currency),
+    () => save(row, change, unitFilled, lists),
   )
   if (!kept) {
     return
   }
   clearReplaced(row.id, change)
+  forgetRefusedMore(row.id, field)
   return change
+}
+
+/**
+ * The text ends with the name that "Create …" offered, which is made before the text is read. Gives
+ * the lists with it.
+ */
+export async function createTypedName(
+  field: CellField,
+  text: string,
+  create: CreatableList,
+  lists: Lists,
+): Promise<Lists | { refusal: string }> {
+  const name = typedName(field, text, lists)!.text.trim()
+  const created = await createListName(create, name)
+  if ('refusal' in created) {
+    return created
+  }
+  const key = listOf[create]
+  return { ...lists, [key]: [...lists[key], { id: created.id, name }] }
 }
 
 /** The screen may not show the last value kept in the row yet, which a unit, size or price needs. */
@@ -135,13 +154,32 @@ function clearReplaced(rowId: string, change: CellChange) {
     ...(change.note === undefined ? [] : (['note'] as const)),
   ]
   for (const field of replaced) {
-    keep(rowId, field)
+    forgetRejected(rowId, field)
   }
 }
 
-async function save(row: GridRow, change: CellChange, unitFilled: boolean, currency: CurrencyCode) {
+const alwaysInMore = new Set<KeptField>([
+  'date',
+  'shop',
+  'before discount',
+  'period',
+  'original amount',
+  'refund',
+  'rate',
+  'finish',
+])
+
+/** The refused text still has the old value of the field, or lacks it, and would put that back once corrected. */
+function forgetRefusedMore(rowId: string, field: KeptField) {
+  const isFoldedIn = field === 'event' || field === 'note'
+  if (alwaysInMore.has(field) || (isFoldedIn && useGrid.getState().folded)) {
+    forgetRejected(rowId, 'more')
+  }
+}
+
+async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   if (change.discount) {
-    return discountLines(change.discount, currency)
+    return discountLines(change.discount, lists.currency)
   }
   // An emptied discount field only loses what it refused.
   if (change.discount === null) {
@@ -154,7 +192,9 @@ async function save(row: GridRow, change: CellChange, unitFilled: boolean, curre
     }
     return
   }
-  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change, unitFilled))
+  await (row.saved
+    ? changeTransaction(row.id, change)
+    : fillEmptyRow(row, change, unitFilled, lists))
 }
 
 /** A refused step leaves the day it stepped to in the slip's date field. */
@@ -177,17 +217,20 @@ export async function stepReceiptDate(days: number) {
   await change
 }
 
-/** "To finish" is a yes or no, so it is switched and not typed. */
-export async function switchFinish(row: GridRow) {
-  await keepOrReject(
+export async function switchMark(row: GridRow, field: MarkField) {
+  const isOn = field === 'refund' ? row.refund : row.toFinish
+  const isKept = await keepOrReject(
     row.id,
-    'finish',
-    () => (row.toFinish ? 'no' : 'yes'),
-    () => changeTransaction(row.id, { toFinish: !row.toFinish }),
+    field,
+    () => (isOn ? 'no' : 'yes'),
+    () => changeTransaction(row.id, field === 'refund' ? { refund: !isOn } : { toFinish: !isOn }),
   )
+  if (isKept) {
+    forgetRefusedMore(row.id, field)
+  }
 }
 
-async function keepOrReject(
+export async function keepOrReject(
   rowId: string,
   field: KeptField,
   /** Read once the change is refused, as a step knows its day only then. */
@@ -196,7 +239,7 @@ async function keepOrReject(
 ) {
   try {
     await save()
-    keep(rowId, field)
+    forgetRejected(rowId, field)
     return true
   } catch (error) {
     if (error instanceof IntegrityError) {
@@ -210,12 +253,18 @@ async function keepOrReject(
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean) {
+async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
+  const walletId = change.walletId ?? row.walletId
+  const wallet = lists.wallets.find(({ id }) => id === walletId)
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
     ...(change.unitId !== undefined && { unitFilled }),
+    // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
+    // goes with a wallet of another currency.
+    ...(change.rate && { walletId: row.walletId }),
+    ...(wallet && wallet.currency !== lists.currency && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
@@ -237,6 +286,12 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     note: filled.note,
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
+    periodStart: filled.periodStart ?? null,
+    periodEnd: filled.periodEnd ?? null,
+    originalAmount: filled.originalAmount ?? null,
+    originalCurrency: filled.originalCurrency ?? null,
+    refund: filled.refund ?? false,
+    rate: filled.rate ?? null,
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,

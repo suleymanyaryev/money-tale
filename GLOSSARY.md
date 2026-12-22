@@ -14,7 +14,10 @@ _Avoid_: Account, pot
 
 **Transfer**:
 Money moved between two of the user's wallets, made of two linked transactions: one out and one in. It is never income or expense.
-_Avoid_: Exchange (a transfer between currencies is still a transfer), outgoing transfer, incoming transfer
+_Avoid_: Outgoing transfer, incoming transfer
+
+**Exchange**:
+A **Transfer** between wallets of two currencies, so with two different amounts. It is still a transfer, not a kind of its own.
 
 **Fee**:
 What a bank takes for a transfer, recorded as an expense that belongs to that transfer.

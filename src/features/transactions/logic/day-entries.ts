@@ -1,4 +1,5 @@
-import type { ListedTransaction } from './day-cards'
+import { transferCategory } from '@/shared/category/built-in-categories'
+import type { MonthTransaction } from './day-cards'
 import { rowValue } from './row-value'
 
 export interface Folding {
@@ -13,23 +14,43 @@ export interface ReceiptEntry {
   id: string
   shopId: string | null
   /** The lines the list shows, by position. */
-  lines: ListedTransaction[]
+  lines: MonthTransaction[]
   /** In the currency of the day's total. */
   total: number
   open: boolean
   unfolded: boolean
 }
 
-export type DayEntry = ReceiptEntry | { kind: 'transaction'; row: ListedTransaction }
+interface TransferEntry {
+  kind: 'transfer'
+  /** The first half the list has, which stands for the whole transfer. */
+  half: MonthTransaction
+  /** Missing in the list of the to wallet too. */
+  fee?: MonthTransaction
+}
 
-/** Takes the rows of one day in entering order, so a receipt is where its earliest line is. */
+export type DayEntry = ReceiptEntry | TransferEntry | { kind: 'transaction'; row: MonthTransaction }
+
+/** Takes the rows of one day in entering order, so a receipt or a transfer is where its earliest row is. */
 export function dayEntries(
-  rows: ListedTransaction[],
+  rows: MonthTransaction[],
   { openId, unfolded, inMain }: Folding & { inMain: boolean },
 ): DayEntry[] {
   const entries: DayEntry[] = []
   const receipts = new Map<string, ReceiptEntry>()
+  const transfers = new Map<string, TransferEntry>()
   for (const row of rows) {
+    if (row.transferId) {
+      const transfer = transfers.get(row.transferId)
+      if (!transfer) {
+        const entry: TransferEntry = { kind: 'transfer', half: row }
+        transfers.set(row.transferId, entry)
+        entries.push(entry)
+      } else if (row.categoryId !== transferCategory.id) {
+        transfer.fee = row
+      }
+      continue
+    }
     if (!row.receiptId) {
       entries.push({ kind: 'transaction', row })
       continue
@@ -66,6 +87,9 @@ export const listStops = (entries: DayEntry[]) =>
   entries.flatMap((entry) => {
     if (entry.kind === 'transaction') {
       return transactionStop(entry.row.id)
+    }
+    if (entry.kind === 'transfer') {
+      return transactionStop(entry.half.id)
     }
     const lines = entry.unfolded ? entry.lines : []
     return [receiptStop(entry.id), ...lines.map(({ id }) => transactionStop(id))]

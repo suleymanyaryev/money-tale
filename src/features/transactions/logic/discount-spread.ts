@@ -9,6 +9,8 @@ interface Line {
   id: string
   amount: number
   priceBeforeDiscount: number | null
+  /** 1 for money back in an expense category. */
+  refund: number
   currency: string
   /** The currency of the header's wallet. */
   headerCurrency: string
@@ -26,7 +28,9 @@ export function spreadDiscount(lines: Line[], discount: Discount): Spread {
     return { ok: false, reason: 'There is no line to discount.' }
   }
 
-  const paid = -own.reduce((sum, { amount }) => sum + amount, 0)
+  // A percent is not taken from money back, but a paid total is what the paper says after it.
+  const counted = discount.percent === undefined ? own : own.filter(({ refund }) => !refund)
+  const paid = -counted.reduce((sum, { amount }) => sum + amount, 0)
   const total = paidTotalOf(paid, discount)
   if (!total.ok) {
     return total

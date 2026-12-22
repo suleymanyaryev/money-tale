@@ -51,7 +51,8 @@ export function useTransactionsCommands() {
   // An id and not the row, which is new on every render and would offer the commands without end.
   const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
   const inReceiptId = target?.receiptId ? target.id : undefined
-  const addableId = onReceipt && target && !target.receiptId ? target.id : undefined
+  const addableId =
+    onReceipt && target && !target.receiptId && !target.transferId ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
@@ -102,7 +103,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: lastRow !== undefined || switching,
+        usable: (lastRow && !lastRow.transfer) || switching,
         run: () => {
           void navigate({ to: '/' })
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))

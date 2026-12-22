@@ -1,5 +1,8 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { sql } from 'kysely'
-import type { CurrencyCode } from '@/shared/money/currencies'
+import { periodProblem } from '@/shared/date/period'
+import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import { mainRateReason } from '@/shared/money/rate'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
@@ -11,6 +14,10 @@ import { readProduct, takeUsualUnit } from './products'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
 import type { Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
+
+/** 1 or 0. A refund has no column of its own (docs/adr/0004-the-amount-is-signed.md). */
+export const refundSql = (transaction: string) =>
+  `(${transaction}.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = ${transaction}.category_id AND categories.kind = 'expense'))`
 
 export const transactionColumns = [
   'id',
@@ -33,6 +40,12 @@ export const transactionColumns = [
   'unit_id as unitId',
   'size_quantity as sizeQuantity',
   'size_unit_id as sizeUnitId',
+  'period_start as periodStart',
+  'period_end as periodEnd',
+  'original_amount as originalAmount',
+  'original_currency as originalCurrency',
+  'transfer_id as transferId',
+  sql.raw<number>(refundSql('transactions')).as('refund'),
 ] as const
 
 /**
@@ -54,6 +67,19 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
     .select(transactionColumns)
     .select(personIdsColumn)
     .select(tagIdsColumn)
+    .select((eb) => {
+      // The list of one wallet does not have the other half of a transfer.
+      const otherHalf = eb
+        .selectFrom('transactions as other')
+        .whereRef('other.transfer_id', '=', 'transactions.transfer_id')
+        .whereRef('other.category_id', '=', 'transactions.category_id')
+        .whereRef('other.id', '!=', 'transactions.id')
+      return [
+        otherHalf.select('other.id').as('otherId'),
+        otherHalf.select('other.wallet_id').as('otherWalletId'),
+        otherHalf.select('other.amount').as('otherAmount'),
+      ]
+    })
     .where('date', '>=', `${month}-01`)
     .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
@@ -126,7 +152,7 @@ export const purchasesQuery = (itemId: string, productId: string | null) =>
 export interface TransactionDraft {
   date: string
   walletId: string
-  /** Whole minor units, unsigned. Adding gives it the sign of the category. */
+  /** Whole minor units, unsigned. Adding gives it the sign of the category, or of a refund. */
   amount: number
   categoryId: string | null
   /** A product brings its own item, whatever is given here. */
@@ -142,6 +168,13 @@ export interface TransactionDraft {
   toFinish: boolean
   /** Unsigned like the amount, and more than it. */
   priceBeforeDiscount?: number | null
+  /** Unsigned minor units of `originalCurrency`, which is not the wallet's. */
+  originalAmount?: number | null
+  originalCurrency?: CurrencyCode | null
+  /** Money back, which needs an expense category. */
+  refund?: boolean
+  /** Main currency per one unit of the wallet's. Without one the row takes the rate of the list. */
+  rate?: number | null
   /** Whole thousandths of the unit. */
   quantity?: number | null
   unitId?: string | null
@@ -150,6 +183,9 @@ export interface TransactionDraft {
   /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
   sizeQuantity?: number | null
   sizeUnitId?: string | null
+  /** Months as `2026-10`. Both or neither, and equal for one month. */
+  periodStart?: string | null
+  periodEnd?: string | null
 }
 
 export const addTransaction = (draft: TransactionDraft) =>
@@ -170,7 +206,13 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   assertAboveAmount(beforeDiscount, draft.amount)
 
   const wallet = await readWallet(tx, draft.walletId)
+  const original = changedOriginal(
+    { original_amount: null, original_currency: null },
+    draft,
+    wallet.currency,
+  )
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
+  const sign = signOf(category, draft.refund)
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
   const itemId = product?.item_id ?? draft.itemId
   if (itemId) {
@@ -192,14 +234,15 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     { quantity: null, unit_id: null, size_quantity: null, size_unit_id: null },
     draft,
   )
+  const period = changedPeriod({ period_start: null, period_end: null }, draft)
 
-  const rate = await rateOn(tx, wallet.currency, draft.date)
+  const rate = await givenRateOrListed(tx, draft.rate, wallet.currency, draft.date)
   const now = new Date().toISOString()
   const row: Database['transactions'] = {
     id: crypto.randomUUID(),
     date: draft.date,
     wallet_id: draft.walletId,
-    amount: signOf(category) * draft.amount,
+    amount: sign * draft.amount,
     rate,
     category_id: draft.categoryId,
     item_id: itemId,
@@ -212,8 +255,12 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     shop_id: draft.shopId,
     receipt_id: place?.receiptId ?? null,
     position: place?.position ?? null,
-    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    price_before_discount: beforeDiscount && sign * beforeDiscount,
     ...quantity,
+    ...period,
+    original_amount: original.amount && sign * original.amount,
+    original_currency: original.currency,
+    transfer_id: null,
   }
   await insertRow(tx, row)
   if (!draft.unitFilled) {
@@ -240,7 +287,13 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
  */
 export const changeTransaction = (id: string, changes: Partial<TransactionDraft>) =>
   powerSync.writeTransaction(async (tx) => {
-    assertAsReceiptSets(await readTransaction(tx, id), changes)
+    const old = await readTransaction(tx, id)
+    if (old.transfer_id) {
+      throw new IntegrityError(
+        'A transfer has only a date, wallets, amounts, tags, a note and a fee. They are changed on the whole transfer.',
+      )
+    }
+    assertAsReceiptSets(old, changes)
     return updateTransaction(tx, id, changes)
   })
 
@@ -258,6 +311,7 @@ export async function updateTransaction(
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
+  const sign = signOf(category, changes.refund ?? (await isRefund(tx, old)))
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -275,6 +329,7 @@ export async function updateTransaction(
   await assertAllExist(tx, tagLinks, changes.tagIds)
 
   const quantity = await changedQuantity(tx, old, changes)
+  const period = changedPeriod(old, changes)
 
   const amount = changes.amount ?? Math.abs(old.amount)
   const beforeDiscount =
@@ -282,15 +337,15 @@ export async function updateTransaction(
       ? old.price_before_discount && Math.abs(old.price_before_discount)
       : changes.priceBeforeDiscount
   assertAboveAmount(beforeDiscount, amount)
+  const original = changedOriginal(old, changes, wallet.currency)
 
   const date = changes.date ?? old.date
-  const takesRate = walletId !== old.wallet_id || date !== old.date
   const row: Database['transactions'] = {
     ...old,
     date,
     wallet_id: walletId,
-    amount: signOf(category) * amount,
-    rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
+    amount: sign * amount,
+    rate: await changedRate(tx, old, changes.rate, wallet.currency, date),
     category_id: categoryId,
     item_id: itemId,
     product_id: productId,
@@ -299,11 +354,14 @@ export async function updateTransaction(
     updated_at: new Date().toISOString(),
     event_id: eventId,
     shop_id: shopId,
-    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    price_before_discount: beforeDiscount && sign * beforeDiscount,
     ...quantity,
+    ...period,
+    original_amount: original.amount && sign * original.amount,
+    original_currency: original.currency,
   }
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ? WHERE id = ?',
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ?, original_amount = ?, original_currency = ? WHERE id = ?',
     [
       row.date,
       row.wallet_id,
@@ -322,6 +380,10 @@ export async function updateTransaction(
       row.unit_id,
       row.size_quantity,
       row.size_unit_id,
+      row.period_start,
+      row.period_end,
+      row.original_amount,
+      row.original_currency,
       id,
     ],
   )
@@ -376,6 +438,32 @@ function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
   if (priceBeforeDiscount !== null && priceBeforeDiscount <= amount) {
     throw new IntegrityError('The price before discount must be more than the amount.')
   }
+}
+
+/** What the two hold after a change, the amount unsigned. Checked together because each needs the other. */
+function changedOriginal(
+  old: Pick<Database['transactions'], 'original_amount' | 'original_currency'>,
+  {
+    originalAmount: amount = old.original_amount && Math.abs(old.original_amount),
+    originalCurrency: currency = old.original_currency,
+  }: Partial<TransactionDraft>,
+  walletCurrency: CurrencyCode,
+) {
+  if ((amount === null) !== (currency === null)) {
+    throw new IntegrityError('An original amount needs both its number and its currency.')
+  }
+  if (amount !== null && amount <= 0) {
+    throw new IntegrityError('An original amount is more than zero.')
+  }
+  if (currency && currencies.every(({ code }) => code !== currency)) {
+    throw new IntegrityError(`No currency “${currency}”.`)
+  }
+  if (currency === walletCurrency) {
+    throw new IntegrityError(
+      `The original amount cannot be in ${currency}, the currency of the wallet.`,
+    )
+  }
+  return { amount, currency }
 }
 
 /** The lines of a receipt share its date and shop. The values a line has already may be sent again. */
@@ -440,8 +528,21 @@ async function changedQuantity(
   }
 }
 
+/** The two months after a change, checked together because each needs the other. */
+function changedPeriod(
+  old: Pick<Database['transactions'], 'period_start' | 'period_end'>,
+  { periodStart = old.period_start, periodEnd = old.period_end }: Partial<TransactionDraft>,
+) {
+  const problem =
+    periodStart === null && periodEnd === null ? undefined : periodProblem(periodStart, periodEnd)
+  if (problem) {
+    throw new IntegrityError(problem)
+  }
+  return { period_start: periodStart, period_end: periodEnd }
+}
+
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
-async function setLinks(
+export async function setLinks(
   tx: WriteTx,
   { table, column }: Links,
   transactionId: string,
@@ -480,6 +581,9 @@ export interface DeletedTransaction {
 export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
     const row = await readTransaction(tx, id)
+    if (row.transfer_id) {
+      throw new IntegrityError('A part of a transfer cannot be deleted alone.')
+    }
     const deleted = {
       row,
       personLinks: await tx.getAll<Database['transaction_people']>(
@@ -560,6 +664,9 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
 }
 
 async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
+  if (id === transferCategory.id) {
+    throw new IntegrityError('Transfer is only for a transfer between two wallets.')
+  }
   await assertExists(tx, 'categories', id, 'The category')
   const category = (await tx.getOptional<Database['categories']>(
     'SELECT * FROM categories WHERE id = ?',
@@ -571,13 +678,22 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   return category
 }
 
-/** Plus for an income category, minus for an expense category or none. */
-const signOf = (category: Database['categories'] | undefined) =>
-  category?.kind === 'income' ? 1 : -1
+/** Plus for an income category or a refund, minus for an expense category or none. */
+function signOf(category: Database['categories'] | undefined, refund = false) {
+  if (refund && category?.kind !== 'expense') {
+    throw new IntegrityError('A refund needs an expense category.')
+  }
+  return refund || category?.kind === 'income' ? 1 : -1
+}
 
-async function insertRow(tx: WriteTx, row: Database['transactions']) {
+async function isRefund(tx: WriteTx, { amount, category_id }: Database['transactions']) {
+  const category = category_id ? await readCategory(tx, category_id, false) : undefined
+  return amount > 0 && category?.kind === 'expense'
+}
+
+export async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end, original_amount, original_currency, transfer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -600,11 +716,16 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.unit_id,
       row.size_quantity,
       row.size_unit_id,
+      row.period_start,
+      row.period_end,
+      row.original_amount,
+      row.original_currency,
+      row.transfer_id,
     ],
   )
 }
 
-function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
+export function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   return tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
     link.id,
     link.transaction_id,
@@ -612,7 +733,65 @@ function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   ])
 }
 
-async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
+async function givenRateOrListed(
+  tx: WriteTx,
+  given: number | null | undefined,
+  currency: CurrencyCode,
+  date: string,
+) {
+  if (given === undefined || given === null) {
+    return rateOn(tx, currency, date)
+  }
+
+  if (!Number.isFinite(given) || given <= 0) {
+    throw new IntegrityError('A rate must be above zero.')
+  }
+  if ((await readMainCurrency(tx)) === currency) {
+    throw new IntegrityError(mainRateReason(currency))
+  }
+  return given
+}
+
+async function changedRate(
+  tx: WriteTx,
+  old: Database['transactions'],
+  given: number | null | undefined,
+  currency: CurrencyCode,
+  date: string,
+) {
+  return given === undefined && (await keepsOldRate(tx, old, currency, date))
+    ? old.rate
+    : givenRateOrListed(tx, given, currency, date)
+}
+
+/** Nothing stored says that a rate was typed. One that is not the list's for the old date was. */
+async function keepsOldRate(
+  tx: WriteTx,
+  old: Database['transactions'],
+  currency: CurrencyCode,
+  date: string,
+) {
+  const { currency: oldCurrency } = await readWallet(tx, old.wallet_id, false)
+  return (
+    currency === oldCurrency &&
+    (date === old.date || old.rate !== (await listedRate(tx, currency, old.date)))
+  )
+}
+
+export async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
+  const rate = await listedRate(tx, currency, date)
+  if (rate === undefined) {
+    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+    })
+    throw new IntegrityError(`No ${currency} rate on ${day}`)
+  }
+  return rate
+}
+
+/** Missing when the list has none for the date. */
+async function listedRate(tx: WriteTx, currency: CurrencyCode, date: string) {
   if ((await readMainCurrency(tx)) === currency) {
     return 1
   }
@@ -620,12 +799,5 @@ async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
     'SELECT rate FROM rates WHERE currency = ? AND start_date <= ? ORDER BY start_date DESC LIMIT 1',
     [currency, date],
   )
-  if (!found) {
-    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-    })
-    throw new IntegrityError(`No ${currency} rate on ${day}`)
-  }
-  return found.rate
+  return found?.rate
 }

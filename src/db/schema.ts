@@ -43,7 +43,7 @@ export const appSchema = new Schema({
     updated_at: column.text,
   }),
   /**
-   * `kind` is expense or income. `parent_id` is empty on a top-level category. `color` is filled
+   * `kind` is expense or income, and empty for the built-in Transfer. `parent_id` is empty on a top-level category. `color` is filled
    * on top-level categories only; a child is shown in its parent's colour.
    */
   local_categories: local('categories', {
@@ -62,7 +62,10 @@ export const appSchema = new Schema({
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
+   * `original_amount` has it too, and is minor units of `original_currency`. Both are filled or empty.
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
+   * `period_start` and `period_end` are months as `2026-10`: both or neither, and equal for one month.
+   * `transfer_id` is shared by the rows of one transfer. No table is behind it.
    */
   local_transactions: local(
     'transactions',
@@ -87,6 +90,11 @@ export const appSchema = new Schema({
       unit_id: column.text,
       size_quantity: column.integer,
       size_unit_id: column.text,
+      period_start: column.text,
+      period_end: column.text,
+      original_amount: column.integer,
+      original_currency: column.text,
+      transfer_id: column.text,
     },
     {
       date: ['date'],
@@ -97,6 +105,7 @@ export const appSchema = new Schema({
       event_id: ['event_id'],
       shop_id: ['shop_id'],
       receipt_id: ['receipt_id'],
+      transfer_id: ['transfer_id'],
     },
   ),
   /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
@@ -223,7 +232,8 @@ export interface Database {
   categories: {
     id: string
     name: string
-    kind: 'expense' | 'income'
+    /** Null only for the built-in Transfer. */
+    kind: 'expense' | 'income' | null
     parent_id: string | null
     icon: CategoryIconName
     color: CategoryColor | null
@@ -254,6 +264,11 @@ export interface Database {
     unit_id: string | null
     size_quantity: number | null
     size_unit_id: string | null
+    period_start: string | null
+    period_end: string | null
+    original_amount: number | null
+    original_currency: CurrencyCode | null
+    transfer_id: string | null
   }
   items: {
     id: string

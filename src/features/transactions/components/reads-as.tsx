@@ -1,13 +1,18 @@
-import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
+import { transferRateText } from '../logic/transfer-rate'
+import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
+import { shownOriginalAmount } from '../logic/original-amount'
+import { periodForReading } from '../logic/period'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
-import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
+import type { TransferFields } from '../logic/read-transfer'
+import { ReadsAsBox } from './reads-as-box'
+import type { ReadsAsField } from './reads-as-row'
 
 interface ReadsAsProps {
   text: string
@@ -16,6 +21,7 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   names: MarkerNames
+  rates: RateList
 }
 
 const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
@@ -98,12 +104,121 @@ function amountRows(
   ]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
-  const { fields } = reading
+/** None in a main currency wallet, whose rate is always 1. */
+function rateRows(
+  { rate, currency, date }: NonNullable<QuickLineReading['fields']>,
+  rates: RateList,
+): ReadsAsField[] {
+  if (currency === rates.main) {
+    return []
+  }
+  const listed = listRate(rates, currency, date)
+  if (rate === null && listed === undefined) {
+    return [{ field: 'Rate', value: 'none for this day', source: '', warn: true }]
+  }
+  return [
+    {
+      field: 'Rate',
+      value: String(rate ?? listed),
+      source: rate === null ? 'from your rates' : 'typed',
+    },
+  ]
+}
+
+function exchangeRows({
+  toCurrency,
+  currency,
+  amountIn,
+  transferRate,
+  rateSource,
+}: TransferFields): ReadsAsField[] {
+  if (!toCurrency || toCurrency === currency) {
+    return []
+  }
+  return [
+    transferAmount(
+      'Amount in',
+      amountIn,
+      toCurrency,
+      rateSource === 'typed' ? 'worked out' : 'typed',
+    ),
+    {
+      field: 'Rate',
+      value: transferRate ? transferRateText(transferRate) : '—',
+      source: (transferRate && rateSource) ?? '',
+      muted: !transferRate,
+    },
+  ]
+}
+
+/** Every half stores the rate of its wallet's currency, also when the two amounts give their own. */
+const missingRateRows = (
+  { fromWalletId, currency, toCurrency, date }: TransferFields,
+  rates: RateList,
+): ReadsAsField[] =>
+  [...new Set([fromWalletId && currency, toCurrency])]
+    .filter((of) => of && listRate(rates, of, date) === undefined)
+    .map((of) => ({ field: `${of} rate`, value: 'none for this day', source: '', warn: true }))
+
+const transferAmount = (
+  field: string,
+  amount: number | undefined,
+  currency: CurrencyCode,
+  source: string,
+): ReadsAsField =>
+  amount === undefined
+    ? { field, value: 'needed', source: '', warn: true }
+    : { field, value: `${formatAmount(amount, currency)} ${currency}`, source }
+
+function transferRows(
+  fields: TransferFields,
+  wallets: ReadsAsProps['wallets'],
+  tags: MarkerNames['tags'],
+  rates: RateList,
+): ReadsAsField[] {
+  const { fromWalletId, toWalletId, amountOut, fee, currency, tagIds, date, dateSource, note } =
+    fields
+  const exchange = exchangeRows(fields)
+  const side = (field: 'From' | 'To', walletId: string | undefined): ReadsAsField => {
+    const wallet = wallets.find(({ id }) => id === walletId)
+    return wallet
+      ? { field, value: wallet.name, source: 'typed' }
+      : { field, value: 'needed', source: '', warn: true }
+  }
+  return [
+    side('From', fromWalletId),
+    side('To', toWalletId),
+    transferAmount(exchange.length > 0 ? 'Amount out' : 'Amount', amountOut, currency, 'typed'),
+    ...exchange,
+    ...missingRateRows(fields, rates),
+    fee === undefined
+      ? { field: 'Fee', value: '—', source: '', muted: true }
+      : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
+    {
+      field: 'Tags',
+      value: tagsText(tagIds, tags) || '—',
+      source: tagIds.length > 0 ? 'typed' : '',
+      muted: tagIds.length === 0,
+    },
+    { field: 'Date', value: dayHeading(date), source: sources[dateSource] },
+    { field: 'Note', value: note || '—', source: note ? 'typed' : '', muted: !note },
+  ]
+}
+
+export function ReadsAs({ text, reading, wallets, categories, items, names, rates }: ReadsAsProps) {
+  const { fields, transferFields } = reading
+  if (transferFields) {
+    return (
+      <ReadsAsBox
+        text={text}
+        reading={reading}
+        rows={transferRows(transferFields, wallets, names.tags, rates)}
+      />
+    )
+  }
   if (!fields) {
     return null
   }
-  const unreadable = reading.pieces.filter((piece) => piece.kind === 'unreadable')
   const typed = text.trim() !== ''
   const item = items.find(({ id }) => id === fields.itemId)
   const product = names.products.find(({ id }) => id === fields.productId)
@@ -126,6 +241,14 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
+    ...(fields.periodStart === null
+      ? []
+      : [{ field: 'Period', value: periodForReading(fields), source: 'typed' }]),
+    ...(fields.originalAmount === null
+      ? []
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
+    ...(fields.refund ? [{ field: 'Refund', value: 'yes', source: 'typed' }] : []),
+    ...rateRows(fields, rates),
     {
       field: 'Category',
       value: category?.name ?? 'none',
@@ -158,36 +281,5 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     },
   ]
 
-  return (
-    <section
-      aria-label="Reads as"
-      className={cn(
-        'relative rounded-xl border bg-surface px-3 py-2 text-[13px]',
-        unreadable.length > 0 ? 'border-danger-edge' : 'border-edge',
-      )}
-    >
-      <h2 className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
-        Reads as
-        {reading.draft && <span className="font-normal text-good">ready, Enter saves</span>}
-      </h2>
-      <dl>
-        {rows.map((row) => (
-          <ReadsAsRow key={row.field} {...row} />
-        ))}
-      </dl>
-      {/* Outside the flow where the panel sits beside the quick line, which a taller panel would push up. */}
-      <div className="grid gap-1 max-sm:mt-1 sm:absolute sm:inset-x-0 sm:bottom-full sm:z-30 sm:mb-1 sm:*:shadow-lg">
-        {reading.warnings.map((warning) => (
-          <p key={warning} className="rounded-ui bg-notice-soft px-2 py-1 text-xs text-caution">
-            {warning}
-          </p>
-        ))}
-        {unreadable.map((piece) => (
-          <p key={piece.start} className="rounded-ui bg-danger-soft px-2 py-1 text-xs text-danger">
-            <b>{text.slice(piece.start, piece.end)}</b> cannot be read: {piece.reason}
-          </p>
-        ))}
-      </div>
-    </section>
-  )
+  return <ReadsAsBox text={text} reading={reading} rows={rows} />
 }

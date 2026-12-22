@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { productsQuery } from '@/db/products'
-import { ratesValidOnQuery } from '@/db/rates'
+import { ratesQuery, ratesValidOnQuery } from '@/db/rates'
 import { openReceiptQuery } from '@/db/receipts'
 import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
@@ -12,9 +13,9 @@ import {
   lastCategoryOfItemsQuery,
   lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
-  transactionsByIdsQuery,
   transactionsOfMonthQuery,
 } from '@/db/transactions'
+import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
@@ -28,10 +29,12 @@ import { Button } from '@/shared/ui/button'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
 import { DetailsPane } from '../components/details-pane'
+import { TransferDetails } from '../components/transfer-details'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
-import { dayCards } from '../logic/day-cards'
+import { dayCards, type ListedTransaction } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
+import { transferOf } from '../logic/transfer-details'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useReceipts } from '../hooks/use-receipts'
 import { useTransactions } from '../hooks/use-transactions'
@@ -45,6 +48,18 @@ function BackToList() {
     <Button className="m-3 lg:hidden" onClick={() => useList.setState({ paneOpen: false })}>
       <ArrowLeft size={14} aria-hidden /> Back to the list
     </Button>
+  )
+}
+
+/** `rows` are the chosen one and, of a transfer, all of its rows. */
+function ChosenDetails({
+  rows,
+  ...props
+}: Omit<ComponentProps<typeof DetailsPane>, 'row'> & { rows: ListedTransaction[] }) {
+  return rows[0]!.transferId ? (
+    <TransferDetails transfer={transferOf(rows)} {...props} />
+  ) : (
+    <DetailsPane row={rows[0]!} {...props} />
   )
 }
 
@@ -63,6 +78,7 @@ export function TransactionsPage() {
   const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
+  const listed = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
   const openReceipt = useTransactions(openReceiptQuery)
@@ -80,7 +96,7 @@ export function TransactionsPage() {
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+  const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -99,6 +115,7 @@ export function TransactionsPage() {
     !lastProductCategoryRows ||
     !lastUnitRows ||
     !rates ||
+    !listed ||
     !main ||
     !rows ||
     !chosenRows ||
@@ -109,6 +126,8 @@ export function TransactionsPage() {
   }
 
   const names = { people, tags, events, shops, units, products }
+
+  const rateList = { main: main.code, entries: listed }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -182,6 +201,7 @@ export function TransactionsPage() {
                   items={items}
                   names={names}
                   lastUsed={lastUsed}
+                  rates={rateList}
                   looks={looks}
                   date={date}
                   walletId={walletId}
@@ -206,9 +226,10 @@ export function TransactionsPage() {
           >
             <section aria-label="Transaction" className="min-h-0 overflow-auto">
               <BackToList />
-              <div className="px-5 pt-4 pb-5">
-                <DetailsPane
-                  row={chosen}
+              {/* On a phone the last fields can be scrolled out from under the message at the bottom. */}
+              <div className="px-5 pt-4 pb-36 lg:pb-5">
+                <ChosenDetails
+                  rows={chosenRows}
                   receipt={chosenReceipt}
                   today={today}
                   looks={looks}
@@ -217,6 +238,7 @@ export function TransactionsPage() {
                   lastUsed={lastUsed}
                   categories={categories}
                   wallets={wallets}
+                  rates={rateList}
                 />
               </div>
             </section>

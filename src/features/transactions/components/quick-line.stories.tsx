@@ -5,7 +5,7 @@ import type { Purchase } from '../logic/last-price'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { QuickLine } from './quick-line'
-import { bought, products, units } from './story-fixtures'
+import { bought, products, rates, units } from './story-fixtures'
 
 const packsOfPotato = {
   itemId: 'potato',
@@ -18,8 +18,8 @@ const meta = preview.meta({
   component: QuickLine,
   args: {
     categories: [
-      { id: 'taxi', name: 'Taxi' },
-      { id: 'salary', name: 'Salary' },
+      { id: 'taxi', name: 'Taxi', kind: 'expense' },
+      { id: 'salary', name: 'Salary', kind: 'income' },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
@@ -38,6 +38,7 @@ const meta = preview.meta({
       products,
     },
     lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
+    rates,
     date: '2026-12-18',
     walletId: 'cash',
     today: '2026-12-18',

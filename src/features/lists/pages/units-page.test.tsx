@@ -111,7 +111,7 @@ it('merges into another counted unit, never a measure, and offers Undo', async (
 
   expect(merge).toHaveBeenCalledWith('pk', 'pack')
   await waitFor(() => expect(message()?.text).toBe('“pak” merged into “pack”.'))
-  await message()?.undo?.()
+  await message()?.action?.()
   expect(restore).toHaveBeenCalledWith(row, moved)
 })
 
@@ -124,7 +124,7 @@ it('deletes a unit nothing uses, with Undo', async () => {
   await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
   await waitFor(() => expect(message()?.text).toBe('Unit deleted.'))
-  await message()?.undo?.()
+  await message()?.action?.()
   expect(restore).toHaveBeenCalledWith(row)
 })
 

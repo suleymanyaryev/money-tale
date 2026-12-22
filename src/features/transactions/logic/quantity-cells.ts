@@ -11,7 +11,8 @@ import {
   type Unit,
 } from '@/shared/quantity/quantity'
 import { usualUnit, type RowValues } from './pick-item'
-import { wordsOf, type LastUsed, type Product } from './quick-line'
+import type { LastUsed } from './quick-line'
+import { wordsOf, type Product } from './read-pieces'
 import { quantityText } from './quantity-text'
 import { pickUnitHelp, readQuantity, typedSizeUnit } from './read-quantity'
 import { sumAmount } from './sum-amount'

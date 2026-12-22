@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedTransaction } from './day-cards'
+import type { MonthTransaction } from './day-cards'
 import { dayEntries, listStops } from './day-entries'
 
-const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransaction => ({
+const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransaction => ({
   id,
   date: '2026-12-18',
   walletId: 'cash',
@@ -18,13 +18,22 @@ const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransact
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,
+  transferId: null,
+  otherId: null,
+  otherWalletId: null,
+  otherAmount: null,
   ...extra,
 })
 const line = (id: string, receiptId: string, position: number, extra = {}) =>
@@ -49,7 +58,9 @@ describe('the rows of a day card', () => {
     const entries = dayEntries(rows, all)
     expect(
       entries.map((entry) =>
-        entry.kind === 'receipt' ? [entry.id, entry.lines.map(({ id }) => id)] : entry.row.id,
+        entry.kind === 'receipt'
+          ? [entry.id, entry.lines.map(({ id }) => id)]
+          : entry.kind === 'transaction' && entry.row.id,
       ),
     ).toEqual(['taxi', ['r1', ['tea', 'milk']], 'bread', ['r2', ['soap']]])
     expect(entries[1]).toMatchObject({ shopId: 'ak-gaya' })
@@ -74,6 +85,73 @@ describe('the rows of a day card', () => {
       [true, false],
       [false, true],
     ])
+  })
+
+  it('has a transfer once, where the earlier half is, as one stop', () => {
+    const half = (id: string, extra: Partial<MonthTransaction>) =>
+      row(id, { transferId: 't1', categoryId: 'transfer', ...extra })
+    const out = half('out', { otherWalletId: 'home', amount: -520, otherAmount: 520 })
+    const into = half('into', {
+      walletId: 'home',
+      otherWalletId: 'cash',
+      amount: 520,
+      otherAmount: -520,
+    })
+
+    const entries = dayEntries([row('taxi'), out, row('bread'), into], all)
+    expect(entries).toEqual([
+      { kind: 'transaction', row: row('taxi') },
+      { kind: 'transfer', half: out },
+      { kind: 'transaction', row: row('bread') },
+    ])
+    expect(listStops(entries)).toEqual(['transaction-taxi', 'transaction-out', 'transaction-bread'])
+    expect(dayEntries([into], { ...all, inMain: false })).toEqual([
+      { kind: 'transfer', half: into },
+    ])
+  })
+
+  it('has the fee of a transfer on its entry, beside the half that is listed', () => {
+    const transfer = { transferId: 't1' }
+    const out = row('out', { ...transfer, categoryId: 'transfer', otherWalletId: 'home' })
+    const into = row('into', { ...transfer, categoryId: 'transfer', walletId: 'home', amount: 100 })
+    const fee = row('fee', { ...transfer, categoryId: 'commission', amount: -5 })
+
+    const entries = dayEntries([out, into, fee, row('taxi')], all)
+    expect(entries).toEqual([
+      { kind: 'transfer', half: out, fee },
+      { kind: 'transaction', row: row('taxi') },
+    ])
+    expect(listStops(entries)).toEqual(['transaction-out', 'transaction-taxi'])
+    expect(dayEntries([out, fee], { ...all, inMain: false })).toEqual([
+      { kind: 'transfer', half: out, fee },
+    ])
+  })
+
+  it('has an exchange with a fee as one entry', () => {
+    const half = { transferId: 't1', categoryId: 'transfer' }
+    const out = row('out', {
+      ...half,
+      walletId: 'dollars',
+      amount: -10_000,
+      otherWalletId: 'cash',
+      otherAmount: 195_000,
+    })
+    const into = row('into', {
+      ...half,
+      amount: 195_000,
+      otherWalletId: 'dollars',
+      otherAmount: -10_000,
+    })
+    const fee = row('fee', {
+      transferId: 't1',
+      categoryId: 'commission',
+      walletId: 'dollars',
+      amount: -500,
+    })
+
+    const entries = dayEntries([out, into, fee], all)
+    expect(entries).toEqual([{ kind: 'transfer', half: out, fee }])
+    expect(listStops(entries)).toEqual(['transaction-out'])
   })
 
   it('stops the keyboard on a receipt and on the lines that show', () => {

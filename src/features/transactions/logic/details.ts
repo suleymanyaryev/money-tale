@@ -1,10 +1,15 @@
 import { oneWord } from '@/shared/names/one-word'
-import { editableAmount, formatAmount } from '@/shared/money/money'
+import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
+import { signedAmount } from './amount-text'
+import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
+import { typedRateText, type RateList } from './list-rate'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { originalAmountWord } from './original-amount'
+import { periodText } from './period'
 import { quantityText } from './quantity-text'
 
 export const detailFields = [
@@ -15,6 +20,11 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'period',
+  'original amount',
+  'implied rate',
+  'refund',
+  'rate',
   'wallet',
   'people',
   'tags',
@@ -27,14 +37,19 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
-const shownOnlyFields = ['product', 'price per unit', 'receipt'] as const
+const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
-export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
+export const isShownOnly = (field: string): field is ShownOnlyField =>
   shownOnlyFields.some((shownOnly) => shownOnly === field)
 
-export const signedAmount = (minor: number, currency: CurrencyCode) =>
-  `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
+export const isMark = (field: string): field is MarkField =>
+  field === 'refund' || field === 'finish'
+
+export function markText(field: MarkField, row: ListedTransaction) {
+  const isOn = field === 'refund' ? row.refund : row.toFinish
+  return isOn ? 'yes' : 'no'
+}
 
 /** Empty with no quantity. */
 export function pricePerUnitText(
@@ -50,6 +65,18 @@ export function pricePerUnitText(
   return unit ? `${price} per ${unit}` : price
 }
 
+/** Empty with no original amount. */
+export function impliedRateText(
+  { amount, originalAmount, originalCurrency }: ListedTransaction,
+  currency: CurrencyCode,
+) {
+  if (originalAmount === null || originalCurrency === null) {
+    return ''
+  }
+  const rate = impliedRate(amount, currency, originalAmount, originalCurrency)
+  return `1 ${originalCurrency} = ${rate} ${currency}`
+}
+
 export const detailDate = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', {
     weekday: 'short',
@@ -60,8 +87,9 @@ export const detailDate = (date: string) =>
 
 interface StoredContext {
   currency: CurrencyCode
-  /** Missing when the transaction has no category. */
-  categoryKind: 'expense' | 'income' | undefined
+  mainCurrency: CurrencyCode
+  /** Missing when the transaction has no category, null for the built-in Transfer. */
+  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
   /** Missing when the transaction has no event. */
@@ -72,7 +100,7 @@ interface StoredContext {
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName, productName, event }: StoredContext,
+  { currency, mainCurrency, categoryKind, itemName, productName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
@@ -82,6 +110,9 @@ export function storedAs(
       return namedOne('product', productName)
     }
     case 'category': {
+      if (categoryKind === null) {
+        return 'built in, neither expense nor income'
+      }
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
     }
     case 'amount': {
@@ -90,7 +121,8 @@ export function storedAs(
     case 'quantity': {
       return row.quantity === null ? 'none' : `${row.quantity} thousandths`
     }
-    case 'price per unit': {
+    case 'price per unit':
+    case 'implied rate': {
       return 'worked out, not kept'
     }
     case 'before discount': {
@@ -98,8 +130,20 @@ export function storedAs(
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
     }
+    case 'period': {
+      return monthsStored(row)
+    }
+    case 'original amount': {
+      return signedOriginal(row)
+    }
+    case 'refund': {
+      return refundStored(row)
+    }
+    case 'rate': {
+      return `1 ${currency} = ${row.rate} ${mainCurrency}`
+    }
     case 'wallet': {
-      return `${currency}, rate ${row.rate}`
+      return currency
     }
     case 'people': {
       return linked(row.personIds.length)
@@ -128,9 +172,24 @@ export function storedAs(
   }
 }
 
+function monthsStored({ periodStart, periodEnd }: ListedTransaction) {
+  if (periodStart === null) {
+    return 'none'
+  }
+  return periodStart === periodEnd
+    ? `one month, ${periodStart}`
+    : `from ${periodStart} to ${periodEnd}`
+}
+
+const signedOriginal = ({ originalAmount, originalCurrency }: ListedTransaction) =>
+  originalAmount === null || originalCurrency === null
+    ? 'none'
+    : signedAmount(originalAmount, originalCurrency)
 const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
+const refundStored = ({ refund }: ListedTransaction) =>
+  refund ? 'money in, expense category' : 'none'
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
-const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
+export const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
 function eventDates(eventId: string | null, event: StoredContext['event']) {
   if (!eventId) {
@@ -158,6 +217,7 @@ interface Names {
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
   units: { id: string; name: string }[]
+  rates: RateList
 }
 
 /**
@@ -166,7 +226,7 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
@@ -177,6 +237,10 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    row.periodStart !== null && `period:${periodText(row)}`,
+    originalAmountWord(row),
+    row.refund === 1 && '!refund',
+    typedRateText(row, wallet.currency, rates),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

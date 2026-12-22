@@ -1,4 +1,4 @@
-import { namedMarkers, readSlots, wordsOf, type Lists, type TypingName } from './quick-line'
+import { namedMarkers, readSlots, wordsOf, type Lists, type TypingName } from './read-pieces'
 
 type Marker = 'person' | 'tag' | 'event' | 'shop'
 

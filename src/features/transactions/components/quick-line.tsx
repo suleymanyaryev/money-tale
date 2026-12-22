@@ -17,8 +17,10 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
 import { lastPrice, lastPriceText } from '../logic/last-price'
+import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine, type LastUsed, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine, type LastUsed } from '../logic/quick-line'
+import type { ReceiptValues } from '../logic/read-pieces'
 import { enterLines, lineAt } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
@@ -27,17 +29,19 @@ import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
+import { offerRate } from '../utils/offer-rate'
 import { CreateProduct } from './create-product'
 import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
 
 interface QuickLineProps {
-  categories: { id: string; name: string }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' | null }[]
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastUsed: LastUsed
+  rates: RateList
   date: string
   walletId: string
   /** Missing when no receipt is open. */
@@ -66,6 +70,7 @@ export function QuickLine({
   items,
   names,
   lastUsed,
+  rates,
   date,
   walletId,
   receipt,
@@ -103,13 +108,14 @@ export function QuickLine({
       date,
       walletId,
       receipt,
+      mainCurrency: rates.main,
       today,
     })
   const line = lineAt(text, cursor)
   const reading = read(line.text)
   const { typing, fields } = reading
   const purchases = usePurchases(fields?.itemId ?? null, fields?.productId ?? null)
-  const last = fields && lastPrice(purchases, fields)
+  const last = fields && !fields.refund ? lastPrice(purchases, fields) : undefined
   const lists = {
     items,
     categories,
@@ -143,6 +149,8 @@ export function QuickLine({
   useLayoutEffect(() => {
     inputRef.current!.setSelectionRange(placed.at, placed.at)
   }, [placed])
+
+  const currencyOf = (id: string) => wallets.find((wallet) => wallet.id === id)!.currency
 
   function change(next: string, nextCursor: number) {
     setText(next)
@@ -179,6 +187,7 @@ export function QuickLine({
       changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
     }
     setIsLeft(left.length > 0)
+    let savedOn: string | undefined
     if (saved.length + left.length > 1) {
       setResult({
         text: firstLeft
@@ -189,7 +198,17 @@ export function QuickLine({
     } else if (firstLeft) {
       setResult({ text: `Nothing saved. ${firstLeft.reason}`, refused: true })
     } else if (saved[0] && saved[0].date !== date) {
-      showMessage(`Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`)
+      savedOn = `Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`
+      showMessage(savedOn)
+    }
+    for (const transfer of saved) {
+      if (transfer.kind !== 'transfer' || transfer.amountIn === null) {
+        continue
+      }
+      const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer
+      const out = { currency: currencyOf(fromWalletId), amount: amountOut }
+      const into = { currency: currencyOf(toWalletId), amount: amountIn }
+      offerRate({ date: day, out, into }, rates, savedOn)
     }
   }
 
@@ -389,6 +408,7 @@ export function QuickLine({
           categories={categories}
           items={items}
           names={names}
+          rates={rates}
         />
       </div>
     </div>

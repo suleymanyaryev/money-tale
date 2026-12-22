@@ -1,13 +1,14 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
-import type { ListedTransaction } from '../logic/day-cards'
+import type { MonthTransaction } from '../logic/day-cards'
 import { dayEntries } from '../logic/day-entries'
 import { DayCard } from './day-card'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+  ['transfer', { name: 'Transfer', icon: 'repeat', color: 'slate' }],
 ])
 const itemNames = new Map([
   ['potato', 'Potato'],
@@ -40,8 +41,9 @@ const products = [
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
   ['dollars', { name: 'Dollars', currency: 'USD' as const }],
+  ['home', { name: 'Home Balance', currency: 'TMT' as const }],
 ])
-const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction => ({
+const row = (id: string, extra: Partial<MonthTransaction>): MonthTransaction => ({
   id,
   date: '2026-12-18',
   walletId: 'cash',
@@ -57,16 +59,25 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,
+  transferId: null,
+  otherId: null,
+  otherWalletId: null,
+  otherAmount: null,
   ...extra,
 })
-const card = (rows: ListedTransaction[], total: number, folding = {}) => ({
+const card = (rows: MonthTransaction[], total: number, folding = {}) => ({
   date: '2026-12-18',
   day: '18',
   title: 'Friday',
@@ -133,6 +144,26 @@ export const WithAQuantity = meta.story({
   },
 })
 
+export const WithAnOriginalAmount = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', {
+          amount: -90_000,
+          personIds: ['wife'],
+          eventId: 'renovation',
+          originalAmount: -5000,
+          originalCurrency: 'USD',
+        }),
+      ],
+      -90_000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /orig 50\.00 USD/ })).toBeVisible()
+  },
+})
+
 export const WithPeople = meta.story({
   args: {
     card: card([row('a', { itemId: 'potato', personIds: ['wife', 'son'], note: 'market' })], -2000),
@@ -154,8 +185,44 @@ export const WithAnEvent = meta.story({
   },
 })
 
+export const WithAPeriod = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { periodStart: '2026-06', periodEnd: '2026-11', note: 'parking' }),
+        row('b', {
+          categoryId: 'salary',
+          amount: 900_000,
+          periodStart: '2026-10',
+          periodEnd: '2026-10',
+        }),
+      ],
+      898_000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Jun – Nov 2026 · parking · Cash')).toBeVisible()
+    await expect(canvas.getByText('Oct 2026 · Cash')).toBeVisible()
+  },
+})
+
 export const Income = meta.story({
   args: { card: card([row('a', { categoryId: 'salary', amount: 900_000 })], 900_000) },
+})
+
+export const ARefund = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { itemId: 'potato', amount: -5000 }),
+        row('b', { itemId: 'potato', amount: 1200, refund: 1, note: 'returned, was expired' }),
+      ],
+      -3800,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /refund \+12\.00 TMT/ })).toBeVisible()
+  },
 })
 
 export const SeveralRows = meta.story({
@@ -208,6 +275,94 @@ export const TheOpenReceipt = meta.story({
       'aria-expanded',
       'true',
     )
+  },
+})
+
+const transferHalf = { transferId: 't1', categoryId: 'transfer', tagIds: ['gift'], note: 'savings' }
+const outHalf = row('b', {
+  ...transferHalf,
+  amount: -52_000,
+  otherWalletId: 'home',
+  otherAmount: 52_000,
+})
+const inHalf = row('c', {
+  ...transferHalf,
+  walletId: 'home',
+  amount: 52_000,
+  otherWalletId: 'cash',
+  otherAmount: -52_000,
+})
+
+export const ATransfer = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), outHalf, inHalf], -2000) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(canvas.getByText('Cash → Home Balance')).toBeVisible()
+    await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('#gift · savings')).toBeVisible()
+  },
+})
+
+const exchanged = { ...transferHalf, tagIds: [], note: '' }
+const dollarsOut = row('b', {
+  ...exchanged,
+  walletId: 'dollars',
+  amount: -10_000,
+  rate: 19.2,
+  otherWalletId: 'cash',
+  otherAmount: 195_000,
+})
+const manatIn = row('c', {
+  ...exchanged,
+  amount: 195_000,
+  otherWalletId: 'dollars',
+  otherAmount: -10_000,
+})
+
+export const AnExchange = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), dollarsOut, manatIn], -2000) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(
+      canvas.getByRole('button', { name: /Dollars → Cash.*−100\.00 USD.*\+1,950\.00 TMT/ }),
+    ).toBeVisible()
+  },
+})
+
+const fee = row('d', { transferId: 't1', categoryId: 'commission', amount: -500 })
+
+export const ATransferWithAFee = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), outHalf, inHalf, fee], -2500) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('fee 5.00 TMT · #gift · savings')).toBeVisible()
+  },
+})
+
+export const AnExchangeWithAFee = meta.story({
+  args: {
+    card: card([dollarsOut, manatIn, { ...fee, walletId: 'dollars', rate: 19.2 }], -9600),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
+    await expect(canvas.getByText('fee 5.00 USD')).toBeVisible()
+  },
+})
+
+export const OneWalletsHalfOfATransfer = meta.story({
+  args: { card: card([outHalf], -52_000, { inMain: false }), showWallet: false },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('To Home Balance')).toBeVisible()
+    await expect(canvas.getByText('−520.00 TMT', { selector: 'button *' })).toBeVisible()
+  },
+})
+
+export const TheOtherWalletsHalf = meta.story({
+  args: { card: card([inHalf], 52_000, { inMain: false }), showWallet: false },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('From Cash')).toBeVisible()
+    await expect(canvas.getByText('+520.00 TMT')).toBeVisible()
   },
 })
 

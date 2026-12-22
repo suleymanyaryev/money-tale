@@ -75,6 +75,11 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       unit_id: 'TEXT',
       size_quantity: 'INTEGER',
       size_unit_id: 'TEXT',
+      period_start: 'TEXT',
+      period_end: 'TEXT',
+      original_amount: 'INTEGER',
+      original_currency: 'TEXT',
+      transfer_id: 'TEXT',
     },
   },
   local_items: {
@@ -279,7 +284,7 @@ describe('released schema', () => {
 })
 
 describe('transactions table', () => {
-  it('is indexed by date, wallet, category, item, product, event, shop and receipt, for the list and the balances', () => {
+  it('is indexed by date, wallet, category, item, product, event, shop, receipt and transfer, for the list and the balances', () => {
     const transactions = appSchema.tables.find(
       (candidate) => candidate.name === 'local_transactions',
     )
@@ -293,6 +298,7 @@ describe('transactions table', () => {
         'product_id',
         'receipt_id',
         'shop_id',
+        'transfer_id',
         'wallet_id',
       ]),
     )

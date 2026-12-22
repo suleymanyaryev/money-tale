@@ -56,6 +56,7 @@ export function GridCell({
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
       role="gridcell"
+      data-col={col}
       tabIndex={tabbable ? 0 : -1}
       aria-selected={selected}
       aria-invalid={rejection ? true : undefined}

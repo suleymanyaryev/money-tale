@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { gridKey, type GridState } from './grid-keys'
 
-const size = { rows: 3, cols: [0, 1, 2, 3, 4] }
+const all = [0, 1, 2, 3, 4]
+const size = { cols: [all, all, all] }
 const press = (key: string, extra = {}) => ({
   key,
   code: '',
@@ -86,7 +87,8 @@ describe('a selected cell', () => {
 })
 
 describe('a grid with columns that are not shown', () => {
-  const gap = { rows: 3, cols: [0, 1, 4] }
+  const shown = [0, 1, 4]
+  const gap = { cols: [shown, shown, shown] }
 
   it('passes over them with the arrows and Tab', () => {
     expect(gridKey(selected(0, 1), press('l'), gap)).toMatchObject({ to: { row: 0, col: 4 } })
@@ -96,6 +98,28 @@ describe('a grid with columns that are not shown', () => {
     expect(gridKey(editing(1, 0), press('Tab', { shiftKey: true }), gap)).toMatchObject({
       to: { row: 0, col: 4 },
     })
+  })
+})
+
+describe('a row with cells that cannot be edited', () => {
+  const mixed = { cols: [all, [2, 4], all, [2, 4]] }
+
+  it('has only the others for the arrows and Tab', () => {
+    expect(gridKey(selected(1, 2), press('l'), mixed)).toMatchObject({ to: { row: 1, col: 4 } })
+    expect(gridKey(selected(1, 2), press('h'), mixed)).toMatchObject({ to: { row: 1, col: 2 } })
+    expect(gridKey(editing(0, 4), press('Tab'), mixed)).toMatchObject({ to: { row: 1, col: 2 } })
+    expect(gridKey(editing(1, 4), press('Tab'), mixed)).toMatchObject({ to: { row: 2, col: 0 } })
+    expect(gridKey(editing(2, 0), press('Tab', { shiftKey: true }), mixed)).toMatchObject({
+      to: { row: 1, col: 4 },
+    })
+  })
+
+  it('is passed over up and down in the column of such a cell', () => {
+    expect(gridKey(selected(0, 1), press('j'), mixed)).toMatchObject({ to: { row: 2, col: 1 } })
+    expect(gridKey(selected(2, 1), press('k'), mixed)).toMatchObject({ to: { row: 0, col: 1 } })
+    expect(gridKey(editing(0, 1), press('Enter'), mixed)).toMatchObject({ to: { row: 2, col: 1 } })
+    expect(gridKey(selected(2, 1), press('j'), mixed)).toMatchObject({ to: { row: 2, col: 1 } })
+    expect(gridKey(selected(0, 2), press('j'), mixed)).toMatchObject({ to: { row: 1, col: 2 } })
   })
 })
 

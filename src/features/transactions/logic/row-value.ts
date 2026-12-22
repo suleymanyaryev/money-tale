@@ -1,5 +1,16 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { convertMinor } from '@/shared/money/money'
 
-/** The amount in the main currency at the row's stored rate, or in the wallet's own currency. */
-export const rowValue = (row: { amount: number; rate: number }, inMain: boolean) =>
-  inMain ? convertMinor(row.amount, row.rate) : row.amount
+/**
+ * What the row adds to a total. With all wallets, that is the main currency at the row's stored rate,
+ * and nothing for half of a transfer. With one wallet, it is what entered or left that wallet.
+ */
+export function rowValue(
+  row: { amount: number; rate: number; categoryId: string | null },
+  inMain: boolean,
+) {
+  if (!inMain) {
+    return row.amount
+  }
+  return row.categoryId === transferCategory.id ? 0 : convertMinor(row.amount, row.rate)
+}

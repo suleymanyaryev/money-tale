@@ -32,7 +32,7 @@ const wallets = vi.hoisted(() => ({
 }))
 const rows = vi.hoisted(() => ({
   query: {},
-  stored: [] as { id: string; receiptId: string | null }[],
+  stored: [] as { id: string; receiptId: string | null; transferId?: string }[],
 }))
 vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
@@ -262,5 +262,19 @@ describe('continuing a receipt', () => {
     usePaneStore.setState({ activeNumber: 2 })
     useGrid.setState({ selected: { rowId: 'milk', col: 0 } })
     expect(offered()).toBe(true)
+  })
+
+  it('does not offer to put a transfer on the open receipt', () => {
+    const title = 'Transaction: add to the open receipt'
+    open.rows = [{ date: '2026-12-18', personIds: '[]', tagIds: '[]' }]
+    useList.setState({ chosen: 'a' })
+    rows.stored = [{ id: 'a', receiptId: null, transferId: 'transfer-1' }]
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain(title)
+    cleanup()
+
+    rows.stored = [{ id: 'a', receiptId: null }]
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).toContain(title)
   })
 })

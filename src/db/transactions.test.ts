@@ -15,6 +15,7 @@ import {
   transactionsExistQuery,
   transactionsOfMonthQuery,
 } from './transactions'
+import { walletsQuery } from './wallets'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -37,7 +38,7 @@ async function insertWallet(id: string, currency: string, archived = 0) {
   )
 }
 
-async function insertCategory(id: string, kind: string, archived = 0) {
+async function insertCategory(id: string, kind: string | null, archived = 0) {
   await tx.execute(
     'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)',
     [id, id, kind, 'car', 'blue', archived, 'now', 'now'],
@@ -244,6 +245,30 @@ const compiled = (query: { compile: () => { sql: string; parameters: readonly un
   const { sql, parameters } = query.compile()
   return tx.getAll<Record<string, unknown>>(sql, [...parameters])
 }
+
+describe('a transaction in a built-in category', () => {
+  beforeEach(async () => {
+    await insertCategory('transfer', null)
+    await insertCategory('commission', 'expense')
+  })
+
+  it('may be in Commission, as money out', async () => {
+    const row = await addTransaction(draft({ categoryId: 'commission' }))
+    expect(await stored(row.id)).toMatchObject({ amount: -1500, category_id: 'commission' })
+  })
+
+  it('is refused in Transfer, when it is added and when it is changed', async () => {
+    const add = addTransaction(draft({ categoryId: 'transfer' }))
+    await expect(add).rejects.toThrow(IntegrityError)
+    await expect(add).rejects.toThrow(/Transfer is only for/)
+
+    const row = await addTransaction(draft())
+    await expect(changeTransaction(row.id, { categoryId: 'transfer' })).rejects.toThrow(
+      /Transfer is only for/,
+    )
+    expect(await stored(row.id)).toMatchObject({ category_id: seed.expense })
+  })
+})
 
 describe('adding a transaction with people', () => {
   beforeEach(async () => {
@@ -760,6 +785,99 @@ describe('changing a transaction', () => {
   })
 })
 
+describe('the rate of one transaction', () => {
+  const inDollars = (extra = {}) => draft({ walletId: seed.usdWallet, ...extra })
+
+  it('is stored on that row only, and leaves every other row and the rate list as they were', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    const other = await addTransaction(inDollars())
+    const rates = await tx.getAll('SELECT * FROM rates')
+    const otherBefore = await stored(other.id)
+
+    const typed = await addTransaction(inDollars({ rate: 19.5 }))
+    const changed = await addTransaction(inDollars())
+    await changeTransaction(changed.id, { rate: 20.5 })
+
+    expect(await stored(typed.id)).toMatchObject({ rate: 19.5, amount: -1500 })
+    expect(await stored(changed.id)).toMatchObject({ rate: 20.5, amount: -1500 })
+    expect(await stored(other.id)).toEqual(otherBefore)
+    expect(await tx.getAll('SELECT * FROM rates')).toEqual(rates)
+  })
+
+  it('needs no entry in the list for that day', async () => {
+    await expect(addTransaction(inDollars())).rejects.toThrow('No USD rate on 18 Dec')
+
+    const { id } = await addTransaction(inDollars({ rate: 19.5 }))
+    expect(await stored(id)).toMatchObject({ rate: 19.5 })
+    await changeTransaction(id, { date: '2026-12-10' })
+    expect(await stored(id)).toMatchObject({ rate: 19.5, date: '2026-12-10' })
+  })
+
+  it.each([
+    ['zero', seed.usdWallet, 0, 'A rate must be above zero.'],
+    ['below zero', seed.usdWallet, -1, 'A rate must be above zero.'],
+    ['not a number', seed.usdWallet, NaN, 'A rate must be above zero.'],
+    ['of a main currency wallet', seed.tmtWallet, 19.5, 'TMT is the main currency'],
+  ])('is refused when it is %s', async (_name, walletId, rate, reason) => {
+    await insertUsdRate(19.2, '2026-12-01')
+    const { id } = await addTransaction(draft({ walletId }))
+    const before = await stored(id)
+
+    await expect(addTransaction(draft({ walletId, rate }))).rejects.toThrow(IntegrityError)
+    await expect(addTransaction(draft({ walletId, rate }))).rejects.toThrow(reason)
+    await expect(changeTransaction(id, { rate })).rejects.toThrow(reason)
+    expect(await tx.getAll('SELECT * FROM transactions')).toEqual([before])
+  })
+
+  it('is kept through a date change when it differs from the list, and follows the list when it equals it', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    await insertUsdRate(20, '2026-12-20')
+    const typed = await addTransaction(inDollars({ rate: 19.5 }))
+    const listed = await addTransaction(inDollars())
+
+    await changeTransaction(typed.id, { date: '2026-12-21' })
+    await changeTransaction(listed.id, { date: '2026-12-21' })
+
+    expect(await stored(typed.id)).toMatchObject({ rate: 19.5, date: '2026-12-21' })
+    expect(await stored(listed.id)).toMatchObject({ rate: 20, date: '2026-12-21' })
+  })
+
+  it('is kept in another wallet of the same currency, and taken from the list in one of another', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    await insertWallet('wallet-usd-2', 'USD')
+    await insertWallet('wallet-eur', 'EUR')
+    await tx.execute(
+      'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ['EUR', 'EUR', 22, '2026-12-01', 'now', 'now'],
+    )
+    const { id } = await addTransaction(inDollars({ rate: 19.5 }))
+
+    await changeTransaction(id, { walletId: 'wallet-usd-2' })
+    expect(await stored(id)).toMatchObject({ rate: 19.5 })
+    await changeTransaction(id, { walletId: 'wallet-eur' })
+    expect(await stored(id)).toMatchObject({ rate: 22 })
+    await changeTransaction(id, { rate: 21 })
+    await changeTransaction(id, { walletId: seed.tmtWallet })
+    expect(await stored(id)).toMatchObject({ rate: 1 })
+  })
+
+  it('goes back to the rate of the list for the date of the row when it is cleared', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    await insertUsdRate(20, '2026-12-20')
+    const { id } = await addTransaction(inDollars({ rate: 19.5 }))
+
+    await changeTransaction(id, { rate: null })
+    expect(await stored(id)).toMatchObject({ rate: 19.2 })
+    await changeTransaction(id, { rate: 19.5 })
+    await changeTransaction(id, { rate: null, date: '2026-12-21' })
+    expect(await stored(id)).toMatchObject({ rate: 20 })
+
+    const inMain = await addTransaction(draft())
+    await changeTransaction(inMain.id, { rate: null })
+    expect(await stored(inMain.id)).toMatchObject({ rate: 1 })
+  })
+})
+
 describe('the price before discount', () => {
   const tooLow = 'The price before discount must be more than the amount.'
 
@@ -833,6 +951,291 @@ describe('the price before discount', () => {
 
     await restoreTransaction(await deleteTransaction(id))
     expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+  })
+})
+
+describe('the period', () => {
+  const october = { periodStart: '2026-10', periodEnd: '2026-10' }
+  const halfYear = { periodStart: '2026-06', periodEnd: '2026-11' }
+
+  it.each([
+    ['one month', october],
+    ['several months', halfYear],
+  ])('is stored for %s, and read back by month and by id', async (_name, period) => {
+    const row = await addTransaction(draft(period))
+
+    expect(await stored(row.id)).toMatchObject({
+      period_start: period.periodStart,
+      period_end: period.periodEnd,
+    })
+    // The month is that of the date, whatever the period says.
+    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([period])
+    expect(await compiled(transactionsOfMonthQuery('2026-10'))).toEqual([])
+    expect(await compiled(transactionsByIdsQuery([row.id]))).toMatchObject([period])
+  })
+
+  it('is on an income as on an expense, and is empty when none is given', async () => {
+    const income = await addTransaction(draft({ ...october, categoryId: seed.income }))
+    const plain = await addTransaction(draft())
+
+    expect(await stored(income.id)).toMatchObject({ amount: 1500, period_start: '2026-10' })
+    expect(await stored(plain.id)).toMatchObject({ period_start: null, period_end: null })
+  })
+
+  const refusals: [string, Record<string, unknown>, string][] = [
+    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'both its months'],
+    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'both its months'],
+    ['months in the wrong order', { periodStart: '2026-11', periodEnd: '2026-06' }, 'is before'],
+    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'There is no month 2026-13'],
+    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'Type months'],
+    ['empty text', { periodStart: '', periodEnd: '' }, 'Type months'],
+  ]
+
+  it.each(refusals)('refuses to add %s', async (_name, period, reason) => {
+    const failure = addTransaction(draft(period))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(reason)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each(refusals)('refuses to change a transaction to %s', async (_name, period, reason) => {
+    const row = await addTransaction(draft(halfYear))
+
+    await expect(changeTransaction(row.id, period)).rejects.toThrow(reason)
+    expect(await stored(row.id)).toEqual(row)
+  })
+
+  it('is set, kept by other changes, and cleared', async () => {
+    const { id } = await addTransaction(draft())
+
+    await changeTransaction(id, halfYear)
+    await changeTransaction(id, { note: 'fee', amount: 900, date: '2026-12-01' })
+    expect(await stored(id)).toMatchObject({
+      amount: -900,
+      period_start: '2026-06',
+      period_end: '2026-11',
+    })
+    await changeTransaction(id, { periodStart: null, periodEnd: null })
+    expect(await stored(id)).toMatchObject({ period_start: null, period_end: null, note: 'fee' })
+  })
+
+  it('comes back when a deleted transaction is restored', async () => {
+    const row = await addTransaction(draft(halfYear))
+
+    await restoreTransaction(await deleteTransaction(row.id))
+    expect(await stored(row.id)).toEqual(row)
+  })
+})
+
+describe('the original amount', () => {
+  const fifty = { originalAmount: 5000, originalCurrency: 'USD' as const }
+  const storedFifty = { original_amount: -5000, original_currency: 'USD' }
+
+  beforeEach(() => insertUsdRate(19.5, '2026-12-01'))
+
+  it('is stored beside the paid amount and leaves that and the rate as they are', async () => {
+    const { id } = await addTransaction(draft({ amount: 90_000, ...fifty }))
+    const plain = await addTransaction(draft({ amount: 90_000 }))
+
+    expect(await stored(id)).toMatchObject({ amount: -90_000, rate: 1, ...storedFifty })
+    expect(await stored(plain.id)).toMatchObject({
+      amount: -90_000,
+      rate: 1,
+      original_amount: null,
+      original_currency: null,
+    })
+  })
+
+  it('is returned with the transaction, by month and by id', async () => {
+    const { id } = await addTransaction(draft(fifty))
+
+    const row = { id, originalAmount: -5000, originalCurrency: 'USD' }
+    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([row])
+    expect(await compiled(transactionsByIdsQuery([id]))).toMatchObject([row])
+  })
+
+  const refusals: [string, Record<string, unknown>, string][] = [
+    ['no currency', { originalAmount: 5000, originalCurrency: null }, 'both its number and its'],
+    ['no number', { originalAmount: null, originalCurrency: 'USD' }, 'both its number and its'],
+    ['a zero', { originalAmount: 0, originalCurrency: 'USD' }, 'is more than zero.'],
+    ['a sign', { originalAmount: -5000, originalCurrency: 'USD' }, 'is more than zero.'],
+    ['an unknown currency', { originalAmount: 5000, originalCurrency: 'XYZ' }, 'No currency “XYZ”'],
+    [
+      'the currency of the wallet',
+      { originalAmount: 5000, originalCurrency: 'TMT' },
+      'The original amount cannot be in TMT, the currency of the wallet.',
+    ],
+  ]
+
+  it.each(refusals)('is refused with %s, and nothing is added', async (_name, extra, reason) => {
+    const failure = addTransaction(draft(extra))
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(reason)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each(refusals)('is refused with %s in a change, which stores nothing', async (...refusal) => {
+    const [, change, reason] = refusal
+    const { id } = await addTransaction(draft())
+    const before = await stored(id)
+
+    await expect(changeTransaction(id, change)).rejects.toThrow(reason)
+    expect(await stored(id)).toEqual(before)
+  })
+
+  it('is set, kept by other changes, and cleared', async () => {
+    const { id } = await addTransaction(draft())
+
+    await changeTransaction(id, fifty)
+    expect(await stored(id)).toMatchObject({ amount: -1500, rate: 1, ...storedFifty })
+    await changeTransaction(id, { amount: 1600, note: 'gift' })
+    expect(await stored(id)).toMatchObject({ amount: -1600, ...storedFifty })
+    await changeTransaction(id, { originalAmount: null, originalCurrency: null })
+    expect(await stored(id)).toMatchObject({
+      amount: -1600,
+      original_amount: null,
+      original_currency: null,
+    })
+  })
+
+  it('turns with the amount when the category is of the other kind, in both directions', async () => {
+    const { id } = await addTransaction(draft(fifty))
+
+    await changeTransaction(id, { categoryId: seed.income })
+    expect(await stored(id)).toMatchObject({ amount: 1500, original_amount: 5000 })
+    await changeTransaction(id, { categoryId: null })
+    expect(await stored(id)).toMatchObject({ amount: -1500, original_amount: -5000 })
+  })
+
+  it('refuses a wallet in its own currency, and is not lost', async () => {
+    const { id } = await addTransaction(draft(fifty))
+    const before = await stored(id)
+
+    await expect(changeTransaction(id, { walletId: seed.usdWallet })).rejects.toThrow(
+      'The original amount cannot be in USD, the currency of the wallet.',
+    )
+    expect(await stored(id)).toEqual(before)
+  })
+
+  it('comes back when a deleted transaction is restored', async () => {
+    const { id } = await addTransaction(draft(fifty))
+    const before = await stored(id)
+
+    await restoreTransaction(await deleteTransaction(id))
+    expect(await stored(id)).toEqual(before)
+    expect(before).toMatchObject(storedFifty)
+  })
+})
+
+const refunded = (extra = {}) => addTransaction(draft({ refund: true, ...extra }))
+
+describe('a refund', () => {
+  const needsExpense = 'A refund needs an expense category.'
+
+  it('is a plus amount in an expense category, with the price before discount on its side', async () => {
+    const { id } = await refunded({ priceBeforeDiscount: 2100, note: 'expired' })
+
+    expect(await stored(id)).toMatchObject({
+      amount: 1500,
+      price_before_discount: 2100,
+      category_id: seed.expense,
+      note: 'expired',
+    })
+  })
+
+  it('raises the balance of the wallet', async () => {
+    await addTransaction(draft({ amount: 5000 }))
+    await refunded({ amount: 1200 })
+
+    const wallets = await compiled(walletsQuery)
+    expect(wallets.find(({ id }) => id === seed.tmtWallet)).toMatchObject({ balance: -3800 })
+  })
+
+  it('is told from spending and from income in the rows by month and by id', async () => {
+    const back = await refunded()
+    const out = await addTransaction(draft())
+    const income = await addTransaction(draft({ categoryId: seed.income }))
+    const none = await addTransaction(draft({ categoryId: null }))
+    const ids = [back.id, out.id, income.id, none.id]
+
+    for (const query of [transactionsOfMonthQuery('2026-12'), transactionsByIdsQuery(ids)]) {
+      const rows = await compiled(query)
+      expect(ids.map((id) => rows.find((row) => row.id === id)!.refund)).toEqual([1, 0, 0, 0])
+    }
+  })
+
+  it.each([
+    ['an income category', seed.income],
+    ['no category', null],
+  ])('is refused with %s', async (_name, categoryId) => {
+    const failure = refunded({ categoryId })
+
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(needsExpense)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each([
+    ['amount', { amount: 1600 }, { amount: 1600 }],
+    ['wallet', { walletId: seed.usdWallet }, { amount: 1500, wallet_id: seed.usdWallet }],
+    ['date', { date: '2026-12-19' }, { amount: 1500, date: '2026-12-19' }],
+    ['expense category', { categoryId: 'other' }, { amount: 1500, category_id: 'other' }],
+  ])('stays a refund through a change of its %s', async (_name, change, after) => {
+    await insertCategory('other', 'expense')
+    await insertUsdRate(19.5, '2026-01-01')
+    const { id } = await refunded({ priceBeforeDiscount: 2100 })
+
+    await changeTransaction(id, change)
+
+    expect(await stored(id)).toMatchObject({ price_before_discount: 2100, ...after })
+  })
+
+  it.each([
+    ['an income category', seed.income],
+    ['no category', null],
+  ])('refuses a change to %s and changes nothing', async (_name, categoryId) => {
+    const { id } = await refunded()
+    const before = await stored(id)
+
+    await expect(changeTransaction(id, { categoryId })).rejects.toThrow(needsExpense)
+    expect(await stored(id)).toEqual(before)
+  })
+
+  it('can leave its category when the mark is cleared in the same change', async () => {
+    const { id } = await refunded()
+
+    await changeTransaction(id, { refund: false, categoryId: null })
+    expect(await stored(id)).toMatchObject({ amount: -1500, category_id: null })
+  })
+
+  it('gives an original amount its side, added or changed', async () => {
+    const original = { originalAmount: 5000, originalCurrency: 'USD' as const }
+    const { id } = await refunded(original)
+    expect(await stored(id)).toMatchObject({ amount: 1500, original_amount: 5000 })
+
+    await changeTransaction(id, { note: 'returned' })
+    expect(await stored(id)).toMatchObject({ amount: 1500, original_amount: 5000 })
+    await changeTransaction(id, { refund: false })
+    expect(await stored(id)).toMatchObject({ amount: -1500, original_amount: -5000 })
+  })
+
+  it('is made of a saved expense, and made an expense again', async () => {
+    const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
+
+    await changeTransaction(id, { refund: true })
+    expect(await stored(id)).toMatchObject({ amount: 1500, price_before_discount: 2100 })
+    await changeTransaction(id, { refund: false })
+    expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+  })
+
+  it('is not made of income, which stays as it is when told it is no refund', async () => {
+    const { id } = await addTransaction(draft({ categoryId: seed.income }))
+
+    await expect(changeTransaction(id, { refund: true })).rejects.toThrow(needsExpense)
+    await changeTransaction(id, { refund: false })
+    expect(await stored(id)).toMatchObject({ amount: 1500 })
   })
 })
 

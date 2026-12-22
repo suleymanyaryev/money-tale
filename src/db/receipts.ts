@@ -28,6 +28,7 @@ import {
   personIdsColumn,
   readTransaction,
   readWallet,
+  refundSql,
   tagIdsColumn,
   transactionColumns,
   updateTransaction,
@@ -284,6 +285,9 @@ interface AddedIn {
 export const addToReceipt = (id: string): Promise<AddedIn> =>
   powerSync.writeTransaction(async (tx) => {
     const before = await readTransaction(tx, id)
+    if (before.transfer_id) {
+      throw new IntegrityError('A receipt holds only what was bought, not a transfer or its fee.')
+    }
     assertInNoReceipt(before)
     const { place, date, shopId } = await placeAtEnd(tx)
     await updateTransaction(tx, id, { date, shopId })
@@ -316,6 +320,8 @@ export interface DiscountableLine {
   /** Signed minor units, as the price is. */
   amount: number
   priceBeforeDiscount: number | null
+  /** 1 for money back in an expense category. */
+  refund: number
   currency: string
   headerCurrency: string
 }
@@ -333,6 +339,7 @@ export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice
       'id' in open
         ? await tx.getAll<DiscountableLine>(
             `SELECT line.id, line.amount, line.price_before_discount AS priceBeforeDiscount,
+              ${refundSql('line')} AS refund,
               own.currency, header.currency AS headerCurrency
             FROM transactions AS line
             JOIN wallets AS own ON own.id = line.wallet_id

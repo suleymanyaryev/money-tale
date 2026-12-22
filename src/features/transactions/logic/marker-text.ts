@@ -1,5 +1,5 @@
 import { oneWord } from '@/shared/names/one-word'
-import type { Product } from './quick-line'
+import type { Product } from './read-pieces'
 
 type Named = { id: string; name: string }[]
 

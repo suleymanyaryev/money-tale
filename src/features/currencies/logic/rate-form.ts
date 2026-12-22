@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { parseRate } from '@/shared/money/rate'
 
 export interface RateValues {
   currency: CurrencyCode
@@ -16,23 +17,14 @@ export type RateFormResult =
   { ok: true; draft: RateDraft } | { ok: false; errors: { rate?: string; startDate?: string } }
 
 export function checkRateForm({ currency, rate, startDate }: RateValues): RateFormResult {
-  // A rate is the only decimal number in the data, so it is read as one.
-  const typed = rate.replaceAll(/\s/g, '')
-  const value = Number(typed.replace(',', '.'))
-  let rateError
-  if (!/^-?\d+(?:[.,]\d+)?$/.test(typed)) {
-    rateError = 'Type a number, such as 19.5.'
-  } else if (value <= 0) {
-    rateError = 'A rate must be above zero.'
-  }
-
-  if (startDate && !rateError) {
-    return { ok: true, draft: { currency, rate: value, startDate } }
+  const typed = parseRate(rate)
+  if (startDate && typed.ok) {
+    return { ok: true, draft: { currency, rate: typed.rate, startDate } }
   }
   return {
     ok: false,
     errors: {
-      rate: rateError,
+      rate: typed.ok ? undefined : typed.reason,
       startDate: startDate ? undefined : 'Pick the day the rate starts.',
     },
   }

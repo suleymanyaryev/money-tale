@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
 import {
   cellText,
@@ -10,11 +9,18 @@ import {
 } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
-import { isShownOnly, storedAs, type DetailField, type ShownOnlyField } from '../logic/details'
+import {
+  isMark,
+  isShownOnly,
+  storedAs,
+  type DetailField,
+  type ShownOnlyField,
+} from '../logic/details'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { DetailValue } from './detail-value'
+import { FieldRow } from './field-row'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
@@ -24,6 +30,11 @@ const titles: Record<DetailField, string> = {
   quantity: 'Quantity',
   'price per unit': 'Price per unit',
   'before discount': 'Before discount',
+  period: 'Period',
+  'original amount': 'Original amount',
+  'implied rate': 'Implied rate',
+  refund: 'Refund',
+  rate: 'Rate',
   wallet: 'Wallet',
   people: 'People',
   tags: 'Tags',
@@ -44,7 +55,7 @@ interface DetailsRowProps {
   lists: Parameters<typeof cellText>[2]
   editorLists: Parameters<typeof CellEditor>[0]['lists']
   look: CategoryLook | undefined
-  categoryKind: 'expense' | 'income' | undefined
+  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
   /** What the fields that are only shown hold. */
@@ -78,7 +89,7 @@ export function DetailsRow({
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const onlyShown = isShownOnly(field)
-  const editable = !onlyShown && field !== 'finish'
+  const editable = !onlyShown && !isMark(field)
   function text() {
     // The product, which the cell's own text would be, has the row below it.
     if (field === 'item') {
@@ -91,53 +102,34 @@ export function DetailsRow({
   }
   const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
   return (
-    <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
-      <th scope="row" className="px-2 font-normal text-muted">
-        {titles[field]}
-      </th>
-      <td
-        ref={current && editing === undefined ? focusRef : undefined}
-        role="gridcell"
-        tabIndex={current ? 0 : -1}
-        aria-selected={current}
-        aria-invalid={rejection ? true : undefined}
-        onClick={() => useDetails.setState({ field })}
-        onFocus={() => !current && useDetails.setState({ field })}
-        className={cn(
-          'border-x border-edge px-2 outline-none',
-          current && 'ring-2 ring-accent ring-inset',
-          rejection && 'bg-danger-soft text-danger',
-        )}
-      >
-        {current && editing !== undefined && editable ? (
+    <FieldRow
+      field={field}
+      title={titles[field]}
+      current={current}
+      rejection={rejection}
+      focusRef={focusRef}
+      editor={
+        current &&
+        editing !== undefined &&
+        editable && (
           <CellEditor
             field={field}
             initial={editing}
             lists={editorLists}
             onEnd={(end, key) => onEnd(field, end, key)}
           />
-        ) : (
-          <DetailValue
-            field={field}
-            row={row}
-            text={text()}
-            look={look}
-            currency={lists.currency}
-            rejection={rejection}
-          />
-        )}
-      </td>
-      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
-        {rejection
-          ? 'not kept'
-          : storedAs(field, row, {
-              currency: lists.currency,
-              categoryKind,
-              itemName,
-              productName,
-              event,
-            })}
-      </td>
-    </tr>
+        )
+      }
+      storedAs={storedAs(field, row, {
+        currency: lists.currency,
+        mainCurrency: lists.rates.main,
+        categoryKind,
+        itemName,
+        productName,
+        event,
+      })}
+    >
+      <DetailValue field={field} row={row} text={text()} look={look} currency={lists.currency} />
+    </FieldRow>
   )
 }
