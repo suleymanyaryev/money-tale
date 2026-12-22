@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { monthFlows } from './month-flows'
 
-const row = (amount: number, rate: number, categoryId: string | null = null) => ({
+const row = (amount: number, rate: number, categoryId: string | null = null, refund = 0) => ({
   amount,
   rate,
   categoryId,
+  refund,
 })
 
 describe('month flows', () => {
@@ -17,6 +18,11 @@ describe('month flows', () => {
   it('converts each row with its own stored rate for all wallets', () => {
     // in: 250 + 97500; out: -19500 + -2 (1.5 rounds away from zero) + -40
     expect(monthFlows(rows, true)).toEqual({ inflow: 97_750, outflow: -19_542, net: 78_208 })
+  })
+
+  it('takes a refund off the money out, never into the money in', () => {
+    const withRefund = [row(5000, 1), row(-1500, 1), row(1200, 1, 'juice', 1)]
+    expect(monthFlows(withRefund, true)).toEqual({ inflow: 5000, outflow: -300, net: 4700 })
   })
 
   it('leaves transfers out for all wallets, and counts the half of one wallet', () => {

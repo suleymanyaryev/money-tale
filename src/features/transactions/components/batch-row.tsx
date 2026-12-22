@@ -19,6 +19,7 @@ import { CellEditor } from './cell-editor'
 import { FinishMark } from './finish-mark'
 import { GridCell } from './grid-cell'
 import { LastCell } from './last-cell'
+import { RefundMark } from './refund-mark'
 
 interface BatchRowProps {
   row: GridRow
@@ -89,6 +90,7 @@ export function BatchRow({
           {row.saved ? (
             <>
               {row.toFinish && <FinishMark />}
+              {row.refund && <RefundMark />}
               <span className={cn('truncate tabular-nums', row.amount! > 0 && 'text-good')}>
                 {formatAmount(row.amount!, lists.currency)} {lists.currency}
               </span>

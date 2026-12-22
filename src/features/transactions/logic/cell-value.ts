@@ -74,6 +74,9 @@ export type CellField =
   | 'printed total'
   | 'discount'
 
+/** A yes or no, which the details pane switches and nobody types as a field. */
+export type MarkField = 'refund' | 'finish'
+
 /**
  * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
  * wait for its quantity.
@@ -99,6 +102,8 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   toFinish: boolean
   /** Signed or not as the amount is, and so is the original amount. */
   priceBeforeDiscount: number | null
+  /** Money back. Only a row with an expense category can be one. */
+  refund: boolean
   /** The stored one. Until the row is saved, only one that was typed. */
   rate: number | null
   /** Only the header of a receipt has one. */
@@ -154,6 +159,7 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   note?: string
   toFinish?: boolean
   priceBeforeDiscount?: number | null
+  refund?: boolean
   /** None puts back the one of the rate list. */
   rate?: number | null
   printedTotal?: number | null
@@ -345,9 +351,9 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:`, `shop:`, `was:`, `period:`, `orig:` and `rate:`, as in the quick line. A missing one
- * clears what it stands for, but a missing `rate:` puts back the rate of the list and a missing date
- * keeps the day. A folded grid adds `^`, which works as `shop:` does.
+ * The words of the quick line that have no cell of their own. A missing one clears what it stands
+ * for, but a missing date keeps the day and a missing `rate:` puts back the rate of the list. A
+ * folded grid adds `^`.
  */
 function readMoreWords(typed: string, lists: NamedLists): CellReading {
   const change: CellChange = {
@@ -355,6 +361,7 @@ function readMoreWords(typed: string, lists: NamedLists): CellReading {
     priceBeforeDiscount: null,
     ...noPeriod,
     ...noOriginal,
+    refund: false,
     rate: null,
   }
   const shopWords: string[] = []
@@ -419,12 +426,19 @@ function readMore(typed: string, lists: NamedLists): CellReading {
 function onlyInMore({ onReceipt, folded }: NamedLists) {
   if (folded) {
     return onReceipt
-      ? 'Only ^, ?, was:, period:, orig:, rate: and ; go in More.'
-      : 'Only ^, ?, date:, shop:, was:, period:, orig:, rate: and ; go in More.'
+      ? 'Only ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.'
+      : 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
   }
   return onReceipt
-    ? 'Only ?, was:, period:, orig: and rate: go in More.'
-    : 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'
+    ? 'Only ?, was:, period:, orig:, !refund and rate: go in More.'
+    : 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+}
+
+function readMoreDate(typed: string, today: string): CellReading {
+  const date = readDay(typed, today)
+  return date
+    ? { ok: true, change: { date } }
+    : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -433,10 +447,7 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
     return { ok: true, change: { toFinish: true } }
   }
   if (word.startsWith('date:') && earlier.date === undefined) {
-    const date = readDay(word.slice('date:'.length), lists.today)
-    return date
-      ? { ok: true, change: { date } }
-      : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+    return readMoreDate(word.slice('date:'.length), lists.today)
   }
   if (word.startsWith('was:') && earlier.priceBeforeDiscount === null) {
     return beforeDiscountChange(readWas(word, lists.currency))
@@ -446,6 +457,9 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
   }
   if (word.startsWith('orig:') && earlier.originalAmount === null) {
     return readOriginal(word.slice('orig:'.length), lists.currency)
+  }
+  if (word === '!refund' && !earlier.refund) {
+    return { ok: true, change: { refund: true } }
   }
   return word.startsWith('rate:') && earlier.rate === null
     ? rateChange(readRate(word, lists.currency, lists.rates.main))
@@ -602,6 +616,7 @@ function moreText(row: GridRow, lists: NamedLists) {
     price && `was:${price}`,
     period && `period:${period}`,
     originalAmountWord(row),
+    row.refund && '!refund',
     rate,
     row.toFinish ? '?' : '',
     note,
@@ -614,4 +629,5 @@ const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: Currency
   priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
-export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`
+export const rejectionKey = (rowId: string, field: CellField | MarkField | '') =>
+  `${rowId}:${field}`

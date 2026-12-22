@@ -27,6 +27,7 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -180,6 +181,17 @@ export const WithAnOriginalAmount = meta.story({
     await expect(canvas.getByText('1 USD = 18 TMT')).toBeVisible()
     await expect(
       canvas.getByText('Ride 900.00 orig:50.00usd /Taxi $Cash date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
+export const ARefund = meta.story({
+  args: { row: { ...row, amount: 2000, refund: 1 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('rowheader', { name: 'Refund' })).toBeVisible()
+    await expect(canvas.getByText('money in, expense category')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 !refund /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })

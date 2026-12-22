@@ -32,9 +32,10 @@ describe('the keys of the details pane', () => {
     expect(detailsKey(press('j'), at(6))).toEqual({ kind: 'select', at: 6 })
   })
 
-  it('edits a field with Enter, and switches "to finish"', () => {
+  it('edits a field with Enter, and switches a mark', () => {
     expect(detailsKey(press('Enter'), at(2))).toEqual({ kind: 'edit' })
     expect(detailsKey(press('Enter'), at(6, 'finish'))).toEqual({ kind: 'switch' })
+    expect(detailsKey(press('Enter'), at(6, 'refund'))).toEqual({ kind: 'switch' })
   })
 
   it.each(['product', 'price per unit', 'receipt'] as const)(

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readQuickLine, type ReceiptValues } from './quick-line'
 
-const categories = [
-  { id: 'taxi', name: 'Taxi' },
-  { id: 'fruits', name: 'Fruits' },
-  { id: 'fruits-veggies', name: 'Fruits & veggies' },
-  { id: 'cafe', name: 'Кафе' },
+const categories: { id: string; name: string; kind: 'expense' | 'income' | null }[] = [
+  { id: 'taxi', name: 'Taxi', kind: 'expense' },
+  { id: 'fruits', name: 'Fruits', kind: 'expense' },
+  { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' },
+  { id: 'cafe', name: 'Кафе', kind: 'expense' },
+  { id: 'salary', name: 'Salary', kind: 'income' },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -116,8 +117,8 @@ const read = (
 const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
   read(text, 'cash', '2026-12-18', [
     ...ofUser,
-    { id: 'transfer', name: 'Transfer' },
-    { id: 'commission', name: 'Commission' },
+    { id: 'transfer', name: 'Transfer', kind: null },
+    { id: 'commission', name: 'Commission', kind: 'expense' },
   ])
 
 const unreadable = (text: string) =>
@@ -139,6 +140,7 @@ describe('reading an amount', () => {
       note: '',
       toFinish: true,
       priceBeforeDiscount: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -268,12 +270,14 @@ describe('reading a category', () => {
   })
 
   it('takes the built-in Commission before one the user made earlier', () => {
-    const { draft } = readWithBuiltIn('/commission 5', [{ id: 'mine', name: 'Commission' }])
+    const { draft } = readWithBuiltIn('/commission 5', [
+      { id: 'mine', name: 'Commission', kind: 'expense' },
+    ])
     expect(draft).toMatchObject({ categoryId: 'commission' })
   })
 
   it.each(['/transfer 5', '/TRANSFER 5'])('refuses %j and says how a transfer is typed', (text) => {
-    const reading = readWithBuiltIn(text, [{ id: 'mine', name: 'Transfer' }])
+    const reading = readWithBuiltIn(text, [{ id: 'mine', name: 'Transfer', kind: 'expense' }])
     expect(reading.pieces[0]).toEqual({
       kind: 'unreadable',
       start: 0,
@@ -1192,19 +1196,19 @@ describe('reading a rate', () => {
 })
 
 describe('reading pieces of later milestones', () => {
-  it.each([
-    ['!refund', 'Refunds come in milestone 8.'],
-    ['fee:5', 'A transfer fee comes in milestone 8.'],
-  ])('names the milestone of %s', (piece, reason) => {
-    const reading = read(`20 ${piece}`)
-    expect(reading.draft).toBeUndefined()
-    expect(reading.pieces[1]).toEqual({
-      kind: 'unreadable',
-      start: 3,
-      end: 3 + piece.length,
-      reason,
-    })
-  })
+  it.each([['fee:5', 'A transfer fee comes in milestone 8.']])(
+    'names the milestone of %s',
+    (piece, reason) => {
+      const reading = read(`20 ${piece}`)
+      expect(reading.draft).toBeUndefined()
+      expect(reading.pieces[1]).toEqual({
+        kind: 'unreadable',
+        start: 3,
+        end: 3 + piece.length,
+        reason,
+      })
+    },
+  )
 
   it('says an unknown name: is not a field', () => {
     expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')
@@ -1218,6 +1222,75 @@ describe('reading pieces of later milestones', () => {
 
   it('reads a negative number as no amount at all', () => {
     expect(read('-20').draft).toBeUndefined()
+  })
+})
+
+describe('reading !refund', () => {
+  it('marks the line as money back in the category typed', () => {
+    const reading = read('/taxi 12 !refund ; returned')
+
+    expect(reading.pieces[2]).toEqual({ kind: 'refund', start: 9, end: 16 })
+    expect(reading.fields).toMatchObject({ refund: true, categoryId: 'taxi' })
+    expect(reading.draft).toMatchObject({ refund: true, amount: 1200, note: 'returned' })
+  })
+
+  it('takes the category filled in from the item or the product', () => {
+    expect(read('potato 12 !refund').draft).toMatchObject({ refund: true, categoryId: 'fruits' })
+    expect(read('persil 3kg 12 !refund').draft).toMatchObject({
+      refund: true,
+      categoryId: 'fruits',
+    })
+  })
+
+  it('works in the built-in Commission, for a fee given back', () => {
+    expect(readWithBuiltIn('/commission 5 !refund').draft).toMatchObject({
+      refund: true,
+      categoryId: 'commission',
+    })
+  })
+
+  it('is one word, so an item may follow it', () => {
+    expect(read('!refund potato 5').draft).toMatchObject({ refund: true, itemId: 'potato' })
+  })
+
+  it('keeps the quantity and the price before discount', () => {
+    expect(read('potato x2 kg 12 was:15 !refund').draft).toMatchObject({
+      refund: true,
+      quantity: 2000,
+      priceBeforeDiscount: 1500,
+    })
+  })
+
+  it('is not on a line that does not say so', () => {
+    expect(read('potato 12').draft?.refund).toBe(false)
+  })
+
+  it.each([
+    ['an income category', '/salary 12 !refund'],
+    ['no category', '12 !refund'],
+    ['an item with no category yet', 'kiwi 12 !refund'],
+  ])('is refused with %s', (_name, text) => {
+    const reading = read(text)
+
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe('A refund needs an expense category.')
+    expect(unreadable(text)).toEqual([
+      {
+        kind: 'unreadable',
+        start: text.indexOf('!'),
+        end: text.length,
+        reason: 'A refund needs an expense category.',
+      },
+    ])
+    expect(reading.fields?.refund).toBe(false)
+  })
+
+  it.each(['!', '!ref', '!refunds', '!paid'])('does not read %s', (word) => {
+    expect(unreadable(`/taxi 12 ${word}`)[0]?.reason).toBe('Only !refund goes after !.')
+  })
+
+  it('stands on a line once', () => {
+    expect(read('/taxi 12 !refund !refund').cannotSave).toBe('A line has one !refund mark.')
   })
 })
 
@@ -1705,6 +1778,7 @@ const readExample = (text: string) =>
       { id: 'sleepy', name: 'Sleepy newborn' },
       { id: 'water', name: 'Water' },
       { id: 'pepsi', name: 'Pepsi' },
+      { id: 'juice', name: 'Juice' },
     ],
     products,
     people: [...people, { id: 'guests', name: 'Guests' }],
@@ -1712,7 +1786,7 @@ const readExample = (text: string) =>
     events,
     shops,
     units,
-    lastCategories,
+    lastCategories: { ...lastCategories, juice: 'fruits' },
     lastProductCategories,
     lastUnits,
     date: '2026-12-10',
@@ -1781,6 +1855,18 @@ describe('the example receipt lines of the feature scope', () => {
         unitId: 'kg',
         amount: 1400,
         categoryId: 'fruits-veggies',
+      },
+    ],
+    [
+      'juice x1 item 12 !refund ; returned, was expired',
+      {
+        itemId: 'juice',
+        quantity: 1000,
+        unitId: 'unit-item',
+        amount: 1200,
+        categoryId: 'fruits',
+        refund: true,
+        note: 'returned, was expired',
       },
     ],
   ])('reads %s', (text, fields) => {

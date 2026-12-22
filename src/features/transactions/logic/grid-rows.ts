@@ -28,6 +28,7 @@ export interface EmptyRow extends Partial<QuantityOrNone & PeriodOrNone & Origin
   onReceipt?: boolean
   /** Unsigned minor units. */
   priceBeforeDiscount?: number | null
+  refund?: boolean
   /** The one typed for this row. */
   rate?: number | null
   /** The unit was copied or came from the item or product, and was not typed. */
@@ -63,6 +64,7 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   note: row.note,
   toFinish: row.toFinish === 1,
   priceBeforeDiscount: row.priceBeforeDiscount,
+  refund: row.refund === 1,
   rate: row.rate,
   quantity: row.quantity,
   unitId: row.unitId,
@@ -101,6 +103,7 @@ export function gridRows(
             tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
             priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
+            refund: unsaved.refund ?? false,
             rate: unsaved.rate ?? null,
             quantity: unsaved.quantity ?? null,
             unitId: unsaved.unitId ?? null,

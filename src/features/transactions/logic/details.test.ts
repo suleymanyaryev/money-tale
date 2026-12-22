@@ -26,6 +26,7 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -87,6 +88,8 @@ describe('stored as', () => {
       '−50.00 USD',
     )
     expect(stored('implied rate')).toBe('worked out, not kept')
+    expect(stored('refund')).toBe('none')
+    expect(stored('refund', { amount: 2000, refund: 1 })).toBe('money in, expense category')
     expect(stored('wallet')).toBe('TMT')
     expect(stored('date')).toBe('2026-12-18')
     expect(stored('people')).toBe('none')
@@ -207,8 +210,8 @@ describe('as a quick line', () => {
       },
     ],
     categories: [
-      { id: 'taxi', name: 'Taxi' },
-      { id: 'fruits-veggies', name: 'Fruits & veggies' },
+      { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
+      { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' as const },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT' as const },
@@ -276,6 +279,7 @@ describe('as a quick line', () => {
       note: 'airport',
       toFinish: false,
       priceBeforeDiscount: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -347,6 +351,7 @@ describe('as a quick line', () => {
       note: 'airport',
       toFinish: false,
       priceBeforeDiscount: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -402,6 +407,7 @@ describe('as a quick line', () => {
       note: 'a; b',
       toFinish: true,
       priceBeforeDiscount: null,
+      refund: false,
       rate: null,
       quantity: null,
       unitId: null,
@@ -519,6 +525,19 @@ describe('as a quick line', () => {
       priceBeforeDiscount: 180_000,
       originalAmount: 5000,
       originalCurrency: 'USD',
+    })
+  })
+
+  it('writes !refund after the amounts, and reads back to a refund of the same amount', () => {
+    const { text, reading } = readBack({ amount: 2000, priceBeforeDiscount: 2550, refund: 1 })
+
+    expect(text).toBe('Potato 20.00 was:25.50 !refund /Taxi $Cash date:2026-12-18 ; airport')
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({
+      refund: true,
+      amount: 2000,
+      priceBeforeDiscount: 2550,
+      categoryId: 'taxi',
     })
   })
 

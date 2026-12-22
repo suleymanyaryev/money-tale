@@ -1,5 +1,5 @@
 import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
-import { isShownOnly, type DetailField } from './details'
+import { isMark, isShownOnly, type DetailField } from './details'
 import type { KeyPress } from './key-press'
 
 interface Place {
@@ -29,7 +29,7 @@ export function detailsKey(
     if (isShownOnly(field)) {
       return undefined
     }
-    return { kind: field === 'finish' ? 'switch' : 'edit' }
+    return { kind: isMark(field) ? 'switch' : 'edit' }
   }
   return is('h') ? { kind: 'list' } : undefined
 }

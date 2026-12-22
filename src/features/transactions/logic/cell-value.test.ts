@@ -59,6 +59,7 @@ const baseRow: GridRow = {
   note: '',
   toFinish: false,
   priceBeforeDiscount: null,
+  refund: false,
   rate: null,
   quantity: null,
   unitId: null,
@@ -180,6 +181,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -193,6 +195,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -206,6 +209,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -218,6 +222,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -369,6 +374,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -382,6 +388,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -394,6 +401,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -409,6 +417,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -422,6 +431,7 @@ describe('reading a cell', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -434,8 +444,11 @@ describe('reading a cell', () => {
     ['was:', 'Type the price before discount after was:.'],
     ['was:cheap', 'Type a number, such as 1840.50.'],
     ['was:210.123', 'Use at most 2 decimals.'],
-    ['was:210 was:220', 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'],
-    ['-10%', 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'],
+    [
+      'was:210 was:220',
+      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+    ],
+    ['-10%', 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
   })
@@ -451,6 +464,7 @@ describe('reading a cell', () => {
         periodEnd: '2026-10',
         originalAmount: 5050,
         originalCurrency: 'USD',
+        refund: false,
         rate: null,
       },
     })
@@ -463,7 +477,10 @@ describe('reading a cell', () => {
     ['orig:50', 'Type a number and its currency, such as 50usd.'],
     ['orig:50 usd', 'Type a number and its currency, such as 50usd.'],
     ['orig:50tmt', 'The original amount cannot be in TMT, the currency of the wallet.'],
-    ['orig:50usd orig:40eur', 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'],
+    [
+      'orig:50usd orig:40eur',
+      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+    ],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
   })
@@ -583,7 +600,7 @@ describe('the period of a row', () => {
     expect(readCell('more', `period:${backwards}`, lists)).toEqual({ ok: false, reason })
     expect(readCell('more', 'period:2026-10 period:2026-11', lists)).toEqual({
       ok: false,
-      reason: 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.',
+      reason: 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
     })
   })
 })
@@ -605,6 +622,7 @@ describe('the text of a cell', () => {
     note: 'x',
     toFinish: false,
     priceBeforeDiscount: null,
+    refund: false,
     rate: null,
     quantity: null,
     unitId: null,
@@ -688,6 +706,43 @@ describe('the text of a cell', () => {
   })
 })
 
+describe('the refund mark in the More cell', () => {
+  const only = 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+
+  it('is written after the price before discount, and read back', () => {
+    const row = {
+      ...baseRow,
+      amount: 1200,
+      priceBeforeDiscount: 1500,
+      refund: true,
+      toFinish: true,
+    }
+    const text = cellText(row, 'more', { ...lists, batchDate: row.date })
+
+    expect(text).toBe('was:15.00 !refund ?')
+    expect(readCell('more', text, lists)).toMatchObject({
+      change: { refund: true, priceBeforeDiscount: 1500, toFinish: true },
+    })
+  })
+
+  it('is cleared when its word is missing', () => {
+    expect(readCell('more', '?', lists)).toMatchObject({ change: { refund: false } })
+  })
+
+  it.each(['!refund !refund', '!paid'])('refuses %s', (text) => {
+    expect(readCell('more', text, lists)).toEqual({ ok: false, reason: only })
+  })
+
+  it('goes on a receipt line too', () => {
+    const onReceipt = { ...lists, onReceipt: true }
+    expect(readCell('more', '!refund', onReceipt)).toMatchObject({ change: { refund: true } })
+    expect(readCell('more', 'x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'Only ?, was:, period:, orig:, !refund and rate: go in More.',
+    })
+  })
+})
+
 describe('the rate of a row', () => {
   const inDollars = { ...lists, currency: 'USD' as const, batchDate: '2026-12-18' }
   const typed = { ...baseRow, rate: 19.5 }
@@ -709,7 +764,10 @@ describe('the rate of a row', () => {
   it.each([
     ['rate:0', 'A rate must be above zero.'],
     ['rate:x', 'Type a number, such as 19.5.'],
-    ['rate:19.5 rate:20', 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'],
+    [
+      'rate:19.5 rate:20',
+      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+    ],
   ])('is refused as %s in More', (text, reason) => {
     expect(readCell('more', text, inDollars)).toEqual({ ok: false, reason })
   })
@@ -755,6 +813,7 @@ describe('the More cell of a receipt line', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -766,6 +825,7 @@ describe('the More cell of a receipt line', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -796,6 +856,7 @@ describe('the More cell with Event and Note folded into it', () => {
     periodStart: null,
     periodEnd: null,
     ...noOriginal,
+    refund: false,
     rate: null,
   }
 
@@ -829,6 +890,7 @@ describe('the More cell with Event and Note folded into it', () => {
         periodStart: null,
         periodEnd: null,
         ...noOriginal,
+        refund: false,
         rate: null,
       },
     })
@@ -856,7 +918,7 @@ describe('the More cell with Event and Note folded into it', () => {
 
   it.each([
     ['^eid', 'No event “eid”. Pick one, or choose Create …'],
-    ['#home-ag', 'Only ^, ?, date:, shop:, was:, period:, orig:, rate: and ; go in More.'],
+    ['#home-ag', 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'],
   ])('refuses %s', (text, reason) => {
     expect(readCell('more', text, folded)).toEqual({ ok: false, reason })
   })
@@ -869,7 +931,7 @@ describe('the More cell with Event and Note folded into it', () => {
     })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only ^, ?, was:, period:, orig:, rate: and ; go in More.',
+      reason: 'Only ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
     })
   })
 
@@ -884,7 +946,7 @@ describe('the More cell with Event and Note folded into it', () => {
   })
 
   it('takes neither while they are columns', () => {
-    const reason = 'Only ?, date:, shop:, was:, period:, orig: and rate: go in More.'
+    const reason = 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
     expect(readCell('more', '^ramadan_2026', lists)).toEqual({ ok: false, reason })
     expect(readCell('more', '; x', lists)).toEqual({ ok: false, reason })
     expect(typedName('more', '^ram', lists)).toBeUndefined()

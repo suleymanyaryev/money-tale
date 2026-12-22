@@ -5,8 +5,8 @@ const read = (text: string, receipt?: ReceiptValues) =>
   readQuickLine({
     text,
     categories: [
-      { id: 'taxi', name: 'Taxi' },
-      { id: 'transfer', name: 'Transfer' },
+      { id: 'taxi', name: 'Taxi', kind: 'expense' },
+      { id: 'transfer', name: 'Transfer', kind: null },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT' },
@@ -233,6 +233,12 @@ describe('a transfer line', () => {
   it.each(['!refund', 'orig:50tmt', 'orig:50usd', 'rate:19.5'])('refuses %s', (piece) => {
     const [first] = refused(`$cash > $home_balance 520 ${piece}`)
     expect(first?.[0]).toBe(piece)
+  })
+
+  it('says that a transfer has no refund mark', () => {
+    expect(read('$cash > $home_balance 520 !refund').cannotSave).toBe(
+      'A transfer has no !refund mark.',
+    )
   })
 
   it('cannot be saved while a receipt is open', () => {
