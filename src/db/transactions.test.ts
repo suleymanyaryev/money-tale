@@ -9,6 +9,7 @@ import {
   lastCategoryOfItemsQuery,
   lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
+  purchasesQuery,
   restoreTransaction,
   transactionsByIdsQuery,
   transactionsExistQuery,
@@ -1128,6 +1129,86 @@ describe('the product', () => {
     const { sql, parameters } = lastCategoryOfProductsQuery.compile()
     expect(await tx.getAll(sql, [...parameters])).toEqual([
       { productId: 'persil', categoryId: 'category-food' },
+    ])
+  })
+})
+
+const purchases = async (itemId: string, productId: string | null) => {
+  const { sql, parameters } = purchasesQuery(itemId, productId).compile()
+  return tx.getAll<{ amount: number }>(sql, [...parameters])
+}
+const purchasedAmounts = async (itemId: string, productId: string | null) => {
+  const rows = await purchases(itemId, productId)
+  return rows.map(({ amount }) => amount)
+}
+
+describe('the purchases of an item or a product', () => {
+  beforeEach(async () => {
+    await insertItem('powder')
+    await insertItem('bread')
+    for (const id of ['persil', 'ariel']) {
+      await tx.execute(
+        'INSERT INTO products (id, name, item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [id, id, 'powder', 'now', 'now'],
+      )
+    }
+  })
+
+  it('are those of the item with no product, or of the one product', async () => {
+    const bought = { itemId: 'powder', quantity: 1000 }
+    await addTransaction(draft({ ...bought, amount: 1 }))
+    await addTransaction(draft({ ...bought, amount: 2, productId: 'persil' }))
+    await addTransaction(draft({ ...bought, amount: 3, productId: 'ariel' }))
+    await addTransaction(draft({ ...bought, amount: 4, itemId: 'bread' }))
+
+    expect(await purchasedAmounts('powder', null)).toEqual([-1])
+    expect(await purchasedAmounts('powder', 'persil')).toEqual([-2])
+    expect(await purchasedAmounts('bread', null)).toEqual([-4])
+  })
+
+  it('leave out money in and lines with no quantity', async () => {
+    await addTransaction(draft({ itemId: 'powder', quantity: 1000, categoryId: seed.income }))
+    await addTransaction(draft({ itemId: 'powder' }))
+    await addTransaction(draft({ itemId: 'powder', quantity: 1000, amount: 7 }))
+
+    expect(await purchasedAmounts('powder', null)).toEqual([-7])
+  })
+
+  it('come newest first, by date and then by creation time', async () => {
+    for (const [amount, date, time] of [
+      [1, '2026-12-02', '2026-12-10T10:00:00.000Z'],
+      [2, '2026-12-12', '2026-12-12T10:00:00.000Z'],
+      [3, '2026-12-12', '2026-12-12T11:00:00.000Z'],
+      [4, '2026-12-01', '2026-12-13T10:00:00.000Z'],
+    ] as const) {
+      const { id } = await addTransaction(draft({ itemId: 'powder', quantity: 1000, amount, date }))
+      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [time, id])
+    }
+
+    expect(await purchasedAmounts('powder', null)).toEqual([-3, -2, -1, -4])
+  })
+
+  it('have the currency of their wallet, the quantity, the shop and the date', async () => {
+    await insertShop()
+    await insertUsdRate(3.5, '2026-01-01')
+    const row = await addTransaction(
+      draft({ itemId: 'powder', quantity: 2000, walletId: seed.usdWallet, shopId: 'ak-gaya' }),
+    )
+
+    expect(await purchases('powder', null)).toEqual([
+      {
+        itemId: 'powder',
+        productId: null,
+        amount: -1500,
+        currency: 'USD',
+        quantity: 2000,
+        unitId: null,
+        sizeQuantity: null,
+        sizeUnitId: null,
+        shopId: 'ak-gaya',
+        date: '2026-12-18',
+        createdAt: row.created_at,
+      },
     ])
   })
 })
