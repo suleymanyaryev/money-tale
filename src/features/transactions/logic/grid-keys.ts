@@ -18,7 +18,8 @@ export type GridAction =
 
 interface Size {
   rows: number
-  cols: number
+  /** The columns the keys walk, left to right, by their index in the grid's fields. */
+  cols: number[]
 }
 
 export function gridKey(
@@ -72,7 +73,7 @@ function selectedKey(
       kind: 'select',
       to: {
         row: Math.min(size.rows - 1, Math.max(0, row + down)),
-        col: Math.min(size.cols - 1, Math.max(0, col + right)),
+        col: size.cols[size.cols.indexOf(col) + right] ?? col,
       },
     }
   }
@@ -81,16 +82,18 @@ function selectedKey(
     : edits.find(([key]) => matchesShortcut(press, key))?.[1]
 }
 
-function nextField(row: number, col: number, size: Size): GridMove {
-  if (col + 1 < size.cols) {
-    return { row, col: col + 1 }
+function nextField(row: number, col: number, { rows, cols }: Size): GridMove {
+  const next = cols[cols.indexOf(col) + 1]
+  if (next !== undefined) {
+    return { row, col: next }
   }
-  return row + 1 < size.rows ? { row: row + 1, col: 0 } : { row, col }
+  return row + 1 < rows ? { row: row + 1, col: cols[0]! } : { row, col }
 }
 
-function previousField(row: number, col: number, size: Size): GridMove {
-  if (col > 0) {
-    return { row, col: col - 1 }
+function previousField(row: number, col: number, { cols }: Size): GridMove {
+  const previous = cols[cols.indexOf(col) - 1]
+  if (previous !== undefined) {
+    return { row, col: previous }
   }
-  return row > 0 ? { row: row - 1, col: size.cols - 1 } : { row, col }
+  return row > 0 ? { row: row - 1, col: cols.at(-1)! } : { row, col }
 }

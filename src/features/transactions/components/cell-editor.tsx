@@ -22,6 +22,7 @@ interface CellEditorProps {
     units: { id: string; name: string }[]
     products: Product[]
     onReceipt?: boolean
+    folded?: boolean
   }
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
   keepsWhenLeft?: boolean

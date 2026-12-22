@@ -83,7 +83,7 @@ const meta = preview.meta({
   beforeEach: () => {
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
-  decorators: [(Story) => <div className="w-[860px]">{Story()}</div>],
+  decorators: [(Story) => <div className="w-[1064px]">{Story()}</div>],
   parameters: { layout: 'fullscreen' },
 })
 
@@ -210,5 +210,53 @@ export const ARefusedQuantity = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Not kept. Use at most 3 decimals.')).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '1.2345' })).toBeInvalid()
+  },
+})
+
+const full = {
+  ...packs,
+  itemId: 'long',
+  amount: -123_456_789,
+  personIds: ['wife', 'my-son'],
+  tagIds: ['home-ag', 'my-tag'],
+  eventId: 'ramadan',
+  shopId: 'ak-gaya',
+  note: 'for the guests who come on Friday',
+  toFinish: true,
+}
+
+const neverSideways = async (grid: HTMLElement) => {
+  const scroller = grid.parentElement!
+  await expect(scroller.scrollWidth).toBe(scroller.clientWidth)
+}
+
+export const ANarrowPane = meta.story({
+  args: {
+    rows: [
+      row('a', full),
+      row('b', { eventId: 'ramadan' }),
+      row('c', { quantity: 1210, unitId: 'kg' }),
+    ],
+    items: [
+      { id: 'ride', name: 'Ride' },
+      { id: 'long', name: 'Labneh cheese with olive oil and herbs' },
+    ],
+  },
+  decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('columnheader', { name: 'Event' })).toBeNull()
+    await expect(canvas.queryByRole('columnheader', { name: 'Note' })).toBeNull()
+    await expect(
+      canvas.getByText('^Ramadan_2026 shop:Ak_gaya ? ; for the guests who come on Friday'),
+    ).toBeVisible()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
+export const ANarrowPaneOnAReceipt = meta.story({
+  args: { ...ANarrowPane.input.args, onReceipt: true },
+  decorators: [(Story) => <div className="w-[456px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    await neverSideways(canvas.getByRole('grid'))
   },
 })
