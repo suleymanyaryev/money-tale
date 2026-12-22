@@ -5,6 +5,7 @@ import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { periodText } from './period'
 import { quantityText } from './quantity-text'
 
 export const detailFields = [
@@ -15,6 +16,7 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'period',
   'wallet',
   'people',
   'tags',
@@ -98,6 +100,9 @@ export function storedAs(
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
     }
+    case 'period': {
+      return monthsStored(row)
+    }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
     }
@@ -126,6 +131,15 @@ export function storedAs(
       return linkedOne(row.receiptId)
     }
   }
+}
+
+function monthsStored({ periodStart, periodEnd }: ListedTransaction) {
+  if (periodStart === null) {
+    return 'none'
+  }
+  return periodStart === periodEnd
+    ? `one month, ${periodStart}`
+    : `from ${periodStart} to ${periodEnd}`
 }
 
 const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
@@ -177,6 +191,7 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    row.periodStart !== null && `period:${periodText(row)}`,
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),
