@@ -32,7 +32,7 @@ import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
 
 interface QuickLineProps {
-  categories: { id: string; name: string }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' }[]
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
@@ -109,7 +109,7 @@ export function QuickLine({
   const reading = read(line.text)
   const { typing, fields } = reading
   const purchases = usePurchases(fields?.itemId ?? null, fields?.productId ?? null)
-  const last = fields && lastPrice(purchases, fields)
+  const last = fields && !fields.refund ? lastPrice(purchases, fields) : undefined
   const lists = {
     items,
     categories,

@@ -2,6 +2,7 @@ import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
+import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
@@ -15,6 +16,7 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'refund',
   'wallet',
   'people',
   'tags',
@@ -32,6 +34,9 @@ export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
 export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
   shownOnlyFields.some((shownOnly) => shownOnly === field)
+
+export const isMark = (field: DetailField): field is MarkField =>
+  field === 'refund' || field === 'finish'
 
 export const signedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
@@ -97,6 +102,9 @@ export function storedAs(
       return row.priceBeforeDiscount === null
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
+    }
+    case 'refund': {
+      return row.refund ? 'money in, expense category' : 'none'
     }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
@@ -177,6 +185,7 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    row.refund === 1 && '!refund',
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

@@ -17,6 +17,7 @@ const saved = {
   note: 'x',
   toFinish: 1,
   priceBeforeDiscount: -600,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -63,6 +64,7 @@ describe('the rows of the batch grid', () => {
         note: 'x',
         toFinish: true,
         priceBeforeDiscount: -600,
+        refund: false,
         quantity: null,
         unitId: null,
         sizeQuantity: null,
@@ -89,6 +91,13 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a', 'b'], [], { a: empty, b: given }, top)
 
     expect(rows.map(({ priceBeforeDiscount }) => priceBeforeDiscount)).toEqual([null, 600])
+  })
+
+  it('keep the refund mark of a saved row, and the one an empty row was given', () => {
+    const back = { ...saved, amount: 500, refund: 1 }
+    const rows = gridRows(['t1', 'a'], [back], { a: { ...empty, refund: true } }, top)
+
+    expect(rows.map(({ refund }) => refund)).toEqual([true, true])
   })
 
   it('give an empty row no people', () => {

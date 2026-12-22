@@ -11,6 +11,7 @@ import {
   type CellEnd,
   type CellField,
   type GridRow,
+  type MarkField,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
@@ -36,7 +37,7 @@ const listOf = {
   unit: 'units',
 } as const
 
-type KeptField = CellField | 'finish'
+type KeptField = CellField | MarkField
 
 function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
@@ -177,13 +178,13 @@ export async function stepReceiptDate(days: number) {
   await change
 }
 
-/** "To finish" is a yes or no, so it is switched and not typed. */
-export async function switchFinish(row: GridRow) {
+export async function switchMark(row: GridRow, field: MarkField) {
+  const isOn = field === 'refund' ? row.refund : row.toFinish
   await keepOrReject(
     row.id,
-    'finish',
-    () => (row.toFinish ? 'no' : 'yes'),
-    () => changeTransaction(row.id, { toFinish: !row.toFinish }),
+    field,
+    () => (isOn ? 'no' : 'yes'),
+    () => changeTransaction(row.id, field === 'refund' ? { refund: !isOn } : { toFinish: !isOn }),
   )
 }
 
@@ -237,6 +238,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     note: filled.note,
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
+    refund: filled.refund ?? false,
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,

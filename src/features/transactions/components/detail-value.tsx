@@ -25,6 +25,9 @@ export function DetailValue({ field, row, text, look, currency, rejection }: Det
   if (field === 'category') {
     return <CategoryLabel look={look} size={18} />
   }
+  if (field === 'refund') {
+    return row.refund ? 'yes' : 'no'
+  }
   if (field === 'finish') {
     return row.toFinish ? 'yes' : 'no'
   }

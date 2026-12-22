@@ -16,6 +16,7 @@ const draft = (note: string): TransactionLine => ({
   note,
   toFinish: true,
   priceBeforeDiscount: null,
+  refund: false,
   quantity: null,
   unitId: null,
   sizeQuantity: null,

@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
-import type { CellEnd, CellField } from '../logic/cell-value'
+import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
@@ -22,7 +22,7 @@ import { savedRow } from '../logic/grid-rows'
 import type { LastUsed } from '../logic/quick-line'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
-import { editCell, editStart, switchFinish } from '../utils/edit-cell'
+import { editCell, editStart, switchMark } from '../utils/edit-cell'
 import { focusList } from '../utils/focus-list'
 import { continueReceipt } from '../utils/receipt-actions'
 import { DetailsRow } from './details-row'
@@ -52,10 +52,12 @@ export function DetailsPane({
   categories,
   wallets,
 }: DetailsPaneProps) {
+  const category = categories.find(({ id }) => id === row.categoryId)
   const fields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
-      (field !== 'price per unit' || row.quantity !== null),
+      (field !== 'price per unit' || row.quantity !== null) &&
+      (field !== 'refund' || category?.kind === 'expense'),
   )
   // One that is not shown, as the product of a transaction with none, gives way to the next.
   const field = useDetails((state) => state.field)
@@ -71,7 +73,6 @@ export function DetailsPane({
     }
   }, [focus, current, editing])
   const wallet = wallets.find(({ id }) => id === row.walletId)!
-  const category = categories.find(({ id }) => id === row.categoryId)
   const productName = names.products.find(({ id }) => id === row.productId)?.name
   const saved = savedRow(row)
   const lists = {
@@ -105,7 +106,7 @@ export function DetailsPane({
     } else if (action.kind === 'edit') {
       useDetails.setState({ editing: editStart(saved, place.field as CellField, lists) })
     } else if (action.kind === 'switch') {
-      void switchFinish(saved)
+      void switchMark(saved, place.field as MarkField)
     } else if (action.kind === 'list') {
       focusList()
     }

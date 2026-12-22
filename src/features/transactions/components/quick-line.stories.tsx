@@ -18,8 +18,8 @@ const meta = preview.meta({
   component: QuickLine,
   args: {
     categories: [
-      { id: 'taxi', name: 'Taxi' },
-      { id: 'salary', name: 'Salary' },
+      { id: 'taxi', name: 'Taxi', kind: 'expense' },
+      { id: 'salary', name: 'Salary', kind: 'income' },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },

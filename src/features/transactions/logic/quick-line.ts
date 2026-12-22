@@ -25,6 +25,7 @@ type Piece =
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
+  | { kind: 'refund'; start: number; end: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -46,6 +47,7 @@ export interface TransactionLine extends QuantityOrNone {
   toFinish: boolean
   /** Unsigned, and more than the amount. */
   priceBeforeDiscount: number | null
+  refund: boolean
 }
 
 /** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
@@ -61,6 +63,7 @@ interface ReadFields extends QuantityOrNone {
   priceBeforeDiscount: number | null
   /** The percent typed, when the amount is what it left. */
   percentOff?: string
+  refund: boolean
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
   categorySource?: 'typed' | 'item' | 'product'
@@ -149,7 +152,7 @@ export interface Product extends UnitAndSize {
 interface QuickLineInput extends LastUsed {
   text: string
   /** The active ones. */
-  categories: Named[]
+  categories: (Named & { kind: 'expense' | 'income' })[]
   /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
@@ -176,7 +179,6 @@ const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
-  { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
   { is: (word) => word.startsWith('period:'), reason: 'Periods come in milestone 8.' },
   { is: (word) => word.startsWith('orig:'), reason: 'The original amount comes in milestone 8.' },
@@ -199,6 +201,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   amount: 'amount',
   quantity: 'quantity',
   discount: 'discount',
+  refund: '!refund mark',
   category: 'category',
   wallet: 'wallet',
   finish: '? mark',
@@ -279,26 +282,33 @@ export function readQuickLine({
 
   const amount = first(single, 'amount')
   const discount = readDiscount(first(single, 'discount'), amount?.minor)
-  const pieces = single.map((piece) =>
-    piece.kind === 'discount' && discount.reason
-      ? {
-          kind: 'unreadable' as const,
-          start: piece.start,
-          end: piece.end,
-          reason: discount.reason,
-        }
-      : piece,
+  const productId = first(single, 'product')?.id
+  const product = products.find(({ id }) => id === productId)
+  const itemId = product?.itemId ?? first(single, 'item')?.id ?? null
+  // The category last used may have been archived since.
+  const active = (last: string | undefined) => categories.find(({ id }) => id === last)?.id
+  const filled = readCategory(
+    first(single, 'category')?.id,
+    active(lastProductCategories[product?.id ?? '']),
+    active(lastCategories[itemId ?? '']),
   )
+  const { categoryId } = filled
+  const ofExpense = categories.find(({ id }) => id === categoryId)?.kind === 'expense'
+  const refused: Partial<Record<Piece['kind'], string>> = {
+    discount: discount.reason,
+    refund: ofExpense ? undefined : 'A refund needs an expense category.',
+  }
+  const pieces = single.map((piece): Piece => {
+    const { kind, start, end } = piece
+    const reason = refused[kind]
+    return reason ? { kind: 'unreadable', start, end, reason } : piece
+  })
 
   const linkedPeople = readLinked(text, pieces, 'person', receipt?.personIds)
   const linkedTags = readLinked(text, pieces, 'tag', receipt?.tagIds)
   const warnings = [
     ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
-  const productId = first(pieces, 'product')?.id
-  const product = products.find(({ id }) => id === productId)
-  const itemId = product?.itemId ?? first(pieces, 'item')?.id ?? null
-  const category = first(pieces, 'category')
   const wallet = first(pieces, 'wallet')
   const typedDate = first(pieces, 'date')
   const event = first(pieces, 'event')
@@ -310,14 +320,6 @@ export function readQuickLine({
     lastUnitId(itemId, lastUnits, units),
   )
   const typedFinish = first(pieces, 'finish')
-  // The category last used may have been archived since.
-  const active = (last: string | undefined) => categories.find(({ id }) => id === last)?.id
-  const filled = readCategory(
-    category?.id,
-    active(lastProductCategories[product?.id ?? '']),
-    active(lastCategories[itemId ?? '']),
-  )
-  const { categoryId } = filled
   const noCategory = categoryId ? undefined : ('no category' as const)
   const top = receipt ? 'receipt' : 'top'
   const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
@@ -328,6 +330,7 @@ export function readQuickLine({
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
+    refund: first(pieces, 'refund') !== undefined,
     ...filled,
     itemId,
     productId: product?.id ?? null,
@@ -371,6 +374,7 @@ export function readQuickLine({
     note: fields.note ?? '',
     toFinish: fields.toFinish,
     priceBeforeDiscount: fields.priceBeforeDiscount,
+    refund: fields.refund,
     quantity: fields.quantity,
     unitId: fields.unitId,
     sizeQuantity: fields.sizeQuantity,
@@ -532,6 +536,9 @@ export function readSlots(
     ) {
       slots.push(word)
       i++
+    } else if (word.text.startsWith('!')) {
+      slots.push([readRefund(word)])
+      i++
     } else if (word.text === '?') {
       slots.push([{ kind: 'finish', start: word.start, end: word.end }])
       i++
@@ -646,6 +653,11 @@ function readDate(word: Word, today: string): Piece {
     ? { kind: 'date', start, end, date }
     : { kind: 'unreadable', start, end, reason: dayHelp }
 }
+
+const readRefund = (word: Word): Piece =>
+  word.text === '!refund'
+    ? { kind: 'refund', start: word.start, end: word.end }
+    : unread([word], 'Only !refund goes after !.')
 
 const endsName = (word: string) =>
   word === '?' ||

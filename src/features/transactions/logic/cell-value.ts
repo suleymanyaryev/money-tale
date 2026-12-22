@@ -60,6 +60,9 @@ export type CellField =
   | 'printed total'
   | 'discount'
 
+/** A yes or no, which the details pane switches and nobody types as a field. */
+export type MarkField = 'refund' | 'finish'
+
 /**
  * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
  * wait for its quantity.
@@ -85,6 +88,8 @@ export interface GridRow extends QuantityOrNone {
   toFinish: boolean
   /** Signed or not as the amount is. */
   priceBeforeDiscount: number | null
+  /** Money back. Only a row with an expense category can be one. */
+  refund: boolean
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
 }
@@ -137,6 +142,7 @@ export interface CellChange extends Partial<QuantityOrNone> {
   note?: string
   toFinish?: boolean
   priceBeforeDiscount?: number | null
+  refund?: boolean
   printedTotal?: number | null
   /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
   discount?: Discount | null
@@ -283,12 +289,11 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:`, `shop:` and `was:`, as in the quick line. A missing `?`, `shop:` or `was:` clears
- * the mark, the shop or the price before discount, a missing date keeps the day. A folded grid adds
- * `^`, which works as `shop:` does.
+ * The words of the quick line that have no cell of their own. A missing one clears what it stands
+ * for, but a missing date keeps the day. A folded grid adds `^`.
  */
 function readMoreWords(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = { toFinish: false, priceBeforeDiscount: null }
+  const change: CellChange = { toFinish: false, priceBeforeDiscount: null, refund: false }
   const shopWords: string[] = []
   const eventWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
@@ -351,10 +356,12 @@ function readMore(typed: string, lists: NamedLists): CellReading {
 function onlyInMore({ onReceipt, folded }: NamedLists) {
   if (folded) {
     return onReceipt
-      ? 'Only ^, ?, was: and ; go in More.'
-      : 'Only ^, ?, date:, shop:, was: and ; go in More.'
+      ? 'Only ^, ?, was:, !refund and ; go in More.'
+      : 'Only ^, ?, date:, shop:, was:, !refund and ; go in More.'
   }
-  return onReceipt ? 'Only ? and was: go in More.' : 'Only ?, date:, shop: and was: go in More.'
+  return onReceipt
+    ? 'Only ?, was: and !refund go in More.'
+    : 'Only ?, date:, shop:, was: and !refund go in More.'
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -372,7 +379,9 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
     const price = readWas(word, lists.currency)
     return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
   }
-  return { ok: false, reason: onlyInMore(lists) }
+  return word === '!refund' && !earlier.refund
+    ? { ok: true, change: { refund: true } }
+    : { ok: false, reason: onlyInMore(lists) }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -507,7 +516,15 @@ function moreText(row: GridRow, lists: NamedLists) {
   const price = beforeDiscountText(row, lists.currency)
   const event = lists.folded ? eventText(row.eventId, lists.events) : ''
   const note = lists.folded && row.note && `; ${row.note}`
-  return [event, date, shop, price && `was:${price}`, row.toFinish ? '?' : '', note]
+  return [
+    event,
+    date,
+    shop,
+    price && `was:${price}`,
+    row.refund && '!refund',
+    row.toFinish ? '?' : '',
+    note,
+  ]
     .filter(Boolean)
     .join(' ')
 }
@@ -516,4 +533,5 @@ const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: Currency
   priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
-export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`
+export const rejectionKey = (rowId: string, field: CellField | MarkField | '') =>
+  `${rowId}:${field}`

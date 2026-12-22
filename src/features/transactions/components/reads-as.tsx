@@ -126,6 +126,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
+    ...(fields.refund ? [{ field: 'Refund', value: 'yes', source: 'typed' }] : []),
     {
       field: 'Category',
       value: category?.name ?? 'none',

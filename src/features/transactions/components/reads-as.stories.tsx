@@ -4,8 +4,8 @@ import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { ReadsAs } from './reads-as'
 
 const categories = [
-  { id: 'taxi', name: 'Taxi' },
-  { id: 'salary', name: 'Salary' },
+  { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
+  { id: 'salary', name: 'Salary', kind: 'income' as const },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -104,6 +104,21 @@ export const WithAPercentOff = meta.story({
     await expect(canvas.getByText('270.00 TMT')).toBeVisible()
     await expect(canvas.getByText('10% off')).toBeVisible()
     await expect(canvas.getByText('300.00 TMT')).toBeVisible()
+  },
+})
+
+export const ARefund = meta.story({
+  args: args('potato 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Refund')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ARefundOfIncome = meta.story({
+  args: args('/salary 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/A refund needs an expense category/)).toBeVisible()
   },
 })
 

@@ -18,6 +18,7 @@ const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransact
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,

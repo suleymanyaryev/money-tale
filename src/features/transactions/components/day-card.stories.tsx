@@ -57,6 +57,7 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -156,6 +157,21 @@ export const WithAnEvent = meta.story({
 
 export const Income = meta.story({
   args: { card: card([row('a', { categoryId: 'salary', amount: 900_000 })], 900_000) },
+})
+
+export const ARefund = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { itemId: 'potato', amount: -5000 }),
+        row('b', { itemId: 'potato', amount: 1200, refund: 1, note: 'returned, was expired' }),
+      ],
+      -3800,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /refund \+12\.00 TMT/ })).toBeVisible()
+  },
 })
 
 export const SeveralRows = meta.story({
