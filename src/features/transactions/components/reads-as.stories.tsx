@@ -173,6 +173,7 @@ export const ATransfer = meta.story({
       'From',
       'To',
       'Amount',
+      'Fee',
       'Tags',
       'Date',
       'Note',
@@ -191,6 +192,7 @@ export const AnExchangeFromTheAmountIn = meta.story({
       'Amount out',
       'Amount in',
       'Rate',
+      'Fee',
       'Tags',
       'Date',
       'Note',
@@ -205,6 +207,14 @@ export const AnExchangeFromTheRate = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('100.00 USD').nextSibling).toHaveTextContent('worked out')
     await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ATransferWithAFee = meta.story({
+  args: args('$cash > $card 520 fee:5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('5.00 TMT')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })

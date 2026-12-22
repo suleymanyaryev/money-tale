@@ -166,7 +166,8 @@ function transferRows(
   wallets: ReadsAsProps['wallets'],
   tags: MarkerNames['tags'],
 ): ReadsAsField[] {
-  const { fromWalletId, toWalletId, amountOut, currency, tagIds, date, dateSource, note } = fields
+  const { fromWalletId, toWalletId, amountOut, fee, currency, tagIds, date, dateSource, note } =
+    fields
   const exchange = exchangeRows(fields)
   const side = (field: 'From' | 'To', walletId: string | undefined): ReadsAsField => {
     const wallet = wallets.find(({ id }) => id === walletId)
@@ -179,6 +180,9 @@ function transferRows(
     side('To', toWalletId),
     transferAmount(exchange.length > 0 ? 'Amount out' : 'Amount', amountOut, currency, 'typed'),
     ...exchange,
+    fee === undefined
+      ? { field: 'Fee', value: '—', source: '', muted: true }
+      : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
     {
       field: 'Tags',
       value: tagsText(tagIds, tags) || '—',

@@ -12,12 +12,14 @@ export interface TransferDraft {
   amountOut: number
   /** Unsigned minor units of the to wallet's currency. Only an exchange needs it. */
   amountIn?: number | null
+  /** What the bank took, in unsigned minor units of the from wallet's currency. */
+  fee?: number
   /** A repeated id is stored once. */
   tagIds: string[]
   note: string
 }
 
-/** Writes the two halves of a transfer, which are rows like any other (docs/adr/0002). */
+/** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
 export const addTransfer = (draft: TransferDraft) =>
   powerSync.writeTransaction(async (tx) => {
     if (!draft.date) {
@@ -28,6 +30,9 @@ export const addTransfer = (draft: TransferDraft) =>
     }
     if (!draft.amountOut) {
       throw new IntegrityError('A transfer needs an amount')
+    }
+    if (draft.fee !== undefined && draft.fee <= 0) {
+      throw new IntegrityError('A fee must be above zero.')
     }
     if (draft.fromWalletId === draft.toWalletId) {
       throw new IntegrityError('A transfer is between two different wallets.')
@@ -48,10 +53,11 @@ export const addTransfer = (draft: TransferDraft) =>
 
     const transferId = crypto.randomUUID()
     const now = Date.now()
-    const half = async (
+    const rowOf = async (
       wallet: Database['wallets'],
       amount: number,
       place: number,
+      { categoryId, note }: { categoryId: string; note: string },
     ): Promise<Database['transactions']> => {
       // Inside a day only the time orders the rows, so no two of a transfer share one.
       const at = new Date(now + place).toISOString()
@@ -61,10 +67,10 @@ export const addTransfer = (draft: TransferDraft) =>
         wallet_id: wallet.id,
         amount,
         rate: await rateOn(tx, wallet.currency, draft.date),
-        category_id: 'transfer',
+        category_id: categoryId,
         item_id: null,
         product_id: null,
-        note: draft.note,
+        note,
         to_finish: 0,
         created_at: at,
         updated_at: at,
@@ -84,8 +90,9 @@ export const addTransfer = (draft: TransferDraft) =>
         transfer_id: transferId,
       }
     }
-    const out = await half(from, -draft.amountOut, 0)
-    const into = await half(to, amountIn, 1)
+    const ofHalf = { categoryId: 'transfer', note: draft.note }
+    const out = await rowOf(from, -draft.amountOut, 0, ofHalf)
+    const into = await rowOf(to, amountIn, 1, ofHalf)
     for (const row of [out, into]) {
       await insertRow(tx, row)
       for (const tagId of tagIds) {
@@ -96,5 +103,10 @@ export const addTransfer = (draft: TransferDraft) =>
         })
       }
     }
-    return { out, into }
+    if (draft.fee === undefined) {
+      return { out, into }
+    }
+    const fee = await rowOf(from, -draft.fee, 2, { categoryId: 'commission', note: '' })
+    await insertRow(tx, fee)
+    return { out, into, fee }
   })

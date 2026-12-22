@@ -11,6 +11,8 @@ export interface TransferLine {
   amountOut: number
   /** Unsigned minor units of the to wallet's currency, for an exchange. */
   amountIn: number | null
+  /** In the from wallet's currency too. */
+  fee?: number
   tagIds: string[]
   note: string
 }
@@ -30,6 +32,7 @@ export interface TransferFields {
   exchangeRate?: ExchangeRate
   /** The amount in is worked out when the rate is typed, and typed when the rate is worked out. */
   rateSource?: 'typed' | 'worked out'
+  fee?: number
   tagIds: string[]
   date: string
   dateSource: 'typed' | 'top'
@@ -43,6 +46,7 @@ const allowed = new Set<Piece['kind']>([
   'amount',
   'amount in',
   'rate',
+  'fee',
   'tag',
   'dropped tag',
   'date',
@@ -133,6 +137,7 @@ export function readTransfer({
   })
   const typedDate = pieces.find((piece) => piece.kind === 'date')
   const amountOut = pieces.find((piece) => piece.kind === 'amount')?.minor
+  const fee = pieces.find((piece) => piece.kind === 'fee')?.minor
   const transferFields: TransferFields = {
     currency,
     fromWalletId: from?.id,
@@ -140,6 +145,7 @@ export function readTransfer({
     amountOut,
     toCurrency,
     ...(isExchange && readExchange(pieces, { amountOut, currency, toCurrency, mainCurrency })),
+    fee,
     tagIds: tags.ids,
     date: typedDate?.date ?? date,
     dateSource: typedDate ? 'typed' : 'top',
@@ -169,6 +175,7 @@ export function readTransfer({
       toWalletId: to.id,
       amountOut,
       amountIn: amountIn ?? null,
+      fee,
       tagIds: tags.ids,
       note,
     },

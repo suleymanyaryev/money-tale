@@ -392,7 +392,7 @@ beforeEach(() => {
     return Promise.resolve({ id: row.id })
   })
   addTransfer.mockReset().mockImplementation((draft: TransferLine) => {
-    const { date, fromWalletId, toWalletId, amountOut, amountIn, tagIds, note } = draft
+    const { date, fromWalletId, toWalletId, amountOut, amountIn, fee, tagIds, note } = draft
     const arrived = amountIn ?? amountOut
     const half = (
       [walletId, amount]: [string, number],
@@ -417,9 +417,13 @@ beforeEach(() => {
     ]
     const out = half(left!, came!)
     const into = half(came!, left!)
-    stored.rows = [...stored.rows!, out, into]
+    const ofFee = { categoryId: 'commission', date, walletId: fromWalletId }
+    const fees = fee
+      ? [{ ...saved(`t${++count}`, { ...ofFee, amount: fee }), transferId: 'transfer-1' }]
+      : []
+    stored.rows = [...stored.rows!, out, into, ...fees]
     live.changed()
-    return Promise.resolve({ out: { id: out.id }, into: { id: into.id } })
+    return Promise.resolve({ out: { id: out.id }, into: { id: into.id }, fee: fees[0] })
   })
   stored.openReceipt = undefined
   stored.receipts = {}
@@ -1392,6 +1396,29 @@ describe('a transfer', () => {
     expect(rowOf(today, /To Cash/).textContent).toContain('−100.00 USD')
     await user.selectOptions(wallets(), 'cash')
     expect(rowOf(today, /From Dollars/).textContent).toContain('+1,950.00 TMT')
+  })
+
+  it('has its fee on its row, which counts as money out', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '$cash > $card 520 fee:5')
+    expect(box().getByText('Fee').nextSibling?.textContent).toBe('5.00 TMTtyped')
+    await user.keyboard('{Enter}')
+
+    expect(addTransfer).toHaveBeenCalledWith(expect.objectContaining({ fee: 500 }))
+    expect(within(day(today)).getAllByRole('listitem')).toHaveLength(1)
+    expect(rowOf(today, /Cash → Card/).textContent).toContain('fee 5.00 TMT')
+    expect(within(day(today)).getByText('−5.00 TMT')).toBeTruthy()
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getAllByText('−5.00')).toHaveLength(2)
+
+    await user.selectOptions(wallets(), 'cash')
+    expect(rowOf(today, /To Card/).textContent).toContain('fee 5.00 TMT')
+    expect(within(day(today)).getByText('−525.00 TMT')).toBeTruthy()
+
+    await user.selectOptions(wallets(), 'card')
+    expect(rowOf(today, /From Cash/).textContent).not.toContain('fee')
+    expect(within(day(today)).getAllByText('+520.00 TMT')).toHaveLength(1)
   })
 
   it('is one stop for the arrows, and its details have nothing to edit yet', async () => {

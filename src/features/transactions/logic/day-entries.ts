@@ -24,6 +24,8 @@ interface TransferEntry {
   kind: 'transfer'
   /** The first half the list has, which stands for the whole transfer. */
   half: MonthTransaction
+  /** Missing in the list of the to wallet too. */
+  fee?: MonthTransaction
 }
 
 export type DayEntry = ReceiptEntry | TransferEntry | { kind: 'transaction'; row: MonthTransaction }
@@ -35,12 +37,16 @@ export function dayEntries(
 ): DayEntry[] {
   const entries: DayEntry[] = []
   const receipts = new Map<string, ReceiptEntry>()
-  const transfers = new Set<string>()
+  const transfers = new Map<string, TransferEntry>()
   for (const row of rows) {
     if (row.transferId) {
-      if (!transfers.has(row.transferId)) {
-        transfers.add(row.transferId)
-        entries.push({ kind: 'transfer', half: row })
+      const transfer = transfers.get(row.transferId)
+      if (!transfer) {
+        const entry: TransferEntry = { kind: 'transfer', half: row }
+        transfers.set(row.transferId, entry)
+        entries.push(entry)
+      } else if (row.categoryId !== 'transfer') {
+        transfer.fee = row
       }
       continue
     }
