@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount } from '@/shared/money/money'
 import { readDay } from './days'
+import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { readWas, setOnReceipt } from './quick-line'
@@ -22,10 +23,10 @@ export type GridField = (typeof gridFields)[number]
 /**
  * The grid's fields, and those of the More cell that the details pane edits on their own.
  * `shop name` is the shop on a receipt's slip, with no `shop:` as nothing else goes there.
- * `printed total` is only on the slip.
+ * `printed total` and `discount` are only on the slip.
  */
 export type CellField =
-  GridField | 'date' | 'shop' | 'before discount' | 'shop name' | 'printed total'
+  GridField | 'date' | 'shop' | 'before discount' | 'shop name' | 'printed total' | 'discount'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -82,6 +83,8 @@ export interface CellChange {
   toFinish?: boolean
   priceBeforeDiscount?: number | null
   printedTotal?: number | null
+  /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
+  discount?: Discount | null
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -147,6 +150,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'printed total': {
       return readPrintedTotal(typed, lists.currency)
     }
+    case 'discount': {
+      return readDiscount(typed, lists.currency)
+    }
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
@@ -182,6 +188,21 @@ function readPrintedTotal(typed: string, currency: CurrencyCode): CellReading {
   return total.minor > 0
     ? { ok: true, change: { printedTotal: total.minor } }
     : { ok: false, reason: 'Type an amount above zero.' }
+}
+
+function readDiscount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { discount: null } }
+  }
+  const percent = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(typed)?.[1]
+  if (percent) {
+    return { ok: true, change: { discount: { percent: percent.replace(',', '.') } } }
+  }
+  if (!/^[\d\s.,-]+$/.test(typed)) {
+    return { ok: false, reason: 'Type a percent, such as 10%, or the paid total.' }
+  }
+  const total = parseAmount(typed, currency)
+  return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
@@ -348,6 +369,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'printed total': {
       return row.printedTotal ? editableAmount(row.printedTotal, lists.currency) : ''
+    }
+    case 'discount': {
+      return ''
     }
     case 'note': {
       return row.note
