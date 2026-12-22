@@ -1196,11 +1196,16 @@ describe('reading a rate', () => {
 })
 
 describe('a fee', () => {
-  it.each(['fee:5', 'fee:'])('%s on a line with no > is unreadable and names /commission', (piece) => {
-    const reason = 'Only a transfer has a fee. For a fee paid elsewhere, type /commission.'
-    expect(unreadable(`${piece} potato 20`)).toMatchObject([{ start: 0, end: piece.length, reason }])
-    expect(read(`20 ${piece}`).cannotSave).toBe(reason)
-  })
+  it.each(['fee:5', 'fee:'])(
+    '%s on a line with no > is unreadable and names /commission',
+    (piece) => {
+      const reason = 'Only a transfer has a fee. For a fee paid elsewhere, type /commission.'
+      expect(unreadable(`${piece} potato 20`)).toMatchObject([
+        { start: 0, end: piece.length, reason },
+      ])
+      expect(read(`20 ${piece}`).cannotSave).toBe(reason)
+    },
+  )
 })
 
 describe('reading a word that is no piece', () => {
