@@ -52,6 +52,7 @@ export interface TransferDraft {
 }
 
 const feeReason = 'A fee must be above zero.'
+const goneReason = 'The transfer no longer exists.'
 const sameWalletReason = 'A transfer is between two different wallets.'
 const unequalReason = (currency: string) =>
   `Both wallets are in ${currency}, so the two amounts must be equal.`
@@ -149,7 +150,7 @@ export const changeTransfer = (transferId: string, changes: TransferChange) =>
     const amountOut =
       changes.amountOut ?? (oneCurrency && changes.amountIn ? changes.amountIn : -old.out.amount)
     const amountIn = changes.amountIn ?? (oneCurrency ? amountOut : old.into.amount)
-    if (oneCurrency && amountOut !== amountIn) {
+    if (amountOut !== amountIn && oneCurrency) {
       throw new IntegrityError(unequalReason(from.currency))
     }
 
@@ -185,7 +186,7 @@ async function changeFee(
   old: Awaited<ReturnType<typeof readTransfer>>,
   { fee, date, wallet }: { fee?: number | null; date: string; wallet: Database['wallets'] },
 ) {
-  if (old.fee && fee === null) {
+  if (fee === null && old.fee) {
     await tx.execute('DELETE FROM transactions WHERE id = ?', [old.fee.id])
     return
   }
@@ -220,9 +221,7 @@ async function readTransfer(tx: WriteTx, transferId: string) {
   const out = halves.find(({ amount }) => amount < 0)
   const into = halves.find(({ amount }) => amount > 0)
   if (!out || !into) {
-    throw new IntegrityError(
-      'The transfer no longer exists. It may have been deleted in another tab.',
-    )
+    throw new IntegrityError(goneReason)
   }
   return { out, into, fee: rows.find((row) => row.category_id === 'commission') }
 }
@@ -318,3 +317,56 @@ const newRow = async (
   original_currency: null,
   transfer_id: transferId,
 })
+
+/** What `deleteTransfer` removed, which `restoreTransfer` puts back. */
+interface DeletedTransfer {
+  rows: Database['transactions'][]
+  tagLinks: Database['transaction_tags'][]
+}
+
+export const deleteTransfer = (transferId: string): Promise<DeletedTransfer> =>
+  powerSync.writeTransaction(async (tx) => {
+    const rows = await tx.getAll<Database['transactions']>(
+      'SELECT * FROM transactions WHERE transfer_id = ?',
+      [transferId],
+    )
+    if (rows.length === 0) {
+      throw new IntegrityError(goneReason)
+    }
+    const ofTransfer = 'transaction_id IN (SELECT id FROM transactions WHERE transfer_id = ?)'
+    const links = await tx.getAll<Database['transaction_tags']>(
+      `SELECT * FROM transaction_tags WHERE ${ofTransfer}`,
+      [transferId],
+    )
+    await tx.execute(`DELETE FROM transaction_tags WHERE ${ofTransfer}`, [transferId])
+    await tx.execute('DELETE FROM transactions WHERE transfer_id = ?', [transferId])
+    return { rows, tagLinks: links }
+  })
+
+/** Refused when a wallet or a tag has gone, or a wallet is archived, since. */
+export const restoreTransfer = (deleted: DeletedTransfer) =>
+  powerSync.writeTransaction(async (tx) => {
+    for (const row of deleted.rows) {
+      await readWallet(tx, row.wallet_id)
+    }
+    await assertAllExist(
+      tx,
+      tagLinks,
+      deleted.tagLinks.map((link) => link.tag_id),
+    )
+    for (const row of deleted.rows) {
+      await insertRow(tx, row)
+    }
+    for (const link of deleted.tagLinks) {
+      await insertLink(tx, tagLinks, link)
+    }
+  })
+
+/** Missing for an ordinary transaction and for one that has gone. */
+export async function transferIdOf(transactionId: string) {
+  const row = await powerSync.getOptional<Pick<Database['transactions'], 'transfer_id'>>(
+    'SELECT transfer_id FROM transactions WHERE id = ?',
+    [transactionId],
+  )
+  return row?.transfer_id ?? undefined
+}

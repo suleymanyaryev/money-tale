@@ -165,7 +165,17 @@ vi.mock('@/db/transactions', () => ({
   restoreTransaction,
 }))
 const addTransfer = vi.hoisted(() => vi.fn())
-vi.mock('@/db/transfers', () => ({ addTransfer }))
+const deleteTransfer = vi.hoisted(() => vi.fn())
+const restoreTransfer = vi.hoisted(() => vi.fn())
+vi.mock('@/db/transfers', () => ({
+  addTransfer,
+  deleteTransfer,
+  restoreTransfer,
+  transferIdOf: (id: string) => {
+    const row = stored.rows?.find((found) => found.id === id)
+    return Promise.resolve(row && 'transferId' in row ? row.transferId : undefined)
+  },
+}))
 const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
   closeReceipt: vi.fn(),
@@ -203,7 +213,9 @@ const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
+const saveRate = vi.hoisted(() => vi.fn())
 vi.mock('@/db/rates', () => ({
+  saveRate,
   ratesValidOnQuery: () => queries.rates,
   ratesQuery: queries.listedRates,
 }))
@@ -560,6 +572,17 @@ beforeEach(() => {
     })
   })
   restoreTransaction
+    .mockReset()
+    .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+  deleteTransfer.mockReset().mockImplementation((transferId: string) => {
+    const was = before()
+    stored.rows = stored.rows!.filter(
+      (row) => !('transferId' in row) || row.transferId !== transferId,
+    )
+    live.changed()
+    return Promise.resolve({ was })
+  })
+  restoreTransfer
     .mockReset()
     .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
   receipts.takeOutOfReceipt.mockReset().mockImplementation((id: string) => {
@@ -1448,6 +1471,57 @@ describe('a transfer', () => {
       'Nothing saved. A receipt holds only what was bought. Close it to type a transfer.',
     )
     expect(addTransfer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['all wallets', undefined, /Cash → Card/],
+    ['the from wallet', 'cash', /To Card/],
+    ['the to wallet', 'card', /From Cash/],
+  ])(
+    'is deleted whole with prefix d and comes back with prefix u in the list of %s',
+    async (_name, walletId, title) => {
+      const user = userEvent.setup()
+      render(<WithCommands />)
+      await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
+      await user.type(quickLine(), '/taxi 20{Enter}')
+      await user.type(quickLine(), '$card /taxi 30{Enter}')
+      if (walletId) {
+        await user.selectOptions(wallets(), walletId)
+      }
+      const listed = () =>
+        within(day(today))
+          .getAllByRole('listitem')
+          .map(({ textContent }) => textContent)
+      const before = listed()
+      await user.click(rowOf(today, title))
+
+      await prefix(user, 'd')
+      expect(deleteTransfer).toHaveBeenCalledExactlyOnceWith('transfer-1')
+      expect(deleteTransaction).not.toHaveBeenCalled()
+      expect(undoNow().text).toBe('Transfer deleted.')
+      expect(listed()).toEqual(before.slice(1))
+      const next = rowOf(today, walletId === 'card' ? /−30\.00/ : /−20\.00/).id
+      expect(chosen()).toEqual([next])
+      expect(focusedButton()).toBe(next)
+
+      await prefix(user, 'u')
+      expect(restoreTransfer).toHaveBeenCalledOnce()
+      expect(listed()).toEqual(before)
+    },
+  )
+
+  it('says why when it cannot come back', async () => {
+    restoreTransfer.mockRejectedValue(
+      new IntegrityError('“Card” is archived. Bring it back to use it.'),
+    )
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+    await user.click(rowOf(today, /Cash → Card/))
+
+    await prefix(user, 'd')
+    await prefix(user, 'u')
+    expect(undoNow().text).toBe('Not undone. “Card” is archived. Bring it back to use it.')
   })
 
   it('offers wallets after $ on both sides', async () => {
@@ -4159,6 +4233,80 @@ describe('the built-in categories', () => {
 const rateRow = () =>
   within(screen.getByRole('region', { name: 'Reads as' })).queryByText('Rate')?.parentElement
     ?.textContent
+
+describe('the offer to make a rate current', () => {
+  const offer = '1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?'
+  beforeEach(() => {
+    stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-01' }]
+    saveRate.mockReset().mockResolvedValue('r2')
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+
+  it('comes after an exchange, leaves the keyboard in the quick line, and one key takes it', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950{Enter}')
+    expect(screen.getByText(offer)).toBeTruthy()
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(saveRate).not.toHaveBeenCalled()
+    const rows = stored.rows
+
+    await prefix(user, 'u')
+    expect(saveRate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ currency: 'USD', rate: 19.5, startDate: '2026-12-18' }),
+    )
+    expect(useUndoStore.getState().message).toBeUndefined()
+    expect(stored.rows).toBe(rows)
+  })
+
+  it('is one message with the day when the exchange is saved on another', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950 date:12-10{Enter}')
+    expect(undoNow().text).toBe(`Saved on Thursday 10 December 2026. ${offer}`)
+
+    await user.click(screen.getByRole('button', { name: /^Make current/ }))
+    expect(saveRate).toHaveBeenCalledWith(expect.objectContaining({ startDate: '2026-12-10' }))
+  })
+
+  it('does not come at the rate of the list, whose day is still said, nor in one currency', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1920{Enter}')
+    await user.type(quickLine(), '$card > $cash 100{Enter}')
+    expect(addTransfer).toHaveBeenCalledTimes(2)
+    expect(useUndoStore.getState().message).toBeUndefined()
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1920 date:12-10{Enter}')
+    expect(undoNow().text).toBe('Saved on Thursday 10 December 2026.')
+  })
+
+  it('comes for an exchange among several lines', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.click(quickLine())
+    await user.paste('$dollars > $cash 100 = 1950\n/taxi 20')
+
+    await waitFor(() => expect(undoNow().text).toBe(offer))
+  })
+
+  it('says why when the rate is refused', async () => {
+    saveRate.mockRejectedValue(new IntegrityError('The main currency has no rate of its own.'))
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950{Enter}')
+
+    await prefix(user, 'u')
+    expect(undoNow().text).toBe('The main currency has no rate of its own.')
+  })
+})
 
 describe('the rate of one transaction', () => {
   beforeEach(() => {

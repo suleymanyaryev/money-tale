@@ -284,7 +284,13 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
  */
 export const changeTransaction = (id: string, changes: Partial<TransactionDraft>) =>
   powerSync.writeTransaction(async (tx) => {
-    assertAsReceiptSets(await readTransaction(tx, id), changes)
+    const old = await readTransaction(tx, id)
+    if (old.transfer_id) {
+      throw new IntegrityError(
+        'A transfer has only a date, wallets, amounts, tags, a note and a fee. They are changed on the whole transfer.',
+      )
+    }
+    assertAsReceiptSets(old, changes)
     return updateTransaction(tx, id, changes)
   })
 

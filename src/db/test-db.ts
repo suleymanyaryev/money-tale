@@ -107,7 +107,10 @@ function writeTransaction<T>(work: (tx: WriteTx) => Promise<T>) {
  */
 export function databaseMock() {
   return {
-    powerSync: { writeTransaction },
+    powerSync: {
+      writeTransaction,
+      getOptional: <T>(sql: string, params?: unknown[]) => latest!.getOptional<T>(sql, params),
+    },
     // Compiles queries as the app does, without running them.
     db: new Kysely<Database>({
       dialect: {

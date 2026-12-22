@@ -21,6 +21,19 @@ export const WithUndo = meta.story({
   },
 })
 
+export const WithAnAction = meta.story({
+  beforeEach: () =>
+    showMessage(
+      '1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?',
+      fn(async () => {}),
+      'Make current',
+    ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /^Make current/ })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()
+  },
+})
+
 export const Refused = meta.story({
   beforeEach: () => showMessage('Not undone. Another wallet is called “Cash” now.'),
   play: async ({ canvas }) => {
