@@ -39,7 +39,7 @@ export function readItem(
   typed: string,
   lists: Lists,
   row: RowValues,
-): { ok: true; change: PickedChange } | { ok: false; reason: string } {
+): { ok: true; change: PickedChange; unitFilled?: boolean } | { ok: false; reason: string } {
   if (!typed) {
     return { ok: true, change: { itemId: null, productId: null } }
   }
@@ -57,6 +57,7 @@ export function readItem(
   const leavesProduct = row.productId !== null && productBefore?.itemId !== itemId
   // A saved row can store a unit only beside a quantity.
   const takesUnit = row.unitId === null && (!row.saved || row.quantity !== null)
+  const unit = takesUnit ? usualUnit(itemId, product, lists) : {}
   return {
     ok: true,
     change: {
@@ -64,8 +65,9 @@ export function readItem(
       ...(product ? { productId: product.id } : leavesProduct && { productId: null }),
       // An income category would turn the sign of a saved amount.
       ...(!row.saved && row.categoryId === null && usualCategory(itemId, product, lists)),
-      ...(takesUnit && usualUnit(itemId, product, lists)),
+      ...unit,
     },
+    ...(unit.unitId && { unitFilled: true }),
   }
 }
 
@@ -89,7 +91,7 @@ export function usualUnit(
   itemId: string | null,
   product: Product | undefined,
   { units, lastUsed }: Pick<Lists, 'units' | 'lastUsed'>,
-) {
+): Partial<Omit<Quantity, 'quantity'>> {
   if (product) {
     const { unitId, sizeQuantity, sizeUnitId } = product
     return unitId ? { unitId, sizeQuantity, sizeUnitId } : {}

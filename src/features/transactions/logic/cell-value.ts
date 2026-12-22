@@ -142,7 +142,9 @@ export interface CellChange {
   discount?: Discount | null
 }
 
-export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
+export type CellReading =
+  /** `unitFilled` when the unit of the change comes from the item or product, and was not typed. */
+  { ok: true; change: CellChange; unitFilled?: boolean } | { ok: false; reason: string }
 
 const noValues: RowValues = {
   saved: true,

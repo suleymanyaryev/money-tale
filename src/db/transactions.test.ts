@@ -1108,6 +1108,13 @@ describe('the product', () => {
     expect(await usualOfAriel()).toEqual({ ...noUsual, unitId: 'bottle' })
   })
 
+  it('takes no unit that was filled in and not typed', async () => {
+    const filled = { quantity: 2000, unitId: 'kg', unitFilled: true }
+    const row = await addTransaction(draft({ productId: 'ariel', ...filled }))
+    expect(await stored(row.id)).toMatchObject({ product_id: 'ariel', unit_id: 'kg' })
+    expect(await usualOfAriel()).toEqual(noUsual)
+  })
+
   it('takes nothing from a line that is refused', async () => {
     const refused = draft({ productId: 'ariel', quantity: 1000, unitId: 'pack', sizeQuantity: 1 })
     await expect(addTransaction(refused)).rejects.toThrow(IntegrityError)

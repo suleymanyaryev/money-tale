@@ -25,6 +25,8 @@ export interface EmptyRow {
   quantity?: number | null
   /** Dropped with the size when the row is saved with no quantity. */
   unitId?: string | null
+  /** The unit was copied or came from the item or product, and was not typed. */
+  unitFilled?: boolean
   sizeQuantity?: number | null
   sizeUnitId?: string | null
   /** The id it was saved under, until the live query has the saved row to take its place. */

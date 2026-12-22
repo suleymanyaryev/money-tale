@@ -164,6 +164,8 @@ export interface TransactionDraft {
   /** Whole thousandths of the unit. */
   quantity?: number | null
   unitId?: string | null
+  /** Nobody typed the unit, so a product does not take it as its usual one. */
+  unitFilled?: boolean
   /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
   sizeQuantity?: number | null
   sizeUnitId?: string | null
@@ -233,7 +235,9 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     ...quantity,
   }
   await insertRow(tx, row)
-  await takeUsualUnit(tx, row)
+  if (!draft.unitFilled) {
+    await takeUsualUnit(tx, row)
+  }
   for (const [links, ids] of [
     [personLinks, personIds],
     [tagLinks, tagIds],

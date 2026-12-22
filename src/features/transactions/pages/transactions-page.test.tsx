@@ -1994,6 +1994,24 @@ describe('a product', () => {
     )
   })
 
+  it('is not told that a unit was typed when an item picked before it, or a repeat, filled it', async () => {
+    stored.products = [...stored.products, { id: 'ariel', name: 'Ariel', itemId: 'powder' }]
+    stored.lastUnits = [{ itemId: 'potato', unitId: 'kg' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const filled = { productId: 'ariel', quantity: 2000, unitId: 'kg', unitFilled: true }
+
+    await user.keyboard('{Alt>}r{/Alt}{Enter}potato{Tab}h{Enter}ariel{Tab}2{Tab}lll370{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(expect.objectContaining(filled))
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}lll370{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(expect.objectContaining(filled))
+
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}{Enter}pack{Tab}ll370{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...filled, unitId: 'unit-pack', unitFilled: false }),
+    )
+  })
+
   it('goes from a saved row when another item is picked, and when the cell is emptied', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)

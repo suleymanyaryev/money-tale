@@ -708,6 +708,7 @@ describe('the discount on a receipt', () => {
 })
 
 const kept = (change: object) => ({ ok: true, change })
+const filled = (change: object) => ({ ...kept(change), unitFilled: true })
 const refused = (reason: string) => ({ ok: false, reason })
 
 describe('the item cell', () => {
@@ -903,9 +904,9 @@ describe('the quantity cells', () => {
     it.each([true, false])(
       'fills the unit of a first quantity as the quick line, saved: %s',
       (saved) => {
-        expect(typed({ saved, itemId: 'potato' })).toEqual(kept({ quantity: 3000, unitId: 'kg' }))
+        expect(typed({ saved, itemId: 'potato' })).toEqual(filled({ quantity: 3000, unitId: 'kg' }))
         expect(typed({ saved, itemId: 'powder', productId: 'persil' })).toEqual(
-          kept({ quantity: 3000, ...usual }),
+          filled({ quantity: 3000, ...usual }),
         )
         expect(typed({ saved, itemId: 'powder', productId: 'ariel' })).toEqual(
           kept({ quantity: 3000 }),

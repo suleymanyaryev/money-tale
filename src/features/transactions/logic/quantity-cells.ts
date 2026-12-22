@@ -29,7 +29,8 @@ type QuantityChange = Partial<Omit<Quantity, 'quantity'>> & {
   amount?: number
 }
 
-type QuantityReading = { ok: true; change: QuantityChange } | { ok: false; reason: string }
+type QuantityReading =
+  { ok: true; change: QuantityChange; unitFilled?: boolean } | { ok: false; reason: string }
 
 const noSize = { sizeQuantity: null, sizeUnitId: null }
 
@@ -103,9 +104,11 @@ function readWhole(typed: string, lists: Lists, row: RowValues): QuantityReading
   // A product made just now may not be in the lists yet, and has no usual unit.
   const isKnown = row.productId === null || product !== undefined
   const fills = isKnown && row.quantity === null && row.unitId === null
+  const unit = fills ? usualUnit(row.itemId, product, lists) : {}
   return {
     ok: true,
-    change: { quantity: value.quantity, ...(fills && usualUnit(row.itemId, product, lists)) },
+    change: { quantity: value.quantity, ...unit },
+    ...(unit.unitId && { unitFilled: true }),
   }
 }
 
