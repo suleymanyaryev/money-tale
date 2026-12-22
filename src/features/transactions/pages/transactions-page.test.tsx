@@ -131,6 +131,7 @@ const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
   closeReceipt: vi.fn(),
   changeReceiptHeader: vi.fn(),
+  stepReceiptDate: vi.fn(),
   addReceiptLine: vi.fn(),
 }))
 vi.mock('@/db/receipts', () => ({
@@ -289,6 +290,11 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve()
   })
+  receipts.stepReceiptDate
+    .mockReset()
+    .mockImplementation(async (step: (date: string) => string) => {
+      await receipts.changeReceiptHeader({ date: step(stored.openReceipt!.date) })
+    })
   receipts.addReceiptLine.mockReset().mockImplementation((draft: Parameters<typeof saved>[1]) => {
     const { date, shopId, id } = stored.openReceipt!
     const receiptId = id ?? `r${++count}`
@@ -3625,6 +3631,61 @@ describe('a receipt', () => {
     expect(field('Printed total')).toHaveProperty('value', '25.00')
     expect(within(totalCheck()).getByText('5.00 missing')).toBeTruthy()
     expect(hasFocus(quickLine())).toBe(true)
+  })
+
+  it('marks a header change that one line cannot take, keeping it in its field with the reason', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    receipts.changeReceiptHeader.mockRejectedValueOnce(new IntegrityError('No USD rate on 1 Dec'))
+    await user.click(field('Date'))
+    await user.keyboard('{Control>}a{/Control}12-01{Tab}')
+    expect(field('Date')).toHaveProperty('value', '12-01')
+    expect(field('Date').getAttribute('aria-invalid')).toBe('true')
+    expect(slip().textContent).toContain('Not kept. No USD rate on 1 Dec')
+    expect(stored.openReceipt).toMatchObject({ date: '2026-12-18' })
+  })
+
+  it('steps its date with Alt+[ and Alt+], and the list goes to its month', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    act(() => useList.setState({ month: '2026-09' }))
+    await user.keyboard('{Alt>}[BracketLeft]{/Alt}')
+    expect(field('Date')).toHaveProperty('value', '2026-12-17')
+    expect(useList.getState().month).toBeUndefined()
+    await user.keyboard('{Alt>}[BracketRight][BracketRight]{/Alt}')
+    expect(field('Date')).toHaveProperty('value', '2026-12-19')
+    expect(hasFocus(quickLine())).toBe(true)
+    // The date for single lines is another one.
+    expect(stored.settings).not.toHaveProperty('add-pane-date')
+  })
+
+  it('keeps a refused step in the date field with the reason, until a step is taken', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    receipts.changeReceiptHeader.mockRejectedValueOnce(new IntegrityError('No USD rate on 17 Dec'))
+    await user.keyboard('{Alt>}[BracketLeft]{/Alt}')
+    expect(field('Date')).toHaveProperty('value', '2026-12-17')
+    expect(slip().textContent).toContain('Not kept. No USD rate on 17 Dec')
+    await user.keyboard('{Alt>}[BracketRight]{/Alt}')
+    expect(field('Date')).toHaveProperty('value', '2026-12-19')
+    expect(slip().textContent).not.toContain('Not kept')
+  })
+
+  it('shows a step in the date field that has the keyboard, and leaving it does not undo it', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Tab}{Alt>}[BracketLeft]{/Alt}')
+    expect(field('Edit date')).toHaveProperty('value', '2026-12-17')
+    expect(hasFocus(field('Edit date'))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(field('Date')).toHaveProperty('value', '2026-12-17')
+  })
+
+  it('brings the list to the month of a typed date', async () => {
+    const user = await startReceiptByKey()
+    act(() => useList.setState({ month: '2026-09' }))
+    await user.keyboard('{Tab}{Control>}a{/Control}11-05{Tab}')
+    expect(useList.getState().month).toBeUndefined()
   })
 
   it('checks the sum against the printed total as lines are added, changed and deleted', async () => {

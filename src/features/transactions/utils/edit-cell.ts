@@ -1,5 +1,5 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import { addReceiptLine, changeReceiptHeader } from '@/db/receipts'
+import { addReceiptLine, changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -10,10 +10,12 @@ import {
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import { shiftDay } from '../logic/days'
 import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { withoutKey } from './without-key'
 
@@ -83,27 +85,54 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () => save(row, change))
+  await keepOrReject(
+    row.id,
+    field,
+    () => text,
+    () => save(row, change),
+  )
 }
 
-function save(row: GridRow, change: CellChange) {
+async function save(row: GridRow, change: CellChange) {
   if (row.id === headerRowId) {
-    return changeReceiptHeader(change)
+    await changeReceiptHeader(change)
+    if (change.date) {
+      useList.setState({ month: undefined })
+    }
+    return
   }
-  return row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change)
+  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
+}
+
+/** A refused step leaves the day it stepped to in the slip's date field. */
+export async function stepReceiptDate(days: number) {
+  let date = ''
+  await keepOrReject(
+    headerRowId,
+    'date',
+    () => date,
+    async () => {
+      await stepDate((from) => (date = shiftDay(from, days)))
+      useList.setState({ month: undefined })
+    },
+  )
 }
 
 /** "To finish" is a yes or no, so it is switched and not typed. */
 export async function switchFinish(row: GridRow) {
-  await keepOrReject(row.id, 'finish', row.toFinish ? 'no' : 'yes', () =>
-    changeTransaction(row.id, { toFinish: !row.toFinish }),
+  await keepOrReject(
+    row.id,
+    'finish',
+    () => (row.toFinish ? 'no' : 'yes'),
+    () => changeTransaction(row.id, { toFinish: !row.toFinish }),
   )
 }
 
 async function keepOrReject(
   rowId: string,
   field: KeptField,
-  text: string,
+  /** Read once the change is refused, as a step knows its day only then. */
+  text: () => string,
   save: () => Promise<unknown>,
 ) {
   try {
@@ -111,10 +140,10 @@ async function keepOrReject(
     keep(rowId, field)
   } catch (error) {
     if (error instanceof IntegrityError) {
-      reject(rowId, field, text, error.message)
+      reject(rowId, field, text(), error.message)
     } else {
       console.error('Could not save the change', error)
-      reject(rowId, field, text, 'Could not save the change.')
+      reject(rowId, field, text(), 'Could not save the change.')
     }
   }
 }
