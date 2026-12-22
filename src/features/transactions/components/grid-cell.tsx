@@ -45,7 +45,7 @@ export function GridCell({
 }: GridCellProps) {
   const productName =
     field === 'item' ? lists.products.find(({ id }) => id === row.productId)?.name : undefined
-  const whole = productName ? `${productName} ${text}` : text
+  const whole = [productName, text].filter(Boolean).join(' ')
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
