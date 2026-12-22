@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridRows, receiptRows, repeated, savedRow } from './grid-rows'
+import { followHeader, gridRows, receiptRows, repeated, savedRow, type EmptyRow } from './grid-rows'
 
 const saved = {
   id: 't1',
@@ -191,5 +191,33 @@ describe('a repeated row', () => {
       eventId: null,
       walletId: 'card',
     })
+  })
+})
+
+describe('a row that is not saved yet, when the header changes', () => {
+  const old = { ...savedRow(saved), eventId: null, tagIds: ['gift', 'home-ag'] }
+
+  it('takes a new wallet and event where it has the old ones, also none', () => {
+    const row = { ...empty, walletId: 'card', eventId: null }
+    expect(followHeader(row, old, { walletId: 'cash' })).toEqual({ ...row, walletId: 'cash' })
+    expect(followHeader(row, old, { eventId: 'ramadan' })).toEqual({ ...row, eventId: 'ramadan' })
+  })
+
+  it('keeps its own wallet and event', () => {
+    const row = { ...empty, walletId: 'dollars', eventId: 'ramadan' }
+    expect(followHeader(row, old, { walletId: 'cash', eventId: 'renovation' })).toEqual(row)
+  })
+
+  it('takes tags and people one by one, keeping one of its own and one it dropped', () => {
+    const row = { ...empty, tagIds: ['gift', 'own'], personIds: ['wife', 'son'] }
+    expect(
+      followHeader(row, old, { tagIds: ['home-ag', 'work'], personIds: ['son', 'mom'] }),
+    ).toEqual({ ...row, tagIds: ['own', 'work'], personIds: ['son', 'mom'] })
+  })
+
+  it('still follows the header for what it was not given', () => {
+    const change = { walletId: 'cash', eventId: 'ramadan', tagIds: ['work'], personIds: ['son'] }
+    const row: EmptyRow = empty
+    expect(followHeader(row, old, change)).toEqual(empty)
   })
 })

@@ -1,6 +1,7 @@
 import { useCommandStore } from '@/shared/commands/commands'
 import { gridFields, type GridRow } from '../logic/cell-value'
-import { repeated } from '../logic/grid-rows'
+import { followHeader, repeated } from '../logic/grid-rows'
+import { headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { addUnsaved } from './batch-actions'
 import { keepEditedField } from './keep-edited-field'
@@ -18,7 +19,12 @@ export async function repeatRow(row: GridRow, onReceipt: boolean) {
     return
   }
   // The live query may not have the change yet.
-  const latest = keeping?.rowId === row.id ? { ...row, ...change } : row
+  let latest = row
+  if (keeping?.row.id === row.id) {
+    latest = { ...row, ...change }
+  } else if (keeping?.row.id === headerRowId) {
+    latest = followHeader(row, keeping.row, change!)
+  }
   const rowId = addUnsaved(repeated(latest, onReceipt))
   useGrid.setState({ selected: { rowId, col: gridFields.indexOf('amount') }, editing: '' })
 }

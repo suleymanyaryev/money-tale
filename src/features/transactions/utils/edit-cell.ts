@@ -12,6 +12,7 @@ import {
   type GridRow,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
+import { followHeader } from '../logic/grid-rows'
 import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
@@ -55,7 +56,7 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
 
 export function editCell(row: GridRow, ...edit: Edit) {
   const change = keepCell(row, ...edit)
-  useGrid.setState({ keeping: { rowId: row.id, change } })
+  useGrid.setState({ keeping: { row, change } })
   return change
 }
 
@@ -111,6 +112,14 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
   }
   if (row.id === headerRowId) {
     await changeReceiptHeader(change)
+    useBatch.setState(({ empty }) => ({
+      empty: Object.fromEntries(
+        Object.entries(empty).map(([id, unsaved]) => [
+          id,
+          unsaved.onReceipt ? followHeader(unsaved, row, change) : unsaved,
+        ]),
+      ),
+    }))
     if (change.date) {
       useList.setState({ month: undefined })
     }

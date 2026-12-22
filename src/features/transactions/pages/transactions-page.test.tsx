@@ -4078,6 +4078,78 @@ describe('repeating the last row', () => {
     expect(receiptLines()).toHaveLength(2)
     expect(hasFocus(selectedCell())).toBe(true)
   })
+
+  it('gives a repeated row what the header changes to, as the stored lines take it', async () => {
+    const user = await startReceiptByKey()
+    act(() => field('Tags').focus())
+    await user.keyboard('#gift #home-ag{Tab}@wife{Tab}^Renovation{Tab}')
+    await prefix(user, '3')
+    await user.keyboard('potato 20 #-home-ag{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Tab}')
+    await user.keyboard('{Control>}a{/Control}#home-ag #my_tag{Tab}')
+    await user.keyboard('{Control>}a{/Control}@my_son{Tab}')
+    await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        amount: 500,
+        walletId: 'card',
+        tagIds: ['my-tag'],
+        personIds: ['my-son'],
+        eventId: 'ramadan',
+      }),
+    )
+  })
+
+  it('keeps the own wallet and event of a repeated row when the header changes', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20 $card ^Renovation{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+    act(() => field('Event').focus())
+    await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'card', eventId: 'renovation' }),
+    )
+  })
+
+  it('leaves a repeated row as it was when the header change is refused', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+    receipts.changeReceiptHeader.mockRejectedValueOnce(new IntegrityError('No USD rate'))
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'cash' }),
+    )
+  })
+
+  it('takes the header value being typed when the row is repeated', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Alt>}a{/Alt}')
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ walletId: 'card' })
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'card' }),
+    )
+  })
 })
 
 const receiptOf = (id: string, extra: Partial<OpenReceipt> = {}): OpenReceipt => ({
