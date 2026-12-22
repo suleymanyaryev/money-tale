@@ -736,7 +736,7 @@ function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer:
     : unreadable('A fee must be above zero.')
 }
 
-function readNumber(
+export function readNumber(
   word: Word,
   {
     currency,

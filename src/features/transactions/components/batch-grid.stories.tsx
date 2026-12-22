@@ -3,6 +3,8 @@ import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import { gridFields, type GridRow } from '../logic/cell-value'
+import type { ListedTransaction } from '../logic/day-cards'
+import { transferRow } from '../logic/grid-rows'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
 import { bought, products, rates, units } from './story-fixtures'
@@ -40,6 +42,66 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   ...extra,
 })
 
+const half: ListedTransaction = {
+  id: 'out',
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: -52_000,
+  rate: 1,
+  categoryId: 'transfer',
+  itemId: null,
+  productId: null,
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
+  note: '',
+  toFinish: 0,
+  priceBeforeDiscount: null,
+  refund: 0,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
+  createdAt: '2026-12-18T10:00:00.000Z',
+  receiptId: null,
+  position: null,
+  transferId: 'transfer-1',
+}
+const sameCurrency = transferRow({
+  out: half,
+  into: { ...half, id: 'into', walletId: 'home', amount: 52_000 },
+})
+const ofExchange = {
+  ...half,
+  id: 'exchange',
+  walletId: 'dollars',
+  amount: -10_000,
+  tagIds: ['home-ag'],
+  note: 'exchanged at the bazaar',
+}
+const exchange = transferRow({
+  out: ofExchange,
+  into: { ...ofExchange, id: 'exchange-into', walletId: 'cash', amount: 195_000 },
+  fee: { ...ofExchange, id: 'exchange-fee', categoryId: 'commission', amount: -500 },
+})
+
+const packs = {
+  quantity: 2000,
+  unitId: 'unit-pack',
+  sizeQuantity: 40_000,
+  sizeUnitId: 'unit-item',
+}
+
+const neverSideways = async (grid: HTMLElement) => {
+  const scroller = grid.parentElement!
+  await expect(scroller.scrollWidth).toBe(scroller.clientWidth)
+}
+
 const meta = preview.meta({
   component: BatchGrid,
   args: {
@@ -75,7 +137,11 @@ const meta = preview.meta({
       { id: 'taxi', name: 'Taxi', archived: 0 },
       { id: 'salary', name: 'Salary', archived: 0 },
     ],
-    wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 }],
+    wallets: [
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
+      { id: 'home', name: 'Home balance', currency: 'TMT', archived: 0 },
+      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
+    ],
   },
   beforeEach: () => {
     mocked(useLiveQuery).mockReturnValue([])
@@ -135,6 +201,50 @@ export const ARefund = meta.story({
     await expect(canvas.getByText('!refund')).toBeVisible()
     await expect(canvas.getByText('refund')).toBeVisible()
     await expect(canvas.getByText('12.00 TMT')).toBeVisible()
+  },
+})
+
+export const ATransfer = meta.story({
+  args: { rows: [row('a', { ...packs, amount: -30_000 }), sameCurrency] },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('gridcell', { name: 'Transfer Cash → Home balance' }),
+    ).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '> $Home_balance' })).toBeVisible()
+    await expect(canvas.getByText('−520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('+520.00 TMT')).toBeVisible()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
+export const AnExchangeWithAFee = meta.story({
+  args: { rows: [exchange, row('a', {})] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: '> $Cash = 1950.00 fee:5.00' })).toBeVisible()
+    await expect(canvas.getByText('−100.00 USD')).toBeVisible()
+    await expect(canvas.getByText('+1,950.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('fee 5.00 USD')).toBeVisible()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
+export const ARefusedMoreOfATransfer = meta.story({
+  args: { rows: [row('a', {}), exchange] },
+  beforeEach: () => {
+    useGrid.setState({
+      selected: { rowId: 'exchange', col: gridFields.indexOf('more') },
+      rejected: {
+        'exchange:more': {
+          text: '> $Cash',
+          reason: 'Add what arrived, such as = 1950.',
+        },
+      },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Not kept. Add what arrived, such as = 1950.')).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '> $Cash' })).toBeInvalid()
+    await neverSideways(canvas.getByRole('grid'))
   },
 })
 
@@ -210,13 +320,6 @@ export const CreatingAProductInTheItemCell = meta.story({
     await expect(canvas.getByRole('option', { name: 'Washing powder' })).toBeVisible()
   },
 })
-
-const packs = {
-  quantity: 2000,
-  unitId: 'unit-pack',
-  sizeQuantity: 40_000,
-  sizeUnitId: 'unit-item',
-}
 
 export const WithQuantities = meta.story({
   args: {
@@ -308,11 +411,6 @@ const longPrices = () => {
   ])
 }
 
-const neverSideways = async (grid: HTMLElement) => {
-  const scroller = grid.parentElement!
-  await expect(scroller.scrollWidth).toBe(scroller.clientWidth)
-}
-
 export const ANarrowPane = meta.story({
   args: {
     rows: [
@@ -344,6 +442,27 @@ export const ANarrowPaneOnAReceipt = meta.story({
   decorators: [(Story) => <div className="w-[456px]">{Story()}</div>],
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/^250,000\.00/)).toBeVisible()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
+export const TransfersInANarrowPane = meta.story({
+  args: {
+    rows: [
+      sameCurrency,
+      transferRow({
+        ...exchange.transfer!,
+        into: { ...ofExchange, id: 'exchange-into', walletId: 'long', amount: 195_000_000 },
+      }),
+    ],
+    wallets: [
+      ...meta.input.args.wallets,
+      { id: 'long', name: 'The savings of the whole family', currency: 'TMT', archived: 0 },
+    ],
+  },
+  decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^> .* ; exchanged at the bazaar$/)).toBeVisible()
     await neverSideways(canvas.getByRole('grid'))
   },
 })

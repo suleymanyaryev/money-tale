@@ -46,7 +46,7 @@ export function reject(rowId: string, field: KeptField, text: string, reason: st
   }))
 }
 
-function keep(rowId: string, field: KeptField) {
+export function forgetRejected(rowId: string, field: KeptField) {
   useGrid.setState(({ rejected }) => ({
     rejected: withoutKey(rejected, rejectionKey(rowId, field)),
   }))
@@ -153,7 +153,7 @@ function clearReplaced(rowId: string, change: CellChange) {
     ...(change.note === undefined ? [] : (['note'] as const)),
   ]
   for (const field of replaced) {
-    keep(rowId, field)
+    forgetRejected(rowId, field)
   }
 }
 
@@ -216,7 +216,7 @@ export async function keepOrReject(
 ) {
   try {
     await save()
-    keep(rowId, field)
+    forgetRejected(rowId, field)
     return true
   } catch (error) {
     if (error instanceof IntegrityError) {

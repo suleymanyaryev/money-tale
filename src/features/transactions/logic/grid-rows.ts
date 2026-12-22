@@ -3,6 +3,7 @@ import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import type { OriginalAmount } from './original-amount'
+import { transferOf, type Transfer } from './transfer-details'
 
 /**
  * A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount.
@@ -76,6 +77,14 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   originalCurrency: row.originalCurrency,
 })
 
+/** The grid shows no category for it. */
+export const transferRow = (transfer: Transfer): GridRow => ({
+  ...savedRow(transfer.out),
+  categoryId: null,
+  transfer,
+})
+
+/** `saved` holds all the rows of a transfer, and `ids` only its out half. */
 export function gridRows(
   ids: string[],
   saved: ListedTransaction[],
@@ -85,7 +94,11 @@ export function gridRows(
   return ids.flatMap((id): GridRow[] => {
     const row = saved.find((found) => found.id === id)
     if (row) {
-      return [savedRow(row)]
+      return [
+        row.transferId
+          ? transferRow(transferOf(saved.filter(({ transferId }) => transferId === row.transferId)))
+          : savedRow(row),
+      ]
     }
     const unsaved = empty[id]
     return unsaved

@@ -653,7 +653,7 @@ beforeEach(() => {
       (row) => !('transferId' in row) || row.transferId !== transferId,
     )
     live.changed()
-    return Promise.resolve({ was })
+    return Promise.resolve({ was, rows: was.rows!.filter((row) => !stored.rows!.includes(row)) })
   })
   restoreTransfer
     .mockReset()
@@ -1416,7 +1416,7 @@ describe('a transfer', () => {
     ]
   })
 
-  it('is read, saved with Enter and shown as one row, and joins no total and no grid', async () => {
+  it('is read, saved with Enter and shown as one row, and joins no total', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
@@ -1448,7 +1448,9 @@ describe('a transfer', () => {
     expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getAllByText('−20.00')).toHaveLength(2)
-    expect(screen.getByText('1', { selector: 'b' })).toBeTruthy()
+    expect(screen.getByText('2', { selector: 'b' }).parentElement?.textContent).toContain(
+      '20.00 TMT out',
+    )
   })
 
   it('is one wallet’s half in the list of that wallet, and counts there', async () => {
@@ -5068,6 +5070,231 @@ describe('the details of a transfer', () => {
     await user.keyboard('5{Enter}')
     expect(changeTransfer).toHaveBeenCalledTimes(2)
     expect(useUndoStore.getState().message).toBeUndefined()
+  })
+})
+
+async function entered(...lines: string[]) {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  for (const line of lines) {
+    await user.type(quickLine(), line)
+    await user.keyboard('{Enter}')
+  }
+  return user
+}
+const gridTexts = () =>
+  within(grid())
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('gridcell')
+        .map(({ textContent }) => textContent),
+    )
+const columnAt = (name: string) =>
+  within(grid())
+    .getAllByRole('columnheader')
+    .findIndex((header) => header.textContent === name)
+/** The cell of a transfer in the first row, whose first cell spans up to Last. */
+const transferCell = (name: string) =>
+  within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')[
+    columnAt(name) - columnAt('Last')
+  ]!
+
+describe('a transfer in the batch grid', () => {
+  const today = 'Today 18 December 2026'
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories,
+      category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+      category('commission', 'Commission'),
+    ]
+    stored.wallets = [
+      ...stored.wallets,
+      wallet('safe', 'Safe', 0),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-01' }]
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+  it('is one row for the two halves and the fee', async () => {
+    await entered('/taxi 20', '$dollars > $cash 100 = 1950 fee:5 #gift date:12-17 ; bazaar')
+
+    const rows = gridTexts()
+    expect(rows).toHaveLength(2)
+    expect(rows[1]).toEqual([
+      'Transfer Dollars → Cash',
+      '100.00',
+      '',
+      'Dollars',
+      '',
+      '#gift',
+      '',
+      'bazaar',
+      '> $Cash = 1950.00 fee:5.00 date:2026-12-17',
+    ])
+    expect(within(grid()).getAllByRole('row')[2]!.textContent).toMatch(
+      /−100\.00 USD\+1,950\.00 TMTfee 5\.00 USD$/,
+    )
+    // The taxi alone: the fee is in another currency.
+    expect(screen.getByText('20.00 TMT out')).toBeTruthy()
+    expect(screen.getByText('1 in another currency, not counted')).toBeTruthy()
+  })
+
+  it('has the keys pass over what cannot be edited, sideways and up and down', async () => {
+    const user = await entered('/taxi 20', '$cash > $card 520 #gift ; savings', '/taxi 7')
+
+    await prefix(user, '2')
+    await user.keyboard('j')
+    expect(selectedRow().textContent).toContain('−7.00')
+    await user.keyboard('klllllj')
+    const row = selectedRow()
+    expect(row.textContent).toContain('Cash → Card')
+    const walked = [selectedCell().textContent]
+    for (let step = 0; step < 4; step++) {
+      await user.keyboard('l')
+      walked.push(selectedCell().textContent)
+    }
+    expect(walked).toEqual(['520.00', 'Cash', '#gift', 'savings', '> $Card'])
+    expect(selectedRow()).toBe(row)
+    expect(inGrid()).toEqual([rowOf(today, /Cash → Card/).id])
+  })
+
+  it('takes every cell through the change of the transfer, and the details show the same', async () => {
+    const user = await entered('$cash > $card 520')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}530{Tab}{Enter}Safe{Tab}{Enter}#gift{Tab}{Enter}rent{Tab}')
+    await user.keyboard('{Enter}> $cash fee:5 date:12-17{Enter}')
+    expect(changeTransfer.mock.calls).toEqual([
+      ['transfer-1', { amountOut: 53_000 }],
+      ['transfer-1', { fromWalletId: 'safe' }],
+      ['transfer-1', { tagIds: ['gift'] }],
+      ['transfer-1', { note: 'rent' }],
+      ['transfer-1', { toWalletId: 'cash', fee: 500, date: '2026-12-17' }],
+    ])
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    await user.click(rowOf('Yesterday 17 December 2026', /Safe → Cash/))
+    expect(text('Amount out')).toBe('530.00 TMT')
+    expect(text('Fee')).toBe('5.00 TMT')
+    expect(text('Note')).toBe('rent')
+
+    await user.keyboard('{Enter}')
+    await edit(user, 'Fee')
+    await user.keyboard('7{Enter}')
+    await prefix(user, 'n')
+    expect(transferCell('More').textContent).toBe('> $Cash fee:7.00 date:2026-12-17')
+  })
+
+  it('keeps what is refused in the cell with the reason, until the details change the same', async () => {
+    const user = await entered('$cash > $card 520 fee:5')
+    await prefix(user, '2')
+
+    await user.keyboard('l{Enter}Card{Enter}')
+    expect(selectedCell().textContent).toBe('Card')
+    expect(screen.getByText('Not kept. A transfer is between two different wallets.')).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit wallet' })).toHaveProperty('value', 'Card')
+    await user.keyboard('Safe{Enter}')
+    expect(screen.queryByText(/^Not kept/)).toBeNull()
+
+    await user.keyboard('lll{Enter}> $card shop:Ak_gaya{Enter}')
+    expect(selectedCell().textContent).toBe('> $card shop:Ak_gaya')
+    expect(
+      screen.getByText('Not kept. Only > and a wallet, =, fee: and date: go in More.'),
+    ).toBeTruthy()
+
+    await user.click(rowOf(today, /Safe → Card/))
+    await user.keyboard('{Enter}')
+    await edit(user, 'Fee')
+    await user.keyboard('{Backspace}{Enter}')
+    await prefix(user, 'n')
+    expect(transferCell('More').textContent).toBe('> $Card')
+  })
+
+  it('keeps an edit before a new row is added, and adds none when it is refused', async () => {
+    const user = await entered('$cash > $card 520')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}0{Alt>}r{/Alt}')
+    expect(await screen.findByText(/^Not kept/)).toBeTruthy()
+    expect(gridTexts()).toHaveLength(1)
+
+    await user.keyboard('{Enter}530{Alt>}r{/Alt}')
+    await waitFor(() => expect(gridTexts()).toHaveLength(2))
+    expect(transferCell('Amount').textContent).toBe('530.00')
+  })
+
+  it('offers the rate when an amount of an exchange changes, and not for the rest of More', async () => {
+    const user = await entered('$dollars > $cash 100 = 1920')
+    await prefix(user, '2')
+
+    await user.keyboard('llll{Enter}> $cash = 1920 fee:5{Enter}')
+    expect(changeTransfer).toHaveBeenCalledOnce()
+    expect(useUndoStore.getState().message).toBeUndefined()
+
+    await user.keyboard('{Enter}> $cash = 1950 fee:5{Enter}')
+    expect(undoNow().text).toBe('1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?')
+
+    await user.keyboard('hhhh{Enter}97.5{Enter}')
+    expect(undoNow().text).toContain('1 USD = 20 TMT')
+  })
+
+  it('is deleted from the grid with its message, and undo puts it back in its place', async () => {
+    const user = await entered('/taxi 20', '$cash > $card 520 fee:5', '/taxi 7')
+    const before = gridTexts()
+    await prefix(user, '2')
+    await user.keyboard('lllllj')
+
+    await prefix(user, 'd')
+    expect(deleteTransfer).toHaveBeenCalledExactlyOnceWith('transfer-1')
+    expect(undoNow().text).toBe('Transfer deleted.')
+    expect(gridTexts()).toEqual([before[0], before[2]])
+    expect(selectedRow().textContent).toContain('−7.00')
+
+    await prefix(user, 'u')
+    expect(gridTexts()).toEqual(before)
+  })
+
+  it('leaves the grid when it is deleted in the list of the to wallet, and undo puts it back', async () => {
+    const user = await entered('/taxi 20', '$cash > $card 520 fee:5', '/taxi 7')
+    const before = gridTexts()
+    await user.selectOptions(wallets(), 'card')
+    await user.click(rowOf(today, /From Cash/))
+
+    await prefix(user, 'd')
+    expect(useBatch.getState().ids).toHaveLength(2)
+
+    await prefix(user, 'u')
+    await prefix(user, 'n')
+    expect(gridTexts()).toEqual(before)
+  })
+
+  it('gets a cell it has when the row above it is deleted', async () => {
+    const user = await entered('/taxi 20', '$cash > $card 520')
+    await prefix(user, '2')
+    await prefix(user, 'd')
+
+    expect(selectedCell()).toBe(transferCell('Amount'))
+    expect(hasFocus(selectedCell())).toBe(true)
+  })
+
+  it('is not repeated, and an empty row does not become one', async () => {
+    const user = await entered('$cash > $card 520')
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(gridTexts()).toHaveLength(1)
+
+    await user.keyboard('{Alt>}r{/Alt}')
+    await waitFor(() => expect(gridTexts()).toHaveLength(2))
+    await user.keyboard('{Escape}')
+    const emptyRow = within(grid()).getAllByRole('row')[2]!
+    await user.click(within(emptyRow).getAllByRole('gridcell').at(-1)!)
+    await user.keyboard('{Enter}> $card{Enter}')
+    expect(screen.getByText(/^Not kept\. Only \?, date:/)).toBeTruthy()
+    expect(addTransfer).toHaveBeenCalledOnce()
   })
 })
 

@@ -22,7 +22,7 @@ import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from
 import { readRate, readWas, setOnReceipt, type LastUsed, type Product } from './quick-line'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
-import type { TransferField } from './transfer-details'
+import type { Transfer, TransferField } from './transfer-details'
 
 export const gridFields = [
   'item',
@@ -107,6 +107,8 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   refund: boolean
   /** The stored one. Until the row is saved, only one that was typed. */
   rate: number | null
+  /** The row stands for all the rows of this transfer, and its other values are those of the out half. */
+  transfer?: Transfer
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
 }

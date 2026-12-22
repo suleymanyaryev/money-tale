@@ -7,15 +7,18 @@ import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { saveReceiptLine } from './save-receipt-line'
 
+const joinBatch = (id: string) => useBatch.setState(({ ids }) => ({ ids: [...ids, id] }))
+
 export async function enterLine(line: TransactionLine | TransferLine, onReceipt: boolean) {
   try {
     if ('toWalletId' in line) {
-      await addTransfer(line)
+      const { out } = await addTransfer(line)
+      joinBatch(out.id)
     } else if (onReceipt) {
       await saveReceiptLine(line)
     } else {
       const { id } = await addTransaction(line)
-      useBatch.setState((state) => ({ ids: [...state.ids, id] }))
+      joinBatch(id)
     }
     useList.setState({ month: undefined })
   } catch (error) {

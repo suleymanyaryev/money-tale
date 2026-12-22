@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { receiptLinesQuery } from '@/db/receipts'
-import { transactionsByIdsQuery } from '@/db/transactions'
+import { wholeTransfersQuery } from '@/db/transfers'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Pane } from '@/shared/panes/pane'
@@ -64,7 +64,7 @@ export function AddPane({
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
-    transactionsByIdsQuery(
+    wholeTransfersQuery(
       ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
     ),
   )

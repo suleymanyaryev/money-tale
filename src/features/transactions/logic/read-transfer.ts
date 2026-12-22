@@ -54,6 +54,9 @@ const allowed = new Set<Piece['kind']>([
   'unreadable',
 ])
 
+export const oneCurrencyReason = (currency: CurrencyCode) =>
+  `Both wallets are in ${currency}, so what leaves is what arrives.`
+
 export function readTransfer({
   text,
   pieces: typed,
@@ -95,7 +98,7 @@ export function readTransfer({
       return
     }
     if (!isExchange) {
-      return `Both wallets are in ${currency}, so what leaves is what arrives.`
+      return oneCurrencyReason(currency)
     }
     if (kind === 'amount in') {
       return
