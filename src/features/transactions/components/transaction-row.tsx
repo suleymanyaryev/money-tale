@@ -5,6 +5,7 @@ import type { MarkerNames } from '../logic/marker-text'
 import type { ListedTransaction } from '../logic/day-cards'
 import { transactionStop } from '../logic/day-entries'
 import { signedAmount } from '../logic/details'
+import { quantityText } from '../logic/quantity-text'
 import { rowDetails } from '../logic/row-details'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { CategoryLabel } from './category-label'
@@ -60,7 +61,13 @@ export function TransactionRow({
         )}
       >
         <span className="min-w-0 font-semibold">
-          <CategoryLabel look={look} size={32} title={itemName} details={details} />
+          <CategoryLabel
+            look={look}
+            size={32}
+            title={itemName}
+            aside={quantityText(row, names.units)}
+            details={details}
+          />
         </span>
         <span className="grid justify-items-end">
           <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>

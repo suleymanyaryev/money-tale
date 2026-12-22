@@ -9,6 +9,7 @@ const lists = {
   tags: [{ name: 'home-ag' }, { name: 'gift' }, { name: 'Home dz' }],
   events: [{ name: 'Ramadan 2026' }, { name: 'Renovation' }],
   shops: [{ name: 'Ak gaya' }, { name: 'Bereket bazaar' }],
+  units: [{ name: 'kg' }, { name: 'pack' }, { name: 'six-pack' }],
 }
 
 const names = (list: Parameters<typeof suggestionsFor>[0], text: string) =>
@@ -35,6 +36,12 @@ describe('suggestions for a name', () => {
   it('offers "Create …" with the typed text trimmed, and only when there is some', () => {
     expect(names('item', 'mango ')).toEqual(['+mango'])
     expect(names('item', '')).toEqual([])
+  })
+
+  it('offers measures and counted units together, whatever the letter case, and creates one', () => {
+    expect(names('unit', 'K')).toEqual(['kg', 'pack', 'six-pack', '+K'])
+    expect(names('unit', 'PACK')).toEqual(['pack', 'six-pack'])
+    expect(names('unit', 'bottle')).toEqual(['+bottle'])
   })
 
   it('offers only the names given for it, with no "Create …"', () => {

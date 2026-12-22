@@ -30,7 +30,9 @@ const queries = vi.hoisted(() => ({
   tags: {},
   events: {},
   shops: {},
+  units: {},
   lastCategories: {},
+  lastUnits: {},
   openReceipt: {},
 }))
 const stored = vi.hoisted(() => ({
@@ -42,7 +44,9 @@ const stored = vi.hoisted(() => ({
   tags: [] as unknown[],
   events: [] as unknown[],
   shops: [] as unknown[],
+  units: [] as unknown[],
   lastCategories: [] as unknown[],
+  lastUnits: [] as unknown[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
@@ -138,6 +142,7 @@ vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
   lastCategoryOfItemsQuery: queries.lastCategories,
+  lastUnitOfItemsQuery: queries.lastUnits,
   addTransaction,
   changeTransaction,
   deleteTransaction,
@@ -174,6 +179,8 @@ const addEvent = vi.hoisted(() => vi.fn())
 vi.mock('@/db/events', () => ({ eventsQuery: queries.events, addEvent }))
 const addShop = vi.hoisted(() => vi.fn())
 vi.mock('@/db/shops', () => ({ shopsQuery: queries.shops, addShop }))
+const addUnit = vi.hoisted(() => vi.fn())
+vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
@@ -215,6 +222,10 @@ function saved(
     eventId?: string | null
     shopId?: string | null
     priceBeforeDiscount?: number | null
+    quantity?: number | null
+    unitId?: string | null
+    sizeQuantity?: number | null
+    sizeUnitId?: string | null
     date: string
     walletId: string
   },
@@ -236,6 +247,10 @@ function saved(
     note: '',
     toFinish: input.categoryId ? 0 : 1,
     priceBeforeDiscount: input.priceBeforeDiscount ? sign * input.priceBeforeDiscount : null,
+    quantity: input.quantity ?? null,
+    unitId: input.unitId ?? null,
+    sizeQuantity: input.sizeQuantity ?? null,
+    sizeUnitId: input.sizeUnitId ?? null,
     createdAt: id,
   }
 }
@@ -287,7 +302,12 @@ beforeEach(() => {
     { id: 'ak-gaya', name: 'Ak gaya' },
     { id: 'bereket', name: 'Bereket bazaar' },
   ]
+  stored.units = [
+    { id: 'kg', name: 'kg' },
+    { id: 'unit-pack', name: 'pack' },
+  ]
   stored.lastCategories = [{ itemId: 'potato', categoryId: 'taxi' }]
+  stored.lastUnits = [{ itemId: 'potato', unitId: 'kg' }]
   stored.rows = []
   addItem.mockReset().mockImplementation((name: string) => {
     stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
@@ -306,6 +326,11 @@ beforeEach(() => {
   })
   addShop.mockReset().mockImplementation((name: string) => {
     stored.shops = [...stored.shops, { id: `new-${name}`, name }]
+    live.changed()
+    return Promise.resolve({ id: `new-${name}`, name })
+  })
+  addUnit.mockReset().mockImplementation((name: string) => {
+    stored.units = [...stored.units, { id: `new-${name}`, name }]
     live.changed()
     return Promise.resolve({ id: `new-${name}`, name })
   })
@@ -654,6 +679,10 @@ describe('entering a line', () => {
       note: '',
       toFinish: false,
       priceBeforeDiscount: null,
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
     })
     expect(quickLine()).toHaveProperty('value', '')
     const batch = screen.getByRole('grid', { name: 'Batch' })
@@ -778,6 +807,10 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: id,
   ...extra,
 })
@@ -1104,6 +1137,10 @@ describe('entering the whole line', () => {
       note: 'at the door',
       toFinish: false,
       priceBeforeDiscount: null,
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
     })
     expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
       'value',
@@ -1740,6 +1777,82 @@ const putCursorAt = (at: number) => {
 }
 const savedAmounts = () =>
   addTransaction.mock.calls.map(([draft]) => (draft as { amount: number }).amount)
+
+describe('the quantity', () => {
+  it('shows in Reads as, with the unit filled from the item', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x1.21 11.64')
+    expect(box().getByText('1.21 kg')).toBeTruthy()
+    expect(box().getByText('unit last with Potato')).toBeTruthy()
+
+    await user.type(quickLine(), ' x2')
+    expect(box().getByText(/A line has one quantity/)).toBeTruthy()
+  })
+
+  it('makes a unit from the word after the quantity and in the size, and saves the line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 300 x2 bag')
+    expect(options()).toEqual(['Create unit “bag”'])
+    await user.keyboard('{Tab}')
+    await waitFor(() => expect(quickLine()).toHaveProperty('value', '/taxi 300 x2 bag '))
+    await user.type(quickLine(), '(40 item')
+    await user.keyboard('{Tab}')
+    await waitFor(() => expect(quickLine()).toHaveProperty('value', '/taxi 300 x2 bag (40 item '))
+    await user.type(quickLine(), '){Enter}')
+
+    expect(addUnit.mock.calls).toEqual([['bag'], ['item']])
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 30_000,
+        quantity: 2000,
+        unitId: 'new-bag',
+        sizeQuantity: 40_000,
+        sizeUnitId: 'new-item',
+      }),
+    )
+  })
+
+  it('shows after the item in the day card, and in the details with the price per unit', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x1.21 kg 11.64{Enter}')
+    await user.click(screen.getByRole('button', { name: /Potato 1\.21 kg/ }))
+
+    const value = (name: string) =>
+      within(screen.getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('gridcell')[0]!
+        .textContent
+    expect(value('Quantity')).toBe('1.21 kg')
+    expect(value('Price per unit')).toBe('9.62 TMT per kg')
+    expect(screen.getByText(/^Potato x1\.21 kg 11\.64 \/Taxi/)).toBeTruthy()
+  })
+
+  it('shows no price per unit for a transaction with none', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(screen.getByRole('button', { name: /Taxi/ }))
+
+    expect(screen.getByRole('row', { name: /^Quantity/ })).toBeTruthy()
+    expect(screen.queryByRole('row', { name: /^Price per unit/ })).toBeNull()
+  })
+
+  it('is not sent, and so is kept, when another cell of the row is fixed', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x1.21 kg 11.64{Enter}')
+    await user.click(screen.getByRole('gridcell', { name: '11.64' }))
+    await user.keyboard('12{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 1200 })
+  })
+})
 
 describe('several lines', () => {
   it('are saved when pasted, in their order, and the unreadable one stays', async () => {
@@ -2687,6 +2800,7 @@ describe('the details pane', () => {
       'Item',
       'Category',
       'Amount',
+      'Quantity',
       'Before discount',
       'Wallet',
       'People',
@@ -2808,7 +2922,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jj{Enter}7.5{Tab}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { amount: 750 })
-    expect(current()).toBe(valueOf('Before discount'))
+    expect(current()).toBe(valueOf('Quantity'))
   })
 
   it('edits the date, as a whole date or as month and day', async () => {
@@ -2816,7 +2930,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -2858,7 +2972,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjj{Enter}Dollars{Enter}')
+    await user.keyboard('{Enter}jjjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
     expect(storedOf('Wallet')).toBe('not kept')
@@ -2881,7 +2995,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}@wife @my_son{Tab}')
+    await user.keyboard('{Enter}jjjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
     expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
@@ -2897,7 +3011,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjj{Enter}25.5{Enter}')
+    await user.keyboard('{Enter}jjjj{Enter}25.5{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { priceBeforeDiscount: 2550 })
     expect(valueOf('Before discount').textContent).toBe('25.50')
 
@@ -2911,7 +3025,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjj{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjj{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
 
@@ -2924,7 +3038,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjj{Enter}#gift{Enter}')
+    await user.keyboard('{Enter}jjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
     expect(storedOf('People')).toBe('not kept')
@@ -2938,7 +3052,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -2958,7 +3072,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',

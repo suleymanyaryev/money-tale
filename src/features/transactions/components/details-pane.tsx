@@ -9,9 +9,16 @@ import type { MarkerNames } from '../logic/marker-text'
 import type { CreatableList } from '../logic/suggestions'
 import type { CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
-import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
+import {
+  asQuickLine,
+  detailDate,
+  detailFields,
+  pricePerUnitText,
+  signedAmount,
+} from '../logic/details'
 import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
+import { quantityText } from '../logic/quantity-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
@@ -44,7 +51,12 @@ export function DetailsPane({
   categories,
   wallets,
 }: DetailsPaneProps) {
-  const at = useDetails((state) => state.at)
+  const fields = detailFields.filter((field) => field !== 'price per unit' || row.quantity !== null)
+  // The field stays current when another transaction is chosen, which may have one field less.
+  const at = Math.min(
+    useDetails((state) => state.at),
+    fields.length - 1,
+  )
   const editing = useDetails((state) => state.editing)
   const focus = useDetails((state) => state.focus)
   // Held by the current field while it is not edited, so the keys go to it.
@@ -73,7 +85,7 @@ export function DetailsPane({
   }
   const check = receipt && totalCheck(receipt.lines, receipt, wallets)
   const receiptCurrency = wallets.find(({ id }) => id === receipt?.walletId)?.currency
-  const place = { at, count: detailFields.length, field: detailFields[at]! }
+  const place = { at, count: fields.length, field: fields[at]! }
 
   function onKeyDown(event: KeyboardEvent) {
     const action = detailsKey(event, place)
@@ -149,11 +161,12 @@ export function DetailsPane({
           </tr>
         </thead>
         <tbody>
-          {detailFields.map((field, index) => (
+          {fields.map((field, index) => (
             <DetailsRow
               key={field}
               field={field}
               index={index}
+              current={index === at}
               row={row}
               saved={saved}
               lists={lists}
@@ -161,11 +174,13 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
-              receiptText={
-                check
+              shown={{
+                quantity: quantityText(row, names.units),
+                'price per unit': pricePerUnitText(row, names.units, wallet.currency),
+                receipt: check
                   ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
-                  : ''
-              }
+                  : '',
+              }}
               event={names.events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}

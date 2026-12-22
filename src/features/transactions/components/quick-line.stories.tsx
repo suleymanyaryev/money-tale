@@ -21,8 +21,14 @@ const meta = preview.meta({
       tags: [{ id: 'home-ag', name: 'home-ag' }],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+      units: [
+        { id: 'kg', name: 'kg' },
+        { id: 'unit-pack', name: 'pack' },
+        { id: 'unit-item', name: 'item' },
+      ],
     },
     lastCategories: {},
+    lastUnits: {},
     date: '2026-12-18',
     walletId: 'cash',
     today: '2026-12-18',
@@ -53,6 +59,14 @@ export const WithSuggestions = meta.story({
   args: { initialText: 'pot' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('option', { name: 'Potato' })).toBeVisible()
+  },
+})
+
+export const WithUnitSuggestions = meta.story({
+  args: { initialText: 'potato 300 x2 pa' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('option', { name: 'pack' })).toBeVisible()
+    await expect(canvas.getByRole('option', { name: 'Create unit “pa”' })).toBeVisible()
   },
 })
 

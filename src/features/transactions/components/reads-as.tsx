@@ -4,6 +4,7 @@ import { formatAmount } from '@/shared/money/money'
 import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
+import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
 
 interface ReadsAsProps {
@@ -57,6 +58,21 @@ function markerRows(
   ]
 }
 
+function quantityRow(
+  fields: NonNullable<QuickLineReading['fields']>,
+  units: MarkerNames['units'],
+  itemName: string | undefined,
+): Row {
+  if (fields.quantity === null) {
+    return { field: 'Quantity', value: '—', source: '', muted: true }
+  }
+  return {
+    field: 'Quantity',
+    value: quantityText(fields, units),
+    source: fields.unitSource === 'item' ? `unit last with ${itemName}` : 'typed',
+  }
+}
+
 export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
@@ -72,6 +88,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
 
   const rows: Row[] = [
     { field: 'Item', value: item?.name ?? '—', source: item ? 'typed' : '', muted: !item },
+    quantityRow(fields, names.units, item?.name),
     fields.amount === undefined
       ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
       : {

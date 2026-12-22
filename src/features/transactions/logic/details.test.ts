@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asQuickLine, detailDate, storedAs, type DetailField } from './details'
+import { asQuickLine, detailDate, pricePerUnitText, storedAs, type DetailField } from './details'
 import { readQuickLine } from './quick-line'
 import type { ListedTransaction } from './day-cards'
 
@@ -18,6 +18,10 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: 't1',
   receiptId: null,
   position: null,
@@ -46,6 +50,9 @@ describe('stored as', () => {
     expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
     expect(stored('amount')).toBe('−20.00 TMT, money out')
     expect(stored('amount', { amount: 900_000 })).toBe('+9,000.00 TMT, money in')
+    expect(stored('quantity')).toBe('none')
+    expect(stored('quantity', { quantity: 1210 })).toBe('1210 thousandths')
+    expect(stored('price per unit', { quantity: 1210 })).toBe('worked out, not kept')
     expect(stored('before discount')).toBe('none')
     expect(stored('before discount', { priceBeforeDiscount: -2550 })).toBe('−25.50 TMT')
     expect(stored('wallet')).toBe('TMT, rate 1')
@@ -89,6 +96,21 @@ describe('stored as for an event', () => {
   })
 })
 
+describe('the price per unit', () => {
+  const units = [{ id: 'kg', name: 'kg' }]
+  const price = (changes: Partial<ListedTransaction>) =>
+    pricePerUnitText({ ...row, amount: -1164, ...changes }, units, 'TMT')
+
+  it('is the amount divided by the quantity, per its unit', () => {
+    expect(price({ quantity: 1210, unitId: 'kg' })).toBe('9.62 TMT per kg')
+    expect(price({ quantity: 2000 })).toBe('5.82 TMT')
+  })
+
+  it('is empty with no quantity', () => {
+    expect(price({})).toBe('')
+  })
+})
+
 describe('as a quick line', () => {
   const names = {
     items: [
@@ -113,6 +135,11 @@ describe('as a quick line', () => {
     ],
     events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
     shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+    units: [
+      { id: 'kg', name: 'kg' },
+      { id: 'unit-pack', name: 'pack' },
+      { id: 'unit-item', name: 'item' },
+    ],
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
     const line = { ...row, ...changes }
@@ -123,6 +150,7 @@ describe('as a quick line', () => {
         text,
         ...names,
         lastCategories: {},
+        lastUnits: {},
         // Deliberately not the line's own day and wallet, so the line has to say them.
         date: '2026-01-01',
         walletId: 'home-safe',
@@ -152,6 +180,10 @@ describe('as a quick line', () => {
       note: 'airport',
       toFinish: false,
       priceBeforeDiscount: null,
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
     })
   })
 
@@ -191,6 +223,10 @@ describe('as a quick line', () => {
       note: 'airport',
       toFinish: false,
       priceBeforeDiscount: null,
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
     })
   })
 
@@ -235,7 +271,34 @@ describe('as a quick line', () => {
       note: 'a; b',
       toFinish: true,
       priceBeforeDiscount: null,
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
     })
+  })
+
+  it.each([
+    [{ quantity: 2000 }, 'x2'],
+    [{ quantity: 1210, unitId: 'kg' }, 'x1.21 kg'],
+    [{ quantity: 2000, unitId: 'unit-pack' }, 'x2 pack'],
+    [
+      {
+        quantity: 2000,
+        unitId: 'unit-pack',
+        sizeQuantity: 40_000,
+        sizeUnitId: 'unit-item',
+      },
+      'x2 pack (40 item)',
+    ],
+  ])('writes the quantity %j as %s, and reads back to the same one', (quantity, written) => {
+    const { text, reading } = readBack(quantity)
+    expect(text).toBe(`Potato ${written} 20.00 /Taxi $Cash date:2026-12-18 ; airport`)
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({ itemId: 'potato', amount: 2000, ...quantity })
+
+    const withoutItem = readBack({ ...quantity, itemId: null }).reading
+    expect(withoutItem.draft).toMatchObject({ itemId: null, amount: 2000, ...quantity })
   })
 
   it.each([

@@ -50,6 +50,11 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+      units: [
+        { id: 'kg', name: 'kg' },
+        { id: 'unit-pack', name: 'pack' },
+        { id: 'unit-item', name: 'item' },
+      ],
     },
     categories: [
       { id: 'taxi', name: 'Taxi', archived: 0 },

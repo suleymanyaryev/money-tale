@@ -8,6 +8,11 @@ interface SuggestionListProps {
   onPick: (suggestion: Suggestion) => void
 }
 
+const labelOf = ({ name, create }: Suggestion) => {
+  const noun = create === 'unit' ? 'unit ' : ''
+  return create ? `Create ${noun}“${name}”` : name
+}
+
 export function SuggestionList({ suggestions, highlight, onPick }: SuggestionListProps) {
   return (
     <div>
@@ -29,7 +34,7 @@ export function SuggestionList({ suggestions, highlight, onPick }: SuggestionLis
               suggestion.create && 'border-dashed',
             )}
           >
-            {suggestion.create ? `Create “${suggestion.name}”` : suggestion.name}
+            {labelOf(suggestion)}
           </li>
         ))}
       </ul>

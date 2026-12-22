@@ -67,6 +67,7 @@ interface NamedLists {
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
   tags: { id: string; name: string }[]
+  units: { id: string; name: string }[]
 }
 
 /** What is stored for the field, as the fields of a change. */

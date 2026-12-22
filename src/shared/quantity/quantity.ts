@@ -33,13 +33,7 @@ export function parseQuantity(text: string): ParsedQuantity {
 }
 
 /** What parseQuantity reads back to the same quantity. */
-export function formatQuantity(thousandths: number) {
-  const whole = Math.floor(thousandths / 1000)
-  const fraction = String(thousandths % 1000)
-    .padStart(3, '0')
-    .replace(/0+$/, '')
-  return fraction ? `${whole}.${fraction}` : String(whole)
-}
+export const formatQuantity = (thousandths: number) => String(thousandths / 1000)
 
 /** Rounded to whole minor units, for showing only. `minor` is unsigned. */
 export const pricePerUnit = (minor: number, thousandths: number) =>

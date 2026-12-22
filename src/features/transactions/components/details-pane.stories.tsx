@@ -25,6 +25,10 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -49,6 +53,11 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+      units: [
+        { id: 'kg', name: 'kg' },
+        { id: 'unit-pack', name: 'pack' },
+        { id: 'unit-item', name: 'item' },
+      ],
     },
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
@@ -107,6 +116,25 @@ export const WithAnEventAndAShop = meta.story({
       canvas.getByText(
         'Ride 20.00 /Taxi $Cash ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
       ),
+    ).toBeVisible()
+  },
+})
+
+export const WithAQuantity = meta.story({
+  args: {
+    row: {
+      ...row,
+      quantity: 2000,
+      unitId: 'unit-pack',
+      sizeQuantity: 40_000,
+      sizeUnitId: 'unit-item',
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+    await expect(canvas.getByText('10.00 TMT per pack')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride x2 pack (40 item) 20.00 /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })

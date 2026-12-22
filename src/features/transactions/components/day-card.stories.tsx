@@ -19,6 +19,11 @@ const tags = [
   { id: 'gift', name: 'gift' },
 ]
 const events = [{ id: 'renovation', name: 'Renovation', startDate: null, endDate: null }]
+const units = [
+  { id: 'kg', name: 'kg' },
+  { id: 'unit-pack', name: 'pack' },
+  { id: 'unit-item', name: 'item' },
+]
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
   ['dollars', { name: 'Dollars', currency: 'USD' as const }],
@@ -38,6 +43,10 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: id,
   receiptId: null,
   position: null,
@@ -59,7 +68,7 @@ const meta = preview.meta({
     card: card([row('a', { note: 'airport' })], -2000),
     looks,
     itemNames,
-    names: { people, tags, events, shops: [{ id: 'ak-gaya', name: 'Ak gaya' }] },
+    names: { people, tags, events, shops: [{ id: 'ak-gaya', name: 'Ak gaya' }], units },
     wallets,
     currency: 'TMT',
     showWallet: true,
@@ -84,6 +93,30 @@ export const NoCategory = meta.story({
 
 export const WithItem = meta.story({
   args: { card: card([row('a', { itemId: 'potato', note: 'market' })], -2000) },
+})
+
+export const WithAQuantity = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { itemId: 'potato', quantity: 1210, unitId: 'kg', note: 'market' }),
+        row('b', {
+          itemId: 'potato',
+          quantity: 2000,
+          unitId: 'unit-pack',
+          sizeQuantity: 40_000,
+          sizeUnitId: 'unit-item',
+        }),
+        row('c', { quantity: 3000 }),
+      ],
+      -6000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /Potato 1\.21 kg/ })).toBeVisible()
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /Taxi 3/ })).toBeVisible()
+  },
 })
 
 export const WithPeople = meta.story({

@@ -15,6 +15,8 @@ const titles: Record<DetailField, string> = {
   item: 'Item',
   category: 'Category',
   amount: 'Amount',
+  quantity: 'Quantity',
+  'price per unit': 'Price per unit',
   'before discount': 'Before discount',
   wallet: 'Wallet',
   people: 'People',
@@ -30,6 +32,8 @@ const titles: Record<DetailField, string> = {
 interface DetailsRowProps {
   field: DetailField
   index: number
+  /** The field the keys go to. */
+  current: boolean
   row: ListedTransaction
   saved: GridRow
   lists: Parameters<typeof cellText>[2]
@@ -37,7 +41,8 @@ interface DetailsRowProps {
   look: CategoryLook | undefined
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
-  receiptText: string
+  /** What the fields that are only shown hold. */
+  shown: Record<'quantity' | 'price per unit' | 'receipt', string>
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
@@ -51,6 +56,7 @@ interface DetailsRowProps {
 export function DetailsRow({
   field,
   index,
+  current,
   row,
   saved,
   lists,
@@ -58,17 +64,17 @@ export function DetailsRow({
   look,
   categoryKind,
   itemName,
-  receiptText,
+  shown,
   event,
   onEnd,
   focusRef,
 }: DetailsRowProps) {
-  const at = useDetails((state) => state.at)
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const current = index === at
-  const editable = field !== 'finish' && field !== 'receipt'
-  const rejection = field === 'receipt' ? undefined : rejected[rejectionKey(row.id, field)]
+  const onlyShown = field === 'quantity' || field === 'price per unit' || field === 'receipt'
+  const editable = !onlyShown && field !== 'finish'
+  const shownText = onlyShown ? shown[field] : ''
+  const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
   return (
     <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
       <th scope="row" className="px-2 font-normal text-muted">
@@ -99,7 +105,7 @@ export function DetailsRow({
           <DetailValue
             field={field}
             row={row}
-            text={editable ? cellText(saved, field, lists) : receiptText}
+            text={editable ? cellText(saved, field, lists) : shownText}
             look={look}
             currency={lists.currency}
             rejection={rejection}
