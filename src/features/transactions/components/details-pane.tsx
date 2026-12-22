@@ -6,8 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
-import type { CreatableList } from '../logic/suggestions'
-import type { CellField } from '../logic/cell-value'
+import type { CellEnd, CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
@@ -20,6 +19,7 @@ import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
+import type { LastUsed } from '../logic/pick-item'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
@@ -35,6 +35,7 @@ interface DetailsPaneProps {
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
   names: MarkerNames
+  lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -47,6 +48,7 @@ export function DetailsPane({
   looks,
   items,
   names,
+  lastUsed,
   categories,
   wallets,
 }: DetailsPaneProps) {
@@ -78,12 +80,14 @@ export function DetailsPane({
     today,
     items,
     ...names,
+    lastUsed,
     categories,
     wallets,
   }
   const active = {
     items,
     ...names,
+    lastUsed,
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
@@ -110,13 +114,13 @@ export function DetailsPane({
 
   function onEnd(
     field: CellField,
-    end: { text: string; create?: CreatableList },
+    end: CellEnd,
     key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) {
     if (!key) {
       // The focus moved elsewhere, and stays there.
       useDetails.setState({ editing: undefined, focus: false })
-      void editCell(saved, field, end.text, lists, end.create)
+      void editCell(saved, field, end, lists)
       return
     }
     const action = detailsEditKey(key, place)
@@ -125,7 +129,7 @@ export function DetailsPane({
       return
     }
     selectField(action.to)
-    void editCell(saved, field, end.text, lists, end.create)
+    void editCell(saved, field, end, lists)
   }
 
   return (

@@ -1966,6 +1966,145 @@ describe('a product', () => {
     )
     expect(itemField().value).toBe('wash')
   })
+
+  it('is picked in the item cell, where it sets the item and fills an empty row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}{Enter}pers')
+    expect(picked()).toEqual(['Persil 3kg Washing powder pack (3 kg)'])
+    expect(options()).toContain('Create product “pers” of …')
+
+    await user.keyboard('{Tab}')
+    expect(quantityCells()).toEqual(['', 'pack', '3 kg', ''])
+    expect(within(grid()).getByText('Household')).toBeTruthy()
+    expect(addTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('2{Tab}lll370{Enter}')
+    expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        amount: 37_000,
+        itemId: 'powder',
+        productId: 'persil',
+        categoryId: 'household',
+        quantity: 2000,
+        unitId: 'unit-pack',
+        sizeQuantity: 3000,
+        sizeUnitId: 'kg',
+      }),
+    )
+  })
+
+  it('goes from a saved row when another item is picked, and when the cell is emptied', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'persil 3kg 185{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText('Edit item')).toHaveProperty('value', 'Persil 3kg')
+    await user.keyboard('potato{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { itemId: 'potato', productId: null })
+
+    await user.keyboard('{Enter}persil 3kg{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      itemId: 'powder',
+      productId: 'persil',
+    })
+    await user.keyboard('{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { itemId: null, productId: null })
+    expect(selectedCell().textContent).toBe('')
+  })
+
+  it('fills the unit of a saved row that has a quantity and none', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato x2 370{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}persil 3kg{Enter}')
+    expect(quantityCells()).toEqual(['2', 'pack', '3 kg', '185.00'])
+    expect(stored.rows![0]!.amount).toBe(-37_000)
+  })
+
+  it('fills a category whose cell holds a refused text, which goes', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}llllll{Enter}fun{Enter}')
+    await user.keyboard('hhhhhh{Enter}persil 3kg{Enter}')
+    expect(within(grid()).queryByText('fun')).toBeNull()
+    expect(within(grid()).getByText('Household')).toBeTruthy()
+  })
+
+  it('is created from the item cell, and put on the row before the screen has it', async () => {
+    addProduct.mockResolvedValue({ id: 'ariel' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 260{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}ariel 4kg{ArrowUp}{Enter}')
+    expect(hasFocus(itemField())).toBe(true)
+    await user.keyboard('wash{Escape}')
+    expect(hasFocus(screen.getByLabelText('Edit item'))).toBe(true)
+    expect(screen.getByLabelText('Edit item')).toHaveProperty('value', 'ariel 4kg')
+    expect(addProduct).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}wash{Enter}')
+    await waitFor(() =>
+      expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+        itemId: 'powder',
+        productId: 'ariel',
+      }),
+    )
+    expect(addProduct).toHaveBeenCalledExactlyOnceWith({ name: 'ariel 4kg', itemId: 'powder' })
+    expect(screen.queryByRole('textbox', { name: /^Item of/ })).toBeNull()
+  })
+
+  it('leaves its text in the item cell, refused, when the prefix moves away from its item field', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 260{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}ariel 4kg{ArrowUp}{Enter}wash')
+    await prefix(user, '3')
+    expect(hasFocus(quickLine())).toBe(true)
+    expect(screen.queryByLabelText('Edit item')).toBeNull()
+    expect(within(grid()).getByText('ariel 4kg')).toBeTruthy()
+    expect(addProduct).not.toHaveBeenCalled()
+  })
+
+  it('is picked in the Item row of the details', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 185{Enter}')
+    await user.click(screen.getByRole('button', { name: /Potato/ }))
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}pers')
+    expect(options()).toEqual([
+      'Persil 3kg Washing powder pack (3 kg)',
+      'Create item “pers”',
+      'Create product “pers” of …',
+    ])
+    await user.keyboard('{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      itemId: 'powder',
+      productId: 'persil',
+    })
+    expect(screen.getByRole('row', { name: /^Item Washing powder/ })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /^Product Persil 3kg/ })).toBeTruthy()
+  })
+
+  it('is copied with its item in a repeated row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'persil 3kg x1 185{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}lll370{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ itemId: 'powder', productId: 'persil', quantity: 2000 }),
+    )
+  })
 })
 
 const chip = () => screen.queryByRole('button', { name: 'Tab 300.00' })
@@ -2968,7 +3107,7 @@ describe('the batch grid', () => {
 
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(addItem).not.toHaveBeenCalled()
-    const reason = 'No item “mango”. Pick one, or choose Create “mango”.'
+    const reason = 'No item or product “mango”. Pick one, or choose Create …'
     const marked = screen.getByTitle(reason)
     expect(marked.textContent).toBe('mango')
     expect(marked.getAttribute('aria-invalid')).toBe('true')
@@ -3655,7 +3794,7 @@ describe('the details pane', () => {
 
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('Item').textContent).toBe(
-      'mango · No item “mango”. Pick one, or choose Create “mango”.',
+      'mango · No item or product “mango”. Pick one, or choose Create …',
     )
     expect(valueOf('Item').getAttribute('aria-invalid')).toBe('true')
     expect(storedOf('Item')).toBe('not kept')
@@ -4866,6 +5005,7 @@ describe('repeating the last row', () => {
       amount: 1200,
       categoryId: 'taxi',
       itemId: 'potato',
+      productId: null,
       personIds: ['wife'],
       eventId: 'ramadan',
       shopId: 'ak-gaya',

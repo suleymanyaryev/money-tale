@@ -214,6 +214,7 @@ export function TransactionsPage() {
                   looks={looks}
                   items={items}
                   names={names}
+                  lastUsed={{ lastCategories, lastProductCategories, lastUnits }}
                   categories={categories}
                   wallets={wallets}
                 />

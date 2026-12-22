@@ -43,6 +43,7 @@ const meta = preview.meta({
       row('c', { categoryId: null, toFinish: true, date: '2026-12-17' }),
     ],
     looks,
+    lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
     items: [
       { id: 'ride', name: 'Ride' },
       { id: 'powder', name: 'Washing powder' },
@@ -173,6 +174,34 @@ export const WithAProduct = meta.story({
   args: { rows: [row('a', { itemId: 'powder', productId: 'persil' })] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeVisible()
+  },
+})
+
+const editingItem = () => useGrid.setState({ selected: { rowId: 'a', col: 0 }, editing: '' })
+
+export const ItemsAndProductsInTheItemCell = meta.story({
+  args: { rows: [row('a', {})] },
+  beforeEach: editingItem,
+  play: async ({ canvas }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Edit item' }), 'r')
+    await expect(canvas.getByRole('group', { name: 'Products' })).toBeVisible()
+    await expect(canvas.getByRole('group', { name: 'Items' })).toBeVisible()
+    await expect(canvas.getByRole('option', { name: 'Create product “r” of …' })).toBeVisible()
+  },
+})
+
+export const CreatingAProductInTheItemCell = meta.story({
+  args: { rows: [row('a', {})] },
+  beforeEach: editingItem,
+  play: async ({ canvas }) => {
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Edit item' }),
+      'ariel 4kg{ArrowUp}{Enter}',
+    )
+    const itemField = canvas.getByRole('textbox', { name: 'Item of “ariel 4kg”' })
+    await expect(itemField).toHaveFocus()
+    await userEvent.type(itemField, 'wash')
+    await expect(canvas.getByRole('option', { name: 'Washing powder' })).toBeVisible()
   },
 })
 

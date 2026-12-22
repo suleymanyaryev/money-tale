@@ -386,7 +386,7 @@ export function readQuickLine({
   return { pieces, typing, fields, draft, warnings }
 }
 
-function readCategory(
+export function readCategory(
   typed: string | undefined,
   ofProduct: string | undefined,
   ofItem: string | undefined,
@@ -401,8 +401,11 @@ function readCategory(
 }
 
 /** The unit last used with the item may be gone since. */
-const lastUnitId = (itemId: string | null, lastUnits: Record<string, string>, units: Named[]) =>
-  units.find(({ id }) => itemId && id === lastUnits[itemId])?.id
+export const lastUnitId = (
+  itemId: string | null,
+  lastUnits: Record<string, string>,
+  units: Named[],
+) => units.find(({ id }) => itemId && id === lastUnits[itemId])?.id
 
 /** What a product or an item fills in is only for a typed quantity that names no unit. */
 function readUnit(

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
 
+vi.mock('../utils/create-list-name', () => ({}))
+
 const lists = {
   items: [
     { id: 'labneh', name: 'Labneh cheese' },

@@ -4,16 +4,17 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
-import type { CreatableList } from '../logic/suggestions'
 import {
   gridFields,
   rejectionKey,
   shownColumns,
+  type CellEnd,
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
 import { columnLook, lastLook, storedLook } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
+import type { LastUsed } from '../logic/pick-item'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
 import { clearBatch } from '../utils/batch-actions'
@@ -33,6 +34,7 @@ interface BatchGridProps {
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
   names: MarkerNames
+  lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -62,6 +64,7 @@ export function BatchGrid({
   looks,
   items,
   names,
+  lastUsed,
   categories,
   wallets,
 }: BatchGridProps) {
@@ -132,6 +135,7 @@ export function BatchGrid({
       folded,
       items,
       ...names,
+      lastUsed,
       categories,
       wallets,
     }
@@ -161,13 +165,13 @@ export function BatchGrid({
   async function onEnd(
     row: GridRow,
     field: GridField,
-    end: { text: string; create?: CreatableList },
+    end: CellEnd,
     key: Parameters<typeof gridKey>[1] | undefined,
   ) {
     if (!key) {
       leftRef.current = true
       useGrid.setState({ editing: undefined })
-      await editCell(row, field, end.text, listsFor(row), end.create)
+      await editCell(row, field, end, listsFor(row))
       return
     }
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, {
@@ -176,7 +180,7 @@ export function BatchGrid({
     })
     if (action?.kind === 'keep') {
       selectCell(rows[action.to.row]!.id, action.to.col)
-      await editCell(row, field, end.text, listsFor(row), end.create)
+      await editCell(row, field, end, listsFor(row))
     } else {
       useGrid.setState({ editing: undefined })
     }
@@ -237,7 +241,7 @@ export function BatchGrid({
                   first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   lists={lists}
-                  editorLists={{ items, ...names, ...active, onReceipt, folded }}
+                  editorLists={{ items, ...names, ...active, lastUsed, onReceipt, folded }}
                   onEnd={(field, end, key) => void onEnd(row, field, end, key)}
                   focusRef={focusRef}
                 />

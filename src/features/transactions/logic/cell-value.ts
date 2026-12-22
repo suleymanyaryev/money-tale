@@ -5,9 +5,10 @@ import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { readPercent } from './percent-off'
-import { quantityFieldText, readQuantityField, typedUnit, type RowQuantity } from './quantity-cells'
+import { readItem, type LastUsed, type RowValues } from './pick-item'
+import { quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import { readWas, setOnReceipt, type Product } from './quick-line'
-import { takenText, type ListName } from './suggestions'
+import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = [
@@ -104,11 +105,23 @@ interface NamedLists {
   tags: { id: string; name: string }[]
   units: { id: string; name: string }[]
   products: Product[]
+  /** What a picked item or product fills in. Missing on the slip, which has no item. */
+  lastUsed?: LastUsed
+}
+
+/** What an edit ended with. */
+export interface CellEnd {
+  text: string
+  /** The name at the end of the text is new, and is made in this list first. */
+  create?: CreatableList
+  /** The product just made, which the lists may not have yet. */
+  product?: Product
 }
 
 /** What is stored for the field, as the fields of a change. */
 export interface CellChange {
   itemId?: string | null
+  productId?: string | null
   amount?: number
   categoryId?: string | null
   walletId?: string
@@ -131,13 +144,19 @@ export interface CellChange {
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
 
-const noQuantity: RowQuantity = { quantity: null, unitId: null }
+const noValues: RowValues = {
+  saved: true,
+  productId: null,
+  categoryId: null,
+  quantity: null,
+  unitId: null,
+}
 
 export function readCell(
   field: CellField,
   text: string,
   lists: NamedLists,
-  row: RowQuantity = noQuantity,
+  row: RowValues = noValues,
 ): CellReading {
   const typed = text.trim()
   const named = (list: { id: string; name: string; archived?: number }[]) =>
@@ -145,8 +164,7 @@ export function readCell(
 
   switch (field) {
     case 'item': {
-      const item = named(lists.items)
-      return readCreatable('item', typed, { itemId: item?.id ?? null }, item)
+      return readItem(typed, lists, row)
     }
     case 'category': {
       const category = named(lists.categories)
@@ -188,7 +206,9 @@ export function readCell(
     }
     case 'shop name': {
       const shop = named(lists.shops)
-      return readCreatable('shop', typed, { shopId: shop?.id ?? null }, shop)
+      return !typed || shop
+        ? { ok: true, change: { shopId: shop?.id ?? null } }
+        : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
     }
     case 'people':
     case 'tags':
@@ -216,16 +236,6 @@ export function readCell(
     }
   }
 }
-
-const readCreatable = (
-  noun: 'item' | 'shop',
-  typed: string,
-  change: CellChange,
-  found: { id: string } | undefined,
-): CellReading =>
-  !typed || found
-    ? { ok: true, change }
-    : { ok: false, reason: `No ${noun} “${typed}”. Pick one, or choose Create “${typed}”.` }
 
 function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
   if (!typed) {
@@ -443,7 +453,8 @@ export function typedName(
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   switch (field) {
     case 'item': {
-      return lists.items.find(({ id }) => id === row.itemId)?.name ?? ''
+      const product = lists.products.find(({ id }) => id === row.productId)
+      return (product ?? lists.items.find(({ id }) => id === row.itemId))?.name ?? ''
     }
     case 'amount': {
       return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
