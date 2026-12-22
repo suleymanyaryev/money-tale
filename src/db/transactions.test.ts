@@ -7,6 +7,7 @@ import {
   changeTransaction,
   deleteTransaction,
   lastCategoryOfItemsQuery,
+  lastUnitOfItemsQuery,
   restoreTransaction,
   transactionsByIdsQuery,
   transactionsExistQuery,
@@ -830,6 +831,141 @@ describe('the price before discount', () => {
 
     await restoreTransaction(await deleteTransaction(id))
     expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
+  })
+})
+
+describe('the quantity', () => {
+  beforeEach(async () => {
+    for (const id of ['kg', 'g', 'pack', 'piece']) {
+      await tx.execute('INSERT INTO units (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+        id,
+        id,
+        'now',
+        'now',
+      ])
+    }
+  })
+
+  const sizedPack = { quantity: 2000, unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'piece' }
+  const storedPack = {
+    quantity: 2000,
+    unit_id: 'pack',
+    size_quantity: 40_000,
+    size_unit_id: 'piece',
+  }
+
+  it('is stored with its unit and size, and read back by month and by id', async () => {
+    const row = await addTransaction(draft(sizedPack))
+
+    expect(await stored(row.id)).toMatchObject({ ...storedPack, amount: -1500 })
+    for (const query of [transactionsOfMonthQuery('2026-12'), transactionsByIdsQuery([row.id])]) {
+      const { sql, parameters } = query.compile()
+      expect(await tx.getAll(sql, [...parameters])).toMatchObject([sizedPack])
+    }
+  })
+
+  it('is empty when none is given', async () => {
+    const row = await addTransaction(draft())
+    expect(await stored(row.id)).toMatchObject({
+      quantity: null,
+      unit_id: null,
+      size_quantity: null,
+      size_unit_id: null,
+    })
+  })
+
+  it('needs no unit and no size', async () => {
+    const row = await addTransaction(draft({ quantity: 3000 }))
+    expect(await stored(row.id)).toMatchObject({ quantity: 3000, unit_id: null })
+  })
+
+  const refusals: [string, Record<string, unknown>, string][] = [
+    ['a zero quantity', { quantity: 0 }, 'A quantity is more than zero.'],
+    ['a unit with no quantity', { quantity: null, unitId: 'kg' }, 'A unit needs a quantity.'],
+    ['a size on a measure', { ...sizedPack, unitId: 'kg' }, 'A size needs a counted unit'],
+    ['a size with no unit', { ...sizedPack, unitId: null }, 'A size needs a counted unit'],
+    ['a size with no number', { ...sizedPack, sizeQuantity: null }, 'both its number and its unit'],
+    ['a size with no unit of its own', { ...sizedPack, sizeUnitId: null }, 'both its number'],
+    ['a zero size', { ...sizedPack, sizeQuantity: 0 }, 'A size is more than zero.'],
+    ['an unknown unit', { quantity: 1000, unitId: 'gone' }, 'The unit no longer exists'],
+    [
+      'an unknown unit of the size',
+      { ...sizedPack, sizeUnitId: 'gone' },
+      'The unit of the size no longer exists',
+    ],
+  ]
+
+  it.each(refusals)('refuses to add %s', async (_name, extra, reason) => {
+    const failure = addTransaction(draft(extra))
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow(reason)
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it.each(refusals)('refuses to change a transaction to %s', async (_name, change, reason) => {
+    const row = await addTransaction(draft(sizedPack))
+
+    await expect(changeTransaction(row.id, change)).rejects.toThrow(reason)
+    expect(await stored(row.id)).toEqual(row)
+  })
+
+  it('stays when any other field changes, and leaves the amount alone when it changes', async () => {
+    await insertItem('potato')
+    const row = await addTransaction(draft(sizedPack))
+
+    await changeTransaction(row.id, { amount: 900 })
+    await changeTransaction(row.id, { itemId: 'potato', note: 'fixed', categoryId: null })
+    expect(await stored(row.id)).toMatchObject({ ...storedPack, amount: -900 })
+
+    await changeTransaction(row.id, { quantity: 3000 })
+    expect(await stored(row.id)).toMatchObject({ ...storedPack, quantity: 3000, amount: -900 })
+  })
+
+  it('is cleared with its unit and size', async () => {
+    const row = await addTransaction(draft(sizedPack))
+
+    await changeTransaction(row.id, {
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
+    })
+    expect(await stored(row.id)).toMatchObject({ quantity: null, unit_id: null })
+  })
+
+  it('comes back when a deleted transaction is restored', async () => {
+    const row = await addTransaction(draft(sizedPack))
+
+    await restoreTransaction(await deleteTransaction(row.id))
+    expect(await stored(row.id)).toEqual(row)
+  })
+
+  it.each(['pack', 'piece'])('refuses to restore when the unit %s is gone', async (id) => {
+    const row = await addTransaction(draft(sizedPack))
+    const deleted = await deleteTransaction(row.id)
+    await tx.execute('DELETE FROM units WHERE id = ?', [id])
+
+    await expect(restoreTransaction(deleted)).rejects.toThrow('no longer exists')
+    expect(await stored(row.id)).toBeNull()
+  })
+
+  it('gives each item the unit of its newest transaction that has one', async () => {
+    await insertItem('potato')
+    await insertItem('bread')
+    const times = ['2026-12-01', '2026-12-02', '2026-12-03']
+    for (const [index, quantity] of [
+      { quantity: 500_000, unitId: 'g' },
+      { quantity: 1000, unitId: 'kg' },
+      { quantity: 3000 },
+    ].entries()) {
+      const { id } = await addTransaction(draft({ itemId: 'potato', ...quantity }))
+      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [times[index], id])
+    }
+    await addTransaction(draft({ itemId: 'bread', quantity: 2000 }))
+    await addTransaction(draft({ quantity: 2000, unitId: 'pack' }))
+
+    const { sql, parameters } = lastUnitOfItemsQuery.compile()
+    expect(await tx.getAll(sql, [...parameters])).toEqual([{ itemId: 'potato', unitId: 'kg' }])
   })
 })
 
