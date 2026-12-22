@@ -355,15 +355,19 @@ describe('deleting a transfer', () => {
     expect(await balances()).toEqual(balancesBefore)
   })
 
-  it('is undone to the same rows and links, with their rates and times', async () => {
-    await insertWallet('dollars-2', 'USD')
+  it('of an exchange is undone to the same rows and links, with their rates and times', async () => {
     await tx.execute(
       "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r', 'USD', 19.5, '2026-12-01', 'now', 'now')",
     )
-    const { out } = await addWithFee({ fromWalletId: 'dollars', toWalletId: 'dollars-2' })
+    const { out } = await addWithFee({
+      fromWalletId: 'dollars',
+      toWalletId: 'cash',
+      amountOut: 10_000,
+      amountIn: 195_000,
+    })
     const before = await everything()
     const balancesBefore = await balances()
-    expect(before.rows).toHaveLength(3)
+    expect(before.rows).toMatchObject([{ amount: -10_000 }, { amount: 195_000 }, { amount: -500 }])
     expect(before.tags).toHaveLength(4)
 
     const deleted = await deleteTransfer(out.transfer_id!)
