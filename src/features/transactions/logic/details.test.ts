@@ -23,6 +23,8 @@ const row: ListedTransaction = {
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   createdAt: 't1',
   receiptId: null,
   position: null,
@@ -59,6 +61,13 @@ describe('stored as', () => {
     expect(stored('price per unit', { quantity: 1210 })).toBe('worked out, not kept')
     expect(stored('before discount')).toBe('none')
     expect(stored('before discount', { priceBeforeDiscount: -2550 })).toBe('−25.50 TMT')
+    expect(stored('period')).toBe('none')
+    expect(stored('period', { periodStart: '2026-10', periodEnd: '2026-10' })).toBe(
+      'one month, 2026-10',
+    )
+    expect(stored('period', { periodStart: '2026-06', periodEnd: '2026-11' })).toBe(
+      'from 2026-06 to 2026-11',
+    )
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
@@ -215,6 +224,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
   })
 
@@ -280,6 +291,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
   })
 
@@ -329,6 +342,8 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
   })
 
@@ -405,6 +420,17 @@ describe('as a quick line', () => {
       expect(reading.draft).toMatchObject({ amount: 2000, priceBeforeDiscount: 2550 })
     },
   )
+
+  it.each([
+    [{ periodStart: '2026-10', periodEnd: '2026-10' }, 'period:2026-10'],
+    [{ periodStart: '2026-06', periodEnd: '2026-11' }, 'period:2026-06..2026-11'],
+  ])('writes the period %j as %s after was:, and reads back to the same one', (period, written) => {
+    const { text, reading } = readBack({ ...period, priceBeforeDiscount: -2550 })
+
+    expect(text).toBe(`Potato 20.00 was:25.50 ${written} /Taxi $Cash date:2026-12-18 ; airport`)
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({ ...period, amount: 2000, priceBeforeDiscount: 2550 })
+  })
 
   it('leaves out what the transaction does not have, and reads back as to finish', () => {
     const { text, reading } = readBack({ itemId: null, categoryId: null, note: '', toFinish: 1 })

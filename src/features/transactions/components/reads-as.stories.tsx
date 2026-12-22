@@ -107,6 +107,14 @@ export const WithAPercentOff = meta.story({
   },
 })
 
+export const WithAPeriod = meta.story({
+  args: args('/salary 9000 period:2026-06..2026-11'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Period')).toBeVisible()
+    await expect(canvas.getByText('Jun – Nov 2026')).toBeVisible()
+  },
+})
+
 export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {

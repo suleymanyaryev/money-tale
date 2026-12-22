@@ -130,6 +130,8 @@ describe('reading an amount', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
   })
 
@@ -385,6 +387,8 @@ describe('what a product fills', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
     const reading = read('persil 3kg x1')
     expect(reading.fields?.amount).toBeUndefined()
@@ -984,11 +988,64 @@ describe('reading a discount', () => {
   })
 })
 
+describe('reading a period', () => {
+  it('reads one month and several', () => {
+    expect(read('/taxi @wife 9000 period:2026-11').draft).toMatchObject({
+      amount: 900_000,
+      categoryId: 'taxi',
+      periodStart: '2026-11',
+      periodEnd: '2026-11',
+    })
+    expect(read('/taxi 600 period:2026-06..2026-11').draft).toMatchObject({
+      periodStart: '2026-06',
+      periodEnd: '2026-11',
+    })
+  })
+
+  it('leaves the date alone, and an item name may follow it', () => {
+    expect(read('period:2026-10 potato 5').draft).toMatchObject({
+      date: '2026-12-10',
+      itemId: 'potato',
+      amount: 500,
+      periodStart: '2026-10',
+    })
+  })
+
+  const form = 'Type months, such as 2026-10 or 2026-06..2026-11.'
+  it.each([
+    ['period:', form],
+    ['period:10', form],
+    ['period:winter', form],
+    ['period:2026-10-01', form],
+    ['period:2026-06..2026-07..2026-08', form],
+    ['period:..', form],
+    ['period:2026-13', `There is no month 2026-13. ${form}`],
+    ['period:2026-06..2026-00', `There is no month 2026-00. ${form}`],
+    ['period:2026-06..', 'A period needs both its months, such as 2026-06..2026-11.'],
+    ['period:..2026-11', 'A period needs both its months, such as 2026-06..2026-11.'],
+    [
+      'period:2026-11..2026-06',
+      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
+    ],
+  ])('cannot read %s', (piece, reason) => {
+    const text = `20 ${piece} potato`
+    expect(unreadable(text)).toEqual([
+      { kind: 'unreadable', start: 3, end: 3 + piece.length, reason },
+    ])
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('refuses a second one', () => {
+    expect(unreadable('20 period:2026-10 period:2026-10')).toEqual([
+      { kind: 'unreadable', start: 18, end: 32, reason: 'A line has one period.' },
+    ])
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['!refund', 'Refunds come in milestone 8.'],
     ['>', 'Transfers come in milestone 8.'],
-    ['period:2026-10', 'Periods come in milestone 8.'],
     ['orig:50usd', 'The original amount comes in milestone 8.'],
     ['rate:19.5', 'A rate on a line comes in milestone 8.'],
     ['fee:5', 'A transfer fee comes in milestone 8.'],
@@ -1066,6 +1123,14 @@ describe('a line of an open receipt', () => {
     const { fields } = onReceipt('potato 40', { shopId: null })
     expect(fields).toMatchObject({ shopId: null })
     expect(fields?.shopSource).toBeUndefined()
+  })
+
+  it('can have its own period', () => {
+    expect(onReceipt('potato 40 period:2026-10').draft).toMatchObject({
+      date: '2026-12-10',
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
+    })
   })
 
   it('takes another wallet for this line only', () => {
