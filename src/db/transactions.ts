@@ -36,6 +36,7 @@ export const transactionColumns = [
   'size_unit_id as sizeUnitId',
   'period_start as periodStart',
   'period_end as periodEnd',
+  'transfer_id as transferId',
 ] as const
 
 /**
@@ -57,6 +58,18 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
     .select(transactionColumns)
     .select(personIdsColumn)
     .select(tagIdsColumn)
+    .select((eb) => {
+      // The list of one wallet does not have the other half of a transfer.
+      const otherHalf = eb
+        .selectFrom('transactions as other')
+        .whereRef('other.transfer_id', '=', 'transactions.transfer_id')
+        .whereRef('other.category_id', '=', 'transactions.category_id')
+        .whereRef('other.id', '!=', 'transactions.id')
+      return [
+        otherHalf.select('other.wallet_id').as('otherWalletId'),
+        otherHalf.select('other.amount').as('otherAmount'),
+      ]
+    })
     .where('date', '>=', `${month}-01`)
     .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
@@ -222,6 +235,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     ...quantity,
     ...period,
+    transfer_id: null,
   }
   await insertRow(tx, row)
   if (!draft.unitFilled) {
@@ -505,6 +519,9 @@ export interface DeletedTransaction {
 export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
     const row = await readTransaction(tx, id)
+    if (row.transfer_id) {
+      throw new IntegrityError('A part of a transfer cannot be deleted alone.')
+    }
     const deleted = {
       row,
       personLinks: await tx.getAll<Database['transaction_people']>(
@@ -603,9 +620,9 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
 const signOf = (category: Database['categories'] | undefined) =>
   category?.kind === 'income' ? 1 : -1
 
-async function insertRow(tx: WriteTx, row: Database['transactions']) {
+export async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end, transfer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -630,11 +647,12 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.size_unit_id,
       row.period_start,
       row.period_end,
+      row.transfer_id,
     ],
   )
 }
 
-function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
+export function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   return tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
     link.id,
     link.transaction_id,
@@ -642,7 +660,7 @@ function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   ])
 }
 
-async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
+export async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
   if ((await readMainCurrency(tx)) === currency) {
     return 1
   }
