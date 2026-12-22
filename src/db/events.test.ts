@@ -116,8 +116,8 @@ describe('counting uses', () => {
     const rows = await run<Record<string, unknown>>(eventsUsesQuery)
     expect(rows).toEqual(
       expect.arrayContaining([
-        { id: main.id, name: 'Ramadan 2026', startDate: null, endDate: null, uses: 2 },
-        { id: wedding.id, name: 'Wedding', startDate: null, endDate: null, uses: 0 },
+        { id: main.id, name: 'Ramadan 2026', startDate: null, endDate: null, uses: 2, inHeader: 0 },
+        { id: wedding.id, name: 'Wedding', startDate: null, endDate: null, uses: 0, inHeader: 0 },
       ]),
     )
   })
@@ -250,7 +250,10 @@ describe('merging an event', () => {
     const kept = await addEvent('Ramadan 2026')
     const keptBefore = await read(kept.id)
 
-    expect(await mergeEvent(old.id, kept.id)).toEqual({ row: old, movedIds: [] })
+    expect(await mergeEvent(old.id, kept.id)).toEqual({
+      row: old,
+      moved: { transactions: [], receipts: [] },
+    })
     expect(await read(old.id)).toBeNull()
     expect(await read(kept.id)).toEqual(keptBefore)
   })
@@ -265,9 +268,9 @@ describe('merging an event', () => {
     const onOther = await addTransaction(other.id)
     const none = await addTransaction(null)
 
-    const { movedIds } = await mergeEvent(old.id, kept.id)
-    expect(movedIds).toHaveLength(2)
-    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
+    const { moved } = await mergeEvent(old.id, kept.id)
+    expect(moved.transactions).toHaveLength(2)
+    expect(moved.transactions).toEqual(expect.arrayContaining([a, b]))
     expect(await Promise.all([a, b, onKept, onOther, none].map((id) => eventOf(id)))).toEqual([
       kept.id,
       kept.id,
@@ -293,13 +296,13 @@ describe('undoing a merge', () => {
   it('puts the row back and moves exactly the same transactions back', async () => {
     const old = await addEvent('Ramadan')
     const kept = await addEvent('Ramadan 2026')
-    const moved = await addTransaction(old.id)
+    const onOld = await addTransaction(old.id)
     const alreadyKept = await addTransaction(kept.id)
-    const { row, movedIds } = await mergeEvent(old.id, kept.id)
+    const { row, moved } = await mergeEvent(old.id, kept.id)
 
-    await restoreEvent(row, movedIds)
+    await restoreEvent(row, moved)
     expect(await read(old.id)).toEqual(old)
-    expect(await eventOf(moved)).toBe(old.id)
+    expect(await eventOf(onOld)).toBe(old.id)
     expect(await eventOf(alreadyKept)).toBe(kept.id)
   })
 
@@ -307,22 +310,22 @@ describe('undoing a merge', () => {
     const old = await addEvent('Ramadan')
     const kept = await addEvent('Ramadan 2026')
     await addTransaction(old.id)
-    const { row, movedIds } = await mergeEvent(old.id, kept.id)
+    const { row, moved } = await mergeEvent(old.id, kept.id)
     const later = await addTransaction(kept.id)
 
-    await restoreEvent(row, movedIds)
+    await restoreEvent(row, moved)
     expect(await eventOf(later)).toBe(kept.id)
   })
 
   it('is refused, and moves nothing, when the name is used again', async () => {
     const old = await addEvent('Ramadan')
     const kept = await addEvent('Ramadan 2026')
-    const moved = await addTransaction(old.id)
-    const { row, movedIds } = await mergeEvent(old.id, kept.id)
+    const onOld = await addTransaction(old.id)
+    const { row, moved } = await mergeEvent(old.id, kept.id)
     await addEvent('RAMADAN')
 
-    await expect(restoreEvent(row, movedIds)).rejects.toThrow(NameTakenError)
-    expect(await eventOf(moved)).toBe(kept.id)
+    await expect(restoreEvent(row, moved)).rejects.toThrow(NameTakenError)
+    expect(await eventOf(onOld)).toBe(kept.id)
   })
 })
 

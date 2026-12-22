@@ -7,10 +7,10 @@ const year = new Date().getFullYear()
 const meta = preview.meta({
   component: EntryPane,
   args: {
-    entry: { id: 'wife', name: 'Wife', uses: 3 },
+    entry: { id: 'wife', name: 'Wife', uses: 3, inHeader: 0 },
     entries: [
-      { id: 'wife', name: 'Wife', uses: 3 },
-      { id: 'son', name: 'My son', uses: 1 },
+      { id: 'wife', name: 'Wife', uses: 3, inHeader: 0 },
+      { id: 'son', name: 'My son', uses: 1, inHeader: 0 },
     ],
     noun: 'person',
     latest: [
@@ -26,11 +26,15 @@ const meta = preview.meta({
 export const Person = meta.story()
 
 export const Unused = meta.story({
-  args: { entry: { id: 'wife', name: 'Wife', uses: 0 }, latest: [] },
+  args: { entry: { id: 'wife', name: 'Wife', uses: 0, inHeader: 0 }, latest: [] },
+})
+
+export const OnlyInTheHeaderOfAReceipt = meta.story({
+  args: { entry: { id: 'wife', name: 'Wife', uses: 0, inHeader: 1 }, latest: [] },
 })
 
 const event = (startDate: string | null, endDate: string | null) => ({
-  entry: { id: 'ram', name: 'Ramadan', uses: 2, startDate, endDate },
+  entry: { id: 'ram', name: 'Ramadan', uses: 2, inHeader: 0, startDate, endDate },
   noun: 'event',
 })
 

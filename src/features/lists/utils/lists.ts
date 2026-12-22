@@ -6,7 +6,6 @@ import {
   restoreEvent,
   saveEvent,
 } from '@/db/events'
-import type { LinkRow } from '@/db/named-lists'
 import {
   deletePerson,
   latestTransactionsOfPersonQuery,
@@ -43,7 +42,8 @@ import { chooseEntry } from './choose-entry'
 
 type Query<T> = Parameters<typeof useLiveQuery<T>>[0]
 
-interface ListDefinition<Row extends { name: string }> {
+/** `Move` is what the database needs to undo a merge. */
+interface ListDefinition<Row extends { name: string }, Move> {
   to: '/lists/people' | '/lists/events' | '/lists/tags' | '/lists/shops'
   /** Such as "People". */
   title: string
@@ -57,15 +57,12 @@ interface ListDefinition<Row extends { name: string }> {
   latestQuery: (id: string) => Query<LatestTransaction>
   save: (id: string, draft: EntryDraft) => Promise<void>
   remove: (id: string) => Promise<Row>
-  merge: (
-    mergedId: string,
-    keepId: string,
-  ) => Promise<{ row: Row; movedIds: string[]; deletedLinks?: LinkRow[] }>
-  restore: (row: Row, movedIds?: string[], deletedLinks?: LinkRow[]) => Promise<void>
+  merge: (mergedId: string, keepId: string) => Promise<{ row: Row; moved: Move }>
+  restore: (row: Row, moved?: Move) => Promise<void>
 }
 
 /** The list, with the actions that delete and merge an entry and offer Undo. */
-function listOf<Row extends { name: string }>(definition: ListDefinition<Row>) {
+function listOf<Row extends { name: string }, Move>(definition: ListDefinition<Row, Move>) {
   const { noun, remove, merge, restore } = definition
   const capitalised = noun.replace(/^./, (first) => first.toUpperCase())
   return {
@@ -80,11 +77,11 @@ function listOf<Row extends { name: string }>(definition: ListDefinition<Row>) {
       }),
     mergeWithUndo: (mergedId: string, keepId: string, keptName: string) =>
       attempt(`Could not merge the ${noun}`, async () => {
-        const { row, movedIds, deletedLinks } = await merge(mergedId, keepId)
+        const { row, moved } = await merge(mergedId, keepId)
         chooseEntry(keepId)
         useMergeSelect.setState({ entryId: undefined })
         showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
-          undo(() => restore(row, movedIds, deletedLinks)),
+          undo(() => restore(row, moved)),
         )
       }),
   }
