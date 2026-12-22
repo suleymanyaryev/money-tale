@@ -39,6 +39,7 @@ export function TransactionRow({
   inGrid,
   tabbable,
 }: TransactionRowProps) {
+  const productName = names.products.find(({ id }) => id === row.productId)?.name
   const details = rowDetails(row, {
     categoryName: itemName && look?.name,
     walletName,
@@ -64,7 +65,7 @@ export function TransactionRow({
           <CategoryLabel
             look={look}
             size={32}
-            title={itemName}
+            title={productName ?? itemName}
             aside={quantityText(row, names.units)}
             details={details}
           />

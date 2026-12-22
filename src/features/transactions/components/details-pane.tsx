@@ -68,6 +68,7 @@ export function DetailsPane({
   }, [focus, at, editing])
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
+  const productName = names.products.find(({ id }) => id === row.productId)?.name
   const saved = savedRow(row)
   const lists = {
     currency: wallet.currency,
@@ -174,7 +175,9 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
+              productName={productName}
               shown={{
+                product: productName ?? '',
                 quantity: quantityText(row, names.units),
                 'price per unit': pricePerUnitText(row, names.units, wallet.currency),
                 receipt: check

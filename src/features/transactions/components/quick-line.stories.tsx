@@ -15,7 +15,10 @@ const meta = preview.meta({
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
       { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
     ],
-    items: [{ id: 'potato', name: 'Potato' }],
+    items: [
+      { id: 'potato', name: 'Potato' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
     names: {
       people: [{ id: 'wife', name: 'Wife' }],
       tags: [{ id: 'home-ag', name: 'home-ag' }],
@@ -26,8 +29,19 @@ const meta = preview.meta({
         { id: 'unit-pack', name: 'pack' },
         { id: 'unit-item', name: 'item' },
       ],
+      products: [
+        {
+          id: 'persil',
+          name: 'Persil 3kg',
+          itemId: 'powder',
+          unitId: 'unit-pack',
+          sizeQuantity: 3000,
+          sizeUnitId: 'kg',
+        },
+      ],
     },
     lastCategories: {},
+    lastProductCategories: {},
     lastUnits: {},
     date: '2026-12-18',
     walletId: 'cash',

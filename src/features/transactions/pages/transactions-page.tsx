@@ -3,12 +3,14 @@ import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
+import { productsQuery } from '@/db/products'
 import { ratesValidOnQuery } from '@/db/rates'
 import { openReceiptQuery } from '@/db/receipts'
 import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
 import {
   lastCategoryOfItemsQuery,
+  lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
   transactionsByIdsQuery,
   transactionsOfMonthQuery,
@@ -51,12 +53,14 @@ export function TransactionsPage() {
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
   const items = useLiveQuery(itemsQuery)
+  const products = useLiveQuery(productsQuery)
   const people = useLiveQuery(peopleQuery)
   const tags = useLiveQuery(tagsQuery)
   const events = useLiveQuery(eventsQuery)
   const shops = useLiveQuery(shopsQuery)
   const units = useLiveQuery(unitsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
+  const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
@@ -85,12 +89,14 @@ export function TransactionsPage() {
     !wallets ||
     !categories ||
     !items ||
+    !products ||
     !people ||
     !tags ||
     !events ||
     !shops ||
     !units ||
     !lastCategoryRows ||
+    !lastProductCategoryRows ||
     !lastUnitRows ||
     !rates ||
     !main ||
@@ -102,7 +108,7 @@ export function TransactionsPage() {
     return null
   }
 
-  const names = { people, tags, events, shops, units }
+  const names = { people, tags, events, shops, units, products }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -110,6 +116,9 @@ export function TransactionsPage() {
   const itemNames = new Map(items.map(({ id, name }) => [id, name]))
   const lastCategories = Object.fromEntries(
     lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
+  )
+  const lastProductCategories = Object.fromEntries(
+    lastProductCategoryRows.map(({ productId, categoryId }) => [productId, categoryId]),
   )
   const lastUnits = Object.fromEntries(lastUnitRows.map(({ itemId, unitId }) => [itemId, unitId]))
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
@@ -171,6 +180,7 @@ export function TransactionsPage() {
                   items={items}
                   names={names}
                   lastCategories={lastCategories}
+                  lastProductCategories={lastProductCategories}
                   lastUnits={lastUnits}
                   looks={looks}
                   date={date}

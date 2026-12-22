@@ -18,6 +18,7 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'ride',
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,
@@ -41,7 +42,10 @@ const meta = preview.meta({
     receipt: undefined,
     today: '2026-12-21',
     looks,
-    items: [{ id: 'ride', name: 'Ride' }],
+    items: [
+      { id: 'ride', name: 'Ride' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
     names: {
       people: [
         { id: 'wife', name: 'Wife' },
@@ -57,6 +61,16 @@ const meta = preview.meta({
         { id: 'kg', name: 'kg' },
         { id: 'unit-pack', name: 'pack' },
         { id: 'unit-item', name: 'item' },
+      ],
+      products: [
+        {
+          id: 'persil',
+          name: 'Persil 3kg',
+          itemId: 'powder',
+          unitId: 'unit-pack',
+          sizeQuantity: 3000,
+          sizeUnitId: 'kg',
+        },
       ],
     },
     categories: [

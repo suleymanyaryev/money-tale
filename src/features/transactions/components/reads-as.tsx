@@ -66,10 +66,11 @@ function quantityRow(
   if (fields.quantity === null) {
     return { field: 'Quantity', value: '—', source: '', muted: true }
   }
+  const unitSources = { typed: 'typed', item: `unit last with ${itemName}`, product: 'usual unit' }
   return {
     field: 'Quantity',
     value: quantityText(fields, units),
-    source: fields.unitSource === 'item' ? `unit last with ${itemName}` : 'typed',
+    source: unitSources[fields.unitSource ?? 'typed'],
   }
 }
 
@@ -81,13 +82,24 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
   const unreadable = reading.pieces.filter((piece) => piece.kind === 'unreadable')
   const typed = text.trim() !== ''
   const item = items.find(({ id }) => id === fields.itemId)
-  const categorySource =
-    fields.categorySource === 'item' ? `last with ${item?.name}` : (fields.categorySource ?? '')
+  const product = names.products.find(({ id }) => id === fields.productId)
+  const itemSource = product ? 'of the product' : 'typed'
+  const categorySources = {
+    typed: 'typed',
+    item: `last with ${item?.name}`,
+    product: `last with ${product?.name}`,
+  }
   const category = categories.find(({ id }) => id === fields.categoryId)
   const wallet = wallets.find(({ id }) => id === fields.walletId)
 
   const rows: Row[] = [
-    { field: 'Item', value: item?.name ?? '—', source: item ? 'typed' : '', muted: !item },
+    {
+      field: 'Product',
+      value: product?.name ?? '—',
+      source: product ? 'typed' : '',
+      muted: !product,
+    },
+    { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     fields.amount === undefined
       ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
@@ -108,7 +120,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     {
       field: 'Category',
       value: category?.name ?? 'none',
-      source: categorySource,
+      source: fields.categorySource ? categorySources[fields.categorySource] : '',
       muted: !category,
     },
     {

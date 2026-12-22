@@ -7,7 +7,20 @@ const categories = [
   { id: 'taxi', name: 'Taxi' },
   { id: 'salary', name: 'Salary' },
 ]
-const items = [{ id: 'potato', name: 'Potato' }]
+const items = [
+  { id: 'potato', name: 'Potato' },
+  { id: 'powder', name: 'Washing powder' },
+]
+const products = [
+  {
+    id: 'persil',
+    name: 'Persil 3kg',
+    itemId: 'powder',
+    unitId: 'unit-pack',
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+  },
+]
 const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'my-son', name: 'My son' },
@@ -33,18 +46,20 @@ const args = (text: string, receipt?: ReceiptValues) => ({
   categories,
   wallets,
   items,
-  names: { people, tags, events, shops, units },
+  names: { people, tags, events, shops, units, products },
   reading: readQuickLine({
     text,
     categories,
     wallets,
     items,
+    products,
     people,
     tags,
     events,
     shops,
     units,
     lastCategories: { potato: 'taxi' },
+    lastProductCategories: { persil: 'salary' },
     lastUnits: { potato: 'kg' },
     date: '2026-12-18',
     walletId: 'cash',
@@ -111,6 +126,18 @@ export const AUnitFilledFromTheItem = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('1.21 kg')).toBeVisible()
     await expect(canvas.getByText('unit last with Potato')).toBeVisible()
+  },
+})
+
+export const FilledFromAProduct = meta.story({
+  args: args('persil 3kg x1 185'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Persil 3kg')).toBeVisible()
+    await expect(canvas.getByText('Washing powder')).toBeVisible()
+    await expect(canvas.getByText('of the product')).toBeVisible()
+    await expect(canvas.getByText('1 pack (3 kg)')).toBeVisible()
+    await expect(canvas.getByText('usual unit')).toBeVisible()
+    await expect(canvas.getByText('last with Persil 3kg')).toBeVisible()
   },
 })
 

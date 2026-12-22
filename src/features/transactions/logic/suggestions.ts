@@ -1,9 +1,17 @@
 import { oneWord } from '@/shared/names/one-word'
+import { unitText } from './quantity-text'
+import type { Product } from './quick-line'
 
 export interface Suggestion {
   name: string
   /** The list the name is made in, for "Create …". */
-  create?: CreatableList
+  create?: CreatableList | 'product'
+  /** The heading it stands under. Only the bare text has several. */
+  group?: 'Products' | 'Items' | 'Create'
+  /** The item of a product. */
+  of?: string
+  /** The usual unit and size of a product, or the unit last used with an item. */
+  usual?: string
 }
 
 interface Lists {
@@ -29,6 +37,22 @@ const isCreatable = (list: ListName): list is CreatableList => creatable.has(lis
 
 const shown = 6
 
+/** How well a name matches the typed text, best first. */
+function rank(name: string, typed: string) {
+  const lower = name.toLowerCase()
+  const wanted = typed.trim().toLowerCase()
+  if (lower === wanted) {
+    return 0
+  }
+  return lower.startsWith(wanted) ? 1 : 2
+}
+
+const matching = <T extends { name: string }>(list: T[], typed: string) =>
+  list
+    .filter(({ name }) => name.toLowerCase().includes(typed.trim().toLowerCase()))
+    .toSorted((a, b) => rank(a.name, typed) - rank(b.name, typed))
+    .slice(0, shown)
+
 /** `only` are the names to pick from when no other will do, so none is made either. */
 export function suggestionsFor(
   list: ListName,
@@ -40,7 +64,6 @@ export function suggestionsFor(
   if (!typed && list === 'item') {
     return []
   }
-  const wanted = typed.toLowerCase()
   const sources = {
     item: lists.items,
     category: lists.categories,
@@ -51,41 +74,65 @@ export function suggestionsFor(
     tag: lists.tags,
     unit: lists.units,
   }
-  const rank = (name: string) => {
-    const lower = name.toLowerCase()
-    if (lower === wanted) {
-      return 0
-    }
-    return lower.startsWith(wanted) ? 1 : 2
-  }
-  const found = (only ?? sources[list])
-    .filter(({ name }) => name.toLowerCase().includes(wanted))
-    .toSorted((a, b) => rank(a.name) - rank(b.name))
-    .slice(0, shown)
-    .map(({ name }): Suggestion => ({ name }))
-  if (
-    typed &&
-    !only &&
-    isCreatable(list) &&
-    found.every(({ name }) => name.toLowerCase() !== wanted)
-  ) {
+  const found = matching(only ?? sources[list], typed).map(({ name }): Suggestion => ({ name }))
+  if (typed && !only && isCreatable(list) && found.every(({ name }) => rank(name, typed) > 0)) {
     found.push({ name: typed, create: list })
   }
   return found
 }
 
+interface BareTextLists {
+  items: { id: string; name: string }[]
+  products: Product[]
+  units: { id: string; name: string }[]
+  /** The unit last used with each item, by item id. */
+  lastUnits: Record<string, string>
+}
+
+/** For the bare text of the quick line, which finds items and products together. */
+export function bareTextSuggestions(
+  text: string,
+  { items, products, units, lastUnits }: BareTextLists,
+): Suggestion[] {
+  const typed = text.trim()
+  if (!typed) {
+    return []
+  }
+  const found = [
+    ...matching(products, typed).map((product) => ({
+      group: 'Products' as const,
+      name: product.name,
+      of: items.find(({ id }) => id === product.itemId)?.name,
+      usual: unitText(product, units),
+    })),
+    ...matching(items, typed).map((item) => ({
+      group: 'Items' as const,
+      name: item.name,
+      usual: units.find(({ id }) => id === lastUnits[item.id])?.name,
+    })),
+  ]
+  return found.some(({ name }) => rank(name, typed) === 0)
+    ? found
+    : [
+        ...found,
+        { group: 'Create', name: typed, create: 'item' },
+        { group: 'Create', name: typed, create: 'product' },
+      ]
+}
+
 export const takenText = (list: ListName, name: string) => (list === 'item' ? name : oneWord(name))
 
 /**
- * What Enter would take. `moved` is where the arrows put it. Without arrows "Create …" is never
+ * What Enter would take: the best match for the typed text, in whichever group it is. `moved` is where the arrows put it. Without arrows "Create …" is never
  * chosen, so a typo does not become an item.
  */
-export function highlighted(suggestions: Suggestion[], moved?: number) {
+export function highlighted(suggestions: Suggestion[], moved?: number, typed = '') {
   if (moved !== undefined) {
     return Math.min(moved, suggestions.length - 1)
   }
-  const first = suggestions.findIndex(({ create }) => !create)
-  return first === -1 ? undefined : first
+  const ranks = suggestions.map(({ name, create }) => (create ? Infinity : rank(name, typed)))
+  const best = Math.min(...ranks)
+  return best === Infinity ? undefined : ranks.indexOf(best)
 }
 
 export function moveHighlight(
@@ -101,7 +148,7 @@ export function moveHighlight(
 
 export type SuggestionKey = { kind: 'move'; to: number } | { kind: 'take'; suggestion: Suggestion }
 
-/** The arrows move the choice. Tab takes it, and takes "Create …" on purpose, which Enter never does. */
+/** The arrows move the choice. Tab takes it, or the first "Create …" on purpose, which Enter never does. */
 export function suggestionKey(
   key: string,
   suggestions: Suggestion[],
@@ -114,7 +161,7 @@ export function suggestionKey(
     return { kind: 'move', to: moveHighlight(suggestions.length, highlight, key) }
   }
   if (key === 'Tab') {
-    return { kind: 'take', suggestion: suggestions[highlight ?? suggestions.length - 1]! }
+    return { kind: 'take', suggestion: suggestions[highlight ?? 0]! }
   }
   return undefined
 }

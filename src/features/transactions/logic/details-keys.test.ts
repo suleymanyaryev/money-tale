@@ -36,7 +36,7 @@ describe('the keys of the details pane', () => {
     expect(detailsKey(press('Enter'), at(6, 'finish'))).toEqual({ kind: 'switch' })
   })
 
-  it.each(['quantity', 'price per unit', 'receipt'])(
+  it.each(['product', 'quantity', 'price per unit', 'receipt'])(
     'does not edit the %s, only shown there',
     (field) => {
       expect(detailsKey(press('Enter'), at(6, field))).toBeUndefined()

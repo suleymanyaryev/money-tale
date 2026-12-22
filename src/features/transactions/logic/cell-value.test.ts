@@ -27,6 +27,7 @@ const lists = {
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
   units: [],
+  products: [],
 }
 
 const baseRow: GridRow = {
@@ -34,6 +35,7 @@ const baseRow: GridRow = {
   saved: true,
   date: '2026-12-18',
   itemId: null,
+  productId: null,
   amount: -100,
   categoryId: null,
   walletId: 'cash',
@@ -395,6 +397,7 @@ describe('the text of a cell', () => {
     saved: true,
     date: '2026-12-18',
     itemId: 'potato',
+    productId: null,
     amount: -1164,
     categoryId: 'taxi',
     walletId: 'cash',
