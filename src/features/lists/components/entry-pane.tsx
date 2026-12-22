@@ -4,7 +4,7 @@ import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
 import { whyNotDelete, type Entry, type LatestTransaction } from '../logic/entries'
-import { checkEntryForm, type EntryDraft, type EntryValues } from '../logic/entry-form'
+import type { EntryDraft, EntryFormResult, EntryValues } from '../logic/entry-form'
 import { EntryActionBar } from './entry-action-bar'
 import { EventTimeline } from './event-timeline'
 import { LatestTransactions } from './latest-transactions'
@@ -15,6 +15,7 @@ interface EntryPaneProps {
   /** Such as "person". */
   noun: string
   latest: LatestTransaction[]
+  check: (values: EntryValues) => EntryFormResult
   onSave: (draft: EntryDraft) => Promise<void>
   onMerge: (keepId: string) => void
   onDelete: () => void
@@ -29,6 +30,7 @@ export function EntryPane({
   entries,
   noun,
   latest,
+  check,
   onSave,
   onMerge,
   onDelete,
@@ -48,7 +50,7 @@ export function EntryPane({
       endDate: entry.endDate ?? '',
     },
     resetOptions: { keepDirtyValues: true, keepErrors: true },
-    resolver: checkResolver(checkEntryForm),
+    resolver: checkResolver(check),
     reValidateMode: 'onSubmit',
   })
 

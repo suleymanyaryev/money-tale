@@ -1,3 +1,5 @@
+import { whyNotUnitName } from '@/shared/quantity/quantity'
+
 export interface EntryValues {
   name: string
   /** Only an event has dates. Empty for none. */
@@ -26,4 +28,12 @@ export function checkEntryForm(values: EntryValues): EntryFormResult {
   return startDate && endDate && endDate < startDate
     ? { ok: false, errors: { endDate: 'The end cannot be before the start.' } }
     : { ok: true, draft: { name, startDate: startDate || null, endDate: endDate || null } }
+}
+
+export function checkUnitForm(values: EntryValues): EntryFormResult {
+  const name = values.name.trim()
+  const refused = name ? whyNotUnitName(name) : 'Type a name.'
+  return refused
+    ? { ok: false, errors: { name: refused } }
+    : { ok: true, draft: { name, startDate: null, endDate: null } }
 }
