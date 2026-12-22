@@ -14,6 +14,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   saved: true,
   date: '2026-12-18',
   itemId: 'ride',
+  productId: null,
   amount: -2000,
   categoryId: 'taxi',
   walletId: 'cash',
@@ -42,7 +43,10 @@ const meta = preview.meta({
       row('c', { categoryId: null, toFinish: true, date: '2026-12-17' }),
     ],
     looks,
-    items: [{ id: 'ride', name: 'Ride' }],
+    items: [
+      { id: 'ride', name: 'Ride' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
     names: {
       people: [
         { id: 'wife', name: 'Wife' },
@@ -58,6 +62,16 @@ const meta = preview.meta({
         { id: 'kg', name: 'kg' },
         { id: 'unit-pack', name: 'pack' },
         { id: 'unit-item', name: 'item' },
+      ],
+      products: [
+        {
+          id: 'persil',
+          name: 'Persil 3kg',
+          itemId: 'powder',
+          unitId: 'unit-pack',
+          sizeQuantity: 3000,
+          sizeUnitId: 'kg',
+        },
       ],
     },
     categories: [
@@ -152,6 +166,13 @@ export const EditingWithSuggestions = meta.story({
     const input = canvas.getByRole('textbox', { name: 'Edit category' })
     await userEvent.type(input, '{Control>}a{/Control}sal')
     await expect(canvas.getByRole('option', { name: 'Salary' })).toBeVisible()
+  },
+})
+
+export const WithAProduct = meta.story({
+  args: { rows: [row('a', { itemId: 'powder', productId: 'persil' })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeVisible()
   },
 })
 

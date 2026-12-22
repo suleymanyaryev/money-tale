@@ -9,14 +9,30 @@ interface CellContentProps {
   row: GridRow
   field: GridField
   text: string
+  productName: string | undefined
   look: CategoryLook | undefined
   currency: CurrencyCode
   rejection: { text: string; reason: string } | undefined
 }
 
-export function CellContent({ row, field, text, look, currency, rejection }: CellContentProps) {
+export function CellContent({
+  row,
+  field,
+  text,
+  productName,
+  look,
+  currency,
+  rejection,
+}: CellContentProps) {
   if (rejection) {
     return <span className="truncate">{rejection.text}</span>
+  }
+  if (field === 'item' && productName) {
+    return (
+      <span className="truncate">
+        {productName} <span className="ml-1 text-xs font-normal text-muted">{text}</span>
+      </span>
+    )
   }
   if (field === 'category' && look) {
     return <CategoryLabel look={look} size={24} />

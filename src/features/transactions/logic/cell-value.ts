@@ -6,7 +6,7 @@ import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { readPercent } from './percent-off'
 import { quantityFieldText, readQuantityField, typedUnit, type RowQuantity } from './quantity-cells'
-import { readWas, setOnReceipt } from './quick-line'
+import { readWas, setOnReceipt, type Product } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
@@ -47,6 +47,8 @@ export interface GridRow {
   saved: boolean
   date: string
   itemId: string | null
+  /** Its item is `itemId`. */
+  productId: string | null
   /** Minor units of the wallet's currency: signed when saved, unsigned or missing when not. */
   amount: number | null
   categoryId: string | null
@@ -87,6 +89,7 @@ interface NamedLists {
   shops: { id: string; name: string }[]
   tags: { id: string; name: string }[]
   units: { id: string; name: string }[]
+  products: Product[]
 }
 
 /** What is stored for the field, as the fields of a change. */

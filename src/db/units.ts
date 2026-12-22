@@ -17,6 +17,8 @@ export const unitsQuery = db
 const uses = [
   { table: 'transactions', column: 'unit_id' },
   { table: 'transactions', column: 'size_unit_id' },
+  { table: 'products', column: 'unit_id' },
+  { table: 'products', column: 'size_unit_id' },
 ] as const
 
 /** What `restoreUnit` needs to undo a merge: the rows that moved, in the order of `uses`. */
@@ -25,19 +27,28 @@ export interface UnitMove {
   ids: string[][]
 }
 
-/** `builtIn` is 1 for a measure. A transaction with the unit twice, also as its size, has two uses. */
-export const unitsUsesQuery = db.selectFrom('units').select([
-  'id',
-  'name',
+const countOf = (counted: readonly (typeof uses)[number][]) =>
   sql<number>`${sql.join(
-    uses.map(
+    counted.map(
       ({ table, column }) =>
         sql`(SELECT count(*) FROM ${sql.table(table)} WHERE ${sql.ref(column)} = units.id)`,
     ),
     sql` + `,
-  )}`.as('uses'),
-  sql<number>`units.id IN (${sql.join(Object.keys(measures))})`.as('builtIn'),
-])
+  )}`
+
+/**
+ * `builtIn` is 1 for a measure. A transaction or product with the unit twice, also as its size, has
+ * two uses. `uses` counts those of products too.
+ */
+export const unitsUsesQuery = db
+  .selectFrom('units')
+  .select([
+    'id',
+    'name',
+    countOf(uses).as('uses'),
+    countOf(uses.filter(({ table }) => table === 'products')).as('productUses'),
+    sql<number>`units.id IN (${sql.join(Object.keys(measures))})`.as('builtIn'),
+  ])
 
 export const latestTransactionsOfUnitQuery = (unitId: string) =>
   latestTransactions().where((eb) =>
@@ -59,6 +70,30 @@ export async function addUnit(name: string) {
     await insertRow(tx, row)
     return row
   })
+}
+
+/** What a size needs, on a transaction and as the usual one of a product. */
+export function assertSize({
+  unitId,
+  sizeQuantity,
+  sizeUnitId,
+}: {
+  unitId: string | null
+  sizeQuantity: number | null
+  sizeUnitId: string | null
+}) {
+  if ((sizeQuantity === null) !== !sizeUnitId) {
+    throw new IntegrityError('A size needs both its number and its unit.')
+  }
+  if (sizeQuantity === null) {
+    return
+  }
+  if (sizeQuantity <= 0) {
+    throw new IntegrityError('A size is more than zero.')
+  }
+  if (!unitId || isMeasure(unitId)) {
+    throw new IntegrityError('A size needs a counted unit, such as pack.')
+  }
 }
 
 export async function saveUnit({ id, name }: { id: string; name: string }) {
@@ -99,9 +134,8 @@ export async function deleteUnit(id: string) {
     const row = await readCounted(tx, id)
     for (const { table, column } of uses) {
       if (await tx.getOptional(`SELECT id FROM ${table} WHERE ${column} = ? LIMIT 1`, [id])) {
-        throw new IntegrityError(
-          `“${row.name}” has transactions. Merge it into another unit first.`,
-        )
+        const use = table === 'products' ? 'is used by a product' : 'has transactions'
+        throw new IntegrityError(`“${row.name}” ${use}. Merge it into another unit first.`)
       }
     }
     await tx.execute('DELETE FROM units WHERE id = ?', [id])

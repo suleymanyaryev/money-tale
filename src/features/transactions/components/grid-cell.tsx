@@ -70,6 +70,7 @@ export function GridCell({
           row={row}
           field={field}
           text={text}
+          productName={lists.products.find(({ id }) => id === row.productId)?.name}
           look={look}
           currency={currency}
           rejection={rejection}

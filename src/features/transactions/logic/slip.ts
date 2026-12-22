@@ -67,6 +67,7 @@ export const headerRow = ({
   personIds,
   tagIds,
   itemId: null,
+  productId: null,
   amount: null,
   categoryId: null,
   note,

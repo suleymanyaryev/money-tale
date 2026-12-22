@@ -1,4 +1,4 @@
-import { expect, fn } from 'storybook/test'
+import { expect, fn, within } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { SuggestionPopover } from './suggestion-popover'
 
@@ -21,7 +21,7 @@ export const OnePlainList = meta.story({
 
 export const WithCreate = meta.story({
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByRole('option').at(-1)).toHaveTextContent('Create “pot”')
+    await expect(canvas.getAllByRole('option').at(-1)).toHaveTextContent('Create item “pot”')
   },
 })
 
@@ -30,7 +30,28 @@ export const CreateChosenByArrows = meta.story({ args: { highlight: 2 } })
 export const OnlyCreate = meta.story({
   args: { suggestions: [{ name: 'mango', create: 'item' }], highlight: undefined },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('option', { name: 'Create “mango”' })).toBeVisible()
+    await expect(canvas.getByRole('option', { name: 'Create item “mango”' })).toBeVisible()
+  },
+})
+
+export const ThreeGroups = meta.story({
+  args: {
+    suggestions: [
+      { group: 'Products', name: 'Persil 3kg', of: 'Washing powder', usual: 'pack (3 kg)' },
+      { group: 'Products', name: 'Ariel powder', of: 'Washing powder' },
+      { group: 'Items', name: 'Washing powder', usual: 'pack' },
+      { group: 'Create', name: 'p', create: 'item' },
+      { group: 'Create', name: 'p', create: 'product' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const products = within(canvas.getByRole('group', { name: 'Products' }))
+    await expect(products.getAllByRole('option')).toHaveLength(2)
+    await expect(canvas.getByRole('option', { selected: true })).toHaveTextContent(
+      'Persil 3kg Washing powder pack (3 kg)',
+    )
+    const create = within(canvas.getByRole('group', { name: 'Create' }))
+    await expect(create.getByRole('option', { name: 'Create product “p” of …' })).toBeVisible()
   },
 })
 

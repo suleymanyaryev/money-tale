@@ -11,7 +11,7 @@ type Marked<Kind extends string> = Kind extends unknown
   : never
 
 type Piece =
-  | Marked<'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
+  | Marked<'item' | 'product' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
   /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
   | Marked<'dropped person' | 'dropped tag'>
   /** `minor` is worked out from the quantity when a price per unit is typed. */
@@ -32,6 +32,7 @@ export interface TransactionLine {
   amount: number
   categoryId: string | null
   itemId: string | null
+  productId: string | null
   personIds: string[]
   eventId: string | null
   shopId: string | null
@@ -63,13 +64,15 @@ interface ReadFields {
   percentOff?: string
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
-  categorySource?: 'typed' | 'item'
+  categorySource?: 'typed' | 'item' | 'product'
   itemId: string | null
+  /** Its item is `itemId`. */
+  productId: string | null
   /** Whole thousandths. */
   quantity: number | null
   unitId: string | null
   /** Missing when there is no unit. */
-  unitSource?: 'typed' | 'item'
+  unitSource?: 'typed' | 'item' | 'product'
   /** Has the source of the unit. */
   sizeQuantity: number | null
   sizeUnitId: string | null
@@ -97,7 +100,7 @@ interface ReadFields {
   toFinishSource?: 'typed' | 'no category'
 }
 
-/** The name at the end of the text, which the suggestions are for. */
+/** The name at the end of the text, which the suggestions are for. A product is typed in the list `item`. */
 export interface TypingName {
   list: 'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop' | 'unit'
   /** After the marker. */
@@ -134,6 +137,16 @@ interface Named {
   name: string
 }
 
+export interface Product {
+  id: string
+  name: string
+  itemId: string
+  /** Its usual unit and size, as a quantity has them. */
+  unitId: string | null
+  sizeQuantity: number | null
+  sizeUnitId: string | null
+}
+
 interface QuickLineInput {
   text: string
   /** The active ones. */
@@ -142,6 +155,7 @@ interface QuickLineInput {
   wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
   items: Named[]
+  products: Product[]
   people: Named[]
   events: Named[]
   shops: Named[]
@@ -149,6 +163,8 @@ interface QuickLineInput {
   units: Named[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
+  /** The category last used with each product, by product id. */
+  lastProductCategories: Record<string, string>
   /** The unit last used with each item, by item id. */
   lastUnits: Record<string, string>
   /** The day and wallet of the open receipt or of the add pane, which a line uses unless it says otherwise. */
@@ -186,6 +202,7 @@ export const namedMarkers = [
 
 const oneOf: Partial<Record<Piece['kind'], string>> = {
   item: 'item',
+  product: 'item',
   amount: 'amount',
   quantity: 'quantity',
   discount: 'discount',
@@ -202,12 +219,14 @@ export function readQuickLine({
   categories,
   wallets,
   items,
+  products,
   people,
   events,
   shops,
   tags,
   units,
   lastCategories,
+  lastProductCategories,
   lastUnits,
   date,
   walletId,
@@ -226,6 +245,7 @@ export function readQuickLine({
       categories,
       wallets: wallets.filter(({ archived }) => !archived),
       items,
+      products,
       people,
       tags,
       events,
@@ -241,7 +261,7 @@ export function readQuickLine({
   const typedQuantity = first(named, 'quantity')?.quantity
   const currency =
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
-  const earlier = new Map<Piece['kind'], Piece>()
+  const earlier = new Map<string, Piece>()
   const single = slots
     .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency, typedQuantity)] : slot))
     .map((piece): Piece => {
@@ -249,7 +269,7 @@ export function readQuickLine({
       if (!label) {
         return piece
       }
-      const before = earlier.get(piece.kind)
+      const before = earlier.get(label)
       if (before) {
         return repeats(before, piece)
           ? piece
@@ -260,7 +280,7 @@ export function readQuickLine({
               reason: `A line has one ${label}.`,
             }
       }
-      earlier.set(piece.kind, piece)
+      earlier.set(label, piece)
       return piece
     })
 
@@ -282,21 +302,30 @@ export function readQuickLine({
   const warnings = [
     ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
-  const item = first(pieces, 'item')
+  const productId = first(pieces, 'product')?.id
+  const product = products.find(({ id }) => id === productId)
+  const itemId = product?.itemId ?? first(pieces, 'item')?.id ?? null
   const category = first(pieces, 'category')
   const wallet = first(pieces, 'wallet')
   const typedDate = first(pieces, 'date')
   const event = first(pieces, 'event')
   const shop = first(pieces, 'shop')
   const note = first(pieces, 'note')
-  const quantity = readUnit(first(pieces, 'quantity'), lastUnitId(item?.id, lastUnits, units))
+  const quantity = readUnit(
+    first(pieces, 'quantity'),
+    product,
+    lastUnitId(itemId, lastUnits, units),
+  )
   const typedFinish = first(pieces, 'finish')
-  const lastCategoryId = item && lastCategories[item.id]
-  // The category last used with the item may have been archived since.
-  const filled = categories.find(({ id }) => id === lastCategoryId)?.id
-  const categoryId = category?.id ?? filled ?? null
+  // The category last used may have been archived since.
+  const active = (last: string | undefined) => categories.find(({ id }) => id === last)?.id
+  const filled = readCategory(
+    category?.id,
+    active(lastProductCategories[product?.id ?? '']),
+    active(lastCategories[itemId ?? '']),
+  )
+  const { categoryId } = filled
   const noCategory = categoryId ? undefined : ('no category' as const)
-  const filledFrom = filled ? ('item' as const) : undefined
   const top = receipt ? 'receipt' : 'top'
   const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
   const eventOfReceipt = receipt?.eventId ? ('receipt' as const) : undefined
@@ -306,9 +335,9 @@ export function readQuickLine({
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
-    categoryId,
-    categorySource: category ? 'typed' : filledFrom,
-    itemId: item?.id ?? null,
+    ...filled,
+    itemId,
+    productId: product?.id ?? null,
     ...quantity,
     walletId: wallet?.id ?? walletId,
     walletSource: wallet ? 'typed' : top,
@@ -341,6 +370,7 @@ export function readQuickLine({
     amount: fields.amount,
     categoryId: fields.categoryId,
     itemId: fields.itemId,
+    productId: fields.productId,
     personIds: fields.personIds,
     eventId: fields.eventId,
     shopId: fields.shopId,
@@ -356,22 +386,43 @@ export function readQuickLine({
   return { pieces, typing, fields, draft, warnings }
 }
 
-/** The unit last used with the item may be gone since. */
-const lastUnitId = (
-  itemId: string | undefined,
-  lastUnits: Record<string, string>,
-  units: Named[],
-) => units.find(({ id }) => itemId && id === lastUnits[itemId])?.id
+function readCategory(
+  typed: string | undefined,
+  ofProduct: string | undefined,
+  ofItem: string | undefined,
+): Pick<ReadFields, 'categoryId' | 'categorySource'> {
+  if (typed) {
+    return { categoryId: typed, categorySource: 'typed' }
+  }
+  if (ofProduct) {
+    return { categoryId: ofProduct, categorySource: 'product' }
+  }
+  return ofItem ? { categoryId: ofItem, categorySource: 'item' } : { categoryId: null }
+}
 
-/** The unit of the item fills in only for a typed quantity that names none. */
+/** The unit last used with the item may be gone since. */
+const lastUnitId = (itemId: string | null, lastUnits: Record<string, string>, units: Named[]) =>
+  units.find(({ id }) => itemId && id === lastUnits[itemId])?.id
+
+/** What a product or an item fills in is only for a typed quantity that names no unit. */
 function readUnit(
   typed: Quantity | undefined,
+  product: Product | undefined,
   ofItem: string | undefined,
 ): Pick<ReadFields, keyof Quantity | 'unitSource'> {
   if (!typed) {
     return { quantity: null, unitId: null, sizeQuantity: null, sizeUnitId: null }
   }
   const { quantity, unitId, sizeQuantity, sizeUnitId } = typed
+  if (product && !unitId) {
+    return {
+      quantity,
+      unitId: product.unitId,
+      unitSource: product.unitId ? 'product' : undefined,
+      sizeQuantity: product.sizeQuantity,
+      sizeUnitId: product.sizeUnitId,
+    }
+  }
   const filled = ofItem ? ('item' as const) : undefined
   return {
     quantity,
@@ -614,6 +665,7 @@ export interface Lists {
   categories: Named[]
   wallets: Named[]
   items: Named[]
+  products: Product[]
   people: Named[]
   events: Named[]
   shops: Named[]
@@ -657,8 +709,8 @@ function readRun(
   const named = namedMarkers.find(({ prefix }) => first.startsWith(prefix))
   if (named) {
     return (named.kind === 'person' || named.kind === 'tag') && isDrop(first, lists[named.list])
-      ? readDrop(run, lists[named.list], named.kind, lists.items, receipt)
-      : readName(run, lists[named.list], named.kind, named.prefix, lists.items)
+      ? readDrop(run, lists[named.list], named.kind, lists, receipt)
+      : readName(run, lists[named.list], named.kind, named.prefix, lists)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -667,8 +719,8 @@ function readRun(
     }
   }
   return before && quantityWithNoUnit.test(before.text)
-    ? readAfterQuantity(run, lists.items)
-    : readItem(run, lists.items)
+    ? readAfterQuantity(run, lists)
+    : readItem(run, lists)
 }
 
 const unread = (run: Word[], reason: string): Piece => ({
@@ -678,10 +730,12 @@ const unread = (run: Word[], reason: string): Piece => ({
   reason,
 })
 
-/** The whole run is the name, so the first words of a longer name never stand for it. */
-function readItem(run: Word[], items: Named[]): ReadRun {
+/** The whole run is the name of an item or a product, so the first words of a longer name never stand for it. */
+function readItem(run: Word[], { items, products }: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
-  const found = items.find((item) => item.name.toLowerCase() === typed.toLowerCase())
+  const named = ({ name }: Named) => name.toLowerCase() === typed.toLowerCase()
+  const product = products.find((candidate) => named(candidate))
+  const found = product ?? items.find((candidate) => named(candidate))
   const typing: TypingName = {
     list: 'item',
     start: run[0]!.start,
@@ -689,14 +743,14 @@ function readItem(run: Word[], items: Named[]): ReadRun {
     text: typed,
   }
   const piece: Piece = found
-    ? { kind: 'item', start: typing.start, end: typing.end, id: found.id }
-    : unread(run, `No item “${typed}”. Pick one, or choose Create …`)
+    ? { kind: product ? 'product' : 'item', start: typing.start, end: typing.end, id: found.id }
+    : unread(run, `No item or product “${typed}”. Pick one, or choose Create …`)
   return { pieces: [piece], typing }
 }
 
 /** The word after a quantity with no unit is the unit while it is typed, and starts the item once it is not. */
-function readAfterQuantity(run: Word[], items: Named[]): ReadRun {
-  const { pieces, typing } = readItem(run, items)
+function readAfterQuantity(run: Word[], lists: Lists): ReadRun {
+  const { pieces, typing } = readItem(run, lists)
   const word = run[0]!
   return {
     pieces: pieces.map((piece) =>
@@ -717,12 +771,12 @@ function readDrop(
   run: Word[],
   list: Named[],
   kind: 'person' | 'tag',
-  items: Named[],
+  lists: Lists,
   receipt: ReceiptValues | undefined,
 ): ReadRun {
   const marker = run[0]!
   const { start, end } = marker
-  const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
+  const rest = run.length > 1 ? readItem(run.slice(1), lists) : undefined
   const refused = (reason: string, typing?: TypingName): ReadRun => ({
     pieces: [unread([marker], reason), ...(rest?.pieces ?? [])],
     typing: rest?.typing ?? typing,
@@ -752,12 +806,12 @@ function readName(
   list: Named[],
   kind: (typeof namedMarkers)[number]['kind'],
   prefix: string,
-  items: Named[],
+  lists: Lists,
 ): ReadRun {
   const marker = run[0]!
   const nameStart = marker.start + prefix.length
   const name = marker.text.slice(prefix.length).replaceAll('_', ' ')
-  const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
+  const rest = run.length > 1 ? readItem(run.slice(1), lists) : undefined
   const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text: name }
 
   if (!name) {

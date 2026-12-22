@@ -12,8 +12,50 @@ const items = [
   { id: 'labneh', name: 'Labneh cheese' },
   { id: 'kiwi', name: 'Kiwi' },
   { id: 'bread', name: 'Хлеб' },
+  { id: 'powder', name: 'Washing powder' },
+  { id: 'tea', name: 'Tea' },
 ]
-const lastCategories = { potato: 'fruits', labneh: 'archived-category', bread: 'cafe' }
+const products = [
+  {
+    id: 'persil',
+    name: 'Persil 3kg',
+    itemId: 'powder',
+    unitId: 'unit-pack',
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+  },
+  {
+    id: 'ariel',
+    name: 'ariel 4kg',
+    itemId: 'powder',
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
+  },
+  {
+    id: 'kiwi-gold',
+    name: 'Kiwi gold',
+    itemId: 'kiwi',
+    unitId: 'kg',
+    sizeQuantity: null,
+    sizeUnitId: null,
+  },
+  {
+    id: 'tea-product',
+    name: 'tea',
+    itemId: 'powder',
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
+  },
+]
+const lastCategories = {
+  potato: 'fruits',
+  labneh: 'archived-category',
+  bread: 'cafe',
+  powder: 'cafe',
+}
+const lastProductCategories = { persil: 'fruits', 'kiwi-gold': 'archived-category' }
 const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'son', name: 'Son' },
@@ -38,7 +80,7 @@ const units = [
   { id: 'unit-bottle', name: 'Bottle' },
   { id: 'unit-item', name: 'item' },
 ]
-const lastUnits = { potato: 'kg', labneh: 'gone-unit' }
+const lastUnits = { potato: 'kg', labneh: 'gone-unit', powder: 'unit-bottle' }
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
@@ -51,12 +93,14 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     categories,
     wallets,
     items,
+    products,
     people,
     tags,
     events,
     shops,
     units,
     lastCategories,
+    lastProductCategories,
     lastUnits,
     date: '2026-12-10',
     walletId,
@@ -74,6 +118,7 @@ describe('reading an amount', () => {
       amount: 2000,
       categoryId: null,
       itemId: null,
+      productId: null,
       personIds: [],
       tagIds: [],
       eventId: null,
@@ -182,7 +227,7 @@ describe('reading a category', () => {
         kind: 'unreadable',
         start: 8,
         end: 22,
-        reason: 'No item “& veggies kiwi”. Pick one, or choose Create …',
+        reason: 'No item or product “& veggies kiwi”. Pick one, or choose Create …',
       },
     ])
     expect(reading.draft).toBeUndefined()
@@ -229,10 +274,10 @@ describe('reading an item', () => {
       kind: 'unreadable',
       start: 0,
       end: 5,
-      reason: 'No item “mango”. Pick one, or choose Create …',
+      reason: 'No item or product “mango”. Pick one, or choose Create …',
     })
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('No item “mango”. Pick one, or choose Create …')
+    expect(reading.cannotSave).toBe('No item or product “mango”. Pick one, or choose Create …')
   })
 
   it('does not take only the first words of a longer name', () => {
@@ -246,6 +291,104 @@ describe('reading an item', () => {
 
   it('reads a line with no item as no item', () => {
     expect(read('/taxi 20').fields).toMatchObject({ itemId: null })
+  })
+})
+
+describe('reading a product', () => {
+  it('gives the product and its item, whole and whatever its letter case', () => {
+    const reading = read('PERSIL 3KG 185')
+    expect(reading.pieces[0]).toEqual({ kind: 'product', start: 0, end: 10, id: 'persil' })
+    expect(reading.fields).toMatchObject({ productId: 'persil', itemId: 'powder' })
+    expect(reading.draft).toMatchObject({ productId: 'persil', itemId: 'powder', amount: 18_500 })
+    expect(read('persil 185').cannotSave).toBe(
+      'No item or product “persil”. Pick one, or choose Create …',
+    )
+  })
+
+  it('gives no product for an item', () => {
+    expect(read('washing powder 185').draft).toMatchObject({ productId: null, itemId: 'powder' })
+  })
+
+  it('takes the product before an item with the same name, as old data may hold', () => {
+    expect(read('tea 5').draft).toMatchObject({ productId: 'tea-product', itemId: 'powder' })
+  })
+
+  it.each(['persil 3kg 185 potato', 'potato 185 persil 3kg', 'persil 3kg 185 ariel 4kg'])(
+    'allows one item or product on a line: %s',
+    (text) => {
+      expect(read(text).cannotSave).toBe('A line has one item.')
+    },
+  )
+
+  it('is read after a marker and after a quantity with no unit', () => {
+    expect(read('/taxi persil 3kg 185').draft).toMatchObject({ productId: 'persil' })
+    expect(read('@wife persil 3kg 185').draft).toMatchObject({ productId: 'persil' })
+    expect(read('x2 persil 3kg 185').draft).toMatchObject({ productId: 'persil', quantity: 2000 })
+  })
+
+  it('is typed as the name of an item is', () => {
+    expect(read('185 persil 3k').typing).toMatchObject({ list: 'item', text: 'persil 3k' })
+  })
+})
+
+describe('what a product fills', () => {
+  it('is the category last used with it', () => {
+    const { fields, draft } = read('persil 3kg 185')
+    expect(fields).toMatchObject({ categoryId: 'fruits', categorySource: 'product' })
+    expect(draft).toMatchObject({ categoryId: 'fruits', toFinish: false })
+  })
+
+  it('is the category last used with its item when its own has none that is active', () => {
+    expect(read('ariel 4kg 185').fields).toMatchObject({
+      categoryId: 'cafe',
+      categorySource: 'item',
+    })
+    expect(read('kiwi gold 185').fields).toMatchObject({ categoryId: null })
+  })
+
+  it('is its usual unit and size for a quantity with no unit', () => {
+    const usual = {
+      quantity: 2000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    }
+    const { fields, draft } = read('persil 3kg x2 185')
+    expect(fields).toMatchObject({ ...usual, unitSource: 'product' })
+    expect(draft).toMatchObject(usual)
+  })
+
+  it('is no unit of its item when it has none of its own', () => {
+    const { fields } = read('ariel 4kg x2 185')
+    expect(fields).toMatchObject({ quantity: 2000, unitId: null })
+    expect(fields?.unitSource).toBeUndefined()
+  })
+
+  it('never wins over what is typed, and gives a typed unit no size', () => {
+    expect(read('persil 3kg x2 bottle /taxi 185').fields).toMatchObject({
+      categoryId: 'taxi',
+      categorySource: 'typed',
+      unitId: 'unit-bottle',
+      unitSource: 'typed',
+      sizeQuantity: null,
+      sizeUnitId: null,
+    })
+    expect(read('persil 3kg x2 pack 185').fields).toMatchObject({
+      unitId: 'unit-pack',
+      sizeQuantity: null,
+    })
+  })
+
+  it('is no unit and no size with no typed quantity, and never the amount', () => {
+    expect(read('persil 3kg 185').draft).toMatchObject({
+      quantity: null,
+      unitId: null,
+      sizeQuantity: null,
+      sizeUnitId: null,
+    })
+    const reading = read('persil 3kg x1')
+    expect(reading.fields?.amount).toBeUndefined()
+    expect(reading.cannotSave).toBe('Add an amount')
   })
 })
 
@@ -866,7 +1009,7 @@ describe('reading pieces of later milestones', () => {
 
   it('does not take a word that only starts with x for a quantity', () => {
     expect(unreadable('20 xylophone')[0]?.reason).toBe(
-      'No item “xylophone”. Pick one, or choose Create …',
+      'No item or product “xylophone”. Pick one, or choose Create …',
     )
   })
 
@@ -888,6 +1031,7 @@ const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
     categories,
     wallets,
     items,
+    products,
     people,
     tags,
     events,
@@ -895,6 +1039,7 @@ const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
     units,
     lastUnits,
     lastCategories,
+    lastProductCategories,
     date: '2026-12-10',
     walletId: 'cash',
     receipt: { ...header, ...receipt },
@@ -1058,6 +1203,7 @@ it('still reads a tag whose own name starts with a minus', () => {
     categories,
     wallets,
     items,
+    products,
     people,
     tags: [...tags, { id: 'minus', name: '-10' }],
     events,
@@ -1065,6 +1211,7 @@ it('still reads a tag whose own name starts with a minus', () => {
     units,
     lastUnits,
     lastCategories,
+    lastProductCategories,
     date: '2026-12-10',
     walletId: 'cash',
     today: '2026-12-18',
@@ -1078,6 +1225,7 @@ const readOnOld = (text: string) =>
     categories,
     wallets: [...wallets, { id: 'old', name: 'Old', currency: 'USD', archived: 1 }],
     items,
+    products,
     people,
     tags,
     events,
@@ -1085,6 +1233,7 @@ const readOnOld = (text: string) =>
     units,
     lastUnits,
     lastCategories,
+    lastProductCategories,
     date: '2026-12-10',
     walletId: 'old',
     receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
@@ -1343,12 +1492,14 @@ const readExample = (text: string) =>
       { id: 'water', name: 'Water' },
       { id: 'pepsi', name: 'Pepsi' },
     ],
+    products,
     people: [...people, { id: 'guests', name: 'Guests' }],
     tags,
     events,
     shops,
     units,
     lastCategories,
+    lastProductCategories,
     lastUnits,
     date: '2026-12-10',
     walletId: 'home',
@@ -1372,6 +1523,17 @@ describe('the example receipt lines of the feature scope', () => {
         sizeUnitId: 'unit-item',
         amount: 27_000,
         priceBeforeDiscount: 30_000,
+      },
+    ],
+    [
+      'persil 3kg x1 pack 185 was:210',
+      {
+        itemId: 'powder',
+        productId: 'persil',
+        quantity: 1000,
+        unitId: 'unit-pack',
+        amount: 18_500,
+        priceBeforeDiscount: 21_000,
       },
     ],
     [

@@ -1,6 +1,7 @@
 import { addEvent } from '@/db/events'
 import { addItem } from '@/db/items'
 import { addPerson } from '@/db/people'
+import { addProduct } from '@/db/products'
 import { addShop } from '@/db/shops'
 import { addTag } from '@/db/tags'
 import { addUnit } from '@/db/units'
@@ -17,17 +18,23 @@ const adders = {
 }
 
 /** Makes the entry that "Create …" offered, in the list the name is typed for. */
-export async function createListName(
-  list: CreatableList,
-  name: string,
+export const createListName = (list: CreatableList, name: string) =>
+  createdOrRefused(list, () => adders[list](name))
+
+export const createProduct = (name: string, itemId: string) =>
+  createdOrRefused('product', () => addProduct({ name, itemId }))
+
+async function createdOrRefused(
+  noun: string,
+  add: () => Promise<{ id: string }>,
 ): Promise<{ id: string } | { refusal: string }> {
   try {
-    return await adders[list](name)
+    return await add()
   } catch (error) {
     if (error instanceof IntegrityError) {
       return { refusal: error.message }
     }
-    console.error(`Could not create the ${list}`, error)
-    return { refusal: `Could not create the ${list}.` }
+    console.error(`Could not create the ${noun}`, error)
+    return { refusal: `Could not create the ${noun}.` }
   }
 }
