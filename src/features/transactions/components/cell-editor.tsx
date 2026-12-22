@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { typedName, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
+import type { Product } from '../logic/quick-line'
 import {
   highlighted,
   suggestionKey,
@@ -23,6 +24,7 @@ interface CellEditorProps {
     shops: { id: string; name: string }[]
     tags: { id: string; name: string }[]
     units: { id: string; name: string }[]
+    products: Product[]
     onReceipt?: boolean
     folded?: boolean
   }
@@ -61,7 +63,7 @@ export function CellEditor({
   const [closed, setClosed] = useState(false)
   const typed = touched && text.trim() !== '' ? typedName(field, text, lists) : undefined
   const suggestions = typed && !closed ? suggestionsFor(typed.list, typed.text, lists) : []
-  const highlight = highlighted(suggestions, moved)
+  const highlight = highlighted(suggestions, moved, typed?.text)
   useEffect(() => inputRef.current?.focus(), [])
 
   // An owner that moves the focus as the edit ends also makes the field lose it, which is no second end.
@@ -75,7 +77,9 @@ export function CellEditor({
       return
     }
     endedRef.current = true
-    onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create: chosen?.create }, key)
+    // Only the bare text of the quick line offers a product to create.
+    const create = chosen?.create === 'product' ? undefined : chosen?.create
+    onEnd({ text: chosen ? typed!.completed(chosen.name) : text, create }, key)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

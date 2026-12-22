@@ -9,6 +9,7 @@ import { quantityText } from './quantity-text'
 
 export const detailFields = [
   'item',
+  'product',
   'category',
   'amount',
   'quantity',
@@ -56,6 +57,7 @@ interface StoredContext {
   /** Missing when the transaction has no category. */
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  productName: string | undefined
   /** Missing when the transaction has no event. */
   event: { startDate: string | null; endDate: string | null } | undefined
 }
@@ -64,11 +66,14 @@ interface StoredContext {
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName, event }: StoredContext,
+  { currency, categoryKind, itemName, productName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
-      return itemName ? `item “${itemName}”` : 'none'
+      return namedOne('item', itemName)
+    }
+    case 'product': {
+      return namedOne('product', productName)
     }
     case 'category': {
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
@@ -117,6 +122,7 @@ export function storedAs(
   }
 }
 
+const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
@@ -138,6 +144,7 @@ function eventDates(eventId: string | null, event: StoredContext['event']) {
 
 interface Names {
   items: { id: string; name: string }[]
+  products: { id: string; name: string }[]
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   people: { id: string; name: string }[]
@@ -153,12 +160,13 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, categories, wallets, people, tags, events, shops, units }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
+  const product = products.find(({ id }) => id === row.productId)
   return [
-    items.find(({ id }) => id === row.itemId)?.name,
+    product?.name ?? items.find(({ id }) => id === row.itemId)?.name,
     row.quantity !== null && `x${quantityText(row, units)}`,
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&

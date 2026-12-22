@@ -16,6 +16,7 @@ import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
 import {
+  bareTextSuggestions,
   highlighted,
   suggestionKey,
   suggestionsFor,
@@ -28,6 +29,7 @@ import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
+import { CreateProduct } from './create-product'
 import { ReadsAs } from './reads-as'
 import { SuggestionPopover } from './suggestion-popover'
 
@@ -38,6 +40,7 @@ interface QuickLineProps {
   items: { id: string; name: string }[]
   names: MarkerNames
   lastCategories: Record<string, string>
+  lastProductCategories: Record<string, string>
   lastUnits: Record<string, string>
   date: string
   walletId: string
@@ -56,6 +59,8 @@ const examples = [
   ['#home-ag paint 85', 'Tagged home-ag'],
 ]
 
+const popoverPlace = 'absolute inset-x-0 bottom-full mb-1'
+
 /** The quick line grows to this many lines, then scrolls. */
 const shownLines = 6
 
@@ -65,6 +70,7 @@ export function QuickLine({
   items,
   names,
   lastCategories,
+  lastProductCategories,
   lastUnits,
   date,
   walletId,
@@ -88,6 +94,8 @@ export function QuickLine({
   const [moved, setMoved] = useState<number>()
   // Esc closed the suggestions, until the text or the place in it changes.
   const [closed, setClosed] = useState(false)
+  // Set once "Create product …" is taken, while its item field has the keyboard.
+  const [newProduct, setNewProduct] = useState<string>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
   const read = (line: string) =>
     readQuickLine({
@@ -97,6 +105,7 @@ export function QuickLine({
       items,
       ...names,
       lastCategories,
+      lastProductCategories,
       lastUnits,
       date,
       walletId,
@@ -106,21 +115,18 @@ export function QuickLine({
   const line = lineAt(text, cursor)
   const reading = read(line.text)
   const { typing } = reading
-  const suggestions =
-    typing && !closed
-      ? suggestionsFor(
-          typing.list,
-          typing.text,
-          {
-            items,
-            categories,
-            wallets: wallets.filter(({ archived }) => !archived),
-            ...names,
-          },
-          typing.only,
-        )
-      : []
-  const highlight = highlighted(suggestions, moved)
+  const lists = {
+    items,
+    categories,
+    wallets: wallets.filter(({ archived }) => !archived),
+    ...names,
+  }
+  const offered = () =>
+    typing!.list === 'item'
+      ? bareTextSuggestions(typing!.text, { ...lists, lastUnits })
+      : suggestionsFor(typing!.list, typing!.text, lists, typing!.only)
+  const suggestions = typing && !closed ? offered() : []
+  const highlight = highlighted(suggestions, moved, typing?.text)
 
   const lineCount = text.split('\n').length
   const typedHint =
@@ -144,6 +150,7 @@ export function QuickLine({
     setIsLeft(false)
     setMoved(undefined)
     setClosed(false)
+    setNewProduct(undefined)
   }
 
   function changeAndPlaceCursor(next: string, nextCursor: number) {
@@ -198,6 +205,10 @@ export function QuickLine({
   )
 
   async function take(suggestion: Suggestion) {
+    if (suggestion.create === 'product') {
+      setNewProduct(suggestion.name)
+      return
+    }
     const created = suggestion.create
       ? await createListName(suggestion.create, suggestion.name)
       : undefined
@@ -205,11 +216,15 @@ export function QuickLine({
       setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
       return
     }
+    write(suggestion.name)
+  }
+
+  function write(suggested: string) {
     // Typing goes on while the name is being made; keep what came after it.
     const after = text.slice(line.end)
     const value = inputRef.current!.value
     const typedSince = value.slice(line.end, value.length - after.length)
-    const name = takenText(typing!.list, suggestion.name)
+    const name = takenText(typing!.list, suggested)
     const taken = `${text.slice(0, line.start + typing!.start)}${name}${typedSince.startsWith(' ') ? '' : ' '}${typedSince}`
     changeAndPlaceCursor(`${taken}${after}`, taken.length)
     inputRef.current?.focus()
@@ -279,12 +294,26 @@ export function QuickLine({
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-2">
           <div className="relative grid">
-            {suggestions.length > 0 && (
+            {newProduct !== undefined && (
+              <CreateProduct
+                name={newProduct}
+                lists={lists}
+                onCreated={() => write(newProduct)}
+                onCancel={(focusMoved) => {
+                  setNewProduct(undefined)
+                  if (!focusMoved) {
+                    inputRef.current?.focus()
+                  }
+                }}
+                className={popoverPlace}
+              />
+            )}
+            {newProduct === undefined && suggestions.length > 0 && (
               <SuggestionPopover
                 suggestions={suggestions}
                 highlight={highlight}
                 onPick={(suggestion) => void take(suggestion)}
-                className="absolute inset-x-0 bottom-full mb-1"
+                className={popoverPlace}
               />
             )}
             <textarea

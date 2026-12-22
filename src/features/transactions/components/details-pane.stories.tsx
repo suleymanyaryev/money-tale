@@ -18,6 +18,7 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'ride',
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,
@@ -41,7 +42,10 @@ const meta = preview.meta({
     receipt: undefined,
     today: '2026-12-21',
     looks,
-    items: [{ id: 'ride', name: 'Ride' }],
+    items: [
+      { id: 'ride', name: 'Ride' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
     names: {
       people: [
         { id: 'wife', name: 'Wife' },
@@ -57,6 +61,16 @@ const meta = preview.meta({
         { id: 'kg', name: 'kg' },
         { id: 'unit-pack', name: 'pack' },
         { id: 'unit-item', name: 'item' },
+      ],
+      products: [
+        {
+          id: 'persil',
+          name: 'Persil 3kg',
+          itemId: 'powder',
+          unitId: 'unit-pack',
+          sizeQuantity: 3000,
+          sizeUnitId: 'kg',
+        },
       ],
     },
     categories: [
@@ -207,5 +221,24 @@ export const AReceiptLine = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Ak gaya · 2 lines · 74.00 TMT')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Continue receipt' })).toBeVisible()
+  },
+})
+
+export const WithAProduct = meta.story({
+  args: {
+    row: {
+      ...row,
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 1000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Washing powder' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg' })).toBeVisible()
+    await expect(canvas.getByText('product “Persil 3kg”')).toBeVisible()
   },
 })

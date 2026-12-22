@@ -11,6 +11,8 @@ export interface ListedTransaction {
   rate: number
   categoryId: string | null
   itemId: string | null
+  /** Its item is `itemId`. */
+  productId: string | null
   personIds: string[]
   eventId: string | null
   shopId: string | null

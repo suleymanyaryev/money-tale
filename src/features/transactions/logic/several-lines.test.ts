@@ -8,6 +8,7 @@ const draft = (note: string): TransactionLine => ({
   amount: 500,
   categoryId: null,
   itemId: null,
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,

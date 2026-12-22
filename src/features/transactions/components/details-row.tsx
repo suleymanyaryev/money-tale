@@ -13,6 +13,7 @@ import { DetailValue } from './detail-value'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
+  product: 'Product',
   category: 'Category',
   amount: 'Amount',
   quantity: 'Quantity',
@@ -41,8 +42,9 @@ interface DetailsRowProps {
   look: CategoryLook | undefined
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  productName: string | undefined
   /** What the fields that are only shown hold. */
-  shown: Record<'price per unit' | 'receipt', string>
+  shown: Record<'product' | 'price per unit' | 'receipt', string>
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
@@ -64,6 +66,7 @@ export function DetailsRow({
   look,
   categoryKind,
   itemName,
+  productName,
   shown,
   event,
   onEnd,
@@ -71,7 +74,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const onlyShown = field === 'price per unit' || field === 'receipt'
+  const onlyShown = field === 'product' || field === 'price per unit' || field === 'receipt'
   const editable = !onlyShown && field !== 'finish'
   const shownText = onlyShown ? shown[field] : ''
   const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
@@ -115,7 +118,13 @@ export function DetailsRow({
       <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
         {rejection
           ? 'not kept'
-          : storedAs(field, row, { currency: lists.currency, categoryKind, itemName, event })}
+          : storedAs(field, row, {
+              currency: lists.currency,
+              categoryKind,
+              itemName,
+              productName,
+              event,
+            })}
       </td>
     </tr>
   )

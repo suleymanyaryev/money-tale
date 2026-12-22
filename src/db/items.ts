@@ -16,7 +16,7 @@ export async function addItem(name: string) {
   }
 
   return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, trimmed)
+    await assertNameFree(tx, 'items', trimmed)
     const now = new Date().toISOString()
     const row: ItemRow = {
       id: crypto.randomUUID(),
@@ -52,7 +52,7 @@ export async function saveItem({ id, name, parentId }: ItemDraft) {
       await assertNoChildren(tx, row, 'Move or merge them first to put it under another.')
       await readParent(tx, parentId)
     }
-    await assertNameFree(tx, trimmed, id)
+    await assertNameFree(tx, 'items', trimmed, id)
     await tx.execute('UPDATE items SET name = ?, parent_id = ?, updated_at = ? WHERE id = ?', [
       trimmed,
       parentId,
@@ -74,12 +74,23 @@ async function readParent(tx: WriteTx, id: string) {
   }
 }
 
-async function assertNameFree(tx: WriteTx, name: string, exceptId?: string) {
-  await assertUnique(tx, 'items', 'name', name, { exceptId }).catch((error: unknown) => {
-    throw error instanceof NameTakenError
-      ? new NameTakenError('Another item already has this name.')
-      : error
-  })
+/** Items and products share one set of names, because they are typed in one field. */
+export async function assertNameFree(
+  tx: WriteTx,
+  table: 'items' | 'products',
+  name: string,
+  exceptId?: string,
+) {
+  for (const [other, owner] of [
+    ['items', table === 'items' ? 'Another item' : 'An item'],
+    ['products', table === 'products' ? 'Another product' : 'A product'],
+  ] as const) {
+    await assertUnique(tx, other, 'name', name, { exceptId }).catch((error: unknown) => {
+      throw error instanceof NameTakenError
+        ? new NameTakenError(`${owner} already has this name.`)
+        : error
+    })
+  }
 }
 
 async function assertNoChildren(tx: WriteTx, row: ItemRow, advice: string) {
@@ -141,7 +152,7 @@ export async function restoreItem(row: ItemRow, movedIds: string[] = []) {
     if (row.parent_id) {
       await readParent(tx, row.parent_id)
     }
-    await assertNameFree(tx, row.name, row.id)
+    await assertNameFree(tx, 'items', row.name, row.id)
     await insertRow(tx, row)
     await moveTransactions(tx, movedIds, row.id)
   })

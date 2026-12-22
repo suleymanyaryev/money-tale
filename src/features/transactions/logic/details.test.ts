@@ -11,6 +11,7 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,
@@ -37,6 +38,7 @@ const stored = (
     currency: 'TMT',
     categoryKind,
     itemName: changed.itemId ? 'Potato' : undefined,
+    productName: changed.productId ? 'Potato bag' : undefined,
     event: undefined,
   })
 }
@@ -45,6 +47,8 @@ describe('stored as', () => {
   it('says in words what is kept for each field, with no ids', () => {
     expect(stored('item')).toBe('item “Potato”')
     expect(stored('item', { itemId: null })).toBe('none')
+    expect(stored('product')).toBe('none')
+    expect(stored('product', { productId: 'bag' })).toBe('product “Potato bag”')
     expect(stored('category', {}, 'expense')).toBe('expense category')
     expect(stored('category', { amount: 900_000 }, 'income')).toBe('income category')
     expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
@@ -75,7 +79,13 @@ const ofEvent = (event?: { startDate: string | null; endDate: string | null }) =
   storedAs(
     'event',
     { ...row, eventId: event ? 'ramadan' : null },
-    { currency: 'TMT', categoryKind: undefined, itemName: undefined, event },
+    {
+      currency: 'TMT',
+      categoryKind: undefined,
+      itemName: undefined,
+      productName: undefined,
+      event,
+    },
   )
 
 describe('stored as for an event', () => {
@@ -116,6 +126,17 @@ describe('as a quick line', () => {
     items: [
       { id: 'potato', name: 'Potato' },
       { id: 'labneh', name: 'Labneh cheese' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
+    products: [
+      {
+        id: 'persil',
+        name: 'Persil 3kg',
+        itemId: 'powder',
+        unitId: 'unit-pack',
+        sizeQuantity: 3000,
+        sizeUnitId: 'kg',
+      },
     ],
     categories: [
       { id: 'taxi', name: 'Taxi' },
@@ -150,6 +171,7 @@ describe('as a quick line', () => {
         text,
         ...names,
         lastCategories: {},
+        lastProductCategories: {},
         lastUnits: {},
         // Deliberately not the line's own day and wallet, so the line has to say them.
         date: '2026-01-01',
@@ -173,6 +195,7 @@ describe('as a quick line', () => {
       amount: 2000,
       categoryId: 'taxi',
       itemId: 'potato',
+      productId: null,
       personIds: [],
       tagIds: [],
       eventId: null,
@@ -192,6 +215,7 @@ describe('as a quick line', () => {
       text: 'potato x1.21 kg *9.62',
       ...names,
       lastCategories: {},
+      lastProductCategories: {},
       lastUnits: {},
       date: '2026-12-18',
       walletId: 'cash',
@@ -236,6 +260,7 @@ describe('as a quick line', () => {
       amount: 2000,
       categoryId: 'taxi',
       itemId: 'potato',
+      productId: null,
       personIds: ['wife'],
       tagIds: ['home-ag'],
       eventId: 'ramadan',
@@ -284,6 +309,7 @@ describe('as a quick line', () => {
       amount: 123_456,
       categoryId: 'fruits-veggies',
       itemId: 'labneh',
+      productId: null,
       personIds: [],
       tagIds: [],
       eventId: null,
@@ -295,6 +321,26 @@ describe('as a quick line', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+    })
+  })
+
+  it('writes the product in the place of its item, and reads back to both', () => {
+    const { text, reading } = readBack({
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 1000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    })
+    expect(text).toBe('Persil 3kg x1 pack (3 kg) 20.00 /Taxi $Cash date:2026-12-18 ; airport')
+    expect(reading.draft).toMatchObject({
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 1000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
     })
   })
 

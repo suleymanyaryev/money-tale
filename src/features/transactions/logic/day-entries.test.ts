@@ -10,6 +10,7 @@ const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransact
   rate: 1,
   categoryId: null,
   itemId: null,
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,

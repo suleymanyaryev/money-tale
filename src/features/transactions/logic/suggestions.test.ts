@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { highlighted, moveHighlight, suggestionKey, suggestionsFor, takenText } from './suggestions'
+import {
+  bareTextSuggestions,
+  highlighted,
+  moveHighlight,
+  suggestionKey,
+  suggestionsFor,
+  takenText,
+} from './suggestions'
 
 const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
@@ -122,6 +129,78 @@ describe('suggestions for an event and a shop', () => {
   it('lists every event or shop right after the marker, without "Create …"', () => {
     expect(names('event', '')).toEqual(['Ramadan 2026', 'Renovation'])
     expect(names('shop', '')).toEqual(['Ak gaya', 'Bereket bazaar'])
+  })
+})
+
+const usual = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+const bareLists = {
+  items: [
+    { id: 'powder', name: 'Washing powder' },
+    { id: 'potato', name: 'Potato' },
+  ],
+  products: [
+    {
+      id: 'persil',
+      name: 'Persil powder 3kg',
+      itemId: 'powder',
+      unitId: 'pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    },
+    { id: 'ariel', name: 'Ariel powder', itemId: 'powder', ...usual },
+    { id: 'chips', name: 'Lays potato chips', itemId: 'potato', ...usual },
+  ],
+  units: [
+    { id: 'kg', name: 'kg' },
+    { id: 'pack', name: 'pack' },
+  ],
+  lastUnits: { potato: 'kg' },
+}
+
+const chosen = (text: string) => {
+  const found = bareTextSuggestions(text, bareLists)
+  return found[highlighted(found, undefined, text)!]!.name
+}
+
+describe('suggestions for the bare text', () => {
+  it('groups the products, the items and what can be created', () => {
+    expect(bareTextSuggestions('pow', bareLists)).toEqual([
+      { group: 'Products', name: 'Persil powder 3kg', of: 'Washing powder', usual: 'pack (3 kg)' },
+      { group: 'Products', name: 'Ariel powder', of: 'Washing powder', usual: '' },
+      { group: 'Items', name: 'Washing powder', usual: undefined },
+      { group: 'Create', name: 'pow', create: 'item' },
+      { group: 'Create', name: 'pow', create: 'product' },
+    ])
+  })
+
+  it('says the unit last used with an item', () => {
+    expect(bareTextSuggestions('potato', bareLists)).toContainEqual({
+      group: 'Items',
+      name: 'Potato',
+      usual: 'kg',
+    })
+  })
+
+  it('creates nothing for a name that an item or a product has, and suggests nothing for none', () => {
+    const creates = (text: string) =>
+      bareTextSuggestions(text, bareLists).filter(({ create }) => create)
+    expect(creates('POTATO')).toEqual([])
+    expect(creates('ariel POWDER ')).toEqual([])
+    expect(bareTextSuggestions(' ', bareLists)).toEqual([])
+  })
+
+  it('chooses the best match first, whichever group it is in, and a product before an item', () => {
+    expect(chosen('potato')).toBe('Potato')
+    expect(chosen('was')).toBe('Washing powder')
+    expect(chosen('powder')).toBe('Persil powder 3kg')
+  })
+
+  it('takes "Create item …" with Tab when nothing is found', () => {
+    const found = bareTextSuggestions('mango', bareLists)
+    expect(suggestionKey('Tab', found, highlighted(found, undefined, 'mango'))).toEqual({
+      kind: 'take',
+      suggestion: { group: 'Create', name: 'mango', create: 'item' },
+    })
   })
 })
 

@@ -1,6 +1,7 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { Suggestion } from '../logic/suggestions'
+import { SuggestionRow } from './suggestion-row'
 
 interface SuggestionPopoverProps {
   suggestions: Suggestion[]
@@ -10,11 +11,9 @@ interface SuggestionPopoverProps {
   ref?: Ref<HTMLDivElement>
   /** Where it sits by its text field, always outside the flow so that nothing else moves. */
   className: string
-}
-
-const labelOf = ({ name, create }: Suggestion) => {
-  const noun = create === 'unit' ? 'unit ' : ''
-  return create ? `Create ${noun}“${name}”` : name
+  /** Under the suggestions, such as the item field of "Create product …". */
+  children?: ReactNode
+  keys?: string
 }
 
 export function SuggestionPopover({
@@ -23,7 +22,23 @@ export function SuggestionPopover({
   onPick,
   ref,
   className,
+  children,
+  keys = '↑ ↓ choose · Enter or Tab takes · Tab creates · Esc closes',
 }: SuggestionPopoverProps) {
+  const groups = [...new Set(suggestions.map(({ group }) => group))]
+  const rowsOf = (group: Suggestion['group']) =>
+    suggestions.map(
+      (suggestion, index) =>
+        suggestion.group === group && (
+          <SuggestionRow
+            key={`${suggestion.create} ${suggestion.name}`}
+            suggestion={suggestion}
+            chosen={index === highlight}
+            onPick={() => onPick(suggestion)}
+          />
+        ),
+    )
+
   return (
     <div
       ref={ref}
@@ -34,45 +49,31 @@ export function SuggestionPopover({
         className,
       )}
     >
-      <ul
-        role="listbox"
-        aria-label="Suggestions"
-        // A list that scrolls must be reachable by keyboard. Tab never gets here, as it takes a suggestion.
-        tabIndex={0}
-        className="min-h-0 overflow-y-auto py-1"
-      >
-        {suggestions.map((suggestion, index) => (
-          <li
-            key={suggestion.create ? 'create' : suggestion.name}
-            ref={
-              index === highlight ? (row) => row?.scrollIntoView({ block: 'nearest' }) : undefined
-            }
-            role="option"
-            aria-selected={index === highlight}
-            onClick={() => onPick(suggestion)}
-            className={cn(
-              'flex cursor-pointer px-3 py-1',
-              index === highlight
-                ? 'bg-accent/15 shadow-[inset_3px_0_var(--color-action)]'
-                : 'hover:bg-accent/10',
-            )}
-          >
-            <span
-              className={cn(
-                'truncate',
-                suggestion.create
-                  ? 'rounded-ui border border-dashed border-field px-2'
-                  : 'font-semibold',
+      {suggestions.length > 0 && (
+        <div
+          role="listbox"
+          aria-label="Suggestions"
+          // A list that scrolls must be reachable by keyboard. Tab never gets here, as it takes a suggestion.
+          tabIndex={0}
+          className="min-h-0 overflow-y-auto py-1"
+        >
+          {groups.map((group) => (
+            <ul key={group ?? ''} role={group ? 'group' : 'presentation'} aria-label={group}>
+              {group && (
+                <li
+                  aria-hidden
+                  className="px-3 pt-1 text-[11px] font-semibold tracking-wide text-muted uppercase"
+                >
+                  {group}
+                </li>
               )}
-            >
-              {labelOf(suggestion)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="border-t border-edge px-3 py-1 text-xs text-muted">
-        ↑ ↓ choose · Enter or Tab takes · Tab creates · Esc closes
-      </p>
+              {rowsOf(group)}
+            </ul>
+          ))}
+        </div>
+      )}
+      {children}
+      <p className="border-t border-edge px-3 py-1 text-xs text-muted">{keys}</p>
     </div>
   )
 }

@@ -90,6 +90,64 @@ const unitsOf = (id: string) =>
     [id],
   )
 
+const addProduct = async (unitId: string, sizeUnitId: string | null = null) => {
+  const id = crypto.randomUUID()
+  await tx.execute(
+    "INSERT INTO products (id, name, item_id, unit_id, size_quantity, size_unit_id, created_at, updated_at) VALUES (?, ?, 'powder', ?, ?, ?, 'now', 'now')",
+    [id, id, unitId, sizeUnitId && 3000, sizeUnitId],
+  )
+  return id
+}
+
+const unitsOfProduct = (id: string) =>
+  tx.getOptional('SELECT unit_id AS unit, size_unit_id AS sizeUnit FROM products WHERE id = ?', [
+    id,
+  ])
+
+describe('a unit that a product uses', () => {
+  it('counts the usual unit and the usual size unit, and says how many are of products', async () => {
+    const pack = await addUnit('pack')
+    const item = await addUnit('item')
+    await addProduct(pack.id, item.id)
+    await addProduct(pack.id)
+    await addTransaction(item.id)
+
+    expect(await run(unitsUsesQuery)).toEqual(
+      expect.arrayContaining([
+        { id: pack.id, name: 'pack', uses: 2, productUses: 2, builtIn: 0 },
+        { id: item.id, name: 'item', uses: 2, productUses: 1, builtIn: 0 },
+      ]),
+    )
+  })
+
+  it('moves with a merge and back with its undo', async () => {
+    const pak = await addUnit('pak')
+    const pack = await addUnit('pack')
+    const usual = await addProduct(pak.id, 'kg')
+    const sized = await addProduct(pack.id, pak.id)
+
+    const { row, moved } = await mergeUnit(pak.id, pack.id)
+    expect(await unitsOfProduct(usual)).toEqual({ unit: pack.id, sizeUnit: 'kg' })
+    expect(await unitsOfProduct(sized)).toEqual({ unit: pack.id, sizeUnit: pack.id })
+
+    await restoreUnit(row, moved)
+    expect(await unitsOfProduct(usual)).toEqual({ unit: pak.id, sizeUnit: 'kg' })
+    expect(await unitsOfProduct(sized)).toEqual({ unit: pack.id, sizeUnit: pak.id })
+  })
+
+  it('cannot be deleted, with the reason', async () => {
+    const pack = await addUnit('pack')
+    const item = await addUnit('item')
+    await addProduct(pack.id, item.id)
+
+    await expect(deleteUnit(pack.id)).rejects.toThrow(
+      '“pack” is used by a product. Merge it into another unit first.',
+    )
+    await expect(deleteUnit(item.id)).rejects.toThrow('“item” is used by a product.')
+    expect(await listed()).toHaveLength(8)
+  })
+})
+
 describe('counting uses', () => {
   it('counts the units and the size units of transactions, and marks the measures', async () => {
     const pack = await addUnit('pack')
@@ -104,11 +162,11 @@ describe('counting uses', () => {
     expect(rows).toHaveLength(9)
     expect(rows).toEqual(
       expect.arrayContaining([
-        { id: pack.id, name: 'pack', uses: 2, builtIn: 0 },
-        { id: item.id, name: 'item', uses: 2, builtIn: 0 },
-        { id: bottle.id, name: 'bottle', uses: 0, builtIn: 0 },
-        { id: 'kg', name: 'kg', uses: 2, builtIn: 1 },
-        { id: 'm2', name: 'm2', uses: 0, builtIn: 1 },
+        { id: pack.id, name: 'pack', uses: 2, productUses: 0, builtIn: 0 },
+        { id: item.id, name: 'item', uses: 2, productUses: 0, builtIn: 0 },
+        { id: bottle.id, name: 'bottle', uses: 0, productUses: 0, builtIn: 0 },
+        { id: 'kg', name: 'kg', uses: 2, productUses: 0, builtIn: 1 },
+        { id: 'm2', name: 'm2', uses: 0, productUses: 0, builtIn: 1 },
       ]),
     )
   })
