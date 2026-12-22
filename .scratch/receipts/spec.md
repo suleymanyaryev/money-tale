@@ -357,4 +357,15 @@ Stories: the slip (empty, filled, refused value) with its total check (no printe
 - `was:` and `-10%` work on single lines too, as the feature scope says.
 - Header changes of tags and people go tag by tag, as the planning prototype did: a tag added to the header also reaches a line that had dropped another one.
 
+**Settled at the start of the build**, not asked, after reading the code:
+
+- The first line writes the receipt and the open-receipt setting in one write transaction and reads the setting inside it, so two quick lines never make two receipts.
+- The in-memory test database rolls back a failed write transaction, so that "nothing changes when refused" is really tested.
+- A field of the slip keeps its value when it is left in any way, also by a click elsewhere. The grid's cells stay as they are.
+- "Not saved" rows of a receipt are discarded when it closes, as Clear discards them today. Clear leaves the open receipt with its not saved rows. Single "not saved" rows are hidden while a receipt is open and are there again after closing.
+- "Reads as" says "typed" for tags or people as soon as the line adds or drops one, and "receipt" when they all come from the header.
+- A header wallet in another currency is allowed, by the rule a changed transaction has today: the amounts and the printed total keep their numbers, and the lines take the new wallet's rate.
+- Undo of a discount or of an add-in is refused with a reason when a line it would put back has changed or gone since.
+- The Lists page hides Delete when a transaction or a receipt header uses the entry, and the pane says why. The number of uses on screen still counts transactions only.
+
 **When this ships:** tick the boxes in `docs/milestones/06-receipts.md` and check its common list in `docs/milestones/README.md`. In the feature scope, "The entering place" says the header fields "have no shorthand"; add that tags, people and event are written there with their markers. It also says the arrows move "across receipts" and speaks of the receipt's footer; change both to the slip and to the grid showing one receipt at a time, and say that a receipt is a folding row in its day card. The architecture document's line about the transactions feature gets receipts.
