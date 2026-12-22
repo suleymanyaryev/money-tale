@@ -6,12 +6,12 @@ Spec: `../spec.md` (The add pane: The total check).
 
 **Blocked by:** 03 (Start, type and close a receipt)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The slip has Note and Printed total; both are optional, can be changed after lines are typed, are stored on the receipt only and survive a restart
-- [ ] The slip shows the number of lines and the paid sum in the header wallet's currency; a money-in line counts with its sign
-- [ ] One large box says "matches", the difference with its direction, or "no printed total"
-- [ ] Lines in another currency are left out of the sum and named ("1 in USD, not counted")
-- [ ] The check changes when a line is added, changed or deleted
-- [ ] A receipt can be closed while the sums differ
-- [ ] Pure tests cover the check, including a money-in line and another currency; a page test covers it while lines change; the slip's stories show no printed total, matching, missing, too much and another currency, in both themes
+- [x] The slip has Note and Printed total; both are optional, can be changed after lines are typed, are stored on the receipt only and survive a restart
+- [x] The slip shows the number of lines and the paid sum in the header wallet's currency; a money-in line counts with its sign
+- [x] One large box says "matches", the difference with its direction, or "no printed total"
+- [x] Lines in another currency are left out of the sum and named ("1 in USD, not counted")
+- [x] The check changes when a line is added, changed or deleted
+- [x] A receipt can be closed while the sums differ
+- [x] Pure tests cover the check, including a money-in line and another currency; a page test covers it while lines change; the slip's stories show no printed total, matching, missing, too much and another currency, in both themes

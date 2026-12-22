@@ -22,8 +22,10 @@ export type GridField = (typeof gridFields)[number]
 /**
  * The grid's fields, and those of the More cell that the details pane edits on their own.
  * `shop name` is the shop on a receipt's slip, with no `shop:` as nothing else goes there.
+ * `printed total` is only on the slip.
  */
-export type CellField = GridField | 'date' | 'shop' | 'before discount' | 'shop name'
+export type CellField =
+  GridField | 'date' | 'shop' | 'before discount' | 'shop name' | 'printed total'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -43,6 +45,8 @@ export interface GridRow {
   toFinish: boolean
   /** Signed or not as the amount is. */
   priceBeforeDiscount: number | null
+  /** Only the header of a receipt has one. */
+  printedTotal?: number | null
 }
 
 interface NamedLists {
@@ -77,6 +81,7 @@ export interface CellChange {
   note?: string
   toFinish?: boolean
   priceBeforeDiscount?: number | null
+  printedTotal?: number | null
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -139,6 +144,9 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'before discount': {
       return readBeforeDiscount(typed, lists.currency)
     }
+    case 'printed total': {
+      return readPrintedTotal(typed, lists.currency)
+    }
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
@@ -161,6 +169,19 @@ function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading 
   }
   const price = parseAmount(typed, currency)
   return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+}
+
+function readPrintedTotal(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { printedTotal: null } }
+  }
+  const total = parseAmount(typed, currency)
+  if (!total.ok) {
+    return total
+  }
+  return total.minor > 0
+    ? { ok: true, change: { printedTotal: total.minor } }
+    : { ok: false, reason: 'Type an amount above zero.' }
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
@@ -324,6 +345,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'before discount': {
       return beforeDiscountText(row, lists.currency)
+    }
+    case 'printed total': {
+      return row.printedTotal ? editableAmount(row.printedTotal, lists.currency) : ''
     }
     case 'note': {
       return row.note

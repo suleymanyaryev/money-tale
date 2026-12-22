@@ -12,11 +12,15 @@ import {
   type TransactionDraft,
 } from './transactions'
 
-/** What the lines of a receipt share. */
+/** What the lines of a receipt share, and what the paper says about them all. */
 export interface ReceiptHeader {
   date: string
   walletId: string
   shopId: string | null
+  /** The note of the receipt itself. */
+  note: string
+  /** Minor units of the wallet's currency. */
+  printedTotal: number | null
 }
 
 /**
@@ -44,6 +48,8 @@ export const openReceiptQuery = db
     headerValue<string>('receipts.date', '$.date').as('date'),
     headerValue<string>('receipts.wallet_id', '$.walletId').as('walletId'),
     headerValue<string | null>('receipts.shop_id', '$.shopId').as('shopId'),
+    headerValue<string>('receipts.note', '$.note').as('note'),
+    headerValue<number | null>('receipts.printed_total', '$.printedTotal').as('printedTotal'),
   ])
   .where('settings.id', '=', openKey)
   .where(headerValue('receipts.date', '$.date'), 'is not', null)
@@ -66,6 +72,11 @@ export const closeReceipt = () =>
 export async function changeReceiptHeader(changes: Partial<ReceiptHeader>) {
   await powerSync.writeTransaction(async (tx) => {
     const open = await readOpen(tx)
+    const { note, printedTotal, ...shared } = changes
+    if ('id' in open && Object.keys(shared).length === 0) {
+      await changePaper(tx, open.id, { note, printedTotal })
+      return
+    }
     if ('id' in open) {
       throw new IntegrityError('The header can be changed only before the first line.')
     }
@@ -102,7 +113,7 @@ export function addReceiptLine(draft: TransactionDraft) {
       )
     }
 
-    const { date, walletId, shopId } = open
+    const { date, walletId, shopId, note, printedTotal } = open
     await readWallet(tx, walletId)
     const id = crypto.randomUUID()
     const row = await insertTransaction(
@@ -111,12 +122,30 @@ export function addReceiptLine(draft: TransactionDraft) {
       { receiptId: id, position: 1 },
     )
     await tx.execute(
-      'INSERT INTO receipts (id, date, wallet_id, shop_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [id, date, walletId, shopId, row.created_at, row.updated_at],
+      'INSERT INTO receipts (id, date, wallet_id, shop_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, date, walletId, shopId, note, printedTotal, row.created_at, row.updated_at],
     )
     await writeOpen(tx, { id })
     return row
   })
+}
+
+/** The note and the printed total belong to the receipt only, so no line changes with them. */
+async function changePaper(
+  tx: WriteTx,
+  id: string,
+  changes: Partial<Pick<ReceiptHeader, 'note' | 'printedTotal'>>,
+) {
+  const old = (await tx.getOptional<{ note: string; printed_total: number | null }>(
+    'SELECT note, printed_total FROM receipts WHERE id = ?',
+    [id],
+  ))!
+  await tx.execute('UPDATE receipts SET note = ?, printed_total = ?, updated_at = ? WHERE id = ?', [
+    changes.note ?? old.note,
+    changes.printedTotal === undefined ? old.printed_total : changes.printedTotal,
+    new Date().toISOString(),
+    id,
+  ])
 }
 
 async function readOpen(tx: WriteTx) {
