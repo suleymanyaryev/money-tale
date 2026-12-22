@@ -78,6 +78,17 @@ describe('a cell editor', () => {
     expect(onEnd).toHaveBeenCalledWith({ text: '@Wife @My_son' }, expect.anything())
   })
 
+  it('closes the suggestions on Esc and keeps the text, and ends the edit on the next Esc', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('item', '')
+    await user.type(input, 'bre{Escape}')
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+    expect(input.value).toBe('bre')
+    expect(onEnd).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(onEnd).toHaveBeenCalledWith({ text: 'bre' }, expect.objectContaining({ key: 'Escape' }))
+  })
+
   it('offers Create for an unknown name in a cell, and ends with the whole text', async () => {
     const user = userEvent.setup()
     const { onEnd, input } = open('tags', '')

@@ -8,7 +8,7 @@ import {
   suggestionsFor,
   type CreatableList,
 } from '../logic/suggestions'
-import { SuggestionList } from './suggestion-list'
+import { SuggestionPopover } from './suggestion-popover'
 
 interface CellEditorProps {
   field: CellField
@@ -56,8 +56,9 @@ export function CellEditor({
   // emptied cell suggests nothing either, so Enter can leave it empty.
   const [touched, setTouched] = useState(false)
   const [moved, setMoved] = useState<number>()
+  const [closed, setClosed] = useState(false)
   const typed = touched && text.trim() !== '' ? typedName(field, text, lists) : undefined
-  const suggestions = typed ? suggestionsFor(typed.list, typed.text, lists) : []
+  const suggestions = typed && !closed ? suggestionsFor(typed.list, typed.text, lists) : []
   const highlight = highlighted(suggestions, moved)
   useEffect(() => inputRef.current?.focus(), [])
 
@@ -98,6 +99,9 @@ export function CellEditor({
         setText(typed!.completed(chosen.name))
         setMoved(undefined)
       }
+    } else if (event.key === 'Escape' && suggestions.length > 0) {
+      event.preventDefault()
+      setClosed(true)
     } else if (['Enter', 'Tab', 'Escape'].includes(event.key)) {
       event.preventDefault()
       end(event)
@@ -110,8 +114,9 @@ export function CellEditor({
     if (!popup || !box) {
       return
     }
-    popup.style.left = `${box.left}px`
+    popup.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - popup.offsetWidth - 8))}px`
     popup.style.top = `${box.bottom + 4}px`
+    popup.style.maxHeight = `min(20rem, ${window.innerHeight - box.bottom - 12}px)`
   }
 
   return (
@@ -126,6 +131,7 @@ export function CellEditor({
           setText(event.target.value)
           setTouched(true)
           setMoved(undefined)
+          setClosed(false)
         }}
         onKeyDown={onKeyDown}
         // In a cell only the prefix moving the focus ends the edit; a click elsewhere does not. A
@@ -141,16 +147,13 @@ export function CellEditor({
         className="w-full min-w-0 rounded-sm border border-accent bg-surface px-1.5 text-ink outline-none"
       />
       {suggestions.length > 0 && (
-        <div
+        <SuggestionPopover
           ref={placeUnder}
-          className="fixed z-50 w-96 max-w-[90vw] rounded-ui border border-edge bg-surface p-2 text-sm font-normal text-ink shadow-lg"
-        >
-          <SuggestionList
-            suggestions={suggestions}
-            highlight={highlight}
-            onPick={(suggestion) => end(enterKey, suggestion)}
-          />
-        </div>
+          suggestions={suggestions}
+          highlight={highlight}
+          onPick={(suggestion) => end(enterKey, suggestion)}
+          className="fixed w-96 max-w-[90vw]"
+        />
       )}
     </>
   )
