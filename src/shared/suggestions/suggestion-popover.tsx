@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
-import type { Suggestion } from '../logic/suggestions'
+import type { Suggestion } from './suggestions'
 import { SuggestionRow } from './suggestion-row'
 
 interface SuggestionPopoverProps {

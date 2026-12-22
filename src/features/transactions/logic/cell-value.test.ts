@@ -632,8 +632,8 @@ describe('the item cell', () => {
     },
   }
   const full = { ...baseRow, categoryId: 'taxi', quantity: 1000, unitId: 'kg' }
-  const change = (text: string, row: Partial<GridRow> = {}, from = withProducts) => {
-    const reading = readCell('item', text, from, { ...full, ...row })
+  const change = (text: string, row: Partial<GridRow> = {}) => {
+    const reading = readCell('item', text, withProducts, { ...full, ...row })
     return reading.ok ? reading.change : reading.reason
   }
 
@@ -664,8 +664,10 @@ describe('the item cell', () => {
 
   it('does not fill a category archived since', () => {
     const lastUsed = { ...withProducts.lastUsed, lastCategories: { potato: 'old', powder: 'old' } }
-    expect(change('potato', { categoryId: null }, { ...withProducts, lastUsed })).toEqual({
-      itemId: 'potato',
+    const row = { ...full, categoryId: null }
+    expect(readCell('item', 'potato', { ...withProducts, lastUsed }, row)).toEqual({
+      ok: true,
+      change: { itemId: 'potato' },
     })
   })
 

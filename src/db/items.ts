@@ -100,7 +100,13 @@ async function assertNoChildren(tx: WriteTx, row: ItemRow, advice: string) {
   }
 }
 
-/** The removed row and the ids of the transactions that moved, so that `restoreItem` can undo it. */
+/** What `restoreItem` needs to undo a merge. */
+interface ItemMove {
+  productIds: string[]
+  /** Of the transactions with no product. The others follow their product. */
+  transactionIds: string[]
+}
+
 export async function mergeItem(mergedId: string, keepId: string) {
   return powerSync.writeTransaction(async (tx) => {
     const removed = await readItem(tx, mergedId)
@@ -109,13 +115,20 @@ export async function mergeItem(mergedId: string, keepId: string) {
       throw new IntegrityError('An item cannot be merged into itself.')
     }
     await assertNoChildren(tx, removed, 'Move or merge its children first.')
-    const moved = await tx.getAll<{ id: string }>('SELECT id FROM transactions WHERE item_id = ?', [
-      removed.id,
-    ])
-    const movedIds = moved.map((transaction) => transaction.id)
-    await moveTransactions(tx, movedIds, kept.id)
+    const idsIn = async (table: 'products' | 'transactions', and = '') => {
+      const rows = await tx.getAll<{ id: string }>(
+        `SELECT id FROM ${table} WHERE item_id = ?${and}`,
+        [removed.id],
+      )
+      return rows.map(({ id }) => id)
+    }
+    const move: ItemMove = {
+      productIds: await idsIn('products'),
+      transactionIds: await idsIn('transactions', ' AND product_id IS NULL'),
+    }
+    await moveToItem(tx, move, kept.id)
     await tx.execute('DELETE FROM items WHERE id = ?', [removed.id])
-    return { row: removed, movedIds }
+    return { row: removed, move }
   })
 }
 
@@ -127,34 +140,53 @@ export async function deleteItem(id: string) {
     if (used) {
       throw new IntegrityError(`“${row.name}” has transactions. Merge it into another item first.`)
     }
+    if (await tx.getOptional('SELECT id FROM products WHERE item_id = ? LIMIT 1', [id])) {
+      throw new IntegrityError(`“${row.name}” has products. Move or merge them first.`)
+    }
     await tx.execute('DELETE FROM items WHERE id = ?', [id])
     return row
   })
 }
 
-async function moveTransactions(tx: WriteTx, ids: string[], itemId: string) {
+async function moveToItem(tx: WriteTx, { productIds, transactionIds }: ItemMove, itemId: string) {
+  for (const id of productIds) {
+    await moveProduct(tx, id, itemId)
+  }
   const now = new Date().toISOString()
-  for (const id of ids) {
-    await tx.execute('UPDATE transactions SET item_id = ?, updated_at = ? WHERE id = ?', [
-      itemId,
-      now,
-      id,
-    ])
+  for (const id of transactionIds) {
+    await tx.execute(
+      'UPDATE transactions SET item_id = ?, updated_at = ? WHERE id = ? AND product_id IS NULL',
+      [itemId, now, id],
+    )
   }
 }
 
-/**
- * Refuses when the tree has changed since the row was removed. After a merge, `movedIds` go back
- * to it.
- */
-export async function restoreItem(row: ItemRow, movedIds: string[] = []) {
+/** A transaction with a product always has the item of the product. */
+export async function moveProduct(tx: WriteTx, id: string, itemId: string) {
+  const now = new Date().toISOString()
+  await tx.execute('UPDATE products SET item_id = ?, updated_at = ? WHERE id = ?', [
+    itemId,
+    now,
+    id,
+  ])
+  await tx.execute('UPDATE transactions SET item_id = ?, updated_at = ? WHERE product_id = ?', [
+    itemId,
+    now,
+    id,
+  ])
+}
+
+/** Refuses when the tree has changed since the row was removed. After a merge, `move` goes back to it. */
+export async function restoreItem(row: ItemRow, move?: ItemMove) {
   await powerSync.writeTransaction(async (tx) => {
     if (row.parent_id) {
       await readParent(tx, row.parent_id)
     }
     await assertNameFree(tx, 'items', row.name, row.id)
     await insertRow(tx, row)
-    await moveTransactions(tx, movedIds, row.id)
+    if (move) {
+      await moveToItem(tx, move, row.id)
+    }
   })
 }
 

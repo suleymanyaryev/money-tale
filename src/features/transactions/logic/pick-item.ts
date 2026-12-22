@@ -42,9 +42,10 @@ export function readItem(
   if (!typed) {
     return { ok: true, change: { itemId: null, productId: null } }
   }
-  const isTyped = ({ name }: { name: string }) => name.toLowerCase() === typed.toLowerCase()
-  const product = lists.products.find(isTyped)
-  const itemId = product?.itemId ?? lists.items.find(isTyped)?.id
+  const named = <T extends { name: string }>(list: T[]) =>
+    list.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
+  const product = named(lists.products)
+  const itemId = product?.itemId ?? named(lists.items)?.id
   if (!itemId) {
     return {
       ok: false,
