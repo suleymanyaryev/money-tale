@@ -62,6 +62,8 @@ export function AddPane({
   // The query the grid shows decides, so a row is swapped only for one that is there.
   const shown = receipt ? lines : found
   useEffect(() => swapSavedRows(shown ?? []), [shown])
+  // Until the lines of a newly opened receipt are read, those of the one before are still here.
+  const receiptLines = (lines ?? []).filter(({ receiptId }) => receiptId === receipt?.id)
   const top = receipt ?? { date, walletId }
   const rows = receipt
     ? receiptRows(receipt.id, ids, lines ?? [], empty, top)
@@ -81,7 +83,13 @@ export function AddPane({
         )}
       >
         {receipt ? (
-          <Slip receipt={receipt} today={today} wallets={wallets} names={names} />
+          <Slip
+            receipt={receipt}
+            lines={receiptLines}
+            today={today}
+            wallets={wallets}
+            names={names}
+          />
         ) : (
           <BatchCards
             wallets={wallets}
