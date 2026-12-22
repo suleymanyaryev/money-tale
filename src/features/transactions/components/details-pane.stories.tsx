@@ -5,7 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { DetailsPane } from './details-pane'
-import { products, units } from './story-fixtures'
+import { products, rates, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -44,6 +44,7 @@ const meta = preview.meta({
     today: '2026-12-21',
     looks,
     lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
+    rates,
     items: [
       { id: 'ride', name: 'Ride' },
       { id: 'powder', name: 'Washing powder' },
@@ -168,7 +169,25 @@ export const ToFinishWithNoCategory = meta.story({
 })
 
 export const OtherCurrency = meta.story({
+  args: { row: { ...row, walletId: 'dollars', rate: 19.2 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1 USD = 19.2 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 /Taxi $Dollars date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
+export const ATypedRate = meta.story({
   args: { row: { ...row, walletId: 'dollars', rate: 19.5 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('rowheader', { name: 'Rate' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '19.5' })).toBeVisible()
+    await expect(canvas.getByText('1 USD = 19.5 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 rate:19.5 /Taxi $Dollars date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
 })
 
 export const EditingAField = meta.story({

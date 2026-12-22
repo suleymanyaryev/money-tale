@@ -104,6 +104,7 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     lastUnits,
     date: '2026-12-10',
     walletId,
+    mainCurrency: 'TMT',
     today,
   })
 
@@ -126,6 +127,7 @@ describe('reading an amount', () => {
       note: '',
       toFinish: true,
       priceBeforeDiscount: null,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -984,13 +986,47 @@ describe('reading a discount', () => {
   })
 })
 
+describe('reading a rate', () => {
+  it.each([
+    ['$dollars potato 5 rate:19.5', 19.5],
+    ['rate:19,5 potato 5 $dollars', 19.5],
+    ['$dollars rate:20 potato 5', 20],
+  ])('reads %s', (text, rate) => {
+    const { draft, fields } = read(text)
+    expect(draft).toMatchObject({ rate, walletId: 'dollars', itemId: 'potato', amount: 500 })
+    expect(fields).toMatchObject({ rate })
+  })
+
+  it('has none when none is typed', () => {
+    expect(read('$dollars 5').draft).toMatchObject({ rate: null })
+  })
+
+  it.each([
+    ['5 rate:19.5', 'rate:19.5', 'TMT is the main currency, so its rate is always 1.'],
+    ['$dollars 5 rate:0', 'rate:0', 'A rate must be above zero.'],
+    ['$dollars 5 rate:-2', 'rate:-2', 'A rate must be above zero.'],
+    ['$dollars 5 rate:abc', 'rate:abc', 'Type a number, such as 19.5.'],
+    ['$dollars 5 rate:', 'rate:', 'Type a number, such as 19.5.'],
+    ['$dollars 5 rate:19.5 rate:20', 'rate:20', 'A line has one rate.'],
+  ])('refuses %s', (text, piece, reason) => {
+    const reading = read(text)
+    const found = unreadable(text)
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(reading.cannotSave).toBe(reason)
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('is read on a receipt line too', () => {
+    expect(onReceipt('$dollars 5 rate:19.5').draft).toMatchObject({ rate: 19.5 })
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['!refund', 'Refunds come in milestone 8.'],
     ['>', 'Transfers come in milestone 8.'],
     ['period:2026-10', 'Periods come in milestone 8.'],
     ['orig:50usd', 'The original amount comes in milestone 8.'],
-    ['rate:19.5', 'A rate on a line comes in milestone 8.'],
     ['fee:5', 'A transfer fee comes in milestone 8.'],
   ])('names the milestone of %s', (piece, reason) => {
     const reading = read(`20 ${piece}`)
@@ -1043,6 +1079,7 @@ const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
     date: '2026-12-10',
     walletId: 'cash',
     receipt: { ...header, ...receipt },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1214,6 +1251,7 @@ it('still reads a tag whose own name starts with a minus', () => {
     lastProductCategories,
     date: '2026-12-10',
     walletId: 'cash',
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
   expect(draft?.tagIds).toEqual(['minus'])
@@ -1237,6 +1275,7 @@ const readOnOld = (text: string) =>
     date: '2026-12-10',
     walletId: 'old',
     receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1504,6 +1543,7 @@ const readExample = (text: string) =>
     date: '2026-12-10',
     walletId: 'home',
     receipt: { shopId: 'ak-gaya', eventId: null, personIds: [], tagIds: ['home-ag'] },
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -1627,6 +1667,7 @@ describe('a known name with a number or a unit in it', () => {
       lastUnits,
       date: '2026-12-10',
       walletId: 'cash',
+      mainCurrency: 'TMT',
       today: '2026-12-18',
     })
 

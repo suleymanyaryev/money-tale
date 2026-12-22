@@ -1,5 +1,6 @@
 import { sql } from 'kysely'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { mainRateReason } from '@/shared/money/rate'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
@@ -293,9 +294,7 @@ export async function updateTransaction(
     date,
     wallet_id: walletId,
     amount: signOf(category) * amount,
-    rate: keepsRate
-      ? old.rate
-      : await givenRateOrListed(tx, changes.rate, wallet.currency, date),
+    rate: keepsRate ? old.rate : await givenRateOrListed(tx, changes.rate, wallet.currency, date),
     category_id: categoryId,
     item_id: itemId,
     product_id: productId,
@@ -626,11 +625,12 @@ async function givenRateOrListed(
   if (given === undefined || given === null) {
     return rateOn(tx, currency, date)
   }
+
   if (!Number.isFinite(given) || given <= 0) {
     throw new IntegrityError('A rate must be above zero.')
   }
   if ((await readMainCurrency(tx)) === currency) {
-    throw new IntegrityError(`${currency} is the main currency, so its rate is always 1.`)
+    throw new IntegrityError(mainRateReason(currency))
   }
   return given
 }
@@ -643,10 +643,10 @@ async function keepsOldRate(
   date: string,
 ) {
   const { currency: oldCurrency } = await readWallet(tx, old.wallet_id, false)
-  if (currency !== oldCurrency) {
-    return false
-  }
-  return date === old.date || old.rate !== (await listedRate(tx, currency, old.date))
+  return (
+    currency === oldCurrency &&
+    (date === old.date || old.rate !== (await listedRate(tx, currency, old.date)))
+  )
 }
 
 async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {

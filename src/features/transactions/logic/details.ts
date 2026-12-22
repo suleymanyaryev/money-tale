@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
+import { typedRateText, type RateList } from './list-rate'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { quantityText } from './quantity-text'
 
@@ -15,6 +16,7 @@ export const detailFields = [
   'quantity',
   'price per unit',
   'before discount',
+  'rate',
   'wallet',
   'people',
   'tags',
@@ -60,6 +62,7 @@ export const detailDate = (date: string) =>
 
 interface StoredContext {
   currency: CurrencyCode
+  mainCurrency: CurrencyCode
   /** Missing when the transaction has no category. */
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
@@ -72,7 +75,7 @@ interface StoredContext {
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName, productName, event }: StoredContext,
+  { currency, mainCurrency, categoryKind, itemName, productName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
@@ -98,8 +101,11 @@ export function storedAs(
         ? 'none'
         : signedAmount(row.priceBeforeDiscount, currency)
     }
+    case 'rate': {
+      return `1 ${currency} = ${row.rate} ${mainCurrency}`
+    }
     case 'wallet': {
-      return `${currency}, rate ${row.rate}`
+      return currency
     }
     case 'people': {
       return linked(row.personIds.length)
@@ -158,6 +164,7 @@ interface Names {
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
   units: { id: string; name: string }[]
+  rates: RateList
 }
 
 /**
@@ -166,7 +173,7 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
@@ -177,6 +184,7 @@ export function asQuickLine(
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
+    typedRateText(row, wallet.currency, rates),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

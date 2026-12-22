@@ -216,6 +216,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     ...useBatch.getState().empty[row.id]!,
     ...change,
     ...(change.unitId !== undefined && { unitFilled }),
+    // A rate is of one currency, so another wallet at the top must not take it over.
+    ...(change.rate && { walletId: row.walletId }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
@@ -237,6 +239,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     note: filled.note,
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
+    rate: filled.rate ?? null,
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,

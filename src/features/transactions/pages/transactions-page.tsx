@@ -4,7 +4,7 @@ import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { productsQuery } from '@/db/products'
-import { ratesValidOnQuery } from '@/db/rates'
+import { ratesQuery, ratesValidOnQuery } from '@/db/rates'
 import { openReceiptQuery } from '@/db/receipts'
 import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
@@ -63,6 +63,7 @@ export function TransactionsPage() {
   const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
+  const listed = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
   const openReceipt = useTransactions(openReceiptQuery)
@@ -99,6 +100,7 @@ export function TransactionsPage() {
     !lastProductCategoryRows ||
     !lastUnitRows ||
     !rates ||
+    !listed ||
     !main ||
     !rows ||
     !chosenRows ||
@@ -109,6 +111,8 @@ export function TransactionsPage() {
   }
 
   const names = { people, tags, events, shops, units, products }
+
+  const rateList = { main: main.code, entries: listed }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -182,6 +186,7 @@ export function TransactionsPage() {
                   items={items}
                   names={names}
                   lastUsed={lastUsed}
+                  rates={rateList}
                   looks={looks}
                   date={date}
                   walletId={walletId}
@@ -217,6 +222,7 @@ export function TransactionsPage() {
                   lastUsed={lastUsed}
                   categories={categories}
                   wallets={wallets}
+                  rates={rateList}
                 />
               </div>
             </section>

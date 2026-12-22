@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
+import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import { quantityText } from '../logic/quantity-text'
@@ -16,6 +17,7 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   names: MarkerNames
+  rates: RateList
 }
 
 const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
@@ -98,7 +100,28 @@ function amountRows(
   ]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
+/** None in a main currency wallet, whose rate is always 1. */
+function rateRows(
+  { rate, currency, date }: NonNullable<QuickLineReading['fields']>,
+  rates: RateList,
+): ReadsAsField[] {
+  if (currency === rates.main) {
+    return []
+  }
+  const listed = listRate(rates, currency, date)
+  if (rate === null && listed === undefined) {
+    return [{ field: 'Rate', value: 'none for this day', source: '', warn: true }]
+  }
+  return [
+    {
+      field: 'Rate',
+      value: String(rate ?? listed),
+      source: rate === null ? 'from your rates' : 'typed',
+    },
+  ]
+}
+
+export function ReadsAs({ text, reading, wallets, categories, items, names, rates }: ReadsAsProps) {
   const { fields } = reading
   if (!fields) {
     return null
@@ -126,6 +149,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
+    ...rateRows(fields, rates),
     {
       field: 'Category',
       value: category?.name ?? 'none',

@@ -5,7 +5,7 @@ import type { CategoryLook } from '../logic/category-looks'
 import { gridFields, type GridRow } from '../logic/cell-value'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
-import { bought, products, units } from './story-fixtures'
+import { bought, products, rates, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -27,6 +27,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   note: 'airport',
   toFinish: false,
   priceBeforeDiscount: null,
+  rate: 1,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -46,6 +47,7 @@ const meta = preview.meta({
     ],
     looks,
     lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
+    rates,
     items: [
       { id: 'ride', name: 'Ride' },
       { id: 'powder', name: 'Washing powder' },

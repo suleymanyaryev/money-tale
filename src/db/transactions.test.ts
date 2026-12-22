@@ -791,7 +791,7 @@ describe('the rate of one transaction', () => {
   it.each([
     ['zero', seed.usdWallet, 0, 'A rate must be above zero.'],
     ['below zero', seed.usdWallet, -1, 'A rate must be above zero.'],
-    ['not a number', seed.usdWallet, Number.NaN, 'A rate must be above zero.'],
+    ['not a number', seed.usdWallet, NaN, 'A rate must be above zero.'],
     ['of a main currency wallet', seed.tmtWallet, 19.5, 'TMT is the main currency'],
   ])('is refused when it is %s', async (_name, walletId, rate, reason) => {
     await insertUsdRate(19.2, '2026-12-01')
