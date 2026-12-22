@@ -158,11 +158,20 @@ export const ATransfer = meta.story({
       'From',
       'To',
       'Amount',
+      'Fee',
       'Tags',
       'Date',
       'Note',
     ])
     await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ATransferWithAFee = meta.story({
+  args: args('$cash > $card 520 fee:5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('5.00 TMT')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })

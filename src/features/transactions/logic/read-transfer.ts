@@ -7,6 +7,8 @@ export interface TransferLine {
   toWalletId: string
   /** Unsigned minor units of the from wallet's currency. */
   amountOut: number
+  /** In the from wallet's currency too. */
+  fee?: number
   tagIds: string[]
   note: string
 }
@@ -18,6 +20,7 @@ export interface TransferFields {
   fromWalletId?: string
   toWalletId?: string
   amountOut?: number
+  fee?: number
   tagIds: string[]
   date: string
   dateSource: 'typed' | 'top'
@@ -29,6 +32,7 @@ const allowed = new Set<Piece['kind']>([
   'wallet',
   'arrow',
   'amount',
+  'fee',
   'tag',
   'dropped tag',
   'date',
@@ -94,13 +98,14 @@ export function readTransfer({
     fromWalletId: from?.id,
     toWalletId: to?.id,
     amountOut: pieces.find((piece) => piece.kind === 'amount')?.minor,
+    fee: pieces.find((piece) => piece.kind === 'fee')?.minor,
     tagIds: tags.ids,
     date: typedDate?.date ?? date,
     dateSource: typedDate ? 'typed' : 'top',
     note: pieces.find((piece) => piece.kind === 'note')?.text,
   }
   const reading = { pieces, transferFields, warnings: tags.warnings }
-  const { amountOut, note = '' } = transferFields
+  const { amountOut, fee, note = '' } = transferFields
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
   if (problem || !from || !to) {
     return { ...reading, cannotSave: problem?.reason }
@@ -115,6 +120,7 @@ export function readTransfer({
       fromWalletId: from.id,
       toWalletId: to.id,
       amountOut,
+      fee,
       tagIds: tags.ids,
       note,
     },

@@ -98,6 +98,29 @@ describe('a transfer line', () => {
     })
   })
 
+  it('takes a fee in the from wallet’s currency, anywhere after the wallets', () => {
+    expect(read('$cash > $home_balance 520 fee:5').transferDraft).toMatchObject({
+      amountOut: 52_000,
+      fee: 500,
+    })
+    const reading = read('$dollars > $dollars_2 fee:1,25 #gift 100 ; at the bank')
+    expect(reading.transferDraft).toMatchObject({ amountOut: 10_000, fee: 125 })
+    expect(reading.transferFields).toMatchObject({ currency: 'USD', fee: 125 })
+    expect(read('$cash > $home_balance 520').transferDraft?.fee).toBeUndefined()
+  })
+
+  it.each([
+    ['fee:', 'Type what the bank took after fee:, such as fee:5.'],
+    ['fee:five', 'Type what the bank took after fee:, such as fee:5.'],
+    ['fee:-5', 'Type what the bank took after fee:, such as fee:5.'],
+    ['fee:0', 'A fee must be above zero.'],
+    ['fee:0.00', 'A fee must be above zero.'],
+    ['fee:1.005', 'Use at most 2 decimals.'],
+  ])('refuses %s', (piece, reason) => {
+    expect(refused(`$cash > $home_balance 520 ${piece}`)).toEqual([[piece, reason]])
+    expect(read(`$cash > $home_balance 520 ${piece}`).cannotSave).toBe(reason)
+  })
+
   it('keeps a tag typed twice once and says so', () => {
     const reading = read('$cash > $home_balance 520 #gift #gift')
     expect(reading.transferDraft?.tagIds).toEqual(['gift'])
@@ -123,6 +146,7 @@ describe('a transfer line', () => {
     ['$cash $card > $home_balance 520', '$card', 'A line has one wallet before >.'],
     ['$cash > $home_balance > 520', '>', 'A line has one >.'],
     ['$cash > $home_balance 520 30', '30', 'A line has one amount.'],
+    ['$cash > $home_balance 520 fee:5 fee:5', 'fee:5', 'A line has one fee.'],
     ['$cash > $home_balance 520 potato', 'potato', 'A transfer has no item.'],
     ['$cash > $home_balance 520 persil', 'persil', 'A transfer has no item.'],
     ['$cash > $home_balance 520 /taxi', '/taxi', 'A transfer has no category.'],

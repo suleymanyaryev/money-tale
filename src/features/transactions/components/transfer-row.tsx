@@ -11,6 +11,7 @@ import { ListRow, type ListRowState } from './list-row'
 
 interface TransferRowProps extends ListRowState {
   half: MonthTransaction
+  fee: MonthTransaction | undefined
   look: CategoryLook | undefined
   names: MarkerNames
   wallets: Map<string, { name: string; currency: CurrencyCode }>
@@ -20,6 +21,7 @@ interface TransferRowProps extends ListRowState {
 
 export function TransferRow({
   half,
+  fee,
   look,
   names,
   wallets,
@@ -31,6 +33,9 @@ export function TransferRow({
   const isOut = half.amount < 0
   const [from, to] = isOut ? [own.name, otherName] : [otherName, own.name]
   const oneSide = isOut ? `To ${to}` : `From ${from}`
+  // Only the from wallet's half stands beside a fee, so the fee is in the currency of `own`.
+  const feeText = fee && `fee ${formatAmount(Math.abs(fee.amount), own.currency)} ${own.currency}`
+  const details = rowDetails(half, { categoryName: undefined, walletName: undefined, ...names })
   return (
     <ListRow id={half.id} {...state}>
       <span className="min-w-0 font-semibold">
@@ -38,7 +43,7 @@ export function TransferRow({
           look={look}
           size={32}
           title={bothHalves ? `${from} → ${to}` : oneSide}
-          details={rowDetails(half, { categoryName: undefined, walletName: undefined, ...names })}
+          details={[feeText, details].filter(Boolean).join(' · ')}
         />
       </span>
       {bothHalves ? (

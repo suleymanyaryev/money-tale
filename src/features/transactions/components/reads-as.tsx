@@ -125,7 +125,17 @@ function rateRows(
 }
 
 function transferRows(
-  { fromWalletId, toWalletId, amountOut, currency, tagIds, date, dateSource, note }: TransferFields,
+  {
+    fromWalletId,
+    toWalletId,
+    amountOut,
+    fee,
+    currency,
+    tagIds,
+    date,
+    dateSource,
+    note,
+  }: TransferFields,
   wallets: ReadsAsProps['wallets'],
   tags: MarkerNames['tags'],
 ): ReadsAsField[] {
@@ -145,6 +155,9 @@ function transferRows(
           value: `${formatAmount(amountOut, currency)} ${currency}`,
           source: 'typed',
         },
+    fee === undefined
+      ? { field: 'Fee', value: '—', source: '', muted: true }
+      : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
     {
       field: 'Tags',
       value: tagsText(tagIds, tags) || '—',

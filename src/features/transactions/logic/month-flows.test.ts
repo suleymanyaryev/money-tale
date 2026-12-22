@@ -36,6 +36,15 @@ describe('month flows', () => {
     expect(monthFlows([into], false)).toEqual({ inflow: 52_000, outflow: 0, net: 52_000 })
   })
 
+  it('counts the fee of a transfer as money out, for all wallets and for one', () => {
+    const out = row(-10_000, 19.5, 'transfer')
+    const into = row(10_000, 19.5, 'transfer')
+    const fee = row(-500, 19.5, 'commission')
+
+    expect(monthFlows([out, into, fee], true)).toEqual({ inflow: 0, outflow: -9750, net: -9750 })
+    expect(monthFlows([out, fee], false)).toEqual({ inflow: 0, outflow: -10_500, net: -10_500 })
+  })
+
   it('is zero for no rows', () => {
     expect(monthFlows([], true)).toEqual({ inflow: 0, outflow: 0, net: 0 })
   })

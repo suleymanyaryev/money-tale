@@ -286,6 +286,17 @@ export const ATransfer = meta.story({
   },
 })
 
+const fee = row('d', { transferId: 't1', categoryId: 'commission', amount: -500 })
+
+export const ATransferWithAFee = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), outHalf, inHalf, fee], -2500) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('fee 5.00 TMT · #gift · savings')).toBeVisible()
+  },
+})
+
 export const OneWalletsHalfOfATransfer = meta.story({
   args: { card: card([outHalf], -52_000, { inMain: false }), showWallet: false },
   play: async ({ canvas }) => {

@@ -102,6 +102,16 @@ describe('day cards', () => {
     expect(dayCards([taxi, out], '2026-12-20', false, folding)[0]?.total).toBe(-52_100)
   })
 
+  it('counts the fee of a transfer in the total, with all wallets and with one', () => {
+    const half = { transferId: 't1', categoryId: 'transfer' }
+    const out = { ...row('out', '2026-12-18', -52_000), ...half }
+    const into = { ...row('into', '2026-12-18', 52_000), ...half }
+    const fee = { ...row('fee', '2026-12-18', -500), ...half, categoryId: 'commission' }
+
+    expect(dayCards([out, into, fee], '2026-12-20', true, folding)[0]?.total).toBe(-500)
+    expect(dayCards([out, fee], '2026-12-20', false, folding)[0]?.total).toBe(-52_500)
+  })
+
   it('gives no cards for no rows', () => {
     expect(dayCards([], '2026-12-20', true, folding)).toEqual([])
   })
