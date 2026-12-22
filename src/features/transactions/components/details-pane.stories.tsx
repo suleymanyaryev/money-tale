@@ -84,7 +84,7 @@ const meta = preview.meta({
     ],
   },
   beforeEach: () => {
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],
@@ -185,7 +185,7 @@ export const OtherCurrency = meta.story({
 
 export const EditingAField = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 1, editing: 'Taxi' })
+    useDetails.setState({ field: 'category', editing: 'Taxi' })
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Edit category' })).toHaveValue('Taxi')
@@ -194,7 +194,7 @@ export const EditingAField = meta.story({
 
 export const ARefusedValue = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 2, editing: undefined })
+    useDetails.setState({ field: 'amount', editing: undefined })
     useGrid.setState({
       rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
     })

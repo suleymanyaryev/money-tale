@@ -556,7 +556,7 @@ beforeEach(() => {
     unfolded: {},
     paneOpen: false,
   })
-  useDetails.setState({ at: 0, editing: undefined, focus: false })
+  useDetails.setState({ field: 'item', editing: undefined, focus: false })
   useUndoStore.setState({ message: undefined })
 })
 afterEach(cleanup)
@@ -2114,6 +2114,25 @@ describe('a product', () => {
     expect(screen.getByRole('row', { name: /^Product Persil 3kg/ })).toBeTruthy()
   })
 
+  it('comes and goes in the details without moving the field that Tab and Enter lead to', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 185{Enter}')
+    await user.click(screen.getByRole('button', { name: /Potato/ }))
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}persil 3kg{Tab}')
+    expect(screen.getByRole('row', { name: /^Product Persil 3kg/ })).toBeTruthy()
+    expect(current()).toBe(valueOf('Category'))
+
+    await user.keyboard('kk{Enter}potato{Tab}')
+    expect(screen.queryByRole('row', { name: /^Product/ })).toBeNull()
+    expect(current()).toBe(valueOf('Category'))
+
+    await user.keyboard('k{Enter}persil 3kg{Enter}')
+    expect(current()).toBe(valueOf('Item'))
+  })
+
   it('is copied with its item in a repeated row', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -3629,7 +3648,7 @@ describe('the details pane', () => {
     ]
     Element.prototype.scrollIntoView = vi.fn()
     useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
   it('shows the transaction as a title, a table of field, value and what is stored, and a quick line', async () => {
@@ -3993,7 +4012,7 @@ describe('panes', () => {
     ]
     Element.prototype.scrollIntoView = vi.fn()
     useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
   it('moves to the list with prefix 1, to the add pane with 2 and to the quick line with 3, keeping what is typed', async () => {
@@ -4214,7 +4233,7 @@ describe('keys without the prefix', () => {
     ]
     Element.prototype.scrollIntoView = vi.fn()
     useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
   it('change nothing when a word is typed with the list active', async () => {
@@ -4307,7 +4326,7 @@ describe('deleting and undoing with the prefix', () => {
     ]
     Element.prototype.scrollIntoView = vi.fn()
     useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
   it('deletes the chosen transaction from the list, moves on to the next, and undoes', async () => {

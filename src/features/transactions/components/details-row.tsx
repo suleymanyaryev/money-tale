@@ -37,7 +37,6 @@ const titles: Record<DetailField, string> = {
 
 interface DetailsRowProps {
   field: DetailField
-  index: number
   /** The field the keys go to. */
   current: boolean
   row: ListedTransaction
@@ -62,7 +61,6 @@ interface DetailsRowProps {
 
 export function DetailsRow({
   field,
-  index,
   current,
   row,
   saved,
@@ -103,8 +101,8 @@ export function DetailsRow({
         tabIndex={current ? 0 : -1}
         aria-selected={current}
         aria-invalid={rejection ? true : undefined}
-        onClick={() => useDetails.setState({ at: index })}
-        onFocus={() => !current && useDetails.setState({ at: index })}
+        onClick={() => useDetails.setState({ field })}
+        onFocus={() => !current && useDetails.setState({ field })}
         className={cn(
           'border-x border-edge px-2 outline-none',
           current && 'ring-2 ring-accent ring-inset',
