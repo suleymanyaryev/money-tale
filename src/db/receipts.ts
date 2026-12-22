@@ -4,12 +4,30 @@ import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { assertExists } from './integrity'
 import type { WriteTx } from './migrations'
+import {
+  assertNamesExist,
+  changeHeaderLinks,
+  difference,
+  insertReceipt,
+  linkedIds,
+  readHeader,
+  readSetting,
+  removeIfEmpty,
+  reopenPlace,
+  writeHeader,
+  writeOpen,
+  type Difference,
+  type Place,
+  type ReceiptHeader,
+  type RemovedReceipt,
+} from './receipt-rows'
 import type { Database } from './schema'
 import {
   assertAllExist,
   insertTransaction,
   personIdsColumn,
   personLinks,
+  readTransaction,
   readWallet,
   tagIdsColumn,
   tagLinks,
@@ -17,26 +35,6 @@ import {
   updateTransaction,
   type TransactionDraft,
 } from './transactions'
-
-/** What the lines of a receipt share, and what the paper says about them all. */
-export interface ReceiptHeader {
-  date: string
-  walletId: string
-  shopId: string | null
-  eventId: string | null
-  personIds: string[]
-  tagIds: string[]
-  /** The note of the receipt itself. */
-  note: string
-  /** Minor units of the wallet's currency. */
-  printedTotal: number | null
-}
-
-/**
- * What the setting `openKey` holds. A receipt has a row only while it has lines, so until the first
- * one the setting holds the header itself, and after it the id of the receipt.
- */
-type OpenSetting = ReceiptHeader | { id: string }
 
 const headerValue = <T>(column: string, path: string) =>
   sql<T>`coalesce(${sql.ref(column)}, json_extract(settings.value, ${path}))`
@@ -136,21 +134,7 @@ async function changeOpen(tx: WriteTx, changesOf: (old: ReceiptHeader) => Partia
     return
   }
 
-  await tx.execute(
-    'UPDATE receipts SET date = ?, wallet_id = ?, shop_id = ?, event_id = ?, note = ?, printed_total = ?, updated_at = ? WHERE id = ?',
-    [
-      header.date,
-      header.walletId,
-      header.shopId,
-      header.eventId,
-      header.note,
-      header.printedTotal,
-      new Date().toISOString(),
-      open.id,
-    ],
-  )
-  await changeHeaderLinks(tx, 'receipt_people', 'person_id', open.id, people)
-  await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', open.id, tags)
+  await writeHeader(tx, open.id, header, { people, tags })
 
   const lines = await tx.getAll<Database['transactions']>(
     'SELECT * FROM transactions WHERE receipt_id = ? ORDER BY position',
@@ -209,50 +193,126 @@ async function changeLine(
   }
 }
 
-/**
- * Adds to the receipt that is open when the write runs, not to the one on the screen, so that two
- * quick first lines never make two receipts.
- */
-export function addReceiptLine(draft: TransactionDraft) {
-  return powerSync.writeTransaction(async (tx) => {
-    const open = await readOpen(tx)
-    if ('id' in open) {
-      const { date, shop_id: shopId } = (await tx.getOptional<{
-        date: string
-        shop_id: string | null
-      }>('SELECT date, shop_id FROM receipts WHERE id = ?', [open.id]))!
-      const last = await tx.getOptional<{ position: number }>(
-        'SELECT max(position) AS position FROM transactions WHERE receipt_id = ?',
-        [open.id],
-      )
-      return insertTransaction(
-        tx,
-        { ...draft, date, shopId },
-        { receiptId: open.id, position: last!.position + 1 },
-      )
-    }
+export const addReceiptLine = (draft: TransactionDraft) =>
+  powerSync.writeTransaction(async (tx) => {
+    const { place, date, shopId } = await placeAtEnd(tx)
+    return insertTransaction(tx, { ...draft, date, shopId }, place)
+  })
 
-    const { date, walletId, shopId, eventId, personIds, tagIds, note, printedTotal } = open
-    await readWallet(tx, walletId)
-    if (eventId) {
-      await assertExists(tx, 'events', eventId, 'The event')
+/**
+ * In the receipt that is open when the write runs, not in the one on the screen, so that two quick
+ * first lines never make two receipts. The first line stores the receipt.
+ */
+async function placeAtEnd(tx: WriteTx) {
+  const open = await readOpen(tx)
+  if ('id' in open) {
+    const { date, shopId } = await readHeader(tx, open.id)
+    const last = await tx.getOptional<{ position: number }>(
+      'SELECT max(position) AS position FROM transactions WHERE receipt_id = ?',
+      [open.id],
+    )
+    return { place: { receiptId: open.id, position: last!.position + 1 }, date, shopId }
+  }
+
+  const { formerId: id = crypto.randomUUID(), ...header } = open
+  await readWallet(tx, header.walletId)
+  await assertNamesExist(tx, header)
+  const now = new Date().toISOString()
+  await insertReceipt(tx, {
+    id,
+    date: header.date,
+    wallet_id: header.walletId,
+    shop_id: header.shopId,
+    event_id: header.eventId,
+    note: header.note,
+    printed_total: header.printedTotal,
+    created_at: now,
+    updated_at: now,
+  })
+  await changeHeaderLinks(tx, 'receipt_people', 'person_id', id, difference([], header.personIds))
+  await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, difference([], header.tagIds))
+  await writeOpen(tx, { id })
+  return { place: { receiptId: id, position: 1 }, date: header.date, shopId: header.shopId }
+}
+
+const writePlace = (tx: WriteTx, id: string, place?: Place) =>
+  tx.execute('UPDATE transactions SET receipt_id = ?, position = ?, updated_at = ? WHERE id = ?', [
+    place?.receiptId ?? null,
+    place?.position ?? null,
+    new Date().toISOString(),
+    id,
+  ])
+
+/** What `takeOutOfReceipt` did, which `undoTakeOut` takes back. */
+interface TakenOut {
+  id: string
+  place: Place
+  /** Set when the line was the last one. */
+  receipt: RemovedReceipt | undefined
+}
+
+export const takeOutOfReceipt = (id: string): Promise<TakenOut> =>
+  powerSync.writeTransaction(async (tx) => {
+    const { receipt_id: receiptId, position } = await readTransaction(tx, id)
+    if (!receiptId) {
+      throw new IntegrityError('This transaction is in no receipt.')
     }
-    await assertAllExist(tx, personLinks, personIds)
-    await assertAllExist(tx, tagLinks, tagIds)
-    const id = crypto.randomUUID()
-    const row = await insertTransaction(
-      tx,
-      { ...draft, date, shopId },
-      { receiptId: id, position: 1 },
-    )
-    await tx.execute(
-      'INSERT INTO receipts (id, date, wallet_id, shop_id, event_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, date, walletId, shopId, eventId, note, printedTotal, row.created_at, row.updated_at],
-    )
-    await changeHeaderLinks(tx, 'receipt_people', 'person_id', id, difference([], personIds))
-    await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, difference([], tagIds))
-    await writeOpen(tx, { id })
-    return row
+    await writePlace(tx, id)
+    return {
+      id,
+      place: { receiptId, position: position! },
+      receipt: await removeIfEmpty(tx, receiptId),
+    }
+  })
+
+export async function undoTakeOut({ id, place, receipt }: TakenOut) {
+  await powerSync.writeTransaction(async (tx) => {
+    const line = await readTransaction(tx, id)
+    assertInNoReceipt(line)
+    await reopenPlace(tx, place, line, receipt)
+    await writePlace(tx, id, place)
+  })
+}
+
+function assertInNoReceipt(line: Database['transactions']) {
+  if (line.receipt_id) {
+    throw new IntegrityError('This transaction is already in a receipt.')
+  }
+}
+
+/** The transaction as it was, and as `addToReceipt` made it. */
+interface AddedIn {
+  before: Database['transactions']
+  after: Database['transactions']
+}
+
+export const addToReceipt = (id: string): Promise<AddedIn> =>
+  powerSync.writeTransaction(async (tx) => {
+    const before = await readTransaction(tx, id)
+    assertInNoReceipt(before)
+    const { place, date, shopId } = await placeAtEnd(tx)
+    await updateTransaction(tx, id, { date, shopId })
+    await writePlace(tx, id, place)
+    return { before, after: await readTransaction(tx, id) }
+  })
+
+export async function undoAddToReceipt({ before, after }: AddedIn) {
+  await powerSync.writeTransaction(async (tx) => {
+    const now = await readTransaction(tx, before.id)
+    if (JSON.stringify(now) !== JSON.stringify(after)) {
+      throw new IntegrityError('The line has changed since.')
+    }
+    if (before.shop_id) {
+      await assertExists(tx, 'shops', before.shop_id, 'The shop')
+    }
+    await tx.execute('UPDATE transactions SET date = ?, rate = ?, shop_id = ? WHERE id = ?', [
+      before.date,
+      before.rate,
+      before.shop_id,
+      before.id,
+    ])
+    await writePlace(tx, before.id)
+    await removeIfEmpty(tx, after.receipt_id!)
   })
 }
 
@@ -320,81 +380,10 @@ async function writePrices(tx: WriteTx, lines: LinePrice[]) {
   }
 }
 
-async function readHeader(tx: WriteTx, id: string): Promise<ReceiptHeader> {
-  const receipt = (await tx.getOptional<Database['receipts']>(
-    'SELECT * FROM receipts WHERE id = ?',
-    [id],
-  ))!
-  return {
-    date: receipt.date,
-    walletId: receipt.wallet_id,
-    shopId: receipt.shop_id,
-    eventId: receipt.event_id,
-    personIds: await linkedIds(tx, 'receipt_people', 'person_id', 'receipt_id', id),
-    tagIds: await linkedIds(tx, 'receipt_tags', 'tag_id', 'receipt_id', id),
-    note: receipt.note ?? '',
-    printedTotal: receipt.printed_total,
-  }
-}
-
-async function linkedIds(
-  tx: WriteTx,
-  table: 'receipt_people' | 'receipt_tags' | 'transaction_people' | 'transaction_tags',
-  column: 'person_id' | 'tag_id',
-  owner: 'receipt_id' | 'transaction_id',
-  id: string,
-) {
-  const links = await tx.getAll<{ other: string }>(
-    `SELECT ${column} AS other FROM ${table} WHERE ${owner} = ?`,
-    [id],
-  )
-  return links.map(({ other }) => other)
-}
-
-interface Difference {
-  left: string[]
-  came: string[]
-  changed: boolean
-}
-
-function difference(before: string[], after: string[]): Difference {
-  const left = before.filter((id) => !after.includes(id))
-  const came = [...new Set(after)].filter((id) => !before.includes(id))
-  return { left, came, changed: left.length + came.length > 0 }
-}
-
 const withDifference = (ids: string[], { left, came }: Difference) => [
   ...ids.filter((id) => !left.includes(id)),
   ...came,
 ]
-
-/** A link that stays keeps its row, so a sync sees nothing change for it. */
-async function changeHeaderLinks(
-  tx: WriteTx,
-  table: 'receipt_people' | 'receipt_tags',
-  column: 'person_id' | 'tag_id',
-  receiptId: string,
-  { left, came }: Difference,
-) {
-  for (const id of left) {
-    await tx.execute(`DELETE FROM ${table} WHERE receipt_id = ? AND ${column} = ?`, [receiptId, id])
-  }
-  for (const id of came) {
-    await tx.execute(`INSERT INTO ${table} (id, receipt_id, ${column}) VALUES (?, ?, ?)`, [
-      crypto.randomUUID(),
-      receiptId,
-      id,
-    ])
-  }
-}
-
-async function readSetting(tx: WriteTx) {
-  const setting = await tx.getOptional<{ value: string }>(
-    'SELECT value FROM settings WHERE id = ?',
-    [openKey],
-  )
-  return setting ? (JSON.parse(setting.value) as OpenSetting) : undefined
-}
 
 async function readOpen(tx: WriteTx) {
   const open = await readSetting(tx)
@@ -406,12 +395,4 @@ async function readOpen(tx: WriteTx) {
     throw new IntegrityError('No receipt is open. It may have been closed in another tab.')
   }
   return open
-}
-
-async function writeOpen(tx: WriteTx, open: OpenSetting) {
-  await tx.execute('DELETE FROM settings WHERE id = ?', [openKey])
-  await tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [
-    openKey,
-    JSON.stringify(open),
-  ])
 }
