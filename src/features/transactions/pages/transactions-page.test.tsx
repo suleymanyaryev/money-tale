@@ -4096,6 +4096,39 @@ describe('the batch grid', () => {
   })
 })
 
+describe('a transfer in "Reads as"', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      ...stored.wallets,
+      wallet('usd', 'Dollars', 0, { currency: 'USD' }),
+      wallet('usd-2', 'Safe', 0, { currency: 'USD' }),
+      wallet('eur', 'Euros', 0, { currency: 'EUR' }),
+    ]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-10' }]
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+  it.each([
+    ['$cash > $card 5 date:12-01', []],
+    ['$dollars > $cash 100 = 1950', []],
+    ['$dollars > $cash 100 = 1950 date:12-01', ['USD rate']],
+    ['$cash > $dollars 1950 = 100 date:12-01', ['USD rate']],
+    ['$dollars > $safe 100 date:12-01', ['USD rate']],
+    ['$euros > $dollars 100 = 110', ['EUR rate']],
+    ['$euros > $dollars 100 = 110 date:12-01', ['EUR rate', 'USD rate']],
+  ])('warns of the rates the list does not have for the day of %s', async (line, currencies) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), line)
+    const readsAs = within(screen.getByRole('region', { name: 'Reads as' }))
+    expect(readsAs.queryAllByText(/^[A-Z]{3} rate$/).map((term) => term.textContent)).toEqual(
+      currencies,
+    )
+    expect(readsAs.queryAllByText('none for this day')).toHaveLength(currencies.length)
+  })
+})
+
 describe('what More refused', () => {
   it.each([
     ['Refund', '', '!refund'],

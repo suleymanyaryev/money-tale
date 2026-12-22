@@ -151,6 +151,15 @@ function exchangeRows({
   ]
 }
 
+/** Every half stores the rate of its wallet's currency, also when the two amounts give their own. */
+const missingRateRows = (
+  { fromWalletId, currency, toCurrency, date }: TransferFields,
+  rates: RateList,
+): ReadsAsField[] =>
+  [...new Set([fromWalletId && currency, toCurrency])]
+    .filter((of) => of && listRate(rates, of, date) === undefined)
+    .map((of) => ({ field: `${of} rate`, value: 'none for this day', source: '', warn: true }))
+
 const transferAmount = (
   field: string,
   amount: number | undefined,
@@ -165,6 +174,7 @@ function transferRows(
   fields: TransferFields,
   wallets: ReadsAsProps['wallets'],
   tags: MarkerNames['tags'],
+  rates: RateList,
 ): ReadsAsField[] {
   const { fromWalletId, toWalletId, amountOut, fee, currency, tagIds, date, dateSource, note } =
     fields
@@ -180,6 +190,7 @@ function transferRows(
     side('To', toWalletId),
     transferAmount(exchange.length > 0 ? 'Amount out' : 'Amount', amountOut, currency, 'typed'),
     ...exchange,
+    ...missingRateRows(fields, rates),
     fee === undefined
       ? { field: 'Fee', value: '—', source: '', muted: true }
       : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
@@ -201,7 +212,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
       <ReadsAsBox
         text={text}
         reading={reading}
-        rows={transferRows(transferFields, wallets, names.tags)}
+        rows={transferRows(transferFields, wallets, names.tags, rates)}
       />
     )
   }

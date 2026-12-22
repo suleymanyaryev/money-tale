@@ -227,6 +227,13 @@ export const AnExchangeWithNoAmountIn = meta.story({
   },
 })
 
+export const AnExchangeWithNoRateForTheDay = meta.story({
+  args: args('$dollars > $cash 100 = 1950 date:11-30'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none for this day')).toBeVisible()
+  },
+})
+
 export const AnUnfinishedTransfer = meta.story({
   args: args('$cash >'),
   play: async ({ canvas }) => {
