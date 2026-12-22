@@ -2,9 +2,10 @@ import { transferCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, formatAmount } from '@/shared/money/money'
+import { signedAmount, unsignedAmount } from './amount-text'
 import { readCell, type CellField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
-import { detailDate, linked, signedAmount } from './details'
+import { detailDate, linked } from './details'
 import { transferRate, transferRateText } from './transfer-rate'
 import { tagsText } from './marker-text'
 
@@ -100,9 +101,6 @@ export function transferText(
   }
 }
 
-const unsigned = (minor: number, currency: CurrencyCode) =>
-  `${formatAmount(Math.abs(minor), currency)} ${currency}`
-
 export function shownTransferValue(
   transfer: Transfer,
   field: TransferField,
@@ -112,10 +110,10 @@ export function shownTransferValue(
   const { from, to } = walletsOf(transfer, lists.wallets)
   switch (field) {
     case 'amount out': {
-      return unsigned(out.amount, from.currency)
+      return unsignedAmount(out.amount, from.currency)
     }
     case 'amount in': {
-      return unsigned(into.amount, to.currency)
+      return unsignedAmount(into.amount, to.currency)
     }
     case 'transfer rate': {
       return transferRateText(
@@ -127,7 +125,7 @@ export function shownTransferValue(
       )
     }
     case 'fee': {
-      return fee ? unsigned(fee.amount, from.currency) : ''
+      return fee ? unsignedAmount(fee.amount, from.currency) : ''
     }
     case 'date': {
       return detailDate(out.date)
@@ -150,10 +148,10 @@ export function transferStoredAs(
   const { from, to, isExchange } = walletsOf(transfer, wallets)
   switch (field) {
     case 'from': {
-      return `lost ${unsigned(out.amount, from.currency)}`
+      return `lost ${unsignedAmount(out.amount, from.currency)}`
     }
     case 'to': {
-      return `gained ${unsigned(into.amount, to.currency)}`
+      return `gained ${unsignedAmount(into.amount, to.currency)}`
     }
     case 'amount out': {
       return isExchange

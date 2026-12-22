@@ -3,8 +3,8 @@ import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import { gridFields, type GridRow } from '../logic/cell-value'
-import type { ListedTransaction } from '../logic/day-cards'
 import { transferRow } from '../logic/grid-rows'
+import { outHalf } from '../logic/transfer-fixture'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
 import { bought, products, rates, units } from './story-fixtures'
@@ -42,36 +42,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   ...extra,
 })
 
-const half: ListedTransaction = {
-  id: 'out',
-  date: '2026-12-18',
-  walletId: 'cash',
-  amount: -52_000,
-  rate: 1,
-  categoryId: 'transfer',
-  itemId: null,
-  productId: null,
-  personIds: [],
-  tagIds: [],
-  eventId: null,
-  shopId: null,
-  note: '',
-  toFinish: 0,
-  priceBeforeDiscount: null,
-  refund: 0,
-  quantity: null,
-  unitId: null,
-  sizeQuantity: null,
-  sizeUnitId: null,
-  periodStart: null,
-  periodEnd: null,
-  originalAmount: null,
-  originalCurrency: null,
-  createdAt: '2026-12-18T10:00:00.000Z',
-  receiptId: null,
-  position: null,
-  transferId: 'transfer-1',
-}
+const half = { ...outHalf, tagIds: [], note: '' }
 const sameCurrency = transferRow({
   out: half,
   into: { ...half, id: 'into', walletId: 'home', amount: 52_000 },

@@ -1,9 +1,9 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import type { ComponentProps } from 'react'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
-import { detailDate, signedAmount } from '../logic/details'
+import { signedAmount, unsignedAmount } from '../logic/amount-text'
+import { detailDate } from '../logic/details'
 import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import {
@@ -99,7 +99,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
             <span className="text-good">{signedAmount(into.amount, to.currency)}</span>
           </>
         ) : (
-          `${formatAmount(into.amount, to.currency)} ${to.currency}`
+          unsignedAmount(into.amount, to.currency)
         )
       }
       onKeyDown={(event) =>

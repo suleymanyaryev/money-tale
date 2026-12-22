@@ -51,7 +51,6 @@ export interface TransferDraft {
   note: string
 }
 
-const feeReason = 'A fee must be above zero.'
 const goneReason = 'The transfer no longer exists.'
 const sameWalletReason = 'A transfer is between two different wallets.'
 const unequalReason = (currency: string) =>
@@ -60,18 +59,8 @@ const unequalReason = (currency: string) =>
 /** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
 export const addTransfer = (draft: TransferDraft) =>
   powerSync.writeTransaction(async (tx) => {
-    if (!draft.date) {
-      throw new IntegrityError('A transfer needs a date')
-    }
-    if (!draft.fromWalletId || !draft.toWalletId) {
-      throw new IntegrityError('A transfer needs a wallet on both sides')
-    }
-    if (!draft.amountOut) {
-      throw new IntegrityError('A transfer needs an amount')
-    }
-    if (draft.fee !== undefined && draft.fee <= 0) {
-      throw new IntegrityError(feeReason)
-    }
+    // A missing amount in has its own reason below.
+    assertNotEmptied({ ...draft, amountIn: undefined })
     if (draft.fromWalletId === draft.toWalletId) {
       throw new IntegrityError(sameWalletReason)
     }
@@ -177,7 +166,7 @@ function assertNotEmptied(changes: TransferChange) {
     throw new IntegrityError('A transfer needs an amount')
   }
   if (typeof changes.fee === 'number' && changes.fee <= 0) {
-    throw new IntegrityError(feeReason)
+    throw new IntegrityError('A fee must be above zero.')
   }
 }
 

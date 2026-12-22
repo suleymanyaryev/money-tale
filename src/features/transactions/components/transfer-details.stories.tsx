@@ -1,41 +1,11 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import type { ListedTransaction } from '../logic/day-cards'
+import { outHalf as out } from '../logic/transfer-fixture'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { products, rates, units } from './story-fixtures'
 import { TransferDetails } from './transfer-details'
 
-const out: ListedTransaction = {
-  id: 'out',
-  date: '2026-12-18',
-  walletId: 'cash',
-  amount: -52_000,
-  rate: 1,
-  categoryId: 'transfer',
-  itemId: null,
-  productId: null,
-  personIds: [],
-  tagIds: ['gift'],
-  eventId: null,
-  shopId: null,
-  note: 'savings',
-  toFinish: 0,
-  priceBeforeDiscount: null,
-  refund: 0,
-  quantity: null,
-  unitId: null,
-  sizeQuantity: null,
-  sizeUnitId: null,
-  periodStart: null,
-  periodEnd: null,
-  originalAmount: null,
-  originalCurrency: null,
-  createdAt: 'a',
-  receiptId: null,
-  position: null,
-  transferId: 'transfer-1',
-}
 const exchange = {
   out: { ...out, walletId: 'dollars', amount: -10_000 },
   into: { ...out, id: 'into', walletId: 'cash', amount: 195_000 },

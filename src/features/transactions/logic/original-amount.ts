@@ -1,5 +1,6 @@
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
-import { editableAmount, formatAmount, parseAmount } from '@/shared/money/money'
+import { editableAmount, parseAmount } from '@/shared/money/money'
+import { unsignedAmount } from './amount-text'
 
 export function readOriginalAmount(
   text: string,
@@ -38,7 +39,7 @@ export interface OriginalAmount {
 export const shownOriginalAmount = ({ originalAmount, originalCurrency }: OriginalAmount) =>
   originalAmount === null || originalCurrency === null
     ? ''
-    : `${formatAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
+    : unsignedAmount(originalAmount, originalCurrency)
 
 /** For a text field: what `readOriginalAmount` reads back to the same amount. */
 export const originalAmountText = ({ originalAmount, originalCurrency }: OriginalAmount) =>

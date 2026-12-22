@@ -16,7 +16,8 @@ import type { Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
 
 /** 1 or 0. A refund has no column of its own (docs/adr/0004-the-amount-is-signed.md). */
-const refundColumn = sql<number>`(transactions.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = transactions.category_id AND categories.kind = 'expense'))`
+export const refundSql = (transaction: string) =>
+  `(${transaction}.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = ${transaction}.category_id AND categories.kind = 'expense'))`
 
 export const transactionColumns = [
   'id',
@@ -44,7 +45,7 @@ export const transactionColumns = [
   'original_amount as originalAmount',
   'original_currency as originalCurrency',
   'transfer_id as transferId',
-  refundColumn.as('refund'),
+  sql.raw<number>(refundSql('transactions')).as('refund'),
 ] as const
 
 /**

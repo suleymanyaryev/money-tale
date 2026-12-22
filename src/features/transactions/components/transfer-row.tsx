@@ -1,8 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MonthTransaction } from '../logic/day-cards'
-import { signedAmount } from '../logic/details'
+import { signedAmount, unsignedAmount } from '../logic/amount-text'
 import type { MarkerNames } from '../logic/marker-text'
 import { rowDetails } from '../logic/row-details'
 import { CategoryLabel } from './category-label'
@@ -38,7 +37,7 @@ export function TransferRow({
   const isPlain = bothHalves && sides.length === 1
   const oneSide = isOut ? `To ${to}` : `From ${from}`
   // Only the from wallet's half stands beside a fee, so the fee is in the currency of `own`.
-  const feeText = fee && `fee ${formatAmount(Math.abs(fee.amount), own.currency)} ${own.currency}`
+  const feeText = fee && `fee ${unsignedAmount(fee.amount, own.currency)}`
   const details = rowDetails(half, { categoryName: undefined, walletName: undefined, ...names })
   return (
     <ListRow id={half.id} {...state}>
@@ -51,9 +50,7 @@ export function TransferRow({
         />
       </span>
       {isPlain ? (
-        <span className="tabular-nums">
-          {formatAmount(Math.abs(half.amount), own.currency)} {own.currency}
-        </span>
+        <span className="tabular-nums">{unsignedAmount(half.amount, own.currency)}</span>
       ) : (
         <span className="grid justify-items-end tabular-nums">
           {sides
