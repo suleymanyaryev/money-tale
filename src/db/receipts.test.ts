@@ -26,6 +26,7 @@ import {
   changeTransaction,
   deleteTransaction,
   restoreTransaction,
+  transactionsByIdsQuery,
 } from './transactions'
 
 vi.mock('./database', async () => {
@@ -783,6 +784,24 @@ describe('a discount on the receipt', () => {
 
   it('is refused with no receipt open', async () => {
     await expect(discountReceipt(takeOne)).rejects.toThrow('No receipt is open')
+  })
+})
+
+describe('a line with an original amount', () => {
+  it('keeps it, and refuses a wallet of that currency for the whole receipt', async () => {
+    await insertDollarRates()
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const { id } = await addReceiptLine(line({ originalAmount: 5000, originalCurrency: 'USD' }))
+    const before = await everything()
+    expect(await rowsOf(transactionsByIdsQuery([id]))).toMatchObject([
+      { amount: -1500, originalAmount: -5000, originalCurrency: 'USD' },
+    ])
+
+    await expect(changeReceiptHeader({ walletId: 'dollars' })).rejects.toThrow(
+      'The original amount cannot be in USD, the currency of the wallet.',
+    )
+    expect(await everything()).toEqual(before)
   })
 })
 

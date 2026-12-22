@@ -23,6 +23,8 @@ const row = (id: string, date: string, amount: number, rate = 1): MonthTransacti
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,

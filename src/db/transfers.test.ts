@@ -107,6 +107,8 @@ describe('adding a transfer', () => {
       size_unit_id: null,
       period_start: null,
       period_end: null,
+      original_amount: null,
+      original_currency: null,
     }
     expect(out).toMatchObject({ ...shared, wallet_id: 'cash', amount: -52_000 })
     expect(into).toMatchObject({ ...shared, wallet_id: 'home', amount: 52_000 })

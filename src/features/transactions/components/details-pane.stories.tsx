@@ -5,7 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { DetailsPane } from './details-pane'
-import { products, units } from './story-fixtures'
+import { products, rates, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -33,6 +33,8 @@ const row: ListedTransaction = {
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -47,6 +49,7 @@ const meta = preview.meta({
     today: '2026-12-21',
     looks,
     lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
+    rates,
     items: [
       { id: 'ride', name: 'Ride' },
       { id: 'powder', name: 'Washing powder' },
@@ -167,6 +170,20 @@ export const WithAPeriod = meta.story({
   },
 })
 
+export const WithAnOriginalAmount = meta.story({
+  args: {
+    row: { ...row, amount: -90_000, originalAmount: -5000, originalCurrency: 'USD' },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: '50.00 USD' })).toBeVisible()
+    await expect(canvas.getByText('−50.00 USD')).toBeVisible()
+    await expect(canvas.getByText('1 USD = 18 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 900.00 orig:50.00usd /Taxi $Cash date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
 export const Income = meta.story({
   args: {
     row: { ...row, amount: 900_000, categoryId: 'salary', itemId: null, note: '' },
@@ -182,7 +199,25 @@ export const ToFinishWithNoCategory = meta.story({
 })
 
 export const OtherCurrency = meta.story({
+  args: { row: { ...row, walletId: 'dollars', rate: 19.2 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1 USD = 19.2 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 /Taxi $Dollars date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
+export const ATypedRate = meta.story({
   args: { row: { ...row, walletId: 'dollars', rate: 19.5 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('rowheader', { name: 'Rate' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '19.5' })).toBeVisible()
+    await expect(canvas.getByText('1 USD = 19.5 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 rate:19.5 /Taxi $Dollars date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
 })
 
 export const EditingAField = meta.story({

@@ -65,6 +65,8 @@ const row = (id: string, extra: Partial<MonthTransaction>): MonthTransaction => 
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,
@@ -137,6 +139,26 @@ export const WithAQuantity = meta.story({
     await expect(canvas.getByRole('button', { name: /Potato 1\.21 kg/ })).toBeVisible()
     await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
     await expect(canvas.getByRole('button', { name: /Taxi 3/ })).toBeVisible()
+  },
+})
+
+export const WithAnOriginalAmount = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', {
+          amount: -90_000,
+          personIds: ['wife'],
+          eventId: 'renovation',
+          originalAmount: -5000,
+          originalCurrency: 'USD',
+        }),
+      ],
+      -90_000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /orig 50\.00 USD/ })).toBeVisible()
   },
 })
 

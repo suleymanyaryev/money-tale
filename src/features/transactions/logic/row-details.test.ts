@@ -10,6 +10,7 @@ const tags = [
   { id: 'gift', name: 'gift' },
 ]
 const events = [{ id: 'renovation', name: 'Renovation' }]
+const noOriginal = { originalAmount: null, originalCurrency: null }
 const row = {
   personIds: ['wife', 'son'],
   tagIds: ['home-ag', 'gift'],
@@ -17,6 +18,7 @@ const row = {
   periodStart: '2026-06',
   periodEnd: '2026-11',
   note: 'airport',
+  ...noOriginal,
 }
 
 describe('the smaller line of a day-card row', () => {
@@ -24,6 +26,17 @@ describe('the smaller line of a day-card row', () => {
     expect(
       rowDetails(row, { categoryName: 'Sweets', people, tags, events, walletName: 'Cash' }),
     ).toBe('Sweets · @Wife @Son · #home-ag #gift · ^Renovation · Jun – Nov 2026 · airport · Cash')
+  })
+
+  it('names the original amount before the note, unsigned', () => {
+    expect(
+      rowDetails(
+        { ...row, originalAmount: -5000, originalCurrency: 'USD' },
+        { categoryName: undefined, people, tags, events, walletName: 'Cash' },
+      ),
+    ).toBe(
+      '@Wife @Son · #home-ag #gift · ^Renovation · Jun – Nov 2026 · orig 50.00 USD · airport · Cash',
+    )
   })
 
   it('shows a row with only tags', () => {
@@ -36,6 +49,7 @@ describe('the smaller line of a day-card row', () => {
           note: '',
           periodStart: null,
           periodEnd: null,
+          ...noOriginal,
         },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),
@@ -49,6 +63,7 @@ describe('the smaller line of a day-card row', () => {
           note: '',
           periodStart: null,
           periodEnd: null,
+          ...noOriginal,
         },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),
@@ -58,7 +73,15 @@ describe('the smaller line of a day-card row', () => {
   it('leaves out what the row does not have', () => {
     expect(
       rowDetails(
-        { personIds: [], tagIds: [], eventId: null, note: '', periodStart: null, periodEnd: null },
+        {
+          personIds: [],
+          tagIds: [],
+          eventId: null,
+          note: '',
+          periodStart: null,
+          periodEnd: null,
+          ...noOriginal,
+        },
         { categoryName: 'Sweets', people, tags, events, walletName: undefined },
       ),
     ).toBe('Sweets')
@@ -71,6 +94,7 @@ describe('the smaller line of a day-card row', () => {
           note: '',
           periodStart: null,
           periodEnd: null,
+          ...noOriginal,
         },
         { categoryName: undefined, people, tags, events, walletName: undefined },
       ),

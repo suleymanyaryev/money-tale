@@ -71,6 +71,8 @@ export const addTransfer = (draft: TransferDraft) =>
         size_unit_id: null,
         period_start: null,
         period_end: null,
+        original_amount: null,
+        original_currency: null,
         transfer_id: transferId,
       }
     }

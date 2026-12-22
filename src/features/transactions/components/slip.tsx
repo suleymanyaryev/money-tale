@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
 import { rejectionKey } from '../logic/cell-value'
+import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { headerRow, headerRowId, slipFields, type OpenReceipt } from '../logic/slip'
 import { totalCheck } from '../logic/total-check'
@@ -20,16 +21,17 @@ interface SlipProps {
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   names: MarkerNames
+  rates: RateList
 }
 
-export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
+export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps) {
   const rejected = useGrid((state) => state.rejected)
   const closeRef = useRef<HTMLButtonElement>(null)
   useTakeFocus('slip', slipFields[0].id)
 
   const row = headerRow(receipt)
   const { currency } = wallets.find(({ id }) => id === receipt.walletId)!
-  const lists = { currency, today, items: [], categories: [], wallets, ...names }
+  const lists = { currency, rates, today, items: [], categories: [], wallets, ...names }
   const editorLists = { ...lists, wallets: wallets.filter(({ archived }) => !archived) }
 
   function move(from: number, by: -1 | 1) {

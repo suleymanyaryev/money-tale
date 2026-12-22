@@ -62,6 +62,7 @@ export const appSchema = new Schema({
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
+   * `original_amount` has it too, and is minor units of `original_currency`. Both are filled or empty.
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
    * `period_start` and `period_end` are months as `2026-10`: both or neither, and equal for one month.
    * `transfer_id` is shared by the rows of one transfer. No table is behind it.
@@ -91,6 +92,8 @@ export const appSchema = new Schema({
       size_unit_id: column.text,
       period_start: column.text,
       period_end: column.text,
+      original_amount: column.integer,
+      original_currency: column.text,
       transfer_id: column.text,
     },
     {
@@ -263,6 +266,8 @@ export interface Database {
     size_unit_id: string | null
     period_start: string | null
     period_end: string | null
+    original_amount: number | null
+    original_currency: CurrencyCode | null
     transfer_id: string | null
   }
   items: {

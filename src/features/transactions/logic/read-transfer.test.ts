@@ -41,6 +41,7 @@ const read = (text: string, receipt?: ReceiptValues) =>
     date: '2026-12-10',
     walletId: 'card',
     receipt,
+    mainCurrency: 'TMT',
     today: '2026-12-18',
   })
 
@@ -139,7 +140,7 @@ describe('a transfer line', () => {
     expect(read(text).transferDraft).toBeUndefined()
   })
 
-  it.each(['!refund', 'orig:50usd'])('refuses %s', (piece) => {
+  it.each(['!refund', 'orig:50tmt', 'orig:50usd', 'rate:19.5'])('refuses %s', (piece) => {
     const [first] = refused(`$cash > $home_balance 520 ${piece}`)
     expect(first?.[0]).toBe(piece)
   })

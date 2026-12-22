@@ -26,6 +26,7 @@ const queries = vi.hoisted(() => ({
   wallets: {},
   categories: {},
   rates: {},
+  listedRates: {},
   items: {},
   products: {},
   people: {},
@@ -42,6 +43,7 @@ const stored = vi.hoisted(() => ({
   wallets: [] as unknown[],
   categories: [] as unknown[],
   rates: [] as unknown[],
+  listedRates: [] as unknown[],
   items: [] as unknown[],
   products: [] as unknown[],
   people: [] as unknown[],
@@ -54,7 +56,8 @@ const stored = vi.hoisted(() => ({
   lastUnits: [] as unknown[],
   purchases: [] as { itemId: string; [column: string]: unknown }[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
-  rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
+  rows: [] as
+    { id: string; date: string; walletId: string; amount: number; rate: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
   openReceipt: undefined as OpenReceipt | undefined,
   /** The stored receipts, by id. */
@@ -200,7 +203,10 @@ const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
-vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => queries.rates }))
+vi.mock('@/db/rates', () => ({
+  ratesValidOnQuery: () => queries.rates,
+  ratesQuery: queries.listedRates,
+}))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 vi.mock('@tanstack/react-router', () => ({
@@ -240,6 +246,9 @@ function saved(
     eventId?: string | null
     shopId?: string | null
     priceBeforeDiscount?: number | null
+    originalAmount?: number | null
+    originalCurrency?: string | null
+    rate?: number | null
     quantity?: number | null
     unitId?: string | null
     sizeQuantity?: number | null
@@ -256,7 +265,7 @@ function saved(
     date: input.date,
     walletId: input.walletId,
     amount: sign * input.amount,
-    rate: 1,
+    rate: input.rate ?? 1,
     categoryId: input.categoryId,
     itemId: input.itemId ?? null,
     productId: input.productId ?? null,
@@ -274,6 +283,8 @@ function saved(
     sizeUnitId: input.sizeUnitId ?? null,
     periodStart: input.periodStart ?? null,
     periodEnd: input.periodEnd ?? null,
+    originalAmount: input.originalAmount ? sign * input.originalAmount : null,
+    originalCurrency: input.originalCurrency ?? null,
     createdAt: id,
   }
 }
@@ -493,7 +504,11 @@ beforeEach(() => {
           ...(personIds && { personIds: JSON.stringify(personIds) }),
           ...(tagIds && { tagIds: JSON.stringify(tagIds) }),
         }
-        return { ...row, ...change, amount, ...toFinish, ...links }
+        const original = typeof change.originalAmount === 'number' && {
+          originalAmount: sign * change.originalAmount,
+        }
+        const rate = change.rate === undefined ? row.rate : ((change.rate as number | null) ?? 1)
+        return { ...row, ...change, amount, ...original, rate, ...toFinish, ...links }
       })
       live.changed()
       return Promise.resolve({})
@@ -739,6 +754,9 @@ describe('entering a line', () => {
       note: '',
       toFinish: false,
       priceBeforeDiscount: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -876,6 +894,8 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   ...extra,
 })
@@ -1203,6 +1223,9 @@ describe('entering the whole line', () => {
       note: 'at the door',
       toFinish: false,
       priceBeforeDiscount: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
       quantity: null,
       unitId: null,
       sizeQuantity: null,
@@ -3361,6 +3384,9 @@ describe('the batch grid', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
     expect(within(grid()).queryByText('not saved')).toBeNull()
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
@@ -3557,6 +3583,9 @@ describe('the batch grid', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
   })
 
@@ -3657,6 +3686,9 @@ describe('the batch grid', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
     expect(grid().textContent).toContain('shop:Ak_gaya')
 
@@ -3667,6 +3699,9 @@ describe('the batch grid', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
   })
 
@@ -3688,6 +3723,9 @@ describe('the batch grid', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
     expect(grid().textContent).not.toContain('was:')
   })
@@ -3722,6 +3760,47 @@ describe('the batch grid', () => {
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 2000, periodStart: '2026-10', periodEnd: '2026-10' }),
+    )
+  })
+
+  it('keeps orig: from the quick line, says it in Reads as and the day card, and changes and clears it in More', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 900 orig:50usd')
+    const readsAs = screen.getByRole('region', { name: 'Reads as' })
+    expect(within(readsAs).getByText('Original amount')).toBeTruthy()
+    expect(within(readsAs).getByText('50.00 USD')).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 90_000, originalAmount: 5000, originalCurrency: 'USD' }),
+    )
+    expect(rowOf('Today 18 December 2026', /orig 50\.00 USD/)).toBeTruthy()
+    expect(grid().textContent).toContain('orig:50.00usd')
+
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}{Backspace}orig:40eur{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ originalAmount: 4000, originalCurrency: 'EUR' }),
+    )
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ originalAmount: null, originalCurrency: null }),
+    )
+    expect(grid().textContent).not.toContain('orig:')
+  })
+
+  it('saves an empty row with the original amount typed before its amount', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllllllll{Enter}orig:50usd{Enter}')
+    await user.keyboard('hhhhhhh{Enter}900{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 90_000, originalAmount: 5000, originalCurrency: 'USD' }),
     )
   })
 
@@ -3864,6 +3943,113 @@ describe('the built-in categories', () => {
   })
 })
 
+const rateRow = () =>
+  within(screen.getByRole('region', { name: 'Reads as' })).queryByText('Rate')?.parentElement
+    ?.textContent
+
+describe('the rate of one transaction', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('cash', 'Cash', 100_000),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.rates = [{ currency: 'USD', rate: 19.2 }]
+    stored.listedRates = [
+      { currency: 'USD', rate: 19, startDate: '2026-12-01' },
+      { currency: 'USD', rate: 19.2, startDate: '2026-12-18' },
+    ]
+    stored.rows = [
+      entry('typed', '2026-12-18', 'usd', -1000, { rate: 19.5, note: 'lunch' }),
+      entry('listed', '2026-12-17', 'usd', -500, { rate: 19, note: 'tea' }),
+      entry('main', '2026-12-18', 'cash', -2000, { note: 'bus' }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it('says in Reads as where the rate comes from, for a wallet of another currency only', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '20')
+    expect(rateRow()).toBeUndefined()
+    await user.type(quickLine(), ' $dollars')
+    expect(rateRow()).toBe('Rate19.2from your rates')
+    await user.type(quickLine(), ' date:12-17')
+    expect(rateRow()).toBe('Rate19from your rates')
+    await user.type(quickLine(), ' rate:19.5')
+    expect(rateRow()).toBe('Rate19.5typed')
+
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ walletId: 'usd', amount: 2000, rate: 19.5 }),
+    )
+  })
+
+  it('is changed and cleared in the details, which have it for a wallet of another currency only', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /bus/)
+    expect(fieldRow('Rate')).toBeUndefined()
+
+    await choose(user, /lunch/)
+    expect(valueOf('Rate').textContent).toBe('19.5')
+    expect(within(pane()).getByText(/10\.00 rate:19\.5 \$Dollars/)).toBeTruthy()
+    await user.click(valueOf('Rate'))
+    await user.keyboard('{Enter}{Control>}a{/Control}20,5{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('typed', { rate: 20.5 })
+    await user.keyboard('{Enter}{Control>}a{/Control}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('typed', { rate: null })
+
+    await choose(user, /tea/, 'Yesterday 17 December 2026')
+    expect(within(pane()).getByText(/^5\.00 \$Dollars date:2026-12-17/)).toBeTruthy()
+  })
+
+  it('is in the More cell only when it is not the rate of the list for the day of the row', async () => {
+    const user = userEvent.setup()
+    useBatch.setState({ ids: ['listed', 'typed'] })
+    render(<WithCommands />)
+    expect(grid().textContent).toContain('rate:19.5')
+    expect(grid().textContent).not.toContain('rate:19 ')
+
+    await prefix(user, '2')
+    await user.keyboard('jllllllllllll{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      'typed',
+      expect.objectContaining({ rate: null }),
+    )
+  })
+
+  it('typed in More of an unsaved row goes when the row gets a wallet of another currency', async () => {
+    const user = userEvent.setup()
+    stored.settings = { 'add-pane-wallet': 'usd' }
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}llllllllllll{Enter}rate:19.5{Enter}')
+
+    await user.keyboard('hhhhh{Enter}{Control>}a{/Control}cash{Enter}')
+    expect(grid().textContent).not.toContain('rate:')
+    await user.keyboard('hh{Enter}20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ walletId: 'cash', amount: 2000, rate: null }),
+    )
+  })
+
+  it('typed in More of an unsaved row is saved with it, in the wallet it was typed for', async () => {
+    const user = userEvent.setup()
+    stored.settings = { 'add-pane-wallet': 'usd' }
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}llllllllllll{Enter}rate:19.5{Enter}')
+    expect(grid().textContent).toContain('rate:19.5')
+
+    act(() => void saveSetting('add-pane-wallet', 'cash'))
+    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ walletId: 'usd', amount: 2000, rate: 19.5 }),
+    )
+  })
+})
+
 describe('the details pane', () => {
   beforeEach(() => {
     stored.wallets = [
@@ -3907,6 +4093,7 @@ describe('the details pane', () => {
       'Quantity',
       'Before discount',
       'Period',
+      'Original amount',
       'Wallet',
       'People',
       'Tags',
@@ -3920,7 +4107,7 @@ describe('the details pane', () => {
     expect(storedOf('Item')).toBe('none')
     expect(storedOf('Category')).toBe('expense category')
     expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
-    expect(storedOf('Wallet')).toBe('TMT, rate 1')
+    expect(storedOf('Wallet')).toBe('TMT')
     expect(storedOf('People')).toBe('none')
     expect(storedOf('Tags')).toBe('none')
     expect(storedOf('Event')).toBe('none')
@@ -3937,7 +4124,8 @@ describe('the details pane', () => {
 
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    expect(storedOf('Wallet')).toBe('USD, rate 19.5')
+    expect(storedOf('Wallet')).toBe('USD')
+    expect(storedOf('Rate')).toBe('1 USD = 19.5 TMT')
     expect(storedOf('Category')).toBe('none, counts as money out')
     expect(storedOf('To finish')).toBe('to finish: yes')
     expect(valueOf('To finish').textContent).toBe('yes')
@@ -4035,7 +4223,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}12-17{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
     expect(storedOf('Date')).toBe('2026-12-17')
@@ -4077,7 +4265,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjj{Enter}Dollars{Enter}')
+    await user.keyboard('{Enter}jjjjjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
     expect(storedOf('Wallet')).toBe('not kept')
@@ -4100,7 +4288,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}@wife @my_son{Tab}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
     expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
@@ -4148,12 +4336,48 @@ describe('the details pane', () => {
     expect(valueOf('Before discount').textContent).toBe('none')
   })
 
+  it('sets the original amount, shows the implied rate, and clears both', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjjj{Enter}1 usd{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', {
+      originalAmount: 100,
+      originalCurrency: 'USD',
+    })
+    expect(valueOf('Original amount').textContent).toBe('1.00 USD')
+    expect(storedOf('Original amount')).toBe('−1.00 USD')
+    expect(valueOf('Implied rate').textContent).toBe('1 USD = 20 TMT')
+    expect(storedOf('Implied rate')).toBe('worked out, not kept')
+
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', {
+      originalAmount: null,
+      originalCurrency: null,
+    })
+    expect(valueOf('Original amount').textContent).toBe('none')
+    expect(fieldRow('Implied rate')).toBeUndefined()
+  })
+
+  it('keeps an original amount that cannot be read in its field, with the reason', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Taxi/)
+
+    await user.keyboard('{Enter}jjjjjj{Enter}50 tmt{Enter}')
+    expect(changeTransaction).not.toHaveBeenCalled()
+    expect(valueOf('Original amount').textContent).toBe(
+      '50 tmt · The original amount cannot be in TMT, the currency of the wallet.',
+    )
+  })
+
   it('sets and clears the Shop as shop:Name', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjj{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { shopId: 'ak-gaya' })
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
 
@@ -4166,7 +4390,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjj{Enter}#gift{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
     expect(storedOf('People')).toBe('not kept')
@@ -4180,7 +4404,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}jjjjjjjjjjjjj')
+    await user.keyboard('{Enter}jjjjjjjjjjjjjj')
     expect(current()).toBe(valueOf('To finish'))
     await user.keyboard('{Enter}')
 
@@ -4200,7 +4424,7 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    await user.keyboard('{Enter}jjjjjjjjjjjjj{Enter}')
+    await user.keyboard('{Enter}jjjjjjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',
@@ -5307,6 +5531,9 @@ describe('repeating the last row', () => {
       priceBeforeDiscount: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
+      rate: null,
     })
     expect(screen.queryByText('not saved')).toBeNull()
     expect(useGrid.getState().selected).toEqual({ rowId: 't2', col: 5 })

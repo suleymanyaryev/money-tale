@@ -2,8 +2,10 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
+import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
+import { shownOriginalAmount } from '../logic/original-amount'
 import { periodForReading } from '../logic/period'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
@@ -18,6 +20,7 @@ interface ReadsAsProps {
   categories: { id: string; name: string }[]
   items: { id: string; name: string }[]
   names: MarkerNames
+  rates: RateList
 }
 
 const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
@@ -100,6 +103,27 @@ function amountRows(
   ]
 }
 
+/** None in a main currency wallet, whose rate is always 1. */
+function rateRows(
+  { rate, currency, date }: NonNullable<QuickLineReading['fields']>,
+  rates: RateList,
+): ReadsAsField[] {
+  if (currency === rates.main) {
+    return []
+  }
+  const listed = listRate(rates, currency, date)
+  if (rate === null && listed === undefined) {
+    return [{ field: 'Rate', value: 'none for this day', source: '', warn: true }]
+  }
+  return [
+    {
+      field: 'Rate',
+      value: String(rate ?? listed),
+      source: rate === null ? 'from your rates' : 'typed',
+    },
+  ]
+}
+
 function transferRows(
   { fromWalletId, toWalletId, amountOut, currency, tagIds, date, dateSource, note }: TransferFields,
   wallets: ReadsAsProps['wallets'],
@@ -132,7 +156,7 @@ function transferRows(
   ]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, names }: ReadsAsProps) {
+export function ReadsAs({ text, reading, wallets, categories, items, names, rates }: ReadsAsProps) {
   const { fields, transferFields } = reading
   if (transferFields) {
     return (
@@ -171,6 +195,10 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     ...(fields.periodStart === null
       ? []
       : [{ field: 'Period', value: periodForReading(fields), source: 'typed' }]),
+    ...(fields.originalAmount === null
+      ? []
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
+    ...rateRows(fields, rates),
     {
       field: 'Category',
       value: category?.name ?? 'none',
