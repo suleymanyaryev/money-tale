@@ -2,12 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addEvent, deleteEvent, eventsUsesQuery, mergeEvent, restoreEvent } from './events'
 import type { WriteTx } from './migrations'
 import { addPerson, deletePerson, mergePerson, peopleUsesQuery, restorePerson } from './people'
-import { addReceiptLine, closeReceipt, startReceipt } from './receipts'
+import {
+  addReceiptLine,
+  addToReceipt,
+  changeReceiptHeader,
+  closeReceipt,
+  continueReceipt,
+  startReceipt,
+} from './receipts'
 import type { ReceiptHeader } from './receipt-rows'
 import { saveSetting } from './settings'
 import { addShop, deleteShop, mergeShop, restoreShop, shopsUsesQuery } from './shops'
 import { addTag, deleteTag, mergeTag, restoreTag, tagsUsesQuery } from './tags'
 import { testDb } from './test-db'
+import { addTransaction, changeTransaction } from './transactions'
 import { deleteWallet, saveWallet } from './wallets'
 
 vi.mock('./database', async () => {
@@ -38,21 +46,22 @@ const header = (extra: Partial<ReceiptHeader> = {}): ReceiptHeader => ({
   ...extra,
 })
 
+const draft = {
+  date: '2026-12-10',
+  walletId: '',
+  amount: 1500,
+  categoryId: null,
+  itemId: null,
+  personIds: [],
+  eventId: null,
+  shopId: null,
+  tagIds: [],
+  note: '',
+  toFinish: false,
+}
+
 /** The line has nothing of the header but its date and shop, and is on `walletId`. */
-const addLine = (walletId = cash) =>
-  addReceiptLine({
-    date: '2026-12-10',
-    walletId,
-    amount: 1500,
-    categoryId: null,
-    itemId: null,
-    personIds: [],
-    eventId: null,
-    shopId: null,
-    tagIds: [],
-    note: '',
-    toFinish: false,
-  })
+const addLine = (walletId = cash) => addReceiptLine({ ...draft, walletId })
 
 /** Returns the id of the receipt, which is closed again. */
 const storeReceipt = async (extra: Partial<ReceiptHeader>) => {
@@ -108,6 +117,13 @@ describe.each(columns)(
         string
       >
     }
+    const onTransaction = async (id: string) => {
+      const row = await tx.getOptional<Record<string, string>>(
+        `SELECT ${column} FROM transactions WHERE id = ?`,
+        [id],
+      )
+      return row![column]
+    }
 
     it('moves the receipts, and undo moves exactly those back', async () => {
       const old = await add('Old')
@@ -151,8 +167,48 @@ describe.each(columns)(
       await restore(merged.row as never, merged.moved)
       expect(await openSetting()).toEqual(next)
     })
+
+    it('leaves what was changed to another one since alone on undo', async () => {
+      const old = await add('Old')
+      const kept = await add('Kept')
+      const other = await add('Other')
+      const id = await storeReceipt({ [key]: old.id })
+      const { id: single } = await addTransaction({ ...draft, walletId: cash, [key]: old.id })
+      const merged = await merge(old.id, kept.id)
+      await continueReceipt(id)
+      await changeReceiptHeader({ [key]: other.id })
+      await changeTransaction(single, { [key]: other.id })
+
+      await restore(merged.row as never, merged.moved)
+      expect(await named()).toEqual({ [id]: other.id })
+      expect(await onTransaction(single)).toBe(other.id)
+    })
   },
 )
+
+it('leaves no receipt with two shops when a merge is undone after a line was added', async () => {
+  const old = await addShop('Old')
+  const kept = await addShop('Kept')
+  const id = await storeReceipt({ shopId: old.id })
+  const { id: single } = await addTransaction({ ...draft, walletId: cash, shopId: old.id })
+  const { row, moved } = await mergeShop(old.id, kept.id)
+  await continueReceipt(id)
+  await addLine()
+  await closeReceipt()
+  // It had the old shop, and is now in a receipt that never had it.
+  const other = await storeReceipt({ shopId: kept.id })
+  await continueReceipt(other)
+  await addToReceipt(single)
+
+  await restoreShop(row, moved)
+  const lines = await tx.getAll(
+    `SELECT DISTINCT receipts.id, receipts.shop_id AS header, line.shop_id AS line
+     FROM receipts JOIN transactions AS line ON line.receipt_id = receipts.id`,
+  )
+  expect(lines).toHaveLength(2)
+  expect(lines).toContainEqual({ id, header: old.id, line: old.id })
+  expect(lines).toContainEqual({ id: other, header: kept.id, line: kept.id })
+})
 
 const linked = [
   {
@@ -210,6 +266,27 @@ describe.each(linked)(
 
       await restore(row, moved)
       expect(await links()).toEqual([])
+    })
+
+    it('does not bring back the link where the kept one was removed since', async () => {
+      const old = await add('Old')
+      const kept = await add('Kept')
+      const other = await add('Other')
+      const names = { [key]: [old.id, kept.id] }
+      const id = await storeReceipt(names)
+      const { id: single } = await addTransaction({ ...draft, walletId: cash, ...names })
+      const { row, moved } = await merge(old.id, kept.id)
+      await continueReceipt(id)
+      await changeReceiptHeader({ [key]: [other.id] })
+      await changeTransaction(single, { [key]: [other.id] })
+
+      await restore(row, moved)
+      expect(await namedOn(id)).toEqual([other.id])
+      const onSingle = await tx.getAll(
+        `SELECT ${column} AS other FROM transaction_${table.slice('receipt_'.length)} WHERE transaction_id = ?`,
+        [single],
+      )
+      expect(onSingle).toEqual([{ other: other.id }])
     })
 
     it('keeps one in the open header with no lines yet, and undo restores both', async () => {

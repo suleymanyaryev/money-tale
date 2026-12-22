@@ -224,6 +224,7 @@ describe('merging a person', () => {
     expect(result).toEqual({
       row: mom,
       moved: {
+        keptId: mother.id,
         transactions: { ids: [], deletedLinks: [] },
         receipts: { ids: [], deletedLinks: [] },
       },
