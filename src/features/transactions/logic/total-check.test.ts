@@ -20,6 +20,10 @@ describe('the total check', () => {
     })
   })
 
+  it('takes a refund off the sum', () => {
+    expect(check([line(-3000), line(1200)], 1800).verdict).toEqual({ kind: 'matches' })
+  })
+
   it('has no verdict without a printed total', () => {
     expect(check([line(-3000)], null).verdict).toEqual({ kind: 'no printed total' })
     expect(check([], null)).toMatchObject({ count: 0, paid: 0 })

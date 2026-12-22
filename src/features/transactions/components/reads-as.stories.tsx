@@ -5,8 +5,8 @@ import { ReadsAs } from './reads-as'
 import { rates } from './story-fixtures'
 
 const categories = [
-  { id: 'taxi', name: 'Taxi' },
-  { id: 'salary', name: 'Salary' },
+  { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
+  { id: 'salary', name: 'Salary', kind: 'income' as const },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -125,6 +125,21 @@ export const WithAnOriginalAmount = meta.story({
     await expect(canvas.getByText('Original amount')).toBeVisible()
     await expect(canvas.getByText('50.00 USD')).toBeVisible()
     await expect(canvas.getByText('900.00 TMT')).toBeVisible()
+  },
+})
+
+export const ARefund = meta.story({
+  args: args('potato 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Refund')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ARefundOfIncome = meta.story({
+  args: args('/salary 12 !refund'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/A refund needs an expense category/)).toBeVisible()
   },
 })
 

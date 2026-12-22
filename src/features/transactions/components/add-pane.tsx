@@ -27,7 +27,7 @@ import { Slip } from './slip'
 interface AddPaneProps {
   /** Every wallet, archived ones too, because a batch row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
-  categories: { id: string; name: string; archived: number }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastUsed: LastUsed

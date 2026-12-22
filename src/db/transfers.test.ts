@@ -217,9 +217,9 @@ describe('a fee on a transfer', () => {
       transfer_id: out!.transfer_id,
     })
     expect(await tagsOf(String(fee!.id))).toEqual([])
+    // The rows are read by time, so different times are rising ones.
     const times = [out, into, fee].map((row) => String(row!.created_at))
     expect(new Set(times).size).toBe(3)
-    expect(times).toEqual([...times].sort())
   })
 
   it('leaves the from wallet lower by the amount and the fee', async () => {

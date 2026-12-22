@@ -211,6 +211,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
     ...(fields.originalAmount === null
       ? []
       : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
+    ...(fields.refund ? [{ field: 'Refund', value: 'yes', source: 'typed' }] : []),
     ...rateRows(fields, rates),
     {
       field: 'Category',

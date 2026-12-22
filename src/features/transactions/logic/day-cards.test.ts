@@ -17,6 +17,7 @@ const row = (id: string, date: string, amount: number, rate = 1): MonthTransacti
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  refund: 0,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -90,6 +91,12 @@ describe('day cards', () => {
     )
 
     expect(card?.total).toBe(-750)
+  })
+
+  it('lowers what a day spent by a refund', () => {
+    const rows = [row('a', '2026-12-18', -5000), { ...row('b', '2026-12-18', 1200), refund: 1 }]
+
+    expect(dayCards(rows, '2026-12-20', true, folding)[0]?.total).toBe(-3800)
   })
 
   it('leaves a transfer out of the total of all wallets, and counts the half of one wallet', () => {

@@ -25,6 +25,8 @@ export interface ListedTransaction extends QuantityOrNone, PeriodOrNone, Origina
   toFinish: number
   /** Signed like the amount. */
   priceBeforeDiscount: number | null
+  /** 1 for money back in an expense category. */
+  refund: number
   createdAt: string
   receiptId: string | null
   /** The line's place in its receipt. */

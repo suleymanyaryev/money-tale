@@ -5,6 +5,7 @@ const line = (id: string, amount: number, extra = {}) => ({
   id,
   amount,
   priceBeforeDiscount: null as number | null,
+  refund: 0,
   currency: 'TMT',
   headerCurrency: 'TMT',
   ...extra,
@@ -68,6 +69,23 @@ describe('spreading a discount', () => {
     expect(spread(lines, { percent: '10' })).toEqual([
       { id: 'a', amount: -2750, priceBeforeDiscount: -3000 },
       { id: 'c', amount: -2750, priceBeforeDiscount: -3000 },
+    ])
+  })
+
+  it('takes a percent off the other lines as if a refund were not there', () => {
+    const lines = [line('a', -5000), line('b', 1200, { refund: 1 }), line('c', -3000)]
+    expect(spread(lines, { percent: '10' })).toEqual([
+      { id: 'a', amount: -4500, priceBeforeDiscount: -5000 },
+      { id: 'c', amount: -2700, priceBeforeDiscount: -3000 },
+    ])
+  })
+
+  it('brings the whole receipt to a paid total, a refund counted but left as it is', () => {
+    // 80.00 less the refund of 12.00 is 68.00, so 8.00 comes off the two other lines.
+    const lines = [line('a', -5000), line('b', 1200, { refund: 1 }), line('c', -3000)]
+    expect(spread(lines, { paidTotal: 6000 })).toEqual([
+      { id: 'a', amount: -4500, priceBeforeDiscount: -5000 },
+      { id: 'c', amount: -2700, priceBeforeDiscount: -3000 },
     ])
   })
 
@@ -152,6 +170,19 @@ describe('a refused discount', () => {
   it.each([1000, 1200])('refuses a paid total of %s for a sum of 1000', (paidTotal) => {
     expect(reasonOf(spent(600, 400), { paidTotal })).toBe(
       'The paid total must be less than the sum of the lines.',
+    )
+  })
+
+  it('refuses a paid total that is not less than the sum with its refunds', () => {
+    const lines = [line('a', -5000), line('b', 1200, { refund: 1 })]
+    expect(reasonOf(lines, { paidTotal: 3800 })).toBe(
+      'The paid total must be less than the sum of the lines.',
+    )
+  })
+
+  it('needs a line beside the refunds', () => {
+    expect(reasonOf([line('a', 1200, { refund: 1 })], { percent: '10' })).toBe(
+      'There is no line to discount.',
     )
   })
 

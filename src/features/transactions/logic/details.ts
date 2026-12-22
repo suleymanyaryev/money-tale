@@ -2,6 +2,7 @@ import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
+import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { typedRateText, type RateList } from './list-rate'
@@ -21,6 +22,7 @@ export const detailFields = [
   'period',
   'original amount',
   'implied rate',
+  'refund',
   'rate',
   'wallet',
   'people',
@@ -39,6 +41,14 @@ export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
 export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
   shownOnlyFields.some((shownOnly) => shownOnly === field)
+
+export const isMark = (field: DetailField): field is MarkField =>
+  field === 'refund' || field === 'finish'
+
+export function markText(field: MarkField, row: ListedTransaction) {
+  const isOn = field === 'refund' ? row.refund : row.toFinish
+  return isOn ? 'yes' : 'no'
+}
 
 export const signedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
@@ -128,6 +138,9 @@ export function storedAs(
     case 'original amount': {
       return signedOriginal(row)
     }
+    case 'refund': {
+      return refundStored(row)
+    }
     case 'rate': {
       return `1 ${currency} = ${row.rate} ${mainCurrency}`
     }
@@ -175,6 +188,8 @@ const signedOriginal = ({ originalAmount, originalCurrency }: ListedTransaction)
     ? 'none'
     : signedAmount(originalAmount, originalCurrency)
 const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
+const refundStored = ({ refund }: ListedTransaction) =>
+  refund ? 'money in, expense category' : 'none'
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
@@ -226,6 +241,7 @@ export function asQuickLine(
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
     row.periodStart !== null && `period:${periodText(row)}`,
     originalAmountWord(row),
+    row.refund === 1 && '!refund',
     typedRateText(row, wallet.currency, rates),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
