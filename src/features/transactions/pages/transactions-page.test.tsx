@@ -1816,6 +1816,42 @@ describe('several lines', () => {
     expect(savedAmounts()).toEqual([2000, 3000])
   })
 
+  it('start on a new line after the lines left from before', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('mango 1', '/taxi 2', 'plum 3'))
+    await user.paste(joined('/taxi 4', '/taxi 5'))
+    expect(savedAmounts()).toEqual([200, 400, 500])
+    expect(textarea().value).toBe(joined('mango 1', 'plum 3'))
+  })
+
+  it.each([
+    ['pasted', async (user: ReturnType<typeof userEvent.setup>) => user.paste('mango 1\n')],
+    ['typed', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('mango 1{Enter}')],
+  ])('start on a new line after the one left when it was %s', async (_, enterOne) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await enterOne(user)
+    await user.paste(joined('/taxi 4', '/taxi 5'))
+    expect(savedAmounts()).toEqual([400, 500])
+    expect(textarea().value).toBe('mango 1')
+  })
+
+  it('go on from the one line left once it is edited', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango 1{Enter}')
+    await user.keyboard('{Control>}a{/Control}/taxi ')
+    await user.paste(joined('4', '5'))
+    expect(savedAmounts()).toEqual([400, 500])
+    expect(textarea().value).toBe('')
+  })
+
   it('replace the selected text when pasted', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)

@@ -224,7 +224,7 @@ The existing pure function grows. It stays the main pure seam and is changed tes
 
 - The quick line can hold several lines. It looks as it does today with one line and grows with more, up to a limit after which it scrolls.
 - Pasting text with a line break enters it at once: each line break is one line, blank lines are skipped, readable lines are saved in order, and the others stay. Pasting text without a line break only inserts it.
-- Pasted lines are added after what is already in the quick line; text there is treated as the first line.
+- Pasted lines are added after what is already in the quick line. One line being typed there is the start of the first pasted line. Lines left from an earlier entering are not: the pasted lines start on a new line after them. That holds for one left line too, until it is edited.
 - Enter with several lines does the same for all of them. A line the database refuses stays too, like an unreadable one.
 - The status line under the quick line says "9 saved, 1 left" and the reason of the first line left. "Reads as" and the suggestions are for the line with the cursor.
 - An unknown **Item** makes a line unreadable, as today. Nothing is created by a paste.

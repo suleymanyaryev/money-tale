@@ -77,6 +77,8 @@ export function QuickLine({
   // as a browser puts the cursor of a filled textarea at its start.
   const [placed, setPlaced] = useState({ at: initialText.length })
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
+  // The text is what an entering left, until it is edited.
+  const [isLeft, setIsLeft] = useState(false)
   const [entering, setEntering] = useState(false)
   const enterWaits = useReceiptSwitch((state) => state.enterWaits)
   const busy = entering || enterWaits
@@ -133,6 +135,7 @@ export function QuickLine({
     void setQuickLineText(next)
     setCursor(nextCursor)
     setResult(undefined)
+    setIsLeft(false)
     setMoved(undefined)
   }
 
@@ -159,6 +162,7 @@ export function QuickLine({
     if (firstLeft?.text !== entered) {
       changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
     }
+    setIsLeft(left.length > 0)
     if (saved.length + left.length > 1) {
       setResult({
         text: firstLeft
@@ -211,7 +215,10 @@ export function QuickLine({
     }
     event.preventDefault()
     const { selectionStart, selectionEnd } = event.currentTarget
-    const all = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}${pasted}`
+    const before = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}`
+    // Only one line being typed is the start of the first pasted one.
+    const startsNew = before.includes('\n') || (isLeft && before === text)
+    const all = `${before}${startsNew ? '\n' : ''}${pasted}`
     change(all, all.length)
     void enter(all)
   }

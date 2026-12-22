@@ -10,7 +10,7 @@ Spec: `../spec.md` (Several lines).
 
 - [x] The quick line grows with its lines up to a limit, then scrolls; with one line it looks as today
 - [x] Pasting text with a line break enters it at once: blank lines are skipped, readable lines are saved in their order, the others stay; pasting text without a line break only inserts it
-- [x] Text already in the quick line counts as the start of the first pasted line
+- [x] One line being typed in the quick line counts as the start of the first pasted line; after lines left from an earlier entering, also a single one not edited since, the pasted lines start on a new line
 - [x] Enter with several lines saves all that are readable; a line the database refuses stays too
 - [x] The status line says "9 saved, 1 left" with the reason of the first line left
 - [x] "Reads as" and the suggestions are for the line with the cursor; taking a suggestion changes that line only
