@@ -102,17 +102,22 @@ const followIds = (ids: string[], before: string[], after: string[]) => [
   ...after.filter((id) => !before.includes(id) && !ids.includes(id)),
 ]
 
+/** What a line takes from the header but can have its own of. */
+export type LineValues = Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds'>
+
 /** The rule for a stored line: what is the row's own stays, and people and tags go one by one. */
-export function followHeader<
-  T extends Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds'>,
->(row: T, old: GridRow, { walletId, eventId, personIds, tagIds }: CellChange): T {
+export function followHeader<T extends LineValues>(
+  row: T,
+  old: LineValues,
+  { walletId, eventId, personIds, tagIds }: CellChange,
+): T {
   return {
     ...row,
     ...(walletId && row.walletId === old.walletId && { walletId }),
     ...(eventId !== undefined && row.eventId === old.eventId && { eventId }),
     ...(personIds &&
-      row.personIds && { personIds: followIds(row.personIds, old.personIds, personIds) }),
-    ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds, tagIds) }),
+      row.personIds && { personIds: followIds(row.personIds, old.personIds ?? [], personIds) }),
+    ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds ?? [], tagIds) }),
   }
 }
 

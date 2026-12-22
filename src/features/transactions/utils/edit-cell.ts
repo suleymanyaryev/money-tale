@@ -12,7 +12,6 @@ import {
   type GridRow,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
-import { followHeader } from '../logic/grid-rows'
 import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
@@ -20,6 +19,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
+import { afterHeaderChanges, trackHeaderChange } from './header-changes'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
@@ -56,6 +56,9 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
 
 export function editCell(row: GridRow, ...edit: Edit) {
   const change = keepCell(row, ...edit)
+  if (row.id === headerRowId) {
+    trackHeaderChange(change, row)
+  }
   useGrid.setState({ keeping: { row, change } })
   return change
 }
@@ -113,14 +116,6 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
   }
   if (row.id === headerRowId) {
     await changeReceiptHeader(change)
-    useBatch.setState(({ empty }) => ({
-      empty: Object.fromEntries(
-        Object.entries(empty).map(([id, unsaved]) => [
-          id,
-          unsaved.onReceipt ? followHeader(unsaved, row, change) : unsaved,
-        ]),
-      ),
-    }))
     if (change.date) {
       useList.setState({ month: undefined })
     }
@@ -131,16 +126,22 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
 
 /** A refused step leaves the day it stepped to in the slip's date field. */
 export async function stepReceiptDate(days: number) {
-  let date = ''
-  await keepOrReject(
-    headerRowId,
-    'date',
-    () => date,
-    async () => {
-      await stepDate((from) => (date = shiftDay(from, days)))
-      useList.setState({ month: undefined })
-    },
-  )
+  const step = async () => {
+    let date = ''
+    const kept = await keepOrReject(
+      headerRowId,
+      'date',
+      () => date,
+      async () => {
+        await stepDate((from) => (date = shiftDay(from, days)))
+        useList.setState({ month: undefined })
+      },
+    )
+    return kept ? { date } : undefined
+  }
+  const change = step()
+  trackHeaderChange(change)
+  await change
 }
 
 /** "To finish" is a yes or no, so it is switched and not typed. */
@@ -176,7 +177,8 @@ async function keepOrReject(
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(row: GridRow, change: CellChange) {
+async function fillEmptyRow(shown: GridRow, change: CellChange) {
+  const row = await afterHeaderChanges(shown)
   const filled = { ...useBatch.getState().empty[row.id]!, ...change }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))

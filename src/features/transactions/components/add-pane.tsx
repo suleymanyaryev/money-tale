@@ -11,11 +11,11 @@ import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useReceiptSwitch } from '../stores/receipt-switch'
-import { addWaitingRow } from '../utils/add-waiting-row'
 import { swapSavedRows } from '../utils/edit-cell'
 import { focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
-import { endSwitch } from '../utils/receipt-actions'
+import { settleReceipt } from '../utils/receipt-actions'
+import { runWaitingKeys } from '../utils/run-waiting-keys'
 import { BatchCards } from './batch-cards'
 import { BatchGrid } from './batch-grid'
 import { ClosedReceipts } from './closed-receipts'
@@ -56,8 +56,8 @@ export function AddPane({
   adding,
 }: AddPaneProps) {
   const switchTo = useReceiptSwitch((state) => state.to)
-  const rowWaits = useReceiptSwitch((state) => state.rowWaits)
-  useEffect(() => endSwitch(receipt), [receipt, switchTo])
+  const headerChanges = useReceiptSwitch((state) => state.header)
+  useEffect(() => settleReceipt(receipt), [headerChanges, receipt, switchTo])
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
@@ -75,7 +75,7 @@ export function AddPane({
   const rows = receipt
     ? receiptRows(receipt.id, ids, lines ?? [], empty, top)
     : gridRows(ids, found ?? [], empty, top)
-  useEffect(() => addWaitingRow(receipt, rows), [receipt, rows, rowWaits, switchTo])
+  useEffect(() => runWaitingKeys(receipt, rows, today), [receipt, rows, switchTo, today])
 
   return (
     <div className="grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">

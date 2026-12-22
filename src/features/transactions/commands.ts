@@ -67,6 +67,13 @@ export function useTransactionsCommands() {
         void add()
       }
     }
+    const step = (days: number) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState(({ daysWait }) => ({ daysWait: daysWait + days }))
+      } else {
+        void (onReceipt ? stepReceiptDate(days) : stepDate(days, today))
+      }
+    }
     return [
       {
         id: 'add-transactions',
@@ -162,7 +169,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+[',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void (onReceipt ? stepReceiptDate(-1) : stepDate(-1, today)),
+        run: () => step(-1),
       },
       {
         id: 'date-forward',
@@ -170,7 +177,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+]',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void (onReceipt ? stepReceiptDate(1) : stepDate(1, today)),
+        run: () => step(1),
       },
       { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
       { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },

@@ -2,7 +2,8 @@ import * as receipts from '@/db/receipts'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
-import { headerRowId } from '../logic/slip'
+import type { CellChange } from '../logic/cell-value'
+import { headerRowId, headerShows, type OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useNextFocus } from '../stores/next-focus'
@@ -10,13 +11,13 @@ import { useReceiptSwitch } from '../stores/receipt-switch'
 import { leaveBatch } from './batch-actions'
 import { unfoldOpenReceipt } from './fold-receipt'
 import { clearSelection } from './grid-selection'
+import { showLimit } from './header-changes'
 import { keepEditedField } from './keep-edited-field'
 import { openAdd, showAddPane } from './open-add'
 
 type AskedFor = string | null | undefined
 
-/** How long after its write a receipt may take to show, in milliseconds. */
-const showLimit = 1000
+const nothingWaits = { to: undefined, enterWaits: false, rowWaits: undefined, daysWait: 0 }
 
 async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id }
@@ -26,7 +27,7 @@ async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
     // Another tab may change the receipt before it shows here, and then it never does.
     setTimeout(() => giveUp(to), showLimit)
   } catch (error) {
-    useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined })
+    useReceiptSwitch.setState(nothingWaits)
     throw error
   }
 }
@@ -58,22 +59,33 @@ export async function returnLine(
 }
 
 function giveUp(on: { id: AskedFor }) {
-  const { to, enterWaits, rowWaits } = useReceiptSwitch.getState()
+  const { to, enterWaits, rowWaits, daysWait } = useReceiptSwitch.getState()
   if (to !== on) {
     return
   }
-  useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined })
-  if (enterWaits || rowWaits) {
+  useReceiptSwitch.setState(nothingWaits)
+  if (enterWaits || rowWaits || daysWait) {
     showMessage(
       'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
     )
   }
 }
 
-export function endSwitch(shown: { id: string | null } | undefined) {
-  const { to } = useReceiptSwitch.getState()
+/** Ends the wait for what the screen shows by now. */
+export function settleReceipt(shown: OpenReceipt | undefined) {
+  const { to, header } = useReceiptSwitch.getState()
   if (to && shown?.id === to.id) {
     useReceiptSwitch.setState({ to: undefined })
+  }
+  const changes = header.map(({ change }) => change)
+  // Together, as a later change may take back an earlier one.
+  if (
+    shown &&
+    header.length > 0 &&
+    !changes.includes(undefined) &&
+    headerShows(shown, Object.assign({}, ...changes) as CellChange)
+  ) {
+    useReceiptSwitch.setState({ header: [] })
   }
 }
 
@@ -99,6 +111,7 @@ export async function startReceipt(top: { date: string; walletId: string }) {
 type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
 
 function leaveReceipt(left: Left) {
+  useReceiptSwitch.setState({ header: [] })
   clearSelection()
   const { ids, empty } = useBatch.getState()
   leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])

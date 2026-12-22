@@ -23,7 +23,7 @@ import {
   type Suggestion,
 } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
-import { useReceiptSwitch } from '../stores/receipt-switch'
+import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
@@ -145,7 +145,7 @@ export function QuickLine({
   }
 
   async function enter(entered: string) {
-    if (useReceiptSwitch.getState().to) {
+    if (isUnsettled(useReceiptSwitch.getState())) {
       useReceiptSwitch.setState({ enterWaits: true })
       return
     }
@@ -180,8 +180,8 @@ export function QuickLine({
   const enterWaiting = useEffectEvent(() => void enter(text))
   useEffect(
     () =>
-      useReceiptSwitch.subscribe(({ to, enterWaits }) => {
-        if (to || !enterWaits) {
+      useReceiptSwitch.subscribe((state) => {
+        if (isUnsettled(state) || !state.enterWaits) {
           return
         }
         useReceiptSwitch.setState({ enterWaits: false })
