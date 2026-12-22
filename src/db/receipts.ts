@@ -3,6 +3,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
 import type { WriteTx } from './migrations'
+import type { Database } from './schema'
 import {
   assertAllExist,
   insertTransaction,
@@ -12,6 +13,7 @@ import {
   tagIdsColumn,
   tagLinks,
   transactionColumns,
+  updateTransaction,
   type TransactionDraft,
 } from './transactions'
 
@@ -86,30 +88,99 @@ export const startReceipt = (header: ReceiptHeader) =>
 export const closeReceipt = () =>
   powerSync.writeTransaction((tx) => tx.execute('DELETE FROM settings WHERE id = ?', [openKey]))
 
-export async function changeReceiptHeader(changes: Partial<ReceiptHeader>) {
-  await powerSync.writeTransaction(async (tx) => {
-    const open = await readOpen(tx)
-    const { note, printedTotal, ...shared } = changes
-    if ('id' in open && Object.keys(shared).length === 0) {
-      await changePaper(tx, open.id, { note, printedTotal })
-      return
-    }
-    if ('id' in open) {
-      throw new IntegrityError('The header can be changed only before the first line.')
-    }
-    if (changes.walletId) {
-      await readWallet(tx, changes.walletId)
-    }
-    if (changes.shopId) {
-      await assertExists(tx, 'shops', changes.shopId, 'The shop')
-    }
-    if (changes.eventId) {
-      await assertExists(tx, 'events', changes.eventId, 'The event')
-    }
-    await assertAllExist(tx, personLinks, changes.personIds)
-    await assertAllExist(tx, tagLinks, changes.tagIds)
-    await writeOpen(tx, { ...open, ...changes })
-  })
+export const changeReceiptHeader = (changes: Partial<ReceiptHeader>) =>
+  powerSync.writeTransaction((tx) => changeOpen(tx, () => changes))
+
+/** Steps from the stored date, so a key pressed again before the screen has caught up still counts. */
+export const stepReceiptDate = (step: (date: string) => string) =>
+  powerSync.writeTransaction((tx) => changeOpen(tx, ({ date }) => ({ date: step(date) })))
+
+/** The lines take what changed, unless they have their own wallet or event. One refused line refuses it all. */
+async function changeOpen(tx: WriteTx, changesOf: (old: ReceiptHeader) => Partial<ReceiptHeader>) {
+  const open = await readOpen(tx)
+  const old = 'id' in open ? await readHeader(tx, open.id) : open
+  const header = { ...old, ...changesOf(old) }
+  const people = difference(old.personIds, header.personIds)
+  const tags = difference(old.tagIds, header.tagIds)
+  await assertUsable(tx, old, header)
+  await assertAllExist(tx, personLinks, people.came)
+  await assertAllExist(tx, tagLinks, tags.came)
+  if (!('id' in open)) {
+    await writeOpen(tx, header)
+    return
+  }
+
+  await tx.execute(
+    'UPDATE receipts SET date = ?, wallet_id = ?, shop_id = ?, event_id = ?, note = ?, printed_total = ?, updated_at = ? WHERE id = ?',
+    [
+      header.date,
+      header.walletId,
+      header.shopId,
+      header.eventId,
+      header.note,
+      header.printedTotal,
+      new Date().toISOString(),
+      open.id,
+    ],
+  )
+  await changeHeaderLinks(tx, 'receipt_people', 'person_id', open.id, people)
+  await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', open.id, tags)
+
+  const lines = await tx.getAll<Database['transactions']>(
+    'SELECT * FROM transactions WHERE receipt_id = ? ORDER BY position',
+    [open.id],
+  )
+  for (const line of lines) {
+    await changeLine(tx, line, { old, header, people, tags })
+  }
+}
+
+/** What the header has already is not checked, so something archived or deleted since does not lock the other fields. */
+async function assertUsable(tx: WriteTx, old: ReceiptHeader, header: ReceiptHeader) {
+  if (header.walletId !== old.walletId) {
+    await readWallet(tx, header.walletId)
+  }
+  if (header.shopId && header.shopId !== old.shopId) {
+    await assertExists(tx, 'shops', header.shopId, 'The shop')
+  }
+  if (header.eventId && header.eventId !== old.eventId) {
+    await assertExists(tx, 'events', header.eventId, 'The event')
+  }
+}
+
+async function changeLine(
+  tx: WriteTx,
+  line: Database['transactions'],
+  {
+    old,
+    header,
+    people,
+    tags,
+  }: { old: ReceiptHeader; header: ReceiptHeader; people: Difference; tags: Difference },
+) {
+  const change: Partial<TransactionDraft> = {
+    ...(header.date !== old.date && { date: header.date }),
+    ...(header.shopId !== old.shopId && { shopId: header.shopId }),
+    ...(header.walletId !== old.walletId &&
+      line.wallet_id === old.walletId && { walletId: header.walletId }),
+    ...(header.eventId !== old.eventId &&
+      line.event_id === old.eventId && { eventId: header.eventId }),
+    ...(people.changed && {
+      personIds: withDifference(
+        await linkedIds(tx, 'transaction_people', 'person_id', 'transaction_id', line.id),
+        people,
+      ),
+    }),
+    ...(tags.changed && {
+      tagIds: withDifference(
+        await linkedIds(tx, 'transaction_tags', 'tag_id', 'transaction_id', line.id),
+        tags,
+      ),
+    }),
+  }
+  if (Object.keys(change).length > 0) {
+    await updateTransaction(tx, line.id, change)
+  }
 }
 
 /**
@@ -152,41 +223,79 @@ export function addReceiptLine(draft: TransactionDraft) {
       'INSERT INTO receipts (id, date, wallet_id, shop_id, event_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [id, date, walletId, shopId, eventId, note, printedTotal, row.created_at, row.updated_at],
     )
-    for (const personId of personIds) {
-      await tx.execute('INSERT INTO receipt_people (id, receipt_id, person_id) VALUES (?, ?, ?)', [
-        crypto.randomUUID(),
-        id,
-        personId,
-      ])
-    }
-    for (const tagId of tagIds) {
-      await tx.execute('INSERT INTO receipt_tags (id, receipt_id, tag_id) VALUES (?, ?, ?)', [
-        crypto.randomUUID(),
-        id,
-        tagId,
-      ])
-    }
+    await changeHeaderLinks(tx, 'receipt_people', 'person_id', id, difference([], personIds))
+    await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, difference([], tagIds))
     await writeOpen(tx, { id })
     return row
   })
 }
 
-/** The note and the printed total belong to the receipt only, so no line changes with them. */
-async function changePaper(
-  tx: WriteTx,
-  id: string,
-  changes: Partial<Pick<ReceiptHeader, 'note' | 'printedTotal'>>,
-) {
-  const old = (await tx.getOptional<{ note: string; printed_total: number | null }>(
-    'SELECT note, printed_total FROM receipts WHERE id = ?',
+async function readHeader(tx: WriteTx, id: string): Promise<ReceiptHeader> {
+  const receipt = (await tx.getOptional<Database['receipts']>(
+    'SELECT * FROM receipts WHERE id = ?',
     [id],
   ))!
-  await tx.execute('UPDATE receipts SET note = ?, printed_total = ?, updated_at = ? WHERE id = ?', [
-    changes.note ?? old.note,
-    changes.printedTotal === undefined ? old.printed_total : changes.printedTotal,
-    new Date().toISOString(),
-    id,
-  ])
+  return {
+    date: receipt.date,
+    walletId: receipt.wallet_id,
+    shopId: receipt.shop_id,
+    eventId: receipt.event_id,
+    personIds: await linkedIds(tx, 'receipt_people', 'person_id', 'receipt_id', id),
+    tagIds: await linkedIds(tx, 'receipt_tags', 'tag_id', 'receipt_id', id),
+    note: receipt.note ?? '',
+    printedTotal: receipt.printed_total,
+  }
+}
+
+async function linkedIds(
+  tx: WriteTx,
+  table: 'receipt_people' | 'receipt_tags' | 'transaction_people' | 'transaction_tags',
+  column: 'person_id' | 'tag_id',
+  owner: 'receipt_id' | 'transaction_id',
+  id: string,
+) {
+  const links = await tx.getAll<{ other: string }>(
+    `SELECT ${column} AS other FROM ${table} WHERE ${owner} = ?`,
+    [id],
+  )
+  return links.map(({ other }) => other)
+}
+
+interface Difference {
+  left: string[]
+  came: string[]
+  changed: boolean
+}
+
+function difference(before: string[], after: string[]): Difference {
+  const left = before.filter((id) => !after.includes(id))
+  const came = [...new Set(after)].filter((id) => !before.includes(id))
+  return { left, came, changed: left.length + came.length > 0 }
+}
+
+const withDifference = (ids: string[], { left, came }: Difference) => [
+  ...ids.filter((id) => !left.includes(id)),
+  ...came,
+]
+
+/** A link that stays keeps its row, so a sync sees nothing change for it. */
+async function changeHeaderLinks(
+  tx: WriteTx,
+  table: 'receipt_people' | 'receipt_tags',
+  column: 'person_id' | 'tag_id',
+  receiptId: string,
+  { left, came }: Difference,
+) {
+  for (const id of left) {
+    await tx.execute(`DELETE FROM ${table} WHERE receipt_id = ? AND ${column} = ?`, [receiptId, id])
+  }
+  for (const id of came) {
+    await tx.execute(`INSERT INTO ${table} (id, receipt_id, ${column}) VALUES (?, ?, ?)`, [
+      crypto.randomUUID(),
+      receiptId,
+      id,
+    ])
+  }
 }
 
 async function readOpen(tx: WriteTx) {
