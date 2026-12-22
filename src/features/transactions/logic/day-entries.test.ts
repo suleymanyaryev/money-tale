@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedTransaction } from './day-cards'
+import type { MonthTransaction } from './day-cards'
 import { dayEntries, listStops } from './day-entries'
 
-const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransaction => ({
+const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransaction => ({
   id,
   date: '2026-12-18',
   walletId: 'cash',
@@ -29,6 +29,9 @@ const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransact
   createdAt: id,
   receiptId: null,
   position: null,
+  transferId: null,
+  otherWalletId: null,
+  otherAmount: null,
   ...extra,
 })
 const line = (id: string, receiptId: string, position: number, extra = {}) =>
@@ -53,7 +56,9 @@ describe('the rows of a day card', () => {
     const entries = dayEntries(rows, all)
     expect(
       entries.map((entry) =>
-        entry.kind === 'receipt' ? [entry.id, entry.lines.map(({ id }) => id)] : entry.row.id,
+        entry.kind === 'receipt'
+          ? [entry.id, entry.lines.map(({ id }) => id)]
+          : entry.kind === 'transaction' && entry.row.id,
       ),
     ).toEqual(['taxi', ['r1', ['tea', 'milk']], 'bread', ['r2', ['soap']]])
     expect(entries[1]).toMatchObject({ shopId: 'ak-gaya' })
@@ -77,6 +82,29 @@ describe('the rows of a day card', () => {
     expect(states({ openId: 'r1', unfolded: { r1: false, r2: true } })).toEqual([
       [true, false],
       [false, true],
+    ])
+  })
+
+  it('has a transfer once, where the earlier half is, as one stop', () => {
+    const half = (id: string, extra: Partial<MonthTransaction>) =>
+      row(id, { transferId: 't1', categoryId: 'transfer', ...extra })
+    const out = half('out', { otherWalletId: 'home', amount: -520, otherAmount: 520 })
+    const into = half('into', {
+      walletId: 'home',
+      otherWalletId: 'cash',
+      amount: 520,
+      otherAmount: -520,
+    })
+
+    const entries = dayEntries([row('taxi'), out, row('bread'), into], all)
+    expect(entries).toEqual([
+      { kind: 'transaction', row: row('taxi') },
+      { kind: 'transfer', half: out },
+      { kind: 'transaction', row: row('bread') },
+    ])
+    expect(listStops(entries)).toEqual(['transaction-taxi', 'transaction-out', 'transaction-bread'])
+    expect(dayEntries([into], { ...all, inMain: false })).toEqual([
+      { kind: 'transfer', half: into },
     ])
   })
 

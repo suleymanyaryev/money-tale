@@ -1194,7 +1194,6 @@ describe('reading a rate', () => {
 describe('reading pieces of later milestones', () => {
   it.each([
     ['!refund', 'Refunds come in milestone 8.'],
-    ['>', 'Transfers come in milestone 8.'],
     ['fee:5', 'A transfer fee comes in milestone 8.'],
   ])('names the milestone of %s', (piece, reason) => {
     const reading = read(`20 ${piece}`)

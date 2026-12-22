@@ -279,7 +279,7 @@ describe('released schema', () => {
 })
 
 describe('transactions table', () => {
-  it('is indexed by date, wallet, category, item, product, event, shop and receipt, for the list and the balances', () => {
+  it('is indexed by date, wallet, category, item, product, event, shop, receipt and transfer, for the list and the balances', () => {
     const transactions = appSchema.tables.find(
       (candidate) => candidate.name === 'local_transactions',
     )
@@ -293,6 +293,7 @@ describe('transactions table', () => {
         'product_id',
         'receipt_id',
         'shop_id',
+        'transfer_id',
         'wallet_id',
       ]),
     )

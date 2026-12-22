@@ -11,6 +11,7 @@ import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import type { spreadDiscount } from '../logic/discount-spread'
+import type { TransferLine } from '../logic/read-transfer'
 import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useDetails } from '../stores/details'
@@ -163,6 +164,8 @@ vi.mock('@/db/transactions', () => ({
   deleteTransaction,
   restoreTransaction,
 }))
+const addTransfer = vi.hoisted(() => vi.fn())
+vi.mock('@/db/transfers', () => ({ addTransfer }))
 const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
   closeReceipt: vi.fn(),
@@ -385,6 +388,28 @@ beforeEach(() => {
     stored.rows = [...stored.rows!, row]
     live.changed()
     return Promise.resolve({ id: row.id })
+  })
+  addTransfer.mockReset().mockImplementation((draft: TransferLine) => {
+    const { date, fromWalletId, toWalletId, amountOut, tagIds, note } = draft
+    const half = (walletId: string, otherWalletId: string, amount: number) => ({
+      ...saved(`t${++count}`, {
+        amount: amountOut,
+        categoryId: 'transfer',
+        tagIds,
+        date,
+        walletId,
+      }),
+      amount,
+      note,
+      transferId: 'transfer-1',
+      otherWalletId,
+      otherAmount: 0 - amount,
+    })
+    const out = half(fromWalletId, toWalletId, 0 - amountOut)
+    const into = half(toWalletId, fromWalletId, amountOut)
+    stored.rows = [...stored.rows!, out, into]
+    live.changed()
+    return Promise.resolve({ out: { id: out.id }, into: { id: into.id } })
   })
   stored.openReceipt = undefined
   stored.receipts = {}
@@ -1253,6 +1278,105 @@ describe('entering the whole line', () => {
 
     expect(screen.getByRole('status').textContent).toContain('Nothing saved. Type a real day')
     expect(addTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('a transfer', () => {
+  const today = 'Today 18 December 2026'
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories,
+      category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+    ]
+  })
+
+  it('is read, saved with Enter and shown as one row, and joins no total and no grid', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '$cash > $card 520 #gift ; savings')
+    expect(
+      box()
+        .getAllByRole('definition')
+        .slice(0, 3)
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Cashtyped', 'Cardtyped', '520.00 TMTtyped'])
+    await user.keyboard('{Enter}')
+
+    expect(addTransfer).toHaveBeenCalledWith({
+      date: '2026-12-18',
+      fromWalletId: 'cash',
+      toWalletId: 'card',
+      amountOut: 52_000,
+      tagIds: ['gift'],
+      note: 'savings',
+    })
+    expect(quickLine()).toHaveProperty('value', '')
+    const row = rowOf(today, /Cash → Card/)
+    expect(row.textContent).toContain('#gift · savings')
+    expect(within(row).getByText('520.00 TMT').className).not.toMatch(/text-(good|danger)/)
+    expect(within(day(today)).getAllByRole('listitem')).toHaveLength(2)
+    // The taxi and the day's total.
+    expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getAllByText('−20.00')).toHaveLength(2)
+    expect(screen.getByText('1', { selector: 'b' })).toBeTruthy()
+  })
+
+  it('is one wallet’s half in the list of that wallet, and counts there', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+
+    await user.selectOptions(wallets(), 'cash')
+    expect(rowOf(today, /To Card/).textContent).toContain('−520.00 TMT')
+    expect(within(day(today)).getAllByText('−520.00 TMT')).toHaveLength(2)
+
+    await user.selectOptions(wallets(), 'card')
+    expect(rowOf(today, /From Cash/).textContent).toContain('+520.00 TMT')
+    const flows = screen.getByRole('region', { name: 'Month flows' })
+    expect(within(flows).getAllByText('+520.00')).toHaveLength(2)
+  })
+
+  it('is one stop for the arrows, and its details have nothing to edit yet', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+    await user.type(quickLine(), '/taxi 5{Enter}')
+
+    await user.click(rowOf(today, /−20\.00/))
+    await user.keyboard('j')
+    expect(chosen()).toEqual([rowOf(today, /Cash → Card/).id])
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('grid', { name: 'Fields' })).toBeNull()
+    await user.keyboard('j')
+    expect(chosen()).toEqual([rowOf(today, /−5\.00/).id])
+  })
+
+  it('stays unsaved while a receipt is open and says why', async () => {
+    stored.openReceipt = receiptOf('r1', { id: null })
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+
+    expect(screen.getByRole('status').textContent).toBe(
+      'Nothing saved. A receipt holds only what was bought. Close it to type a transfer.',
+    )
+    expect(addTransfer).not.toHaveBeenCalled()
+  })
+
+  it('offers wallets after $ on both sides', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '$ca')
+    expect(options()).toEqual(['Cash', 'Card'])
+    await user.keyboard('{Escape}')
+    await user.type(quickLine(), 'sh > $car')
+    expect(options()).toEqual(['Card'])
   })
 })
 

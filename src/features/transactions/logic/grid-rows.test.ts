@@ -28,6 +28,7 @@ const saved = {
   createdAt: 'a',
   receiptId: null,
   position: null,
+  transferId: null,
 }
 const top = { date: '2026-12-18', walletId: 'cash' }
 const empty = { itemId: null, amount: null, categoryId: null, note: '' }

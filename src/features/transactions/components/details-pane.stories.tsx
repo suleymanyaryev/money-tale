@@ -38,6 +38,7 @@ const row: ListedTransaction = {
   createdAt: 'a',
   receiptId: null,
   position: null,
+  transferId: null,
 }
 
 const meta = preview.meta({
