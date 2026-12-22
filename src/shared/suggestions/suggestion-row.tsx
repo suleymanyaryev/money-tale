@@ -1,5 +1,5 @@
 import { cn } from '@/shared/lib/cn'
-import type { Suggestion } from '../logic/suggestions'
+import type { Suggestion } from './suggestions'
 
 interface SuggestionRowProps {
   suggestion: Suggestion

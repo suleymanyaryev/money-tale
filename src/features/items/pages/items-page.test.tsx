@@ -11,13 +11,40 @@ import { useMergeSelect } from '../stores/merge-select'
 import { ItemsPage } from './items-page'
 
 // The live query needs the real database, which cannot start under test.
-const stored = vi.hoisted(() => ({ items: undefined as unknown[] | undefined }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.items }))
+const stored = vi.hoisted(() => ({
+  items: undefined as unknown[] | undefined,
+  products: [] as unknown[],
+  units: [
+    { id: 'kg', name: 'kg' },
+    { id: 'u1', name: 'pack' },
+  ],
+}))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: ({ of }: { of: keyof typeof stored }) => stored[of],
+}))
 const saveItem = vi.hoisted(() => vi.fn())
 const mergeItem = vi.hoisted(() => vi.fn())
 const deleteItem = vi.hoisted(() => vi.fn())
 const restoreItem = vi.hoisted(() => vi.fn())
-vi.mock('@/db/items', () => ({ itemsQuery: {}, saveItem, mergeItem, deleteItem, restoreItem }))
+vi.mock('@/db/items', () => ({
+  itemsQuery: { of: 'items' },
+  saveItem,
+  mergeItem,
+  deleteItem,
+  restoreItem,
+}))
+vi.mock('@/db/units', () => ({ unitsQuery: { of: 'units' } }))
+const saveProduct = vi.hoisted(() => vi.fn())
+const mergeProduct = vi.hoisted(() => vi.fn())
+const deleteProduct = vi.hoisted(() => vi.fn())
+const restoreProduct = vi.hoisted(() => vi.fn())
+vi.mock('@/db/products', () => ({
+  productsUsesQuery: { of: 'products' },
+  saveProduct,
+  mergeProduct,
+  deleteProduct,
+  restoreProduct,
+}))
 
 const item = (id: string, name: string, parentId: string | null = null): ItemRow => ({
   id,
@@ -32,6 +59,7 @@ beforeEach(() => {
     item('cheese', 'Cheese'),
     item('apple', 'Apple'),
   ]
+  stored.products = []
   useChosenItem.setState({ chosen: undefined })
   useMergeSelect.setState({ itemId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
@@ -39,6 +67,10 @@ beforeEach(() => {
   mergeItem.mockReset()
   deleteItem.mockReset()
   restoreItem.mockReset().mockResolvedValue(undefined)
+  saveProduct.mockReset().mockResolvedValue(undefined)
+  mergeProduct.mockReset()
+  deleteProduct.mockReset()
+  restoreProduct.mockReset().mockResolvedValue(undefined)
 })
 afterEach(cleanup)
 
@@ -182,7 +214,7 @@ const merge = async (user: ReturnType<typeof userEvent.setup>, into: string) => 
 describe('merging', () => {
   it('merges into the kept item, chooses it and offers Undo that puts the row back', async () => {
     const removed = item('apple', 'Apple')
-    mergeItem.mockResolvedValue({ row: removed, movedIds: ['t1', 't2'] })
+    mergeItem.mockResolvedValue({ row: removed, move: 'what moved' })
     const user = userEvent.setup()
     render(<ItemsPage />)
     await choose(user, 'Apple')
@@ -193,11 +225,11 @@ describe('merging', () => {
     expect(message()?.text).toBe('“Apple” merged into “potato”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
     await message()?.undo?.()
-    expect(restoreItem).toHaveBeenCalledWith(removed, ['t1', 't2'])
+    expect(restoreItem).toHaveBeenCalledWith(removed, 'what moved')
   })
 
   it('names a child by its parent in the select', async () => {
-    mergeItem.mockResolvedValue({ row: item('apple', 'Apple'), movedIds: [] })
+    mergeItem.mockResolvedValue({ row: item('apple', 'Apple'), move: 'what moved' })
     const user = userEvent.setup()
     render(<ItemsPage />)
     await choose(user, 'Apple')
@@ -223,7 +255,7 @@ describe('merging', () => {
   })
 
   it('says why the undo is refused', async () => {
-    mergeItem.mockResolvedValue({ row: item('apple', 'Apple'), movedIds: ['t1'] })
+    mergeItem.mockResolvedValue({ row: item('apple', 'Apple'), move: 'what moved' })
     restoreItem.mockRejectedValue(new NameTakenError('Another item already has this name.'))
     const user = userEvent.setup()
     render(<ItemsPage />)
@@ -284,6 +316,170 @@ describe('deleting', () => {
     await message()?.undo?.()
 
     expect(message()?.text).toBe('Not undone. The parent no longer exists.')
+  })
+})
+
+const product = (id: string, name: string, itemId: string, uses = 0) => ({
+  id,
+  name,
+  itemId,
+  uses,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+})
+
+const openPotato = async () => {
+  const user = userEvent.setup()
+  render(<ItemsPage />)
+  await user.click(screen.getByRole('button', { name: /^potato/ }))
+  return user
+}
+const textbox = (label: string) => screen.getByRole<HTMLInputElement>('textbox', { name: label })
+const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(screen.getByRole('button', { name }))
+
+describe('the products of an item', () => {
+  beforeEach(() => {
+    stored.products = [
+      {
+        ...product('lays', 'Lays', 'potato', 2),
+        unitId: 'u1',
+        sizeQuantity: 3000,
+        sizeUnitId: 'kg',
+      },
+      product('laus', 'Laus', 'potato'),
+      product('gala', 'Gala', 'apple', 1),
+    ]
+  })
+
+  it('are counted in the list, which has no rows for them', () => {
+    render(<ItemsPage />)
+    expect(rows()).toEqual(['Apple1 product', 'Cheese', 'Labneh cheese', 'potato2 products'])
+  })
+
+  it('are in a table of the pane with their usual unit and size and number of uses', async () => {
+    await openPotato()
+    const table = screen.getByRole('table', { name: 'Products of potato' })
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+    expect(textbox('Name of Lays').value).toBe('Lays')
+    expect(textbox('Usual unit and size of Lays').value).toBe('pack (3 kg)')
+    expect(within(table).getByRole('cell', { name: /2$/ })).toBeTruthy()
+    expect(textbox('Usual unit and size of Laus').value).toBe('')
+  })
+
+  it('has words in their place when there are none', async () => {
+    const user = userEvent.setup()
+    render(<ItemsPage />)
+    await choose(user, 'Cheese')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(within(pane()).getByText(/They are made with “Create product …”/)).toBeTruthy()
+  })
+
+  it('saves a name when its cell is left, and only when it changed', async () => {
+    const user = await openPotato()
+    await user.click(textbox('Name of Lays'))
+    await user.tab()
+    expect(saveProduct).not.toHaveBeenCalled()
+
+    await user.type(textbox('Name of Lays'), ' salt')
+    expect(saveProduct).not.toHaveBeenCalled()
+    await user.tab()
+    expect(saveProduct).toHaveBeenCalledExactlyOnceWith('lays', { name: 'Lays salt' })
+  })
+
+  it('keeps a refused name in its cell with the reason, until Esc brings the old one back', async () => {
+    saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const user = await openPotato()
+    await user.clear(textbox('Name of Laus'))
+    await user.type(textbox('Name of Laus'), 'lays{Enter}')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Another product already has this name.')
+    expect(textbox('Name of Laus').value).toBe('lays')
+    await user.keyboard('{Escape}')
+    expect(textbox('Name of Laus').value).toBe('Laus')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('saves the usual unit and size, and refuses a size on a measure', async () => {
+    const user = await openPotato()
+    await user.type(textbox('Usual unit and size of Laus'), 'pack (0.5 kg)')
+    await user.tab()
+    expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', {
+      unitId: 'u1',
+      sizeQuantity: 500,
+      sizeUnitId: 'kg',
+    })
+
+    await user.clear(textbox('Usual unit and size of Lays'))
+    await user.type(textbox('Usual unit and size of Lays'), 'kg (3 kg){Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('only a counted unit has a size')
+    expect(saveProduct).toHaveBeenCalledOnce()
+  })
+
+  it('moves a product to the item typed, by keyboard alone, and back with Undo', async () => {
+    const user = await openPotato()
+    screen.getByRole('button', { name: 'Move Lays' }).focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('chee{ArrowDown}{Enter}')
+
+    expect(saveProduct).toHaveBeenCalledExactlyOnceWith('lays', { itemId: 'labneh' })
+    await waitFor(() => expect(message()?.text).toBe('“Lays” moved to “Labneh cheese”.'))
+    await message()?.undo?.()
+    expect(saveProduct).toHaveBeenLastCalledWith('lays', { itemId: 'potato' })
+  })
+
+  it('does not move to an unknown item, and Esc goes back to the button', async () => {
+    const user = await openPotato()
+    await press(user, 'Move Lays')
+    await user.keyboard('mango{Enter}')
+    expect(screen.getByRole('alert').textContent).toBe('No other item “mango”.')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'Move “Lays” to' })).toBeNull()
+    expect(hasFocus(screen.getByRole('button', { name: 'Move Lays' }))).toBe(true)
+    expect(saveProduct).not.toHaveBeenCalled()
+  })
+
+  it('merges into a product of another item, and back with Undo', async () => {
+    const row = { id: 'lays', name: 'Lays' }
+    mergeProduct.mockResolvedValue({ row, move: 'what moved' })
+    const user = await openPotato()
+    await press(user, 'Merge Lays')
+    await user.keyboard('ga')
+    await user.click(screen.getByRole('option', { name: /Gala.*Apple/ }))
+
+    expect(mergeProduct).toHaveBeenCalledWith('lays', 'gala')
+    await waitFor(() => expect(message()?.text).toBe('“Lays” merged into “Gala”.'))
+    await message()?.undo?.()
+    expect(restoreProduct).toHaveBeenCalledWith(row, 'what moved')
+  })
+
+  it('deletes only a product with no transaction, and back with Undo', async () => {
+    const row = { id: 'laus', name: 'Laus' }
+    deleteProduct.mockResolvedValue(row)
+    const user = await openPotato()
+    expect(screen.getByRole('button', { name: 'Delete Lays' })).toHaveProperty('disabled', true)
+    expect(screen.getByText(/cannot be deleted while a transaction uses it/)).toBeTruthy()
+
+    await press(user, 'Delete Laus')
+    expect(deleteProduct).toHaveBeenCalledWith('laus')
+    await waitFor(() => expect(message()?.text).toBe('Product deleted.'))
+    await message()?.undo?.()
+    expect(restoreProduct).toHaveBeenCalledWith(row)
+  })
+
+  it('keep their item from being deleted, with the reason', async () => {
+    deleteItem.mockRejectedValue(
+      new IntegrityError('“potato” has products. Move or merge them first.'),
+    )
+    const user = await openPotato()
+    await pressDelete(user)
+    await waitFor(() =>
+      expect(message()?.text).toBe('“potato” has products. Move or merge them first.'),
+    )
   })
 })
 

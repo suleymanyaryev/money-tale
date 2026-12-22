@@ -3,9 +3,16 @@ import { cn } from '@/shared/lib/cn'
 import { enterRow } from '@/shared/panes/list-panes'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
+import { ProductCount } from './product-count'
 
-export function ItemList({ items }: { items: ItemRow[] }) {
+interface ItemListProps {
+  items: ItemRow[]
+  products: { itemId: string }[]
+}
+
+export function ItemList({ items, products }: ItemListProps) {
   const chosenId = useChosenItem((state) => state.chosen)
+  const productsOf = (id: string) => products.filter(({ itemId }) => itemId === id).length
   // The list is one Tab stop: the chosen row, or the first.
   const tabbableId = items.some(({ id }) => id === chosenId) ? chosenId : items[0]?.id
 
@@ -48,7 +55,8 @@ export function ItemList({ items }: { items: ItemRow[] }) {
               parentId ? 'pl-9' : 'min-h-11 font-semibold',
             )}
           >
-            <span className="truncate">{name}</span>
+            <span className="flex-1 truncate">{name}</span>
+            <ProductCount count={productsOf(id)} />
           </button>
         </li>
       ))}

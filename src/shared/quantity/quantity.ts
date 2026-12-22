@@ -48,3 +48,17 @@ export const pricePerUnit = (minor: number, thousandths: number) =>
 /** Whole minor units, with a half going away from zero. `price` is unsigned and for one unit. */
 export const amountOfPrice = (price: number, thousandths: number) =>
   Number((BigInt(price) * BigInt(thousandths) + 500n) / 1000n)
+
+/** `pack (3 kg)`, as the quick line writes it. Empty with no unit. */
+export function unitText(
+  {
+    unitId,
+    sizeQuantity,
+    sizeUnitId,
+  }: { unitId: string | null; sizeQuantity: number | null; sizeUnitId: string | null },
+  units: { id: string; name: string }[],
+) {
+  const nameOf = (wanted: string | null) => units.find(({ id }) => id === wanted)?.name
+  const size = sizeQuantity && `(${formatQuantity(sizeQuantity)} ${nameOf(sizeUnitId)})`
+  return [nameOf(unitId), size].filter(Boolean).join(' ')
+}

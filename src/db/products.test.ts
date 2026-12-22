@@ -286,9 +286,8 @@ describe('deleting a product', () => {
 
   it('cannot be undone when the name is used again, or the item or a unit is gone', async () => {
     const usual = await pack3kg()
-    const row = await deleteProduct(
-      (await addProduct({ name: 'Persil', itemId: powder, ...usual })).id,
-    )
+    const persil = await addProduct({ name: 'Persil', itemId: powder, ...usual })
+    const row = await deleteProduct(persil.id)
     const again = await addProduct({ name: 'PERSIL', itemId: powder })
     await expect(restoreProduct(row)).rejects.toThrow(NameTakenError)
     await deleteProduct(again.id)

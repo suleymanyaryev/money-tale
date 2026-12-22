@@ -79,14 +79,7 @@ export async function saveProduct(id: string, changes: Partial<ProductDraft>) {
     await assertItemAndUnits(tx, row)
     await tx.execute(
       'UPDATE products SET name = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, updated_at = ? WHERE id = ?',
-      [
-        row.name,
-        row.unit_id,
-        row.size_quantity,
-        row.size_unit_id,
-        new Date().toISOString(),
-        id,
-      ],
+      [row.name, row.unit_id, row.size_quantity, row.size_unit_id, new Date().toISOString(), id],
     )
     if (row.item_id !== old.item_id) {
       await moveProduct(tx, id, row.item_id)

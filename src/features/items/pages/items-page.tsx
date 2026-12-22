@@ -1,5 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { itemsQuery, saveItem } from '@/db/items'
+import { productsUsesQuery } from '@/db/products'
+import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
@@ -8,14 +10,23 @@ import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
+import { ProductsTable } from '../components/products-table'
 import { itemTree } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
+import {
+  deleteProductWithUndo,
+  mergeProductWithUndo,
+  moveProductWithUndo,
+  saveProductCell,
+} from '../utils/product-actions'
 
 export function ItemsPage() {
   const items = useLiveQuery(itemsQuery)
+  const products = useLiveQuery(productsUsesQuery)
+  const units = useLiveQuery(unitsQuery)
   const chosenId = useChosenItem((state) => state.chosen)
-  if (!items) {
+  if (!items || !products || !units) {
     return null
   }
 
@@ -49,7 +60,7 @@ export function ItemsPage() {
               </div>
             ) : (
               <div className="mt-3">
-                <ItemList items={shown} />
+                <ItemList items={shown} products={products} />
               </div>
             )}
           </section>
@@ -84,7 +95,18 @@ export function ItemsPage() {
                   onMerge={mergeInto}
                   onDelete={() => void deleteWithUndo(item.id)}
                   onSave={(draft) => saveItem({ ...draft, id: item.id })}
-                />
+                >
+                  <ProductsTable
+                    item={item}
+                    items={items}
+                    products={products}
+                    units={units}
+                    onSave={saveProductCell}
+                    onMove={(product, to) => void moveProductWithUndo(product, to)}
+                    onMerge={(product, kept) => void mergeProductWithUndo(product, kept)}
+                    onDelete={(id) => void deleteProductWithUndo(id)}
+                  />
+                </ItemPane>
               </>
             ) : (
               'Choose an item.'
