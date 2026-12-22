@@ -10,10 +10,13 @@ import {
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { editableAmount } from '@/shared/money/money'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { showMessage } from '@/shared/undo/undo-store'
+import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
+import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { MarkerNames } from '../logic/marker-text'
 import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
@@ -25,6 +28,7 @@ import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
 import { CreateProduct } from './create-product'
+import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
 
 interface QuickLineProps {
@@ -81,6 +85,7 @@ export function QuickLine({
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
+  const [scrolled, setScrolled] = useState(0)
   const [entering, setEntering] = useState(false)
   const enterWaits = useReceiptSwitch((state) => state.enterWaits)
   const busy = entering || enterWaits
@@ -108,7 +113,9 @@ export function QuickLine({
     })
   const line = lineAt(text, cursor)
   const reading = read(line.text)
-  const { typing } = reading
+  const { typing, fields } = reading
+  const purchases = usePurchases(fields?.itemId ?? null, fields?.productId ?? null)
+  const last = fields && lastPrice(purchases, fields)
   const lists = {
     items,
     categories,
@@ -121,6 +128,13 @@ export function QuickLine({
       : suggestionsFor(typing!.list, typing!.text, lists, typing!.only)
   const suggestions = typing && !closed ? offered() : []
   const highlight = highlighted(suggestions, moved, typing?.text)
+  // Tab belongs to the suggestions while they are open.
+  const proposal =
+    newProduct === undefined &&
+    suggestions.length === 0 &&
+    reading.pieces.every(({ kind }) => kind !== 'unreadable')
+      ? last?.proposal
+      : undefined
 
   const lineCount = text.split('\n').length
   const typedHint =
@@ -224,6 +238,15 @@ export function QuickLine({
     inputRef.current?.focus()
   }
 
+  function takeProposal() {
+    // A note runs to the end of its line, so the amount goes before it.
+    const note = reading.pieces.find(({ kind }) => kind === 'note')
+    const at = note ? line.start + note.start : line.end
+    const taken = `${text.slice(0, at).trimEnd()} ${editableAmount(proposal!, fields!.currency)}`
+    changeAndPlaceCursor(`${taken}${note ? ' ' : ''}${text.slice(at)}`, taken.length)
+    inputRef.current?.focus()
+  }
+
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = event.clipboardData.getData('text').replaceAll(/\r\n?/g, '\n')
     if (busy || !pasted.includes('\n')) {
@@ -257,6 +280,9 @@ export function QuickLine({
     } else if (suggested?.kind === 'take') {
       event.preventDefault()
       void take(suggested.suggestion)
+    } else if (proposal !== undefined && event.key === 'Tab' && !event.shiftKey) {
+      event.preventDefault()
+      takeProposal()
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const chosen = highlight === undefined ? undefined : suggestions[highlight]
@@ -331,8 +357,21 @@ export function QuickLine({
               onPaste={onPaste}
               onKeyDown={onKeyDown}
               onFocus={clearSelection}
+              onScroll={(event) => setScrolled(event.currentTarget.scrollTop)}
               className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
             />
+            {fields && last && (
+              <LastPriceHint
+                typed={line.text}
+                linesAbove={text.slice(0, line.start).split('\n').length - 1}
+                scrolled={scrolled}
+                text={lastPriceText(last, names, fields)}
+                proposal={
+                  proposal === undefined ? undefined : editableAmount(proposal, fields.currency)
+                }
+                onTake={takeProposal}
+              />
+            )}
           </div>
           <p
             role="status"

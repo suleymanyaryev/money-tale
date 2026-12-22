@@ -25,6 +25,7 @@ interface CellEditorProps {
     products: Product[]
     lastUsed?: LastUsed
     onReceipt?: boolean
+    folded?: boolean
   }
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
   keepsWhenLeft?: boolean

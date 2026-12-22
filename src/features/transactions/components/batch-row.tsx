@@ -10,6 +10,7 @@ import {
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
+import { storedLook } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
@@ -18,6 +19,9 @@ import { GridCell } from './grid-cell'
 
 interface BatchRowProps {
   row: GridRow
+  /** Those the grid has room for. */
+  columns: { field: GridField; col: number }[]
+  folded: boolean
   /** With nothing selected, the first cell of the first row is where Tab lands. */
   first: boolean
   look: CategoryLook | undefined
@@ -28,19 +32,30 @@ interface BatchRowProps {
   focusRef: RefObject<HTMLTableCellElement | null>
 }
 
-export function BatchRow({ row, first, look, lists, editorLists, onEnd, focusRef }: BatchRowProps) {
+export function BatchRow({
+  row,
+  columns,
+  folded,
+  first,
+  look,
+  lists,
+  editorLists,
+  onEnd,
+  focusRef,
+}: BatchRowProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
   return (
     <tr data-row={row.id} className="h-10 border-b border-edge">
-      {gridFields.map((field, col) => (
+      {columns.map(({ field, col }) => (
         <GridCell
           key={field}
           row={row}
           field={field}
           col={col}
+          folded={folded}
           tabbable={
             selected ? selected.rowId === row.id && selected.col === col : first && col === 0
           }
@@ -55,15 +70,15 @@ export function BatchRow({ row, first, look, lists, editorLists, onEnd, focusRef
           focusRef={focusRef}
         />
       ))}
-      <td className="px-2">
-        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+      <td className={cn('px-1', storedLook)}>
+        <span className="flex items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap">
           {refused && (
             <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
           )}
           {row.saved ? (
             <>
               {row.toFinish && <FinishMark />}
-              <span className={cn('tabular-nums', row.amount! > 0 && 'text-good')}>
+              <span className={cn('truncate tabular-nums', row.amount! > 0 && 'text-good')}>
                 {formatAmount(row.amount!, lists.currency)} {lists.currency}
               </span>
             </>

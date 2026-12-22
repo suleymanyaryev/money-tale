@@ -1,8 +1,25 @@
-import { expect, userEvent } from 'storybook/test'
+import { expect, mocked, userEvent } from 'storybook/test'
+import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
+import type { Purchase } from '../logic/last-price'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { QuickLine } from './quick-line'
+
+const bought = (extra: Partial<Purchase> = {}): Purchase & { itemId: string; productId: null } => ({
+  itemId: 'potato',
+  productId: null,
+  amount: -30_000,
+  currency: 'TMT',
+  quantity: 2000,
+  unitId: 'unit-pack',
+  sizeQuantity: null,
+  sizeUnitId: null,
+  shopId: 'ak-gaya',
+  date: '2026-12-12',
+  createdAt: '2026-12-12T10:00:00.000Z',
+  ...extra,
+})
 
 const meta = preview.meta({
   component: QuickLine,
@@ -49,6 +66,7 @@ const meta = preview.meta({
     initialText: '',
   },
   beforeEach: () => {
+    mocked(useLiveQuery).mockReturnValue([])
     useBatch.setState({ ids: [], empty: {} })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
@@ -101,6 +119,9 @@ export const WithUnitSuggestions = meta.story({
 })
 
 export const SuggestionsMoveNothing = meta.story({
+  beforeEach: () => {
+    mocked(useLiveQuery).mockReturnValue([bought()])
+  },
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
     const places = () =>
@@ -135,6 +156,10 @@ export const SuggestionsMoveNothing = meta.story({
       await expect(places()).toEqual(before)
       await userEvent.type(input, '{Backspace}'.repeat(name.length))
     }
+    await userEvent.type(input, 'x2 pack potato ')
+    await expect(canvas.getByText(/^last 150\.00/)).toBeVisible()
+    await expect(places()).toEqual(before)
+    await userEvent.type(input, '{Backspace}'.repeat('x2 pack potato '.length))
     await userEvent.type(input, 'ariel{ArrowUp}{Enter}')
     const item = canvas.getByRole('textbox', { name: 'Item of “ariel”' })
     await userEvent.type(item, 'pow')
@@ -166,5 +191,62 @@ export const MoreLinesThanItGrowsTo = meta.story({
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
     await expect(input.scrollHeight).toBeGreaterThan(input.clientHeight)
+  },
+})
+
+const purchased = (extra: Partial<Purchase>) => () => {
+  mocked(useLiveQuery).mockReturnValue([bought(extra)])
+}
+
+export const LastPriceAtThisShop = meta.story({
+  args: { initialText: 'potato x1.21 kg 11.64 shop:ak_gaya ' },
+  beforeEach: purchased({ amount: -920, quantity: 1000, unitId: 'kg' }),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('last 9.20/kg here, 12 Dec')).toBeVisible()
+  },
+})
+
+export const LastPriceAtAnotherShop = meta.story({
+  args: { initialText: 'potato x1.21 kg ' },
+  beforeEach: purchased({ amount: -880, quantity: 1000, unitId: 'kg', date: '2026-12-02' }),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('last 8.80/kg at Ak gaya, 2 Dec')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: /^Tab/ })).toBeNull()
+  },
+})
+
+export const LastPriceWithAProposal = meta.story({
+  args: { initialText: 'potato x2 pack ' },
+  beforeEach: purchased({}),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Tab 300.00' })).toBeVisible()
+  },
+})
+
+export const LastPriceBesideALongText = meta.story({
+  args: { initialText: 'potato x2 pack ; the big ones from the shelf at the back, for the w' },
+  beforeEach: purchased({}),
+  play: async ({ canvas }) => {
+    const hint = canvas.getByText(/^last 150\.00/)
+    await expect(hint.scrollWidth).toBeGreaterThan(hint.clientWidth)
+    // Text that leaves no room for the chip pushes it out of the field, and is never covered by it.
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    await userEvent.type(input, 'hole family and more')
+    const chip = canvas.getByRole('button', { name: 'Tab 300.00' })
+    await expect(chip.getBoundingClientRect().left).toBeGreaterThan(
+      input.getBoundingClientRect().right,
+    )
+  },
+})
+
+export const LastPriceOnTheSecondLine = meta.story({
+  args: { initialText: '/taxi 20\npotato x2 pack ' },
+  beforeEach: purchased({}),
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    const hint = canvas.getByText(/^last 150\.00/).getBoundingClientRect()
+    const { bottom } = input.getBoundingClientRect()
+    await expect(hint.bottom).toBeLessThan(bottom)
+    await expect(hint.top).toBeGreaterThan(bottom - 40)
   },
 })

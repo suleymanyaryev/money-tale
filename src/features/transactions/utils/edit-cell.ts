@@ -131,6 +131,8 @@ function clearReplaced(rowId: string, change: CellChange) {
     ...(change.quantity === undefined ? [] : (['qty', 'quantity'] as const)),
     ...(change.unitId === undefined ? [] : (['unit'] as const)),
     ...(change.sizeUnitId === undefined ? [] : (['size'] as const)),
+    ...(change.eventId === undefined ? [] : (['event'] as const)),
+    ...(change.note === undefined ? [] : (['note'] as const)),
   ]
   for (const field of replaced) {
     keep(rowId, field)

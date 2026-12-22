@@ -51,6 +51,7 @@ const stored = vi.hoisted(() => ({
   lastCategories: [] as unknown[],
   lastProductCategories: [] as unknown[],
   lastUnits: [] as unknown[],
+  purchases: [] as { itemId: string; [column: string]: unknown }[],
   /** Every transaction. The month and by-id queries pick from it, as the database would. */
   rows: [] as { id: string; date: string; walletId: string; amount: number }[] | undefined,
   settings: Object.fromEntries<string>([]),
@@ -83,6 +84,7 @@ interface RowQuery {
   month?: string
   walletId?: string
   ids?: string[]
+  purchasesOf?: string
 }
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
@@ -112,7 +114,11 @@ vi.mock('@/db/use-live-query', async () => {
       if (name) {
         return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
       }
-      const { month, walletId, ids, receiptId, receiptIds, linesOf } = query as RowQuery
+      const { month, walletId, ids, receiptId, receiptIds, linesOf, purchasesOf } =
+        query as RowQuery
+      if (purchasesOf !== undefined) {
+        return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
+      }
       if (receiptIds) {
         return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
       }
@@ -148,6 +154,7 @@ vi.mock('@/db/transactions', () => ({
   lastCategoryOfItemsQuery: queries.lastCategories,
   lastCategoryOfProductsQuery: queries.lastProductCategories,
   lastUnitOfItemsQuery: queries.lastUnits,
+  purchasesQuery: (purchasesOf: string) => ({ purchasesOf }),
   addTransaction,
   changeTransaction,
   deleteTransaction,
@@ -319,6 +326,7 @@ beforeEach(() => {
   stored.lastUnits = [{ itemId: 'potato', unitId: 'kg' }]
   stored.products = []
   stored.lastProductCategories = []
+  stored.purchases = []
   stored.rows = []
   addItem.mockReset().mockImplementation((name: string) => {
     stored.items = [...stored.items, { id: `new-${name}`, name, parentId: null }]
@@ -2099,6 +2107,112 @@ describe('a product', () => {
   })
 })
 
+const chip = () => screen.queryByRole('button', { name: 'Tab 300.00' })
+
+describe('the last price', () => {
+  const potatoPacks = {
+    itemId: 'potato',
+    productId: null,
+    amount: -30_000,
+    currency: 'TMT',
+    quantity: 2000,
+    unitId: 'unit-pack',
+    sizeQuantity: null,
+    sizeUnitId: null,
+    shopId: 'ak-gaya',
+    date: '2026-12-12',
+    createdAt: '2026-12-12T10:00:00.000Z',
+  }
+
+  beforeEach(() => {
+    stored.purchases = [potatoPacks]
+  })
+
+  it('shows as soon as the line has the item, and not in "Reads as"', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'bread')
+    expect(screen.queryByText(/^last /)).toBeNull()
+    await user.clear(quickLine())
+    await user.type(quickLine(), 'potato')
+
+    expect(screen.getByText('last 150.00/pack at Ak gaya, 12 Dec')).toBeTruthy()
+    expect(
+      within(screen.getByRole('region', { name: 'Reads as' })).queryByText(/150\.00/),
+    ).toBeNull()
+
+    await user.type(quickLine(), ' shop:ak_gaya')
+    expect(screen.getByText('last 150.00/pack here, 12 Dec')).toBeTruthy()
+  })
+
+  it('has its proposal written by Tab, and saved only then', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x2 pack ')
+    expect(chip()).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(addTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('{Tab}')
+    expect(quickLine().value).toBe('potato x2 pack 300.00')
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(chip()).toBeNull()
+
+    await user.keyboard('{Enter}')
+    await waitFor(() =>
+      expect(addTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ itemId: 'potato', amount: 30_000, quantity: 2000 }),
+      ),
+    )
+  })
+
+  it('leaves Tab to the open suggestions', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x2 pack')
+    expect(screen.getByRole('option', { name: 'pack' })).toBeTruthy()
+    expect(chip()).toBeNull()
+    await user.keyboard('{Tab}')
+    expect(quickLine().value).toBe('potato x2 pack ')
+
+    await user.keyboard('{Tab}')
+    expect(quickLine().value).toBe('potato x2 pack 300.00')
+  })
+
+  it('writes the proposal before a note and into its own line, by a click too', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    fireEvent.change(quickLine(), {
+      target: { value: 'potato x2 pack ; big ones\n/taxi 5', selectionStart: 10 },
+    })
+    quickLine().setSelectionRange(10, 10)
+    fireEvent.select(quickLine())
+    await user.click(chip()!)
+
+    expect(quickLine().value).toBe('potato x2 pack 300.00 ; big ones\n/taxi 5')
+    expect(quickLine().selectionStart).toBe('potato x2 pack 300.00'.length)
+  })
+
+  it('proposes nothing once an amount is typed, or for a measure', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x2 pack 250')
+    expect(screen.getByText(/^last 150\.00/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Tab/ })).toBeNull()
+
+    stored.purchases = [{ ...potatoPacks, unitId: 'kg' }]
+    await user.clear(quickLine())
+    await user.type(quickLine(), 'potato x2 kg ')
+    expect(screen.getByText(/^last 150\.00\/kg/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Tab/ })).toBeNull()
+  })
+})
+
 describe('the quantity', () => {
   it('shows in Reads as, with the unit filled from the item', async () => {
     const user = userEvent.setup()
@@ -2633,6 +2747,106 @@ const undoNow = () => useUndoStore.getState().message!
 async function enterTwo(user: ReturnType<typeof userEvent.setup>) {
   await user.type(quickLine(), '/taxi 20{Enter}/salary 9000{Enter}')
 }
+
+const titles = () =>
+  within(grid())
+    .getAllByRole('columnheader')
+    .map(({ textContent }) => textContent)
+
+describe('a narrow batch grid', () => {
+  // happy-dom has no layout, so the test says how wide the grid is.
+  let resize: (width: number) => void
+  beforeEach(() => {
+    let width = 1200
+    const measured = new Set<() => void>()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly measure: () => void) {}
+        observe() {
+          measured.add(this.measure)
+        }
+        disconnect() {
+          measured.delete(this.measure)
+        }
+      },
+    )
+    resize = (to) => {
+      width = to
+      act(() => {
+        for (const measure of measured) {
+          measure()
+        }
+      })
+    }
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  it('folds Event and Note into More, and unfolds them when there is room again', () => {
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -2000, { eventId: 'ramadan', note: 'to school' }),
+    ]
+    useBatch.setState({ ids: ['a'] })
+    render(<TransactionsPage />)
+    expect(titles()).toEqual(expect.arrayContaining(['Event', 'Note', 'More']))
+
+    resize(900)
+    expect(titles()).not.toEqual(expect.arrayContaining(['Event']))
+    expect(titles()).not.toEqual(expect.arrayContaining(['Note']))
+    expect(within(grid()).getByText('^Ramadan_2026 ; to school')).toBeTruthy()
+
+    resize(1200)
+    expect(within(grid()).getByText('^Ramadan_2026')).toBeTruthy()
+    expect(within(grid()).getByText('to school')).toBeTruthy()
+  })
+
+  it('goes from Tags to More by key, where the event and the note are changed and cleared', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    resize(900)
+    act(() => within(grid()).getAllByRole('gridcell')[9]!.focus())
+    expect(selectedCell().textContent).toBe('')
+    await user.keyboard('l{Enter}{Control>}a{/Control}^ram{Enter} ; home{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ eventId: 'ramadan', note: 'home' }),
+    )
+    expect(selectedCell().textContent).toBe('^Ramadan_2026 ; home')
+
+    await user.keyboard('{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ eventId: null, note: '' }),
+    )
+  })
+
+  it('keeps a note being typed when it folds, and goes on in More', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.keyboard('{Enter}airport')
+    resize(900)
+    expect(await within(grid()).findByText('; airport')).toBeTruthy()
+    expect(hasFocus(selectedCell())).toBe(true)
+    expect(selectedCell().textContent).toBe('; airport')
+  })
+
+  it('leaves the cursor in the quick line when it folds', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.click(quickLine())
+    resize(900)
+    expect(hasFocus(quickLine())).toBe(true)
+  })
+})
 
 describe('the batch grid', () => {
   it('moves one cell with the arrows and h j k l, and the list follows the row', async () => {

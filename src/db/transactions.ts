@@ -116,6 +116,32 @@ export const lastUnitOfItemsQuery = db
   )
   .$narrowType<{ itemId: string; unitId: string }>()
 
+/** What was paid for a product, or for an item with no product. Newest first. */
+export const purchasesQuery = (itemId: string, productId: string | null) =>
+  db
+    .selectFrom('transactions as t')
+    .innerJoin('wallets as w', 'w.id', 't.wallet_id')
+    .select([
+      't.item_id as itemId',
+      't.product_id as productId',
+      't.amount',
+      'w.currency',
+      't.quantity',
+      't.unit_id as unitId',
+      't.size_quantity as sizeQuantity',
+      't.size_unit_id as sizeUnitId',
+      't.shop_id as shopId',
+      't.date',
+      't.created_at as createdAt',
+    ])
+    .where('t.item_id', '=', itemId)
+    .where('t.product_id', 'is', productId)
+    .where('t.amount', '<', 0)
+    .where('t.quantity', 'is not', null)
+    .orderBy('t.date', 'desc')
+    .orderBy('t.created_at', 'desc')
+    .$narrowType<{ quantity: number }>()
+
 export interface TransactionDraft {
   date: string
   walletId: string
