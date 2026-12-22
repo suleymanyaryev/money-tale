@@ -6,16 +6,16 @@ Spec: `../spec.md` (Tables; Database functions: Transactions; The quick-line rea
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `transactions` has the optional column `price_before_discount`, and it is in the released list of the schema test
-- [ ] It is stored with the sign of the amount, and flips with it when the category changes kind
-- [ ] Adding or changing a transaction refuses a price before discount that is not above the amount, with the reason; it is never cleared silently
-- [ ] The reader reads `was:` with one number, and `-10%` and `-12.5%` with an amount; the paid amount is rounded to whole minor units with a half going away from zero
-- [ ] Unreadable, each with its reason: `was:` not above the paid amount, a percent of 0 or of 100 and more, `-10%` with no amount, and `was:` together with `-10%`
-- [ ] `was:` and `-10%` no longer say they come in milestone 6; `x`, `*` and `!refund` still name their milestones
-- [ ] "Reads as" shows the paid amount and the price before discount
-- [ ] The More cell reads and shows `was:`, and removing it clears the price; the details pane has a "Before discount" row that can be edited and cleared
-- [ ] "As a quick line" includes `was:` and reads back to the same fields
-- [ ] Deleting and undoing keeps the price before discount
-- [ ] Tests on real SQLite cover the sign, the flip and the refusal; pure tests, written first, cover the reader, the cell and the write-back; the stories of "Reads as" and the details pane have a discounted line
+- [x] `transactions` has the optional column `price_before_discount`, and it is in the released list of the schema test
+- [x] It is stored with the sign of the amount, and flips with it when the category changes kind
+- [x] Adding or changing a transaction refuses a price before discount that is not above the amount, with the reason; it is never cleared silently
+- [x] The reader reads `was:` with one number, and `-10%` and `-12.5%` with an amount; the paid amount is rounded to whole minor units with a half going away from zero
+- [x] Unreadable, each with its reason: `was:` not above the paid amount, a percent of 0 or of 100 and more, `-10%` with no amount, and `was:` together with `-10%`
+- [x] `was:` and `-10%` no longer say they come in milestone 6; `x`, `*` and `!refund` still name their milestones
+- [x] "Reads as" shows the paid amount and the price before discount
+- [x] The More cell reads and shows `was:`, and removing it clears the price; the details pane has a "Before discount" row that can be edited and cleared
+- [x] "As a quick line" includes `was:` and reads back to the same fields
+- [x] Deleting and undoing keeps the price before discount
+- [x] Tests on real SQLite cover the sign, the flip and the refusal; pure tests, written first, cover the reader, the cell and the write-back; the stories of "Reads as" and the details pane have a discounted line
