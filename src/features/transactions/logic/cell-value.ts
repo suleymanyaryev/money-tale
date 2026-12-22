@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount } from '@/shared/money/money'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
+import { categoryByName, transferHelp } from './category-by-name'
 import { readDay } from './days'
 import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
@@ -173,7 +174,13 @@ export function readCell(
       return readItem(typed, lists, row)
     }
     case 'category': {
-      const category = named(lists.categories)
+      const category = categoryByName(
+        lists.categories.filter(({ archived }) => !archived),
+        typed,
+      )
+      if (category?.id === 'transfer') {
+        return { ok: false, reason: transferHelp }
+      }
       return !typed || category
         ? { ok: true, change: { categoryId: category?.id ?? null } }
         : {

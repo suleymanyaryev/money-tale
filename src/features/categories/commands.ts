@@ -6,6 +6,7 @@ import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { useChosenCategory } from './stores/chosen-category'
 import { mergeChoices } from './logic/merge-choices'
+import { ownCategories } from './logic/own-categories'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
 import { openMergeSelect } from './utils/open-merge-select'
 import { startNewCategory } from './utils/start-new-category'
@@ -18,7 +19,9 @@ export function useCategoryCommands() {
   })
   // The chosen category is not visible on other pages.
   const chosenId = useChosenCategory((state) => state.chosen)
-  const categories = useLiveQuery(categoriesQuery)
+  const stored = useLiveQuery(categoriesQuery)
+  // Without the built-in ones, which no command is for.
+  const categories = useMemo(() => stored && ownCategories(stored), [stored])
   const chosen = onCategoriesPage ? categories?.find(({ id }) => id === chosenId) : undefined
   const parentArchived = categories?.find(({ id }) => id === chosen?.parent_id)?.archived
   const hasChildren = chosen && categories?.some(({ parent_id }) => parent_id === chosen.id)

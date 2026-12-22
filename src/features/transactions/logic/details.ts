@@ -60,8 +60,8 @@ export const detailDate = (date: string) =>
 
 interface StoredContext {
   currency: CurrencyCode
-  /** Missing when the transaction has no category. */
-  categoryKind: 'expense' | 'income' | undefined
+  /** Missing when the transaction has no category, null for the built-in Transfer. */
+  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
   /** Missing when the transaction has no event. */
@@ -82,6 +82,9 @@ export function storedAs(
       return namedOne('product', productName)
     }
     case 'category': {
+      if (categoryKind === null) {
+        return 'built in, neither expense nor income'
+      }
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
     }
     case 'amount': {

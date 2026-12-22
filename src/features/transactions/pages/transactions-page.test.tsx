@@ -3633,6 +3633,60 @@ const choose = (
   date = 'Today 18 December 2026',
 ) => user.click(rowOf(date, text))
 
+const offeredNames = () =>
+  within(screen.getByRole('listbox', { name: 'Suggestions' }))
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+
+describe('the built-in categories', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('cash', 'Cash', 100_000)]
+    stored.categories = [
+      category('transport', 'Transport'),
+      category('transfer', 'Transfer', { kind: null }),
+      category('commission', 'Commission'),
+    ]
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'transport' })]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  })
+
+  it('save an expense in Commission from the quick line, which never offers Transfer', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+
+    await user.type(quickLine(), 'commission 5{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'commission', amount: 500 }),
+    )
+  })
+
+  it('offer Commission and not Transfer in a cell of the grid', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/transport 5{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllll{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('n')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+  })
+
+  it('offer Commission and not Transfer in the details', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Transport/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('n')
+    expect(offeredNames()).toEqual(['Transport', 'Commission'])
+  })
+})
+
 describe('the details pane', () => {
   beforeEach(() => {
     stored.wallets = [
