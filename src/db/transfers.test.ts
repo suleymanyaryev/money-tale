@@ -17,7 +17,7 @@ import {
   deleteTransfer,
   restoreTransfer,
   transferIdOf,
-  wholeTransfersQuery,
+  transactionsWithTransferPartsQuery,
   type TransferChange,
 } from './transfers'
 import { archiveWallet, saveWallet, walletsQuery } from './wallets'
@@ -249,12 +249,12 @@ describe('adding an exchange', () => {
   })
 
   it('gives each half of the month its own amount and the other one', async () => {
-    await addTransfer(draft(exchange))
+    const { out, into } = await addTransfer(draft(exchange))
     expect(await month('dollars')).toMatchObject([
-      { amount: -10_000, otherWalletId: 'cash', otherAmount: 195_000 },
+      { amount: -10_000, otherId: into.id, otherWalletId: 'cash', otherAmount: 195_000 },
     ])
     expect(await month('cash')).toMatchObject([
-      { amount: 195_000, otherWalletId: 'dollars', otherAmount: -10_000 },
+      { amount: 195_000, otherId: out.id, otherWalletId: 'dollars', otherAmount: -10_000 },
     ])
   })
 
@@ -344,7 +344,7 @@ const addRates = () =>
   )
 
 const whole = async (id: string) => {
-  const { sql, parameters } = wholeTransfersQuery([id]).compile()
+  const { sql, parameters } = transactionsWithTransferPartsQuery([id]).compile()
   return tx.getAll<{ id: string }>(sql, [...(parameters as string[])])
 }
 

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
-import { runUndo, useUndoStore } from './undo-store'
+import { runAction, useUndoStore } from './undo-store'
 
 const showFor = 6000
 
@@ -22,7 +22,7 @@ export function UndoMessage() {
     return () => clearTimeout(timer)
   }, [message, focused])
 
-  const undo = message?.undo
+  const action = message?.action
   const label = message?.label
   const commands = useMemo<Command[]>(
     () => [
@@ -30,11 +30,11 @@ export function UndoMessage() {
         id: 'undo',
         title: label ?? 'Undo',
         shortcut: 'prefix u',
-        usable: undo !== undefined,
-        run: () => void runUndo(undo!),
+        usable: action !== undefined,
+        run: () => void runAction(action!),
       },
     ],
-    [undo, label],
+    [action, label],
   )
   useCommands(commands)
 
@@ -47,8 +47,8 @@ export function UndoMessage() {
           onBlur={() => setFocused(undefined)}
         >
           <p className="min-w-0 flex-1">{message.text}</p>
-          {undo && (
-            <Button onClick={() => void runUndo(undo)}>
+          {action && (
+            <Button onClick={() => void runAction(action)}>
               {label ?? 'Undo'} {label && <Kbd shortcut="prefix u" />}
             </Button>
           )}

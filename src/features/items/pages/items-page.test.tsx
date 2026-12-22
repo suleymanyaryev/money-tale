@@ -224,7 +224,7 @@ describe('merging', () => {
     await waitFor(() => expect(useChosenItem.getState().chosen).toBe('potato'))
     expect(message()?.text).toBe('“Apple” merged into “potato”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreItem).toHaveBeenCalledWith(removed, 'what moved')
   })
 
@@ -261,12 +261,12 @@ describe('merging', () => {
     render(<ItemsPage />)
     await choose(user, 'Apple')
     await merge(user, 'potato')
-    await waitFor(() => expect(message()?.undo).toBeDefined())
-    await message()?.undo?.()
+    await waitFor(() => expect(message()?.action).toBeDefined())
+    await message()?.action?.()
 
     expect(message()).toEqual({
       text: 'Not undone. Another item already has this name.',
-      undo: undefined,
+      action: undefined,
     })
   })
 })
@@ -286,7 +286,7 @@ describe('deleting', () => {
     expect(deleteItem).toHaveBeenCalledWith('apple')
     await waitFor(() => expect(message()?.text).toBe('Item deleted.'))
     expect(useChosenItem.getState().chosen).toBeUndefined()
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreItem).toHaveBeenCalledWith(row)
   })
 
@@ -312,8 +312,8 @@ describe('deleting', () => {
     render(<ItemsPage />)
     await choose(user, 'Apple')
     await pressDelete(user)
-    await waitFor(() => expect(message()?.undo).toBeDefined())
-    await message()?.undo?.()
+    await waitFor(() => expect(message()?.action).toBeDefined())
+    await message()?.action?.()
 
     expect(message()?.text).toBe('Not undone. The parent no longer exists.')
   })
@@ -427,7 +427,7 @@ describe('the products of an item', () => {
 
     expect(saveProduct).toHaveBeenCalledExactlyOnceWith('lays', { itemId: 'labneh' })
     await waitFor(() => expect(message()?.text).toBe('“Lays” moved to “Labneh cheese”.'))
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(saveProduct).toHaveBeenLastCalledWith('lays', { itemId: 'potato' })
   })
 
@@ -453,7 +453,7 @@ describe('the products of an item', () => {
 
     expect(mergeProduct).toHaveBeenCalledWith('lays', 'gala')
     await waitFor(() => expect(message()?.text).toBe('“Lays” merged into “Gala”.'))
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreProduct).toHaveBeenCalledWith(row, 'what moved')
   })
 
@@ -467,7 +467,7 @@ describe('the products of an item', () => {
     await press(user, 'Delete Laus')
     expect(deleteProduct).toHaveBeenCalledWith('laus')
     await waitFor(() => expect(message()?.text).toBe('Product deleted.'))
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreProduct).toHaveBeenCalledWith(row)
   })
 

@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { convertMinor } from '@/shared/money/money'
 
 /**
@@ -11,5 +12,5 @@ export function rowValue(
   if (!inMain) {
     return row.amount
   }
-  return row.categoryId === 'transfer' ? 0 : convertMinor(row.amount, row.rate)
+  return row.categoryId === transferCategory.id ? 0 : convertMinor(row.amount, row.rate)
 }

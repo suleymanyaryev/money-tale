@@ -19,7 +19,8 @@ import { dayHeading } from '../logic/days'
 import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine, type LastUsed, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine, type LastUsed } from '../logic/quick-line'
+import type { ReceiptValues } from '../logic/read-pieces'
 import { enterLines, lineAt } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
@@ -201,7 +202,7 @@ export function QuickLine({
       showMessage(savedOn)
     }
     for (const transfer of saved) {
-      if (!('toWalletId' in transfer) || transfer.amountIn === null) {
+      if (transfer.kind !== 'transfer' || transfer.amountIn === null) {
         continue
       }
       const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer

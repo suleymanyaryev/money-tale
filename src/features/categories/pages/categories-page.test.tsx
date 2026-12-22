@@ -352,7 +352,7 @@ describe('archiving and bringing back', () => {
 
     expect(archiveCategory).toHaveBeenCalledWith('food')
     expect(useUndoStore.getState().message?.text).toBe('Category archived.')
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(unarchiveCategories).toHaveBeenCalledWith(['food', 'bread'])
   })
 
@@ -362,7 +362,7 @@ describe('archiving and bringing back', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
     await user.click(within(pane()).getByRole('button', { name: 'Archive' }))
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
 
     expect(useUndoStore.getState().message?.text).toBe('Not undone. “Food” is archived.')
   })
@@ -498,7 +498,7 @@ describe('deleting', () => {
     expect(deleteCategory).toHaveBeenCalledWith('bread')
     await waitFor(() => expect(useChosenCategory.getState().chosen).toBeUndefined())
     expect(useUndoStore.getState().message?.text).toBe('Category deleted.')
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(restoreCategory).toHaveBeenCalledWith(storedBread())
   })
 
@@ -514,7 +514,7 @@ describe('deleting', () => {
     await waitFor(() =>
       expect(useUndoStore.getState().message).toEqual({
         text: '“Food” has children. Move or delete its children first.',
-        undo: undefined,
+        action: undefined,
       }),
     )
     expect(useChosenCategory.getState().chosen).toBe('food')
@@ -541,12 +541,12 @@ describe('deleting', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
     await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(useUndoStore.getState().message?.undo).toBeDefined())
-    await useUndoStore.getState().message?.undo?.()
+    await waitFor(() => expect(useUndoStore.getState().message?.action).toBeDefined())
+    await useUndoStore.getState().message?.action?.()
 
     expect(useUndoStore.getState().message).toEqual({
       text: 'Not undone. Another category here already has this name.',
-      undo: undefined,
+      action: undefined,
     })
   })
 })
@@ -571,7 +571,7 @@ describe('merging', () => {
     await waitFor(() => expect(useChosenCategory.getState().chosen).toBe('home'))
     expect(useUndoStore.getState().message?.text).toBe('“Apples” merged into “Home”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(restoreCategory).toHaveBeenCalledWith(removed, ['t1', 't2'])
   })
 

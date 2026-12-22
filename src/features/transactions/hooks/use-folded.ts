@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useGrid } from '../stores/grid'
 
 const desktop = '(min-width: 64rem)'
 
@@ -7,7 +7,7 @@ const roomForAll = 1024
 
 /** Whether the grid has no room for the Event and Note columns. Below the desktop layout it scrolls instead. */
 export function useFolded(beforeFold: (grid: HTMLElement) => void) {
-  const [folded, setFolded] = useState(false)
+  const folded = useGrid((state) => state.folded)
 
   function watchWidth(grid: HTMLElement | null) {
     if (!grid) {
@@ -22,7 +22,7 @@ export function useFolded(beforeFold: (grid: HTMLElement) => void) {
       if (narrow) {
         beforeFold(grid)
       }
-      setFolded(narrow)
+      useGrid.setState({ folded: narrow })
     }
     // Once before the first paint, so the columns do not show and go.
     measure()

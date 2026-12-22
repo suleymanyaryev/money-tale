@@ -59,14 +59,18 @@ export function TransactionsList({
   month,
   cards,
   addingDate,
-  newId,
+  newId: newRowId,
 }: TransactionsListProps) {
-  const chosenId = useList((state) => state.chosen)
+  const rows = cards.flatMap((card) => card.rows)
+  // One wallet's list may have the other half of a transfer than the one that was entered or chosen.
+  const listedId = (id: string | undefined) =>
+    id && (rows.find((row) => row.id === id || row.otherId === id)?.id ?? id)
+  const newId = listedId(newRowId)
+  const chosenId = listedId(useList((state) => state.chosen))
   const receiptRow = useList((state) => state.receiptRow)
-  const gridRowId = useGrid((state) => state.selected?.rowId)
+  const gridRowId = listedId(useGrid((state) => state.selected?.rowId))
   const boxRef = useRef<HTMLDivElement>(null)
   const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
-  const rows = cards.flatMap((card) => card.rows)
   const stops = cards.flatMap(({ entries }) => listStops(entries))
   const chosenStop = chosenId && transactionStop(chosenId)
   const currentStop = receiptRow ? receiptStop(receiptRow) : chosenStop

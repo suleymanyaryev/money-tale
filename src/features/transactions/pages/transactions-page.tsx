@@ -15,7 +15,7 @@ import {
   lastUnitOfItemsQuery,
   transactionsOfMonthQuery,
 } from '@/db/transactions'
-import { wholeTransfersQuery } from '@/db/transfers'
+import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
@@ -96,7 +96,7 @@ export function TransactionsPage() {
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useTransactions(wholeTransfersQuery(chosenId ? [chosenId] : []))
+  const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -226,7 +226,8 @@ export function TransactionsPage() {
           >
             <section aria-label="Transaction" className="min-h-0 overflow-auto">
               <BackToList />
-              <div className="px-5 pt-4 pb-5">
+              {/* On a phone the last fields can be scrolled out from under the message at the bottom. */}
+              <div className="px-5 pt-4 pb-36 lg:pb-5">
                 <ChosenDetails
                   rows={chosenRows}
                   receipt={chosenReceipt}

@@ -433,7 +433,7 @@ describe('archiving from the pane', () => {
     expect(archiveWallet).toHaveBeenCalledWith('2')
     expect(useUndoStore.getState().message?.text).toBe('Wallet archived.')
 
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(unarchiveWallet).toHaveBeenCalledWith('2')
   })
 
@@ -445,7 +445,7 @@ describe('archiving from the pane', () => {
     await user.click(pane.getByRole('button', { name: 'Archive' }))
     expect(useUndoStore.getState().message).toEqual({
       text: 'A wallet with money in it cannot be archived.',
-      undo: undefined,
+      action: undefined,
     })
     expect(screen.queryByText('Another wallet already has this name.')).toBeNull()
   })
@@ -463,7 +463,7 @@ describe('deleting from the pane', () => {
   it('puts the same row back on Undo', async () => {
     const { user, pane } = await choose(/Card/)
     await user.click(pane.getByRole('button', { name: 'Delete' }))
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(restoreWallet).toHaveBeenCalledWith({ id: '2', name: 'Card' })
   })
 
@@ -471,7 +471,7 @@ describe('deleting from the pane', () => {
     restoreWallet.mockRejectedValueOnce(new NameTakenError('used'))
     const { user, pane } = await choose(/Card/)
     await user.click(pane.getByRole('button', { name: 'Delete' }))
-    await useUndoStore.getState().message?.undo?.()
+    await useUndoStore.getState().message?.action?.()
     expect(useUndoStore.getState().message?.text).toBe(
       'Not undone. Another wallet is called “Card” now.',
     )

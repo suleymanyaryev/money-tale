@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
-import { exchangeRate, exchangeRateText, type Side } from './exchange-rate'
+import { transferRate, transferRateText, type Side } from './transfer-rate'
 import { listRate, type RateList } from './list-rate'
 
 export interface Exchange {
@@ -36,12 +36,12 @@ export function rateOffer({ date, out, into }: Exchange, rates: RateList): RateO
   ) {
     return
   }
-  const got = exchangeRate(out, into, rates.main)
+  const got = transferRate(out, into, rates.main)
   const yours = listed === undefined ? '' : ` (your rate: ${listed})`
   return {
     currency,
     rate: got.rate,
     startDate: date,
-    text: `${exchangeRateText(got)}${yours}. Make it the current rate?`,
+    text: `${transferRateText(got)}${yours}. Make it the current rate?`,
   }
 }

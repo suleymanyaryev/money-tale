@@ -1,11 +1,14 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, formatAmount } from '@/shared/money/money'
+import { signedAmount, unsignedAmount } from './amount-text'
 import { readCell, type CellField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
-import { detailDate, linked, signedAmount } from './details'
-import { exchangeRate, exchangeRateText } from './exchange-rate'
+import { detailDate, linked } from './details'
+import { transferRate, transferRateText } from './transfer-rate'
 import { tagsText } from './marker-text'
+import type { Wallet } from './wallet'
 
 /** The stored rows of one transfer. */
 export interface Transfer {
@@ -17,28 +20,28 @@ export interface Transfer {
 }
 
 export function transferOf(rows: ListedTransaction[]): Transfer {
-  const halves = rows.filter(({ categoryId }) => categoryId === 'transfer')
+  const halves = rows.filter(({ categoryId }) => categoryId === transferCategory.id)
   return {
     out: halves.find(({ amount }) => amount < 0)!,
     into: halves.find(({ amount }) => amount > 0)!,
-    fee: rows.find(({ categoryId }) => categoryId !== 'transfer'),
+    fee: rows.find(({ categoryId }) => categoryId !== transferCategory.id),
   }
 }
 
-/** `exchange rate` is worked out and never typed, unlike the `rate` of an ordinary transaction. */
+/** `transfer rate` is worked out and never typed, unlike the `rate` of an ordinary transaction. */
 export const transferFields = [
   'from',
   'to',
   'amount out',
   'amount in',
-  'exchange rate',
+  'transfer rate',
   'fee',
   'tags',
   'date',
   'note',
 ] as const
 export type TransferField = (typeof transferFields)[number]
-export type TypedTransferField = Exclude<TransferField, 'exchange rate'>
+export type TypedTransferField = Exclude<TransferField, 'transfer rate'>
 
 /** The field of an ordinary transaction that is typed in the same way. */
 export const typedAs: Record<TypedTransferField, CellField> = {
@@ -53,18 +56,17 @@ export const typedAs: Record<TypedTransferField, CellField> = {
 }
 
 interface Lists {
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  wallets: Wallet[]
   tags: { id: string; name: string }[]
 }
 
 /** The wallets of the two halves. A fee is of the from wallet. */
-export function walletsOf({ out, into }: Transfer, wallets: Lists['wallets']) {
+export function walletsOf({ out, into }: Transfer, wallets: Wallet[]) {
   const from = wallets.find(({ id }) => id === out.walletId)!
   const to = wallets.find(({ id }) => id === into.walletId)!
   return { from, to, isExchange: from.currency !== to.currency }
 }
 
-/** What editing the field starts from. */
 export function transferText(
   transfer: Transfer,
   field: TypedTransferField,
@@ -100,10 +102,6 @@ export function transferText(
   }
 }
 
-const unsigned = (minor: number, currency: CurrencyCode) =>
-  `${formatAmount(Math.abs(minor), currency)} ${currency}`
-
-/** What the pane shows for the field. Empty with nothing stored. */
 export function shownTransferValue(
   transfer: Transfer,
   field: TransferField,
@@ -113,14 +111,14 @@ export function shownTransferValue(
   const { from, to } = walletsOf(transfer, lists.wallets)
   switch (field) {
     case 'amount out': {
-      return unsigned(out.amount, from.currency)
+      return unsignedAmount(out.amount, from.currency)
     }
     case 'amount in': {
-      return unsigned(into.amount, to.currency)
+      return unsignedAmount(into.amount, to.currency)
     }
-    case 'exchange rate': {
-      return exchangeRateText(
-        exchangeRate(
+    case 'transfer rate': {
+      return transferRateText(
+        transferRate(
           { currency: from.currency, amount: -out.amount },
           { currency: to.currency, amount: into.amount },
           mainCurrency,
@@ -128,7 +126,7 @@ export function shownTransferValue(
       )
     }
     case 'fee': {
-      return fee ? unsigned(fee.amount, from.currency) : ''
+      return fee ? unsignedAmount(fee.amount, from.currency) : ''
     }
     case 'date': {
       return detailDate(out.date)
@@ -142,20 +140,15 @@ export function shownTransferValue(
   }
 }
 
-/** What is kept for the field, in words and never as an id. */
-export function transferStoredAs(
-  transfer: Transfer,
-  field: TransferField,
-  wallets: Lists['wallets'],
-) {
+export function transferStoredAs(transfer: Transfer, field: TransferField, wallets: Wallet[]) {
   const { out, into, fee } = transfer
   const { from, to, isExchange } = walletsOf(transfer, wallets)
   switch (field) {
     case 'from': {
-      return `lost ${unsigned(out.amount, from.currency)}`
+      return `lost ${unsignedAmount(out.amount, from.currency)}`
     }
     case 'to': {
-      return `gained ${unsigned(into.amount, to.currency)}`
+      return `gained ${unsignedAmount(into.amount, to.currency)}`
     }
     case 'amount out': {
       return isExchange
@@ -165,7 +158,7 @@ export function transferStoredAs(
     case 'amount in': {
       return signedAmount(into.amount, to.currency)
     }
-    case 'exchange rate': {
+    case 'transfer rate': {
       return 'worked out, not kept'
     }
     case 'fee': {
@@ -224,7 +217,6 @@ export function readTransferField(
   return { ok: true, change: changes[field] }
 }
 
-/** The transfer in the quick line's shorthand. */
 export function transferAsQuickLine(transfer: Transfer, lists: Lists) {
   const { from, to, isExchange } = walletsOf(transfer, lists.wallets)
   const { out, fee } = transfer

@@ -30,6 +30,7 @@ const row = (id: string, date: string, amount: number, rate = 1): MonthTransacti
   receiptId: null,
   position: null,
   transferId: null,
+  otherId: null,
   otherWalletId: null,
   otherAmount: null,
 })

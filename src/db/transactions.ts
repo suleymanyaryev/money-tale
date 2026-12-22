@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { sql } from 'kysely'
 import { periodProblem } from '@/shared/date/period'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
@@ -15,7 +16,8 @@ import type { Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
 
 /** 1 or 0. A refund has no column of its own (docs/adr/0004-the-amount-is-signed.md). */
-const refundColumn = sql<number>`(transactions.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = transactions.category_id AND categories.kind = 'expense'))`
+export const refundSql = (transaction: string) =>
+  `(${transaction}.amount > 0 AND EXISTS (SELECT 1 FROM categories WHERE categories.id = ${transaction}.category_id AND categories.kind = 'expense'))`
 
 export const transactionColumns = [
   'id',
@@ -43,7 +45,7 @@ export const transactionColumns = [
   'original_amount as originalAmount',
   'original_currency as originalCurrency',
   'transfer_id as transferId',
-  refundColumn.as('refund'),
+  sql.raw<number>(refundSql('transactions')).as('refund'),
 ] as const
 
 /**
@@ -73,6 +75,7 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
         .whereRef('other.category_id', '=', 'transactions.category_id')
         .whereRef('other.id', '!=', 'transactions.id')
       return [
+        otherHalf.select('other.id').as('otherId'),
         otherHalf.select('other.wallet_id').as('otherWalletId'),
         otherHalf.select('other.amount').as('otherAmount'),
       ]
@@ -661,7 +664,7 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
 }
 
 async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
-  if (id === 'transfer') {
+  if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
   await assertExists(tx, 'categories', id, 'The category')

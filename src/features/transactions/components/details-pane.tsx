@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
+import { signedAmount } from '../logic/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
@@ -11,7 +12,6 @@ import {
   detailFields,
   impliedRateText,
   pricePerUnitText,
-  signedAmount,
 } from '../logic/details'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'

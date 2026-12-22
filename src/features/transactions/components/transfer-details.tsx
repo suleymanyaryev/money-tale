@@ -1,9 +1,8 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import type { ComponentProps } from 'react'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
-import { detailDate, signedAmount } from '../logic/details'
+import { signedAmount, unsignedAmount } from '../logic/amount-text'
+import { detailDate } from '../logic/details'
 import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import {
@@ -17,6 +16,7 @@ import {
   type TransferField,
   type TypedTransferField,
 } from '../logic/transfer-details'
+import type { Wallet } from '../logic/wallet'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { editTransfer, transferEditStart } from '../utils/edit-transfer'
@@ -29,7 +29,7 @@ const titles: Record<TransferField, string> = {
   to: 'To',
   'amount out': 'Amount out',
   'amount in': 'Amount in',
-  'exchange rate': 'Rate',
+  'transfer rate': 'Rate',
   fee: 'Fee',
   tags: 'Tags',
   date: 'Date',
@@ -41,7 +41,7 @@ interface TransferDetailsProps {
   today: string
   names: MarkerNames
   /** Every one, archived ones too, because a transfer may keep one. */
-  wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
+  wallets: Wallet[]
   rates: RateList
 }
 
@@ -49,7 +49,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
   const { out, into } = transfer
   const { from, to, isExchange } = walletsOf(transfer, wallets)
   const fields = transferFields.filter(
-    (field) => isExchange || (field !== 'amount in' && field !== 'exchange rate'),
+    (field) => isExchange || (field !== 'amount in' && field !== 'transfer rate'),
   )
   const { current, editing, focusRef, onKeyDown, endEdit } = useDetailsFields(
     transferFields,
@@ -78,7 +78,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
   }
 
   const editorOf = (field: TransferField, initial: string) =>
-    field !== 'exchange rate' && (
+    field !== 'transfer rate' && (
       <CellEditor
         field={typedAs[field]}
         name={field}
@@ -99,7 +99,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
             <span className="text-good">{signedAmount(into.amount, to.currency)}</span>
           </>
         ) : (
-          `${formatAmount(into.amount, to.currency)} ${to.currency}`
+          unsignedAmount(into.amount, to.currency)
         )
       }
       onKeyDown={(event) =>

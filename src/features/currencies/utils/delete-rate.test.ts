@@ -23,7 +23,7 @@ describe('deleting a rate', () => {
     expect(deleteRate).toHaveBeenCalledWith('r1')
     expect(message()?.text).toBe('Rate deleted.')
 
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreRate).toHaveBeenCalledWith(row)
   })
 
@@ -32,22 +32,22 @@ describe('deleting a rate', () => {
       new IntegrityError('There is a rate for the same currency and date again.'),
     )
     await deleteRateWithUndo('r1')
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(message()?.text).toBe(
       'Not undone. There is a rate for the same currency and date again.',
     )
-    expect(message()?.undo).toBeUndefined()
+    expect(message()?.action).toBeUndefined()
   })
 
   it('lets the shared message report a failure that is not a refusal', async () => {
     restoreRate.mockRejectedValueOnce(new Error('disk full'))
     await deleteRateWithUndo('r1')
-    await expect(message()?.undo?.()).rejects.toThrow('disk full')
+    await expect(message()?.action?.()).rejects.toThrow('disk full')
   })
 
   it('says so when the rate cannot be deleted', async () => {
     deleteRate.mockRejectedValueOnce(new Error('disk full'))
     await deleteRateWithUndo('r1')
-    expect(message()).toEqual({ text: 'Could not delete the rate.', undo: undefined })
+    expect(message()).toEqual({ text: 'Could not delete the rate.', action: undefined })
   })
 })

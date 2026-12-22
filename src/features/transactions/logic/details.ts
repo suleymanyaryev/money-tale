@@ -2,6 +2,7 @@ import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
+import { signedAmount } from './amount-text'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
@@ -49,9 +50,6 @@ export function markText(field: MarkField, row: ListedTransaction) {
   const isOn = field === 'refund' ? row.refund : row.toFinish
   return isOn ? 'yes' : 'no'
 }
-
-export const signedAmount = (minor: number, currency: CurrencyCode) =>
-  `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
 
 /** Empty with no quantity. */
 export function pricePerUnitText(

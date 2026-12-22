@@ -1,38 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedTransaction } from './day-cards'
 import { readTransferCell, transferCellText } from './transfer-cells'
 import { transferOf } from './transfer-details'
+import { outHalf as row } from './transfer-fixture'
 
-const row: ListedTransaction = {
-  id: 'out',
-  date: '2026-12-18',
-  walletId: 'cash',
-  amount: -52_000,
-  rate: 1,
-  categoryId: 'transfer',
-  itemId: null,
-  productId: null,
-  personIds: [],
-  tagIds: ['gift'],
-  eventId: null,
-  shopId: null,
-  note: 'savings',
-  toFinish: 0,
-  priceBeforeDiscount: null,
-  refund: 0,
-  quantity: null,
-  unitId: null,
-  sizeQuantity: null,
-  sizeUnitId: null,
-  periodStart: null,
-  periodEnd: null,
-  originalAmount: null,
-  originalCurrency: null,
-  createdAt: 'a',
-  receiptId: null,
-  position: null,
-  transferId: 'transfer-1',
-}
 const into = { ...row, id: 'into', walletId: 'home', amount: 52_000 }
 const transfer = transferOf([row, into])
 const exchange = transferOf([

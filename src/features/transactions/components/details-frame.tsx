@@ -12,7 +12,6 @@ interface DetailsFrameProps {
   quickLine: string
 }
 
-/** What the details of a transaction and of a transfer have around their own fields. */
 export function DetailsFrame({
   title,
   about,

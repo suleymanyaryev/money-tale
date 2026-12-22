@@ -1130,10 +1130,6 @@ describe('the original amount', () => {
 })
 
 const refunded = (extra = {}) => addTransaction(draft({ refund: true, ...extra }))
-const read = (query: { compile: () => { sql: string; parameters: readonly unknown[] } }) => {
-  const { sql, parameters } = query.compile()
-  return tx.getAll<Record<string, unknown>>(sql, [...parameters])
-}
 
 describe('a refund', () => {
   const needsExpense = 'A refund needs an expense category.'
@@ -1153,7 +1149,7 @@ describe('a refund', () => {
     await addTransaction(draft({ amount: 5000 }))
     await refunded({ amount: 1200 })
 
-    const wallets = await read(walletsQuery)
+    const wallets = await compiled(walletsQuery)
     expect(wallets.find(({ id }) => id === seed.tmtWallet)).toMatchObject({ balance: -3800 })
   })
 
@@ -1165,7 +1161,7 @@ describe('a refund', () => {
     const ids = [back.id, out.id, income.id, none.id]
 
     for (const query of [transactionsOfMonthQuery('2026-12'), transactionsByIdsQuery(ids)]) {
-      const rows = await read(query)
+      const rows = await compiled(query)
       expect(ids.map((id) => rows.find((row) => row.id === id)!.refund)).toEqual([1, 0, 0, 0])
     }
   })

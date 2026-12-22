@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine, type ReceiptValues } from './quick-line'
+import { readQuickLine } from './quick-line'
+import type { ReceiptValues } from './read-pieces'
 
 const categories: { id: string; name: string; kind: 'expense' | 'income' | null }[] = [
   { id: 'taxi', name: 'Taxi', kind: 'expense' },
@@ -127,6 +128,7 @@ const unreadable = (text: string) =>
 describe('reading an amount', () => {
   it('reads a bare number into minor units of the wallet currency', () => {
     expect(read('20').draft).toEqual({
+      kind: 'transaction',
       date: '2026-12-10',
       walletId: 'cash',
       amount: 2000,
@@ -1905,6 +1907,7 @@ const readSingleExample = (text: string) =>
 
 describe('the example single lines of the feature scope', () => {
   const blank = {
+    kind: 'transaction',
     date: '2026-12-10',
     walletId: 'cash',
     itemId: null,
@@ -1969,6 +1972,7 @@ describe('the example single lines of the feature scope', () => {
     const reading = readSingleExample('$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar')
 
     expect(reading.transferDraft).toEqual({
+      kind: 'transfer',
       date: '2026-12-10',
       fromWalletId: 'usd',
       toWalletId: 'cash',

@@ -4,6 +4,7 @@ import type { TransferLine } from './read-transfer'
 import { enterLines, lineAt } from './several-lines'
 
 const draft = (note: string): TransactionLine => ({
+  kind: 'transaction',
   date: '2026-12-18',
   walletId: 'cash',
   amount: 500,
@@ -51,6 +52,7 @@ describe('entering several lines', () => {
 
   it('saves a transfer among ordinary lines, in its place', async () => {
     const transferDraft = {
+      kind: 'transfer' as const,
       date: '2026-12-18',
       fromWalletId: 'cash',
       toWalletId: 'home',

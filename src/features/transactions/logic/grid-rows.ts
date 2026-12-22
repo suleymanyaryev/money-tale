@@ -151,18 +151,21 @@ const followIds = (ids: string[], before: string[], after: string[]) => [
   ...after.filter((id) => !before.includes(id) && !ids.includes(id)),
 ]
 
-/** What a line takes from the header but can have its own of. */
-export type LineValues = Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds'>
+/** What a line takes from the header but can have its own of, and the rate typed for its wallet. */
+export type LineValues = Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds' | 'rate'>
 
-/** The rule for a stored line: what is the row's own stays, and people and tags go one by one. */
+/**
+ * The rule for a stored line: what is the row's own stays, and people and tags go one by one. The
+ * change has no rate when its wallet is of another currency than the old one.
+ */
 export function followHeader<T extends LineValues>(
   row: T,
   old: LineValues,
-  { walletId, eventId, personIds, tagIds }: CellChange,
+  { walletId, eventId, personIds, tagIds, rate }: CellChange,
 ): T {
   return {
     ...row,
-    ...(walletId && row.walletId === old.walletId && { walletId }),
+    ...(walletId && row.walletId === old.walletId && { walletId, ...(rate === null && { rate }) }),
     ...(eventId !== undefined && row.eventId === old.eventId && { eventId }),
     ...(personIds &&
       row.personIds && { personIds: followIds(row.personIds, old.personIds ?? [], personIds) }),

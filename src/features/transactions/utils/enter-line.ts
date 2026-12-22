@@ -11,7 +11,7 @@ const joinBatch = (id: string) => useBatch.setState(({ ids }) => ({ ids: [...ids
 
 export async function enterLine(line: TransactionLine | TransferLine, onReceipt: boolean) {
   try {
-    if ('toWalletId' in line) {
+    if (line.kind === 'transfer') {
       const { out } = await addTransfer(line)
       joinBatch(out.id)
     } else if (onReceipt) {

@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -98,7 +99,7 @@ export function DayCard({
                 key={entry.half.id}
                 half={entry.half}
                 fee={entry.fee}
-                look={looks.get('transfer')}
+                look={looks.get(transferCategory.id)}
                 names={names}
                 wallets={wallets}
                 bothHalves={showWallet}

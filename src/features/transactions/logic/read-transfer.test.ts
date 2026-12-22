@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine, type ReceiptValues } from './quick-line'
+import { readQuickLine } from './quick-line'
+import type { ReceiptValues } from './read-pieces'
 
 const read = (text: string, receipt?: ReceiptValues) =>
   readQuickLine({
@@ -52,11 +53,15 @@ const refused = (text: string, receipt?: ReceiptValues) =>
     piece.kind === 'unreadable' ? [[text.slice(piece.start, piece.end), piece.reason]] : [],
   )
 
+/** The list that the name at the end of a transfer line is suggested from. */
+const typing = (word: string) => read(`$cash > $home_balance 520 ${word}`).typing?.list
+
 describe('a transfer line', () => {
   it('reads two wallets, the amount, and the date at the top', () => {
     const reading = read('$cash > $home_balance 520')
 
     expect(reading.transferDraft).toEqual({
+      kind: 'transfer',
       date: '2026-12-10',
       fromWalletId: 'cash',
       toWalletId: 'home',
@@ -91,6 +96,7 @@ describe('a transfer line', () => {
     expect(
       read('$cash > $home_balance #gift date:12-17 520 #home-ag ; for the roof').transferDraft,
     ).toEqual({
+      kind: 'transfer',
       date: '2026-12-17',
       fromWalletId: 'cash',
       toWalletId: 'home',
@@ -161,6 +167,18 @@ describe('a transfer line', () => {
     ['$cash > $home_balance 520 -10%', '-10%', 'A transfer has no discount.'],
     ['$cash > $home_balance 520 period:2026-10', 'period:2026-10', 'A transfer has no period.'],
     ['$cash > $home_balance 520 ?', '?', 'A transfer has no ? mark.'],
+    ['$cash > $home_balance 520 flour 5kg', 'flour 5kg', 'A transfer has no item.'],
+    ['$cash > $home_balance 520 @ali', '@ali', 'A transfer has no person.'],
+    ['$cash > $home_balance 520 @', '@', 'A transfer has no person.'],
+    ['$cash > $home_balance 520 ^nowruz', '^nowruz', 'A transfer has no event.'],
+    ['$cash > $home_balance 520 shop:bazaar', 'shop:bazaar', 'A transfer has no shop.'],
+    ['$cash > $home_balance 520 /food', '/food', 'A transfer has no category.'],
+    ['$cash > $home_balance 520 *3', '*3', 'A transfer has no price per unit.'],
+    ['$cash > $home_balance 520 x2.5.1', 'x2.5.1', 'A transfer has no quantity.'],
+    ['$cash > $home_balance 520 was:x', 'was:x', 'A transfer has no discount.'],
+    ['$cash > $home_balance 520 orig:50', 'orig:50', 'A transfer has no original amount.'],
+    ['$cash > $home_balance 520 period:10', 'period:10', 'A transfer has no period.'],
+    ['$cash > $home_balance 520 !back', '!back', 'A transfer has no !refund mark.'],
   ])('%s marks its own piece', (text, piece, reason) => {
     expect(refused(text)).toEqual([[piece, reason]])
     expect(read(text).cannotSave).toBe(reason)
@@ -187,6 +205,7 @@ describe('a transfer line', () => {
 
   it('takes a fee on an exchange, in the from wallet’s currency', () => {
     expect(read('$dollars > $cash 100 = 1950 fee:5').transferDraft).toEqual({
+      kind: 'transfer',
       date: '2026-12-10',
       fromWalletId: 'dollars',
       toWalletId: 'cash',
@@ -203,20 +222,20 @@ describe('a transfer line', () => {
     expect(read('$dollars > $cash 100 = 1950').transferFields).toMatchObject({
       toCurrency: 'TMT',
       amountIn: 195_000,
-      exchangeRate: rate,
+      transferRate: rate,
       rateSource: 'worked out',
     })
-    expect(read('$cash > $dollars 1950 = 100').transferFields?.exchangeRate).toEqual(rate)
+    expect(read('$cash > $dollars 1950 = 100').transferFields?.transferRate).toEqual(rate)
     expect(read('$cash > $dollars 1950 rate:19.5').transferFields).toMatchObject({
       toCurrency: 'USD',
       amountIn: 10_000,
-      exchangeRate: rate,
+      transferRate: rate,
       rateSource: 'typed',
     })
   })
 
   it('shows the rate with neither wallet in the main currency per one unit that left', () => {
-    expect(read('$dollars > $euros 100 = 92').transferFields?.exchangeRate).toEqual({
+    expect(read('$dollars > $euros 100 = 92').transferFields?.transferRate).toEqual({
       of: 'USD',
       in: 'EUR',
       rate: 0.92,
@@ -270,6 +289,37 @@ describe('a transfer line', () => {
   it.each(['!refund', 'orig:50tmt', 'orig:50usd', 'rate:19.5'])('refuses %s', (piece) => {
     const [first] = refused(`$cash > $home_balance 520 ${piece}`)
     expect(first?.[0]).toBe(piece)
+  })
+
+  it('refuses a price per unit also beside its quantity', () => {
+    expect(refused('$cash > $home_balance x2 *3')).toEqual([
+      ['x2', 'A transfer has no quantity.'],
+      ['*3', 'A transfer has no price per unit.'],
+    ])
+  })
+
+  it('refuses each of two names it never has for the same reason', () => {
+    expect(refused('$cash > $home_balance 520 potato /food flour')).toEqual([
+      ['potato', 'A transfer has no item.'],
+      ['/food', 'A transfer has no category.'],
+      ['flour', 'A transfer has no item.'],
+    ])
+  })
+
+  it('keeps the own reason of a piece it may have, and of a word that is no field', () => {
+    expect(refused('$cash > $home_balance 5.005 #new fee:x foo:1')).toEqual([
+      ['5.005', 'Use at most 2 decimals.'],
+      ['#new', 'No tag “new”. Pick one, or choose Create …'],
+      ['fee:x', 'Type what the bank took after fee:, such as fee:5.'],
+      ['foo:1', '“foo:” is not a field.'],
+    ])
+  })
+
+  it('has names to suggest only for a wallet and a tag', () => {
+    expect(['$ca', '#ne'].map((word) => typing(word))).toEqual(['wallet', 'tag'])
+    expect(['flo', '@al', '^no', 'shop:b', '/ta', 'x2 kg'].map((word) => typing(word))).toEqual(
+      Array.from({ length: 6 }),
+    )
   })
 
   it('says that a transfer has no refund mark', () => {

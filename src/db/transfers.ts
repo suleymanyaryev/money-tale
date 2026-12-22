@@ -1,3 +1,4 @@
+import { commissionCategory, transferCategory } from '@/shared/category/built-in-categories'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertAllExist, tagLinks } from './links'
@@ -14,8 +15,7 @@ import {
   transactionColumns,
 } from './transactions'
 
-/** The rows with these ids. One that is of a transfer brings the other rows of it. */
-export const wholeTransfersQuery = (ids: string[]) =>
+export const transactionsWithTransferPartsQuery = (ids: string[]) =>
   db
     .selectFrom('transactions')
     .select(transactionColumns)
@@ -51,7 +51,6 @@ export interface TransferDraft {
   note: string
 }
 
-const feeReason = 'A fee must be above zero.'
 const goneReason = 'The transfer no longer exists.'
 const sameWalletReason = 'A transfer is between two different wallets.'
 const unequalReason = (currency: string) =>
@@ -60,18 +59,8 @@ const unequalReason = (currency: string) =>
 /** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
 export const addTransfer = (draft: TransferDraft) =>
   powerSync.writeTransaction(async (tx) => {
-    if (!draft.date) {
-      throw new IntegrityError('A transfer needs a date')
-    }
-    if (!draft.fromWalletId || !draft.toWalletId) {
-      throw new IntegrityError('A transfer needs a wallet on both sides')
-    }
-    if (!draft.amountOut) {
-      throw new IntegrityError('A transfer needs an amount')
-    }
-    if (draft.fee !== undefined && draft.fee <= 0) {
-      throw new IntegrityError(feeReason)
-    }
+    // A missing amount in has its own reason below.
+    assertNotEmptied({ ...draft, amountIn: undefined })
     if (draft.fromWalletId === draft.toWalletId) {
       throw new IntegrityError(sameWalletReason)
     }
@@ -105,7 +94,7 @@ export const addTransfer = (draft: TransferDraft) =>
         // Inside a day only the time orders the rows, so no two of a transfer share one.
         at: new Date(now + place).toISOString(),
       })
-    const ofHalf = { categoryId: 'transfer', note: draft.note }
+    const ofHalf = { categoryId: transferCategory.id, note: draft.note }
     const out = await rowOf(from, -draft.amountOut, 0, ofHalf)
     const into = await rowOf(to, amountIn, 1, ofHalf)
     for (const row of [out, into]) {
@@ -121,7 +110,7 @@ export const addTransfer = (draft: TransferDraft) =>
     if (draft.fee === undefined) {
       return { out, into }
     }
-    const fee = await rowOf(from, -draft.fee, 2, { categoryId: 'commission', note: '' })
+    const fee = await rowOf(from, -draft.fee, 2, { categoryId: commissionCategory.id, note: '' })
     await insertRow(tx, fee)
     return { out, into, fee }
   })
@@ -177,7 +166,7 @@ function assertNotEmptied(changes: TransferChange) {
     throw new IntegrityError('A transfer needs an amount')
   }
   if (typeof changes.fee === 'number' && changes.fee <= 0) {
-    throw new IntegrityError(feeReason)
+    throw new IntegrityError('A fee must be above zero.')
   }
 }
 
@@ -204,7 +193,7 @@ async function changeFee(
     date,
     wallet,
     amount: -fee,
-    categoryId: 'commission',
+    categoryId: commissionCategory.id,
     note: '',
     at: new Date(at).toISOString(),
   })
@@ -217,13 +206,13 @@ async function readTransfer(tx: WriteTx, transferId: string) {
     'SELECT * FROM transactions WHERE transfer_id = ?',
     [transferId],
   )
-  const halves = rows.filter((row) => row.category_id === 'transfer')
+  const halves = rows.filter((row) => row.category_id === transferCategory.id)
   const out = halves.find(({ amount }) => amount < 0)
   const into = halves.find(({ amount }) => amount > 0)
   if (!out || !into) {
     throw new IntegrityError(goneReason)
   }
-  return { out, into, fee: rows.find((row) => row.category_id === 'commission') }
+  return { out, into, fee: rows.find((row) => row.category_id === commissionCategory.id) }
 }
 
 /** A wallet it already has may be archived. */
@@ -318,7 +307,6 @@ const newRow = async (
   transfer_id: transferId,
 })
 
-/** What `deleteTransfer` removed, which `restoreTransfer` puts back. */
 interface DeletedTransfer {
   rows: Database['transactions'][]
   tagLinks: Database['transaction_tags'][]

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedTransaction } from './day-cards'
 import { readQuickLine } from './quick-line'
 import {
   readTransferField,
@@ -11,37 +10,9 @@ import {
   type TransferField,
   type TypedTransferField,
 } from './transfer-details'
+import { outHalf } from './transfer-fixture'
 
-const row: ListedTransaction = {
-  id: 'out',
-  date: '2026-12-18',
-  walletId: 'cash',
-  amount: -52_000,
-  rate: 1,
-  categoryId: 'transfer',
-  itemId: null,
-  productId: null,
-  personIds: [],
-  tagIds: ['gift', 'my-tag'],
-  eventId: null,
-  shopId: null,
-  note: 'savings',
-  toFinish: 0,
-  priceBeforeDiscount: null,
-  refund: 0,
-  quantity: null,
-  unitId: null,
-  sizeQuantity: null,
-  sizeUnitId: null,
-  periodStart: null,
-  periodEnd: null,
-  originalAmount: null,
-  originalCurrency: null,
-  createdAt: 'a',
-  receiptId: null,
-  position: null,
-  transferId: 'transfer-1',
-}
+const row = { ...outHalf, tagIds: ['gift', 'my-tag'] }
 const into = { ...row, id: 'into', walletId: 'home', amount: 52_000 }
 const feeRow = { ...row, id: 'fee', categoryId: 'commission', tagIds: [], note: '' }
 const transfer = transferOf([row, into])
@@ -91,7 +62,7 @@ describe('what a field shows', () => {
   it.each<[TransferField, string]>([
     ['amount out', '100.00 USD'],
     ['amount in', '1,950.00 TMT'],
-    ['exchange rate', '1 USD = 19.5 TMT'],
+    ['transfer rate', '1 USD = 19.5 TMT'],
     ['fee', '5.00 USD'],
   ])('of an exchange names the currency of %s', (field, shown) => {
     expect(shownTransferValue(exchange, field, { ...lists, mainCurrency: 'TMT' })).toBe(shown)
@@ -108,7 +79,7 @@ describe('what is stored', () => {
     ['to', 'gained 520.00 TMT', 'gained 1,950.00 TMT'],
     ['amount out', '−520.00 and +520.00 TMT', '−100.00 USD'],
     ['amount in', '+520.00 TMT', '+1,950.00 TMT'],
-    ['exchange rate', 'worked out, not kept', 'worked out, not kept'],
+    ['transfer rate', 'worked out, not kept', 'worked out, not kept'],
     ['fee', 'none', '−5.00 USD, Commission'],
     ['tags', '2 linked', '2 linked'],
     ['date', '2026-12-18', '2026-12-18'],
@@ -179,6 +150,7 @@ describe('a transfer as a quick line', () => {
 
     expect(text).toBe('$Cash > $Home_balance 520.00 #gift #My_tag date:2026-12-18 ; savings')
     expect(readBack(text)).toEqual({
+      kind: 'transfer',
       date: '2026-12-18',
       fromWalletId: 'cash',
       toWalletId: 'home',

@@ -1,7 +1,6 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
 import { oneWord } from '@/shared/names/one-word'
 import type { GridColumn, GridField, GridRow } from './cell-value'
-import { readNumber, readSlots, wordsOf, type Piece } from './quick-line'
+import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
   readTransferField,
@@ -11,6 +10,7 @@ import {
   type TransferFieldChange,
   type TypedTransferField,
 } from './transfer-details'
+import type { Wallet } from './wallet'
 
 export type TransferCell = TypedTransferField | 'more'
 
@@ -23,7 +23,6 @@ export const transferCells: Partial<Record<GridField, TransferCell>> = {
   more: 'more',
 }
 
-/** Those of the row that the keys stop on. */
 export const editableColumns = (row: GridRow, columns: GridColumn[]) =>
   row.transfer ? columns.filter(({ field }) => transferCells[field]) : columns
 
@@ -47,7 +46,7 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
 }
 
 type ReadLists = Omit<Parameters<typeof readTransferField>[2], 'wallets'> & {
-  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
+  wallets: Wallet[]
 }
 
 type Reading = { ok: true; change: TransferFieldChange } | { ok: false; reason: string }

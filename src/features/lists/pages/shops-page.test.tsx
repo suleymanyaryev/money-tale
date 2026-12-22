@@ -80,7 +80,7 @@ it('merges into the kept shop and offers Undo that restores the link changes', a
   expect(merge).toHaveBeenCalledWith('b', 'a')
   await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('a'))
   expect(message()?.text).toBe('“Beta” merged into “Alpha one”.')
-  await message()?.undo?.()
+  await message()?.action?.()
   expect(restore).toHaveBeenCalledWith(row, { transactions: ['x1'] })
 })
 
@@ -93,7 +93,7 @@ it('deletes at once and offers Undo that puts the row back', async () => {
   await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
   await waitFor(() => expect(message()?.text).toBe('Shop deleted.'))
-  await message()?.undo?.()
+  await message()?.action?.()
   expect(restore).toHaveBeenCalledWith(row)
 })
 

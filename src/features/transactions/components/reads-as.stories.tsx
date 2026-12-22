@@ -1,6 +1,7 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine } from '../logic/quick-line'
+import type { ReceiptValues } from '../logic/read-pieces'
 import { ReadsAs } from './reads-as'
 import { rates } from './story-fixtures'
 
@@ -224,6 +225,13 @@ export const AnExchangeWithNoAmountIn = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('needed')).toBeVisible()
     await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
+  },
+})
+
+export const AnExchangeWithNoRateForTheDay = meta.story({
+  args: args('$dollars > $cash 100 = 1950 date:11-30'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('none for this day')).toBeVisible()
   },
 })
 

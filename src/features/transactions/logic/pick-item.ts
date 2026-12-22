@@ -1,5 +1,6 @@
 import type { QuantityOrNone, Unit, UnitAndSize } from '@/shared/quantity/quantity'
-import { lastUnitId, readCategory, type LastUsed, type Product } from './quick-line'
+import { lastUnitId, readCategory, type LastUsed } from './quick-line'
+import type { Product } from './read-pieces'
 
 interface Lists {
   items: { id: string; name: string }[]

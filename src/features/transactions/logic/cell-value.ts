@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
@@ -19,10 +20,12 @@ import { readPercent } from './percent-off'
 import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
-import { readRate, readWas, setOnReceipt, type LastUsed, type Product } from './quick-line'
+import type { LastUsed } from './quick-line'
+import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
+import type { Wallet } from './wallet'
 
 export const gridFields = [
   'item',
@@ -127,7 +130,7 @@ interface NamedLists {
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
-  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
+  wallets: Wallet[]
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
@@ -205,7 +208,7 @@ export function readCell(
         lists.categories.filter(({ archived }) => !archived),
         typed,
       )
-      if (category?.id === 'transfer') {
+      if (category?.id === transferCategory.id) {
         return { ok: false, reason: transferHelp }
       }
       return !typed || category

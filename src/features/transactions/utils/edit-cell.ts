@@ -58,10 +58,10 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
-export function editCell(row: GridRow, ...edit: Edit) {
-  const change = keepCell(row, ...edit)
+export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Lists) {
+  const change = keepCell(row, field, end, lists)
   if (row.id === headerRowId) {
-    trackHeaderChange(change, row)
+    trackHeaderChange(change, row, lists.wallets)
   }
   useGrid.setState({ keeping: { row, change } })
   return change
@@ -113,6 +113,7 @@ async function keepCell(
     return
   }
   clearReplaced(row.id, change)
+  forgetRefusedMore(row.id, field)
   return change
 }
 
@@ -154,6 +155,25 @@ function clearReplaced(rowId: string, change: CellChange) {
   ]
   for (const field of replaced) {
     forgetRejected(rowId, field)
+  }
+}
+
+const alwaysInMore = new Set<KeptField>([
+  'date',
+  'shop',
+  'before discount',
+  'period',
+  'original amount',
+  'refund',
+  'rate',
+  'finish',
+])
+
+/** The refused text still has the old value of the field, or lacks it, and would put that back once corrected. */
+function forgetRefusedMore(rowId: string, field: KeptField) {
+  const isFoldedIn = field === 'event' || field === 'note'
+  if (alwaysInMore.has(field) || (isFoldedIn && useGrid.getState().folded)) {
+    forgetRejected(rowId, 'more')
   }
 }
 
@@ -199,12 +219,15 @@ export async function stepReceiptDate(days: number) {
 
 export async function switchMark(row: GridRow, field: MarkField) {
   const isOn = field === 'refund' ? row.refund : row.toFinish
-  await keepOrReject(
+  const isKept = await keepOrReject(
     row.id,
     field,
     () => (isOn ? 'no' : 'yes'),
     () => changeTransaction(row.id, field === 'refund' ? { refund: !isOn } : { toFinish: !isOn }),
   )
+  if (isKept) {
+    forgetRefusedMore(row.id, field)
+  }
 }
 
 export async function keepOrReject(
@@ -232,7 +255,8 @@ export async function keepOrReject(
 /** The row is saved once it has an amount, and then it is a row like the others. */
 async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
-  const newWallet = lists.wallets.find(({ id }) => id === change.walletId)
+  const walletId = change.walletId ?? row.walletId
+  const wallet = lists.wallets.find(({ id }) => id === walletId)
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
@@ -240,7 +264,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
     ...(change.rate && { walletId: row.walletId }),
-    ...(newWallet && newWallet.currency !== lists.currency && { rate: null }),
+    ...(wallet && wallet.currency !== lists.currency && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))

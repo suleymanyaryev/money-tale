@@ -181,7 +181,7 @@ const changeTransfer = vi.hoisted(() => vi.fn())
 const deleteTransfer = vi.hoisted(() => vi.fn())
 const restoreTransfer = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transfers', () => ({
-  wholeTransfersQuery: (partIds: string[]) => ({ partIds }),
+  transactionsWithTransferPartsQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,
   changeTransfer,
   deleteTransfer,
@@ -427,7 +427,7 @@ beforeEach(() => {
       [walletId, amount]: [string, number],
       [otherWalletId, otherAmount]: [string, number],
     ) => ({
-      ...saved(`t${++count}`, {
+      ...saved('', {
         amount: Math.abs(amount),
         categoryId: 'transfer',
         tagIds,
@@ -444,8 +444,10 @@ beforeEach(() => {
       [fromWalletId, 0 - amountOut],
       [toWalletId, arrived],
     ]
-    const out = half(left!, came!)
-    const into = half(came!, left!)
+    const outId = `t${++count}`
+    const intoId = `t${++count}`
+    const out = { ...half(left!, came!), id: outId, otherId: intoId }
+    const into = { ...half(came!, left!), id: intoId, otherId: outId }
     const ofFee = { categoryId: 'commission', date, walletId: fromWalletId }
     const fees = fee
       ? [{ ...saved(`t${++count}`, { ...ofFee, amount: fee }), transferId: 'transfer-1' }]
@@ -714,6 +716,7 @@ beforeEach(() => {
     editing: undefined,
     rejected: {},
     keeping: undefined,
+    folded: false,
   })
   useList.setState({
     walletId: undefined,
@@ -864,6 +867,7 @@ describe('entering a line', () => {
     await user.type(quickLine(), '/taxi 20+15+20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'cash',
       amount: 5500,
@@ -1335,6 +1339,7 @@ describe('entering the whole line', () => {
     await user.type(quickLine(), '/taxi 20 $card ; at the door{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'card',
       amount: 2000,
@@ -1431,6 +1436,7 @@ describe('a transfer', () => {
     await user.keyboard('{Enter}')
 
     expect(addTransfer).toHaveBeenCalledWith({
+      kind: 'transfer',
       date: '2026-12-18',
       fromWalletId: 'cash',
       toWalletId: 'card',
@@ -3304,6 +3310,8 @@ const titles = () =>
     .getAllByRole('columnheader')
     .map(({ textContent }) => textContent)
 
+const moreCell = () => within(grid()).getAllByRole('gridcell').at(-1)!
+
 describe('a narrow batch grid', () => {
   // happy-dom has no layout, so the test says how wide the grid is.
   let resize: (width: number) => void
@@ -3386,6 +3394,41 @@ describe('a narrow batch grid', () => {
     expect(await within(grid()).findByText('; airport')).toBeTruthy()
     expect(hasFocus(selectedCell())).toBe(true)
     expect(selectedCell().textContent).toBe('; airport')
+  })
+
+  it('loses what More refused once the details keep the note or event it holds, but only while folded', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'old' })]
+    useBatch.setState({ ids: ['a'] })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    async function refuseInMore() {
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{Control>}a{/Control}was:x{Enter}')
+      expect(moreCell().textContent).toBe('was:x')
+    }
+    async function changeNote(note: string) {
+      await choose(user, /Taxi/)
+      await user.click(valueOf('Note'))
+      await user.keyboard('{Enter}{Control>}a{/Control}')
+      await user.keyboard(note)
+      await user.keyboard('{Enter}')
+      await prefix(user, 'n')
+    }
+
+    await refuseInMore()
+    await changeNote('new')
+    expect(moreCell().textContent).toBe('was:x')
+
+    resize(900)
+    await changeNote('newer')
+    expect(moreCell().textContent).toBe('; newer')
+
+    await refuseInMore()
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Event'))
+    await user.keyboard('{Enter}^Renovation{Enter}')
+    await prefix(user, 'n')
+    expect(moreCell().textContent).toBe('^Renovation ; newer')
   })
 
   it('leaves the cursor in the quick line when it folds', async () => {
@@ -3656,7 +3699,7 @@ describe('the batch grid', () => {
     await prefix(user, '2')
     await prefix(user, 'd')
 
-    await act(() => undoNow().undo!())
+    await act(() => undoNow().action!())
 
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
   })
@@ -4055,6 +4098,78 @@ describe('the batch grid', () => {
     render(<WithCommands />)
 
     expect(screen.getByText(/^Enter saves a line · .*B 1 the list · .*B 2 the batch$/)).toBeTruthy()
+  })
+})
+
+describe('a transfer in "Reads as"', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      ...stored.wallets,
+      wallet('usd', 'Dollars', 0, { currency: 'USD' }),
+      wallet('usd-2', 'Safe', 0, { currency: 'USD' }),
+      wallet('eur', 'Euros', 0, { currency: 'EUR' }),
+    ]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-10' }]
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+  it.each([
+    ['$cash > $card 5 date:12-01', []],
+    ['$dollars > $cash 100 = 1950', []],
+    ['$dollars > $cash 100 = 1950 date:12-01', ['USD rate']],
+    ['$cash > $dollars 1950 = 100 date:12-01', ['USD rate']],
+    ['$dollars > $safe 100 date:12-01', ['USD rate']],
+    ['$euros > $dollars 100 = 110', ['EUR rate']],
+    ['$euros > $dollars 100 = 110 date:12-01', ['EUR rate', 'USD rate']],
+  ])('warns of the rates the list does not have for the day of %s', async (line, currencies) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), line)
+    const readsAs = within(screen.getByRole('region', { name: 'Reads as' }))
+    expect(readsAs.queryAllByText(/^[A-Z]{3} rate$/).map((term) => term.textContent)).toEqual(
+      currencies,
+    )
+    expect(readsAs.queryAllByText('none for this day')).toHaveLength(currencies.length)
+  })
+})
+
+describe('what More refused', () => {
+  it.each([
+    ['Refund', '', '!refund'],
+    ['To finish', '', '?'],
+    ['Period', '2026-11', 'period:2026-11'],
+    ['Before discount', '25', 'was:25.00'],
+    ['Original amount', '1 usd', 'orig:1.00usd'],
+    ['Shop', 'shop:Ak_gaya', 'shop:Ak_gaya'],
+    ['Date', '12-17', 'date:2026-12-17'],
+  ])('gives way to %s kept in the details', async (name, typed, inMore) => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+    expect(selectedCell().textContent).toBe('was:x')
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.click(valueOf(name))
+    await user.keyboard('{Enter}')
+    if (typed) {
+      await user.keyboard('{Control>}a{/Control}')
+      await user.keyboard(typed)
+      await user.keyboard('{Enter}')
+    }
+    await prefix(user, 'n')
+    expect(moreCell().textContent).toBe(inMore)
+  })
+
+  it('stays when the details keep what More does not hold', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}hhhhhhh{Enter}30{Enter}')
+    expect(moreCell().textContent).toBe('was:x')
   })
 })
 
@@ -5215,6 +5330,21 @@ describe('a transfer in the batch grid', () => {
     expect(transferCell('More').textContent).toBe('> $Card')
   })
 
+  it('gives up what a folded More refused once the details keep the note', async () => {
+    const user = await entered('$cash > $card 520 fee:5 ; old')
+    act(() => useGrid.setState({ folded: true }))
+    await prefix(user, '2')
+    await user.keyboard('llll{Enter}{Control>}a{/Control}> $card fee:x ; old{Enter}')
+    expect(transferCell('More').textContent).toBe('> $card fee:x ; old')
+
+    await user.click(rowOf(today, /Cash → Card/))
+    await user.keyboard('{Enter}')
+    await edit(user, 'Note')
+    await user.keyboard('{Control>}a{/Control}new{Enter}')
+    await prefix(user, 'n')
+    expect(transferCell('More').textContent).toBe('> $Card fee:5.00 ; new')
+  })
+
   it('keeps an edit before a new row is added, and adds none when it is refused', async () => {
     const user = await entered('$cash > $card 520')
     await prefix(user, '2')
@@ -5271,6 +5401,42 @@ describe('a transfer in the batch grid', () => {
     await prefix(user, 'u')
     await prefix(user, 'n')
     expect(gridTexts()).toEqual(before)
+  })
+
+  it('is new, scrolled to and marked as selected in the list of the to wallet', async () => {
+    const scrolledTo = vi.fn()
+    Element.prototype.scrollIntoView = scrolledTo
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.selectOptions(wallets(), 'card')
+    scrolledTo.mockClear()
+    await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
+
+    const row = rowOf(today, /From Cash/)
+    expect(row.getAttribute('aria-current')).toBe('true')
+    expect(scrolledTo).toHaveBeenCalledWith({ block: 'center' })
+    expect(scrolledTo.mock.contexts).toContain(row)
+
+    await prefix(user, '2')
+    expect(inGrid()).toEqual([row.id])
+  })
+
+  it('stays the chosen row when the list goes from one of its wallets to the other', async () => {
+    const user = await entered('/taxi 20 $card', '$cash > $card 520', '/taxi 7 $card')
+    await user.click(rowOf(today, /Cash → Card/))
+    for (const [walletId, title] of [
+      ['card', /From Cash/],
+      ['cash', /To Card/],
+      ['', /Cash → Card/],
+    ] as const) {
+      await user.selectOptions(wallets(), walletId)
+      expect(rowOf(today, title).getAttribute('aria-pressed')).toBe('true')
+    }
+
+    await user.selectOptions(wallets(), 'card')
+    act(() => rowOf(today, /From Cash/).focus())
+    await user.keyboard('j')
+    expect(rowOf(today, /7\.00/).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('gets a cell it has when the row above it is deleted', async () => {
@@ -6512,6 +6678,34 @@ describe('repeating the last row', () => {
         personIds: ['my-son'],
         eventId: 'ramadan',
       }),
+    )
+  })
+
+  it('loses the rate typed in an empty row when the header goes to a wallet of another currency', async () => {
+    stored.wallets = [
+      wallet('usd', 'Dollars', 0, { currency: 'USD' }),
+      wallet('usd-2', 'Safe', 0, { currency: 'USD' }),
+      wallet('eur', 'Euros', 0, { currency: 'EUR' }),
+    ]
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllllllll{Enter}rate:19.5{Enter}')
+    async function takeWallet(name: string) {
+      act(() => field('Wallet').focus())
+      await user.keyboard('{Control>}a{/Control}')
+      await user.keyboard(name)
+      await user.keyboard('{Tab}')
+      act(() => selectedCell().focus())
+    }
+
+    await takeWallet('Safe')
+    expect(selectedCell().textContent).toBe('rate:19.5')
+    await takeWallet('Euros')
+    expect(selectedCell().textContent).toBe('')
+
+    await user.keyboard('hhhhhhh{Enter}10{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 1000, walletId: 'eur', rate: null }),
     )
   })
 

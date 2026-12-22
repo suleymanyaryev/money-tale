@@ -28,6 +28,7 @@ import {
   personIdsColumn,
   readTransaction,
   readWallet,
+  refundSql,
   tagIdsColumn,
   transactionColumns,
   updateTransaction,
@@ -338,13 +339,12 @@ export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice
       'id' in open
         ? await tx.getAll<DiscountableLine>(
             `SELECT line.id, line.amount, line.price_before_discount AS priceBeforeDiscount,
-              coalesce(line.amount > 0 AND categories.kind = 'expense', 0) AS refund,
+              ${refundSql('line')} AS refund,
               own.currency, header.currency AS headerCurrency
             FROM transactions AS line
             JOIN wallets AS own ON own.id = line.wallet_id
             JOIN receipts ON receipts.id = line.receipt_id
             JOIN wallets AS header ON header.id = receipts.wallet_id
-            LEFT JOIN categories ON categories.id = line.category_id
             WHERE line.receipt_id = ? ORDER BY line.position`,
             [open.id],
           )
