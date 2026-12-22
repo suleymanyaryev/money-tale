@@ -39,6 +39,15 @@ export function SlipField({
   const edit = (from: string) =>
     setEditing((before) => ({ text: from, times: (before?.times ?? 0) + 1 }))
 
+  // Alt+[ steps the date also while its field is edited, which then goes on from the new day.
+  const [shown, setShown] = useState(text)
+  if (text !== shown) {
+    setShown(text)
+    if (editing?.text === shown) {
+      edit(text)
+    }
+  }
+
   const onEnd: Parameters<typeof CellEditor>[0]['onEnd'] = (end, key) => {
     if (key?.key === 'Escape') {
       edit(text)

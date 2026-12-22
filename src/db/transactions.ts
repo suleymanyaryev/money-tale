@@ -188,7 +188,94 @@ export async function insertTransaction(
  * A change keeps the rules of adding, but a wallet or category the row already has may be archived.
  * People and tags are the whole new set: only the links that left or came are written.
  */
-export async function changeTransaction(id: string, changes: Partial<TransactionDraft>) {
+export const changeTransaction = (id: string, changes: Partial<TransactionDraft>) =>
+  powerSync.writeTransaction(async (tx) => {
+    assertAsReceiptSets(await readTransaction(tx, id), changes)
+    return updateTransaction(tx, id, changes)
+  })
+
+/** Changes inside a write that does more. Only the receipt may give its line another date or shop. */
+export async function updateTransaction(
+  tx: WriteTx,
+  id: string,
+  changes: Partial<TransactionDraft>,
+) {
+  assertNotEmptied(changes)
+  const old = await readTransaction(tx, id)
+  const walletId = changes.walletId ?? old.wallet_id
+  const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
+  const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
+  const category = categoryId
+    ? await readCategory(tx, categoryId, categoryId !== old.category_id)
+    : undefined
+  const itemId = changes.itemId === undefined ? old.item_id : changes.itemId
+  if (itemId && itemId !== old.item_id) {
+    await assertExists(tx, 'items', itemId, 'The item')
+  }
+
+  // Clearing the category sets "to finish". It then clears only with a category.
+  const toFinish = changes.toFinish ?? (!categoryId || Boolean(old.to_finish))
+  if (!toFinish && !categoryId) {
+    throw new IntegrityError('“To finish” can be cleared only with a category.')
+  }
+
+  const eventId = await changedId(tx, 'events', 'The event', old.event_id, changes.eventId)
+  const shopId = await changedId(tx, 'shops', 'The shop', old.shop_id, changes.shopId)
+  await assertAllExist(tx, personLinks, changes.personIds)
+  await assertAllExist(tx, tagLinks, changes.tagIds)
+
+  const amount = changes.amount ?? Math.abs(old.amount)
+  const beforeDiscount =
+    changes.priceBeforeDiscount === undefined
+      ? old.price_before_discount && Math.abs(old.price_before_discount)
+      : changes.priceBeforeDiscount
+  assertAboveAmount(beforeDiscount, amount)
+
+  const date = changes.date ?? old.date
+  const takesRate = walletId !== old.wallet_id || date !== old.date
+  const row: Database['transactions'] = {
+    ...old,
+    date,
+    wallet_id: walletId,
+    amount: signOf(category) * amount,
+    rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
+    category_id: categoryId,
+    item_id: itemId,
+    note: changes.note ?? old.note,
+    to_finish: toFinish ? 1 : 0,
+    updated_at: new Date().toISOString(),
+    event_id: eventId,
+    shop_id: shopId,
+    price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+  }
+  await tx.execute(
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
+    [
+      row.date,
+      row.wallet_id,
+      row.amount,
+      row.rate,
+      row.category_id,
+      row.item_id,
+      row.note,
+      row.to_finish,
+      row.updated_at,
+      row.event_id,
+      row.shop_id,
+      row.price_before_discount,
+      id,
+    ],
+  )
+  if (changes.personIds) {
+    await setLinks(tx, personLinks, id, changes.personIds)
+  }
+  if (changes.tagIds) {
+    await setLinks(tx, tagLinks, id, changes.tagIds)
+  }
+  return row
+}
+
+function assertNotEmptied(changes: Partial<TransactionDraft>) {
   if (changes.date === '') {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -198,87 +285,14 @@ export async function changeTransaction(id: string, changes: Partial<Transaction
   if (changes.amount === 0) {
     throw new IntegrityError('A transaction needs an amount')
   }
+}
 
-  return powerSync.writeTransaction(async (tx) => {
-    await assertExists(tx, 'transactions', id, 'The transaction')
-    const old = (await tx.getOptional<Database['transactions']>(
-      'SELECT * FROM transactions WHERE id = ?',
-      [id],
-    ))!
-
-    assertAsReceiptSets(old, changes)
-    const walletId = changes.walletId ?? old.wallet_id
-    const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
-    const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
-    const category = categoryId
-      ? await readCategory(tx, categoryId, categoryId !== old.category_id)
-      : undefined
-    const itemId = changes.itemId === undefined ? old.item_id : changes.itemId
-    if (itemId && itemId !== old.item_id) {
-      await assertExists(tx, 'items', itemId, 'The item')
-    }
-
-    // Clearing the category sets "to finish". It then clears only with a category.
-    const toFinish = changes.toFinish ?? (!categoryId || Boolean(old.to_finish))
-    if (!toFinish && !categoryId) {
-      throw new IntegrityError('“To finish” can be cleared only with a category.')
-    }
-
-    const eventId = await changedId(tx, 'events', 'The event', old.event_id, changes.eventId)
-    const shopId = await changedId(tx, 'shops', 'The shop', old.shop_id, changes.shopId)
-    await assertAllExist(tx, personLinks, changes.personIds)
-    await assertAllExist(tx, tagLinks, changes.tagIds)
-
-    const amount = changes.amount ?? Math.abs(old.amount)
-    const beforeDiscount =
-      changes.priceBeforeDiscount === undefined
-        ? old.price_before_discount && Math.abs(old.price_before_discount)
-        : changes.priceBeforeDiscount
-    assertAboveAmount(beforeDiscount, amount)
-
-    const date = changes.date ?? old.date
-    const takesRate = walletId !== old.wallet_id || date !== old.date
-    const row: Database['transactions'] = {
-      ...old,
-      date,
-      wallet_id: walletId,
-      amount: signOf(category) * amount,
-      rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
-      category_id: categoryId,
-      item_id: itemId,
-      note: changes.note ?? old.note,
-      to_finish: toFinish ? 1 : 0,
-      updated_at: new Date().toISOString(),
-      event_id: eventId,
-      shop_id: shopId,
-      price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
-    }
-    await tx.execute(
-      'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
-      [
-        row.date,
-        row.wallet_id,
-        row.amount,
-        row.rate,
-        row.category_id,
-        row.item_id,
-        row.note,
-        row.to_finish,
-        row.updated_at,
-        row.event_id,
-        row.shop_id,
-        row.price_before_discount,
-        id,
-      ],
-    )
-    if (changes.personIds) {
-      await setLinks(tx, personLinks, id, changes.personIds)
-    }
-    if (changes.tagIds) {
-      await setLinks(tx, tagLinks, id, changes.tagIds)
-    }
-    return row
-  })
+async function readTransaction(tx: WriteTx, id: string) {
+  await assertExists(tx, 'transactions', id, 'The transaction')
+  return (await tx.getOptional<Database['transactions']>(
+    'SELECT * FROM transactions WHERE id = ?',
+    [id],
+  ))!
 }
 
 function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
@@ -360,11 +374,7 @@ export interface DeletedTransaction {
 
 export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
-    await assertExists(tx, 'transactions', id, 'The transaction')
-    const row = (await tx.getOptional<Database['transactions']>(
-      'SELECT * FROM transactions WHERE id = ?',
-      [id],
-    ))!
+    const row = await readTransaction(tx, id)
     if (row.receipt_id) {
       const lines = await tx.getAll('SELECT id FROM transactions WHERE receipt_id = ?', [
         row.receipt_id,

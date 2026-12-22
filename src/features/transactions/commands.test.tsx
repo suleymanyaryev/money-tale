@@ -11,11 +11,13 @@ const remembered = vi.hoisted(() => ({
   value: undefined as { date: string | undefined } | undefined,
 }))
 const stepDate = vi.hoisted(() => vi.fn())
+const stepReceiptDate = vi.hoisted(() => vi.fn())
 const deleteChosen = vi.hoisted(() => vi.fn())
 const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
+vi.mock('./utils/edit-cell', () => ({ stepReceiptDate }))
 vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 const open = vi.hoisted(() => ({
@@ -44,6 +46,7 @@ vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 beforeEach(() => {
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
+  stepReceiptDate.mockReset()
   deleteChosen.mockReset()
   deleteSelectedRow.mockReset()
   enterDetails.mockReset()
@@ -75,6 +78,15 @@ describe('transactions commands', () => {
     expect(stepDate).toHaveBeenLastCalledWith(-1, '2026-12-18')
     command('Add pane: date a day forward').run()
     expect(stepDate).toHaveBeenLastCalledWith(1, '2026-12-18')
+  })
+
+  it('steps the date of the open receipt instead', () => {
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
+    command('Add pane: date a day back').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(-1)
+    command('Add pane: date a day forward').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(1)
+    expect(stepDate).not.toHaveBeenCalled()
   })
 
   it('works on the Transactions page, also in the quick line, with Alt+[ and Alt+]', () => {

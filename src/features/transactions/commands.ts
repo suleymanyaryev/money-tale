@@ -16,6 +16,7 @@ import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
+import { stepReceiptDate } from './utils/edit-cell'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
@@ -103,8 +104,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+[',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: !onReceipt,
-        run: () => void stepDate(-1, today),
+        run: () => void (onReceipt ? stepReceiptDate(-1) : stepDate(-1, today)),
       },
       {
         id: 'date-forward',
@@ -112,8 +112,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+]',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: !onReceipt,
-        run: () => void stepDate(1, today),
+        run: () => void (onReceipt ? stepReceiptDate(1) : stepDate(1, today)),
       },
       { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
       { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
