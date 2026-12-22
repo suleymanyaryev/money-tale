@@ -5,12 +5,17 @@ import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { readPercent } from './percent-off'
+import { quantityFieldText, readQuantityField, typedUnit, type RowQuantity } from './quantity-cells'
 import { readWas, setOnReceipt } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
 export const gridFields = [
   'item',
+  'qty',
+  'unit',
+  'size',
+  'per unit',
   'amount',
   'category',
   'wallet',
@@ -24,10 +29,17 @@ export type GridField = (typeof gridFields)[number]
 /**
  * The grid's fields, and those of the More cell that the details pane edits on their own.
  * `shop name` is the shop on a receipt's slip, with no `shop:` as nothing else goes there.
- * `printed total` and `discount` are only on the slip.
+ * `printed total` and `discount` are only on the slip. `quantity` is the number, unit and size in one.
  */
 export type CellField =
-  GridField | 'date' | 'shop' | 'before discount' | 'shop name' | 'printed total' | 'discount'
+  | GridField
+  | 'quantity'
+  | 'date'
+  | 'shop'
+  | 'before discount'
+  | 'shop name'
+  | 'printed total'
+  | 'discount'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -47,6 +59,13 @@ export interface GridRow {
   toFinish: boolean
   /** Signed or not as the amount is. */
   priceBeforeDiscount: number | null
+  /** Whole thousandths. */
+  quantity: number | null
+  /** On a row that is not saved yet it may wait for its quantity. */
+  unitId: string | null
+  /** What is inside one counted unit, in whole thousandths. */
+  sizeQuantity: number | null
+  sizeUnitId: string | null
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
 }
@@ -84,6 +103,10 @@ export interface CellChange {
   note?: string
   toFinish?: boolean
   priceBeforeDiscount?: number | null
+  quantity?: number | null
+  unitId?: string | null
+  sizeQuantity?: number | null
+  sizeUnitId?: string | null
   printedTotal?: number | null
   /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
   discount?: Discount | null
@@ -91,7 +114,14 @@ export interface CellChange {
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
 
-export function readCell(field: CellField, text: string, lists: NamedLists): CellReading {
+const noQuantity: RowQuantity = { quantity: null, unitId: null }
+
+export function readCell(
+  field: CellField,
+  text: string,
+  lists: NamedLists,
+  row: RowQuantity = noQuantity,
+): CellReading {
   const typed = text.trim()
   const named = (list: { id: string; name: string; archived?: number }[]) =>
     list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
@@ -131,6 +161,13 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
       return amount.minor > 0
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
+    }
+    case 'qty':
+    case 'quantity':
+    case 'unit':
+    case 'size':
+    case 'per unit': {
+      return readQuantityField(field, typed, lists.units, lists.currency, row)
     }
     case 'shop name': {
       const shop = named(lists.shops)
@@ -323,6 +360,16 @@ export function typedName(
   if (field === 'more' && lists.onReceipt) {
     return undefined
   }
+  if (
+    field === 'qty' ||
+    field === 'quantity' ||
+    field === 'unit' ||
+    field === 'size' ||
+    field === 'per unit'
+  ) {
+    const typed = typedUnit(field, text, lists.units)
+    return typed && { list: 'unit', ...typed }
+  }
   const marker = markerOfField[field]
   const typing = marker && readMarkerCell(text, marker, lists).typing
   if (!marker || typing?.list !== marker) {
@@ -343,6 +390,13 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'amount': {
       return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
+    }
+    case 'qty':
+    case 'quantity':
+    case 'unit':
+    case 'size':
+    case 'per unit': {
+      return quantityFieldText(field, row, lists.units, lists.currency)
     }
     case 'category': {
       return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''

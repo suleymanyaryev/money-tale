@@ -21,6 +21,11 @@ export interface EmptyRow {
   onReceipt?: boolean
   /** Unsigned minor units. */
   priceBeforeDiscount?: number | null
+  quantity?: number | null
+  /** Dropped with the size when the row is saved with no quantity. */
+  unitId?: string | null
+  sizeQuantity?: number | null
+  sizeUnitId?: string | null
   /** The id it was saved under, until the live query has the saved row to take its place. */
   savedAs?: string
 }
@@ -49,6 +54,10 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   note: row.note,
   toFinish: row.toFinish === 1,
   priceBeforeDiscount: row.priceBeforeDiscount,
+  quantity: row.quantity,
+  unitId: row.unitId,
+  sizeQuantity: row.sizeQuantity,
+  sizeUnitId: row.sizeUnitId,
 })
 
 export function gridRows(
@@ -77,6 +86,10 @@ export function gridRows(
             tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
             priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
+            quantity: unsaved.quantity ?? null,
+            unitId: unsaved.unitId ?? null,
+            sizeQuantity: unsaved.sizeQuantity ?? null,
+            sizeUnitId: unsaved.sizeUnitId ?? null,
           },
         ]
       : []
@@ -123,6 +136,10 @@ export function followHeader<T extends LineValues>(
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
   itemId: row.itemId,
+  quantity: null,
+  unitId: row.unitId,
+  sizeQuantity: row.sizeQuantity,
+  sizeUnitId: row.sizeUnitId,
   amount: null,
   categoryId: row.categoryId,
   walletId: row.walletId,

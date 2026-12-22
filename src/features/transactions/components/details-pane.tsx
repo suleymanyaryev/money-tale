@@ -18,7 +18,6 @@ import {
 } from '../logic/details'
 import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
-import { quantityText } from '../logic/quantity-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
 import { useDetails } from '../stores/details'
@@ -175,7 +174,6 @@ export function DetailsPane({
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
               shown={{
-                quantity: quantityText(row, names.units),
                 'price per unit': pricePerUnitText(row, names.units, wallet.currency),
                 receipt: check
                   ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
