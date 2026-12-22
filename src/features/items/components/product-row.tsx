@@ -59,7 +59,7 @@ export function ProductRow({
             className="font-semibold"
           />
         </td>
-        <td className="@xl:w-44 @xl:py-1">
+        <td className="@xl:w-36 @xl:py-1">
           <ProductCell
             label={`Usual unit and size of ${name}`}
             stored={unitText(product, units)}
