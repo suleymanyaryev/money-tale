@@ -20,6 +20,7 @@ import { discountLines } from './discount-lines'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
+type Edit = [field: CellField, text: string, lists: Lists, create?: CreatableList]
 
 const listOf = {
   item: 'items',
@@ -49,22 +50,25 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
+export function editCell(row: GridRow, ...edit: Edit) {
+  const change = keepCell(row, ...edit)
+  useGrid.setState({ keeping: { rowId: row.id, change } })
+  return change
+}
+
 /**
  * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or that the database refuses, is
  * not kept: it stays in the cell, marked with its reason. `create` makes the item first.
  */
-export async function editCell(
+async function keepCell(
   row: GridRow,
-  field: CellField,
-  text: string,
-  lists: Lists,
-  create?: CreatableList,
-) {
+  ...[field, text, lists, create]: Edit
+): Promise<CellChange | undefined> {
   if (
     text === cellText(row, field, lists) &&
     useGrid.getState().rejected[rejectionKey(row.id, field)] === undefined
   ) {
-    return
+    return {}
   }
   let readFrom = lists
   if (create) {
@@ -85,7 +89,8 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () => save(row, change, lists.currency))
+  const kept = await keepOrReject(row.id, field, text, () => save(row, change, lists.currency))
+  return kept ? change : undefined
 }
 
 async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
@@ -118,6 +123,7 @@ async function keepOrReject(
   try {
     await save()
     keep(rowId, field)
+    return true
   } catch (error) {
     if (error instanceof IntegrityError) {
       reject(rowId, field, text, error.message)
@@ -125,6 +131,7 @@ async function keepOrReject(
       console.error('Could not save the change', error)
       reject(rowId, field, text, 'Could not save the change.')
     }
+    return false
   }
 }
 

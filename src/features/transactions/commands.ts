@@ -13,11 +13,12 @@ import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { stepDate } from './utils/add-pane-settings'
-import { addEmptyRow, clearBatch, repeatRow } from './utils/batch-actions'
+import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, startReceipt } from './utils/receipt-actions'
+import { repeatRow } from './utils/repeat-row'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -74,7 +75,7 @@ export function useTransactionsCommands() {
         usable: lastRow !== undefined,
         run: () => {
           void navigate({ to: '/' })
-          repeatRow(lastRow!, onReceipt)
+          void repeatRow(lastRow!, onReceipt)
         },
       },
       {

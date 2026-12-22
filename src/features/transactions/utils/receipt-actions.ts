@@ -6,18 +6,8 @@ import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useNextFocus } from '../stores/next-focus'
 import { leaveBatch } from './batch-actions'
+import { keepEditedField } from './keep-edited-field'
 import { showAddPane } from './open-add'
-
-/**
- * The field being edited is about to go. Moving the focus to the element around it ends the edit,
- * which keeps its value as any move away by the prefix does.
- */
-function keepEditedField() {
-  const field = document.activeElement
-  if (field?.closest('[data-pane="2"]')) {
-    field.closest<HTMLElement>('[tabindex]')?.focus()
-  }
-}
 
 export async function startReceipt(top: { date: string; walletId: string }) {
   keepEditedField()

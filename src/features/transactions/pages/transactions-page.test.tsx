@@ -3820,6 +3820,53 @@ describe('repeating the last row', () => {
     expect(quickLine()).toHaveProperty('value', 'bre')
   })
 
+  it('keeps the amount being typed and repeats that row, on a single row and on a line', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    for (const add of [addTransaction, receipts.addReceiptLine]) {
+      await user.click(quickLine())
+      await user.keyboard('potato 20{Enter}')
+      await user.keyboard('{Alt>}a{/Alt}')
+      await user.keyboard('12{Alt>}a{/Alt}')
+      expect(hasFocus(screen.getByLabelText('Edit amount'))).toBe(true)
+      expect(add).toHaveBeenCalledTimes(2)
+      await user.keyboard('13{Alt>}a{/Alt}')
+      await user.keyboard('14{Enter}')
+      expect(add.mock.calls.map(([draft]) => (draft as { amount: number }).amount)).toEqual([
+        2000, 1200, 1300, 1400,
+      ])
+      expect(screen.queryByText('not saved')).toBeNull()
+      if (add === addTransaction) {
+        await prefix(user, 'r')
+      }
+    }
+  })
+
+  it('copies the value being typed in the last row, as it is kept', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[0]!)
+    await user.keyboard('{Enter}{Control>}a{/Control}bread{Alt>}a{/Alt}')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'bread' })
+    await user.keyboard('12{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ itemId: 'bread', amount: 1200 }),
+    )
+  })
+
+  it('adds no row when the amount being typed is refused, which stays in its cell', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}')
+    await user.keyboard('1x{Alt>}a{/Alt}')
+    expect(selectedCell().textContent).toContain('1x')
+    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(useBatch.getState().ids).toHaveLength(2)
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+  })
+
   it('does nothing with no row to repeat, also on a receipt with no lines after single rows', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
