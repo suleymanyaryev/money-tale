@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { asQuickLine, detailDate, pricePerUnitText, storedAs, type DetailField } from './details'
+import {
+  asQuickLine,
+  detailDate,
+  impliedRateText,
+  pricePerUnitText,
+  storedAs,
+  type DetailField,
+} from './details'
 import { readQuickLine } from './quick-line'
 import type { ListedTransaction } from './day-cards'
 
@@ -25,6 +32,8 @@ const row: ListedTransaction = {
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: 't1',
   receiptId: null,
   position: null,
@@ -71,6 +80,11 @@ describe('stored as', () => {
     expect(stored('period', { periodStart: '2026-06', periodEnd: '2026-11' })).toBe(
       'from 2026-06 to 2026-11',
     )
+    expect(stored('original amount')).toBe('none')
+    expect(stored('original amount', { originalAmount: -5000, originalCurrency: 'USD' })).toBe(
+      '−50.00 USD',
+    )
+    expect(stored('implied rate')).toBe('worked out, not kept')
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
@@ -130,6 +144,21 @@ describe('the price per unit', () => {
 
   it('is empty with no quantity', () => {
     expect(price({})).toBe('')
+  })
+})
+
+const impliedBy = (amount: number, originalAmount: number) =>
+  impliedRateText({ ...row, amount, originalAmount, originalCurrency: 'USD' }, 'TMT')
+
+describe('the implied rate', () => {
+  it('is what one unit of the original currency cost, from the paid and the original amount', () => {
+    expect(impliedBy(-90_000, -5000)).toBe('1 USD = 18 TMT')
+    expect(impliedBy(90_000, 5000)).toBe('1 USD = 18 TMT')
+    expect(impliedBy(-100_000, -5123)).toBe('1 USD = 19.5198 TMT')
+  })
+
+  it('is empty with no original amount', () => {
+    expect(impliedRateText(row, 'TMT')).toBe('')
   })
 })
 
@@ -229,6 +258,8 @@ describe('as a quick line', () => {
       sizeUnitId: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
     })
   })
 
@@ -296,6 +327,8 @@ describe('as a quick line', () => {
       sizeUnitId: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
     })
   })
 
@@ -347,6 +380,8 @@ describe('as a quick line', () => {
       sizeUnitId: null,
       periodStart: null,
       periodEnd: null,
+      originalAmount: null,
+      originalCurrency: null,
     })
   })
 
@@ -433,6 +468,29 @@ describe('as a quick line', () => {
     expect(text).toBe(`Potato 20.00 was:25.50 ${written} /Taxi $Cash date:2026-12-18 ; airport`)
     expect(reading.cannotSave).toBeUndefined()
     expect(reading.draft).toMatchObject({ ...period, amount: 2000, priceBeforeDiscount: 2550 })
+  })
+
+  it.each([
+    ['money out', -90_000, -5000],
+    ['money in', 90_000, 5000],
+  ])('writes orig: after was: for %s, and reads back to the same', (_name, amount, original) => {
+    const { text, reading } = readBack({
+      amount,
+      priceBeforeDiscount: amount * 2,
+      originalAmount: original,
+      originalCurrency: 'USD',
+    })
+
+    expect(text).toBe(
+      'Potato 900.00 was:1800.00 orig:50.00usd /Taxi $Cash date:2026-12-18 ; airport',
+    )
+    expect(reading.cannotSave).toBeUndefined()
+    expect(reading.draft).toMatchObject({
+      amount: 90_000,
+      priceBeforeDiscount: 180_000,
+      originalAmount: 5000,
+      originalCurrency: 'USD',
+    })
   })
 
   it('leaves out what the transaction does not have, and reads back as to finish', () => {

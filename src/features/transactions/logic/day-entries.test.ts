@@ -24,6 +24,8 @@ const row = (id: string, extra: Partial<ListedTransaction> = {}): ListedTransact
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   createdAt: id,
   receiptId: null,
   position: null,

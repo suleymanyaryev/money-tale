@@ -2,9 +2,11 @@ import type { PeriodOrNone } from '@/shared/date/period'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { dateOf, shiftDay } from './days'
 import { dayEntries, type DayEntry, type Folding } from './day-entries'
+import type { OriginalAmount } from './original-amount'
 import { rowValue } from './row-value'
 
-export interface ListedTransaction extends QuantityOrNone, PeriodOrNone {
+/** The original amount is signed like the amount. */
+export interface ListedTransaction extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   id: string
   date: string
   walletId: string

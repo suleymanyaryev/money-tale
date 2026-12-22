@@ -7,6 +7,12 @@ import { readDay } from './days'
 import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import {
+  originalAmountText,
+  originalAmountWord,
+  readOriginalAmount,
+  type OriginalAmount,
+} from './original-amount'
 import { readPercent } from './percent-off'
 import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
@@ -60,6 +66,7 @@ export type CellField =
   | 'shop'
   | 'before discount'
   | 'period'
+  | 'original amount'
   | 'shop name'
   | 'printed total'
   | 'discount'
@@ -68,7 +75,7 @@ export type CellField =
  * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
  * wait for its quantity.
  */
-export interface GridRow extends QuantityOrNone, PeriodOrNone {
+export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   id: string
   saved: boolean
   date: string
@@ -87,7 +94,7 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone {
   tagIds: string[]
   note: string
   toFinish: boolean
-  /** Signed or not as the amount is. */
+  /** Signed or not as the amount is, and so is the original amount. */
   priceBeforeDiscount: number | null
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
@@ -127,7 +134,7 @@ export interface CellEnd {
 }
 
 /** What is stored for the field, as the fields of a change. */
-export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone> {
+export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & OriginalAmount> {
   itemId?: string | null
   productId?: string | null
   amount?: number
@@ -225,6 +232,9 @@ export function readCell(
     case 'period': {
       return typed ? readTypedPeriod(typed) : { ok: true, change: noPeriod }
     }
+    case 'original amount': {
+      return readOriginalField(typed, lists.currency)
+    }
     case 'printed total': {
       return readPrintedTotal(typed, lists.currency)
     }
@@ -268,6 +278,21 @@ function readTypedPeriod(typed: string): CellReading {
   return reading.ok ? { ok: true, change: reading.period } : reading
 }
 
+const noOriginal = { originalAmount: null, originalCurrency: null }
+
+const readOriginalField = (typed: string, walletCurrency: CurrencyCode): CellReading =>
+  typed ? readOriginal(typed, walletCurrency) : { ok: true, change: noOriginal }
+
+function readOriginal(typed: string, walletCurrency: CurrencyCode): CellReading {
+  const original = readOriginalAmount(typed, walletCurrency)
+  return original.ok
+    ? {
+        ok: true,
+        change: { originalAmount: original.minor, originalCurrency: original.currency },
+      }
+    : original
+}
+
 function readPrintedTotal(typed: string, currency: CurrencyCode): CellReading {
   if (!typed) {
     return { ok: true, change: { printedTotal: null } }
@@ -303,11 +328,16 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:`, `shop:`, `was:` and `period:`, as in the quick line. A missing one clears what it
- * stands for, but a missing date keeps the day. A folded grid adds `^`, which works as `shop:` does.
+ * `?`, `date:`, `shop:`, `was:`, `period:` and `orig:`, as in the quick line. A missing one
+ * clears what it stands for, but a missing date keeps the day. A folded grid adds `^`, which works as `shop:` does.
  */
 function readMoreWords(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = { toFinish: false, priceBeforeDiscount: null, ...noPeriod }
+  const change: CellChange = {
+    toFinish: false,
+    priceBeforeDiscount: null,
+    ...noPeriod,
+    ...noOriginal,
+  }
   const shopWords: string[] = []
   const eventWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
@@ -370,12 +400,12 @@ function readMore(typed: string, lists: NamedLists): CellReading {
 function onlyInMore({ onReceipt, folded }: NamedLists) {
   if (folded) {
     return onReceipt
-      ? 'Only ^, ?, was:, period: and ; go in More.'
-      : 'Only ^, ?, date:, shop:, was:, period: and ; go in More.'
+      ? 'Only ^, ?, was:, period:, orig: and ; go in More.'
+      : 'Only ^, ?, date:, shop:, was:, period:, orig: and ; go in More.'
   }
   return onReceipt
-    ? 'Only ?, was: and period: go in More.'
-    : 'Only ?, date:, shop:, was: and period: go in More.'
+    ? 'Only ?, was:, period: and orig: go in More.'
+    : 'Only ?, date:, shop:, was:, period: and orig: go in More.'
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -393,8 +423,11 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
     const price = readWas(word, lists.currency)
     return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
   }
-  return word.startsWith('period:') && earlier.periodStart === null
-    ? readTypedPeriod(word.slice('period:'.length))
+  if (word.startsWith('period:') && earlier.periodStart === null) {
+    return readTypedPeriod(word.slice('period:'.length))
+  }
+  return word.startsWith('orig:') && earlier.originalAmount === null
+    ? readOriginal(word.slice('orig:'.length), lists.currency)
     : { ok: false, reason: onlyInMore(lists) }
 }
 
@@ -512,6 +545,9 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'period': {
       return periodText(row)
     }
+    case 'original amount': {
+      return originalAmountText(row)
+    }
     case 'printed total': {
       return row.printedTotal ? editableAmount(row.printedTotal, lists.currency) : ''
     }
@@ -540,6 +576,7 @@ function moreText(row: GridRow, lists: NamedLists) {
     shop,
     price && `was:${price}`,
     period && `period:${period}`,
+    originalAmountWord(row),
     row.toFinish ? '?' : '',
     note,
   ]

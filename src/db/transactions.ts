@@ -1,6 +1,6 @@
 import { sql } from 'kysely'
+import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { periodProblem } from '@/shared/date/period'
-import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
@@ -36,6 +36,8 @@ export const transactionColumns = [
   'size_unit_id as sizeUnitId',
   'period_start as periodStart',
   'period_end as periodEnd',
+  'original_amount as originalAmount',
+  'original_currency as originalCurrency',
 ] as const
 
 /**
@@ -145,6 +147,9 @@ export interface TransactionDraft {
   toFinish: boolean
   /** Unsigned like the amount, and more than it. */
   priceBeforeDiscount?: number | null
+  /** Unsigned minor units of `originalCurrency`, which is not the wallet's. */
+  originalAmount?: number | null
+  originalCurrency?: CurrencyCode | null
   /** Whole thousandths of the unit. */
   quantity?: number | null
   unitId?: string | null
@@ -176,6 +181,11 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   assertAboveAmount(beforeDiscount, draft.amount)
 
   const wallet = await readWallet(tx, draft.walletId)
+  const original = changedOriginal(
+    { original_amount: null, original_currency: null },
+    draft,
+    wallet.currency,
+  )
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
   const itemId = product?.item_id ?? draft.itemId
@@ -222,6 +232,8 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     ...quantity,
     ...period,
+    original_amount: original.amount && signOf(category) * original.amount,
+    original_currency: original.currency,
   }
   await insertRow(tx, row)
   if (!draft.unitFilled) {
@@ -291,6 +303,7 @@ export async function updateTransaction(
       ? old.price_before_discount && Math.abs(old.price_before_discount)
       : changes.priceBeforeDiscount
   assertAboveAmount(beforeDiscount, amount)
+  const original = changedOriginal(old, changes, wallet.currency)
 
   const date = changes.date ?? old.date
   const takesRate = walletId !== old.wallet_id || date !== old.date
@@ -311,9 +324,11 @@ export async function updateTransaction(
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
     ...quantity,
     ...period,
+    original_amount: original.amount && signOf(category) * original.amount,
+    original_currency: original.currency,
   }
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ? WHERE id = ?',
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ?, original_amount = ?, original_currency = ? WHERE id = ?',
     [
       row.date,
       row.wallet_id,
@@ -334,6 +349,8 @@ export async function updateTransaction(
       row.size_unit_id,
       row.period_start,
       row.period_end,
+      row.original_amount,
+      row.original_currency,
       id,
     ],
   )
@@ -388,6 +405,32 @@ function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
   if (priceBeforeDiscount !== null && priceBeforeDiscount <= amount) {
     throw new IntegrityError('The price before discount must be more than the amount.')
   }
+}
+
+/** What the two hold after a change, the amount unsigned. Checked together because each needs the other. */
+function changedOriginal(
+  old: Pick<Database['transactions'], 'original_amount' | 'original_currency'>,
+  {
+    originalAmount: amount = old.original_amount && Math.abs(old.original_amount),
+    originalCurrency: currency = old.original_currency,
+  }: Partial<TransactionDraft>,
+  walletCurrency: CurrencyCode,
+) {
+  if ((amount === null) !== (currency === null)) {
+    throw new IntegrityError('An original amount needs both its number and its currency.')
+  }
+  if (amount !== null && amount <= 0) {
+    throw new IntegrityError('An original amount is more than zero.')
+  }
+  if (currency && currencies.every(({ code }) => code !== currency)) {
+    throw new IntegrityError(`No currency “${currency}”.`)
+  }
+  if (currency === walletCurrency) {
+    throw new IntegrityError(
+      `The original amount cannot be in ${currency}, the currency of the wallet.`,
+    )
+  }
+  return { amount, currency }
 }
 
 /** The lines of a receipt share its date and shop. The values a line has already may be sent again. */
@@ -605,7 +648,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end, original_amount, original_currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -630,6 +673,8 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.size_unit_id,
       row.period_start,
       row.period_end,
+      row.original_amount,
+      row.original_currency,
     ],
   )
 }
