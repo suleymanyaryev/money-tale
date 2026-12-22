@@ -142,6 +142,8 @@ export interface TransactionDraft {
   toFinish: boolean
   /** Unsigned like the amount, and more than it. */
   priceBeforeDiscount?: number | null
+  /** Main currency per one unit of the wallet's. Without one the row takes the rate of the list. */
+  rate?: number | null
   /** Whole thousandths of the unit. */
   quantity?: number | null
   unitId?: string | null
@@ -193,7 +195,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     draft,
   )
 
-  const rate = await rateOn(tx, wallet.currency, draft.date)
+  const rate = await givenRateOrListed(tx, draft.rate, wallet.currency, draft.date)
   const now = new Date().toISOString()
   const row: Database['transactions'] = {
     id: crypto.randomUUID(),
@@ -284,13 +286,16 @@ export async function updateTransaction(
   assertAboveAmount(beforeDiscount, amount)
 
   const date = changes.date ?? old.date
-  const takesRate = walletId !== old.wallet_id || date !== old.date
+  const keepsRate =
+    changes.rate === undefined && (await keepsOldRate(tx, old, wallet.currency, date))
   const row: Database['transactions'] = {
     ...old,
     date,
     wallet_id: walletId,
     amount: signOf(category) * amount,
-    rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
+    rate: keepsRate
+      ? old.rate
+      : await givenRateOrListed(tx, changes.rate, wallet.currency, date),
     category_id: categoryId,
     item_id: itemId,
     product_id: productId,
@@ -612,7 +617,52 @@ function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   ])
 }
 
+async function givenRateOrListed(
+  tx: WriteTx,
+  given: number | null | undefined,
+  currency: CurrencyCode,
+  date: string,
+) {
+  if (given === undefined || given === null) {
+    return rateOn(tx, currency, date)
+  }
+  if (!Number.isFinite(given) || given <= 0) {
+    throw new IntegrityError('A rate must be above zero.')
+  }
+  if ((await readMainCurrency(tx)) === currency) {
+    throw new IntegrityError(`${currency} is the main currency, so its rate is always 1.`)
+  }
+  return given
+}
+
+/** Nothing stored says that a rate was typed. One that is not the list's for the old date was. */
+async function keepsOldRate(
+  tx: WriteTx,
+  old: Database['transactions'],
+  currency: CurrencyCode,
+  date: string,
+) {
+  const { currency: oldCurrency } = await readWallet(tx, old.wallet_id, false)
+  if (currency !== oldCurrency) {
+    return false
+  }
+  return date === old.date || old.rate !== (await listedRate(tx, currency, old.date))
+}
+
 async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
+  const rate = await listedRate(tx, currency, date)
+  if (rate === undefined) {
+    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+    })
+    throw new IntegrityError(`No ${currency} rate on ${day}`)
+  }
+  return rate
+}
+
+/** Missing when the list has none for the date. */
+async function listedRate(tx: WriteTx, currency: CurrencyCode, date: string) {
   if ((await readMainCurrency(tx)) === currency) {
     return 1
   }
@@ -620,12 +670,5 @@ async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
     'SELECT rate FROM rates WHERE currency = ? AND start_date <= ? ORDER BY start_date DESC LIMIT 1',
     [currency, date],
   )
-  if (!found) {
-    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-    })
-    throw new IntegrityError(`No ${currency} rate on ${day}`)
-  }
-  return found.rate
+  return found?.rate
 }
