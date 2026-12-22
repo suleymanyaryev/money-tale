@@ -1,7 +1,7 @@
 import type { GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 
-/** A row made with "Empty row" and kept on the screen only, until it has an amount. */
+/** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
 export interface EmptyRow {
   itemId: string | null
   /** Unsigned minor units. */
@@ -96,3 +96,18 @@ export function receiptRows(
   const own = lines.filter((line) => line.receiptId === receiptId && !swappedSoon.has(line.id))
   return gridRows([...own.map(({ id }) => id), ...unsaved], own, empty, top)
 }
+
+export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
+  itemId: row.itemId,
+  amount: null,
+  categoryId: row.categoryId,
+  walletId: row.walletId,
+  personIds: row.personIds,
+  tagIds: row.tagIds,
+  eventId: row.eventId,
+  note: '',
+  toFinish: row.toFinish,
+  onReceipt,
+  // The receipt sets these for all its lines.
+  ...(!onReceipt && { date: row.date, shopId: row.shopId }),
+})

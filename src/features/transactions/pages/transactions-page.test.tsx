@@ -3832,3 +3832,136 @@ describe('a receipt', () => {
     expect(field('Printed total')).toHaveProperty('value', '27.00')
   })
 })
+
+describe('repeating the last row', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+  })
+
+  it('copies the last single row into one that takes only an amount, again and again', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(
+      quickLine(),
+      'potato 20 $card @wife #gift ^Ramadan_2026 shop:Ak_gaya date:2026-12-10 was:25 ;ripe{Enter}',
+    )
+    await user.keyboard('bre{Alt>}a{/Alt}')
+    expect(hasFocus(screen.getByLabelText('Edit amount'))).toBe(true)
+    expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '')
+    expect(screen.getByText('not saved')).toBeTruthy()
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+
+    await user.keyboard('12{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith({
+      date: '2026-12-10',
+      walletId: 'card',
+      amount: 1200,
+      categoryId: 'taxi',
+      itemId: 'potato',
+      personIds: ['wife'],
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+      tagIds: ['gift'],
+      note: '',
+      toFinish: false,
+      priceBeforeDiscount: null,
+    })
+    expect(screen.queryByText('not saved')).toBeNull()
+    expect(useGrid.getState().selected).toEqual({ rowId: 't2', col: 1 })
+    expect(selectedCell().textContent).toBe('12.00')
+    expect(hasFocus(selectedCell())).toBe(true)
+
+    await user.keyboard('{Alt>}a{/Alt}')
+    await user.keyboard('13{Enter}')
+    expect(addTransaction).toHaveBeenCalledTimes(3)
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 1300, itemId: 'potato', date: '2026-12-10' }),
+    )
+    expect(quickLine()).toHaveProperty('value', 'bre')
+  })
+
+  it('keeps the amount being typed and repeats that row, on a single row and on a line', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    for (const add of [addTransaction, receipts.addReceiptLine]) {
+      await user.click(quickLine())
+      await user.keyboard('potato 20{Enter}')
+      await user.keyboard('{Alt>}a{/Alt}')
+      await user.keyboard('12{Alt>}a{/Alt}')
+      expect(hasFocus(screen.getByLabelText('Edit amount'))).toBe(true)
+      expect(add).toHaveBeenCalledTimes(2)
+      await user.keyboard('13{Alt>}a{/Alt}')
+      await user.keyboard('14{Enter}')
+      expect(add.mock.calls.map(([draft]) => (draft as { amount: number }).amount)).toEqual([
+        2000, 1200, 1300, 1400,
+      ])
+      expect(screen.queryByText('not saved')).toBeNull()
+      if (add === addTransaction) {
+        await prefix(user, 'r')
+      }
+    }
+  })
+
+  it('copies the value being typed in the last row, as it is kept', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[0]!)
+    await user.keyboard('{Enter}{Control>}a{/Control}bread{Alt>}a{/Alt}')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'bread' })
+    await user.keyboard('12{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ itemId: 'bread', amount: 1200 }),
+    )
+  })
+
+  it('adds no row when the amount being typed is refused, which stays in its cell', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}')
+    await user.keyboard('1x{Alt>}a{/Alt}')
+    expect(selectedCell().textContent).toContain('1x')
+    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(useBatch.getState().ids).toHaveLength(2)
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing with no row to repeat, also on a receipt with no lines after single rows', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(quickLine())
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(useBatch.getState().ids).toEqual([])
+    await user.keyboard('{Control>}a{/Control}potato 20{Enter}')
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(useBatch.getState().ids).toEqual(['t1'])
+  })
+
+  it('copies the last line of the open receipt, without what that line dropped', async () => {
+    const user = await startReceiptByKey()
+    act(() => field('Tags').focus())
+    await user.keyboard('#gift{Tab}@wife{Tab}')
+    await prefix(user, '3')
+    await user.keyboard('potato 20 $card #-gift{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(hasFocus(screen.getByLabelText('Edit amount'))).toBe(true)
+    await user.keyboard('12{Enter}')
+
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(receipts.addReceiptLine).toHaveBeenCalledTimes(2)
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        amount: 1200,
+        itemId: 'potato',
+        walletId: 'card',
+        tagIds: [],
+        personIds: ['wife'],
+      }),
+    )
+    expect(receiptLines()).toHaveLength(2)
+    expect(hasFocus(selectedCell())).toBe(true)
+  })
+})

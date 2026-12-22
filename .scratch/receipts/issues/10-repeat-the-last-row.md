@@ -6,11 +6,11 @@ Spec: `../spec.md` (Repeating the last row).
 
 **Blocked by:** 04 (Tags, people and event on the slip)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `Alt+A` works on the Transactions page, also while typing, and is in the command palette only when there is a row to repeat
-- [ ] With a receipt open it repeats that receipt's last line; otherwise the last single row of the batch
-- [ ] Copied: item, category, wallet, people, tags, event and "to finish", and for a single row its date and shop; not copied: amount, note and price before discount
-- [ ] The new row is "not saved" until it has an amount, and the cursor is in the amount, being edited
-- [ ] Once saved, the row stays selected, and `Alt+A` works again from there
-- [ ] Pure tests cover the copied row; page tests cover a single row and a receipt line
+- [x] `Alt+A` works on the Transactions page, also while typing, and is in the command palette only when there is a row to repeat
+- [x] With a receipt open it repeats that receipt's last line; otherwise the last single row of the batch
+- [x] Copied: item, category, wallet, people, tags, event and "to finish", and for a single row its date and shop; not copied: amount, note and price before discount
+- [x] The new row is "not saved" until it has an amount, and the cursor is in the amount, being edited
+- [x] Once saved, the row stays selected, and `Alt+A` works again from there
+- [x] Pure tests cover the copied row; page tests cover a single row and a receipt line

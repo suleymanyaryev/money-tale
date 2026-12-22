@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridRows, receiptRows } from './grid-rows'
+import { gridRows, receiptRows, repeated, savedRow } from './grid-rows'
 
 const saved = {
   id: 't1',
@@ -153,5 +153,43 @@ describe('the rows of the grid while a receipt is open', () => {
       top,
     )
     expect(rows.map(({ id }) => id)).toEqual(['new'])
+  })
+})
+
+describe('a repeated row', () => {
+  it('copies all of a single row but its amount, its note and its price before discount', () => {
+    expect(repeated(savedRow(saved), false)).toEqual({
+      itemId: 'potato',
+      amount: null,
+      categoryId: 'taxi',
+      walletId: 'card',
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'ramadan',
+      note: '',
+      toFinish: true,
+      date: '2026-12-10',
+      shopId: 'ak-gaya',
+      onReceipt: false,
+    })
+  })
+
+  it('leaves the date and the shop of a receipt line to the receipt', () => {
+    const copy = repeated(savedRow(saved), true)
+    expect(copy).toMatchObject({ onReceipt: true, itemId: 'potato', walletId: 'card' })
+    expect(copy).not.toHaveProperty('date')
+    expect(copy).not.toHaveProperty('shopId')
+  })
+
+  it('keeps what the line dropped or replaced, not what the receipt has', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+    const line = { ...saved, personIds: [], tagIds: ['work'], eventId: null }
+    const copy = repeated(savedRow(line), true)
+    expect(receiptRows(null, ['a'], [], { a: copy }, receipt)[0]).toMatchObject({
+      personIds: [],
+      tagIds: ['work'],
+      eventId: null,
+      walletId: 'card',
+    })
   })
 })
