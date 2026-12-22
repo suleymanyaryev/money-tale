@@ -43,6 +43,9 @@ export function GridCell({
   onEnd,
   focusRef,
 }: GridCellProps) {
+  const productName =
+    field === 'item' ? lists.products.find(({ id }) => id === row.productId)?.name : undefined
+  const whole = productName ? `${productName} ${text}` : text
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
@@ -50,13 +53,13 @@ export function GridCell({
       tabIndex={tabbable ? 0 : -1}
       aria-selected={selected}
       aria-invalid={rejection ? true : undefined}
-      title={rejection?.reason ?? (text || undefined)}
+      title={rejection?.reason ?? (whole || undefined)}
       onFocus={() => !selected && selectCell(row.id, col)}
       className={cn(
         // A column may be narrower than what is typed in it, so the editor reaches over its neighbours.
-        'relative px-1 outline-none [&_input]:absolute [&_input]:inset-y-1.5 [&_input]:z-1 [&_input]:w-[max(calc(100%-0.5rem),min(10rem,40cqw))]',
-        col > gridFields.indexOf('amount') ? '[&_input]:right-1' : '[&_input]:left-1',
-        folded && field === 'more' && '[&_input]:w-[min(20rem,60cqw)]',
+        'relative px-1 outline-none [&>input]:absolute [&>input]:inset-y-1.5 [&>input]:z-1 [&>input]:w-[max(calc(100%-0.5rem),min(10rem,40cqw))]',
+        col > gridFields.indexOf('amount') ? '[&>input]:right-1' : '[&>input]:left-1',
+        folded && field === 'more' && '[&>input]:w-[min(20rem,60cqw)]',
         field === 'item' && 'font-semibold',
         columnLook(field, folded),
         field === 'size' && 'text-muted',
@@ -73,7 +76,7 @@ export function GridCell({
           row={row}
           field={field}
           text={text}
-          productName={lists.products.find(({ id }) => id === row.productId)?.name}
+          productName={productName}
           look={look}
           currency={currency}
           rejection={rejection}
