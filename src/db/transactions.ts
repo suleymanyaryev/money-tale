@@ -533,7 +533,7 @@ function changedPeriod(
 }
 
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
-async function setLinks(
+export async function setLinks(
   tx: WriteTx,
   { table, column }: Links,
   transactionId: string,
