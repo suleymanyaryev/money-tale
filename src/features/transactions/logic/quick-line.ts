@@ -37,6 +37,8 @@ export type Piece =
   | { kind: 'rate'; start: number; end: number; rate: number }
   /** The `>` between the two wallets of a transfer. */
   | { kind: 'arrow'; start: number; end: number }
+  /** The amount after `=` in an exchange, of the to wallet. */
+  | { kind: 'amount in'; start: number; end: number; minor: number }
   | { kind: 'fee'; start: number; end: number; minor: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
@@ -202,7 +204,7 @@ const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
 const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
-const markers = '/$;@#^*!>'
+const markers = '/$;@#^*!>='
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 export const namedMarkers = [
@@ -231,6 +233,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   event: 'event',
   shop: 'shop',
   arrow: '>',
+  'amount in': 'amount after =',
   fee: 'fee',
 }
 
@@ -283,6 +286,13 @@ export function readQuickLine({
   const currency =
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const arrow = first(named, 'arrow')
+  const toWallet =
+    arrow &&
+    first(
+      named.filter(({ start }) => start > arrow.start),
+      'wallet',
+    )
+  const toCurrency = wallets.find((wallet) => wallet.id === toWallet?.id)?.currency
   const labelOf = ({ kind, start }: Piece) => {
     if (!arrow || kind !== 'wallet') {
       return oneOf[kind]
@@ -296,6 +306,7 @@ export function readQuickLine({
         ? [
             readNumber(slot, {
               currency,
+              toCurrency,
               mainCurrency,
               quantity: typedQuantity,
               onTransfer: arrow !== undefined,
@@ -331,6 +342,8 @@ export function readQuickLine({
       nouns: oneOf,
       tags: keepOnce(text, single, 'tag'),
       currency,
+      toCurrency,
+      mainCurrency,
       date,
       onReceipt: receipt !== undefined,
     })
@@ -577,7 +590,8 @@ export function setOnReceipt(word: string) {
 /**
  * An amount and a discount stay words here, because they take their decimals from the wallet, an
  * original amount and a rate because the wallet's currency decides whether they may be typed, and a
- * price per unit because it needs the quantity, wherever those are typed.
+ * price per unit because it needs the quantity, wherever those are typed. So does `=` with the
+ * amount after it, as one word.
  */
 export function readSlots(
   text: string,
@@ -593,6 +607,7 @@ export function readSlots(
     typing = undefined
     const known = namesToFind(slots, lists)
     const name = wholeName(words, i, known)
+    const oneWord = readOneWord(word, today)
     if (name) {
       const read = readItem(name, lists)
       slots.push(read.pieces)
@@ -609,26 +624,18 @@ export function readSlots(
     ) {
       slots.push(word)
       i++
-    } else if (word.text.startsWith('!')) {
-      slots.push([readRefund(word)])
-      i++
-    } else if (word.text === '?') {
-      slots.push([{ kind: 'finish', start: word.start, end: word.end }])
-      i++
-    } else if (word.text.startsWith('>')) {
-      slots.push([readArrow(word)])
-      i++
+    } else if (word.text.startsWith('=')) {
+      const run = amountInRun(words.slice(i, i + 2))
+      slots.push({ text: joined(run), start: word.start, end: run.at(-1)!.end })
+      i += run.length
     } else if (word.text.startsWith(';')) {
       slots.push([readNote(text, word.start)])
       break
     } else if (receipt && setOnReceipt(word.text)) {
       slots.push([unread([word], setOnReceipt(word.text)!)])
       i++
-    } else if (word.text.startsWith('date:')) {
-      slots.push([readDate(word, today)])
-      i++
-    } else if (word.text.startsWith('period:')) {
-      slots.push([readPeriodPiece(word)])
+    } else if (oneWord) {
+      slots.push([oneWord])
       i++
     } else if (quantityWord.test(word.text)) {
       const read = readQuantityRun(words.slice(i), lists.units)
@@ -648,6 +655,27 @@ export function readSlots(
   }
   return { slots, typing }
 }
+
+/** A piece that is always one word and needs nothing else of the line. */
+function readOneWord(word: Word, today: string): Piece | undefined {
+  if (word.text === '?') {
+    return { kind: 'finish', start: word.start, end: word.end }
+  }
+  if (word.text.startsWith('!')) {
+    return readRefund(word)
+  }
+  if (word.text.startsWith('>')) {
+    return readArrow(word)
+  }
+  if (word.text.startsWith('date:')) {
+    return readDate(word, today)
+  }
+  return word.text.startsWith('period:') ? readPeriodPiece(word) : undefined
+}
+
+/** `=` with the amount after it, if there is one. */
+const amountInRun = ([equals, next]: Word[]) =>
+  next && equals!.text === '=' && amountWord.test(next.text) ? [equals!, next] : [equals!]
 
 const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>
   pieces.find((piece): piece is Extract<Piece, { kind: K }> => piece.kind === kind)
@@ -712,11 +740,13 @@ function readNumber(
   word: Word,
   {
     currency,
+    toCurrency = currency,
     mainCurrency,
     quantity,
     onTransfer,
   }: {
     currency: CurrencyCode
+    toCurrency: CurrencyCode | undefined
     mainCurrency: CurrencyCode
     quantity: number | undefined
     onTransfer: boolean
@@ -724,6 +754,9 @@ function readNumber(
 ): Piece {
   const { start, end } = word
 
+  if (word.text.startsWith('=')) {
+    return readAmountIn(word, onTransfer, toCurrency)
+  }
   if (word.text.startsWith('was:')) {
     const was = readWas(word.text, currency)
     return was.ok
@@ -737,10 +770,7 @@ function readNumber(
       : { kind: 'unreadable', start, end, reason: original.reason }
   }
   if (word.text.startsWith('rate:')) {
-    const read = readRate(word.text, currency, mainCurrency)
-    return read.ok
-      ? { kind: 'rate', start, end, rate: read.rate }
-      : { kind: 'unreadable', start, end, reason: read.reason }
+    return readRatePiece(word, onTransfer, currency, mainCurrency)
   }
   if (word.text.startsWith('fee:')) {
     return readFee(word, currency, onTransfer)
@@ -756,6 +786,42 @@ function readNumber(
   return parsed.ok
     ? { kind: 'amount', start, end, minor: parsed.minor }
     : { kind: 'unreadable', start, end, reason: parsed.reason }
+}
+
+function readRatePiece(
+  { text, start, end }: Word,
+  onTransfer: boolean,
+  currency: CurrencyCode,
+  mainCurrency: CurrencyCode,
+): Piece {
+  // In a transfer the other wallet may be the one of another currency.
+  const read = onTransfer
+    ? parseRate(text.slice('rate:'.length))
+    : readRate(text, currency, mainCurrency)
+  return read.ok
+    ? { kind: 'rate', start, end, rate: read.rate }
+    : { kind: 'unreadable', start, end, reason: read.reason }
+}
+
+function readAmountIn(
+  { text, start, end }: Word,
+  onTransfer: boolean,
+  currency: CurrencyCode,
+): Piece {
+  const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
+  if (!onTransfer) {
+    return unreadable('Only a transfer has =, such as $usd > $cash 100 = 1950.')
+  }
+  if (text === '=') {
+    return unreadable('Type what arrived after =, such as = 1950.')
+  }
+  if (!text.startsWith('= ')) {
+    return unreadable('Put a space on each side of =.')
+  }
+  const parsed = sumAmount(text.slice('= '.length), currency)
+  return parsed.ok
+    ? { kind: 'amount in', start, end, minor: parsed.minor }
+    : unreadable(parsed.reason)
 }
 
 function readDiscount(

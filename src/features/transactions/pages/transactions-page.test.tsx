@@ -392,10 +392,14 @@ beforeEach(() => {
     return Promise.resolve({ id: row.id })
   })
   addTransfer.mockReset().mockImplementation((draft: TransferLine) => {
-    const { date, fromWalletId, toWalletId, amountOut, fee, tagIds, note } = draft
-    const half = (walletId: string, otherWalletId: string, amount: number) => ({
+    const { date, fromWalletId, toWalletId, amountOut, amountIn, fee, tagIds, note } = draft
+    const arrived = amountIn ?? amountOut
+    const half = (
+      [walletId, amount]: [string, number],
+      [otherWalletId, otherAmount]: [string, number],
+    ) => ({
       ...saved(`t${++count}`, {
-        amount: amountOut,
+        amount: Math.abs(amount),
         categoryId: 'transfer',
         tagIds,
         date,
@@ -405,10 +409,14 @@ beforeEach(() => {
       note,
       transferId: 'transfer-1',
       otherWalletId,
-      otherAmount: 0 - amount,
+      otherAmount,
     })
-    const out = half(fromWalletId, toWalletId, 0 - amountOut)
-    const into = half(toWalletId, fromWalletId, amountOut)
+    const [left, came]: [string, number][] = [
+      [fromWalletId, 0 - amountOut],
+      [toWalletId, arrived],
+    ]
+    const out = half(left!, came!)
+    const into = half(came!, left!)
     const ofFee = { categoryId: 'commission', date, walletId: fromWalletId }
     const fees = fee
       ? [{ ...saved(`t${++count}`, { ...ofFee, amount: fee }), transferId: 'transfer-1' }]
@@ -1331,6 +1339,7 @@ describe('a transfer', () => {
       fromWalletId: 'cash',
       toWalletId: 'card',
       amountOut: 52_000,
+      amountIn: null,
       tagIds: ['gift'],
       note: 'savings',
     })
@@ -1359,6 +1368,34 @@ describe('a transfer', () => {
     expect(rowOf(today, /From Cash/).textContent).toContain('+520.00 TMT')
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getAllByText('+520.00')).toHaveLength(2)
+  })
+
+  it('holds two amounts between wallets of two currencies, and joins no total', async () => {
+    stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.type(quickLine(), '$dollars > $cash 100{Enter}')
+    expect(screen.getByRole('status').textContent).toContain(
+      'Add what arrived, such as = 1950, or the rate, such as rate:19.5',
+    )
+    expect(addTransfer).not.toHaveBeenCalled()
+    await user.type(quickLine(), ' = 1950{Enter}')
+
+    expect(addTransfer).toHaveBeenCalledWith(
+      expect.objectContaining({ amountOut: 10_000, amountIn: 195_000 }),
+    )
+    const row = rowOf(today, /Dollars → Cash/)
+    expect(row.textContent).toContain('−100.00 USD')
+    expect(row.textContent).toContain('+1,950.00 TMT')
+    // The taxi and the day's total.
+    expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
+
+    await user.selectOptions(wallets(), 'usd')
+    expect(rowOf(today, /To Cash/).textContent).toContain('−100.00 USD')
+    await user.selectOptions(wallets(), 'cash')
+    expect(rowOf(today, /From Dollars/).textContent).toContain('+1,950.00 TMT')
   })
 
   it('has its fee on its row, which counts as money out', async () => {
