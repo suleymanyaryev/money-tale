@@ -10,6 +10,7 @@ import {
 } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
 import { createTypedName, keepOrReject, reject } from './edit-cell'
+import { offerRate } from './offer-rate'
 
 type Lists = Parameters<typeof readTransferField>[2]
 
@@ -39,16 +40,24 @@ export async function editTransfer(
     }
     readFrom = created
   }
-  const { currency } = walletsOf(transfer, lists.wallets).to
-  const reading = readTransferField(field, text, readFrom, currency)
+  const { from, to } = walletsOf(transfer, lists.wallets)
+  const reading = readTransferField(field, text, readFrom, to.currency)
   if (!reading.ok) {
     reject(id, field, text, reading.reason)
     return
   }
-  await keepOrReject(
-    id,
-    field,
-    () => text,
-    () => changeTransfer(transferId!, reading.change),
-  )
+  const save = async () => {
+    const { out, into } = await changeTransfer(transferId!, reading.change)
+    if (field === 'amount out' || field === 'amount in') {
+      offerRate(
+        {
+          date: out.date,
+          out: { currency: from.currency, amount: -out.amount },
+          into: { currency: to.currency, amount: into.amount },
+        },
+        lists.rates,
+      )
+    }
+  }
+  await keepOrReject(id, field, () => text, save)
 }

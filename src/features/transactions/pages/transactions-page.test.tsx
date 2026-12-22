@@ -12,6 +12,7 @@ import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
+import type { TransferFieldChange } from '../logic/transfer-details'
 import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useDetails } from '../stores/details'
@@ -88,6 +89,7 @@ interface RowQuery {
   month?: string
   walletId?: string
   ids?: string[]
+  partIds?: string[]
   purchasesOf?: string
 }
 vi.mock('@/db/use-live-query', async () => {
@@ -118,10 +120,20 @@ vi.mock('@/db/use-live-query', async () => {
       if (name) {
         return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
       }
-      const { month, walletId, ids, receiptId, receiptIds, linesOf, purchasesOf } =
+      const { month, walletId, ids, partIds, receiptId, receiptIds, linesOf, purchasesOf } =
         query as RowQuery
       if (purchasesOf !== undefined) {
         return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
+      }
+      if (partIds) {
+        const transferOf = (row: object) => 'transferId' in row && row.transferId
+        const transfers = stored.rows
+          ?.filter(({ id }) => partIds.includes(id))
+          .map((row) => transferOf(row))
+          .filter(Boolean)
+        return stored.rows?.filter(
+          (row) => partIds.includes(row.id) || transfers!.includes(transferOf(row)),
+        )
       }
       if (receiptIds) {
         return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
@@ -165,10 +177,13 @@ vi.mock('@/db/transactions', () => ({
   restoreTransaction,
 }))
 const addTransfer = vi.hoisted(() => vi.fn())
+const changeTransfer = vi.hoisted(() => vi.fn())
 const deleteTransfer = vi.hoisted(() => vi.fn())
 const restoreTransfer = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transfers', () => ({
+  wholeTransfersQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,
+  changeTransfer,
   deleteTransfer,
   restoreTransfer,
   transferIdOf: (id: string) => {
@@ -302,6 +317,8 @@ function saved(
     createdAt: id,
   }
 }
+
+const isHalf = (row: object) => 'categoryId' in row && row.categoryId === 'transfer'
 
 /** Returns what closing does: the id of what was open, or its header before the first line. */
 function leaveOpenReceipt() {
@@ -574,6 +591,62 @@ beforeEach(() => {
   restoreTransaction
     .mockReset()
     .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+  changeTransfer
+    .mockReset()
+    .mockImplementation((transferId: string, change: TransferFieldChange) => {
+      const { fromWalletId, toWalletId, amountOut, amountIn, fee, tagIds, note, date } = change
+      const isPart = (row: object) => 'transferId' in row && row.transferId === transferId
+      const parts = stored.rows!.filter((row) => isPart(row))
+      const out = parts.find((row) => isHalf(row) && row.amount < 0)!
+      const into = parts.find((row) => isHalf(row) && row.amount > 0)!
+      const currencyOf = (walletId: string) =>
+        (stored.wallets as { id: string; currency: string }[]).find(({ id }) => id === walletId)!
+          .currency
+      const oneAmount =
+        currencyOf(out.walletId) === currencyOf(into.walletId) ? (amountOut ?? amountIn) : undefined
+      const left = {
+        walletId: fromWalletId ?? out.walletId,
+        amount: 0 - (oneAmount ?? amountOut ?? -out.amount),
+      }
+      const came = {
+        walletId: toWalletId ?? into.walletId,
+        amount: oneAmount ?? amountIn ?? into.amount,
+      }
+      if (left.walletId === came.walletId) {
+        return Promise.reject(new IntegrityError('A transfer is between two different wallets.'))
+      }
+      const shared = { ...(date && { date }), ...(note !== undefined && { note }) }
+      const ofHalf = { ...shared, ...(tagIds && { tagIds: JSON.stringify(tagIds) }) }
+      const others = (other: typeof left) => ({
+        otherWalletId: other.walletId,
+        otherAmount: other.amount,
+      })
+      const oldFee = parts.find((row) => !isHalf(row))
+      const feeAmount = fee === undefined ? oldFee && -oldFee.amount : fee
+      const halves = [
+        { ...out, ...ofHalf, ...left, ...others(came) },
+        { ...into, ...ofHalf, ...came, ...others(left) },
+      ]
+      const changed = [
+        ...halves,
+        ...(feeAmount
+          ? [
+              {
+                ...saved(oldFee?.id ?? `t${++count}`, {
+                  amount: feeAmount,
+                  categoryId: 'commission',
+                  date: date ?? out.date,
+                  walletId: left.walletId,
+                }),
+                transferId,
+              },
+            ]
+          : []),
+      ]
+      stored.rows = [...stored.rows!.filter((row) => !isPart(row)), ...changed]
+      live.changed()
+      return Promise.resolve({ out: halves[0], into: halves[1] })
+    })
   deleteTransfer.mockReset().mockImplementation((transferId: string) => {
     const was = before()
     stored.rows = stored.rows!.filter(
@@ -1444,20 +1517,18 @@ describe('a transfer', () => {
     expect(within(day(today)).getAllByText('+520.00 TMT')).toHaveLength(1)
   })
 
-  it('is one stop for the arrows, and its details have nothing to edit yet', async () => {
+  it('is one stop for the arrows', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.type(quickLine(), '$cash > $card 520{Enter}')
-    await user.type(quickLine(), '/taxi 5{Enter}')
+    await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
+    await user.type(quickLine(), '/taxi 7{Enter}')
 
     await user.click(rowOf(today, /−20\.00/))
     await user.keyboard('j')
     expect(chosen()).toEqual([rowOf(today, /Cash → Card/).id])
-    await user.keyboard('{Enter}')
-    expect(screen.queryByRole('grid', { name: 'Fields' })).toBeNull()
     await user.keyboard('j')
-    expect(chosen()).toEqual([rowOf(today, /−5\.00/).id])
+    expect(chosen()).toEqual([rowOf(today, /−7\.00/).id])
   })
 
   it('stays unsaved while a receipt is open and says why', async () => {
@@ -4818,6 +4889,185 @@ describe('the details pane', () => {
       within(day('Today 18 December 2026')).getByRole('button', { name: /airport/ }),
     ).toBeTruthy()
     expect(useBatch.getState().ids).toContain('a')
+  })
+})
+
+const text = (name: string) => valueOf(name).textContent
+/** From the first field down to this one, which it opens. */
+async function edit(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.keyboard('kkkkkkkkk')
+  while (current() !== valueOf(name)) {
+    await user.keyboard('j')
+  }
+  await user.keyboard('{Enter}')
+}
+
+describe('the details of a transfer', () => {
+  const today = 'Today 18 December 2026'
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories,
+      category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+      category('commission', 'Commission'),
+    ]
+    stored.wallets = [
+      ...stored.wallets,
+      wallet('safe', 'Safe', 0),
+      wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
+    ]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-01' }]
+    saveRate.mockReset().mockResolvedValue('r2')
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+  /** Enters the line and opens its row in the list with the keyboard. */
+  async function opened(line: string, title: RegExp) {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), line)
+    await user.keyboard('{Enter}')
+    await user.click(rowOf(today, title))
+    await user.keyboard('{Enter}')
+    return user
+  }
+  it('are a field for every fact, with what each wallet lost and gained', async () => {
+    await opened('$dollars > $cash 100 = 1950 fee:5 #gift ; bazaar', /Dollars → Cash/)
+
+    expect(within(pane()).getByRole('heading', { name: 'Transfer' })).toBeTruthy()
+    expect(
+      within(fields())
+        .getAllByRole('rowheader')
+        .map((header) => [
+          header.textContent,
+          text(header.textContent),
+          storedOf(header.textContent),
+        ]),
+    ).toEqual([
+      ['From', 'Dollars', 'lost 100.00 USD'],
+      ['To', 'Cash', 'gained 1,950.00 TMT'],
+      ['Amount out', '100.00 USD', '−100.00 USD'],
+      ['Amount in', '1,950.00 TMT', '+1,950.00 TMT'],
+      ['Rate', '1 USD = 19.5 TMT', 'worked out, not kept'],
+      ['Fee', '5.00 USD', '−5.00 USD, Commission'],
+      ['Tags', '#gift', '1 linked'],
+      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/), '2026-12-18'],
+      ['Note', 'bazaar', 'kept as typed, 6 characters'],
+    ])
+    expect(
+      within(pane()).getByText(
+        '$Dollars > $Cash 100.00 = 1950.00 fee:5.00 #gift date:2026-12-18 ; bazaar',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('are the same from either wallet’s list', async () => {
+    const user = await opened('$cash > $card 520 fee:5', /Cash → Card/)
+    const whole = pane().textContent
+    expect(within(fields()).queryByRole('rowheader', { name: 'Amount in' })).toBeNull()
+    expect(within(fields()).queryByRole('rowheader', { name: 'Rate' })).toBeNull()
+
+    await user.selectOptions(wallets(), 'cash')
+    await user.click(rowOf(today, /To Card/))
+    expect(pane().textContent).toBe(whole)
+    await user.selectOptions(wallets(), 'card')
+    await user.click(rowOf(today, /From Cash/))
+    expect(pane().textContent).toBe(whole)
+  })
+
+  it('take the date, the tags and the note by keyboard for the whole transfer', async () => {
+    const user = await opened('$cash > $card 520 fee:5', /Cash → Card/)
+
+    await edit(user, 'Tags')
+    // Tab keeps the value and goes on.
+    await user.keyboard('#new{Tab}')
+    await waitFor(() =>
+      expect(changeTransfer).toHaveBeenCalledWith('transfer-1', { tagIds: ['new-new'] }),
+    )
+    expect(current()).toBe(valueOf('Date'))
+    await user.keyboard('j{Enter}savings{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { note: 'savings' })
+    await edit(user, 'Date')
+    await user.clear(screen.getByRole('textbox', { name: 'Edit date' }))
+    await user.keyboard('12-17{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { date: '2026-12-17' })
+
+    const moved = rowOf('Yesterday 17 December 2026', /Cash → Card/)
+    expect(moved.textContent).toContain('fee 5.00 TMT · #new · savings')
+    expect(screen.queryByRole('region', { name: today })).toBeNull()
+  })
+
+  it('take a wallet, and keep the one of the other half in the row with the reason', async () => {
+    const user = await opened('$cash > $card 520', /Cash → Card/)
+
+    await edit(user, 'To')
+    await user.keyboard('Safe{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { toWalletId: 'safe' })
+    expect(rowOf(today, /Cash → Safe/)).toBeTruthy()
+
+    await user.keyboard('{Enter}Cash{Enter}')
+    expect(text('To')).toBe('Cash · A transfer is between two different wallets.')
+    expect(storedOf('To')).toBe('not kept')
+    expect(current()).toBe(valueOf('To'))
+    // Editing it again starts from what was refused.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit to' })).toHaveProperty('value', 'Cash')
+    await user.keyboard('Card{Enter}')
+    expect(text('To')).toBe('Card')
+  })
+
+  it('add a fee, refuse one of zero and clear it', async () => {
+    const user = await opened('$cash > $card 520', /Cash → Card/)
+    expect(text('Fee')).toBe('none')
+
+    await edit(user, 'Fee')
+    await user.keyboard('5{Enter}')
+    expect(text('Fee')).toBe('5.00 TMT')
+    expect(rowOf(today, /Cash → Card/).textContent).toContain('fee 5.00 TMT')
+
+    await user.keyboard('{Enter}0{Enter}')
+    expect(text('Fee')).toBe('0 · Type an amount above zero.')
+
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { fee: null })
+    expect(text('Fee')).toBe('none')
+    expect(rowOf(today, /Cash → Card/).textContent).not.toContain('fee')
+  })
+
+  it('show the rate of the new amounts, which is offered as the current one', async () => {
+    const user = await opened('$dollars > $cash 100 = 1920', /Dollars → Cash/)
+    expect(useUndoStore.getState().message).toBeUndefined()
+
+    await edit(user, 'Amount in')
+    await user.keyboard('1950{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { amountIn: 195_000 })
+    expect(text('Rate')).toBe('1 USD = 19.5 TMT')
+    expect(undoNow().text).toBe('1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?')
+    expect(current().matches(':focus')).toBe(true)
+    // The rate is worked out, so Enter has nothing to edit.
+    await user.keyboard('j{Enter}')
+    expect(current()).toBe(valueOf('Rate'))
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+
+    await edit(user, 'Amount out')
+    await user.keyboard('97.5{Enter}')
+    expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { amountOut: 9750 })
+    expect(undoNow().text).toContain('1 USD = 20 TMT')
+    await prefix(user, 'u')
+    expect(saveRate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ currency: 'USD', rate: 20, startDate: '2026-12-18' }),
+    )
+  })
+
+  it('offer no rate when anything but an amount changes', async () => {
+    const user = await opened('$dollars > $cash 100 = 1950', /Dollars → Cash/)
+    useUndoStore.setState({ message: undefined })
+    await edit(user, 'Note')
+    await user.keyboard('bazaar{Enter}')
+    await edit(user, 'Fee')
+    await user.keyboard('5{Enter}')
+    expect(changeTransfer).toHaveBeenCalledTimes(2)
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 })
 
