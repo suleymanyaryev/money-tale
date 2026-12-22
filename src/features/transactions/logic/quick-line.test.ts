@@ -1877,6 +1877,111 @@ describe('the example receipt lines of the feature scope', () => {
   })
 })
 
+const readSingleExample = (text: string) =>
+  readQuickLine({
+    text,
+    categories: [
+      ...categories,
+      { id: 'pharmacy', name: 'Pharmacy', kind: 'expense' },
+      { id: 'gifts', name: 'Gifts', kind: 'expense' },
+      { id: 'barbershop', name: 'Barbershop', kind: 'expense' },
+    ],
+    wallets: [...wallets, { id: 'usd', name: 'USD', currency: 'USD' }],
+    items,
+    products,
+    people: ['father', 'ykjam', 'sisters'].map((name) => ({ id: name, name })),
+    tags,
+    events: [{ id: 'birthday', name: 'Wife birthday' }],
+    shops,
+    units,
+    lastCategories,
+    lastProductCategories,
+    lastUnits,
+    date: '2026-12-10',
+    walletId: 'cash',
+    mainCurrency: 'TMT',
+    today: '2026-12-18',
+  })
+
+describe('the example single lines of the feature scope', () => {
+  const blank = {
+    date: '2026-12-10',
+    walletId: 'cash',
+    itemId: null,
+    productId: null,
+    quantity: null,
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
+    priceBeforeDiscount: null,
+    refund: false,
+    originalAmount: null,
+    originalCurrency: null,
+    rate: null,
+    periodStart: null,
+    periodEnd: null,
+    personIds: [],
+    tagIds: [],
+    eventId: null,
+    shopId: null,
+    note: '',
+    toFinish: false,
+  }
+
+  it.each([
+    ['/taxi 20+15+20', { categoryId: 'taxi', amount: 5500 }],
+    [
+      '/pharmacy @father 86 ; blood pressure pills',
+      {
+        categoryId: 'pharmacy',
+        amount: 8600,
+        personIds: ['father'],
+        note: 'blood pressure pills',
+      },
+    ],
+    [
+      '/salary @ykjam 9000 period:2026-11',
+      {
+        categoryId: 'salary',
+        amount: 900_000,
+        personIds: ['ykjam'],
+        periodStart: '2026-11',
+        periodEnd: '2026-11',
+      },
+    ],
+    [
+      '/gifts @sisters 900 orig:50usd ^wife_birthday',
+      {
+        categoryId: 'gifts',
+        amount: 90_000,
+        personIds: ['sisters'],
+        originalAmount: 5000,
+        originalCurrency: 'USD',
+        eventId: 'birthday',
+      },
+    ],
+    ['/barbershop 40 ?', { categoryId: 'barbershop', amount: 4000, toFinish: true }],
+  ])('reads %s', (text, fields) => {
+    expect(readSingleExample(text).draft).toEqual({ ...blank, ...fields })
+  })
+
+  it('reads the transfer, which is no transaction', () => {
+    const reading = readSingleExample('$usd > $cash 100 = 1950 fee:5 ; exchanged at the bazaar')
+
+    expect(reading.transferDraft).toEqual({
+      date: '2026-12-10',
+      fromWalletId: 'usd',
+      toWalletId: 'cash',
+      amountOut: 10_000,
+      amountIn: 195_000,
+      fee: 500,
+      tagIds: [],
+      note: 'exchanged at the bazaar',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+})
+
 describe('the unit being typed', () => {
   it.each([
     ['20 x2 pa', { start: 6, end: 8, text: 'pa' }],

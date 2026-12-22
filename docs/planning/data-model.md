@@ -126,8 +126,8 @@ Money details:
 |---|---|---|
 | `price_before_discount` | integer | optional; signed like `amount` |
 | `original_amount` | integer | optional; minor units of `original_currency`, signed like `amount` |
-| `original_currency` | text | optional |
-| `period_start` | text | optional month |
+| `original_currency` | text | optional; filled together with `original_amount`, and never the wallet's currency |
+| `period_start` | text | optional month; filled together with `period_end` |
 | `period_end` | text | optional month; equal to `period_start` for one month |
 
 What it belongs to:
@@ -162,8 +162,8 @@ What a row may hold, by kind (kept by `src/db`):
 | Kind | Known by | Never has |
 |---|---|---|
 | Ordinary | a category the user manages, or Commission picked by hand | `transfer_id` |
-| Transfer half | category Transfer and a `transfer_id` | item, product, quantity, shop, event, people, discount, period, receipt |
-| Fee | category Commission and a `transfer_id` | the same as a transfer half |
+| Transfer half | category Transfer and a `transfer_id` | item, product, quantity, shop, event, people, discount, original amount, period, receipt, "to finish" mark |
+| Fee | category Commission and a `transfer_id` | the same as a transfer half, and no tags or note |
 | Debt transaction | category Debt and exactly one person | item, product, quantity, shop, event, discount, period, receipt |
 | Correction | category Correction | receipt, `transfer_id` |
 
@@ -320,7 +320,7 @@ A person has no mark for "single person, group or organisation". Nothing in vers
 | `created_at` | text | time |
 | `updated_at` | text | time |
 
-A new transaction copies the rate valid on its date into its own `rate`. Changing or deleting a row here never changes a transaction.
+A new transaction copies the rate valid on its date into its own `rate`, unless a rate is typed on it. Changing or deleting a row here never changes a transaction.
 
 ## Imports
 
@@ -357,7 +357,7 @@ Names used once:
 |---|---|
 | `wallets`, `people`, `events`, `tags`, `shops`, `units` | in the whole table |
 | `items`, `products` | in the two tables together |
-| `categories` | under the same parent; among top-level categories of the same kind |
+| `categories` | under the same parent; among top-level categories of the same kind; never the name of a built-in one, unless the category had it before the built-in one existed |
 | `rates` | one row per currency and start date |
 
 Names are compared without regard to upper and lower case.

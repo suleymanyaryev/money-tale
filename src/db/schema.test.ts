@@ -75,6 +75,11 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       unit_id: 'TEXT',
       size_quantity: 'INTEGER',
       size_unit_id: 'TEXT',
+      period_start: 'TEXT',
+      period_end: 'TEXT',
+      original_amount: 'INTEGER',
+      original_currency: 'TEXT',
+      transfer_id: 'TEXT',
     },
   },
   local_items: {
