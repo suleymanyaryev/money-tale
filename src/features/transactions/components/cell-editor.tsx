@@ -143,7 +143,7 @@ export function CellEditor({
       {suggestions.length > 0 && (
         <div
           ref={placeUnder}
-          className="fixed z-50 w-96 max-w-[90vw] rounded-ui border border-edge bg-surface p-2 font-normal text-ink shadow-lg"
+          className="fixed z-50 w-96 max-w-[90vw] rounded-ui border border-edge bg-surface p-2 text-sm font-normal text-ink shadow-lg"
         >
           <SuggestionList
             suggestions={suggestions}

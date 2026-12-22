@@ -87,11 +87,13 @@ vi.mock('@/db/use-live-query', async () => {
         return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
       }
       const { month, walletId, ids, receiptId } = query as RowQuery
-      return receiptId === undefined ? stored.rows?.filter((row) =>
-        ids
-          ? ids.includes(row.id)
-          : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
-      ) : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId);
+      return receiptId === undefined
+        ? stored.rows?.filter((row) =>
+            ids
+              ? ids.includes(row.id)
+              : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
+          )
+        : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId)
     },
   }
 })

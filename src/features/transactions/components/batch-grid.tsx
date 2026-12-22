@@ -151,7 +151,7 @@ export function BatchGrid({
   }
 
   return (
-    <div className="grid min-h-0 content-start">
+    <div className={cn('grid min-h-0 content-start', onReceipt && 'pt-3')}>
       <div className="min-h-0 overflow-auto px-5">
         <table
           role="grid"

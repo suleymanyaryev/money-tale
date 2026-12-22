@@ -74,7 +74,7 @@ export function AddPane({
         usable={adding}
         start={focusBatch}
         className={cn(
-          'grid min-h-0',
+          'grid sm:min-h-0',
           receipt
             ? 'sm:grid-cols-[250px_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]'
             : 'content-start sm:grid-rows-[auto_minmax(0,1fr)]',

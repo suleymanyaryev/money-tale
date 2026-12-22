@@ -41,7 +41,7 @@ export function Slip({ receipt, today, wallets, names }: SlipProps) {
   return (
     <aside
       aria-label="Receipt"
-      className="flex min-h-0 flex-col gap-2 border-b border-edge bg-surface px-4 py-4 sm:overflow-auto sm:border-r sm:border-b-0"
+      className="flex flex-col gap-2 border-b border-edge bg-surface px-4 py-4 sm:min-h-0 sm:overflow-auto sm:border-r sm:border-b-0"
     >
       {slipFields.map(({ field, id, label }, index) => {
         const isShop = field === 'shop name'
