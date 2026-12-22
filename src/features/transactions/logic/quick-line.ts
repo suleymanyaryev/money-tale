@@ -524,7 +524,14 @@ export function readSlots(
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (
+    const known = namesToFind(slots, lists)
+    const name = wholeName(words, i, known)
+    if (name) {
+      const read = readItem(name, lists)
+      slots.push(read.pieces)
+      typing = read.typing
+      i += name.length
+    } else if (
       amountWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
@@ -550,7 +557,7 @@ export function readSlots(
       typing = read.typing
       i += read.length
     } else {
-      const run = nameRun(words, i)
+      const run = nameRun(words, i, known)
       const read = readRun(run, lists, receipt, words[i - 1])
       slots.push(read.pieces)
       typing = read.typing
@@ -655,13 +662,40 @@ const endsName = (word: string) =>
   percentOf(word) !== undefined ||
   /^\w+:/.test(word)
 
-/** A name runs until the next marker or number. */
-function nameRun(words: Word[], from: number) {
+/** A name runs until the next marker or number, or after a marker until a known name that has one. */
+function nameRun(words: Word[], from: number, known: Named[]) {
+  if (endsName(words[from]!.text) && wholeName(words, from + 1, known)) {
+    return [words[from]!]
+  }
   let next = from + 1
   while (next < words.length && !endsName(words[next]!.text)) {
     next++
   }
   return words.slice(from, next)
+}
+
+const joined = (words: Word[]) =>
+  words
+    .map(({ text }) => text)
+    .join(' ')
+    .toLowerCase()
+
+/** None once the line has its item, after which a number is a number again. */
+function namesToFind(slots: (Piece[] | Word)[], { products, items }: Lists): Named[] {
+  const hasItem = slots
+    .flat()
+    .some((piece) => 'kind' in piece && (piece.kind === 'item' || piece.kind === 'product'))
+  return hasItem ? [] : [...products, ...items]
+}
+
+/** The longest known name at `from` that `nameRun` would cut, such as Persil 3 kg at its number. */
+function wholeName(words: Word[], from: number, known: Named[]) {
+  const lengths = known
+    .map(({ name }) => wordsOf(name))
+    .filter((name) => joined(words.slice(from, from + name.length)) === joined(name))
+    .map(({ length }) => length)
+  const name = words.slice(from, from + Math.max(0, ...lengths))
+  return name.some(({ text }) => endsName(text)) ? name : undefined
 }
 
 export interface Lists {
@@ -736,7 +770,7 @@ const unread = (run: Word[], reason: string): Piece => ({
 /** The whole run is the name of an item or a product, so the first words of a longer name never stand for it. */
 function readItem(run: Word[], { items, products }: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
-  const named = ({ name }: Named) => name.toLowerCase() === typed.toLowerCase()
+  const named = ({ name }: Named) => joined(wordsOf(name)) === joined(run)
   const product = products.find((candidate) => named(candidate))
   const found = product ?? items.find((candidate) => named(candidate))
   const typing: TypingName = {

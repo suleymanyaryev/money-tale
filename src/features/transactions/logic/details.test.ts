@@ -137,6 +137,14 @@ describe('as a quick line', () => {
         sizeQuantity: 3000,
         sizeUnitId: 'kg',
       },
+      {
+        id: 'ariel',
+        name: 'Ariel 4 kg',
+        itemId: 'powder',
+        unitId: null,
+        sizeQuantity: null,
+        sizeUnitId: null,
+      },
     ],
     categories: [
       { id: 'taxi', name: 'Taxi' },
@@ -341,6 +349,23 @@ describe('as a quick line', () => {
       unitId: 'unit-pack',
       sizeQuantity: 3000,
       sizeUnitId: 'kg',
+    })
+  })
+
+  it('reads back a product with a number and a unit in its name', () => {
+    const { text, reading } = readBack({ itemId: 'powder', productId: 'ariel', quantity: 1000 })
+    expect(text).toBe('Ariel 4 kg x1 20.00 /Taxi $Cash date:2026-12-18 ; airport')
+    expect(reading.draft).toMatchObject({
+      itemId: 'powder',
+      productId: 'ariel',
+      quantity: 1000,
+      unitId: null,
+      amount: 2000,
+    })
+    expect(readBack({ itemId: 'powder', productId: 'ariel' }).reading.draft).toMatchObject({
+      productId: 'ariel',
+      quantity: null,
+      amount: 2000,
     })
   })
 
