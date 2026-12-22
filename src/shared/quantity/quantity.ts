@@ -38,3 +38,7 @@ export const formatQuantity = (thousandths: number) => String(thousandths / 1000
 /** Rounded to whole minor units, for showing only. `minor` is unsigned. */
 export const pricePerUnit = (minor: number, thousandths: number) =>
   Math.round((minor * 1000) / thousandths)
+
+/** Whole minor units, with a half going away from zero. `price` is unsigned and for one unit. */
+export const amountOfPrice = (price: number, thousandths: number) =>
+  Number((BigInt(price) * BigInt(thousandths) + 500n) / 1000n)
