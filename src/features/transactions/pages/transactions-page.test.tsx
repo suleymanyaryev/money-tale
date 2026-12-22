@@ -203,7 +203,9 @@ const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
+const saveRate = vi.hoisted(() => vi.fn())
 vi.mock('@/db/rates', () => ({
+  saveRate,
   ratesValidOnQuery: () => queries.rates,
   ratesQuery: queries.listedRates,
 }))
@@ -4159,6 +4161,80 @@ describe('the built-in categories', () => {
 const rateRow = () =>
   within(screen.getByRole('region', { name: 'Reads as' })).queryByText('Rate')?.parentElement
     ?.textContent
+
+describe('the offer to make a rate current', () => {
+  const offer = '1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?'
+  beforeEach(() => {
+    stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.2, startDate: '2026-12-01' }]
+    saveRate.mockReset().mockResolvedValue('r2')
+  })
+  afterEach(() => {
+    stored.listedRates = []
+  })
+
+  it('comes after an exchange, leaves the keyboard in the quick line, and one key takes it', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950{Enter}')
+    expect(screen.getByText(offer)).toBeTruthy()
+    expect(quickLine().matches(':focus')).toBe(true)
+    expect(saveRate).not.toHaveBeenCalled()
+    const rows = stored.rows
+
+    await prefix(user, 'u')
+    expect(saveRate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ currency: 'USD', rate: 19.5, startDate: '2026-12-18' }),
+    )
+    expect(useUndoStore.getState().message).toBeUndefined()
+    expect(stored.rows).toBe(rows)
+  })
+
+  it('is one message with the day when the exchange is saved on another', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950 date:12-10{Enter}')
+    expect(undoNow().text).toBe(`Saved on Thursday 10 December 2026. ${offer}`)
+
+    await user.click(screen.getByRole('button', { name: /^Make current/ }))
+    expect(saveRate).toHaveBeenCalledWith(expect.objectContaining({ startDate: '2026-12-10' }))
+  })
+
+  it('does not come at the rate of the list, whose day is still said, nor in one currency', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1920{Enter}')
+    await user.type(quickLine(), '$card > $cash 100{Enter}')
+    expect(addTransfer).toHaveBeenCalledTimes(2)
+    expect(useUndoStore.getState().message).toBeUndefined()
+
+    await user.type(quickLine(), '$dollars > $cash 100 = 1920 date:12-10{Enter}')
+    expect(undoNow().text).toBe('Saved on Thursday 10 December 2026.')
+  })
+
+  it('comes for an exchange among several lines', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.click(quickLine())
+    await user.paste('$dollars > $cash 100 = 1950\n/taxi 20')
+
+    await waitFor(() => expect(undoNow().text).toBe(offer))
+  })
+
+  it('says why when the rate is refused', async () => {
+    saveRate.mockRejectedValue(new IntegrityError('The main currency has no rate of its own.'))
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '$dollars > $cash 100 = 1950{Enter}')
+
+    await prefix(user, 'u')
+    expect(undoNow().text).toBe('The main currency has no rate of its own.')
+  })
+})
 
 describe('the rate of one transaction', () => {
   beforeEach(() => {

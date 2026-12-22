@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
+import { saveRate } from './rates'
 import { testDb } from './test-db'
 import { addTransaction, deleteTransaction, transactionsOfMonthQuery } from './transactions'
 import { addTransfer } from './transfers'
@@ -240,6 +241,15 @@ describe('adding an exchange', () => {
     expect(await month('cash')).toMatchObject([
       { amount: 195_000, otherWalletId: 'dollars', otherAmount: -10_000 },
     ])
+  })
+
+  it('stays as it is when its rate becomes the one of the list for its date', async () => {
+    await addTransfer(draft(exchange))
+    const before = await allRows()
+
+    await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-12-18' })
+
+    expect(await allRows()).toEqual(before)
   })
 
   it('has its fee as a third row, in the currency of the from wallet', async () => {
