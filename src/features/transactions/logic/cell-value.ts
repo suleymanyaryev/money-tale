@@ -1,8 +1,11 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { editableAmount } from '@/shared/money/money'
+import { editableAmount, parseAmount } from '@/shared/money/money'
 import { readDay } from './days'
+import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { readPercent } from './percent-off'
+import { readWas, setOnReceipt } from './quick-line'
 import { takenText, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
@@ -18,8 +21,13 @@ export const gridFields = [
   'more',
 ] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date and the shop, which the details pane edits on its own. */
-export type CellField = GridField | 'date' | 'shop'
+/**
+ * The grid's fields, and those of the More cell that the details pane edits on their own.
+ * `shop name` is the shop on a receipt's slip, with no `shop:` as nothing else goes there.
+ * `printed total` and `discount` are only on the slip.
+ */
+export type CellField =
+  GridField | 'date' | 'shop' | 'before discount' | 'shop name' | 'printed total' | 'discount'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -37,6 +45,10 @@ export interface GridRow {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Signed or not as the amount is. */
+  priceBeforeDiscount: number | null
+  /** Only the header of a receipt has one. */
+  printedTotal?: number | null
 }
 
 interface NamedLists {
@@ -45,6 +57,8 @@ interface NamedLists {
   today: string
   /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
   batchDate?: string
+  /** The row is a line of a receipt, which sets the date and the shop. */
+  onReceipt?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -68,6 +82,10 @@ export interface CellChange {
   date?: string
   note?: string
   toFinish?: boolean
+  priceBeforeDiscount?: number | null
+  printedTotal?: number | null
+  /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
+  discount?: Discount | null
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -80,9 +98,7 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
   switch (field) {
     case 'item': {
       const item = named(lists.items)
-      return !typed || item
-        ? { ok: true, change: { itemId: item?.id ?? null } }
-        : { ok: false, reason: `No item “${typed}”. Pick one, or choose Create “${typed}”.` }
+      return readCreatable('item', typed, { itemId: item?.id ?? null }, item)
     }
     case 'category': {
       const category = named(lists.categories)
@@ -115,6 +131,10 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
         ? { ok: true, change: { amount: amount.minor } }
         : { ok: false, reason: 'Type an amount above zero.' }
     }
+    case 'shop name': {
+      const shop = named(lists.shops)
+      return readCreatable('shop', typed, { shopId: shop?.id ?? null }, shop)
+    }
     case 'people':
     case 'tags':
     case 'event':
@@ -123,6 +143,15 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     }
     case 'date': {
       return readDate(typed, lists.today)
+    }
+    case 'before discount': {
+      return readBeforeDiscount(typed, lists.currency)
+    }
+    case 'printed total': {
+      return readPrintedTotal(typed, lists.currency)
+    }
+    case 'discount': {
+      return readDiscount(typed, lists.currency)
     }
     case 'note': {
       return { ok: true, change: { note: typed } }
@@ -133,6 +162,52 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
   }
 }
 
+const readCreatable = (
+  noun: 'item' | 'shop',
+  typed: string,
+  change: CellChange,
+  found: { id: string } | undefined,
+): CellReading =>
+  !typed || found
+    ? { ok: true, change }
+    : { ok: false, reason: `No ${noun} “${typed}”. Pick one, or choose Create “${typed}”.` }
+
+function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { priceBeforeDiscount: null } }
+  }
+  const price = parseAmount(typed, currency)
+  return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+}
+
+function readPrintedTotal(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { printedTotal: null } }
+  }
+  const total = parseAmount(typed, currency)
+  if (!total.ok) {
+    return total
+  }
+  return total.minor > 0
+    ? { ok: true, change: { printedTotal: total.minor } }
+    : { ok: false, reason: 'Type an amount above zero.' }
+}
+
+function readDiscount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: true, change: { discount: null } }
+  }
+  const percent = readPercent(typed)
+  if (percent) {
+    return { ok: true, change: { discount: { percent } } }
+  }
+  if (!/^[\d\s.,-]+$/.test(typed)) {
+    return { ok: false, reason: 'Type a percent, such as 10%, or the paid total.' }
+  }
+  const total = parseAmount(typed, currency)
+  return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
+}
+
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
   const marker = markerOfField[field]!
   const { ids, reason } = readMarkerCell(typed, marker, lists)
@@ -140,32 +215,67 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:` and `shop:`, as in the quick line. A missing `?` clears the mark and a missing
- * `shop:` clears the shop, a missing date keeps the day.
+ * `?`, `date:`, `shop:` and `was:`, as in the quick line. A missing `?`, `shop:` or `was:` clears
+ * the mark, the shop or the price before discount, a missing date keeps the day.
  */
-function readMore(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = { toFinish: false }
+function readMoreWords(typed: string, lists: NamedLists): CellReading {
+  const change: CellChange = { toFinish: false, priceBeforeDiscount: null }
   const shopWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
   for (const word of words) {
-    if (word === '?' && !change.toFinish) {
-      change.toFinish = true
-    } else if (word.startsWith('date:') && change.date === undefined) {
-      const date = readDay(word.slice('date:'.length), lists.today)
-      if (!date) {
-        return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
-      }
-      change.date = date
-    } else if (word.startsWith('shop:')) {
+    if (word.startsWith('shop:')) {
       shopWords.push(word)
-    } else {
-      return { ok: false, reason: 'Only ?, date: and shop: go in More.' }
+      continue
     }
+    const reading = readMoreWord(word, change, lists)
+    if (!reading.ok) {
+      return reading
+    }
+    Object.assign(change, reading.change)
   }
   const { ids, reason } = readMarkerCell(shopWords.join(' '), 'shop', lists)
   return reason
     ? { ok: false, reason }
     : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
+}
+
+/** The receipt sets the date and the shop, so neither goes here and a missing one clears nothing. */
+function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
+  const reason = typed
+    .split(/\s+/)
+    .map((word) => setOnReceipt(word))
+    .find(Boolean)
+  if (reason) {
+    return { ok: false, reason }
+  }
+  const reading = readMoreWords(typed, lists)
+  return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
+}
+
+const readMore = (typed: string, lists: NamedLists) =>
+  lists.onReceipt ? readMoreOnReceipt(typed, lists) : readMoreWords(typed, lists)
+
+/** A word of a kind that `earlier` already has is refused. */
+function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): CellReading {
+  if (word === '?' && !earlier.toFinish) {
+    return { ok: true, change: { toFinish: true } }
+  }
+  if (word.startsWith('date:') && earlier.date === undefined) {
+    const date = readDay(word.slice('date:'.length), lists.today)
+    return date
+      ? { ok: true, change: { date } }
+      : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+  }
+  if (word.startsWith('was:') && earlier.priceBeforeDiscount === null) {
+    const price = readWas(word, lists.currency)
+    return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+  }
+  return {
+    ok: false,
+    reason: lists.onReceipt
+      ? 'Only ? and was: go in More.'
+      : 'Only ?, date:, shop: and was: go in More.',
+  }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -206,6 +316,12 @@ export function typedName(
   if (field === 'item' || field === 'category' || field === 'wallet') {
     return { list: field, text, completed: (name) => name }
   }
+  if (field === 'shop name') {
+    return { list: 'shop', text, completed: (name) => name }
+  }
+  if (field === 'more' && lists.onReceipt) {
+    return undefined
+  }
   const marker = markerOfField[field]
   const typing = marker && readMarkerCell(text, marker, lists).typing
   if (!marker || typing?.list !== marker) {
@@ -245,20 +361,37 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'shop': {
       return shopText(row.shopId, lists.shops)
     }
+    case 'shop name': {
+      return lists.shops.find(({ id }) => id === row.shopId)?.name ?? ''
+    }
     case 'date': {
       return row.date
+    }
+    case 'before discount': {
+      return beforeDiscountText(row, lists.currency)
+    }
+    case 'printed total': {
+      return row.printedTotal ? editableAmount(row.printedTotal, lists.currency) : ''
+    }
+    case 'discount': {
+      return ''
     }
     case 'note': {
       return row.note
     }
     case 'more': {
-      const date = row.date === lists.batchDate ? '' : `date:${row.date}`
-      return [date, shopText(row.shopId, lists.shops), row.toFinish ? '?' : '']
+      const date = lists.onReceipt || row.date === lists.batchDate ? '' : `date:${row.date}`
+      const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
+      const price = beforeDiscountText(row, lists.currency)
+      return [date, shop, price && `was:${price}`, row.toFinish ? '?' : '']
         .filter(Boolean)
         .join(' ')
     }
   }
 }
+
+const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: CurrencyCode) =>
+  priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
 export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`

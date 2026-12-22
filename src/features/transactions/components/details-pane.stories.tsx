@@ -24,13 +24,17 @@ const row: ListedTransaction = {
   shopId: null,
   note: 'airport',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: 'a',
+  receiptId: null,
+  position: null,
 }
 
 const meta = preview.meta({
   component: DetailsPane,
   args: {
     row,
+    receipt: undefined,
     today: '2026-12-21',
     looks,
     items: [{ id: 'ride', name: 'Ride' }],
@@ -107,6 +111,17 @@ export const WithAnEventAndAShop = meta.story({
   },
 })
 
+export const Discounted = meta.story({
+  args: { row: { ...row, priceBeforeDiscount: -2500 } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('rowheader', { name: 'Before discount' })).toBeVisible()
+    await expect(canvas.getByText('−25.00 TMT')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride 20.00 was:25.00 /Taxi $Cash date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
 export const Income = meta.story({
   args: {
     row: { ...row, amount: 900_000, categoryId: 'salary', itemId: null, note: '' },
@@ -144,5 +159,25 @@ export const ARefusedValue = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('1.234 · Use at most 2 decimals.')).toBeVisible()
     await expect(canvas.getByText('not kept')).toBeVisible()
+  },
+})
+
+export const AReceiptLine = meta.story({
+  args: {
+    row: { ...row, shopId: 'ak-gaya', receiptId: 'r1', position: 1 },
+    receipt: {
+      id: 'r1',
+      shopId: 'ak-gaya',
+      walletId: 'cash',
+      printedTotal: null,
+      lines: [
+        { walletId: 'cash', amount: -2000 },
+        { walletId: 'cash', amount: -5400 },
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Ak gaya · 2 lines · 74.00 TMT')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Continue receipt' })).toBeVisible()
   },
 })

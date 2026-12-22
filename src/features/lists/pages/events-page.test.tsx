@@ -37,7 +37,7 @@ const event = (
   uses: number,
   startDate: string | null = null,
   endDate: string | null = null,
-): Entry => ({ id, name, uses, startDate, endDate })
+): Entry => ({ id, name, uses, inHeader: 0, startDate, endDate })
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 20, 12) })
@@ -167,7 +167,7 @@ describe('merging and deleting', () => {
 
   it('merges into the kept event and offers Undo that moves the same transactions back', async () => {
     const row = { id: 'wed', name: 'Wedding', start_date: null, end_date: null }
-    mergeEvent.mockResolvedValue({ row, movedIds: ['t1', 't2'] })
+    mergeEvent.mockResolvedValue({ row, moved: { transactions: ['t1', 't2'] } })
     render(<EventsPage />)
     await choose(user, '\\^Wedding')
     await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
@@ -178,7 +178,7 @@ describe('merging and deleting', () => {
     await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('reno'))
     expect(message()?.text).toBe('“Wedding” merged into “Renovation”.')
     await message()?.undo?.()
-    expect(restoreEvent).toHaveBeenCalledWith(row, ['t1', 't2'], undefined)
+    expect(restoreEvent).toHaveBeenCalledWith(row, { transactions: ['t1', 't2'] })
   })
 
   it('deletes at once and offers Undo that puts the row back', async () => {
@@ -193,16 +193,11 @@ describe('merging and deleting', () => {
     expect(restoreEvent).toHaveBeenCalledWith(row)
   })
 
-  it('says why a delete is refused', async () => {
-    deleteEvent.mockRejectedValue(
-      new IntegrityError('“Trip” has transactions. Merge it into another event first.'),
-    )
+  it('does not offer Delete for an event with transactions, and says why', async () => {
     render(<EventsPage />)
     await choose(user, '\\^Trip')
-    await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
-    await waitFor(() =>
-      expect(message()?.text).toBe('“Trip” has transactions. Merge it into another event first.'),
-    )
+    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
   })
 })

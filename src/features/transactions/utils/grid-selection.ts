@@ -1,8 +1,14 @@
+import { slipFields } from '../logic/slip'
 import { useGrid } from '../stores/grid'
+import { unfoldOpenReceipt } from './fold-receipt'
 
 export function selectCell(rowId: string, col: number) {
+  // A line of the open receipt shows in the list too.
+  unfoldOpenReceipt()
   useGrid.setState({ selected: { rowId, col }, editing: undefined })
 }
+
+export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
 
 export const dateFieldId = 'date-for-all'
 
@@ -10,13 +16,33 @@ export function focusQuickLine(pane: HTMLElement) {
   pane.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
 }
 
-/** For a batch that has lost its rows, so the keyboard stays in the add pane. */
-export function focusDateField() {
-  useGrid.setState({ selected: undefined, editing: undefined })
-  document.querySelector<HTMLElement>(`#${dateFieldId}`)?.focus()
+// The slip of an open receipt stands in the place of the date for all.
+const firstField = `#${dateFieldId}, #${slipFields[0].id}`
+
+/** For a grid that has lost its rows, so the keyboard stays in the add pane. */
+export function focusFirstField() {
+  clearSelection()
+  document.querySelector<HTMLElement>(firstField)?.focus()
+}
+
+const gridRowIds = () =>
+  [...document.querySelectorAll<HTMLElement>('[aria-label="Batch"] [data-row]')].map(
+    ({ dataset }) => dataset.row!,
+  )
+
+/** For a selected row that is about to go, so the keys keep working when it has. */
+export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number }) {
+  const ids = gridRowIds()
+  const at = ids.indexOf(rowId)
+  const next = ids[at + 1] ?? ids[at - 1]
+  if (next) {
+    selectCell(next, col)
+  } else {
+    focusFirstField()
+  }
 }
 
 export function focusBatch(pane: HTMLElement) {
   const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Batch"] [tabindex="0"]')
-  ;(cell ?? pane.querySelector<HTMLElement>(`#${dateFieldId}`))?.focus()
+  ;(cell ?? pane.querySelector<HTMLElement>(firstField))?.focus()
 }

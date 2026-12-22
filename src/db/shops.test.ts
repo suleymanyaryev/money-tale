@@ -110,8 +110,8 @@ describe('counting uses', () => {
     const rows = await run<{ id: string; name: string; uses: number }>(shopsUsesQuery)
     expect(rows).toEqual(
       expect.arrayContaining([
-        { id: bazaar.id, name: 'Bereket bazaar', uses: 2 },
-        { id: gaya.id, name: 'Ak gaya', uses: 0 },
+        { id: bazaar.id, name: 'Bereket bazaar', uses: 2, inHeader: 0 },
+        { id: gaya.id, name: 'Ak gaya', uses: 0, inHeader: 0 },
       ]),
     )
   })
@@ -194,7 +194,10 @@ describe('merging a shop', () => {
     const kept = await addShop('Bereket bazaar')
     const keptBefore = await read(kept.id)
 
-    expect(await mergeShop(old.id, kept.id)).toEqual({ row: old, movedIds: [] })
+    expect(await mergeShop(old.id, kept.id)).toEqual({
+      row: old,
+      moved: { keptId: kept.id, transactions: [], receipts: [] },
+    })
     expect(await read(old.id)).toBeNull()
     expect(await read(kept.id)).toEqual(keptBefore)
   })
@@ -209,9 +212,9 @@ describe('merging a shop', () => {
     const onOther = await addTransaction(other.id)
     const none = await addTransaction(null)
 
-    const { movedIds } = await mergeShop(old.id, kept.id)
-    expect(movedIds).toHaveLength(2)
-    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
+    const { moved } = await mergeShop(old.id, kept.id)
+    expect(moved.transactions).toHaveLength(2)
+    expect(moved.transactions).toEqual(expect.arrayContaining([a, b]))
     expect(await Promise.all([a, b, onKept, onOther, none].map((id) => shopOf(id)))).toEqual([
       kept.id,
       kept.id,
@@ -237,13 +240,13 @@ describe('undoing a merge', () => {
   it('puts the row back and moves exactly the same transactions back', async () => {
     const old = await addShop('Bereket')
     const kept = await addShop('Bereket bazaar')
-    const moved = await addTransaction(old.id)
+    const onOld = await addTransaction(old.id)
     const alreadyKept = await addTransaction(kept.id)
-    const { row, movedIds } = await mergeShop(old.id, kept.id)
+    const { row, moved } = await mergeShop(old.id, kept.id)
 
-    await restoreShop(row, movedIds)
+    await restoreShop(row, moved)
     expect(await read(old.id)).toEqual(old)
-    expect(await shopOf(moved)).toBe(old.id)
+    expect(await shopOf(onOld)).toBe(old.id)
     expect(await shopOf(alreadyKept)).toBe(kept.id)
   })
 
@@ -251,22 +254,22 @@ describe('undoing a merge', () => {
     const old = await addShop('Bereket')
     const kept = await addShop('Bereket bazaar')
     await addTransaction(old.id)
-    const { row, movedIds } = await mergeShop(old.id, kept.id)
+    const { row, moved } = await mergeShop(old.id, kept.id)
     const later = await addTransaction(kept.id)
 
-    await restoreShop(row, movedIds)
+    await restoreShop(row, moved)
     expect(await shopOf(later)).toBe(kept.id)
   })
 
   it('is refused, and moves nothing, when the name is used again', async () => {
     const old = await addShop('Bereket')
     const kept = await addShop('Bereket bazaar')
-    const moved = await addTransaction(old.id)
-    const { row, movedIds } = await mergeShop(old.id, kept.id)
+    const onOld = await addTransaction(old.id)
+    const { row, moved } = await mergeShop(old.id, kept.id)
     await addShop('BEREKET')
 
-    await expect(restoreShop(row, movedIds)).rejects.toThrow(NameTakenError)
-    expect(await shopOf(moved)).toBe(kept.id)
+    await expect(restoreShop(row, moved)).rejects.toThrow(NameTakenError)
+    expect(await shopOf(onOld)).toBe(kept.id)
   })
 })
 

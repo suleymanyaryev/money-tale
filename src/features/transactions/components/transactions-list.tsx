@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
+import { listStops, receiptStop, transactionStop } from '../logic/day-entries'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
 import { neighbour } from '../logic/neighbour'
@@ -38,7 +39,11 @@ interface TransactionsListProps {
 }
 
 const onRow = (target: EventTarget): target is HTMLElement =>
-  target instanceof HTMLElement && target.id.startsWith('transaction-')
+  target instanceof HTMLElement && target.id.startsWith(transactionStop(''))
+
+const onReceiptRow = () =>
+  document.activeElement instanceof HTMLElement &&
+  document.activeElement.id.startsWith(receiptStop(''))
 
 export function TransactionsList({
   today,
@@ -57,18 +62,26 @@ export function TransactionsList({
   newId,
 }: TransactionsListProps) {
   const chosenId = useList((state) => state.chosen)
+  const receiptRow = useList((state) => state.receiptRow)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const boxRef = useRef<HTMLDivElement>(null)
   const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
   const rows = cards.flatMap((card) => card.rows)
-  const ids = rows.map((row) => row.id)
-  const tabbableId = chosenId && ids.includes(chosenId) ? chosenId : ids[0]
+  const stops = cards.flatMap(({ entries }) => listStops(entries))
+  const chosenStop = chosenId && transactionStop(chosenId)
+  const currentStop = receiptRow ? receiptStop(receiptRow) : chosenStop
+  const tabbableStop = currentStop && stops.includes(currentStop) ? currentStop : stops[0]
   const flows = monthFlows(rows, !walletId)
-  const order = ids.join(',')
+  const order = rows.map((row) => row.id).join(',')
+  const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
 
   useEffect(() => {
+    // Going from a line to a receipt's row brings the add pane back, which must not move the list.
+    if (onReceiptRow()) {
+      return
+    }
     const box = boxRef.current
-    const rowId = CSS.escape(`transaction-${newId}`)
+    const rowId = CSS.escape(transactionStop(newId ?? ''))
     const row = box?.querySelector(`#${rowId}`)
     // A new line is centred, so it never lands under the undo message at the bottom of the list.
     const target = row ?? box?.querySelector(`[data-day="${CSS.escape(addingDate ?? '')}"]`)
@@ -76,9 +89,12 @@ export function TransactionsList({
   }, [addingDate, newId, month, order])
 
   useEffect(() => {
-    const rowId = CSS.escape(`transaction-${gridRowId}`)
+    if (onReceiptRow()) {
+      return
+    }
+    const rowId = CSS.escape(transactionStop(gridRowId ?? ''))
     boxRef.current?.querySelector(`#${rowId}`)?.scrollIntoView({ block: 'nearest' })
-  }, [gridRowId])
+  }, [gridRowId, gridRowShows])
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.target instanceof HTMLSelectElement) {
@@ -87,12 +103,14 @@ export function TransactionsList({
     const next = matchesShortcut(event, 'arrowdown') || matchesShortcut(event, 'j')
     const previous = matchesShortcut(event, 'arrowup') || matchesShortcut(event, 'k')
     if (next || previous) {
-      const id = neighbour(ids, chosenId, next ? 1 : -1)
-      if (id) {
-        chooseTransaction(id)
+      const stop = neighbour(stops, currentStop, next ? 1 : -1)
+      if (stop?.startsWith(transactionStop(''))) {
+        chooseTransaction(stop.slice(transactionStop('').length))
+      } else if (stop) {
+        document.querySelector<HTMLElement>(`#${CSS.escape(stop)}`)?.focus()
       }
     } else if (onRow(event.target) && matchesShortcut(event, 'enter')) {
-      enterDetails(event.target.id.slice('transaction-'.length))
+      enterDetails(event.target.id.slice(transactionStop('').length))
     } else if (matchesShortcut(event, '[')) {
       useList.setState({ month: shiftMonth(month, -1) })
     } else if (matchesShortcut(event, ']')) {
@@ -141,7 +159,7 @@ export function TransactionsList({
             chosenId={chosenId}
             newId={newId}
             gridRowId={gridRowId}
-            tabbableId={tabbableId}
+            tabbableStop={tabbableStop}
             adding={card.date === addingDate}
           />
         ))}

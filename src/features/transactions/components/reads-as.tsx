@@ -15,6 +15,8 @@ interface ReadsAsProps {
   names: MarkerNames
 }
 
+const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
+
 interface Row {
   field: string
   value: string
@@ -31,25 +33,25 @@ function markerRows(
     {
       field: 'People',
       value: peopleText(fields.personIds, people) || '—',
-      source: fields.personIds.length > 0 ? 'typed' : '',
+      source: fields.peopleSource ?? '',
       muted: fields.personIds.length === 0,
     },
     {
       field: 'Tags',
       value: tagsText(fields.tagIds, tags) || '—',
-      source: fields.tagIds.length > 0 ? 'typed' : '',
+      source: fields.tagsSource ?? '',
       muted: fields.tagIds.length === 0,
     },
     {
       field: 'Event',
       value: eventText(fields.eventId, events) || '—',
-      source: fields.eventId ? 'typed' : '',
+      source: fields.eventSource ?? '',
       muted: !fields.eventId,
     },
     {
       field: 'Shop',
       value: shopText(fields.shopId, shops) || '—',
-      source: fields.shopId ? 'typed' : '',
+      source: fields.shopSource ?? '',
       muted: !fields.shopId,
     },
   ]
@@ -75,8 +77,17 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
       : {
           field: 'Amount',
           value: `${formatAmount(fields.amount, fields.currency)} ${fields.currency}`,
-          source: 'typed',
+          source: fields.percentOff ? `${fields.percentOff}% off` : 'typed',
         },
+    ...(fields.priceBeforeDiscount === null
+      ? []
+      : [
+          {
+            field: 'Was',
+            value: `${formatAmount(fields.priceBeforeDiscount, fields.currency)} ${fields.currency}`,
+            source: 'typed',
+          },
+        ]),
     {
       field: 'Category',
       value: category?.name ?? 'none',
@@ -86,13 +97,13 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
     {
       field: 'Wallet',
       value: wallet?.name ?? '—',
-      source: fields.walletSource === 'typed' ? 'typed, this line' : 'set at the top',
+      source: fields.walletSource === 'typed' ? 'typed, this line' : sources[fields.walletSource],
     },
     ...markerRows(fields, names),
     {
       field: 'Date',
       value: dayHeading(fields.date),
-      source: fields.dateSource === 'typed' ? 'typed' : 'set at the top',
+      source: sources[fields.dateSource],
     },
     {
       field: 'Note',
@@ -129,7 +140,14 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
               <span className={cn('truncate', muted && 'text-muted', warn && 'text-caution')}>
                 {value}
               </span>
-              <span className="shrink-0 text-xs text-muted">{source}</span>
+              <span
+                className={cn(
+                  'shrink-0 text-xs',
+                  source === 'receipt' ? 'text-anchor' : 'text-muted',
+                )}
+              >
+                {source}
+              </span>
             </dd>
           </div>
         ))}

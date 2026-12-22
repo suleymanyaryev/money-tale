@@ -12,8 +12,8 @@ const meta = preview.meta({
       { id: 'salary', name: 'Salary' },
     ],
     wallets: [
-      { id: 'cash', name: 'Cash', currency: 'TMT' },
-      { id: 'card', name: 'Card', currency: 'TMT' },
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
+      { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
     names: {
@@ -60,5 +60,22 @@ export const ARefusal = meta.story({
   play: async ({ canvas }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Quick line' }), '{Enter}')
     await expect(canvas.getByRole('status')).toHaveTextContent('Nothing saved.')
+  },
+})
+
+export const SeveralLines = meta.story({
+  args: { initialText: 'mango 4\n/groceries 12.50\n$safe 30 ; paid at the door' },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('textbox', { name: 'Quick line' }))
+    await userEvent.keyboard('{Enter}')
+    await expect(await canvas.findByText(/^0 saved, 3 left\./)).toBeVisible()
+  },
+})
+
+export const MoreLinesThanItGrowsTo = meta.story({
+  args: { initialText: Array.from({ length: 10 }, (_, at) => `mango ${at + 1}`).join('\n') },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    await expect(input.scrollHeight).toBeGreaterThan(input.clientHeight)
   },
 })

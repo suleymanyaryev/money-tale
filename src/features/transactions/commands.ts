@@ -1,35 +1,78 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
+import { openReceiptQuery } from '@/db/receipts'
+import { transactionsByIdsQuery } from '@/db/transactions'
+import { useLiveQuery } from '@/db/use-live-query'
+import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
+import { useLastRow } from './hooks/use-last-row'
+import { useTransactions } from './hooks/use-transactions'
+import { enteringWalletId } from './logic/entering-wallet'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
+import { useReceiptSwitch } from './stores/receipt-switch'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
+import { stepReceiptDate } from './utils/edit-cell'
+import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
+import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
+import { repeatRow } from './utils/repeat-row'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
   const navigate = useNavigate()
   const today = useToday()
   const remembered = useAddPaneSettings()
-  const dateMonth = (remembered?.date ?? today).slice(0, 7)
+  const date = remembered?.date ?? today
+  const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
+  const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
+  const receipt = useTransactions(openReceiptQuery)?.[0]
+  const onReceipt = receipt !== undefined
+  const switching = useReceiptSwitch((state) => state.to !== undefined)
+  const lastRow = useLastRow(receipt, date, walletId ?? '')
+  const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const activePane = usePaneStore((state) => state.activeNumber)
   // The add pane and the details are both pane 2; the details show while a transaction is chosen.
   const inGrid = activePane === 2 && !chosenId
+  const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
+  const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
+    ({ id }) => id === targetId,
+  )
+  const receiptRow = useList((state) => state.receiptRow)
+  // An id and not the row, which is new on every render and would offer the commands without end.
+  const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
+  const inReceiptId = target?.receiptId ? target.id : undefined
+  const addableId = onReceipt && target && !target.receiptId ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
     const stepMonth = (by: number) => {
       goToList()
       useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
+    }
+    // The receipt and the last row known here are of before the switch, until the page shows it.
+    const addRow = (row: 'empty' | 'repeated', add: () => Promise<void>) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState({ rowWaits: row })
+      } else {
+        void add()
+      }
+    }
+    const step = (days: number) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState(({ daysWait }) => ({ daysWait: daysWait + days }))
+      } else {
+        void (onReceipt ? stepReceiptDate(days) : stepDate(days, today))
+      }
     }
     return [
       {
@@ -50,9 +93,68 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         run: () => {
           void navigate({ to: '/' })
-          addEmptyRow()
+          addRow('empty', () => addEmptyRow(onReceipt))
         },
       },
+      {
+        id: 'repeat-row',
+        title: 'Add pane: repeat the last row',
+        shortcut: 'alt+a',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        usable: lastRow !== undefined || switching,
+        run: () => {
+          void navigate({ to: '/' })
+          addRow('repeated', () => repeatRow(lastRow!, onReceipt))
+        },
+      },
+      {
+        id: 'receipt',
+        title: onReceipt ? 'Receipt: close' : 'Receipt: start',
+        shortcut: 'prefix r',
+        shortcutPage: '/',
+        usable: onReceipt || walletId !== undefined,
+        run: () => {
+          void navigate({ to: '/' })
+          void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
+        },
+      },
+      ...(continuable
+        ? [
+            {
+              id: 'continue-receipt',
+              title: 'Receipt: continue',
+              run: () => {
+                goToList()
+                void continueReceipt(continuable)
+              },
+            },
+          ]
+        : []),
+      ...(inReceiptId
+        ? [
+            {
+              id: 'take-out',
+              title: 'Transaction: take out of the receipt',
+              run: () => {
+                goToList()
+                void takeOut(inReceiptId)
+              },
+            },
+          ]
+        : []),
+      ...(addableId
+        ? [
+            {
+              id: 'add-in',
+              title: 'Transaction: add to the open receipt',
+              run: () => {
+                goToList()
+                void addIn(addableId)
+              },
+            },
+          ]
+        : []),
       {
         id: 'clear-batch',
         title: 'Add pane: clear the batch',
@@ -67,7 +169,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+[',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void stepDate(-1, today),
+        run: () => step(-1),
       },
       {
         id: 'date-forward',
@@ -75,7 +177,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+]',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void stepDate(1, today),
+        run: () => step(1),
       },
       { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
       { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
@@ -109,6 +211,22 @@ export function useTransactionsCommands() {
         run: deleteSelectedRow,
       },
     ]
-  }, [activePane, chosenId, dateMonth, gridRowId, inGrid, navigate, today])
+  }, [
+    activePane,
+    addableId,
+    chosenId,
+    continuable,
+    date,
+    dateMonth,
+    gridRowId,
+    inGrid,
+    inReceiptId,
+    lastRow,
+    navigate,
+    onReceipt,
+    switching,
+    today,
+    walletId,
+  ])
   useCommands(commands)
 }

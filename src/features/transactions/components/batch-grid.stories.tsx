@@ -23,6 +23,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   shopId: null,
   note: 'airport',
   toFinish: false,
+  priceBeforeDiscount: null,
   ...extra,
 })
 
@@ -67,6 +68,13 @@ export const Empty = meta.story({
   args: { rows: [] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Nothing in this batch yet')).toBeVisible()
+  },
+})
+
+export const AReceiptWithNoLines = meta.story({
+  args: { rows: [], onReceipt: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('No lines on this receipt yet')).toBeVisible()
   },
 })
 

@@ -1,4 +1,6 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -9,13 +11,20 @@ import {
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
+import { shiftDay } from '../logic/days'
+import { headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
+import { discountLines } from './discount-lines'
+import { afterHeaderChanges, trackHeaderChange } from './header-changes'
+import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
+type Edit = [field: CellField, text: string, lists: Lists, create?: CreatableList]
 
 const listOf = {
   item: 'items',
@@ -45,22 +54,29 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
+export function editCell(row: GridRow, ...edit: Edit) {
+  const change = keepCell(row, ...edit)
+  if (row.id === headerRowId) {
+    trackHeaderChange(change, row)
+  }
+  useGrid.setState({ keeping: { row, change } })
+  return change
+}
+
 /**
- * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or that the database refuses, is
- * not kept: it stays in the cell, marked with its reason. `create` makes the item first.
+ * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or
+ * that the database refuses, is not kept: it stays in the cell, marked with its reason. `create`
+ * makes the new name first, in the list it says.
  */
-export async function editCell(
+async function keepCell(
   row: GridRow,
-  field: CellField,
-  text: string,
-  lists: Lists,
-  create?: CreatableList,
-) {
+  ...[field, text, lists, create]: Edit
+): Promise<CellChange | undefined> {
   if (
     text === cellText(row, field, lists) &&
     useGrid.getState().rejected[rejectionKey(row.id, field)] === undefined
   ) {
-    return
+    return {}
   }
   let readFrom = lists
   if (create) {
@@ -81,57 +97,108 @@ export async function editCell(
   }
   const { change } = reading
 
-  await keepOrReject(row.id, field, text, () =>
-    row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change),
+  const kept = await keepOrReject(
+    row.id,
+    field,
+    () => text,
+    () => save(row, change, lists.currency),
   )
+  return kept ? change : undefined
+}
+
+async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
+  if (change.discount) {
+    return discountLines(change.discount, currency)
+  }
+  // An emptied discount field only loses what it refused.
+  if (change.discount === null) {
+    return
+  }
+  if (row.id === headerRowId) {
+    await changeReceiptHeader(change)
+    if (change.date) {
+      useList.setState({ month: undefined })
+    }
+    return
+  }
+  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
+}
+
+/** A refused step leaves the day it stepped to in the slip's date field. */
+export async function stepReceiptDate(days: number) {
+  const step = async () => {
+    let date = ''
+    const kept = await keepOrReject(
+      headerRowId,
+      'date',
+      () => date,
+      async () => {
+        await stepDate((from) => (date = shiftDay(from, days)))
+        useList.setState({ month: undefined })
+      },
+    )
+    return kept ? { date } : undefined
+  }
+  const change = step()
+  trackHeaderChange(change)
+  await change
 }
 
 /** "To finish" is a yes or no, so it is switched and not typed. */
 export async function switchFinish(row: GridRow) {
-  await keepOrReject(row.id, 'finish', row.toFinish ? 'no' : 'yes', () =>
-    changeTransaction(row.id, { toFinish: !row.toFinish }),
+  await keepOrReject(
+    row.id,
+    'finish',
+    () => (row.toFinish ? 'no' : 'yes'),
+    () => changeTransaction(row.id, { toFinish: !row.toFinish }),
   )
 }
 
 async function keepOrReject(
   rowId: string,
   field: KeptField,
-  text: string,
+  /** Read once the change is refused, as a step knows its day only then. */
+  text: () => string,
   save: () => Promise<unknown>,
 ) {
   try {
     await save()
     keep(rowId, field)
+    return true
   } catch (error) {
     if (error instanceof IntegrityError) {
-      reject(rowId, field, text, error.message)
+      reject(rowId, field, text(), error.message)
     } else {
       console.error('Could not save the change', error)
-      reject(rowId, field, text, 'Could not save the change.')
+      reject(rowId, field, text(), 'Could not save the change.')
     }
+    return false
   }
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(row: GridRow, change: CellChange) {
+async function fillEmptyRow(shown: GridRow, change: CellChange) {
+  const row = await afterHeaderChanges(shown)
   const filled = { ...useBatch.getState().empty[row.id]!, ...change }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
     return
   }
 
-  const { id } = await addTransaction({
+  const add = filled.onReceipt ? saveReceiptLine : addTransaction
+  const { id } = await add({
     date: filled.date ?? row.date,
     walletId: filled.walletId ?? row.walletId,
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
-    personIds: filled.personIds ?? [],
-    eventId: filled.eventId ?? null,
+    personIds: filled.personIds ?? row.personIds,
+    eventId: filled.eventId === undefined ? row.eventId : filled.eventId,
     shopId: filled.shopId ?? null,
-    tagIds: filled.tagIds ?? [],
+    tagIds: filled.tagIds ?? row.tagIds,
     note: filled.note,
     toFinish: filled.toFinish ?? false,
+    priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
   })
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
@@ -145,9 +212,13 @@ export function swapSavedRows(found: { id: string }[]) {
   if (!emptyId) {
     return
   }
+  const { onReceipt } = empty[emptyId]!
   const savedAs = empty[emptyId]!.savedAs!
   useBatch.setState(({ ids }) => ({
-    ids: ids.map((id) => (id === emptyId ? savedAs : id)),
+    // A line of the receipt is read from the database, and is no single row once that closes.
+    ids: onReceipt
+      ? ids.filter((id) => id !== emptyId)
+      : ids.map((id) => (id === emptyId ? savedAs : id)),
     empty: withoutKey(empty, emptyId),
   }))
   useGrid.setState(({ selected }) => ({

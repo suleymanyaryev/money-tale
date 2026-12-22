@@ -1,11 +1,20 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { showMessage } from '@/shared/undo/undo-store'
 import { dayHeading } from '../logic/days'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine } from '../logic/quick-line'
+import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { enterLines, lineAt } from '../logic/several-lines'
 import {
   highlighted,
   suggestionKey,
@@ -14,21 +23,25 @@ import {
   type Suggestion,
 } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
-import { useGrid } from '../stores/grid'
+import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
+import { clearSelection } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
 import { SuggestionList } from './suggestion-list'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** Every one, archived ones too, because the receipt may keep one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastCategories: Record<string, string>
   date: string
   walletId: string
+  /** Missing when no receipt is open. */
+  receipt?: ReceiptValues
   today: string
   initialText: string
 }
@@ -42,6 +55,9 @@ const examples = [
   ['#home-ag paint 85', 'Tagged home-ag'],
 ]
 
+/** The quick line grows to this many lines, then scrolls. */
+const shownLines = 6
+
 export function QuickLine({
   categories,
   wallets,
@@ -50,78 +66,174 @@ export function QuickLine({
   lastCategories,
   date,
   walletId,
+  receipt,
   today,
   initialText,
 }: QuickLineProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initialText)
-  const [refusal, setRefusal] = useState<string>()
+  const [cursor, setCursor] = useState(initialText.length)
+  // Where to put the cursor once a text the user did not type is on the screen. On opening too,
+  // as a browser puts the cursor of a filled textarea at its start.
+  const [placed, setPlaced] = useState({ at: initialText.length })
+  const [result, setResult] = useState<{ text: string; refused: boolean }>()
+  // The text is what an entering left, until it is edited.
+  const [isLeft, setIsLeft] = useState(false)
+  const [entering, setEntering] = useState(false)
+  const enterWaits = useReceiptSwitch((state) => state.enterWaits)
+  const busy = entering || enterWaits
   // Where the arrows put the choice among the suggestions, until the text changes.
   const [moved, setMoved] = useState<number>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
-  const reading = readQuickLine({
-    text,
-    categories,
-    wallets,
-    items,
-    ...names,
-    lastCategories,
-    date,
-    walletId,
-    today,
-  })
+  const read = (line: string) =>
+    readQuickLine({
+      text: line,
+      categories,
+      wallets,
+      items,
+      ...names,
+      lastCategories,
+      date,
+      walletId,
+      receipt,
+      today,
+    })
+  const line = lineAt(text, cursor)
+  const reading = read(line.text)
   const { typing } = reading
   const suggestions = typing
-    ? suggestionsFor(typing.list, typing.text, {
-        items,
-        categories,
-        wallets,
-        ...names,
-      })
+    ? suggestionsFor(
+        typing.list,
+        typing.text,
+        {
+          items,
+          categories,
+          wallets: wallets.filter(({ archived }) => !archived),
+          ...names,
+        },
+        typing.only,
+      )
     : []
   const highlight = highlighted(suggestions, moved)
 
+  const lineCount = text.split('\n').length
+  const typedHint =
+    lineCount > 1
+      ? 'Enter saves the lines · Esc clears the one with the cursor'
+      : 'Enter saves the line · Esc clears it'
   const hint =
     text === ''
       ? `Enter saves a line · ${shortcutLabel('prefix 1')} the list · ${shortcutLabel('prefix 2')} the batch`
-      : 'Enter saves the line · Esc clears it'
+      : typedHint
 
-  function change(next: string) {
+  useLayoutEffect(() => {
+    inputRef.current!.setSelectionRange(placed.at, placed.at)
+  }, [placed])
+
+  function change(next: string, nextCursor: number) {
     setText(next)
     void setQuickLineText(next)
-    setRefusal(undefined)
+    setCursor(nextCursor)
+    setResult(undefined)
+    setIsLeft(false)
     setMoved(undefined)
   }
 
-  async function enter() {
-    const { draft, cannotSave } = reading
-    const refused = draft ? await enterLine(draft) : cannotSave
-    if (refused) {
-      setRefusal(refused)
+  function changeAndPlaceCursor(next: string, nextCursor: number) {
+    change(next, nextCursor)
+    setPlaced({ at: nextCursor })
+  }
+
+  async function enter(entered: string) {
+    if (isUnsettled(useReceiptSwitch.getState())) {
+      useReceiptSwitch.setState({ enterWaits: true })
       return
     }
-    change('')
-    if (draft && draft.date !== date) {
-      showMessage(`Saved on ${dayHeading(draft.date)} ${draft.date.slice(0, 4)}.`)
+    if (entered.trim() === '') {
+      setResult({ text: `Nothing saved. ${read('').cannotSave}`, refused: true })
+      return
+    }
+    setEntering(true)
+    const { saved, left } = await enterLines(entered, read, (draft) =>
+      enterLine(draft, receipt !== undefined),
+    )
+    setEntering(false)
+    const firstLeft = left[0]
+    if (firstLeft?.text !== entered) {
+      changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
+    }
+    setIsLeft(left.length > 0)
+    if (saved.length + left.length > 1) {
+      setResult({
+        text: firstLeft
+          ? `${saved.length} saved, ${left.length} left. ${firstLeft.reason}`
+          : `${saved.length} saved`,
+        refused: left.length > 0,
+      })
+    } else if (firstLeft) {
+      setResult({ text: `Nothing saved. ${firstLeft.reason}`, refused: true })
+    } else if (saved[0] && saved[0].date !== date) {
+      showMessage(`Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`)
     }
   }
+
+  const enterWaiting = useEffectEvent(() => void enter(text))
+  useEffect(
+    () =>
+      useReceiptSwitch.subscribe((state) => {
+        if (isUnsettled(state) || !state.enterWaits) {
+          return
+        }
+        useReceiptSwitch.setState({ enterWaits: false })
+        enterWaiting()
+      }),
+    [],
+  )
 
   async function take(suggestion: Suggestion) {
     const created = suggestion.create
       ? await createListName(suggestion.create, suggestion.name)
       : undefined
     if (created && 'refusal' in created) {
-      setRefusal(created.refusal)
+      setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
       return
     }
     // Typing goes on while the name is being made; keep what came after it.
-    const typedSince = inputRef.current!.value.slice(text.length)
-    const taken = `${text.slice(0, typing!.start)}${takenText(typing!.list, suggestion.name)}`
-    change(typedSince.startsWith(' ') ? `${taken}${typedSince}` : `${taken} ${typedSince}`)
+    const after = text.slice(line.end)
+    const value = inputRef.current!.value
+    const typedSince = value.slice(line.end, value.length - after.length)
+    const name = takenText(typing!.list, suggestion.name)
+    const taken = `${text.slice(0, line.start + typing!.start)}${name}${typedSince.startsWith(' ') ? '' : ' '}${typedSince}`
+    changeAndPlaceCursor(`${taken}${after}`, taken.length)
     inputRef.current?.focus()
   }
 
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = event.clipboardData.getData('text').replaceAll(/\r\n?/g, '\n')
+    if (busy || !pasted.includes('\n')) {
+      return
+    }
+    event.preventDefault()
+    const { selectionStart, selectionEnd } = event.currentTarget
+    const before = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}`
+    // Only one line being typed is the start of the first pasted one.
+    const startsNew = before.includes('\n') || (isLeft && before === text)
+    const all = `${before}${startsNew ? '\n' : ''}${pasted}`
+    change(all, all.length)
+    void enter(all)
+  }
+
+  function clearLine() {
+    const before = text.slice(0, line.start)
+    const after = text.slice(line.end + 1)
+    const next = after === '' ? before.slice(0, -1) : `${before}${after}`
+    changeAndPlaceCursor(next, lineAt(next, Math.min(line.start, next.length)).end)
+  }
+
   function onKeyDown(event: KeyboardEvent) {
+    if (busy) {
+      return
+    }
     const suggested = suggestionKey(event.key, suggestions, highlight)
     if (suggested?.kind === 'move') {
       event.preventDefault()
@@ -136,10 +248,10 @@ export function QuickLine({
       if (chosen && (!equalsTyped || chosen.create)) {
         void take(chosen)
       } else {
-        void enter()
+        void enter(text)
       }
     } else if (event.key === 'Escape') {
-      change('')
+      clearLine()
     }
   }
 
@@ -152,7 +264,7 @@ export function QuickLine({
           onPick={(suggestion) => void take(suggestion)}
         />
       )}
-      {batchIsEmpty && text === '' && (
+      {batchIsEmpty && !receipt && text === '' && (
         <ul aria-label="Example lines" className="grid gap-1 text-[13px]">
           {examples.map(([line, shows]) => (
             <li key={line} className="flex items-baseline gap-3">
@@ -164,28 +276,40 @@ export function QuickLine({
       )}
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-2">
-          <input
+          <textarea
             ref={inputRef}
             aria-label="Quick line"
             placeholder="/taxi 20+15+20"
             autoComplete="off"
+            rows={Math.min(lineCount, shownLines)}
+            readOnly={busy}
             value={text}
-            onChange={(event) => {
-              change(event.target.value)
+            onChange={(event) => change(event.target.value, event.target.selectionStart)}
+            onSelect={(event) => {
+              const { selectionStart } = event.currentTarget
+              if (selectionStart === cursor) {
+                return
+              }
+              setCursor(selectionStart)
+              setMoved(undefined)
             }}
+            onPaste={onPaste}
             onKeyDown={onKeyDown}
-            onFocus={() => useGrid.setState({ selected: undefined, editing: undefined })}
-            className="min-h-11 rounded-ui border border-field bg-surface px-3 text-[15px]"
+            onFocus={clearSelection}
+            className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
           />
           <p
             role="status"
-            className={cn('min-h-4 text-xs', refusal ? 'font-semibold text-danger' : 'text-muted')}
+            className={cn(
+              'min-h-4 text-xs',
+              result?.refused ? 'font-semibold text-danger' : 'text-muted',
+            )}
           >
-            {refusal ? `Nothing saved. ${refusal}` : hint}
+            {result?.text ?? hint}
           </p>
         </div>
         <ReadsAs
-          text={text}
+          text={line.text}
           reading={reading}
           wallets={wallets}
           categories={categories}

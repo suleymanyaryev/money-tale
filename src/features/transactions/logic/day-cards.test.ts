@@ -15,8 +15,13 @@ const row = (id: string, date: string, amount: number, rate = 1) => ({
   shopId: null,
   note: '',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: id,
+  receiptId: null,
+  position: null,
 })
+
+const folding = { openId: undefined, unfolded: {} }
 
 describe('day cards', () => {
   it('groups rows by day in the order given, keeping each day’s rows in order', () => {
@@ -25,14 +30,14 @@ describe('day cards', () => {
       row('b', '2026-12-18', -200),
       row('c', '2026-12-02', 50),
     ]
-    const cards = dayCards(rows, '2026-12-20', true)
+    const cards = dayCards(rows, '2026-12-20', true, folding)
 
     expect(cards.map((card) => card.date)).toEqual(['2026-12-18', '2026-12-02'])
     expect(cards[0]?.rows.map((r) => r.id)).toEqual(['a', 'b'])
   })
 
   it('writes the day number, weekday, month and year', () => {
-    const [card] = dayCards([row('a', '2026-12-18', -100)], '2026-12-20', true)
+    const [card] = dayCards([row('a', '2026-12-18', -100)], '2026-12-20', true, folding)
 
     expect(card).toMatchObject({ day: '18', title: 'Friday', monthYear: 'December 2026' })
   })
@@ -42,6 +47,7 @@ describe('day cards', () => {
       [row('a', '2027-01-01', -1), row('b', '2026-12-31', -1), row('c', '2026-12-30', -1)],
       '2027-01-01',
       true,
+      folding,
     )
 
     expect(cards.map((card) => card.title)).toEqual(['Today', 'Yesterday', 'Wednesday'])
@@ -56,6 +62,7 @@ describe('day cards', () => {
       ],
       '2026-12-20',
       true,
+      folding,
     )
 
     // -19500 + 250 - 2 (1.5 rounds away from zero)
@@ -67,12 +74,13 @@ describe('day cards', () => {
       [row('a', '2026-12-18', -1000, 19.5), row('b', '2026-12-18', 250, 19.5)],
       '2026-12-20',
       false,
+      folding,
     )
 
     expect(card?.total).toBe(-750)
   })
 
   it('gives no cards for no rows', () => {
-    expect(dayCards([], '2026-12-20', true)).toEqual([])
+    expect(dayCards([], '2026-12-20', true, folding)).toEqual([])
   })
 })

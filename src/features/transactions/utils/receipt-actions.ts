@@ -1,0 +1,147 @@
+import * as receipts from '@/db/receipts'
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { attempt } from '@/shared/undo/undo-actions'
+import { showMessage } from '@/shared/undo/undo-store'
+import type { CellChange } from '../logic/cell-value'
+import { headerRowId, headerShows, type OpenReceipt } from '../logic/slip'
+import { useBatch } from '../stores/batch'
+import { useGrid } from '../stores/grid'
+import { useNextFocus } from '../stores/next-focus'
+import { useReceiptSwitch } from '../stores/receipt-switch'
+import { leaveBatch } from './batch-actions'
+import { unfoldOpenReceipt } from './fold-receipt'
+import { clearSelection } from './grid-selection'
+import { showLimit } from './header-changes'
+import { keepEditedField } from './keep-edited-field'
+import { openAdd, showAddPane } from './open-add'
+
+type AskedFor = string | null | undefined
+
+const nothingWaits = { to: undefined, enterWaits: false, rowWaits: undefined, daysWait: 0 }
+
+async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
+  const to = { id }
+  useReceiptSwitch.setState({ to })
+  try {
+    await work()
+    // Another tab may change the receipt before it shows here, and then it never does.
+    setTimeout(() => giveUp(to), showLimit)
+  } catch (error) {
+    useReceiptSwitch.setState(nothingWaits)
+    throw error
+  }
+}
+
+const switchReceipt = (id: AskedFor, failure: string, work: () => Promise<void>) =>
+  attempt(failure, () => holdEntryUntil(id, work))
+
+/** Undoes the leaving of a line. `removed` is the receipt that went with it, which may open again. */
+export async function returnLine(
+  removed: { row: { id: string }; wasOpen: boolean } | undefined,
+  work: () => Promise<boolean | undefined>,
+) {
+  if (!removed?.wasOpen) {
+    await work()
+    return
+  }
+  await holdEntryUntil(removed.row.id, async () => {
+    if (!(await work())) {
+      useReceiptSwitch.setState({ to: undefined })
+      return
+    }
+    const { ids, empty } = useBatch.getState()
+    const rowId = useGrid.getState().selected?.rowId
+    // The rows of the batch leave the grid if the slip was closed since.
+    if (rowId && ids.includes(rowId) && !empty[rowId]?.onReceipt) {
+      clearSelection()
+    }
+  })
+}
+
+function giveUp(on: { id: AskedFor }) {
+  const { to, enterWaits, rowWaits, daysWait } = useReceiptSwitch.getState()
+  if (to !== on) {
+    return
+  }
+  useReceiptSwitch.setState(nothingWaits)
+  if (enterWaits || rowWaits || daysWait) {
+    showMessage(
+      'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
+    )
+  }
+}
+
+/** Ends the wait for what the screen shows by now. */
+export function settleReceipt(shown: OpenReceipt | undefined) {
+  const { to, header } = useReceiptSwitch.getState()
+  if (to && shown?.id === to.id) {
+    useReceiptSwitch.setState({ to: undefined })
+  }
+  const changes = header.map(({ change }) => change)
+  // Together, as a later change may take back an earlier one.
+  if (
+    shown &&
+    header.length > 0 &&
+    !changes.includes(undefined) &&
+    headerShows(shown, Object.assign({}, ...changes) as CellChange)
+  ) {
+    useReceiptSwitch.setState({ header: [] })
+  }
+}
+
+export async function startReceipt(top: { date: string; walletId: string }) {
+  keepEditedField()
+  showAddPane()
+  await switchReceipt(null, 'Could not start the receipt', async () => {
+    await receipts.startReceipt({
+      ...top,
+      shopId: null,
+      eventId: null,
+      personIds: [],
+      tagIds: [],
+      note: '',
+      printedTotal: null,
+    })
+    // The rows of the batch leave the grid while the receipt is open.
+    clearSelection()
+    useNextFocus.setState({ part: 'slip' })
+  })
+}
+
+type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
+
+function leaveReceipt(left: Left) {
+  useReceiptSwitch.setState({ header: [] })
+  clearSelection()
+  const { ids, empty } = useBatch.getState()
+  leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
+  useBatch.setState((batch) => ({
+    newLine: undefined,
+    receipts: left && 'id' in left ? [...new Set([...batch.receipts, left.id])] : batch.receipts,
+  }))
+}
+
+export async function closeReceipt() {
+  keepEditedField()
+  // By the active pane, as the palette has the focus itself. Pane 2 loses the slip and the lines.
+  const fieldGoes = usePaneStore.getState().activeNumber === 2
+  showAddPane()
+  await switchReceipt(undefined, 'Could not close the receipt', async () => {
+    leaveReceipt(await receipts.closeReceipt())
+    if (fieldGoes) {
+      useNextFocus.setState({ part: 'cards' })
+    }
+  })
+}
+
+export async function continueReceipt(id: string) {
+  openAdd()
+  await switchReceipt(id, 'Could not continue the receipt', async () => {
+    const left = await receipts.continueReceipt(id)
+    unfoldOpenReceipt()
+    // Continuing the open one only goes back to it, so its rows that are not saved stay.
+    if (!(left && 'id' in left && left.id === id)) {
+      leaveReceipt(left)
+    }
+  })
+}

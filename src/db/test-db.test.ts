@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { appSchema } from './schema'
-import { testDb } from './test-db'
+import { databaseMock, testDb } from './test-db'
 
 describe('testDb', () => {
   it('has a view and a stored table for every table in the schema', async () => {
@@ -66,5 +66,39 @@ describe('testDb', () => {
       { id: 'b' },
     ])
     await expect(tx.getAll('SELECT id FROM settings WHERE id = ?', ['none'])).resolves.toEqual([])
+  })
+})
+
+const add = (tx: ReturnType<typeof testDb>, id: string) =>
+  tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [id, 'x'])
+
+describe('databaseMock', () => {
+  it('undoes everything a failed write transaction wrote, as the real database does', async () => {
+    const tx = testDb()
+    const { powerSync } = databaseMock()
+    const failing = powerSync.writeTransaction(async (inside) => {
+      await add(inside, 'half')
+      throw new Error('refused')
+    })
+    await expect(failing).rejects.toThrow('refused')
+    await expect(tx.getAll('SELECT id FROM settings')).resolves.toEqual([])
+
+    await powerSync.writeTransaction((inside) => add(inside, 'whole'))
+    await expect(tx.getAll('SELECT id FROM settings')).resolves.toEqual([{ id: 'whole' }])
+  })
+
+  it('runs write transactions one after the other', async () => {
+    const tx = testDb()
+    const { powerSync } = databaseMock()
+    const counted = () =>
+      powerSync.writeTransaction(async (inside) => {
+        const rows = await inside.getAll('SELECT id FROM settings')
+        await add(inside, String(rows.length))
+      })
+    await Promise.all([counted(), counted()])
+    await expect(tx.getAll('SELECT id FROM settings ORDER BY id')).resolves.toEqual([
+      { id: '0' },
+      { id: '1' },
+    ])
   })
 })

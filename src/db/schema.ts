@@ -60,6 +60,8 @@ export const appSchema = new Schema({
    * `amount` is signed whole minor units of the wallet's currency: plus for an income category,
    * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
+   * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
+   * `price_before_discount` has the sign of `amount` and is further from zero.
    */
   local_transactions: local(
     'transactions',
@@ -76,6 +78,9 @@ export const appSchema = new Schema({
       updated_at: column.text,
       event_id: column.text,
       shop_id: column.text,
+      receipt_id: column.text,
+      position: column.integer,
+      price_before_discount: column.integer,
     },
     {
       date: ['date'],
@@ -84,6 +89,7 @@ export const appSchema = new Schema({
       item_id: ['item_id'],
       event_id: ['event_id'],
       shop_id: ['shop_id'],
+      receipt_id: ['receipt_id'],
     },
   ),
   /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
@@ -130,6 +136,32 @@ export const appSchema = new Schema({
     'transaction_tags',
     { transaction_id: column.text, tag_id: column.text },
     { transaction_id: ['transaction_id'], tag_id: ['tag_id'] },
+  ),
+  /**
+   * What the lines of a receipt share. A row exists only while the receipt has lines.
+   * `printed_total` is minor units of the header wallet's currency.
+   */
+  local_receipts: local('receipts', {
+    date: column.text,
+    wallet_id: column.text,
+    shop_id: column.text,
+    event_id: column.text,
+    printed_total: column.integer,
+    note: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** One row per receipt and person, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_receipt_people: local(
+    'receipt_people',
+    { receipt_id: column.text, person_id: column.text },
+    { receipt_id: ['receipt_id'], person_id: ['person_id'] },
+  ),
+  /** One row per receipt and tag, with its own id so that sync keeps each link apart (ADR 0003). */
+  local_receipt_tags: local(
+    'receipt_tags',
+    { receipt_id: column.text, tag_id: column.text },
+    { receipt_id: ['receipt_id'], tag_id: ['tag_id'] },
   ),
 })
 
@@ -186,6 +218,9 @@ export interface Database {
     updated_at: string
     event_id: string | null
     shop_id: string | null
+    receipt_id: string | null
+    position: number | null
+    price_before_discount: number | null
   }
   items: {
     id: string
@@ -228,6 +263,27 @@ export interface Database {
   transaction_tags: {
     id: string
     transaction_id: string
+    tag_id: string
+  }
+  receipts: {
+    id: string
+    date: string
+    wallet_id: string
+    shop_id: string | null
+    event_id: string | null
+    printed_total: number | null
+    note: string | null
+    created_at: string
+    updated_at: string
+  }
+  receipt_people: {
+    id: string
+    receipt_id: string
+    person_id: string
+  }
+  receipt_tags: {
+    id: string
+    receipt_id: string
     tag_id: string
   }
 }

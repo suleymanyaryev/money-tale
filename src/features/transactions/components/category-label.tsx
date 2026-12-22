@@ -1,4 +1,5 @@
 import { CategoryIcon } from '@/shared/category/category-icon'
+import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
 
 interface CategoryLabelProps {
@@ -6,9 +7,11 @@ interface CategoryLabelProps {
   size: number
   /** Written in place of the category name, such as the item. */
   title?: string
+  /** A smaller second line. */
+  details?: string
 }
 
-export function CategoryLabel({ look, size, title }: CategoryLabelProps) {
+export function CategoryLabel({ look, size, title, details }: CategoryLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {look ? (
@@ -20,8 +23,13 @@ export function CategoryLabel({ look, size, title }: CategoryLabelProps) {
           style={{ width: size, height: size }}
         />
       )}
-      <span className={look || title ? 'truncate' : 'truncate text-caution'}>
-        {title ?? look?.name ?? 'No category'}
+      <span className="min-w-0">
+        <span className={cn('block truncate', !look && !title && 'text-caution')}>
+          {title ?? look?.name ?? 'No category'}
+        </span>
+        {details && (
+          <span className="block truncate text-[13px] font-normal text-muted">{details}</span>
+        )}
       </span>
     </span>
   )

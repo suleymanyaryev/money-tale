@@ -1,7 +1,7 @@
-import type { GridRow } from './cell-value'
+import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 
-/** A row made with "Empty row" and kept on the screen only, until it has an amount. */
+/** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
 export interface EmptyRow {
   itemId: string | null
   /** Unsigned minor units. */
@@ -17,8 +17,21 @@ export interface EmptyRow {
   tagIds?: string[]
   eventId?: string | null
   shopId?: string | null
+  /** It becomes a line of the open receipt, and goes when that closes. */
+  onReceipt?: boolean
+  /** Unsigned minor units. */
+  priceBeforeDiscount?: number | null
   /** The id it was saved under, until the live query has the saved row to take its place. */
   savedAs?: string
+}
+
+/** What a row that is not saved yet takes, unless it was given its own. Only a receipt gives more than the first two. */
+interface TopValues {
+  date: string
+  walletId: string
+  personIds?: string[]
+  tagIds?: string[]
+  eventId?: string | null
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({
@@ -35,13 +48,14 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   tagIds: row.tagIds,
   note: row.note,
   toFinish: row.toFinish === 1,
+  priceBeforeDiscount: row.priceBeforeDiscount,
 })
 
 export function gridRows(
   ids: string[],
   saved: ListedTransaction[],
   empty: Record<string, EmptyRow>,
-  top: { date: string; walletId: string },
+  top: TopValues,
 ): GridRow[] {
   return ids.flatMap((id): GridRow[] => {
     const row = saved.find((found) => found.id === id)
@@ -57,13 +71,67 @@ export function gridRows(
             saved: false,
             date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
-            personIds: unsaved.personIds ?? [],
-            eventId: unsaved.eventId ?? null,
+            personIds: unsaved.personIds ?? top.personIds ?? [],
+            eventId: unsaved.eventId === undefined ? (top.eventId ?? null) : unsaved.eventId,
             shopId: unsaved.shopId ?? null,
-            tagIds: unsaved.tagIds ?? [],
+            tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
+            priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
           },
         ]
       : []
   })
 }
+
+/** The grid shows the whole open receipt and nothing else. `receiptId` is null before the first line. */
+export function receiptRows(
+  receiptId: string | null,
+  ids: string[],
+  lines: ListedTransaction[],
+  empty: Record<string, EmptyRow>,
+  top: TopValues,
+) {
+  const unsaved = ids.filter((id) => empty[id]?.onReceipt)
+  const swappedSoon = new Set(unsaved.map((id) => empty[id]!.savedAs))
+  const own = lines.filter((line) => line.receiptId === receiptId && !swappedSoon.has(line.id))
+  return gridRows([...own.map(({ id }) => id), ...unsaved], own, empty, top)
+}
+
+const followIds = (ids: string[], before: string[], after: string[]) => [
+  ...ids.filter((id) => !before.includes(id) || after.includes(id)),
+  ...after.filter((id) => !before.includes(id) && !ids.includes(id)),
+]
+
+/** What a line takes from the header but can have its own of. */
+export type LineValues = Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds'>
+
+/** The rule for a stored line: what is the row's own stays, and people and tags go one by one. */
+export function followHeader<T extends LineValues>(
+  row: T,
+  old: LineValues,
+  { walletId, eventId, personIds, tagIds }: CellChange,
+): T {
+  return {
+    ...row,
+    ...(walletId && row.walletId === old.walletId && { walletId }),
+    ...(eventId !== undefined && row.eventId === old.eventId && { eventId }),
+    ...(personIds &&
+      row.personIds && { personIds: followIds(row.personIds, old.personIds ?? [], personIds) }),
+    ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds ?? [], tagIds) }),
+  }
+}
+
+export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
+  itemId: row.itemId,
+  amount: null,
+  categoryId: row.categoryId,
+  walletId: row.walletId,
+  personIds: row.personIds,
+  tagIds: row.tagIds,
+  eventId: row.eventId,
+  note: '',
+  toFinish: row.toFinish,
+  onReceipt,
+  // The receipt sets these for all its lines.
+  ...(!onReceipt && { date: row.date, shopId: row.shopId }),
+})

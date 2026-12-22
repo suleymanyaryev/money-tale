@@ -3,7 +3,10 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 export interface Entry {
   id: string
   name: string
+  /** How many transactions use it. */
   uses: number
+  /** 1 when the header of a receipt uses it, also when no transaction does. */
+  inHeader: number
   /** Only an event has dates, each null while not set. */
   startDate?: string | null
   endDate?: string | null
@@ -27,6 +30,14 @@ export const sortEntries = (entries: Entry[]) =>
 
 export const mergeChoices = (entries: Entry[], chosenId: string) =>
   sortEntries(entries).filter(({ id }) => id !== chosenId)
+
+/** Undefined when the entry can be deleted. */
+export function whyNotDelete({ uses, inHeader }: Entry) {
+  if (uses > 0) {
+    return 'Cannot be deleted while it has transactions.'
+  }
+  return inHeader ? 'Cannot be deleted while it is in the header of a receipt.' : undefined
+}
 
 export const dayText = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {

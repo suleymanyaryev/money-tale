@@ -1,4 +1,5 @@
 import { dateOf, shiftDay } from './days'
+import { dayEntries, type DayEntry, type Folding } from './day-entries'
 import { rowValue } from './row-value'
 
 export interface ListedTransaction {
@@ -16,7 +17,12 @@ export interface ListedTransaction {
   tagIds: string[]
   note: string
   toFinish: number
+  /** Signed like the amount. */
+  priceBeforeDiscount: number | null
   createdAt: string
+  receiptId: string | null
+  /** The line's place in its receipt. */
+  position: number | null
 }
 
 export interface DayCard {
@@ -28,6 +34,8 @@ export interface DayCard {
   /** In the main currency at each row's own stored rate, or in the wallet's currency. */
   total: number
   rows: ListedTransaction[]
+  /** The same rows, with those of a receipt together. */
+  entries: DayEntry[]
 }
 
 function titleOf(date: string, today: string) {
@@ -41,8 +49,13 @@ function titleOf(date: string, today: string) {
 }
 
 /** Groups rows that are already in order. A day is where its first row is. */
-export function dayCards(rows: ListedTransaction[], today: string, inMain: boolean): DayCard[] {
-  const cards: DayCard[] = []
+export function dayCards(
+  rows: ListedTransaction[],
+  today: string,
+  inMain: boolean,
+  folding: Folding,
+): DayCard[] {
+  const cards: Omit<DayCard, 'entries'>[] = []
   for (const row of rows) {
     let card = cards.find((candidate) => candidate.date === row.date)
     if (!card) {
@@ -60,5 +73,8 @@ export function dayCards(rows: ListedTransaction[], today: string, inMain: boole
     card.rows.push(row)
     card.total += rowValue(row, inMain)
   }
-  return cards
+  return cards.map((card) => ({
+    ...card,
+    entries: dayEntries(card.rows, { ...folding, inMain }),
+  }))
 }

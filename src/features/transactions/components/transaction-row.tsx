@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { ListedTransaction } from '../logic/day-cards'
+import { transactionStop } from '../logic/day-entries'
 import { signedAmount } from '../logic/details'
 import { rowDetails } from '../logic/row-details'
 import { chooseTransaction } from '../utils/choose-transaction'
@@ -46,7 +47,7 @@ export function TransactionRow({
     <li>
       <button
         type="button"
-        id={`transaction-${row.id}`}
+        id={transactionStop(row.id)}
         aria-pressed={chosen}
         aria-current={isNew || undefined}
         data-in-grid={inGrid || undefined}
@@ -58,11 +59,8 @@ export function TransactionRow({
           inGrid && 'ring-2 ring-accent ring-inset',
         )}
       >
-        <span className="min-w-0">
-          <span className="block font-semibold">
-            <CategoryLabel look={look} size={32} title={itemName} />
-          </span>
-          {details && <span className="block truncate text-[13px] text-muted">{details}</span>}
+        <span className="min-w-0 font-semibold">
+          <CategoryLabel look={look} size={32} title={itemName} details={details} />
         </span>
         <span className="grid justify-items-end">
           <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>

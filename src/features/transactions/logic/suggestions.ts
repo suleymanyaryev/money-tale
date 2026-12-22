@@ -28,7 +28,13 @@ const isCreatable = (list: ListName): list is CreatableList => creatable.has(lis
 
 const shown = 6
 
-export function suggestionsFor(list: ListName, text: string, lists: Lists): Suggestion[] {
+/** `only` are the names to pick from when no other will do, so none is made either. */
+export function suggestionsFor(
+  list: ListName,
+  text: string,
+  lists: Lists,
+  only?: { name: string }[],
+): Suggestion[] {
   const typed = text.trim()
   if (!typed && list === 'item') {
     return []
@@ -50,12 +56,17 @@ export function suggestionsFor(list: ListName, text: string, lists: Lists): Sugg
     }
     return lower.startsWith(wanted) ? 1 : 2
   }
-  const found = sources[list]
+  const found = (only ?? sources[list])
     .filter(({ name }) => name.toLowerCase().includes(wanted))
     .toSorted((a, b) => rank(a.name) - rank(b.name))
     .slice(0, shown)
     .map(({ name }): Suggestion => ({ name }))
-  if (typed && isCreatable(list) && found.every(({ name }) => name.toLowerCase() !== wanted)) {
+  if (
+    typed &&
+    !only &&
+    isCreatable(list) &&
+    found.every(({ name }) => name.toLowerCase() !== wanted)
+  ) {
     found.push({ name: typed, create: list })
   }
   return found

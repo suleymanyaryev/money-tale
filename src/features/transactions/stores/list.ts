@@ -8,6 +8,17 @@ export const useList = create<{
   month: string | undefined
   /** The transaction whose details the pane shows. Undefined means the add pane. */
   chosen: string | undefined
+  /** The receipt whose row has the keyboard, or had it last. No transaction is chosen then. */
+  receiptRow: string | undefined
+  /** The receipts the user folded or unfolded, by id. The open one starts unfolded, others folded. */
+  unfolded: Record<string, boolean>
   /** Phone width: the pane is open over the list. */
   paneOpen: boolean
-}>(() => ({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false }))
+}>(() => ({
+  walletId: undefined,
+  month: undefined,
+  chosen: undefined,
+  receiptRow: undefined,
+  unfolded: {},
+  paneOpen: false,
+}))

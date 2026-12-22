@@ -3,11 +3,16 @@ import { addTransaction } from '@/db/transactions'
 import type { TransactionLine } from '../logic/quick-line'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
+import { saveReceiptLine } from './save-receipt-line'
 
-export async function enterLine(line: TransactionLine) {
+export async function enterLine(line: TransactionLine, onReceipt: boolean) {
   try {
-    const row = await addTransaction(line)
-    useBatch.setState((state) => ({ ids: [...state.ids, row.id] }))
+    if (onReceipt) {
+      await saveReceiptLine(line)
+    } else {
+      const { id } = await addTransaction(line)
+      useBatch.setState((state) => ({ ids: [...state.ids, id] }))
+    }
     useList.setState({ month: undefined })
   } catch (error) {
     if (error instanceof IntegrityError) {

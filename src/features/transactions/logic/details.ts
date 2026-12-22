@@ -9,6 +9,7 @@ export const detailFields = [
   'item',
   'category',
   'amount',
+  'before discount',
   'wallet',
   'people',
   'tags',
@@ -17,6 +18,7 @@ export const detailFields = [
   'date',
   'note',
   'finish',
+  'receipt',
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
@@ -56,6 +58,11 @@ export function storedAs(
     case 'amount': {
       return `${signedAmount(row.amount, currency)}, money ${row.amount > 0 ? 'in' : 'out'}`
     }
+    case 'before discount': {
+      return row.priceBeforeDiscount === null
+        ? 'none'
+        : signedAmount(row.priceBeforeDiscount, currency)
+    }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
     }
@@ -69,7 +76,7 @@ export function storedAs(
       return eventDates(row.eventId, event)
     }
     case 'shop': {
-      return row.shopId ? 'linked' : 'none'
+      return linkedOne(row.shopId)
     }
     case 'date': {
       return row.date
@@ -80,9 +87,13 @@ export function storedAs(
     case 'finish': {
       return `to finish: ${row.toFinish ? 'yes' : 'no'}`
     }
+    case 'receipt': {
+      return linkedOne(row.receiptId)
+    }
   }
 }
 
+const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
 function eventDates(eventId: string | null, event: StoredContext['event']) {
@@ -124,6 +135,8 @@ export function asQuickLine(
   return [
     items.find(({ id }) => id === row.itemId)?.name,
     editableAmount(Math.abs(row.amount), wallet.currency),
+    row.priceBeforeDiscount !== null &&
+      `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

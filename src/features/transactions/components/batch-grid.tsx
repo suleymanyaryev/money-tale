@@ -15,8 +15,10 @@ import { BatchRow } from './batch-row'
 
 interface BatchGridProps {
   today: string
-  /** The date of the add pane. */
+  /** The date of the add pane, or of the open receipt. */
   date: string
+  /** The rows are those of the open receipt. */
+  onReceipt?: boolean
   rows: GridRow[]
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
@@ -41,6 +43,7 @@ const titles: Record<GridField, string> = {
 export function BatchGrid({
   today,
   date,
+  onReceipt = false,
   rows,
   looks,
   items,
@@ -62,12 +65,19 @@ export function BatchGrid({
     }
     focusRef.current?.focus()
   }, [selected, editing])
+  const newestId = rows.findLast(({ saved }) => saved)?.id
+  useEffect(() => {
+    const row = document.querySelector(`[data-row="${CSS.escape(newestId ?? '')}"]`)
+    row?.scrollIntoView({ block: 'nearest' })
+  }, [newestId])
   const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
 
   if (rows.length === 0) {
     return (
       <div className="grid content-center justify-items-center gap-1 py-10 text-center text-muted">
-        <b className="text-ink">Nothing in this batch yet</b>
+        <b className="text-ink">
+          {onReceipt ? 'No lines on this receipt yet' : 'Nothing in this batch yet'}
+        </b>
         <span>
           Each line is saved when you press Enter, shows here, and lands in its day on the left.
         </span>
@@ -87,6 +97,7 @@ export function BatchGrid({
       currency: wallets.find(({ id }) => id === row.walletId)!.currency,
       today,
       batchDate: date,
+      onReceipt,
       items,
       ...names,
       categories,
@@ -140,7 +151,7 @@ export function BatchGrid({
   }
 
   return (
-    <div className="grid min-h-0 content-start">
+    <div className={cn('grid min-h-0 content-start', onReceipt && 'pt-3')}>
       <div className="min-h-0 overflow-auto px-5">
         <table
           role="grid"
@@ -183,7 +194,7 @@ export function BatchGrid({
                   first={rowIndex === 0}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   lists={lists}
-                  editorLists={{ items, ...names, ...active }}
+                  editorLists={{ items, ...names, ...active, onReceipt }}
                   onEnd={(field, end, key) => void onEnd(row, field, end, key)}
                   focusRef={focusRef}
                 />

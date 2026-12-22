@@ -28,7 +28,7 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
-| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid, quick line and what it reads), the details pane, and the transaction commands |
+| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid, quick line and what it reads), receipts (the slip with the header, total check and discount), the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
 | `items` | The Items page: the list of items with the chosen one in the pane (name and parent), Merge and Delete, and the item commands |
@@ -75,6 +75,8 @@ Features may import each other this way. There are no cycles.
 ## Where SQL lives
 
 All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts`). Features call the functions and queries it exports. `@powersync/*` and `kysely` are imported only inside `src/db`.
+
+Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
 
 ## What `shared` is
 

@@ -81,13 +81,33 @@ export function testDb() {
   return tx
 }
 
+let queue: Promise<unknown> = Promise.resolve()
+
+/** One at a time, and a failed one leaves nothing behind, as in the real database. */
+function writeTransaction<T>(work: (tx: WriteTx) => Promise<T>) {
+  const tx = latest!
+  const run = queue.then(async () => {
+    await tx.execute('BEGIN')
+    try {
+      const result = await work(tx)
+      await tx.execute('COMMIT')
+      return result
+    } catch (error) {
+      await tx.execute('ROLLBACK')
+      throw error
+    }
+  })
+  queue = run.catch(() => {})
+  return run
+}
+
 /**
  * The real database cannot start under test, so the module './database' is replaced by this:
  * `vi.mock('./database', async () => { const { databaseMock } = await import('./test-db'); return databaseMock() })`.
  */
 export function databaseMock() {
   return {
-    powerSync: { writeTransaction: <T>(work: (tx: WriteTx) => Promise<T>) => work(latest!) },
+    powerSync: { writeTransaction },
     // Compiles queries as the app does, without running them.
     db: new Kysely<Database>({
       dialect: {

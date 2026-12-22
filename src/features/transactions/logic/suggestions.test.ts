@@ -37,6 +37,14 @@ describe('suggestions for a name', () => {
     expect(names('item', '')).toEqual([])
   })
 
+  it('offers only the names given for it, with no "Create …"', () => {
+    const only = [{ name: 'home-ag' }]
+    const offered = (text: string) => suggestionsFor('tag', text, lists, only)
+    expect(offered('')).toEqual([{ name: 'home-ag' }])
+    expect(offered('ho')).toEqual([{ name: 'home-ag' }])
+    expect(offered('gift')).toEqual([])
+  })
+
   it('offers categories and wallets from their own list and never creates them', () => {
     expect(names('category', 'fru')).toEqual(['Fruits', 'Fruits & veggies'])
     expect(names('wallet', 'doll')).toEqual(['Dollars'])

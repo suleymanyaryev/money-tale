@@ -17,7 +17,10 @@ const row: ListedTransaction = {
   shopId: null,
   note: 'airport',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: 't1',
+  receiptId: null,
+  position: null,
 }
 
 const stored = (
@@ -43,6 +46,8 @@ describe('stored as', () => {
     expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
     expect(stored('amount')).toBe('−20.00 TMT, money out')
     expect(stored('amount', { amount: 900_000 })).toBe('+9,000.00 TMT, money in')
+    expect(stored('before discount')).toBe('none')
+    expect(stored('before discount', { priceBeforeDiscount: -2550 })).toBe('−25.50 TMT')
     expect(stored('wallet')).toBe('TMT, rate 1')
     expect(stored('wallet', { rate: 19.5 })).toBe('TMT, rate 19.5')
     expect(stored('date')).toBe('2026-12-18')
@@ -146,6 +151,7 @@ describe('as a quick line', () => {
       shopId: null,
       note: 'airport',
       toFinish: false,
+      priceBeforeDiscount: null,
     })
   })
 
@@ -157,6 +163,35 @@ describe('as a quick line', () => {
     )
     expect(reading.cannotSave).toBeUndefined()
     expect(reading.draft).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
+  })
+
+  it('writes a receipt line as the single line that would store the same fields', () => {
+    const { text, reading } = readBack({
+      receiptId: 'r1',
+      position: 2,
+      personIds: ['wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+    })
+
+    expect(text).toBe(
+      'Potato 20.00 /Taxi $Cash @Wife #home-ag ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
+    )
+    expect(reading.draft).toEqual({
+      date: '2026-12-18',
+      walletId: 'cash',
+      amount: 2000,
+      categoryId: 'taxi',
+      itemId: 'potato',
+      personIds: ['wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+      shopId: 'ak-gaya',
+      note: 'airport',
+      toFinish: false,
+      priceBeforeDiscount: null,
+    })
   })
 
   it('writes the tags after the people, and reads back to the same tags', () => {
@@ -199,8 +234,23 @@ describe('as a quick line', () => {
       shopId: null,
       note: 'a; b',
       toFinish: true,
+      priceBeforeDiscount: null,
     })
   })
+
+  it.each([
+    ['money out', -2000, -2550],
+    ['money in', 2000, 2550],
+  ])(
+    'writes was: after the amount for %s, and reads back to the same price',
+    (_name, amount, priceBeforeDiscount) => {
+      const { text, reading } = readBack({ amount, priceBeforeDiscount })
+
+      expect(text).toBe('Potato 20.00 was:25.50 /Taxi $Cash date:2026-12-18 ; airport')
+      expect(reading.cannotSave).toBeUndefined()
+      expect(reading.draft).toMatchObject({ amount: 2000, priceBeforeDiscount: 2550 })
+    },
+  )
 
   it('leaves out what the transaction does not have, and reads back as to finish', () => {
     const { text, reading } = readBack({ itemId: null, categoryId: null, note: '', toFinish: 1 })

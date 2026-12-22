@@ -1,10 +1,13 @@
+import { receiptStop, transactionStop } from '../logic/day-entries'
 import { useDetails } from '../stores/details'
 
 const list = () => document.querySelector<HTMLElement>('section[aria-label="Transactions"]')
 
 export function focusList() {
   useDetails.setState({ focus: false })
-  const row = list()?.querySelector<HTMLElement>('[id^="transaction-"][tabindex="0"]')
+  const row = list()?.querySelector<HTMLElement>(
+    `:is([id^="${CSS.escape(transactionStop(''))}"], [id^="${CSS.escape(receiptStop(''))}"])[tabindex="0"]`,
+  )
   // A month with no transactions has no row; the list still takes the keys.
   ;(row ?? list())?.focus()
 }
@@ -16,6 +19,6 @@ export function focusListBox() {
 }
 
 export const listedIds = () =>
-  [...(list()?.querySelectorAll('[id^="transaction-"]') ?? [])].map(({ id }) =>
-    id.slice('transaction-'.length),
+  [...(list()?.querySelectorAll(`[id^="${CSS.escape(transactionStop(''))}"]`) ?? [])].map(
+    ({ id }) => id.slice(transactionStop('').length),
   )

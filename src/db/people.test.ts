@@ -128,15 +128,17 @@ describe('counting uses', () => {
     const rows = await run<{ id: string; name: string; uses: number }>(peopleUsesQuery)
     expect(rows).toEqual(
       expect.arrayContaining([
-        { id: wife.id, name: 'Wife', uses: 2 },
-        { id: son.id, name: 'Son', uses: 1 },
+        { id: wife.id, name: 'Wife', uses: 2, inHeader: 0 },
+        { id: son.id, name: 'Son', uses: 1, inHeader: 0 },
       ]),
     )
   })
 
   it('counts none for a person nothing uses', async () => {
     const wife = await addPerson('Wife')
-    expect(await run(peopleUsesQuery)).toEqual([{ id: wife.id, name: 'Wife', uses: 0 }])
+    expect(await run(peopleUsesQuery)).toEqual([
+      { id: wife.id, name: 'Wife', uses: 0, inHeader: 0 },
+    ])
   })
 })
 
@@ -219,7 +221,14 @@ describe('merging a person', () => {
     const keptBefore = await read(mother.id)
 
     const result = await mergePerson(mom.id, mother.id)
-    expect(result).toEqual({ row: mom, movedIds: [], deletedLinks: [] })
+    expect(result).toEqual({
+      row: mom,
+      moved: {
+        keptId: mother.id,
+        transactions: { ids: [], deletedLinks: [] },
+        receipts: { ids: [], deletedLinks: [] },
+      },
+    })
     expect(await read(mom.id)).toBeNull()
     expect(await read(mother.id)).toEqual(keptBefore)
   })
@@ -230,9 +239,9 @@ describe('merging a person', () => {
     const onlyMom = await addTransaction([mom.id])
     const [link] = await linksOf()
 
-    const { movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
-    expect(movedIds).toEqual([link!.id])
-    expect(deletedLinks).toEqual([])
+    const { moved } = await mergePerson(mom.id, mother.id)
+    expect(moved.transactions.ids).toEqual([link!.id])
+    expect(moved.transactions.deletedLinks).toEqual([])
     expect(await linksOf()).toEqual([{ ...link, person_id: mother.id }])
     expect(await peopleOfTransactions()).toEqual({ [onlyMom]: [mother.id] })
   })
@@ -248,9 +257,9 @@ describe('merging a person', () => {
       (link) => link.transaction_id === both && link.person_id === mom.id,
     )!
 
-    const { movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
-    expect(deletedLinks).toEqual([bothLinkOfMom])
-    expect(movedIds).toHaveLength(1)
+    const { moved } = await mergePerson(mom.id, mother.id)
+    expect(moved.transactions.deletedLinks).toEqual([bothLinkOfMom])
+    expect(moved.transactions.ids).toHaveLength(1)
     expect(await peopleOfTransactions()).toEqual({
       [both]: [mother.id],
       [onlyMom]: [mother.id],
@@ -291,9 +300,9 @@ describe('undoing a merge', () => {
     await addTransaction([mom.id])
     await addTransaction([mother.id])
     const before = await linksOf()
-    const { row, movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
+    const { row, moved } = await mergePerson(mom.id, mother.id)
 
-    await restorePerson(row, movedIds, deletedLinks)
+    await restorePerson(row, moved)
     expect(await read(mom.id)).toEqual(mom)
     expect(await linksOf()).toEqual(before)
   })
@@ -302,10 +311,10 @@ describe('undoing a merge', () => {
     const mom = await addPerson('Mom')
     const mother = await addPerson('Mother')
     await addTransaction([mom.id])
-    const { row, movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
+    const { row, moved } = await mergePerson(mom.id, mother.id)
     const later = await addTransaction([mother.id])
 
-    await restorePerson(row, movedIds, deletedLinks)
+    await restorePerson(row, moved)
     const afterUndo = await peopleOfTransactions()
     expect(afterUndo[later]).toEqual([mother.id])
   })
@@ -313,23 +322,23 @@ describe('undoing a merge', () => {
   it('is refused, and moves nothing, when the name is used again', async () => {
     const mom = await addPerson('Mom')
     const mother = await addPerson('Mother')
-    const moved = await addTransaction([mom.id])
-    const { row, movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
+    const onOld = await addTransaction([mom.id])
+    const { row, moved } = await mergePerson(mom.id, mother.id)
     await addPerson('MOM')
 
-    await expect(restorePerson(row, movedIds, deletedLinks)).rejects.toThrow(NameTakenError)
-    expect(await peopleOfTransactions()).toEqual({ [moved]: [mother.id] })
+    await expect(restorePerson(row, moved)).rejects.toThrow(NameTakenError)
+    expect(await peopleOfTransactions()).toEqual({ [onOld]: [mother.id] })
   })
 
   it('does not bring back the link of a transaction deleted since', async () => {
     const mom = await addPerson('Mom')
     const mother = await addPerson('Mother')
     const both = await addTransaction([mom.id, mother.id])
-    const { row, movedIds, deletedLinks } = await mergePerson(mom.id, mother.id)
+    const { row, moved } = await mergePerson(mom.id, mother.id)
     await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [both])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [both])
 
-    await restorePerson(row, movedIds, deletedLinks)
+    await restorePerson(row, moved)
     expect(await linksOf()).toEqual([])
   })
 })

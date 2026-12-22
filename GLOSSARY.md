@@ -88,6 +88,18 @@ _Avoid_: Event tag, project
 An optional group of transactions entered together from one purchase, sharing a date and **Shop**. It exists whether or not a paper receipt was scanned, and a single transaction needs none.
 _Avoid_: Purchase, bill, order
 
+**Header**:
+What the lines of a **Receipt** share, such as its date, **Shop** and **Wallet**, with the printed total and the note of the receipt itself. A **Line** can still have its own wallet, people, tags and **Event**, but not its own date or shop.
+_Avoid_: Receipt details, top
+
+**Line**:
+A **Transaction** that belongs to a **Receipt**, with a place in its order. It is complete without the receipt.
+_Avoid_: Item line, position, receipt item
+
+**Slip**:
+The part of the entering place that looks like a paper receipt. It shows the **Header** of the open **Receipt** and checks the sum of its **Lines** against the printed total.
+_Avoid_: Receipt form, header panel
+
 **Scan**:
 Reading a photo of a paper receipt into proposed transactions, which the user checks and saves in the same grid as typed ones.
 _Avoid_: Import (that is bringing in data from another app), OCR, parse

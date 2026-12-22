@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridRows } from './grid-rows'
+import { followHeader, gridRows, receiptRows, repeated, savedRow, type EmptyRow } from './grid-rows'
 
 const saved = {
   id: 't1',
@@ -15,7 +15,10 @@ const saved = {
   shopId: 'ak-gaya',
   note: 'x',
   toFinish: 1,
+  priceBeforeDiscount: -600,
   createdAt: 'a',
+  receiptId: null,
+  position: null,
 }
 const top = { date: '2026-12-18', walletId: 'cash' }
 const empty = { itemId: null, amount: null, categoryId: null, note: '' }
@@ -52,6 +55,7 @@ describe('the rows of the batch grid', () => {
         shopId: 'ak-gaya',
         note: 'x',
         toFinish: true,
+        priceBeforeDiscount: -600,
       },
     ])
   })
@@ -67,6 +71,13 @@ describe('the rows of the batch grid', () => {
     const rows = gridRows(['a'], [], { a: { ...empty, date: '2026-12-01', toFinish: true } }, top)
 
     expect(rows[0]).toMatchObject({ date: '2026-12-01', toFinish: true })
+  })
+
+  it('give an empty row no price before discount, unless it was given one', () => {
+    const given = { ...empty, priceBeforeDiscount: 600 }
+    const rows = gridRows(['a', 'b'], [], { a: empty, b: given }, top)
+
+    expect(rows.map(({ priceBeforeDiscount }) => priceBeforeDiscount)).toEqual([null, 600])
   })
 
   it('give an empty row no people', () => {
@@ -93,5 +104,120 @@ describe('the rows of the batch grid', () => {
 
   it('leave out an id that is not found yet', () => {
     expect(gridRows(['t1', 'unknown'], [saved], {}, top)).toHaveLength(1)
+  })
+})
+
+describe('the rows of the grid while a receipt is open', () => {
+  const line = { ...saved, receiptId: 'r1', position: 1 }
+
+  it('are its lines, then its rows that are not saved, and nothing of the batch', () => {
+    const rows = receiptRows(
+      'r1',
+      ['t9', 'single', 'new'],
+      [line, { ...line, id: 't2', position: 2 }],
+      { single: empty, new: { ...empty, onReceipt: true } },
+      top,
+    )
+    expect(rows.map(({ id, saved: isSaved }) => [id, isSaved])).toEqual([
+      ['t1', true],
+      ['t2', true],
+      ['new', false],
+    ])
+  })
+
+  it('give a row that is not saved the people, tags and event of the receipt, unless it has its own', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+    const own = { personIds: [], tagIds: ['work'], eventId: null }
+    const rows = receiptRows(
+      null,
+      ['a', 'b'],
+      [],
+      { a: { ...empty, onReceipt: true }, b: { ...empty, onReceipt: true, ...own } },
+      receipt,
+    )
+    expect(rows[0]).toMatchObject({ personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' })
+    expect(rows[1]).toMatchObject(own)
+  })
+
+  it('leave out the lines of the receipt that was open before, still there for a moment', () => {
+    expect(receiptRows('r2', [], [line], {}, top)).toEqual([])
+    expect(receiptRows(null, [], [line], {}, top)).toEqual([])
+  })
+
+  it('show a row just saved once, under its old id until it is swapped', () => {
+    const rows = receiptRows(
+      'r1',
+      ['new'],
+      [line],
+      { new: { ...empty, onReceipt: true, savedAs: 't1' } },
+      top,
+    )
+    expect(rows.map(({ id }) => id)).toEqual(['new'])
+  })
+})
+
+describe('a repeated row', () => {
+  it('copies all of a single row but its amount, its note and its price before discount', () => {
+    expect(repeated(savedRow(saved), false)).toEqual({
+      itemId: 'potato',
+      amount: null,
+      categoryId: 'taxi',
+      walletId: 'card',
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'ramadan',
+      note: '',
+      toFinish: true,
+      date: '2026-12-10',
+      shopId: 'ak-gaya',
+      onReceipt: false,
+    })
+  })
+
+  it('leaves the date and the shop of a receipt line to the receipt', () => {
+    const copy = repeated(savedRow(saved), true)
+    expect(copy).toMatchObject({ onReceipt: true, itemId: 'potato', walletId: 'card' })
+    expect(copy).not.toHaveProperty('date')
+    expect(copy).not.toHaveProperty('shopId')
+  })
+
+  it('keeps what the line dropped or replaced, not what the receipt has', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+    const line = { ...saved, personIds: [], tagIds: ['work'], eventId: null }
+    const copy = repeated(savedRow(line), true)
+    expect(receiptRows(null, ['a'], [], { a: copy }, receipt)[0]).toMatchObject({
+      personIds: [],
+      tagIds: ['work'],
+      eventId: null,
+      walletId: 'card',
+    })
+  })
+})
+
+describe('a row that is not saved yet, when the header changes', () => {
+  const old = { ...savedRow(saved), eventId: null, tagIds: ['gift', 'home-ag'] }
+
+  it('takes a new wallet and event where it has the old ones, also none', () => {
+    const row = { ...empty, walletId: 'card', eventId: null }
+    expect(followHeader(row, old, { walletId: 'cash' })).toEqual({ ...row, walletId: 'cash' })
+    expect(followHeader(row, old, { eventId: 'ramadan' })).toEqual({ ...row, eventId: 'ramadan' })
+  })
+
+  it('keeps its own wallet and event', () => {
+    const row = { ...empty, walletId: 'dollars', eventId: 'ramadan' }
+    expect(followHeader(row, old, { walletId: 'cash', eventId: 'renovation' })).toEqual(row)
+  })
+
+  it('takes tags and people one by one, keeping one of its own and one it dropped', () => {
+    const row = { ...empty, tagIds: ['gift', 'own'], personIds: ['wife', 'son'] }
+    expect(
+      followHeader(row, old, { tagIds: ['home-ag', 'work'], personIds: ['son', 'mom'] }),
+    ).toEqual({ ...row, tagIds: ['own', 'work'], personIds: ['son', 'mom'] })
+  })
+
+  it('still follows the header for what it was not given', () => {
+    const change = { walletId: 'cash', eventId: 'ramadan', tagIds: ['work'], personIds: ['son'] }
+    const row: EmptyRow = empty
+    expect(followHeader(row, old, change)).toEqual(empty)
   })
 })

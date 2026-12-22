@@ -3,7 +3,9 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
-import type { DayCard as DayCardData } from '../logic/day-cards'
+import type { DayCard as DayCardData, ListedTransaction } from '../logic/day-cards'
+import { receiptStop, transactionStop } from '../logic/day-entries'
+import { ReceiptRow } from './receipt-row'
 import { TransactionRow } from './transaction-row'
 
 interface DayCardProps {
@@ -20,7 +22,8 @@ interface DayCardProps {
   newId: string | undefined
   /** The row selected in the batch grid. */
   gridRowId: string | undefined
-  tabbableId: string | undefined
+  /** The element id of the row that Tab stops on. */
+  tabbableStop: string | undefined
   /** The day the add pane enters lines on. */
   adding: boolean
 }
@@ -36,9 +39,28 @@ export function DayCard({
   chosenId,
   newId,
   gridRowId,
-  tabbableId,
+  tabbableStop,
   adding,
 }: DayCardProps) {
+  function transactionRow(row: ListedTransaction) {
+    const wallet = wallets.get(row.walletId)!
+    return (
+      <TransactionRow
+        key={row.id}
+        row={row}
+        look={row.categoryId ? looks.get(row.categoryId) : undefined}
+        itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
+        names={names}
+        currency={wallet.currency}
+        walletName={showWallet ? wallet.name : undefined}
+        chosen={row.id === chosenId}
+        isNew={row.id === newId}
+        inGrid={row.id === gridRowId}
+        tabbable={transactionStop(row.id) === tabbableStop}
+      />
+    )
+  }
+
   return (
     <section
       aria-label={`${card.title} ${card.day} ${card.monthYear}`}
@@ -61,24 +83,21 @@ export function DayCard({
         </span>
       </div>
       <ul className="pb-1">
-        {card.rows.map((row) => {
-          const wallet = wallets.get(row.walletId)!
-          return (
-            <TransactionRow
-              key={row.id}
-              row={row}
-              look={row.categoryId ? looks.get(row.categoryId) : undefined}
-              itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
-              names={names}
-              currency={wallet.currency}
-              walletName={showWallet ? wallet.name : undefined}
-              chosen={row.id === chosenId}
-              isNew={row.id === newId}
-              inGrid={row.id === gridRowId}
-              tabbable={row.id === tabbableId}
-            />
-          )
-        })}
+        {card.entries.map((entry) =>
+          entry.kind === 'receipt' ? (
+            <ReceiptRow
+              key={entry.id}
+              receipt={entry}
+              shops={names.shops}
+              currency={currency}
+              tabbable={receiptStop(entry.id) === tabbableStop}
+            >
+              {entry.lines.map((row) => transactionRow(row))}
+            </ReceiptRow>
+          ) : (
+            transactionRow(entry.row)
+          ),
+        )}
       </ul>
     </section>
   )

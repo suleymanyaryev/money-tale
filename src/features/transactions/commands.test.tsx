@@ -11,23 +11,69 @@ const remembered = vi.hoisted(() => ({
   value: undefined as { date: string | undefined } | undefined,
 }))
 const stepDate = vi.hoisted(() => vi.fn())
+const stepReceiptDate = vi.hoisted(() => vi.fn())
 const deleteChosen = vi.hoisted(() => vi.fn())
 const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
+vi.mock('./utils/edit-cell', () => ({ stepReceiptDate }))
 vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
+const open = vi.hoisted(() => ({
+  rows: [] as { date: string; personIds: string; tagIds: string }[],
+}))
+const startReceipt = vi.hoisted(() => vi.fn())
+const closeReceipt = vi.hoisted(() => vi.fn())
+const continueReceipt = vi.hoisted(() => vi.fn())
+const wallets = vi.hoisted(() => ({
+  query: {},
+  rows: [] as { id: string; archived: number }[],
+}))
+const rows = vi.hoisted(() => ({
+  query: {},
+  stored: [] as { id: string; receiptId: string | null }[],
+}))
+vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
+vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
+vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: (query: object) => {
+    if (query === rows.query) {
+      return rows.stored
+    }
+    return query === wallets.query ? wallets.rows : open.rows
+  },
+}))
+vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
+vi.mock('./utils/move-line', () => ({ addIn: vi.fn(), takeOut: vi.fn() }))
+const repeatRow = vi.hoisted(() => vi.fn())
+vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
+vi.mock('./utils/repeat-row', () => ({ repeatRow }))
+const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
+vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
+  stepReceiptDate.mockReset()
   deleteChosen.mockReset()
   deleteSelectedRow.mockReset()
   enterDetails.mockReset()
-  useList.setState({ month: undefined, chosen: undefined })
+  startReceipt.mockReset()
+  closeReceipt.mockReset()
+  continueReceipt.mockReset()
+  rows.stored = []
+  repeatRow.mockReset()
+  last.row = undefined
+  open.rows = []
+  wallets.rows = [
+    { id: 'old', archived: 1 },
+    { id: 'cash', archived: 0 },
+  ]
+  useList.setState({ month: undefined, chosen: undefined, receiptRow: undefined })
   useGrid.setState({ selected: undefined })
   usePaneStore.setState({ activeNumber: 1 })
 })
@@ -46,6 +92,15 @@ describe('transactions commands', () => {
     expect(stepDate).toHaveBeenLastCalledWith(-1, '2026-12-18')
     command('Add pane: date a day forward').run()
     expect(stepDate).toHaveBeenLastCalledWith(1, '2026-12-18')
+  })
+
+  it('steps the date of the open receipt instead', () => {
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
+    command('Add pane: date a day back').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(-1)
+    command('Add pane: date a day forward').run()
+    expect(stepReceiptDate).toHaveBeenLastCalledWith(1)
+    expect(stepDate).not.toHaveBeenCalled()
   })
 
   it('works on the Transactions page, also in the quick line, with Alt+[ and Alt+]', () => {
@@ -67,6 +122,21 @@ describe('the batch commands', () => {
       shortcutPage: '/',
       worksWhileTyping: true,
     })
+  })
+})
+
+describe('Alt+A', () => {
+  it('repeats the last row, working in the quick line', () => {
+    last.row = { id: 't1' }
+    const repeat = command('Add pane: repeat the last row')
+    expect(repeat).toMatchObject({ shortcut: 'alt+a', shortcutPage: '/', worksWhileTyping: true })
+    repeat.run()
+    expect(repeatRow).toHaveBeenCalledWith({ id: 't1' }, false)
+  })
+
+  it('is offered only when there is a row to repeat', () => {
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Add pane: repeat the last row')
   })
 })
 
@@ -136,5 +206,61 @@ describe('prefix d', () => {
       .filter(({ shortcut }) => shortcut === 'prefix d')
       .map(({ title }) => title)
     expect(listed).toEqual(['Transaction: delete', 'Batch: delete the row'])
+  })
+})
+
+describe('prefix r', () => {
+  it('starts a receipt on the date and wallet of the add pane, or the first active wallet', () => {
+    const start = command('Receipt: start')
+    expect(start).toMatchObject({ shortcut: 'prefix r', shortcutPage: '/' })
+    start.run()
+    expect(startReceipt).toHaveBeenCalledWith({ date: '2026-12-31', walletId: 'cash' })
+  })
+
+  it('closes the open one, whose date the list’s month follows', () => {
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
+    command('Receipt: close').run()
+    expect(closeReceipt).toHaveBeenCalled()
+    command('List: previous month').run()
+    expect(useList.getState().month).toBe('2026-02')
+  })
+
+  it('is not offered without a wallet', () => {
+    wallets.rows = []
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Receipt: start')
+  })
+})
+
+const offered = () => {
+  cleanup()
+  renderHook(() => useTransactionsCommands())
+  return titles().includes('Receipt: continue')
+}
+
+describe('continuing a receipt', () => {
+  it('is offered while the row of a receipt has the keyboard', () => {
+    useList.setState({ receiptRow: 'r1' })
+    command('Receipt: continue').run()
+    expect(continueReceipt).toHaveBeenCalledWith('r1')
+    usePaneStore.setState({ activeNumber: 3 })
+    expect(offered()).toBe(false)
+  })
+
+  it('is offered for a receipt line chosen in the list or the grid, and no other', () => {
+    rows.stored = [
+      { id: 'milk', receiptId: 'r1' },
+      { id: 'taxi', receiptId: null },
+    ]
+    expect(offered()).toBe(false)
+    useList.setState({ chosen: 'taxi' })
+    expect(offered()).toBe(false)
+    useList.setState({ chosen: 'milk' })
+    expect(offered()).toBe(true)
+
+    useList.setState({ chosen: undefined })
+    usePaneStore.setState({ activeNumber: 2 })
+    useGrid.setState({ selected: { rowId: 'milk', col: 0 } })
+    expect(offered()).toBe(true)
   })
 })

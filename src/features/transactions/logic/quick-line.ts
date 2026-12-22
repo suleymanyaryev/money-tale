@@ -1,5 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
+import { readPercent, takePercentOff } from './percent-off'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -8,7 +10,12 @@ type Marked<Kind extends string> = Kind extends unknown
 
 type Piece =
   | Marked<'item' | 'category' | 'wallet' | 'person' | 'tag' | 'event' | 'shop'>
+  /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
+  | Marked<'dropped person' | 'dropped tag'>
   | { kind: 'amount'; start: number; end: number; minor: number }
+  /** The price typed with `was:`, or the percent typed with `-10%`. */
+  | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
+  | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
@@ -27,27 +34,43 @@ export interface TransactionLine {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Unsigned, and more than the amount. */
+  priceBeforeDiscount: number | null
 }
+
+/** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
+type Source = 'typed' | 'top' | 'receipt'
 
 /** What the line says so far, and where each value comes from. */
 interface ReadFields {
   currency: CurrencyCode
-  /** Minor units of the currency. Missing until an amount is typed. */
+  /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
+  priceBeforeDiscount: number | null
+  /** The percent typed, when the amount is what it left. */
+  percentOff?: string
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
   categorySource?: 'typed' | 'item'
   itemId: string | null
   walletId: string
-  walletSource: 'typed' | 'top'
-  /** Each once, in the order typed. */
+  walletSource: Source
+  /** Each once, those of the receipt first and then in the order typed. */
   personIds: string[]
+  /** `typed` as soon as the line adds or drops one. Missing when neither the receipt nor the line names anyone. */
+  peopleSource?: 'typed' | 'receipt'
   eventId: string | null
+  /** Missing when there is no event. */
+  eventSource?: 'typed' | 'receipt'
   shopId: string | null
-  /** Each once, in the order typed. */
+  /** Missing when there is no shop. */
+  shopSource?: 'typed' | 'receipt'
+  /** Each once, those of the receipt first and then in the order typed. */
   tagIds: string[]
+  /** As `peopleSource`. */
+  tagsSource?: 'typed' | 'receipt'
   date: string
-  dateSource: 'typed' | 'top'
+  dateSource: Source
   /** Missing when no note is typed. */
   note?: string
   toFinish: boolean
@@ -61,6 +84,16 @@ export interface TypingName {
   start: number
   end: number
   text: string
+  /** Set while a drop is typed: the names of the receipt, which are all that can be dropped. */
+  only?: Named[]
+}
+
+/** What the open receipt gives its lines beside the date and wallet. */
+export interface ReceiptValues {
+  shopId: string | null
+  eventId: string | null
+  personIds: string[]
+  tagIds: string[]
 }
 
 export interface QuickLineReading {
@@ -85,7 +118,8 @@ interface QuickLineInput {
   text: string
   /** The active ones. */
   categories: Named[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
   items: Named[]
   people: Named[]
@@ -94,9 +128,11 @@ interface QuickLineInput {
   tags: Named[]
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
-  /** The add pane's day and wallet, which a line uses unless it says otherwise. */
+  /** The day and wallet of the open receipt or of the add pane, which a line uses unless it says otherwise. */
   date: string
   walletId: string
+  /** Missing when no receipt is open. */
+  receipt?: ReceiptValues
   today: string
 }
 
@@ -108,15 +144,13 @@ interface Word {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
-const discountWord = /^-\d+%$/
+const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => quantityWord.test(word), reason: 'Quantity comes in milestone 7.' },
   { is: (word) => word.startsWith('*'), reason: 'Price per unit comes in milestone 7.' },
-  { is: (word) => word.startsWith('was:'), reason: 'Discounts come in milestone 6.' },
-  { is: (word) => discountWord.test(word), reason: 'Discounts come in milestone 6.' },
   { is: (word) => word.startsWith('!'), reason: 'Refunds come in milestone 8.' },
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
   { is: (word) => word.startsWith('period:'), reason: 'Periods come in milestone 8.' },
@@ -137,6 +171,7 @@ export const namedMarkers = [
 const oneOf: Partial<Record<Piece['kind'], string>> = {
   item: 'item',
   amount: 'amount',
+  discount: 'discount',
   category: 'category',
   wallet: 'wallet',
   finish: '? mark',
@@ -157,18 +192,28 @@ export function readQuickLine({
   lastCategories,
   date,
   walletId,
+  receipt,
   today,
 }: QuickLineInput): QuickLineReading {
-  const topCurrency = wallets.find((wallet) => wallet.id === walletId)?.currency
-  if (!topCurrency) {
+  const topWallet = wallets.find((wallet) => wallet.id === walletId)
+  if (!topWallet) {
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
   const { slots, typing } = readSlots(
     text,
     wordsOf(text),
-    { categories, wallets, items, people, tags, events, shops },
+    {
+      categories,
+      wallets: wallets.filter(({ archived }) => !archived),
+      items,
+      people,
+      tags,
+      events,
+      shops,
+    },
     today,
+    receipt,
   )
 
   const typedWallet = slots
@@ -177,10 +222,11 @@ export function readQuickLine({
       (slot): slot is Extract<Piece, { kind: 'wallet' }> =>
         'kind' in slot && slot.kind === 'wallet',
     )
-  const currency = wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topCurrency
+  const currency =
+    wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const earlier = new Map<Piece['kind'], Piece>()
-  const pieces = slots
-    .flatMap((slot) => ('text' in slot ? [readAmount(slot, currency)] : slot))
+  const single = slots
+    .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency)] : slot))
     .map((piece): Piece => {
       const label = oneOf[piece.kind]
       if (!label) {
@@ -201,12 +247,24 @@ export function readQuickLine({
       return piece
     })
 
-  const typedPeople = keepOnce(text, pieces, 'person')
-  const typedTags = keepOnce(text, pieces, 'tag')
+  const amount = first(single, 'amount')
+  const discount = readDiscount(first(single, 'discount'), amount?.minor)
+  const pieces = single.map((piece) =>
+    piece.kind === 'discount' && discount.reason
+      ? {
+          kind: 'unreadable' as const,
+          start: piece.start,
+          end: piece.end,
+          reason: discount.reason,
+        }
+      : piece,
+  )
+
+  const linkedPeople = readLinked(text, pieces, 'person', receipt?.personIds)
+  const linkedTags = readLinked(text, pieces, 'tag', receipt?.tagIds)
   const warnings = [
-    ...new Set([...typedPeople.warnings, ...typedTags.warnings, ...repeatWarnings(text, pieces)]),
+    ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
-  const amount = first(pieces, 'amount')
   const item = first(pieces, 'item')
   const category = first(pieces, 'category')
   const wallet = first(pieces, 'wallet')
@@ -221,28 +279,38 @@ export function readQuickLine({
   const categoryId = category?.id ?? filled ?? null
   const noCategory = categoryId ? undefined : ('no category' as const)
   const filledFrom = filled ? ('item' as const) : undefined
+  const top = receipt ? 'receipt' : 'top'
+  const shopOfReceipt = receipt?.shopId ? ('receipt' as const) : undefined
+  const eventOfReceipt = receipt?.eventId ? ('receipt' as const) : undefined
   const fields: ReadFields = {
     currency,
-    amount: amount?.minor,
+    amount: discount.paid ?? amount?.minor,
+    priceBeforeDiscount: discount.before ?? null,
+    percentOff: discount.percentOff,
     categoryId,
     categorySource: category ? 'typed' : filledFrom,
     itemId: item?.id ?? null,
     walletId: wallet?.id ?? walletId,
-    walletSource: wallet ? 'typed' : 'top',
-    personIds: typedPeople.ids,
-    tagIds: typedTags.ids,
-    eventId: event?.id ?? null,
-    shopId: shop?.id ?? null,
+    walletSource: wallet ? 'typed' : top,
+    personIds: linkedPeople.ids,
+    peopleSource: linkedPeople.source,
+    tagIds: linkedTags.ids,
+    tagsSource: linkedTags.source,
+    eventId: event?.id ?? receipt?.eventId ?? null,
+    eventSource: event ? 'typed' : eventOfReceipt,
+    shopId: shop?.id ?? receipt?.shopId ?? null,
+    shopSource: shop ? 'typed' : shopOfReceipt,
     date: typedDate?.date ?? date,
-    dateSource: typedDate ? 'typed' : 'top',
+    dateSource: typedDate ? 'typed' : top,
     note: note?.text,
     toFinish: Boolean(typedFinish) || !categoryId,
     toFinishSource: typedFinish ? 'typed' : noCategory,
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
-  if (problem) {
-    return { pieces, typing, fields, cannotSave: problem.reason, warnings }
+  const cannotSave = problem?.reason ?? archivedReason(fields.walletId, topWallet)
+  if (cannotSave) {
+    return { pieces, typing, fields, cannotSave, warnings }
   }
   if (fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
@@ -259,9 +327,18 @@ export function readQuickLine({
     tagIds: fields.tagIds,
     note: fields.note ?? '',
     toFinish: fields.toFinish,
+    priceBeforeDiscount: fields.priceBeforeDiscount,
   }
   return { pieces, typing, fields, draft, warnings }
 }
+
+const archivedReason = (
+  walletId: string,
+  { id, name, archived }: QuickLineInput['wallets'][number],
+) =>
+  archived && walletId === id
+    ? `“${name}” is archived. Bring it back, type $ and another wallet, or change it on the slip.`
+    : undefined
 
 export const wordsOf = (text: string) =>
   [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({
@@ -269,6 +346,29 @@ export const wordsOf = (text: string) =>
     start: match.index,
     end: match.index + match[0].length,
   }))
+
+function readLinked(
+  text: string,
+  pieces: Piece[],
+  kind: 'person' | 'tag',
+  ofReceipt: string[] = [],
+) {
+  const typed = keepOnce(text, pieces, kind)
+  const dropped = `dropped ${kind}` as const
+  const drops = new Set<string>()
+  for (const piece of pieces) {
+    if (piece.kind === dropped) {
+      drops.add(piece.id)
+    }
+  }
+  const kept = ofReceipt.filter((id) => !drops.has(id))
+  const fromReceipt = ofReceipt.length > 0 ? ('receipt' as const) : undefined
+  return {
+    ids: [...new Set([...kept, ...typed.ids])],
+    source: typed.ids.length + drops.size > 0 ? ('typed' as const) : fromReceipt,
+    warnings: typed.warnings,
+  }
+}
 
 function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {
   const ids: string[] = []
@@ -298,14 +398,29 @@ function repeatWarnings(text: string, pieces: Piece[]) {
     .map((piece) => `${text.slice(piece.start, piece.end)} twice, kept once`)
 }
 
-/** An amount stays a word here, because it takes its decimals from the wallet, wherever that is typed. */
-export function readSlots(text: string, words: Word[], lists: Lists, today: string) {
+/** Why a word cannot stand on a receipt line: every line keeps the date and the shop of its receipt. */
+export function setOnReceipt(word: string) {
+  const field = /^(date|shop):/.exec(word)?.[1]
+  return field && `The ${field} is set on the receipt.`
+}
+
+/**
+ * An amount and a discount stay words here, because they take their decimals from the wallet,
+ * wherever that is typed.
+ */
+export function readSlots(
+  text: string,
+  words: Word[],
+  lists: Lists,
+  today: string,
+  receipt?: ReceiptValues,
+) {
   const slots: (Piece[] | Word)[] = []
   let typing: TypingName | undefined
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (amountWord.test(word.text)) {
+    if (amountWord.test(word.text) || percentOf(word.text) || word.text.startsWith('was:')) {
       slots.push(word)
       i++
     } else if (word.text === '?') {
@@ -314,12 +429,15 @@ export function readSlots(text: string, words: Word[], lists: Lists, today: stri
     } else if (word.text.startsWith(';')) {
       slots.push([readNote(text, word.start)])
       break
+    } else if (receipt && setOnReceipt(word.text)) {
+      slots.push([unread([word], setOnReceipt(word.text)!)])
+      i++
     } else if (word.text.startsWith('date:')) {
       slots.push([readDate(word, today)])
       i++
     } else {
       const run = nameRun(words, i)
-      const read = readRun(run, lists)
+      const read = readRun(run, lists, receipt)
       slots.push(read.pieces)
       typing = read.typing
       i += run.length
@@ -334,13 +452,48 @@ export function readSlots(text: string, words: Word[], lists: Lists, today: stri
 const first = <K extends Piece['kind']>(pieces: Piece[], kind: K) =>
   pieces.find((piece): piece is Extract<Piece, { kind: K }> => piece.kind === kind)
 
-function readAmount(word: Word, currency: CurrencyCode): Piece {
+export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
+  const price = word.slice('was:'.length)
+  return price
+    ? parseAmount(price, currency)
+    : { ok: false, reason: 'Type the price before discount after was:.' }
+}
+
+function readNumber(word: Word, currency: CurrencyCode): Piece {
   const { start, end } = word
 
+  if (word.text.startsWith('was:')) {
+    const was = readWas(word.text, currency)
+    return was.ok
+      ? { kind: 'discount', start, end, was: was.minor }
+      : { kind: 'unreadable', start, end, reason: was.reason }
+  }
+  const percent = percentOf(word.text)
+  if (percent) {
+    return { kind: 'discount', start, end, percent }
+  }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
     ? { kind: 'amount', start, end, minor: parsed.minor }
     : { kind: 'unreadable', start, end, reason: parsed.reason }
+}
+
+function readDiscount(
+  discount: Extract<Piece, { kind: 'discount' }> | undefined,
+  typed: number | undefined,
+): { paid?: number; before?: number; percentOff?: string; reason?: string } {
+  if (discount?.percent !== undefined) {
+    if (typed === undefined) {
+      return { reason: 'A percent needs an amount on the line.' }
+    }
+    const paid = takePercentOff(typed, discount.percent)
+    return paid.ok
+      ? { paid: paid.minor, before: typed, percentOff: discount.percent }
+      : { reason: paid.reason }
+  }
+  return discount && typed !== undefined && discount.was <= typed
+    ? { reason: 'The price before discount must be more than the amount.' }
+    : { before: discount?.was }
 }
 
 function readNote(text: string, start: number): Piece {
@@ -361,7 +514,7 @@ const endsName = (word: string) =>
   amountWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
-  discountWord.test(word) ||
+  percentOf(word) !== undefined ||
   /^\w+:/.test(word)
 
 /** A name runs until the next marker or number. */
@@ -388,7 +541,7 @@ interface ReadRun {
   typing?: TypingName
 }
 
-function readRun(run: Word[], lists: Lists): ReadRun {
+function readRun(run: Word[], lists: Lists, receipt?: ReceiptValues): ReadRun {
   const first = run[0]!.text
   const start = run[0]!.start
   const end = run.at(-1)!.end
@@ -398,7 +551,9 @@ function readRun(run: Word[], lists: Lists): ReadRun {
   }
   const named = namedMarkers.find(({ prefix }) => first.startsWith(prefix))
   if (named) {
-    return readName(run, lists[named.list], named.kind, named.prefix, lists.items)
+    return (named.kind === 'person' || named.kind === 'tag') && isDrop(first, lists[named.list])
+      ? readDrop(run, lists[named.list], named.kind, lists.items, receipt)
+      : readName(run, lists[named.list], named.kind, named.prefix, lists.items)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -430,6 +585,45 @@ function readItem(run: Word[], items: Named[]): ReadRun {
     ? { kind: 'item', start: typing.start, end: typing.end, id: found.id }
     : unread(run, `No item “${typed}”. Pick one, or choose Create …`)
   return { pieces: [piece], typing }
+}
+
+/** A person or tag whose own name starts with a minus can still be typed. */
+const isDrop = (word: string, list: Named[]) =>
+  word[1] === '-' &&
+  list.every(({ name }) => name.toLowerCase() !== word.slice(1).replaceAll('_', ' ').toLowerCase())
+
+function readDrop(
+  run: Word[],
+  list: Named[],
+  kind: 'person' | 'tag',
+  items: Named[],
+  receipt: ReceiptValues | undefined,
+): ReadRun {
+  const marker = run[0]!
+  const { start, end } = marker
+  const rest = run.length > 1 ? readItem(run.slice(1), items) : undefined
+  const refused = (reason: string, typing?: TypingName): ReadRun => ({
+    pieces: [unread([marker], reason), ...(rest?.pieces ?? [])],
+    typing: rest?.typing ?? typing,
+  })
+  if (!receipt) {
+    return refused(`Only a quick line of an open receipt can drop a ${kind}.`)
+  }
+
+  const ids = kind === 'person' ? receipt.personIds : receipt.tagIds
+  const only = list.filter(({ id }) => ids.includes(id))
+  const text = marker.text.slice(2).replaceAll('_', ' ')
+  const typing: TypingName = { list: kind, start: start + 2, end, text, only }
+  if (!text) {
+    return refused(`Type a ${kind} name after ${marker.text}.`, typing)
+  }
+  const found = only.find(({ name }) => name.toLowerCase() === text.toLowerCase())
+  return found
+    ? {
+        pieces: [{ kind: `dropped ${kind}`, start, end, id: found.id }, ...(rest?.pieces ?? [])],
+        typing: rest?.typing ?? typing,
+      }
+    : refused(`The receipt has no ${kind} “${text}”.`, typing)
 }
 
 function readName(

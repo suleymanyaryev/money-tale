@@ -1,25 +1,61 @@
+import { rejectionKey } from '../logic/cell-value'
+import type { EmptyRow } from '../logic/grid-rows'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { focusDateField, selectCell } from './grid-selection'
+import { focusFirstField, selectCell } from './grid-selection'
+import { finishEdit } from './keep-edited-field'
 import { showAddPane } from './open-add'
 
-/** The transactions stay saved, and the list still shows them. */
-export function clearBatch() {
-  const hadCell = useGrid.getState().selected !== undefined
-  useBatch.setState({ ids: [], empty: {} })
-  useGrid.setState({ rejected: {} })
-  if (hadCell) {
-    focusDateField()
+export function leaveBatch(gone: string[]) {
+  useBatch.setState(({ ids, empty }) => ({
+    ids: ids.filter((id) => !gone.includes(id)),
+    empty: Object.fromEntries(Object.entries(empty).filter(([id]) => !gone.includes(id))),
+  }))
+  useGrid.setState(({ rejected }) => ({
+    rejected: Object.fromEntries(
+      Object.entries(rejected).filter(([key]) =>
+        gone.every((id) => !key.startsWith(rejectionKey(id, ''))),
+      ),
+    ),
+  }))
+}
+
+/** For undo. `place` is where the row was, or -1 if it was not in the batch. */
+export function returnToBatch(id: string, place: number) {
+  if (place !== -1) {
+    useBatch.setState(({ ids }) => ({ ids: ids.toSpliced(Math.min(place, ids.length), 0, id) }))
   }
 }
 
-export function addEmptyRow() {
+/**
+ * The transactions stay saved, and the list still shows them. The open receipt stays with its rows
+ * that are not saved yet.
+ */
+export function clearBatch() {
+  const { ids, empty } = useBatch.getState()
+  const gone = ids.filter((id) => !empty[id]?.onReceipt)
+  const { selected } = useGrid.getState()
+  leaveBatch(gone)
+  useBatch.setState({ receipts: [] })
+  if (selected && gone.includes(selected.rowId)) {
+    focusFirstField()
+  }
+}
+
+export function addUnsaved(row: EmptyRow) {
   const id = `empty-${crypto.randomUUID()}`
-  useBatch.setState(({ ids, empty }) => ({
-    ids: [...ids, id],
-    empty: { ...empty, [id]: { itemId: null, amount: null, categoryId: null, note: '' } },
-  }))
+  useBatch.setState(({ ids, empty }) => ({ ids: [...ids, id], empty: { ...empty, [id]: row } }))
   // Not openAdd, which would move the cursor to the quick line.
   showAddPane()
+  return id
+}
+
+/** A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
+export async function addEmptyRow(onReceipt: boolean) {
+  const { refused } = await finishEdit()
+  if (refused) {
+    return
+  }
+  const id = addUnsaved({ itemId: null, amount: null, categoryId: null, note: '', onReceipt })
   selectCell(id, 0)
 }

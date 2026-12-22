@@ -1,6 +1,6 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import { readQuickLine } from '../logic/quick-line'
+import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
 import { ReadsAs } from './reads-as'
 
 const categories = [
@@ -23,7 +23,7 @@ const wallets = [
   { id: 'card', name: 'Card', currency: 'TMT' as const },
 ]
 
-const args = (text: string) => ({
+const args = (text: string, receipt?: ReceiptValues) => ({
   text,
   categories,
   wallets,
@@ -41,6 +41,7 @@ const args = (text: string) => ({
     lastCategories: { potato: 'taxi' },
     date: '2026-12-18',
     walletId: 'cash',
+    receipt,
     today: '2026-12-18',
   }),
 })
@@ -64,6 +65,23 @@ export const Read = meta.story({
   args: args('/taxi 20+15 $card date:12-17 ; at the door'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const WithAPriceBeforeDiscount = meta.story({
+  args: args('potato 185 was:210'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('185.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('210.00 TMT')).toBeVisible()
+  },
+})
+
+export const WithAPercentOff = meta.story({
+  args: args('potato 300 -10%'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('270.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('10% off')).toBeVisible()
+    await expect(canvas.getByText('300.00 TMT')).toBeVisible()
   },
 })
 
@@ -113,6 +131,30 @@ export const WithAnEventAndAShop = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('^Ramadan_2026')).toBeVisible()
     await expect(canvas.getByText('shop:Ak_gaya')).toBeVisible()
+  },
+})
+
+const receipt = {
+  shopId: 'ak-gaya',
+  eventId: 'ramadan',
+  personIds: ['wife'],
+  tagIds: ['home-ag'],
+}
+
+export const OnAReceipt = meta.story({
+  args: args('$card potato 40', receipt),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText('receipt')).toHaveLength(5)
+    await expect(canvas.getByText('typed, this line')).toBeVisible()
+  },
+})
+
+export const ADroppedTagAndAnAddedPerson = meta.story({
+  args: args('potato 40 #-home-ag @my_son', receipt),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+    await expect(canvas.queryByText('#home-ag')).toBeNull()
+    await expect(canvas.getAllByText('receipt')).toHaveLength(4)
   },
 })
 

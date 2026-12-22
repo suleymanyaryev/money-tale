@@ -1,6 +1,8 @@
+import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
+import { dayEntries } from '../logic/day-entries'
 import { DayCard } from './day-card'
 
 const looks = new Map<string, CategoryLook>([
@@ -35,16 +37,20 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   shopId: null,
   note: '',
   toFinish: 0,
+  priceBeforeDiscount: null,
   createdAt: id,
+  receiptId: null,
+  position: null,
   ...extra,
 })
-const card = (rows: ListedTransaction[], total: number) => ({
+const card = (rows: ListedTransaction[], total: number, folding = {}) => ({
   date: '2026-12-18',
   day: '18',
   title: 'Friday',
   monthYear: 'December 2026',
   total,
   rows,
+  entries: dayEntries(rows, { openId: undefined, unfolded: {}, inMain: true, ...folding }),
 })
 
 const meta = preview.meta({
@@ -53,14 +59,14 @@ const meta = preview.meta({
     card: card([row('a', { note: 'airport' })], -2000),
     looks,
     itemNames,
-    names: { people, tags, events, shops: [] },
+    names: { people, tags, events, shops: [{ id: 'ak-gaya', name: 'Ak gaya' }] },
     wallets,
     currency: 'TMT',
     showWallet: true,
     chosenId: undefined,
     newId: undefined,
     gridRowId: undefined,
-    tabbableId: 'a',
+    tabbableStop: 'transaction-a',
     adding: false,
   },
   decorators: [(Story) => <div className="w-96 bg-sunk p-3.5">{Story()}</div>],
@@ -122,4 +128,38 @@ export const SeveralRows = meta.story({
 
 export const JustEntered = meta.story({
   args: { card: card([row('a', { note: 'airport' }), row('b', {})], -4000), newId: 'b' },
+})
+
+const receiptRows = [
+  row('a', { note: 'airport' }),
+  row('b', { receiptId: 'r1', position: 1, shopId: 'ak-gaya', itemId: 'potato', amount: -4500 }),
+  row('c', { receiptId: 'r1', position: 2, shopId: 'ak-gaya', tagIds: ['home-ag'] }),
+  row('d', { receiptId: 'r2', position: 1, amount: -1250 }),
+]
+
+export const FoldedReceipts = meta.story({
+  args: { card: card(receiptRows, -9750), tabbableStop: 'receipt-row-r1' },
+  play: async ({ canvas }) => {
+    const folded = canvas.getByRole('button', { name: /Ak gaya\s*2 lines/ })
+    await expect(folded).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.getByRole('button', { name: /Receipt\s*1 line/ })).toBeVisible()
+    await expect(canvas.queryByText('Potato')).toBeNull()
+  },
+})
+
+export const AnUnfoldedReceipt = meta.story({
+  args: { card: card(receiptRows, -9750, { unfolded: { r1: true } }), chosenId: 'c' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Potato')).toBeVisible()
+  },
+})
+
+export const TheOpenReceipt = meta.story({
+  args: { card: card(receiptRows, -9750, { openId: 'r1' }), newId: 'c', adding: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /2 lines, open/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  },
 })

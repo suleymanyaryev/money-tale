@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readQuickLine } from './quick-line'
+import { readQuickLine, type ReceiptValues } from './quick-line'
 
 const categories = [
   { id: 'taxi', name: 'Taxi' },
@@ -71,6 +71,7 @@ describe('reading an amount', () => {
       shopId: null,
       note: '',
       toFinish: true,
+      priceBeforeDiscount: null,
     })
   })
 
@@ -756,13 +757,82 @@ describe('reading a shop', () => {
   })
 })
 
+describe('reading a discount', () => {
+  it('reads was: as the price before discount and the amount as paid', () => {
+    const reading = read('potato 185 was:210')
+
+    expect(reading.draft).toMatchObject({
+      itemId: 'potato',
+      amount: 18_500,
+      priceBeforeDiscount: 21_000,
+    })
+    expect(reading.fields).toMatchObject({ amount: 18_500, priceBeforeDiscount: 21_000 })
+  })
+
+  it('reads a percent as taken off the typed amount', () => {
+    const reading = read('potato 300 -10%')
+
+    expect(reading.draft).toMatchObject({ amount: 27_000, priceBeforeDiscount: 30_000 })
+    expect(reading.fields).toMatchObject({ percentOff: '10' })
+  })
+
+  it.each([
+    ['300 -12.5%', 26_250, 30_000],
+    ['300 -12,5%', 26_250, 30_000],
+    ['100+200 -10%', 27_000, 30_000],
+    // Half a unit goes away from zero: 502.5 and 4.5 are paid as 503 and 5.
+    ['10.05 -50%', 503, 1005],
+    ['0.09 -50%', 5, 9],
+    ['1.01 -33.3%', 67, 101],
+    ['-10% 300', 27_000, 30_000],
+  ])('reads %s to the last minor unit', (text, amount, priceBeforeDiscount) => {
+    expect(read(text).draft).toMatchObject({ amount, priceBeforeDiscount })
+  })
+
+  it('ends a name, and an item may follow', () => {
+    expect(read('potato -12.5% 300').draft).toMatchObject({ itemId: 'potato', amount: 26_250 })
+    expect(read('185 was:210 labneh cheese').draft).toMatchObject({
+      itemId: 'labneh',
+      priceBeforeDiscount: 21_000,
+    })
+    expect(read('300 -10% potato').draft).toMatchObject({ itemId: 'potato', amount: 27_000 })
+  })
+
+  it.each([
+    ['185 was:185', 'was:185', 'The price before discount must be more than the amount.'],
+    ['185 was:25', 'was:25', 'The price before discount must be more than the amount.'],
+    ['was:25 185', 'was:25', 'The price before discount must be more than the amount.'],
+    ['185 was:', 'was:', 'Type the price before discount after was:.'],
+    ['185 was:cheap', 'was:cheap', 'Type a number, such as 1840.50.'],
+    ['185 was:200+10', 'was:200+10', 'Type a number, such as 1840.50.'],
+    ['185 was:210.123', 'was:210.123', 'Use at most 2 decimals.'],
+    ['300 -0%', '-0%', 'Type a percent above 0 and below 100.'],
+    ['300 -0.0%', '-0.0%', 'Type a percent above 0 and below 100.'],
+    ['300 -100%', '-100%', 'Type a percent above 0 and below 100.'],
+    ['300 -100.5%', '-100.5%', 'Type a percent above 0 and below 100.'],
+    ['potato -10%', '-10%', 'A percent needs an amount on the line.'],
+    ['185 was:210 -10%', '-10%', 'A line has one discount.'],
+    ['300 -10% was:310', 'was:310', 'A line has one discount.'],
+    ['0.01 -10%', '-10%', 'The amount is too small for this percent.'],
+    ['0.01 -99%', '-99%', 'The amount is too small for this percent.'],
+  ])('says why %s cannot be read', (text, piece, reason) => {
+    const found = unreadable(text)
+
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(found[0]).toMatchObject({ reason })
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('keeps asking for the amount while only was: is typed', () => {
+    expect(read('potato was:210').cannotSave).toBe('Add an amount')
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['x2', 'Quantity comes in milestone 7.'],
     ['x1.21 kg', 'Quantity comes in milestone 7.'],
     ['*9.62', 'Price per unit comes in milestone 7.'],
-    ['was:25', 'Discounts come in milestone 6.'],
-    ['-10%', 'Discounts come in milestone 6.'],
     ['!refund', 'Refunds come in milestone 8.'],
     ['>', 'Transfers come in milestone 8.'],
     ['period:2026-10', 'Periods come in milestone 8.'],
@@ -792,5 +862,234 @@ describe('reading pieces of later milestones', () => {
 
   it('reads a negative number as no amount at all', () => {
     expect(read('-20').draft).toBeUndefined()
+  })
+})
+
+const header: ReceiptValues = {
+  shopId: 'ak-gaya',
+  eventId: 'ramadan',
+  personIds: ['wife', 'my-wife'],
+  tagIds: ['home-ag'],
+}
+
+const onReceipt = (text: string, receipt: Partial<ReceiptValues> = {}) =>
+  readQuickLine({
+    text,
+    categories,
+    wallets,
+    items,
+    people,
+    tags,
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'cash',
+    receipt: { ...header, ...receipt },
+    today: '2026-12-18',
+  })
+
+describe('a line of an open receipt', () => {
+  it('takes the date, wallet and shop of the receipt and says so', () => {
+    const reading = onReceipt('potato 40')
+    expect(reading.draft).toMatchObject({
+      date: '2026-12-10',
+      walletId: 'cash',
+      shopId: 'ak-gaya',
+      itemId: 'potato',
+    })
+    expect(reading.fields).toMatchObject({
+      dateSource: 'receipt',
+      walletSource: 'receipt',
+      shopSource: 'receipt',
+    })
+  })
+
+  it('names no source for the shop while the receipt has none', () => {
+    const { fields } = onReceipt('potato 40', { shopId: null })
+    expect(fields).toMatchObject({ shopId: null })
+    expect(fields?.shopSource).toBeUndefined()
+  })
+
+  it('takes another wallet for this line only', () => {
+    const reading = onReceipt('$dollars 40')
+    expect(reading.draft).toMatchObject({ walletId: 'dollars', shopId: 'ak-gaya' })
+    expect(reading.fields).toMatchObject({ walletSource: 'typed', currency: 'USD' })
+  })
+
+  it.each([
+    ['shop:bereket_bazaar', 'The shop is set on the receipt.'],
+    ['shop:nowhere', 'The shop is set on the receipt.'],
+    ['date:12-09', 'The date is set on the receipt.'],
+  ])('cannot read %s, and still reads the item after it', (word, reason) => {
+    const reading = onReceipt(`40 ${word} potato`)
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe(reason)
+    expect(reading.pieces).toEqual([
+      expect.objectContaining({ kind: 'amount' }),
+      { kind: 'unreadable', start: 3, end: 3 + word.length, reason },
+      expect.objectContaining({ kind: 'item', id: 'potato' }),
+    ])
+  })
+
+  it('takes the people, tags and event of the receipt and says so', () => {
+    const { draft, fields } = onReceipt('potato 40')
+    expect(draft).toMatchObject({
+      personIds: ['wife', 'my-wife'],
+      tagIds: ['home-ag'],
+      eventId: 'ramadan',
+    })
+    expect(fields).toMatchObject({
+      peopleSource: 'receipt',
+      tagsSource: 'receipt',
+      eventSource: 'receipt',
+    })
+  })
+
+  it('names no source for what neither the receipt nor the line has', () => {
+    const { fields } = onReceipt('40', { eventId: null, personIds: [], tagIds: [] })
+    expect(fields?.peopleSource).toBeUndefined()
+    expect(fields?.tagsSource).toBeUndefined()
+    expect(fields?.eventSource).toBeUndefined()
+  })
+
+  it('adds people and tags to those of the receipt', () => {
+    const { draft, fields } = onReceipt('potato 40 #gift @son')
+    expect(draft).toMatchObject({
+      personIds: ['wife', 'my-wife', 'son'],
+      tagIds: ['home-ag', 'gift'],
+    })
+    expect(fields).toMatchObject({
+      peopleSource: 'typed',
+      tagsSource: 'typed',
+      eventSource: 'receipt',
+    })
+  })
+
+  it('keeps a person or tag the receipt already has once', () => {
+    expect(onReceipt('40 #Home-ag @wife').draft).toMatchObject({
+      personIds: ['wife', 'my-wife'],
+      tagIds: ['home-ag'],
+    })
+  })
+
+  it('replaces the event', () => {
+    const { draft, fields } = onReceipt('40 ^renovation')
+    expect(draft).toMatchObject({ eventId: 'renovation' })
+    expect(fields).toMatchObject({ eventSource: 'typed' })
+  })
+
+  it('drops a person and a tag of the receipt, and still reads the item after it', () => {
+    const { draft, fields, pieces } = onReceipt('40 #-home-ag @-My_wife potato')
+    expect(draft).toMatchObject({ personIds: ['wife'], tagIds: [], itemId: 'potato' })
+    expect(fields).toMatchObject({ peopleSource: 'typed', tagsSource: 'typed' })
+    expect(pieces.slice(1, 3)).toEqual([
+      { kind: 'dropped tag', start: 3, end: 12, id: 'home-ag' },
+      { kind: 'dropped person', start: 13, end: 22, id: 'my-wife' },
+    ])
+  })
+
+  it('swaps a tag of the receipt for another one', () => {
+    expect(onReceipt('40 #-home-ag #gift').draft).toMatchObject({ tagIds: ['gift'] })
+  })
+
+  it.each([
+    ['#-gift', 'The receipt has no tag “gift”.'],
+    ['#-nowhere', 'The receipt has no tag “nowhere”.'],
+    ['@-son', 'The receipt has no person “son”.'],
+    ['#-', 'Type a tag name after #-.'],
+    ['@-', 'Type a person name after @-.'],
+    ['^-ramadan_2026', 'No event “-ramadan 2026”. Pick one, or choose Create …'],
+  ])('cannot read %s', (word, reason) => {
+    const reading = onReceipt(`potato 40 ${word}`)
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe(reason)
+  })
+
+  it('reports a name being dropped with the names of the receipt only', () => {
+    expect(onReceipt('40 #-ho').typing).toEqual({
+      list: 'tag',
+      start: 5,
+      end: 7,
+      text: 'ho',
+      only: [{ id: 'home-ag', name: 'home-ag' }],
+    })
+    expect(onReceipt('40 @-').typing).toMatchObject({
+      list: 'person',
+      start: 5,
+      only: [{ name: 'Wife' }, { name: 'My wife' }],
+    })
+  })
+
+  it('suggests no shops', () => {
+    expect(onReceipt('40 shop:ak').typing).toBeUndefined()
+  })
+})
+
+it('names a typed shop as typed outside a receipt', () => {
+  expect(read('shop:ak_gaya 40').fields?.shopSource).toBe('typed')
+})
+
+it.each([
+  ['#-home-ag', 'Only a quick line of an open receipt can drop a tag.'],
+  ['@-wife', 'Only a quick line of an open receipt can drop a person.'],
+])('cannot read the drop %s with no receipt open, and suggests nothing for it', (word, reason) => {
+  const reading = read(`40 ${word}`)
+  expect(reading.draft).toBeUndefined()
+  expect(reading.cannotSave).toBe(reason)
+  expect(reading.typing).toBeUndefined()
+})
+
+it('still reads a tag whose own name starts with a minus', () => {
+  const { draft } = readQuickLine({
+    text: '40 #-10',
+    categories,
+    wallets,
+    items,
+    people,
+    tags: [...tags, { id: 'minus', name: '-10' }],
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'cash',
+    today: '2026-12-18',
+  })
+  expect(draft?.tagIds).toEqual(['minus'])
+})
+
+const readOnOld = (text: string) =>
+  readQuickLine({
+    text,
+    categories,
+    wallets: [...wallets, { id: 'old', name: 'Old', currency: 'USD', archived: 1 }],
+    items,
+    people,
+    tags,
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'old',
+    receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
+    today: '2026-12-18',
+  })
+
+describe('on a receipt whose wallet is archived', () => {
+  it('reads a line that has its own wallet', () => {
+    expect(readOnOld('potato 20 $cash').draft).toMatchObject({ walletId: 'cash', amount: 2000 })
+  })
+
+  it('refuses one without, naming the wallet, and still says what it reads', () => {
+    const { draft, fields, cannotSave } = readOnOld('potato 20')
+    expect(draft).toBeUndefined()
+    expect(fields).toMatchObject({ itemId: 'potato', walletId: 'old', currency: 'USD' })
+    expect(cannotSave).toBe(
+      '“Old” is archived. Bring it back, type $ and another wallet, or change it on the slip.',
+    )
+  })
+
+  it('does not take the archived wallet typed on the line', () => {
+    expect(readOnOld('potato 20 $old').cannotSave).toBe('No wallet “old”.')
   })
 })

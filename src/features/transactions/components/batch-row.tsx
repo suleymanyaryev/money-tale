@@ -38,7 +38,7 @@ export function BatchRow({ row, first, look, lists, editorLists, onEnd, focusRef
   const rejected = useGrid((state) => state.rejected)
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
   return (
-    <tr className="h-10 border-b border-edge">
+    <tr data-row={row.id} className="h-10 border-b border-edge">
       {gridFields.map((field, col) => (
         <GridCell
           key={field}

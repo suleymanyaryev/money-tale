@@ -3,7 +3,7 @@ import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
-import type { Entry, LatestTransaction } from '../logic/entries'
+import { whyNotDelete, type Entry, type LatestTransaction } from '../logic/entries'
 import { checkEntryForm, type EntryDraft, type EntryValues } from '../logic/entry-form'
 import { EntryActionBar } from './entry-action-bar'
 import { EventTimeline } from './event-timeline'
@@ -109,7 +109,7 @@ export function EntryPane({
           </Button>
         </div>
       </form>
-      <LatestTransactions transactions={latest} />
+      <LatestTransactions transactions={latest} deletable={!whyNotDelete(entry)} />
       <EntryActionBar
         entry={entry}
         entries={entries}
