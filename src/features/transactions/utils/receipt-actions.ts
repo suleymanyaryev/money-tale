@@ -29,6 +29,8 @@ export async function startReceipt(top: { date: string; walletId: string }) {
       eventId: null,
       personIds: [],
       tagIds: [],
+      note: '',
+      printedTotal: null,
     })
     // The rows of the batch leave the grid while the receipt is open.
     useGrid.setState({ selected: undefined, editing: undefined })

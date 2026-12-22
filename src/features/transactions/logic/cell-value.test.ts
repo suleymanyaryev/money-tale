@@ -526,3 +526,28 @@ describe('a shop by its plain name, as on the slip', () => {
     expect(typed?.completed('Ak gaya')).toBe('Ak gaya')
   })
 })
+
+describe('the printed total of a receipt', () => {
+  it('is an amount above zero in the header wallet’s currency, or nothing', () => {
+    expect(readCell('printed total', ' 125.50 ', lists)).toEqual({
+      ok: true,
+      change: { printedTotal: 12_550 },
+    })
+    expect(readCell('printed total', '', lists)).toEqual({
+      ok: true,
+      change: { printedTotal: null },
+    })
+    for (const text of ['0', '-5']) {
+      expect(readCell('printed total', text, lists)).toEqual({
+        ok: false,
+        reason: 'Type an amount above zero.',
+      })
+    }
+    expect(readCell('printed total', 'abc', lists).ok).toBe(false)
+  })
+
+  it('is written as it is read', () => {
+    expect(cellText({ ...baseRow, printedTotal: 12_550 }, 'printed total', lists)).toBe('125.50')
+    expect(cellText({ ...baseRow, printedTotal: null }, 'printed total', lists)).toBe('')
+  })
+})

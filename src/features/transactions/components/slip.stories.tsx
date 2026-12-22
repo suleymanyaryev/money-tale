@@ -4,6 +4,23 @@ import { headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { Slip } from './slip'
 
+const filled = {
+  id: 'r1',
+  date: '2026-12-18',
+  walletId: 'card',
+  shopId: 'ak-gaya',
+  eventId: 'ramadan',
+  personIds: ['wife', 'son'],
+  tagIds: ['home-ag'],
+  note: 'For the guests',
+  printedTotal: null,
+}
+const lines = [
+  { walletId: 'card', amount: -124_000 },
+  { walletId: 'cash', amount: -3050 },
+  { walletId: 'card', amount: 500 },
+]
+
 const meta = preview.meta({
   component: Slip,
   args: {
@@ -15,11 +32,15 @@ const meta = preview.meta({
       eventId: null,
       personIds: [],
       tagIds: [],
+      note: '',
+      printedTotal: null,
     },
+    lines: [],
     today: '2026-12-21',
     wallets: [
       { id: 'cash', name: 'Home balance', currency: 'TMT', archived: 0 },
       { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
+      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
     ],
     names: {
       people: [
@@ -40,7 +61,7 @@ const meta = preview.meta({
   beforeEach: () => {
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
-  decorators: [(Story) => <div className="grid h-[420px] w-[250px]">{Story()}</div>],
+  decorators: [(Story) => <div className="grid h-[560px] w-[250px]">{Story()}</div>],
   parameters: { layout: 'fullscreen' },
 })
 
@@ -52,22 +73,45 @@ export const Empty = meta.story({
 })
 
 export const Filled = meta.story({
-  args: {
-    receipt: {
-      id: 'r1',
-      date: '2026-12-18',
-      walletId: 'card',
-      shopId: 'ak-gaya',
-      eventId: 'ramadan',
-      personIds: ['wife', 'son'],
-      tagIds: ['home-ag'],
-    },
-  },
+  args: { receipt: filled, lines },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Shop' })).toHaveValue('Ak gaya')
     await expect(canvas.getByRole('textbox', { name: 'Tags' })).toHaveValue('#home-ag')
     await expect(canvas.getByRole('textbox', { name: 'People' })).toHaveValue('@Wife @Son')
     await expect(canvas.getByRole('textbox', { name: 'Event' })).toHaveValue('^Ramadan_2026')
+    await expect(canvas.getByText('no printed total')).toBeVisible()
+  },
+})
+
+export const Matching = meta.story({
+  args: { receipt: { ...filled, printedTotal: 126_550 }, lines },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('matches')).toBeVisible()
+  },
+})
+
+export const Missing = meta.story({
+  args: { receipt: { ...filled, printedTotal: 129_050 }, lines },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('25.00 missing')).toBeVisible()
+  },
+})
+
+export const TooMuch = meta.story({
+  args: { receipt: { ...filled, printedTotal: 126_050 }, lines },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('5.00 too much')).toBeVisible()
+  },
+})
+
+export const ALineInAnotherCurrency = meta.story({
+  args: {
+    receipt: { ...filled, printedTotal: 126_550 },
+    lines: [...lines, { walletId: 'dollars', amount: -1000 }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1 in USD, not counted')).toBeVisible()
+    await expect(canvas.getByText('matches')).toBeVisible()
   },
 })
 

@@ -55,6 +55,8 @@ const header: ReceiptHeader = {
   eventId: null,
   personIds: [],
   tagIds: [],
+  note: '',
+  printedTotal: null,
 }
 const shared = { eventId: 'ramadan', personIds: ['son', 'wife'], tagIds: ['home-ag'] }
 
@@ -152,6 +154,8 @@ describe('the header of a receipt with no lines', () => {
       eventId: null,
       personIds: [],
       tagIds: [],
+      note: '',
+      printedTotal: null,
     })
     await changeReceiptHeader({ shopId: null })
     expect(await open()).toMatchObject({ date: '2026-12-11', shopId: null })
@@ -193,6 +197,37 @@ describe('the header of a receipt with no lines', () => {
       'only before the first line',
     )
     expect(await open()).toMatchObject(header)
+  })
+})
+
+describe('the note and the printed total of a receipt', () => {
+  const paper = { note: 'for the guests', printedTotal: 5500 }
+
+  it('are kept before the first line and go into the receipt with it, not into the line', async () => {
+    await startReceipt(header)
+    await changeReceiptHeader({ note: paper.note })
+    await changeReceiptHeader({ printedTotal: paper.printedTotal })
+    expect(await open()).toEqual({ id: null, ...header, ...paper })
+
+    await addReceiptLine(line())
+    expect(await receipts()).toMatchObject([{ note: 'for the guests', printed_total: 5500 }])
+    expect(await open()).toMatchObject({ ...header, ...paper })
+    expect(await stored()).toMatchObject([{ note: '', amount: -1500 }])
+  })
+
+  it('can be changed and cleared after lines are typed, each on its own', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'own' }))
+    const lines = await stored()
+    await changeReceiptHeader({ printedTotal: paper.printedTotal })
+    await changeReceiptHeader({ note: paper.note })
+    expect(await open()).toMatchObject({ ...header, ...paper })
+
+    await changeReceiptHeader({ printedTotal: null })
+    expect(await open()).toMatchObject({ ...header, note: paper.note, printedTotal: null })
+    await changeReceiptHeader({ note: '' })
+    expect(await open()).toMatchObject(header)
+    expect(await stored()).toEqual(lines)
   })
 })
 

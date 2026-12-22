@@ -3315,6 +3315,7 @@ describe('Tab in a pane', () => {
 
 const slip = () => screen.getByRole('complementary', { name: 'Receipt' })
 const field = (name: string) => within(slip()).getByRole('textbox', { name })
+const totalCheck = () => within(slip()).getByRole('group', { name: 'Total check' })
 const receiptLines = () => within(grid()).getAllByRole('row').slice(1)
 
 async function startReceiptByKey() {
@@ -3373,7 +3374,10 @@ describe('a receipt', () => {
     act(() => field('Event').focus())
     expect(field('Edit event')).toHaveProperty('value', '^Ramadan_2026')
     await user.keyboard('{Enter}')
-    expect(hasFocus(field('Edit event'))).toBe(true)
+    expect(hasFocus(field('Edit note'))).toBe(true)
+    await user.keyboard('for guests{Enter}25{Enter}')
+    expect(hasFocus(field('Edit printed total'))).toBe(true)
+    expect(field('Note')).toHaveProperty('value', 'for guests')
     expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
     expect(field('Date')).toHaveProperty('value', '2026-12-10')
 
@@ -3423,6 +3427,8 @@ describe('a receipt', () => {
       eventId: null,
       personIds: ['wife'],
       tagIds: ['home-ag'],
+      note: '',
+      printedTotal: null,
     }
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -3477,14 +3483,14 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     await user.keyboard('{Tab}{Tab}{Shift>}{Tab}{/Shift}')
     expect(hasFocus(field('Edit date'))).toBe(true)
-    await user.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}')
     const close = within(slip()).getByRole('button', { name: /Close receipt/ })
     expect(hasFocus(close)).toBe(true)
 
     await prefix(user, '3')
     await user.keyboard('potato 20{Enter}')
     await prefix(user, '2')
-    act(() => field('Event').focus())
+    act(() => screen.getByRole('textbox', { name: 'Printed total' }).focus())
     await user.keyboard('{Tab}')
     const [cell] = within(grid()).getAllByRole('gridcell')
     expect(hasFocus(cell!)).toBe(true)
@@ -3605,6 +3611,8 @@ describe('a receipt', () => {
       eventId: null,
       personIds: [],
       tagIds: [],
+      note: 'for guests',
+      printedTotal: 2500,
     }
     stored.rows = [
       entry('a', '2026-11-05', 'card', -2000, { receiptId: 'r1', position: 1 }),
@@ -3613,6 +3621,41 @@ describe('a receipt', () => {
     render(<WithCommands />)
     expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
     expect(receiptLines()).toHaveLength(1)
+    expect(field('Note')).toHaveProperty('value', 'for guests')
+    expect(field('Printed total')).toHaveProperty('value', '25.00')
+    expect(within(totalCheck()).getByText('5.00 missing')).toBeTruthy()
     expect(hasFocus(quickLine())).toBe(true)
+  })
+
+  it('checks the sum against the printed total as lines are added, changed and deleted', async () => {
+    const user = await startReceiptByKey()
+    const check = within(totalCheck())
+    expect(check.getByText('no printed total')).toBeTruthy()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    expect(totalCheck().textContent).toContain('1 line, paid20.00')
+    expect(check.getByText('no printed total')).toBeTruthy()
+
+    await user.click(field('Printed total'))
+    await user.keyboard('25{Enter}')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ printedTotal: 2500 })
+    expect(check.getByText('5.00 missing')).toBeTruthy()
+
+    await prefix(user, '3')
+    await user.keyboard('bread 8{Enter}')
+    expect(totalCheck().textContent).toContain('2 lines, paid28.00')
+    expect(check.getByText('3.00 too much')).toBeTruthy()
+
+    await user.click(within(receiptLines()[1]!).getAllByRole('gridcell')[1]!)
+    await user.keyboard('5{Enter}')
+    expect(check.getByText('matches')).toBeTruthy()
+
+    act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[1]!.focus())
+    await prefix(user, 'd')
+    expect(check.getByText('5.00 missing')).toBeTruthy()
+
+    await prefix(user, 'r')
+    expect(receipts.closeReceipt).toHaveBeenCalled()
+    expect(screen.queryByRole('complementary', { name: 'Receipt' })).toBeNull()
   })
 })
