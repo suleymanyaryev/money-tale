@@ -2506,7 +2506,7 @@ describe('the Last column', () => {
 
     expect(titles().slice(4, 7)).toEqual(['Per unit', 'Last', 'Amount'])
     expect(cellAfter(1).textContent).toBe('150.00 ▲ 10 %')
-    expect(cellAfter(1).title).toBe('Ak gaya, 12 Dec')
+    expect(cellAfter(1).title).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
     expect(cellAfter(2).textContent).toBe('165.00 =')
     expect(cellAfter(3).textContent).toBe('')
     expect(cellAfter(4).textContent).toBe('')
@@ -2517,10 +2517,10 @@ describe('the Last column', () => {
     useBatch.setState({ ids: ['a'] })
     const user = userEvent.setup()
     render(<TransactionsPage />)
-    expect(screen.queryByText('Last bought: Ak gaya, 12 Dec')).toBeNull()
+    expect(screen.queryByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeNull()
 
     act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
-    expect(screen.getByText('Last bought: Ak gaya, 12 Dec')).toBeTruthy()
+    expect(screen.getByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeTruthy()
     await user.keyboard('l')
     expect(selectedCell().textContent).toBe('300.00')
     await user.keyboard('{ArrowLeft}')

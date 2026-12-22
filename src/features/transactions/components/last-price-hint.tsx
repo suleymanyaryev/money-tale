@@ -11,7 +11,7 @@ interface LastPriceHintProps {
   onTake: () => void
 }
 
-/** Lies over the quick line with the same padding and line height, so it takes no space of its own. */
+/** Lies over the quick line with the same edge, padding and line height, so it takes no space of its own. */
 export function LastPriceHint({
   typed,
   linesAbove,
@@ -21,7 +21,7 @@ export function LastPriceHint({
   onTake,
 }: LastPriceHintProps) {
   return (
-    <div className="pointer-events-none absolute inset-px overflow-hidden px-3 py-[9px] leading-6">
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-ui border border-field px-3 py-[9px] leading-6">
       <div
         className="flex gap-2 text-[13px] text-muted"
         style={{ marginTop: `calc(${linesAbove * 1.5}rem - ${scrolled}px)` }}

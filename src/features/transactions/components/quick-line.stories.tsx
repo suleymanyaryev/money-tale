@@ -235,9 +235,8 @@ export const LastPriceBesideALongText = meta.story({
     const field = input.getBoundingClientRect()
     const chip = canvas.getByRole('button', { name: 'Tab 300.00' }).getBoundingClientRect()
     await expect(chip.right).toBeLessThanOrEqual(field.right)
-    await expect(chip.left).toBeGreaterThan(field.left)
-    await expect(field.right - chip.left).toBeLessThan(
-      Number.parseFloat(getComputedStyle(input).paddingRight),
+    await expect(chip.left).toBeGreaterThanOrEqual(
+      field.left + input.clientLeft + input.clientWidth,
     )
   },
 })

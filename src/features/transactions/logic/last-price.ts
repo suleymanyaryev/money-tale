@@ -134,26 +134,41 @@ const dayText = (date: string, lineDate: string) =>
     year: date.slice(0, 4) === lineDate.slice(0, 4) ? undefined : 'numeric',
   })
 
-export const lastPlaceText = (
-  { shopId, date }: Pick<LastPrice, 'shopId' | 'date'>,
-  shops: { id: string; name: string }[],
-  lineDate: string,
-) =>
-  [shops.find(({ id }) => id === shopId)?.name, dayText(date, lineDate)].filter(Boolean).join(', ')
+type Names = Record<'units' | 'shops', { id: string; name: string }[]>
 
-export function lastPriceText(
-  { price, unitId, shopId, date, isShopOfLine }: LastPrice,
-  { units, shops }: Record<'units' | 'shops', { id: string; name: string }[]>,
+function priceText({ price, unitId }: LastPrice, units: Names['units'], currency: CurrencyCode) {
+  const unit = units.find(({ id }) => id === unitId)
+  const amount = formatAmount(price, currency)
+  return unit ? `${amount}/${unit.name}` : amount
+}
+
+/** All of what the Last cell shows, which a narrow grid cuts, and where and when it was. */
+export function lastBoughtText(
+  last: LastPrice,
+  { units, shops }: Names,
   line: { currency: CurrencyCode; date: string },
 ) {
-  const unit = units.find(({ id }) => id === unitId)
-  const shop = shops.find(({ id }) => id === shopId)
-  const amount = formatAmount(price, line.currency)
+  const price = priceText(last, units, line.currency)
+  return [
+    last.change ? `${price} ${changeText(last.change)}` : price,
+    shops.find(({ id }) => id === last.shopId)?.name,
+    dayText(last.date, line.date),
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+export function lastPriceText(
+  last: LastPrice,
+  { units, shops }: Names,
+  line: { currency: CurrencyCode; date: string },
+) {
+  const shop = shops.find(({ id }) => id === last.shopId)
   const elsewhere = shop && `at ${shop.name}`
   const words = [
     'last',
-    unit ? `${amount}/${unit.name}` : amount,
-    isShopOfLine ? 'here' : elsewhere,
+    priceText(last, units, line.currency),
+    last.isShopOfLine ? 'here' : elsewhere,
   ]
-  return `${words.filter(Boolean).join(' ')}, ${dayText(date, line.date)}`
+  return `${words.filter(Boolean).join(' ')}, ${dayText(last.date, line.date)}`
 }

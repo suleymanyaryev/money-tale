@@ -255,7 +255,7 @@ export function BatchGrid({
         {selectedRow !== -1 && (
           <LastBought
             row={rows[selectedRow]!}
-            shops={names.shops}
+            names={names}
             currency={listsFor(rows[selectedRow]!).currency}
           />
         )}

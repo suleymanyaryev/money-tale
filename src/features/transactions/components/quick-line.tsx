@@ -360,8 +360,9 @@ export function QuickLine({
               onScroll={(event) => setScrolled(event.currentTarget.scrollTop)}
               className={cn(
                 'resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre',
-                // Room for the chip, so the end of a long line is not typed under it.
-                proposal !== undefined && 'pr-32',
+                // Room for the chip, so a long line is not typed under it. A browser scrolls the text into
+                // a padding, but not into a border. The hint draws the edge over it.
+                proposal !== undefined && 'border-r-[8rem] border-r-transparent',
               )}
             />
             {fields && last && (

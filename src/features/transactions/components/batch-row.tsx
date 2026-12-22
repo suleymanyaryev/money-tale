@@ -78,13 +78,7 @@ export function BatchRow({
             focusRef={focusRef}
           />
           {field === 'per unit' && (
-            <LastCell
-              row={row}
-              last={last}
-              shops={lists.shops}
-              units={lists.units}
-              currency={lists.currency}
-            />
+            <LastCell row={row} last={last} names={lists} currency={lists.currency} />
           )}
         </Fragment>
       ))}
