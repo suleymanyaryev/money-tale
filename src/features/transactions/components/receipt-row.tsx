@@ -38,7 +38,7 @@ export function ReceiptRow({ receipt, shops, currency, tabbable, children }: Rec
         tabIndex={tabbable ? 0 : -1}
         onFocus={() => noteReceiptRow(id)}
         onClick={() => foldReceipt(id, !unfolded)}
-        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint"
+        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint"
       >
         <span className="grid size-8 place-content-center rounded-lg border border-field">
           <ReceiptText size={18} aria-hidden />

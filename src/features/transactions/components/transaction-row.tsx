@@ -59,11 +59,8 @@ export function TransactionRow({
           inGrid && 'ring-2 ring-accent ring-inset',
         )}
       >
-        <span className="min-w-0">
-          <span className="block font-semibold">
-            <CategoryLabel look={look} size={32} title={itemName} />
-          </span>
-          {details && <span className="block truncate text-[13px] text-muted">{details}</span>}
+        <span className="min-w-0 font-semibold">
+          <CategoryLabel look={look} size={32} title={itemName} details={details} />
         </span>
         <span className="grid justify-items-end">
           <span className={cn('tabular-nums', row.amount > 0 ? 'text-good' : 'text-danger')}>
