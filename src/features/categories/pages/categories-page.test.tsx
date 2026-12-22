@@ -685,3 +685,61 @@ describe('panes', () => {
     expect(hasFocus(nameField())).toBe(true)
   })
 })
+
+const builtIn = () => screen.getByRole('region', { name: 'Built in' })
+
+describe('the built-in categories', () => {
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories!,
+      top('transfer', 'Transfer', 'slate', { kind: null, icon: 'repeat' }),
+      top('commission', 'Commission', 'slate', { icon: 'percent' }),
+    ]
+  })
+
+  it('stand in a group of their own, which offers nothing, and not among those of the user', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    const shown = within(builtIn())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(shown).toEqual([
+      'TransferMade by the app when you move money between wallets.',
+      'CommissionThe fee of a transfer, or picked by you for a fee paid elsewhere.',
+    ])
+    expect(within(builtIn()).queryByRole('button')).toBeNull()
+    expect(rows()).toEqual(['Food', 'Apples', 'Bread', 'Home'])
+
+    await user.click(within(builtIn()).getByText('Commission'))
+    expect(useChosenCategory.getState().chosen).toBeUndefined()
+
+    await user.click(screen.getByRole('radio', { name: 'Income' }))
+    expect(rows()).toEqual(['Income', 'Salary'])
+    expect(within(builtIn()).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('are never offered as a parent or as a side of a merge', async () => {
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Home' }))
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    const options = (label: string) =>
+      Array.from(
+        screen.getByLabelText<HTMLSelectElement>(label).options,
+        (option) => option.textContent,
+      )
+    expect(options('Parent')).toEqual(['None (top level)', 'Food'])
+    expect(options('Merge into')).toEqual([
+      'Choose a category',
+      'Food',
+      'Food / Apples',
+      'Food / Bread',
+    ])
+  })
+
+  it('leave a tab with no categories of the user empty', () => {
+    stored.categories = [top('commission', 'Commission', 'slate')]
+    render(<CategoriesPage />)
+    expect(screen.getByText('No expense categories yet')).toBeTruthy()
+  })
+})

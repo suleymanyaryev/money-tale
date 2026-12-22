@@ -11,6 +11,7 @@ import {
 } from './categories'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
+import { runMigrations } from './migrations'
 import { testDb } from './test-db'
 
 vi.mock('./database', async () => {
@@ -775,5 +776,64 @@ describe('undoing a delete or a merge', () => {
       await tx.execute("UPDATE categories SET kind = 'income' WHERE id = ?", [food])
       await expect(restoreCategory(row)).rejects.toThrow('another kind')
     })
+  })
+})
+
+const builtIn = () => tx.getAll("SELECT * FROM categories WHERE id IN ('transfer', 'commission')")
+
+describe('the built-in categories', () => {
+  beforeEach(() => runMigrations(tx))
+
+  it.each(['transfer', 'commission'])('refuse every change of %s', async (id) => {
+    const before = await builtIn()
+    const pets = await add('Pets')
+    const bonus = await add('Bonus', { kind: 'income' })
+    const refused = [
+      () => saveCategory(draft('Renamed', { id })),
+      () => saveCategory(draft('Moved', { id, parentId: pets })),
+      () => saveCategory(draft('Turned', { id, kind: 'income' })),
+      () => saveCategory(draft('Child', { parentId: id })),
+      () => saveCategory(draft('Pets', { id: pets, parentId: id })),
+      () => mergeCategory(id, pets),
+      () => mergeCategory(pets, id),
+      () => mergeCategory(bonus, id),
+      () => archiveCategory(id),
+      () => deleteCategory(id),
+    ]
+    for (const change of refused) {
+      const attempt = change()
+      await expect(attempt).rejects.toThrow(IntegrityError)
+      await expect(attempt).rejects.toThrow(/is built in/)
+    }
+    expect(await builtIn()).toEqual(before)
+    expect(await read(pets)).toMatchObject({ name: 'Pets', parent_id: null })
+  })
+
+  it.each(['Transfer', 'transfer', ' COMMISSION '])(
+    'keep the name %j from a category of the user, wherever it is',
+    async (name) => {
+      const pets = await add('Pets')
+      const refused = [
+        saveCategory(draft(name)),
+        saveCategory(draft(name, { kind: 'income' })),
+        saveCategory(draft(name, { parentId: pets })),
+        saveCategory(draft(name, { id: pets })),
+      ]
+      for (const attempt of refused) {
+        await expect(attempt).rejects.toThrow(NameTakenError)
+        await expect(attempt).rejects.toThrow('A built-in category has this name. Use another.')
+      }
+    },
+  )
+
+  it('leave a category that had such a name before them as it was, and free to change', async () => {
+    const pets = await add('Pets')
+    await tx.execute("UPDATE categories SET name = 'Commission' WHERE id = ?", [pets])
+
+    await saveCategory(draft('Commission', { id: pets, icon: 'heart' }))
+    expect(await read(pets)).toMatchObject({ name: 'Commission', icon: 'heart' })
+
+    await restoreCategory(await deleteCategory(pets))
+    expect(await read(pets)).toMatchObject({ name: 'Commission' })
   })
 })

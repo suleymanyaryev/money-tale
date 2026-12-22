@@ -22,6 +22,8 @@ const saved = {
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -69,6 +71,8 @@ describe('the rows of the batch grid', () => {
         unitId: null,
         sizeQuantity: null,
         sizeUnitId: null,
+        periodStart: null,
+        periodEnd: null,
       },
     ])
   })

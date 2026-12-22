@@ -3,6 +3,7 @@ import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailDate, type DetailField } from '../logic/details'
+import { periodForReading } from '../logic/period'
 import { CategoryLabel } from './category-label'
 
 interface DetailValueProps {
@@ -40,6 +41,9 @@ export function DetailValue({ field, row, text, look, currency, rejection }: Det
         {formatAmount(Math.abs(row.priceBeforeDiscount), currency)}
       </span>
     )
+  }
+  if (field === 'period' && row.periodStart !== null) {
+    return periodForReading(row)
   }
   if (field === 'date') {
     return detailDate(row.date)

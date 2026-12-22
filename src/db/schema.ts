@@ -43,7 +43,7 @@ export const appSchema = new Schema({
     updated_at: column.text,
   }),
   /**
-   * `kind` is expense or income. `parent_id` is empty on a top-level category. `color` is filled
+   * `kind` is expense or income, and empty for the built-in Transfer. `parent_id` is empty on a top-level category. `color` is filled
    * on top-level categories only; a child is shown in its parent's colour.
    */
   local_categories: local('categories', {
@@ -63,6 +63,7 @@ export const appSchema = new Schema({
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
+   * `period_start` and `period_end` are months as `2026-10`: both or neither, and equal for one month.
    */
   local_transactions: local(
     'transactions',
@@ -87,6 +88,8 @@ export const appSchema = new Schema({
       unit_id: column.text,
       size_quantity: column.integer,
       size_unit_id: column.text,
+      period_start: column.text,
+      period_end: column.text,
     },
     {
       date: ['date'],
@@ -223,7 +226,8 @@ export interface Database {
   categories: {
     id: string
     name: string
-    kind: 'expense' | 'income'
+    /** Null only for the built-in Transfer. */
+    kind: 'expense' | 'income' | null
     parent_id: string | null
     icon: CategoryIconName
     color: CategoryColor | null
@@ -254,6 +258,8 @@ export interface Database {
     unit_id: string | null
     size_quantity: number | null
     size_unit_id: string | null
+    period_start: string | null
+    period_end: string | null
   }
   items: {
     id: string

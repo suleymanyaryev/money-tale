@@ -62,6 +62,8 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
   createdAt: id,
   receiptId: null,
   position: null,
@@ -152,6 +154,27 @@ export const WithAnEvent = meta.story({
       [row('a', { personIds: ['wife'], eventId: 'renovation', shopId: 'ak-gaya', note: 'tiles' })],
       -2000,
     ),
+  },
+})
+
+export const WithAPeriod = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { periodStart: '2026-06', periodEnd: '2026-11', note: 'parking' }),
+        row('b', {
+          categoryId: 'salary',
+          amount: 900_000,
+          periodStart: '2026-10',
+          periodEnd: '2026-10',
+        }),
+      ],
+      898_000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Jun – Nov 2026 · parking · Cash')).toBeVisible()
+    await expect(canvas.getByText('Oct 2026 · Cash')).toBeVisible()
   },
 })
 

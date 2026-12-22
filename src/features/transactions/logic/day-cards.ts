@@ -1,9 +1,10 @@
+import type { PeriodOrNone } from '@/shared/date/period'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { dateOf, shiftDay } from './days'
 import { dayEntries, type DayEntry, type Folding } from './day-entries'
 import { rowValue } from './row-value'
 
-export interface ListedTransaction extends QuantityOrNone {
+export interface ListedTransaction extends QuantityOrNone, PeriodOrNone {
   id: string
   date: string
   walletId: string

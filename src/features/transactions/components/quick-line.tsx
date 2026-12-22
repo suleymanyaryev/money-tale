@@ -32,7 +32,7 @@ import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
 
 interface QuickLineProps {
-  categories: { id: string; name: string; kind: 'expense' | 'income' }[]
+  categories: { id: string; name: string; kind: 'expense' | 'income' | null }[]
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]

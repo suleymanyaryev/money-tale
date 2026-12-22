@@ -30,6 +30,7 @@ const titles: Record<DetailField, string> = {
   quantity: 'Quantity',
   'price per unit': 'Price per unit',
   'before discount': 'Before discount',
+  period: 'Period',
   refund: 'Refund',
   wallet: 'Wallet',
   people: 'People',
@@ -51,7 +52,7 @@ interface DetailsRowProps {
   lists: Parameters<typeof cellText>[2]
   editorLists: Parameters<typeof CellEditor>[0]['lists']
   look: CategoryLook | undefined
-  categoryKind: 'expense' | 'income' | undefined
+  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
   /** What the fields that are only shown hold. */

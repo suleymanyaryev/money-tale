@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readQuickLine, type ReceiptValues } from './quick-line'
 
-const categories = [
-  { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
-  { id: 'fruits', name: 'Fruits', kind: 'expense' as const },
-  { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' as const },
-  { id: 'cafe', name: 'Кафе', kind: 'expense' as const },
-  { id: 'salary', name: 'Salary', kind: 'income' as const },
+const categories: { id: string; name: string; kind: 'expense' | 'income' | null }[] = [
+  { id: 'taxi', name: 'Taxi', kind: 'expense' },
+  { id: 'fruits', name: 'Fruits', kind: 'expense' },
+  { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' },
+  { id: 'cafe', name: 'Кафе', kind: 'expense' },
+  { id: 'salary', name: 'Salary', kind: 'income' },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -88,10 +88,15 @@ const wallets = [
   { id: 'home safe', name: 'Home safe', currency: 'TMT' as const },
 ]
 
-const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
+const read = (
+  text: string,
+  walletId = 'cash',
+  today = '2026-12-18',
+  knownCategories = categories,
+) =>
   readQuickLine({
     text,
-    categories,
+    categories: knownCategories,
     wallets,
     items,
     products,
@@ -107,6 +112,13 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     walletId,
     today,
   })
+
+const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
+  read(text, 'cash', '2026-12-18', [
+    ...ofUser,
+    { id: 'transfer', name: 'Transfer', kind: null },
+    { id: 'commission', name: 'Commission', kind: 'expense' },
+  ])
 
 const unreadable = (text: string) =>
   read(text).pieces.filter((piece) => piece.kind === 'unreadable')
@@ -132,6 +144,8 @@ describe('reading an amount', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
   })
 
@@ -242,6 +256,29 @@ describe('reading a category', () => {
       start: 0,
       end: 10,
       reason: 'No category “groceries”. Categories are added on the Categories page.',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('reads /commission as any category', () => {
+    const { draft } = readWithBuiltIn('/commission 5')
+    expect(draft).toMatchObject({ categoryId: 'commission', amount: 500, toFinish: false })
+  })
+
+  it('takes the built-in Commission before one the user made earlier', () => {
+    const { draft } = readWithBuiltIn('/commission 5', [
+      { id: 'mine', name: 'Commission', kind: 'expense' },
+    ])
+    expect(draft).toMatchObject({ categoryId: 'commission' })
+  })
+
+  it.each(['/transfer 5', '/TRANSFER 5'])('refuses %j and says how a transfer is typed', (text) => {
+    const reading = readWithBuiltIn(text, [{ id: 'mine', name: 'Transfer', kind: 'expense' }])
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 9,
+      reason: 'For a transfer, type $from > $to amount in the quick line.',
     })
     expect(reading.draft).toBeUndefined()
   })
@@ -387,6 +424,8 @@ describe('what a product fills', () => {
       unitId: null,
       sizeQuantity: null,
       sizeUnitId: null,
+      periodStart: null,
+      periodEnd: null,
     })
     const reading = read('persil 3kg x1')
     expect(reading.fields?.amount).toBeUndefined()
@@ -986,10 +1025,63 @@ describe('reading a discount', () => {
   })
 })
 
+describe('reading a period', () => {
+  it('reads one month and several', () => {
+    expect(read('/taxi @wife 9000 period:2026-11').draft).toMatchObject({
+      amount: 900_000,
+      categoryId: 'taxi',
+      periodStart: '2026-11',
+      periodEnd: '2026-11',
+    })
+    expect(read('/taxi 600 period:2026-06..2026-11').draft).toMatchObject({
+      periodStart: '2026-06',
+      periodEnd: '2026-11',
+    })
+  })
+
+  it('leaves the date alone, and an item name may follow it', () => {
+    expect(read('period:2026-10 potato 5').draft).toMatchObject({
+      date: '2026-12-10',
+      itemId: 'potato',
+      amount: 500,
+      periodStart: '2026-10',
+    })
+  })
+
+  const form = 'Type months, such as 2026-10 or 2026-06..2026-11.'
+  it.each([
+    ['period:', form],
+    ['period:10', form],
+    ['period:winter', form],
+    ['period:2026-10-01', form],
+    ['period:2026-06..2026-07..2026-08', form],
+    ['period:..', form],
+    ['period:2026-13', `There is no month 2026-13. ${form}`],
+    ['period:2026-06..2026-00', `There is no month 2026-00. ${form}`],
+    ['period:2026-06..', 'A period needs both its months, such as 2026-06..2026-11.'],
+    ['period:..2026-11', 'A period needs both its months, such as 2026-06..2026-11.'],
+    [
+      'period:2026-11..2026-06',
+      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
+    ],
+  ])('cannot read %s', (piece, reason) => {
+    const text = `20 ${piece} potato`
+    expect(unreadable(text)).toEqual([
+      { kind: 'unreadable', start: 3, end: 3 + piece.length, reason },
+    ])
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('refuses a second one', () => {
+    expect(unreadable('20 period:2026-10 period:2026-10')).toEqual([
+      { kind: 'unreadable', start: 18, end: 32, reason: 'A line has one period.' },
+    ])
+  })
+})
+
 describe('reading pieces of later milestones', () => {
   it.each([
     ['>', 'Transfers come in milestone 8.'],
-    ['period:2026-10', 'Periods come in milestone 8.'],
     ['orig:50usd', 'The original amount comes in milestone 8.'],
     ['rate:19.5', 'A rate on a line comes in milestone 8.'],
     ['fee:5', 'A transfer fee comes in milestone 8.'],
@@ -1033,6 +1125,13 @@ describe('reading !refund', () => {
     expect(read('persil 3kg 12 !refund').draft).toMatchObject({
       refund: true,
       categoryId: 'fruits',
+    })
+  })
+
+  it('works in the built-in Commission, for a fee given back', () => {
+    expect(readWithBuiltIn('/commission 5 !refund').draft).toMatchObject({
+      refund: true,
+      categoryId: 'commission',
     })
   })
 
@@ -1129,6 +1228,14 @@ describe('a line of an open receipt', () => {
     const { fields } = onReceipt('potato 40', { shopId: null })
     expect(fields).toMatchObject({ shopId: null })
     expect(fields?.shopSource).toBeUndefined()
+  })
+
+  it('can have its own period', () => {
+    expect(onReceipt('potato 40 period:2026-10').draft).toMatchObject({
+      date: '2026-12-10',
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
+    })
   })
 
   it('takes another wallet for this line only', () => {

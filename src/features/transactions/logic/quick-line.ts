@@ -1,3 +1,4 @@
+import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import {
@@ -6,8 +7,10 @@ import {
   type QuantityOrNone,
   type UnitAndSize,
 } from '@/shared/quantity/quantity'
+import { categoryByName, transferHelp } from './category-by-name'
 import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
+import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { sumAmount } from './sum-amount'
 
@@ -25,13 +28,14 @@ type Piece =
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
+  | { kind: 'period'; start: number; end: number; periodStart: string; periodEnd: string }
   | { kind: 'refund'; start: number; end: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
   | { kind: 'date'; start: number; end: number; date: string }
   | { kind: 'unreadable'; start: number; end: number; reason: string }
 
-export interface TransactionLine extends QuantityOrNone {
+export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   date: string
   walletId: string
   /** Unsigned minor units of the wallet's currency. */
@@ -54,7 +58,7 @@ export interface TransactionLine extends QuantityOrNone {
 type Source = 'typed' | 'top' | 'receipt'
 
 /** What the line says so far, and where each value comes from. */
-interface ReadFields extends QuantityOrNone {
+interface ReadFields extends QuantityOrNone, PeriodOrNone {
   currency: CurrencyCode
   /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
@@ -152,7 +156,7 @@ export interface Product extends UnitAndSize {
 interface QuickLineInput extends LastUsed {
   text: string
   /** The active ones. */
-  categories: (Named & { kind: 'expense' | 'income' })[]
+  categories: (Named & { kind: 'expense' | 'income' | null })[]
   /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
@@ -180,7 +184,6 @@ const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
-  { is: (word) => word.startsWith('period:'), reason: 'Periods come in milestone 8.' },
   { is: (word) => word.startsWith('orig:'), reason: 'The original amount comes in milestone 8.' },
   { is: (word) => word.startsWith('rate:'), reason: 'A rate on a line comes in milestone 8.' },
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
@@ -201,6 +204,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   amount: 'amount',
   quantity: 'quantity',
   discount: 'discount',
+  period: 'period',
   refund: '!refund mark',
   category: 'category',
   wallet: 'wallet',
@@ -310,6 +314,7 @@ export function readQuickLine({
     ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
   const wallet = first(pieces, 'wallet')
+  const period = first(pieces, 'period')
   const typedDate = first(pieces, 'date')
   const event = first(pieces, 'event')
   const shop = first(pieces, 'shop')
@@ -330,6 +335,8 @@ export function readQuickLine({
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
+    periodStart: period?.periodStart ?? null,
+    periodEnd: period?.periodEnd ?? null,
     refund: first(pieces, 'refund') !== undefined,
     ...filled,
     itemId,
@@ -379,6 +386,8 @@ export function readQuickLine({
     unitId: fields.unitId,
     sizeQuantity: fields.sizeQuantity,
     sizeUnitId: fields.sizeUnitId,
+    periodStart: fields.periodStart,
+    periodEnd: fields.periodEnd,
   }
   return { pieces, typing, fields, draft, warnings }
 }
@@ -551,6 +560,9 @@ export function readSlots(
     } else if (word.text.startsWith('date:')) {
       slots.push([readDate(word, today)])
       i++
+    } else if (word.text.startsWith('period:')) {
+      slots.push([readPeriodPiece(word)])
+      i++
     } else if (quantityWord.test(word.text)) {
       const read = readQuantityRun(words.slice(i), lists.units)
       slots.push(read.pieces)
@@ -652,6 +664,13 @@ function readDate(word: Word, today: string): Piece {
   return date
     ? { kind: 'date', start, end, date }
     : { kind: 'unreadable', start, end, reason: dayHelp }
+}
+
+function readPeriodPiece({ text, start, end }: Word): Piece {
+  const reading = readPeriod(text.slice('period:'.length))
+  return reading.ok
+    ? { kind: 'period', start, end, ...reading.period }
+    : { kind: 'unreadable', start, end, reason: reading.reason }
 }
 
 const readRefund = (word: Word): Piece =>
@@ -860,7 +879,13 @@ function readName(
     const reason = `Type ${kind === 'event' ? 'an' : 'a'} ${kind} name after ${prefix}.`
     return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
   }
-  const found = list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  const found =
+    kind === 'category'
+      ? categoryByName(list, name)
+      : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  if (kind === 'category' && found?.id === 'transfer') {
+    return { pieces: [unread([marker], transferHelp), ...(rest?.pieces ?? [])], typing }
+  }
   const unknown = {
     category: `No category “${name}”. Categories are added on the Categories page.`,
     wallet: `No wallet “${name}”.`,
