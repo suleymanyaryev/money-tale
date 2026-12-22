@@ -386,10 +386,9 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
     const price = readWas(word, lists.currency)
     return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
   }
-  if (word.startsWith('period:') && earlier.periodStart === null) {
-    return readTypedPeriod(word.slice('period:'.length))
-  }
-  return { ok: false, reason: onlyInMore(lists) }
+  return word.startsWith('period:') && earlier.periodStart === null
+    ? readTypedPeriod(word.slice('period:'.length))
+    : { ok: false, reason: onlyInMore(lists) }
 }
 
 function readDate(typed: string, today: string): CellReading {
