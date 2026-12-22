@@ -12,22 +12,44 @@ import { unfoldOpenReceipt } from './fold-receipt'
 import { keepEditedField } from './keep-edited-field'
 import { openAdd, showAddPane } from './open-add'
 
-async function switchReceipt(
-  id: string | null | undefined,
-  failure: string,
-  work: () => Promise<void>,
-) {
+type AskedFor = string | null | undefined
+
+async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id, written: false }
   useReceiptSwitch.setState({ to })
-  await attempt(failure, async () => {
-    try {
-      await work()
-      if (useReceiptSwitch.getState().to === to) {
-        useReceiptSwitch.setState({ to: { id, written: true } })
-      }
-    } catch (error) {
-      useReceiptSwitch.setState({ to: undefined, enterWaits: false })
-      throw error
+  try {
+    await work()
+    if (useReceiptSwitch.getState().to === to) {
+      useReceiptSwitch.setState({ to: { id, written: true } })
+    }
+  } catch (error) {
+    useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+    throw error
+  }
+}
+
+const switchReceipt = (id: AskedFor, failure: string, work: () => Promise<void>) =>
+  attempt(failure, () => holdEnterUntil(id, work))
+
+/** Undoes the leaving of a line. `removed` is the receipt that went with it, which may open again. */
+export async function returnLine(
+  removed: { row: { id: string }; wasOpen: boolean } | undefined,
+  work: () => Promise<'open' | 'closed' | undefined>,
+) {
+  if (!removed?.wasOpen) {
+    await work()
+    return
+  }
+  await holdEnterUntil(removed.row.id, async () => {
+    if ((await work()) !== 'open') {
+      useReceiptSwitch.setState({ to: undefined })
+      return
+    }
+    const { ids, empty } = useBatch.getState()
+    const rowId = useGrid.getState().selected?.rowId
+    // The rows of the batch leave the grid if the slip was closed since.
+    if (rowId && ids.includes(rowId) && !empty[rowId]?.onReceipt) {
+      useGrid.setState({ selected: undefined, editing: undefined })
     }
   })
 }

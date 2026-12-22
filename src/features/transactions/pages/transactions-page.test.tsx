@@ -153,6 +153,10 @@ const receipts = vi.hoisted(() => ({
   addReceiptLine: vi.fn(),
   discountReceipt: vi.fn(),
   undoDiscount: vi.fn(),
+  takeOutOfReceipt: vi.fn(),
+  undoTakeOut: vi.fn(),
+  addToReceipt: vi.fn(),
+  undoAddToReceipt: vi.fn(),
 }))
 vi.mock('@/db/receipts', () => ({
   openReceiptQuery: queries.openReceipt,
@@ -247,6 +251,17 @@ function leaveOpenReceipt() {
   stored.receipts[open.id] = open
   return { id: open.id }
 }
+
+/** A receipt goes with its last line. The open one stays open as a header. */
+function dropEmptyReceipt() {
+  const open = stored.openReceipt
+  if (open?.id && stored.rows!.every((row) => !('receiptId' in row && row.receiptId === open.id))) {
+    stored.openReceipt = { ...open, id: null }
+  }
+}
+
+const removedReceipt = (was: OpenReceipt | undefined) =>
+  was?.id && !stored.openReceipt?.id ? { row: { id: was.id }, wasOpen: true } : undefined
 
 beforeEach(() => {
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
@@ -406,22 +421,58 @@ beforeEach(() => {
       live.changed()
       return Promise.resolve({})
     })
+  // What each of these returns is what its undo puts back.
+  const before = () => ({ rows: stored.rows, openReceipt: stored.openReceipt })
+  const putBack = (was: ReturnType<typeof before>) => {
+    Object.assign(stored, was)
+    live.changed()
+    return Promise.resolve(was.openReceipt?.id ? 'open' : 'closed')
+  }
   deleteTransaction.mockReset().mockImplementation((id: string) => {
+    const was = before()
     const row = stored.rows!.find((found) => found.id === id)
     stored.rows = stored.rows!.filter((found) => found.id !== id)
+    dropEmptyReceipt()
     live.changed()
     return Promise.resolve({
       row: { receipt_id: row && 'receiptId' in row ? row.receiptId : null },
-      stored: row,
+      receipt: removedReceipt(was.openReceipt),
+      was,
     })
   })
   restoreTransaction
     .mockReset()
-    .mockImplementation((deleted: { stored: (typeof stored.rows & object)[number] }) => {
-      stored.rows = [...stored.rows!, deleted.stored]
-      live.changed()
-      return Promise.resolve()
+    .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+  receipts.takeOutOfReceipt.mockReset().mockImplementation((id: string) => {
+    const was = before()
+    const line = stored.rows!.find((row) => row.id === id) as unknown as { receiptId: string }
+    stored.rows = stored.rows!.map((row) =>
+      row.id === id ? { ...row, receiptId: null, position: null } : row,
+    )
+    dropEmptyReceipt()
+    live.changed()
+    return Promise.resolve({
+      place: { receiptId: line.receiptId },
+      receipt: removedReceipt(was.openReceipt),
+      was,
     })
+  })
+  receipts.addToReceipt.mockReset().mockImplementation((id: string) => {
+    const was = before()
+    const receiptId = stored.openReceipt!.id ?? 'r-new'
+    const { date, shopId } = stored.openReceipt!
+    stored.openReceipt = { ...stored.openReceipt!, id: receiptId }
+    stored.rows = stored.rows!.map((row) =>
+      row.id === id ? { ...row, receiptId, position: 99, date, shopId } : row,
+    )
+    live.changed()
+    return Promise.resolve({ was })
+  })
+  for (const undoMove of [receipts.undoTakeOut, receipts.undoAddToReceipt]) {
+    undoMove
+      .mockReset()
+      .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+  }
   stored.settings = {}
   saveSetting.mockReset().mockImplementation((key: string, value: string) => {
     stored.settings = { ...stored.settings, [key]: value }
@@ -4214,6 +4265,132 @@ describe('a saved receipt', () => {
   })
 })
 
+function startWithPalette() {
+  render(
+    <>
+      <WithCommands />
+      <CommandPalette />
+    </>,
+  )
+  return userEvent.setup()
+}
+async function offeredFor(user: ReturnType<typeof userEvent.setup>, words: string) {
+  await user.keyboard(`{Meta>}k{/Meta}${words}`)
+  const found = screen.queryAllByRole('option').map(({ textContent }) => textContent)
+  await user.keyboard('{Escape}')
+  return found
+}
+const run = (user: ReturnType<typeof userEvent.setup>, words: string) =>
+  user.keyboard(`{Meta>}k{/Meta}${words}[Enter]`)
+
+describe('moving a line out of and into a receipt', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.receipts = { r1: receiptOf('r1') }
+    stored.openReceipt = stored.receipts.r1
+    stored.rows = [
+      entry('taxi', '2026-12-17', 'cash', -500),
+      lineOf('milk', 'r1', 1),
+      lineOf('tea', 'r1', 2, { walletId: 'card' }),
+    ]
+  })
+
+  const takeOut = 'Transaction: take out of the receipt'
+  const putIn = 'Transaction: add to the open receipt'
+
+  it('is offered only where it can happen', async () => {
+    const user = startWithPalette()
+    expect(await offeredFor(user, 'the receipt')).toEqual([])
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+    await user.click(rowOf(todayCard, /Card/))
+    expect(await offeredFor(user, 'out of the receipt')).toEqual([takeOut])
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    expect(await offeredFor(user, 'out of the receipt')).toEqual([])
+    expect(await offeredFor(user, 'open receipt')).toEqual([putIn])
+    await prefix(user, 'r')
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+  })
+
+  it('takes out the line chosen in the list, whose details stay, and undoes it', async () => {
+    const user = startWithPalette()
+    await user.click(rowOf(todayCard, /Card/))
+    await run(user, 'take out')
+    expect(receipts.takeOutOfReceipt).toHaveBeenCalledWith('tea')
+    expect(valueOf('Receipt').textContent).toBe('none')
+    expect(screen.getByText('Taken out of the receipt.')).toBeTruthy()
+
+    act(() => useList.setState({ unfolded: { r1: false } }))
+    await prefix(user, 'u')
+    expect(isUnfolded()).toBe('true')
+    expect(valueOf('Receipt').textContent).toContain('2 lines')
+  })
+
+  it('takes out the row selected in the grid, and goes on to the next one', async () => {
+    const user = startWithPalette()
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await run(user, 'take out')
+    expect(receipts.takeOutOfReceipt).toHaveBeenCalledWith('milk')
+    expect(receiptLines()).toHaveLength(1)
+    expect(selectedRow().dataset.row).toBe('tea')
+  })
+
+  it('adds the chosen transaction to the open receipt and undoes it', async () => {
+    useBatch.setState({ ids: ['taxi'] })
+    const user = startWithPalette()
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    act(() => useList.setState({ unfolded: { r1: false } }))
+    await run(user, 'open receipt')
+    expect(receipts.addToReceipt).toHaveBeenCalledWith('taxi')
+    expect(isUnfolded()).toBe('true')
+    expect(valueOf('Receipt').textContent).toContain('3 lines')
+    // It is a line now, and no single row of the batch.
+    expect(useBatch.getState().ids).toEqual([])
+
+    await prefix(user, 'u')
+    expect(valueOf('Receipt').textContent).toBe('none')
+    expect(useBatch.getState().ids).toEqual(['taxi'])
+  })
+
+  it('says why a move is refused, and why its undo is', async () => {
+    const user = startWithPalette()
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    receipts.addToReceipt.mockRejectedValueOnce(new IntegrityError('No USD rate on 18 Dec'))
+    await run(user, 'open receipt')
+    expect(screen.getByText('No USD rate on 18 Dec')).toBeTruthy()
+
+    await run(user, 'open receipt')
+    receipts.undoAddToReceipt.mockRejectedValueOnce(
+      new IntegrityError('The line has changed since.'),
+    )
+    await prefix(user, 'u')
+    expect(screen.getByText('Not undone. The line has changed since.')).toBeTruthy()
+  })
+
+  it.each([
+    ['deleted', 'delete the row'],
+    ['taken out', 'take out'],
+  ])('keeps the slip when the only line is %s, for the next line', async (_, words) => {
+    stored.rows = [lineOf('milk', 'r1', 1)]
+    const user = startWithPalette()
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await run(user, words)
+    expect(field('Edit shop name')).toHaveProperty('value', 'Ak gaya')
+    expect(screen.getByText('No lines on this receipt yet')).toBeTruthy()
+
+    await prefix(user, 'u')
+    expect(receiptLines()).toHaveLength(1)
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await run(user, words)
+    await prefix(user, '3')
+    await user.keyboard('5{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenCalled()
+    expect(receiptLines()).toHaveLength(1)
+  })
+})
+
 /** The live query answers a moment after the write is done. */
 const screenFollows = (open: OpenReceipt | undefined) =>
   act(() => {
@@ -4315,6 +4492,67 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     expect(quickLine()).toHaveProperty('readOnly', false)
     await user.keyboard('{Enter}')
     expect(receipts.addReceiptLine).toHaveBeenCalledOnce()
+  })
+
+  it('goes into the receipt that an undo opens again', async () => {
+    stored.openReceipt = stored.receipts.r2
+    stored.rows = [lineOf('milk', 'r2', 1)]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await prefix(user, 'd')
+    await prefix(user, 'r')
+    expect(screen.getByLabelText('Date for all')).toBeTruthy()
+    restoreTransaction.mockResolvedValue('open')
+    receipts.readOpenReceipt.mockResolvedValue({ id: 'r2' })
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'u')
+    await user.keyboard('{Enter}')
+    expect(addTransaction).not.toHaveBeenCalled()
+
+    screenFollows(stored.receipts.r2)
+    expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2026-12-17', walletId: 'card' }),
+    )
+  })
+
+  it('stays, and says why, when another tab changes the receipt that an undo opened', async () => {
+    stored.openReceipt = stored.receipts.r2
+    stored.rows = [lineOf('milk', 'r2', 1)]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await prefix(user, 'd')
+    await prefix(user, 'r')
+    restoreTransaction.mockResolvedValue('open')
+    receipts.readOpenReceipt.mockResolvedValue({ id: 'r2' })
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'u')
+    await user.keyboard('{Enter}')
+    expect(quickLine()).toHaveProperty('readOnly', true)
+
+    receipts.readOpenReceipt.mockResolvedValue({ id: 'r1' })
+    screenFollows(stored.receipts.r1)
+    expect(await screen.findByText(/^Nothing saved. The open receipt has changed/)).toBeTruthy()
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(quickLine()).toHaveProperty('value', 'potato 20')
+    expect(quickLine()).toHaveProperty('readOnly', false)
+  })
+
+  it('goes where the screen says when an undo leaves the receipt closed', async () => {
+    stored.openReceipt = stored.receipts.r2
+    stored.rows = [lineOf('milk', 'r2', 1)]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await prefix(user, 'd')
+    await prefix(user, 'r')
+    restoreTransaction.mockResolvedValue('closed')
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'u')
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledOnce()
   })
 
   it('stays in the quick line when the receipt could not be started', async () => {

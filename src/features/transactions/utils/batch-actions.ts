@@ -19,6 +19,13 @@ export function leaveBatch(gone: string[]) {
   }))
 }
 
+/** For undo. `place` is where the row was, or -1 if it was not in the batch. */
+export function returnToBatch(id: string, place: number) {
+  if (place !== -1) {
+    useBatch.setState(({ ids }) => ({ ids: ids.toSpliced(Math.min(place, ids.length), 0, id) }))
+  }
+}
+
 /**
  * The transactions stay saved, and the list still shows them. The open receipt stays with its rows
  * that are not saved yet.

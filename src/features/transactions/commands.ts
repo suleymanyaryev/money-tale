@@ -18,6 +18,7 @@ import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
+import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
@@ -46,6 +47,8 @@ export function useTransactionsCommands() {
   const receiptRow = useList((state) => state.receiptRow)
   // An id and not the row, which is new on every render and would offer the commands without end.
   const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
+  const inReceiptId = target?.receiptId ? target.id : undefined
+  const addableId = onReceipt && target && !target.receiptId ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
@@ -110,6 +113,30 @@ export function useTransactionsCommands() {
             },
           ]
         : []),
+      ...(inReceiptId
+        ? [
+            {
+              id: 'take-out',
+              title: 'Transaction: take out of the receipt',
+              run: () => {
+                goToList()
+                void takeOut(inReceiptId)
+              },
+            },
+          ]
+        : []),
+      ...(addableId
+        ? [
+            {
+              id: 'add-in',
+              title: 'Transaction: add to the open receipt',
+              run: () => {
+                goToList()
+                void addIn(addableId)
+              },
+            },
+          ]
+        : []),
       {
         id: 'clear-batch',
         title: 'Add pane: clear the batch',
@@ -168,12 +195,14 @@ export function useTransactionsCommands() {
     ]
   }, [
     activePane,
+    addableId,
     chosenId,
     continuable,
     date,
     dateMonth,
     gridRowId,
     inGrid,
+    inReceiptId,
     lastRow,
     navigate,
     onReceipt,

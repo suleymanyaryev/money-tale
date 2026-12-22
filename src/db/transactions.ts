@@ -6,6 +6,7 @@ import { assertExists } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
+import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
 import type { Database } from './schema'
 
 export const transactionColumns = [
@@ -115,11 +116,7 @@ export const addTransaction = (draft: TransactionDraft) =>
   powerSync.writeTransaction((tx) => insertTransaction(tx, draft))
 
 /** Adds inside a write that does more. `place` is the line's place in its receipt. */
-export async function insertTransaction(
-  tx: WriteTx,
-  draft: TransactionDraft,
-  place?: { receiptId: string; position: number },
-) {
+export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, place?: Place) {
   if (!draft.date) {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -287,7 +284,7 @@ function assertNotEmptied(changes: Partial<TransactionDraft>) {
   }
 }
 
-async function readTransaction(tx: WriteTx, id: string) {
+export async function readTransaction(tx: WriteTx, id: string) {
   await assertExists(tx, 'transactions', id, 'The transaction')
   return (await tx.getOptional<Database['transactions']>(
     'SELECT * FROM transactions WHERE id = ?',
@@ -370,19 +367,13 @@ export interface DeletedTransaction {
   row: Database['transactions']
   personLinks: Database['transaction_people'][]
   tagLinks: Database['transaction_tags'][]
+  /** Set when the row was the last line of its receipt. */
+  receipt: RemovedReceipt | undefined
 }
 
 export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
   return powerSync.writeTransaction(async (tx) => {
     const row = await readTransaction(tx, id)
-    if (row.receipt_id) {
-      const lines = await tx.getAll('SELECT id FROM transactions WHERE receipt_id = ?', [
-        row.receipt_id,
-      ])
-      if (lines.length === 1) {
-        throw new IntegrityError('This is the receipt’s only line, so it cannot be deleted yet.')
-      }
-    }
     const deleted = {
       row,
       personLinks: await tx.getAll<Database['transaction_people']>(
@@ -397,14 +388,20 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
     await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
     await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
     await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return deleted
+    return {
+      ...deleted,
+      receipt: row.receipt_id ? await removeIfEmpty(tx, row.receipt_id) : undefined,
+    }
   })
 }
 
-/** Puts the row and its links back as they were, unless something they point at has gone or been archived since. */
-export async function restoreTransaction(deleted: DeletedTransaction) {
+/**
+ * Puts the row and its links back as they were, unless something they point at has gone or been
+ * archived since. Returns whether its receipt, if it has one, is open now.
+ */
+export function restoreTransaction(deleted: DeletedTransaction) {
   const { row } = deleted
-  await powerSync.writeTransaction(async (tx) => {
+  return powerSync.writeTransaction(async (tx) => {
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
       await readCategory(tx, row.category_id)
@@ -428,6 +425,8 @@ export async function restoreTransaction(deleted: DeletedTransaction) {
       tagLinks,
       deleted.tagLinks.map((link) => link.tag_id),
     )
+    const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
+    const receiptIs = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
     await insertRow(tx, row)
     for (const link of deleted.personLinks) {
       await insertLink(tx, personLinks, link)
@@ -435,6 +434,7 @@ export async function restoreTransaction(deleted: DeletedTransaction) {
     for (const link of deleted.tagLinks) {
       await insertLink(tx, tagLinks, link)
     }
+    return receiptIs
   })
 }
 
