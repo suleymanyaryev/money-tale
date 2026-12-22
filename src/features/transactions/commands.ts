@@ -103,7 +103,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: lastRow !== undefined || switching,
+        usable: (lastRow && !lastRow.transfer) || switching,
         run: () => {
           void navigate({ to: '/' })
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))

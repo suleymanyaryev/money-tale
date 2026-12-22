@@ -50,6 +50,20 @@ describe('the rows of the batch grid', () => {
     ])
   })
 
+  it('show a transfer as one row, in the place of its out half', () => {
+    const half = { ...saved, id: 'out', categoryId: 'transfer', transferId: 'transfer-1' }
+    const into = { ...half, id: 'into', amount: 500 }
+    const fee = { ...half, id: 'fee', categoryId: 'commission', amount: -5 }
+    const rows = gridRows(['t1', 'out', 'a'], [fee, into, half, saved], { a: empty }, top)
+
+    expect(rows.map(({ id }) => id)).toEqual(['t1', 'out', 'a'])
+    expect(rows[1]).toMatchObject({
+      amount: -500,
+      categoryId: null,
+      transfer: { out: half, into, fee },
+    })
+  })
+
   it('show a saved transaction as it is stored', () => {
     expect(gridRows(['t1'], [saved], {}, top)).toEqual([
       {

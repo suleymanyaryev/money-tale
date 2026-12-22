@@ -17,9 +17,15 @@ export type GridAction =
   | { kind: 'keep'; to: GridMove }
 
 interface Size {
-  rows: number
-  /** The columns the keys walk, left to right, by their index in the grid's fields. */
-  cols: number[]
+  /** Of each row, the columns the keys walk, left to right, by their index in the grid's fields. */
+  cols: number[][]
+}
+
+/** Passes over a row that has nothing to edit in the column. */
+function verticalMove(row: number, col: number, by: 1 | -1, { cols }: Size): GridMove {
+  const able = cols.flatMap((shown, at) => (shown.includes(col) ? at : []))
+  const to = by === 1 ? able.find((at) => at > row) : able.findLast((at) => at < row)
+  return { row: to ?? row, col }
 }
 
 export function gridKey(
@@ -38,7 +44,7 @@ function editingKey(row: number, col: number, press: KeyPress, size: Size): Grid
     return { kind: 'cancel' }
   }
   if (matchesShortcut(press, 'enter')) {
-    return { kind: 'keep', to: { row: Math.min(size.rows - 1, row + 1), col } }
+    return { kind: 'keep', to: verticalMove(row, col, 1, size) }
   }
   if (matchesShortcut(press, 'tab')) {
     const to = press.shiftKey ? previousField(row, col, size) : nextField(row, col, size)
@@ -48,10 +54,10 @@ function editingKey(row: number, col: number, press: KeyPress, size: Size): Grid
 }
 
 const moves = [
-  { keys: ['arrowright', 'l'], by: [0, 1] },
-  { keys: ['arrowleft', 'h'], by: [0, -1] },
-  { keys: ['arrowdown', 'j'], by: [1, 0] },
-  { keys: ['arrowup', 'k'], by: [-1, 0] },
+  { keys: ['arrowright', 'l'], by: 1, isVertical: false },
+  { keys: ['arrowleft', 'h'], by: -1, isVertical: false },
+  { keys: ['arrowdown', 'j'], by: 1, isVertical: true },
+  { keys: ['arrowup', 'k'], by: -1, isVertical: true },
 ] as const
 
 const edits: [PaneKey, GridAction][] = [
@@ -68,13 +74,12 @@ function selectedKey(
 ): GridAction | undefined {
   const move = moves.find(({ keys }) => keys.some((key) => matchesShortcut(press, key)))
   if (move) {
-    const [down, right] = move.by
+    const cols = size.cols[row]!
     return {
       kind: 'select',
-      to: {
-        row: Math.min(size.rows - 1, Math.max(0, row + down)),
-        col: size.cols[size.cols.indexOf(col) + right] ?? col,
-      },
+      to: move.isVertical
+        ? verticalMove(row, col, move.by, size)
+        : { row, col: cols[cols.indexOf(col) + move.by] ?? col },
     }
   }
   return /^\d$/.test(press.key)
@@ -82,18 +87,20 @@ function selectedKey(
     : edits.find(([key]) => matchesShortcut(press, key))?.[1]
 }
 
-function nextField(row: number, col: number, { rows, cols }: Size): GridMove {
-  const next = cols[cols.indexOf(col) + 1]
+function nextField(row: number, col: number, { cols }: Size): GridMove {
+  const next = cols[row]![cols[row]!.indexOf(col) + 1]
   if (next !== undefined) {
     return { row, col: next }
   }
-  return row + 1 < rows ? { row: row + 1, col: cols[0]! } : { row, col }
+  const below = cols[row + 1]
+  return below ? { row: row + 1, col: below[0]! } : { row, col }
 }
 
 function previousField(row: number, col: number, { cols }: Size): GridMove {
-  const previous = cols[cols.indexOf(col) - 1]
+  const previous = cols[row]![cols[row]!.indexOf(col) - 1]
   if (previous !== undefined) {
     return { row, col: previous }
   }
-  return row > 0 ? { row: row - 1, col: cols.at(-1)! } : { row, col }
+  const above = cols[row - 1]
+  return above ? { row: row - 1, col: above.at(-1)! } : { row, col }
 }

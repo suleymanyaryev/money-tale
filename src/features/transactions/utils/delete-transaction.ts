@@ -16,6 +16,7 @@ import { returnLine } from './receipt-actions'
 async function removeOrdinary(id: string) {
   const deleted = await deleteTransaction(id)
   return {
+    gone: [id],
     message: 'Transaction deleted.',
     restore: async () => {
       await returnLine(deleted.receipt, () => restoreTransaction(deleted))
@@ -28,7 +29,11 @@ async function removeOrdinary(id: string) {
 
 async function removeTransfer(transferId: string) {
   const deleted = await deleteTransfer(transferId)
-  return { message: 'Transfer deleted.', restore: () => restoreTransfer(deleted) }
+  return {
+    gone: deleted.rows.map(({ id }) => id),
+    message: 'Transfer deleted.',
+    restore: () => restoreTransfer(deleted),
+  }
 }
 
 /** The same for the grid and the list. An empty row is only dropped. */
@@ -41,18 +46,21 @@ async function deleteWithUndo(id: string) {
   await attempt('Could not delete the transaction', async () => {
     // Not from the screen's rows, which may not have caught up with a quick key.
     const transferId = await transferIdOf(id)
-    const { message, restore } = transferId
+    const { gone, message, restore } = transferId
       ? await removeTransfer(transferId)
       : await removeOrdinary(id)
-    const place = useBatch.getState().ids.indexOf(id)
-    leaveBatch([id])
-    if (useList.getState().chosen === id) {
+    // The list may have the other half of a transfer than the grid.
+    const { ids } = useBatch.getState()
+    const place = ids.findIndex((entered) => gone.includes(entered))
+    const rowId = ids[place] ?? id
+    leaveBatch(gone)
+    if (gone.includes(useList.getState().chosen ?? '')) {
       useList.setState({ chosen: undefined })
     }
     showMessage(message, () =>
       undo(async () => {
         await restore()
-        returnToBatch(id, place)
+        returnToBatch(rowId, place)
       }),
     )
   })
