@@ -1,6 +1,7 @@
 import * as receipts from '@/db/receipts'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { attempt } from '@/shared/undo/undo-actions'
+import { showMessage } from '@/shared/undo/undo-store'
 import { headerRowId } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
@@ -11,13 +12,19 @@ import { unfoldOpenReceipt } from './fold-receipt'
 import { keepEditedField } from './keep-edited-field'
 import { openAdd, showAddPane } from './open-add'
 
-type SwitchTo = ReturnType<typeof useReceiptSwitch.getState>['to']
-
-async function switchReceipt(to: SwitchTo, failure: string, work: () => Promise<void>) {
+async function switchReceipt(
+  id: string | null | undefined,
+  failure: string,
+  work: () => Promise<void>,
+) {
+  const to = { id, written: false }
   useReceiptSwitch.setState({ to })
   await attempt(failure, async () => {
     try {
       await work()
+      if (useReceiptSwitch.getState().to === to) {
+        useReceiptSwitch.setState({ to: { id, written: true } })
+      }
     } catch (error) {
       useReceiptSwitch.setState({ to: undefined, enterWaits: false })
       throw error
@@ -25,19 +32,32 @@ async function switchReceipt(to: SwitchTo, failure: string, work: () => Promise<
   })
 }
 
-export function endSwitch(shown: { id: string | null } | undefined) {
+/** Runs for every answer of the live query, and once more when the write is done. */
+export async function endSwitch(shown: { id: string | null } | undefined) {
   const { to } = useReceiptSwitch.getState()
-  const kind = shown ? 'new' : 'none'
-  const arrived = typeof to === 'object' ? shown?.id === to.id : to === kind
-  if (arrived) {
+  if (to && shown?.id === to.id) {
     useReceiptSwitch.setState({ to: undefined })
+    return
+  }
+  if (!to?.written) {
+    return
+  }
+  // The screen may only be late. It has settled when it shows what the database holds.
+  const open = await receipts.readOpenReceipt().catch(() => shown)
+  const { to: now, enterWaits } = useReceiptSwitch.getState()
+  if (now !== to || open?.id !== shown?.id) {
+    return
+  }
+  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+  if (enterWaits) {
+    showMessage('Nothing saved. The open receipt has changed since.')
   }
 }
 
 export async function startReceipt(top: { date: string; walletId: string }) {
   keepEditedField()
   showAddPane()
-  await switchReceipt('new', 'Could not start the receipt', async () => {
+  await switchReceipt(null, 'Could not start the receipt', async () => {
     await receipts.startReceipt({
       ...top,
       shopId: null,
@@ -70,7 +90,7 @@ export async function closeReceipt() {
   // By the active pane, as the palette has the focus itself. Pane 2 loses the slip and the lines.
   const fieldGoes = usePaneStore.getState().activeNumber === 2
   showAddPane()
-  await switchReceipt('none', 'Could not close the receipt', async () => {
+  await switchReceipt(undefined, 'Could not close the receipt', async () => {
     leaveReceipt(await receipts.closeReceipt())
     if (fieldGoes) {
       useNextFocus.setState({ part: 'cards' })
@@ -80,7 +100,7 @@ export async function closeReceipt() {
 
 export async function continueReceipt(id: string) {
   openAdd()
-  await switchReceipt({ id }, 'Could not continue the receipt', async () => {
+  await switchReceipt(id, 'Could not continue the receipt', async () => {
     const left = await receipts.continueReceipt(id)
     unfoldOpenReceipt()
     // Continuing the open one only goes back to it, so its rows that are not saved stay.
