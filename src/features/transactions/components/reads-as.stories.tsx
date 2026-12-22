@@ -166,6 +166,30 @@ export const NoRateForTheDay = meta.story({
   },
 })
 
+export const ATransfer = meta.story({
+  args: args('$cash > $card 200+320 #home-ag ; savings'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'From',
+      'To',
+      'Amount',
+      'Tags',
+      'Date',
+      'Note',
+    ])
+    await expect(canvas.getByText('520.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const AnUnfinishedTransfer = meta.story({
+  args: args('$cash >'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Type \$ and a wallet after >/)).toBeVisible()
+    await expect(canvas.getAllByText('needed')).toHaveLength(2)
+  },
+})
+
 export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {

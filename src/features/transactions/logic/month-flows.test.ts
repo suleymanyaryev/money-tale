@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { monthFlows } from './month-flows'
 
-const row = (amount: number, rate: number, refund = 0) => ({ amount, rate, refund })
+const row = (amount: number, rate: number, categoryId: string | null = null, refund = 0) => ({
+  amount,
+  rate,
+  categoryId,
+  refund,
+})
 
 describe('month flows', () => {
   const rows = [row(-1000, 19.5), row(250, 1), row(-3, 0.5), row(5000, 19.5), row(-40, 1)]
@@ -16,8 +21,25 @@ describe('month flows', () => {
   })
 
   it('takes a refund off the money out, never into the money in', () => {
-    const withRefund = [row(5000, 1), row(-1500, 1), row(1200, 1, 1)]
+    const withRefund = [row(5000, 1), row(-1500, 1), row(1200, 1, 'juice', 1)]
     expect(monthFlows(withRefund, true)).toEqual({ inflow: 5000, outflow: -300, net: 4700 })
+  })
+
+  it('leaves transfers out for all wallets, and counts the half of one wallet', () => {
+    const out = row(-52_000, 1, 'transfer')
+    const into = row(52_000, 1, 'transfer')
+
+    expect(monthFlows([row(-40, 1), out, into], true)).toEqual({
+      inflow: 0,
+      outflow: -40,
+      net: -40,
+    })
+    expect(monthFlows([row(-40, 1), out], false)).toEqual({
+      inflow: 0,
+      outflow: -52_040,
+      net: -52_040,
+    })
+    expect(monthFlows([into], false)).toEqual({ inflow: 52_000, outflow: 0, net: 52_000 })
   })
 
   it('is zero for no rows', () => {

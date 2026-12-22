@@ -1196,19 +1196,19 @@ describe('reading a rate', () => {
 })
 
 describe('reading pieces of later milestones', () => {
-  it.each([
-    ['>', 'Transfers come in milestone 8.'],
-    ['fee:5', 'A transfer fee comes in milestone 8.'],
-  ])('names the milestone of %s', (piece, reason) => {
-    const reading = read(`20 ${piece}`)
-    expect(reading.draft).toBeUndefined()
-    expect(reading.pieces[1]).toEqual({
-      kind: 'unreadable',
-      start: 3,
-      end: 3 + piece.length,
-      reason,
-    })
-  })
+  it.each([['fee:5', 'A transfer fee comes in milestone 8.']])(
+    'names the milestone of %s',
+    (piece, reason) => {
+      const reading = read(`20 ${piece}`)
+      expect(reading.draft).toBeUndefined()
+      expect(reading.pieces[1]).toEqual({
+        kind: 'unreadable',
+        start: 3,
+        end: 3 + piece.length,
+        reason,
+      })
+    },
+  )
 
   it('says an unknown name: is not a field', () => {
     expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')

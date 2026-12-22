@@ -65,6 +65,7 @@ export const appSchema = new Schema({
    * `original_amount` has it too, and is minor units of `original_currency`. Both are filled or empty.
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
    * `period_start` and `period_end` are months as `2026-10`: both or neither, and equal for one month.
+   * `transfer_id` is shared by the rows of one transfer. No table is behind it.
    */
   local_transactions: local(
     'transactions',
@@ -93,6 +94,7 @@ export const appSchema = new Schema({
       period_end: column.text,
       original_amount: column.integer,
       original_currency: column.text,
+      transfer_id: column.text,
     },
     {
       date: ['date'],
@@ -103,6 +105,7 @@ export const appSchema = new Schema({
       event_id: ['event_id'],
       shop_id: ['shop_id'],
       receipt_id: ['receipt_id'],
+      transfer_id: ['transfer_id'],
     },
   ),
   /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
@@ -265,6 +268,7 @@ export interface Database {
     period_end: string | null
     original_amount: number | null
     original_currency: CurrencyCode | null
+    transfer_id: string | null
   }
   items: {
     id: string

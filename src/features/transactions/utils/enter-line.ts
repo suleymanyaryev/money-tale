@@ -1,13 +1,17 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { addTransaction } from '@/db/transactions'
+import { addTransfer } from '@/db/transfers'
 import type { TransactionLine } from '../logic/quick-line'
+import type { TransferLine } from '../logic/read-transfer'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { saveReceiptLine } from './save-receipt-line'
 
-export async function enterLine(line: TransactionLine, onReceipt: boolean) {
+export async function enterLine(line: TransactionLine | TransferLine, onReceipt: boolean) {
   try {
-    if (onReceipt) {
+    if ('toWalletId' in line) {
+      await addTransfer(line)
+    } else if (onReceipt) {
       await saveReceiptLine(line)
     } else {
       const { id } = await addTransaction(line)
