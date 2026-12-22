@@ -3305,6 +3305,8 @@ const titles = () =>
     .getAllByRole('columnheader')
     .map(({ textContent }) => textContent)
 
+const moreCell = () => within(grid()).getAllByRole('gridcell').at(-1)!
+
 describe('a narrow batch grid', () => {
   // happy-dom has no layout, so the test says how wide the grid is.
   let resize: (width: number) => void
@@ -3394,33 +3396,34 @@ describe('a narrow batch grid', () => {
     useBatch.setState({ ids: ['a'] })
     const user = userEvent.setup()
     render(<WithCommands />)
-    const more = () => within(grid()).getAllByRole('gridcell').at(-1)!
     async function refuseInMore() {
-      await user.click(more())
+      await user.click(moreCell())
       await user.keyboard('{Enter}{Control>}a{/Control}was:x{Enter}')
-      expect(more().textContent).toBe('was:x')
+      expect(moreCell().textContent).toBe('was:x')
     }
     async function changeNote(note: string) {
       await choose(user, /Taxi/)
       await user.click(valueOf('Note'))
-      await user.keyboard(`{Enter}{Control>}a{/Control}${note}{Enter}`)
+      await user.keyboard('{Enter}{Control>}a{/Control}')
+      await user.keyboard(note)
+      await user.keyboard('{Enter}')
       await prefix(user, 'n')
     }
 
     await refuseInMore()
     await changeNote('new')
-    expect(more().textContent).toBe('was:x')
+    expect(moreCell().textContent).toBe('was:x')
 
     resize(900)
     await changeNote('newer')
-    expect(more().textContent).toBe('; newer')
+    expect(moreCell().textContent).toBe('; newer')
 
     await refuseInMore()
     await choose(user, /Taxi/)
     await user.click(valueOf('Event'))
     await user.keyboard('{Enter}^Renovation{Enter}')
     await prefix(user, 'n')
-    expect(more().textContent).toBe('^Renovation ; newer')
+    expect(moreCell().textContent).toBe('^Renovation ; newer')
   })
 
   it('leaves the cursor in the quick line when it folds', async () => {
@@ -4114,10 +4117,12 @@ describe('what More refused', () => {
     await user.click(valueOf(name))
     await user.keyboard('{Enter}')
     if (typed) {
-      await user.keyboard(`{Control>}a{/Control}${typed}{Enter}`)
+      await user.keyboard('{Control>}a{/Control}')
+      await user.keyboard(typed)
+      await user.keyboard('{Enter}')
     }
     await prefix(user, 'n')
-    expect(within(grid()).getAllByRole('gridcell').at(-1)!.textContent).toBe(inMore)
+    expect(moreCell().textContent).toBe(inMore)
   })
 
   it('stays when the details keep what More does not hold', async () => {
@@ -4126,7 +4131,7 @@ describe('what More refused', () => {
     await user.type(quickLine(), '/taxi 20{Enter}')
     await prefix(user, '2')
     await user.keyboard('llllllllllll{Enter}was:x{Enter}hhhhhhh{Enter}30{Enter}')
-    expect(within(grid()).getAllByRole('gridcell').at(-1)!.textContent).toBe('was:x')
+    expect(moreCell().textContent).toBe('was:x')
   })
 })
 
@@ -6599,6 +6604,34 @@ describe('repeating the last row', () => {
         personIds: ['my-son'],
         eventId: 'ramadan',
       }),
+    )
+  })
+
+  it('loses the rate typed in an empty row when the header goes to a wallet of another currency', async () => {
+    stored.wallets = [
+      wallet('usd', 'Dollars', 0, { currency: 'USD' }),
+      wallet('usd-2', 'Safe', 0, { currency: 'USD' }),
+      wallet('eur', 'Euros', 0, { currency: 'EUR' }),
+    ]
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('llllllllllll{Enter}rate:19.5{Enter}')
+    async function takeWallet(name: string) {
+      act(() => field('Wallet').focus())
+      await user.keyboard('{Control>}a{/Control}')
+      await user.keyboard(name)
+      await user.keyboard('{Tab}')
+      act(() => selectedCell().focus())
+    }
+
+    await takeWallet('Safe')
+    expect(selectedCell().textContent).toBe('rate:19.5')
+    await takeWallet('Euros')
+    expect(selectedCell().textContent).toBe('')
+
+    await user.keyboard('hhhhhhh{Enter}10{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 1000, walletId: 'eur', rate: null }),
     )
   })
 

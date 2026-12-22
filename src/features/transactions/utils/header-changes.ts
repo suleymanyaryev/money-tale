@@ -1,4 +1,5 @@
 import { showMessage } from '@/shared/undo/undo-store'
+import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CellChange, GridRow } from '../logic/cell-value'
 import { followHeader, type LineValues } from '../logic/grid-rows'
 import { changesLines } from '../logic/slip'
@@ -8,16 +9,27 @@ import { useReceiptSwitch } from '../stores/receipt-switch'
 /** How long after its write a receipt or its header may take to show, in milliseconds. */
 export const showLimit = 1000
 
+type Wallets = { id: string; currency: CurrencyCode }[]
+
 /** Holds lines until the screen shows the change. `row` is the header on the screen, for what a line can have its own of. */
-export function trackHeaderChange(kept: Promise<CellChange | undefined>, row: LineValues = {}) {
+export function trackHeaderChange(
+  kept: Promise<CellChange | undefined>,
+  row: LineValues = {},
+  wallets: Wallets = [],
+) {
   const key = Symbol('header change')
-  const done = settle(key, kept, row)
+  const done = settle(key, kept, row, wallets)
   useReceiptSwitch.setState(({ header }) => ({ header: [...header, { key, done }] }))
 }
 
-async function settle(key: symbol, kept: Promise<CellChange | undefined>, row: LineValues) {
-  const change = await kept
-  if (!change || !changesLines(change)) {
+async function settle(
+  key: symbol,
+  kept: Promise<CellChange | undefined>,
+  row: LineValues,
+  wallets: Wallets,
+) {
+  const stored = await kept
+  if (!stored || !changesLines(stored)) {
     useReceiptSwitch.setState(({ header }) => ({
       header: header.filter((other) => other.key !== key),
     }))
@@ -29,6 +41,11 @@ async function settle(key: symbol, kept: Promise<CellChange | undefined>, row: L
   for (const earlier of header) {
     Object.assign(old, earlier.change)
   }
+  const currencyOf = (walletId: string | undefined) =>
+    wallets.find(({ id }) => id === walletId)?.currency
+  const isOtherCurrency =
+    stored.walletId !== undefined && currencyOf(stored.walletId) !== currencyOf(old.walletId)
+  const change = { ...stored, ...(isOtherCurrency && { rate: null }) }
   useBatch.setState(({ empty }) => ({
     empty: Object.fromEntries(
       Object.entries(empty).map(([id, unsaved]) => [

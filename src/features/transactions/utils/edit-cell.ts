@@ -58,10 +58,10 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
   )
 }
 
-export function editCell(row: GridRow, ...edit: Edit) {
-  const change = keepCell(row, ...edit)
+export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Lists) {
+  const change = keepCell(row, field, end, lists)
   if (row.id === headerRowId) {
-    trackHeaderChange(change, row)
+    trackHeaderChange(change, row, lists.wallets)
   }
   useGrid.setState({ keeping: { row, change } })
   return change
@@ -255,7 +255,8 @@ export async function keepOrReject(
 /** The row is saved once it has an amount, and then it is a row like the others. */
 async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
-  const newWallet = lists.wallets.find(({ id }) => id === change.walletId)
+  const walletId = change.walletId ?? row.walletId
+  const wallet = lists.wallets.find(({ id }) => id === walletId)
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
@@ -263,7 +264,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
     ...(change.rate && { walletId: row.walletId }),
-    ...(newWallet && newWallet.currency !== lists.currency && { rate: null }),
+    ...(wallet && wallet.currency !== lists.currency && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
