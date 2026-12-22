@@ -1,6 +1,7 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import { openKey } from './header-uses'
+import { openKey, readOpenSetting } from './header-uses'
 import { assertExists } from './integrity'
+import { assertAllExist, personLinks, tagLinks } from './links'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
@@ -30,11 +31,8 @@ interface OpenHeader extends ReceiptHeader {
 }
 
 export async function readSetting(tx: WriteTx) {
-  const setting = await tx.getOptional<{ value: string }>(
-    'SELECT value FROM settings WHERE id = ?',
-    [openKey],
-  )
-  return setting ? (JSON.parse(setting.value) as OpenSetting) : undefined
+  const setting = await readOpenSetting(tx)
+  return setting ? (JSON.parse(setting) as OpenSetting) : undefined
 }
 
 export async function writeOpen(tx: WriteTx, open: OpenSetting) {
@@ -155,12 +153,8 @@ export async function assertNamesExist(tx: WriteTx, header: ReceiptHeader) {
   if (header.eventId) {
     await assertExists(tx, 'events', header.eventId, 'The event')
   }
-  for (const id of header.personIds) {
-    await assertExists(tx, 'people', id, 'The person')
-  }
-  for (const id of header.tagIds) {
-    await assertExists(tx, 'tags', id, 'The tag')
-  }
+  await assertAllExist(tx, personLinks, header.personIds)
+  await assertAllExist(tx, tagLinks, header.tagIds)
 }
 
 /** A receipt that went with its last line, for undo. */
@@ -276,5 +270,5 @@ export async function reopenPlace(
     )
   }
   const open = await readSetting(tx)
-  return open && 'id' in open && open.id === receiptId ? 'open' : 'closed'
+  return open !== undefined && 'id' in open && open.id === receiptId
 }

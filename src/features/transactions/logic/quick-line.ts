@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { readDay } from './days'
-import { takePercentOff } from './percent-off'
+import { readPercent, takePercentOff } from './percent-off'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -118,7 +118,8 @@ interface QuickLineInput {
   text: string
   /** The active ones. */
   categories: Named[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived?: number }[]
   /** All of them. */
   items: Named[]
   people: Named[]
@@ -143,7 +144,7 @@ interface Word {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 const quantityWord = /^x\d/i
-const percentWord = /^-\d+(?:[.,]\d+)?%$/
+const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>'
 const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
@@ -194,15 +195,23 @@ export function readQuickLine({
   receipt,
   today,
 }: QuickLineInput): QuickLineReading {
-  const topCurrency = wallets.find((wallet) => wallet.id === walletId)?.currency
-  if (!topCurrency) {
+  const topWallet = wallets.find((wallet) => wallet.id === walletId)
+  if (!topWallet) {
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
   const { slots, typing } = readSlots(
     text,
     wordsOf(text),
-    { categories, wallets, items, people, tags, events, shops },
+    {
+      categories,
+      wallets: wallets.filter(({ archived }) => !archived),
+      items,
+      people,
+      tags,
+      events,
+      shops,
+    },
     today,
     receipt,
   )
@@ -213,7 +222,8 @@ export function readQuickLine({
       (slot): slot is Extract<Piece, { kind: 'wallet' }> =>
         'kind' in slot && slot.kind === 'wallet',
     )
-  const currency = wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topCurrency
+  const currency =
+    wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const earlier = new Map<Piece['kind'], Piece>()
   const single = slots
     .flatMap((slot) => ('text' in slot ? [readNumber(slot, currency)] : slot))
@@ -298,8 +308,9 @@ export function readQuickLine({
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
-  if (problem) {
-    return { pieces, typing, fields, cannotSave: problem.reason, warnings }
+  const cannotSave = problem?.reason ?? archivedReason(fields.walletId, topWallet)
+  if (cannotSave) {
+    return { pieces, typing, fields, cannotSave, warnings }
   }
   if (fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
@@ -321,6 +332,14 @@ export function readQuickLine({
   return { pieces, typing, fields, draft, warnings }
 }
 
+const archivedReason = (
+  walletId: string,
+  { id, name, archived }: QuickLineInput['wallets'][number],
+) =>
+  archived && walletId === id
+    ? `“${name}” is archived. Bring it back, type $ and another wallet, or change it on the slip.`
+    : undefined
+
 export const wordsOf = (text: string) =>
   [...text.matchAll(/;|[^\s;]+/g)].map((match): Word => ({
     text: match[0],
@@ -328,7 +347,6 @@ export const wordsOf = (text: string) =>
     end: match.index + match[0].length,
   }))
 
-/** The people or tags of the line: those of the receipt it does not drop, and those it adds. */
 function readLinked(
   text: string,
   pieces: Piece[],
@@ -402,7 +420,7 @@ export function readSlots(
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (amountWord.test(word.text) || percentWord.test(word.text) || word.text.startsWith('was:')) {
+    if (amountWord.test(word.text) || percentOf(word.text) || word.text.startsWith('was:')) {
       slots.push(word)
       i++
     } else if (word.text === '?') {
@@ -450,8 +468,9 @@ function readNumber(word: Word, currency: CurrencyCode): Piece {
       ? { kind: 'discount', start, end, was: was.minor }
       : { kind: 'unreadable', start, end, reason: was.reason }
   }
-  if (percentWord.test(word.text)) {
-    return { kind: 'discount', start, end, percent: word.text.slice(1, -1).replace(',', '.') }
+  const percent = percentOf(word.text)
+  if (percent) {
+    return { kind: 'discount', start, end, percent }
   }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
@@ -495,7 +514,7 @@ const endsName = (word: string) =>
   amountWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
-  percentWord.test(word) ||
+  percentOf(word) !== undefined ||
   /^\w+:/.test(word)
 
 /** A name runs until the next marker or number. */

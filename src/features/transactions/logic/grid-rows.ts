@@ -1,4 +1,4 @@
-import type { GridRow } from './cell-value'
+import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 
 /** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
@@ -95,6 +95,30 @@ export function receiptRows(
   const swappedSoon = new Set(unsaved.map((id) => empty[id]!.savedAs))
   const own = lines.filter((line) => line.receiptId === receiptId && !swappedSoon.has(line.id))
   return gridRows([...own.map(({ id }) => id), ...unsaved], own, empty, top)
+}
+
+const followIds = (ids: string[], before: string[], after: string[]) => [
+  ...ids.filter((id) => !before.includes(id) || after.includes(id)),
+  ...after.filter((id) => !before.includes(id) && !ids.includes(id)),
+]
+
+/** What a line takes from the header but can have its own of. */
+export type LineValues = Pick<EmptyRow, 'walletId' | 'eventId' | 'personIds' | 'tagIds'>
+
+/** The rule for a stored line: what is the row's own stays, and people and tags go one by one. */
+export function followHeader<T extends LineValues>(
+  row: T,
+  old: LineValues,
+  { walletId, eventId, personIds, tagIds }: CellChange,
+): T {
+  return {
+    ...row,
+    ...(walletId && row.walletId === old.walletId && { walletId }),
+    ...(eventId !== undefined && row.eventId === old.eventId && { eventId }),
+    ...(personIds &&
+      row.personIds && { personIds: followIds(row.personIds, old.personIds ?? [], personIds) }),
+    ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds ?? [], tagIds) }),
+  }
 }
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({

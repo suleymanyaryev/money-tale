@@ -23,17 +23,18 @@ import {
   type Suggestion,
 } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
-import { useGrid } from '../stores/grid'
-import { useReceiptSwitch } from '../stores/receipt-switch'
+import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
+import { clearSelection } from '../utils/grid-selection'
 import { ReadsAs } from './reads-as'
 import { SuggestionList } from './suggestion-list'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
-  wallets: { id: string; name: string; currency: CurrencyCode }[]
+  /** Every one, archived ones too, because the receipt may keep one. */
+  wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
   lastCategories: Record<string, string>
@@ -76,6 +77,8 @@ export function QuickLine({
   // as a browser puts the cursor of a filled textarea at its start.
   const [placed, setPlaced] = useState({ at: initialText.length })
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
+  // The text is what an entering left, until it is edited.
+  const [isLeft, setIsLeft] = useState(false)
   const [entering, setEntering] = useState(false)
   const enterWaits = useReceiptSwitch((state) => state.enterWaits)
   const busy = entering || enterWaits
@@ -102,7 +105,12 @@ export function QuickLine({
     ? suggestionsFor(
         typing.list,
         typing.text,
-        { items, categories, wallets, ...names },
+        {
+          items,
+          categories,
+          wallets: wallets.filter(({ archived }) => !archived),
+          ...names,
+        },
         typing.only,
       )
     : []
@@ -127,6 +135,7 @@ export function QuickLine({
     void setQuickLineText(next)
     setCursor(nextCursor)
     setResult(undefined)
+    setIsLeft(false)
     setMoved(undefined)
   }
 
@@ -136,7 +145,7 @@ export function QuickLine({
   }
 
   async function enter(entered: string) {
-    if (useReceiptSwitch.getState().to) {
+    if (isUnsettled(useReceiptSwitch.getState())) {
       useReceiptSwitch.setState({ enterWaits: true })
       return
     }
@@ -153,6 +162,7 @@ export function QuickLine({
     if (firstLeft?.text !== entered) {
       changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
     }
+    setIsLeft(left.length > 0)
     if (saved.length + left.length > 1) {
       setResult({
         text: firstLeft
@@ -170,8 +180,8 @@ export function QuickLine({
   const enterWaiting = useEffectEvent(() => void enter(text))
   useEffect(
     () =>
-      useReceiptSwitch.subscribe(({ to, enterWaits }) => {
-        if (to || !enterWaits) {
+      useReceiptSwitch.subscribe((state) => {
+        if (isUnsettled(state) || !state.enterWaits) {
           return
         }
         useReceiptSwitch.setState({ enterWaits: false })
@@ -205,7 +215,10 @@ export function QuickLine({
     }
     event.preventDefault()
     const { selectionStart, selectionEnd } = event.currentTarget
-    const all = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}${pasted}`
+    const before = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}`
+    // Only one line being typed is the start of the first pasted one.
+    const startsNew = before.includes('\n') || (isLeft && before === text)
+    const all = `${before}${startsNew ? '\n' : ''}${pasted}`
     change(all, all.length)
     void enter(all)
   }
@@ -282,7 +295,7 @@ export function QuickLine({
             }}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
-            onFocus={() => useGrid.setState({ selected: undefined, editing: undefined })}
+            onFocus={clearSelection}
             className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
           />
           <p

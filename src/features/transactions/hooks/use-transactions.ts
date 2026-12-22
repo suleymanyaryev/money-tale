@@ -1,6 +1,6 @@
 import { useLiveQuery } from '@/db/use-live-query'
 
-/** A query of transactions or of the open receipt, with the link ids it returns as JSON text read into lists. */
+/** A live query returns plain rows, so the link ids come as JSON text. */
 export function useTransactions<T extends { personIds: string; tagIds: string }>(
   query: Parameters<typeof useLiveQuery<T>>[0],
 ) {

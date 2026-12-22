@@ -424,7 +424,7 @@ beforeEach(() => {
   const putBack = (was: ReturnType<typeof before>) => {
     Object.assign(stored, was)
     live.changed()
-    return Promise.resolve(was.openReceipt?.id ? 'open' : 'closed')
+    return Promise.resolve(Boolean(was.openReceipt?.id))
   }
   deleteTransaction.mockReset().mockImplementation((id: string) => {
     const was = before()
@@ -485,7 +485,13 @@ beforeEach(() => {
     })
   useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined })
   useNextFocus.setState({ part: undefined })
-  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+  useReceiptSwitch.setState({
+    to: undefined,
+    header: [],
+    enterWaits: false,
+    rowWaits: undefined,
+    daysWait: 0,
+  })
   useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   useList.setState({
     walletId: undefined,
@@ -1816,6 +1822,42 @@ describe('several lines', () => {
     expect(savedAmounts()).toEqual([2000, 3000])
   })
 
+  it('start on a new line after the lines left from before', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('mango 1', '/taxi 2', 'plum 3'))
+    await user.paste(joined('/taxi 4', '/taxi 5'))
+    expect(savedAmounts()).toEqual([200, 400, 500])
+    expect(textarea().value).toBe(joined('mango 1', 'plum 3'))
+  })
+
+  it.each([
+    ['pasted', async (user: ReturnType<typeof userEvent.setup>) => user.paste('mango 1\n')],
+    ['typed', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('mango 1{Enter}')],
+  ])('start on a new line after the one left when it was %s', async (_, enterOne) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await enterOne(user)
+    await user.paste(joined('/taxi 4', '/taxi 5'))
+    expect(savedAmounts()).toEqual([400, 500])
+    expect(textarea().value).toBe('mango 1')
+  })
+
+  it('go on from the one line left once it is edited', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'mango 1{Enter}')
+    await user.keyboard('{Control>}a{/Control}/taxi ')
+    await user.paste(joined('4', '5'))
+    expect(savedAmounts()).toEqual([400, 500])
+    expect(textarea().value).toBe('')
+  })
+
   it('replace the selected text when pasted', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -2341,6 +2383,28 @@ describe('the batch grid', () => {
     expect(screen.getByRole('button', { name: 'This month' }).getAttribute('aria-pressed')).toBe(
       'true',
     )
+  })
+
+  it('keeps the value being typed in a cell when Alt+R adds an empty row', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[0]!)
+    await user.keyboard('{Enter}{Control>}a{/Control}bread{Alt>}r{/Alt}')
+    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'bread' })
+    expect(useBatch.getState().ids).toHaveLength(2)
+    expect(selectedRow().textContent).toContain('not saved')
+  })
+
+  it('adds no empty row with Alt+R when the value being typed is refused, which stays in its cell', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20{Enter}')
+    await user.click(within(grid()).getAllByRole('gridcell')[1]!)
+    await user.keyboard('1x{Alt>}r{/Alt}')
+    expect(selectedCell().textContent).toContain('1x')
+    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(useBatch.getState().ids).toEqual(['t1'])
   })
 
   it('leaves a category empty when its text is deleted and Enter is pressed', async () => {
@@ -3838,6 +3902,24 @@ describe('a receipt', () => {
     expect(useList.getState().month).toBeUndefined()
   })
 
+  it('takes a line with its own wallet while the wallet of the header is archived', async () => {
+    stored.wallets = [...stored.wallets, wallet('old', 'Old', 0, { archived: 1 })]
+    stored.openReceipt = { ...receiptOf('r1'), walletId: 'old' }
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    expect(box().getByText('Old')).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText(/^Nothing saved. “Old” is archived/)).toBeTruthy()
+
+    await user.keyboard(' $')
+    expect(options()).not.toContain('Old')
+    await user.keyboard('cash{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ walletId: 'cash', amount: 2000 }),
+    )
+  })
+
   it('checks the sum against the printed total as lines are added, changed and deleted', async () => {
     const user = await startReceiptByKey()
     const check = within(totalCheck())
@@ -4077,6 +4159,78 @@ describe('repeating the last row', () => {
     )
     expect(receiptLines()).toHaveLength(2)
     expect(hasFocus(selectedCell())).toBe(true)
+  })
+
+  it('gives a repeated row what the header changes to, as the stored lines take it', async () => {
+    const user = await startReceiptByKey()
+    act(() => field('Tags').focus())
+    await user.keyboard('#gift #home-ag{Tab}@wife{Tab}^Renovation{Tab}')
+    await prefix(user, '3')
+    await user.keyboard('potato 20 #-home-ag{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Tab}')
+    await user.keyboard('{Control>}a{/Control}#home-ag #my_tag{Tab}')
+    await user.keyboard('{Control>}a{/Control}@my_son{Tab}')
+    await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        amount: 500,
+        walletId: 'card',
+        tagIds: ['my-tag'],
+        personIds: ['my-son'],
+        eventId: 'ramadan',
+      }),
+    )
+  })
+
+  it('keeps the own wallet and event of a repeated row when the header changes', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20 $card ^Renovation{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+    act(() => field('Event').focus())
+    await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'card', eventId: 'renovation' }),
+    )
+  })
+
+  it('leaves a repeated row as it was when the header change is refused', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}{Escape}')
+    receipts.changeReceiptHeader.mockRejectedValueOnce(new IntegrityError('No USD rate'))
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Tab}')
+    act(() => selectedCell().focus())
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'cash' }),
+    )
+  })
+
+  it('takes the header value being typed when the row is repeated', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    act(() => field('Wallet').focus())
+    await user.keyboard('{Control>}a{/Control}card{Alt>}a{/Alt}')
+    await user.keyboard('5{Enter}')
+
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ walletId: 'card' })
+    expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 500, walletId: 'card' }),
+    )
   })
 })
 
@@ -4537,7 +4691,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await prefix(user, 'd')
     await prefix(user, 'r')
     expect(screen.getByLabelText('Date for all')).toBeTruthy()
-    restoreTransaction.mockResolvedValue('open')
+    restoreTransaction.mockResolvedValue(true)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
@@ -4557,12 +4711,12 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    const undoing = Promise.withResolvers<'open'>()
+    const undoing = Promise.withResolvers<boolean>()
     restoreTransaction.mockReturnValue(undoing.promise)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
-    await endsWithNothingSaved(() => undoing.resolve('open'))
+    await endsWithNothingSaved(() => undoing.resolve(true))
   })
 
   it('goes where the screen says when an undo leaves the receipt closed', async () => {
@@ -4573,7 +4727,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    restoreTransaction.mockResolvedValue('closed')
+    restoreTransaction.mockResolvedValue(false)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
@@ -4595,5 +4749,301 @@ describe('a line entered before the screen shows the receipt opened or closed', 
 
     await user.keyboard('{Enter}')
     expect(addTransaction).toHaveBeenCalledOnce()
+  })
+})
+
+const unsaved = () => {
+  const { ids, empty } = useBatch.getState()
+  return ids.flatMap((id) => empty[id] ?? [])
+}
+
+describe('a row added before the screen shows the receipt opened or closed', () => {
+  const single = entry('t0', '2026-12-18', 'cash', -900, { itemId: 'bread' })
+  const milk = lineOf('milk', 'r2', 1, { itemId: 'potato', walletId: 'card' })
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.receipts = { r2: receiptOf('r2') }
+    stored.rows = [single, milk]
+    useBatch.setState({ ids: ['t0'] })
+  })
+
+  it('is empty on the receipt just started, and is a single one after closing', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: true }]))
+    expect(hasFocus(selectedCell())).toBe(true)
+
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    screenFollows(undefined)
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: false }]))
+    expect(hasFocus(selectedCell())).toBe(true)
+  })
+
+  it('repeats the last line of the receipt continued, and the last single row after closing', async () => {
+    receipts.continueReceipt.mockResolvedValue(undefined)
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => void continueReceipt('r2'))
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows(stored.receipts.r2)
+    await waitFor(() =>
+      expect(unsaved()).toMatchObject([{ onReceipt: true, itemId: 'potato', walletId: 'card' }]),
+    )
+
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows(undefined)
+    await waitFor(() => expect(unsaved()).toMatchObject([{ onReceipt: false, itemId: 'bread' }]))
+  })
+
+  it('repeats nothing on a receipt just started, also not once it has a line', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}a{/Alt}')
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    await prefix(user, '3')
+    await user.keyboard('potato 20{Enter}')
+    expect(receiptLines()).toHaveLength(1)
+    expect(unsaved()).toEqual([])
+  })
+
+  it('is not added, and says why, when the receipt never shows', async () => {
+    const starting = Promise.withResolvers<void>()
+    receipts.startReceipt.mockReturnValue(starting.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}r{/Alt}')
+    vi.useFakeTimers()
+    starting.resolve()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    vi.useRealTimers()
+    expect(screen.getByText(/^Nothing saved. The receipt did not open or close/)).toBeTruthy()
+    screenFollows({ ...receiptOf('', { shopId: null }), id: null })
+    expect(unsaved()).toEqual([])
+  })
+})
+
+/** Changes the field of the slip and leaves it with the prefix, as for typing a line. */
+async function changeField(name: string, text: string, user = userEvent.setup()) {
+  act(() => field(name).focus())
+  await user.keyboard(`{Control>}a{/Control}${text}`)
+  await prefix(user, '3')
+  return user
+}
+
+describe('a line entered before the screen shows a change of the header', () => {
+  const before = receiptOf('r1', { walletId: 'cash', tagIds: ['gift'] })
+  const after = { ...before, walletId: 'card' }
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.openReceipt = before
+    stored.rows = [lineOf('milk', 'r1', 1, { itemId: 'potato', tagIds: '["gift"]' })]
+    receipts.changeReceiptHeader.mockResolvedValue(undefined)
+  })
+
+  it.each([
+    ['Wallet', 'card', { walletId: 'card' }],
+    ['Tags', '#home-ag', { tagIds: ['home-ag'] }],
+    ['People', '@wife', { personIds: ['wife'] }],
+    ['Event', '^Renovation', { eventId: 'renovation' }],
+    ['Shop', 'Bereket bazaar', { shopId: 'bereket' }],
+    ['Date', '2026-12-16', { date: '2026-12-16' }],
+  ])('waits for the new %s', async (name, text, change) => {
+    const writing = Promise.withResolvers<void>()
+    receipts.changeReceiptHeader.mockReturnValue(writing.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await changeField(name, text, user)
+    await user.keyboard('{Enter}')
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    await act(async () => {
+      writing.resolve()
+      await writing.promise
+    })
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+
+    screenFollows({ ...before, ...change })
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ amount: 2000, ...change }),
+      ),
+    )
+  })
+
+  it('waits for the last of several changes', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await changeField('Wallet', 'card', user)
+    await changeField('Tags', '#home-ag', user)
+    await user.keyboard('{Enter}')
+    screenFollows(after)
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    screenFollows({ ...after, tagIds: ['home-ag'] })
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ walletId: 'card', tagIds: ['home-ag'] }),
+      ),
+    )
+  })
+
+  it('takes the header as it stays when the change is refused', async () => {
+    const writing = Promise.withResolvers<void>()
+    receipts.changeReceiptHeader.mockReturnValue(writing.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await changeField('Wallet', 'card', user)
+    await user.keyboard('{Enter}')
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    writing.reject(new IntegrityError('No USD rate'))
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ walletId: 'cash' }),
+      ),
+    )
+  })
+
+  it('stays, and says why, when the change never shows', async () => {
+    const writing = Promise.withResolvers<void>()
+    receipts.changeReceiptHeader.mockReturnValue(writing.promise)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await changeField('Wallet', 'card', user)
+    await user.keyboard('{Enter}')
+    vi.useFakeTimers()
+    writing.resolve()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    vi.useRealTimers()
+    expect(screen.getByText(/^Nothing saved. The change of the receipt did not show/)).toBeTruthy()
+    expect(quickLine()).toHaveProperty('value', 'potato 20')
+    screenFollows(after)
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ walletId: 'card' }),
+    )
+  })
+
+  it('is a single line when the receipt closes right after the change', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await changeField('Wallet', 'card', user)
+    await prefix(user, 'r')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(addTransaction).toHaveBeenCalledOnce())
+  })
+
+  it.each([
+    ['empty', 'r', { itemId: null }],
+    ['repeated', 'a', { itemId: 'potato' }],
+  ])('has the new wallet and tags from an %s row too', async (_, key, own) => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await changeField('Wallet', 'card', user)
+    await changeField('Tags', '#home-ag', user)
+    await user.keyboard(`{Alt>}${key}{/Alt}`)
+    await waitFor(() => expect(hasFocus(quickLine())).toBe(false))
+    if (key === 'r') {
+      await user.keyboard('{ArrowRight}')
+    }
+    await user.keyboard('5{Enter}')
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ amount: 500, walletId: 'card', tagIds: ['home-ag'], ...own }),
+      ),
+    )
+  })
+
+  it('has the last wallet when it was changed twice', async () => {
+    stored.wallets = [...stored.wallets, wallet('home', 'Home', 0)]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await changeField('Wallet', 'card', user)
+    await changeField('Wallet', 'home', user)
+    await user.keyboard('{Alt>}a{/Alt}')
+    await waitFor(() => expect(hasFocus(quickLine())).toBe(false))
+    await user.keyboard('5{Enter}')
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ walletId: 'home' }),
+      ),
+    )
+  })
+})
+
+describe('a step of the date before the screen shows the receipt opened or closed', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.settings = { 'add-pane-date': '2026-12-15' }
+    stored.receipts = { r2: receiptOf('r2', { date: '2026-12-10' }) }
+    stored.rows = [lineOf('milk', 'r2', 1)]
+  })
+
+  it('moves the date of the receipt just started, by every press', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}[[[[{/Alt}')
+    screenFollows({ ...receiptOf('', { date: '2026-12-15' }), id: null })
+    await waitFor(() => expect(stored.openReceipt?.date).toBe('2026-12-13'))
+    expect(stored.settings['add-pane-date']).toBe('2026-12-15')
+  })
+
+  it('moves the date of the receipt continued', async () => {
+    receipts.continueReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => void continueReceipt('r2'))
+    await user.keyboard('{Alt>}]{/Alt}')
+    screenFollows(stored.receipts.r2)
+    await waitFor(() => expect(stored.openReceipt?.date).toBe('2026-12-11'))
+    expect(stored.settings['add-pane-date']).toBe('2026-12-15')
+  })
+
+  it('moves the date for single lines after closing, not that of the receipt', async () => {
+    stored.openReceipt = stored.receipts.r2
+    receipts.closeReceipt.mockResolvedValue({ id: 'r2' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}]{/Alt}')
+    screenFollows(undefined)
+    await waitFor(() => expect(stored.settings['add-pane-date']).toBe('2026-12-16'))
+    expect(receipts.stepReceiptDate).not.toHaveBeenCalled()
+  })
+
+  it('goes before a line entered after it', async () => {
+    receipts.startReceipt.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'potato 20')
+    await prefix(user, 'r')
+    await user.keyboard('{Alt>}[[{/Alt}{Enter}')
+    screenFollows({ ...receiptOf('', { date: '2026-12-15' }), id: null })
+    await waitFor(() =>
+      expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ date: '2026-12-14' }),
+      ),
+    )
   })
 })

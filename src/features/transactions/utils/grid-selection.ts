@@ -8,6 +8,8 @@ export function selectCell(rowId: string, col: number) {
   useGrid.setState({ selected: { rowId, col }, editing: undefined })
 }
 
+export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
+
 export const dateFieldId = 'date-for-all'
 
 export function focusQuickLine(pane: HTMLElement) {
@@ -19,7 +21,7 @@ const firstField = `#${dateFieldId}, #${slipFields[0].id}`
 
 /** For a grid that has lost its rows, so the keyboard stays in the add pane. */
 export function focusFirstField() {
-  useGrid.setState({ selected: undefined, editing: undefined })
+  clearSelection()
   document.querySelector<HTMLElement>(firstField)?.focus()
 }
 

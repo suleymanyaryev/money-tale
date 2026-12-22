@@ -2,22 +2,24 @@ import * as receipts from '@/db/receipts'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
-import { headerRowId } from '../logic/slip'
+import type { CellChange } from '../logic/cell-value'
+import { headerRowId, headerShows, type OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useNextFocus } from '../stores/next-focus'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { leaveBatch } from './batch-actions'
 import { unfoldOpenReceipt } from './fold-receipt'
+import { clearSelection } from './grid-selection'
+import { showLimit } from './header-changes'
 import { keepEditedField } from './keep-edited-field'
 import { openAdd, showAddPane } from './open-add'
 
 type AskedFor = string | null | undefined
 
-/** How long after its write a receipt may take to show, in milliseconds. */
-const showLimit = 1000
+const nothingWaits = { to: undefined, enterWaits: false, rowWaits: undefined, daysWait: 0 }
 
-async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
+async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id }
   useReceiptSwitch.setState({ to })
   try {
@@ -25,25 +27,25 @@ async function holdEnterUntil(id: AskedFor, work: () => Promise<void>) {
     // Another tab may change the receipt before it shows here, and then it never does.
     setTimeout(() => giveUp(to), showLimit)
   } catch (error) {
-    useReceiptSwitch.setState({ to: undefined, enterWaits: false })
+    useReceiptSwitch.setState(nothingWaits)
     throw error
   }
 }
 
 const switchReceipt = (id: AskedFor, failure: string, work: () => Promise<void>) =>
-  attempt(failure, () => holdEnterUntil(id, work))
+  attempt(failure, () => holdEntryUntil(id, work))
 
 /** Undoes the leaving of a line. `removed` is the receipt that went with it, which may open again. */
 export async function returnLine(
   removed: { row: { id: string }; wasOpen: boolean } | undefined,
-  work: () => Promise<'open' | 'closed' | undefined>,
+  work: () => Promise<boolean | undefined>,
 ) {
   if (!removed?.wasOpen) {
     await work()
     return
   }
-  await holdEnterUntil(removed.row.id, async () => {
-    if ((await work()) !== 'open') {
+  await holdEntryUntil(removed.row.id, async () => {
+    if (!(await work())) {
       useReceiptSwitch.setState({ to: undefined })
       return
     }
@@ -51,28 +53,39 @@ export async function returnLine(
     const rowId = useGrid.getState().selected?.rowId
     // The rows of the batch leave the grid if the slip was closed since.
     if (rowId && ids.includes(rowId) && !empty[rowId]?.onReceipt) {
-      useGrid.setState({ selected: undefined, editing: undefined })
+      clearSelection()
     }
   })
 }
 
 function giveUp(on: { id: AskedFor }) {
-  const { to, enterWaits } = useReceiptSwitch.getState()
+  const { to, enterWaits, rowWaits, daysWait } = useReceiptSwitch.getState()
   if (to !== on) {
     return
   }
-  useReceiptSwitch.setState({ to: undefined, enterWaits: false })
-  if (enterWaits) {
+  useReceiptSwitch.setState(nothingWaits)
+  if (enterWaits || rowWaits || daysWait) {
     showMessage(
       'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
     )
   }
 }
 
-export function endSwitch(shown: { id: string | null } | undefined) {
-  const { to } = useReceiptSwitch.getState()
+/** Ends the wait for what the screen shows by now. */
+export function settleReceipt(shown: OpenReceipt | undefined) {
+  const { to, header } = useReceiptSwitch.getState()
   if (to && shown?.id === to.id) {
     useReceiptSwitch.setState({ to: undefined })
+  }
+  const changes = header.map(({ change }) => change)
+  // Together, as a later change may take back an earlier one.
+  if (
+    shown &&
+    header.length > 0 &&
+    !changes.includes(undefined) &&
+    headerShows(shown, Object.assign({}, ...changes) as CellChange)
+  ) {
+    useReceiptSwitch.setState({ header: [] })
   }
 }
 
@@ -90,7 +103,7 @@ export async function startReceipt(top: { date: string; walletId: string }) {
       printedTotal: null,
     })
     // The rows of the batch leave the grid while the receipt is open.
-    useGrid.setState({ selected: undefined, editing: undefined })
+    clearSelection()
     useNextFocus.setState({ part: 'slip' })
   })
 }
@@ -98,7 +111,8 @@ export async function startReceipt(top: { date: string; walletId: string }) {
 type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
 
 function leaveReceipt(left: Left) {
-  useGrid.setState({ selected: undefined, editing: undefined })
+  useReceiptSwitch.setState({ header: [] })
+  clearSelection()
   const { ids, empty } = useBatch.getState()
   leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
   useBatch.setState((batch) => ({

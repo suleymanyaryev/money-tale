@@ -235,6 +235,7 @@ describe('merging a tag', () => {
     expect(result).toEqual({
       row: home,
       moved: {
+        keptId: homeag.id,
         transactions: { ids: [], deletedLinks: [] },
         receipts: { ids: [], deletedLinks: [] },
       },

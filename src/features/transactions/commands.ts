@@ -10,9 +10,11 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
+import { enteringWalletId } from './logic/entering-wallet'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
+import { useReceiptSwitch } from './stores/receipt-switch'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
@@ -30,9 +32,10 @@ export function useTransactionsCommands() {
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
-  const walletId = (wallets?.find(({ id }) => id === remembered?.walletId) ?? wallets?.[0])?.id
+  const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
   const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
+  const switching = useReceiptSwitch((state) => state.to !== undefined)
   const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
@@ -56,6 +59,21 @@ export function useTransactionsCommands() {
       goToList()
       useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
     }
+    // The receipt and the last row known here are of before the switch, until the page shows it.
+    const addRow = (row: 'empty' | 'repeated', add: () => Promise<void>) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState({ rowWaits: row })
+      } else {
+        void add()
+      }
+    }
+    const step = (days: number) => {
+      if (useReceiptSwitch.getState().to) {
+        useReceiptSwitch.setState(({ daysWait }) => ({ daysWait: daysWait + days }))
+      } else {
+        void (onReceipt ? stepReceiptDate(days) : stepDate(days, today))
+      }
+    }
     return [
       {
         id: 'add-transactions',
@@ -75,7 +93,7 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         run: () => {
           void navigate({ to: '/' })
-          addEmptyRow(onReceipt)
+          addRow('empty', () => addEmptyRow(onReceipt))
         },
       },
       {
@@ -84,10 +102,10 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: lastRow !== undefined,
+        usable: lastRow !== undefined || switching,
         run: () => {
           void navigate({ to: '/' })
-          void repeatRow(lastRow!, onReceipt)
+          addRow('repeated', () => repeatRow(lastRow!, onReceipt))
         },
       },
       {
@@ -151,7 +169,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+[',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void (onReceipt ? stepReceiptDate(-1) : stepDate(-1, today)),
+        run: () => step(-1),
       },
       {
         id: 'date-forward',
@@ -159,7 +177,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+]',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: () => void (onReceipt ? stepReceiptDate(1) : stepDate(1, today)),
+        run: () => step(1),
       },
       { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
       { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
@@ -206,6 +224,7 @@ export function useTransactionsCommands() {
     lastRow,
     navigate,
     onReceipt,
+    switching,
     today,
     walletId,
   ])

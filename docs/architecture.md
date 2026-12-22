@@ -76,6 +76,8 @@ Features may import each other this way. There are no cycles.
 
 All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts`). Features call the functions and queries it exports. `@powersync/*` and `kysely` are imported only inside `src/db`.
 
+Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
+
 ## What `shared` is
 
 `shared` is grouped by topic, not by the seven feature folders:

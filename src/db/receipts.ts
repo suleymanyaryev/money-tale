@@ -3,6 +3,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { assertExists } from './integrity'
+import { assertAllExist, personLinks, tagLinks } from './links'
 import type { WriteTx } from './migrations'
 import {
   assertNamesExist,
@@ -23,14 +24,11 @@ import {
 } from './receipt-rows'
 import type { Database } from './schema'
 import {
-  assertAllExist,
   insertTransaction,
   personIdsColumn,
-  personLinks,
   readTransaction,
   readWallet,
   tagIdsColumn,
-  tagLinks,
   transactionColumns,
   updateTransaction,
   type TransactionDraft,
@@ -103,7 +101,6 @@ export const closeReceipt = () =>
     return was
   })
 
-/** Closes the one that is open, and returns it as closing does. */
 export const continueReceipt = (id: string) =>
   powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'receipts', id, 'The receipt')
@@ -119,7 +116,6 @@ export const changeReceiptHeader = (changes: Partial<ReceiptHeader>) =>
 export const stepReceiptDate = (step: (date: string) => string) =>
   powerSync.writeTransaction((tx) => changeOpen(tx, ({ date }) => ({ date: step(date) })))
 
-/** The lines take what changed, unless they have their own wallet or event. One refused line refuses it all. */
 async function changeOpen(tx: WriteTx, changesOf: (old: ReceiptHeader) => Partial<ReceiptHeader>) {
   const open = await readOpen(tx)
   const old = 'id' in open ? await readHeader(tx, open.id) : open
@@ -145,7 +141,7 @@ async function changeOpen(tx: WriteTx, changesOf: (old: ReceiptHeader) => Partia
   }
 }
 
-/** What the header has already is not checked, so something archived or deleted since does not lock the other fields. */
+/** What the header has already is not checked, so something archived since does not lock the other fields. */
 async function assertUsable(tx: WriteTx, old: ReceiptHeader, header: ReceiptHeader) {
   if (header.walletId !== old.walletId) {
     await readWallet(tx, header.walletId)
@@ -215,7 +211,6 @@ async function placeAtEnd(tx: WriteTx) {
   }
 
   const { formerId: id = crypto.randomUUID(), ...header } = open
-  await readWallet(tx, header.walletId)
   await assertNamesExist(tx, header)
   const now = new Date().toISOString()
   await insertReceipt(tx, {
@@ -269,9 +264,9 @@ export const undoTakeOut = ({ id, place, receipt }: TakenOut) =>
   powerSync.writeTransaction(async (tx) => {
     const line = await readTransaction(tx, id)
     assertInNoReceipt(line)
-    const receiptIs = await reopenPlace(tx, place, line, receipt)
+    const isOpen = await reopenPlace(tx, place, line, receipt)
     await writePlace(tx, id, place)
-    return receiptIs
+    return isOpen
   })
 
 function assertInNoReceipt(line: Database['transactions']) {

@@ -1,5 +1,9 @@
 import { convertMinor } from '@/shared/money/money'
 
+/** The number of a percent such as `12,5%`, with a decimal point. */
+export const readPercent = (text: string) =>
+  /^(\d+(?:[.,]\d+)?)\s*%$/.exec(text)?.[1]?.replace(',', '.')
+
 /** `percent` is the number as typed, with a decimal point. Half a minor unit goes away from zero. */
 export function takePercentOff(
   minor: number,

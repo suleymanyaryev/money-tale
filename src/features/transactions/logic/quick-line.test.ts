@@ -1057,3 +1057,39 @@ it('still reads a tag whose own name starts with a minus', () => {
   })
   expect(draft?.tagIds).toEqual(['minus'])
 })
+
+const readOnOld = (text: string) =>
+  readQuickLine({
+    text,
+    categories,
+    wallets: [...wallets, { id: 'old', name: 'Old', currency: 'USD', archived: 1 }],
+    items,
+    people,
+    tags,
+    events,
+    shops,
+    lastCategories,
+    date: '2026-12-10',
+    walletId: 'old',
+    receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
+    today: '2026-12-18',
+  })
+
+describe('on a receipt whose wallet is archived', () => {
+  it('reads a line that has its own wallet', () => {
+    expect(readOnOld('potato 20 $cash').draft).toMatchObject({ walletId: 'cash', amount: 2000 })
+  })
+
+  it('refuses one without, naming the wallet, and still says what it reads', () => {
+    const { draft, fields, cannotSave } = readOnOld('potato 20')
+    expect(draft).toBeUndefined()
+    expect(fields).toMatchObject({ itemId: 'potato', walletId: 'old', currency: 'USD' })
+    expect(cannotSave).toBe(
+      '“Old” is archived. Bring it back, type $ and another wallet, or change it on the slip.',
+    )
+  })
+
+  it('does not take the archived wallet typed on the line', () => {
+    expect(readOnOld('potato 20 $old').cannotSave).toBe('No wallet “old”.')
+  })
+})

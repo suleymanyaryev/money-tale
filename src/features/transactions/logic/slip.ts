@@ -1,4 +1,4 @@
-import type { GridRow } from './cell-value'
+import type { CellChange, GridRow } from './cell-value'
 
 /** What the lines of the open receipt share. No `id` before the first line. */
 export interface OpenReceipt {
@@ -29,6 +29,21 @@ export const slipFields = [
   { field: 'discount', id: 'slip-discount', label: 'Discount', inCheck: true },
   { field: 'printed total', id: 'slip-printed-total', label: 'Printed total', inCheck: true },
 ] as const
+
+const sameIds = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id))
+
+/** Not the note or the printed total, which are only the header's. */
+export const changesLines = ({ date, walletId, shopId, eventId, personIds, tagIds }: CellChange) =>
+  [date, walletId, shopId, eventId, personIds, tagIds].some((value) => value !== undefined)
+
+export const headerShows = (receipt: OpenReceipt, change: CellChange) =>
+  (['date', 'walletId', 'shopId', 'eventId'] as const).every(
+    (key) => change[key] === undefined || change[key] === receipt[key],
+  ) &&
+  (['personIds', 'tagIds'] as const).every(
+    (key) => change[key] === undefined || sameIds(change[key], receipt[key]),
+  )
 
 export const headerRowId = 'receipt-header'
 

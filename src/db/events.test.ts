@@ -252,7 +252,7 @@ describe('merging an event', () => {
 
     expect(await mergeEvent(old.id, kept.id)).toEqual({
       row: old,
-      moved: { transactions: [], receipts: [] },
+      moved: { keptId: kept.id, transactions: [], receipts: [] },
     })
     expect(await read(old.id)).toBeNull()
     expect(await read(kept.id)).toEqual(keptBefore)

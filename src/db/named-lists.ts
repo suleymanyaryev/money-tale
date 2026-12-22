@@ -49,6 +49,7 @@ interface MovedLinks {
 
 /** What `restoreLinked` needs to undo a merge. */
 export interface LinkedMove {
+  keptId: string
   transactions: MovedLinks
   receipts: MovedLinks
   openHeader?: OpenHeaderMove
@@ -56,6 +57,7 @@ export interface LinkedMove {
 
 /** What `restoreOnColumn` needs to undo a merge: the ids of the rows that moved. */
 export interface ColumnMove {
+  keptId: string
   transactions: string[]
   receipts: string[]
   openHeader?: OpenHeaderMove
@@ -204,17 +206,14 @@ async function readPair<T extends NamedTable>(
 interface LinkTable {
   table: string
   column: string
-  /** The table that has the links, and its column in the link table. */
-  parent: 'transactions' | 'receipts'
   parentColumn: 'transaction_id' | 'receipt_id'
 }
 
 const linkTables = <T extends NamedTable>({ use, header }: NamedList<T>) => ({
-  transactions: { ...use, parent: 'transactions', parentColumn: 'transaction_id' } as const,
+  transactions: { ...use, parentColumn: 'transaction_id' } as const,
   receipts: {
     table: header.table,
     column: header.column,
-    parent: 'receipts',
     parentColumn: 'receipt_id',
   } as const,
 })
@@ -248,17 +247,22 @@ async function moveLinks(
 
 async function moveLinksBack(
   tx: WriteTx,
-  { table, column, parent, parentColumn }: LinkTable,
+  { table, column, parentColumn }: LinkTable,
   { ids, deletedLinks }: MovedLinks,
+  keptId: string,
   toId: string,
 ) {
   for (const id of ids) {
-    await tx.execute(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [toId, id])
+    await tx.execute(`UPDATE ${table} SET ${column} = ? WHERE id = ? AND ${column} = ?`, [
+      toId,
+      id,
+      keptId,
+    ])
   }
   for (const link of deletedLinks) {
     await tx.execute(
-      `INSERT INTO ${table} (id, ${parentColumn}, ${column}) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${parent} WHERE id = ?)`,
-      [link.id, link[parentColumn]!, link[column]!, link[parentColumn]!],
+      `INSERT INTO ${table} (id, ${parentColumn}, ${column}) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${table} WHERE ${parentColumn} = ? AND ${column} = ?)`,
+      [link.id, link[parentColumn]!, link[column]!, link[parentColumn]!, keptId],
     )
   }
 }
@@ -276,6 +280,7 @@ export async function mergeLinked<T extends NamedTable>(
   return powerSync.writeTransaction(async (tx) => {
     const { removed, kept } = await readPair(tx, list, mergedId, keepId)
     const moved: LinkedMove = {
+      keptId: kept.id,
       transactions: await moveLinks(tx, links.transactions, removed.id, kept.id),
       receipts: await moveLinks(tx, links.receipts, removed.id, kept.id),
       openHeader: await mergeInOpenHeader(tx, list.header, removed.id, kept.id),
@@ -286,8 +291,8 @@ export async function mergeLinked<T extends NamedTable>(
 }
 
 /**
- * Refuses when the name is used again. After a merge, `moved` goes back to the row, but a deleted
- * link only while its transaction or receipt is still there.
+ * Refuses when the name is used again. After a merge, `moved` goes back to the row, except where
+ * the kept name has been removed since.
  */
 export async function restoreLinked<T extends NamedTable>(
   list: NamedList<T>,
@@ -299,8 +304,8 @@ export async function restoreLinked<T extends NamedTable>(
     await assertNameFree(tx, list, row.name, row.id)
     await insertRow(tx, list, row)
     if (moved) {
-      await moveLinksBack(tx, links.transactions, moved.transactions, row.id)
-      await moveLinksBack(tx, links.receipts, moved.receipts, row.id)
+      await moveLinksBack(tx, links.transactions, moved.transactions, moved.keptId, row.id)
+      await moveLinksBack(tx, links.receipts, moved.receipts, moved.keptId, row.id)
     }
     if (moved?.openHeader) {
       await restoreOpenHeader(tx, moved.openHeader)
@@ -317,6 +322,7 @@ async function moveRows(
   tx: WriteTx,
   { use, header }: NamedList<NamedTable>,
   { transactions, receipts }: ColumnMove,
+  fromId: string,
   toId: string,
 ) {
   const now = new Date().toISOString()
@@ -325,14 +331,21 @@ async function moveRows(
     [header, receipts],
   ] as const) {
     for (const id of ids) {
-      await tx.execute(`UPDATE ${table} SET ${column} = ?, updated_at = ? WHERE id = ?`, [
-        toId,
-        now,
-        id,
-      ])
+      await tx.execute(
+        `UPDATE ${table} SET ${column} = ?, updated_at = ? WHERE id = ? AND ${column} = ?`,
+        [toId, now, id, fromId],
+      )
     }
   }
 }
+
+/** Also a line that came into its receipt after the merge has the shop of the header. */
+const alignShops = (tx: WriteTx) =>
+  tx.execute(
+    `UPDATE transactions SET updated_at = ?, shop_id = (SELECT shop_id FROM receipts WHERE id = receipt_id)
+    WHERE receipt_id IN (SELECT id FROM receipts) AND shop_id IS NOT (SELECT shop_id FROM receipts WHERE id = receipt_id)`,
+    [new Date().toISOString()],
+  )
 
 /** For a list pointed at by a column of `transactions` and of `receipts`. */
 export async function mergeOnColumn<T extends NamedTable>(
@@ -344,17 +357,21 @@ export async function mergeOnColumn<T extends NamedTable>(
   return powerSync.writeTransaction(async (tx) => {
     const { removed, kept } = await readPair(tx, list, mergedId, keepId)
     const moved: ColumnMove = {
+      keptId: kept.id,
       transactions: await idsWith(tx, use.table, use.column, removed.id),
       receipts: await idsWith(tx, header.table, header.column, removed.id),
       openHeader: await mergeInOpenHeader(tx, header, removed.id, kept.id),
     }
-    await moveRows(tx, list, moved, kept.id)
+    await moveRows(tx, list, moved, removed.id, kept.id)
     await tx.execute(`DELETE FROM ${list.table} WHERE id = ?`, [removed.id])
     return { row: removed, moved }
   })
 }
 
-/** Refuses when the name is used again. After a merge, `moved` goes back to the row. */
+/**
+ * Refuses when the name is used again. After a merge, `moved` goes back to the row, except what no
+ * longer has the kept name.
+ */
 export async function restoreOnColumn<T extends NamedTable>(
   list: NamedList<T>,
   row: Database[T],
@@ -364,7 +381,10 @@ export async function restoreOnColumn<T extends NamedTable>(
     await assertNameFree(tx, list, row.name, row.id)
     await insertRow(tx, list, row)
     if (moved) {
-      await moveRows(tx, list, moved, row.id)
+      await moveRows(tx, list, moved, moved.keptId, row.id)
+      if (list.table === 'shops') {
+        await alignShops(tx)
+      }
     }
     if (moved?.openHeader) {
       await restoreOpenHeader(tx, moved.openHeader)

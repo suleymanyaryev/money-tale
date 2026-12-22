@@ -558,6 +558,23 @@ describe('adding a line to the open receipt', () => {
     expect(await open()).toEqual({ id: null, ...header })
   })
 
+  it.each(['before the first line', 'after it'])(
+    'takes only a line with its own wallet once the wallet of the header is archived, %s',
+    async (when) => {
+      await startReceipt(header)
+      if (when === 'after it') {
+        await addReceiptLine(line())
+      }
+      const before = await stored()
+      await tx.execute('UPDATE wallets SET archived = 1 WHERE id = ?', ['cash'])
+
+      await expect(addReceiptLine(line())).rejects.toThrow('“cash” is archived')
+      expect(await stored()).toEqual(before)
+      await addReceiptLine(line({ walletId: 'card' }))
+      expect(await stored()).toHaveLength(before.length + 1)
+    },
+  )
+
   it('is refused with no receipt open', async () => {
     await expect(addReceiptLine(line())).rejects.toThrow('No receipt is open')
     expect(await stored()).toEqual([])
@@ -895,12 +912,12 @@ describe.each([
     const { id, receipt_id: receiptId } = await onlyLine()
     let undo = await leave(id)
     await closeReceipt()
-    expect(await undo()).toBe('open')
+    expect(await undo()).toBe(true)
     expect(await open()).toMatchObject({ id: receiptId, ...shared })
 
     undo = await leave(id)
     await startReceipt({ ...header, note: 'another' })
-    expect(await undo()).toBe('closed')
+    expect(await undo()).toBe(false)
     expect(await receipts()).toMatchObject([{ id: receiptId }])
     expect(await open()).toMatchObject({ id: null, note: 'another' })
   })
