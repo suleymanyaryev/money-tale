@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { highlighted, suggestionKey, suggestionsFor, type Suggestion } from '../logic/suggestions'
+import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
+import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
+import { suggestionsFor } from '../logic/suggestions'
 import { createListName, createProduct } from '../utils/create-list-name'
-import { SuggestionPopover } from './suggestion-popover'
 
 interface CreateProductProps {
   name: string
