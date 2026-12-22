@@ -8,4 +8,4 @@ A purchase of several things is recorded as several transactions, one per item, 
 
 ## Consequences
 
-- A receipt is only a group. Every transaction stores its own date, wallet and shop, and the app keeps them equal to the receipt's.
+- A receipt is only a group. Every transaction stores its own date, wallet and shop. The app keeps the date and the shop equal to the receipt's; a line can have its own wallet.
