@@ -91,7 +91,7 @@ export function SlipField({
           placeholder={placeholder}
           value={text}
           className={cn(
-            'w-full min-w-0 border placeholder:font-normal placeholder:text-muted',
+            'w-full min-w-0 border placeholder:font-normal placeholder:text-muted/60',
             rejection ? 'border-danger-edge bg-danger-soft text-danger' : 'border-field bg-surface',
           )}
         />
