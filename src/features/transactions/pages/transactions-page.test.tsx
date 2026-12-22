@@ -1806,6 +1806,22 @@ describe('the quantity', () => {
     expect(box().getByText(/A line has one quantity/)).toBeTruthy()
   })
 
+  it('is multiplied by a price per unit, and only the amount is saved', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'potato x1.21 kg *9.62')
+    expect(box().getByText('11.64 TMT')).toBeTruthy()
+    expect(box().getByText('1.21 × 9.62')).toBeTruthy()
+    await user.keyboard('{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 1164, quantity: 1210, unitId: 'kg' }),
+    )
+    await user.click(screen.getByRole('button', { name: /Potato 1\.21 kg/ }))
+    expect(screen.getByText(/^Potato x1\.21 kg 11\.64 \/Taxi/)).toBeTruthy()
+  })
+
   it('makes a unit from the word after the quantity and in the size, and saves the line', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)

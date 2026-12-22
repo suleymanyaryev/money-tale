@@ -843,7 +843,6 @@ describe('reading a discount', () => {
 
 describe('reading pieces of later milestones', () => {
   it.each([
-    ['*9.62', 'Price per unit comes in milestone 7.'],
     ['!refund', 'Refunds come in milestone 8.'],
     ['>', 'Transfers come in milestone 8.'],
     ['period:2026-10', 'Periods come in milestone 8.'],
@@ -1261,6 +1260,158 @@ describe('reading a quantity', () => {
   it('is read on a receipt line too', () => {
     const reading = onReceipt('x2 pack (40 item) 300')
     expect(reading.draft).toMatchObject({ ...pack, amount: 30_000, shopId: 'ak-gaya' })
+  })
+})
+
+describe('reading a price per unit', () => {
+  it('stores 11.64 and 1.21 kg for "potato x1.21 kg *9.62"', () => {
+    const reading = read('potato x1.21 kg *9.62')
+    expect(reading.pieces.at(-1)).toEqual({
+      kind: 'amount',
+      start: 16,
+      end: 21,
+      minor: 1164,
+      pricePerUnit: 962,
+    })
+    expect(reading.fields).toMatchObject({ amount: 1164, pricePerUnit: 962 })
+    expect(reading.draft).toMatchObject({
+      itemId: 'potato',
+      amount: 1164,
+      quantity: 1210,
+      unitId: 'kg',
+      priceBeforeDiscount: null,
+    })
+    expect(reading.draft).not.toHaveProperty('pricePerUnit')
+  })
+
+  it.each([
+    ['*9.62 potato x1.21 kg', 1164],
+    ['potato *9,62 x1.21', 1164],
+    ['x1.21 kg *9.62 potato', 1164],
+    ['x1.21 kg *5+4.62', 1164],
+    ['/taxi x3 *20', 6000],
+    // The price is of one pack, not of one piece in it.
+    ['x2 pack (40 item) *150', 30_000],
+    // Rounded once, after the sum: 1.5 + 1.5 would round to 4.
+    ['x0.5 *0.03+0.03', 3],
+  ])('works out the amount of %s', (text, amount) => {
+    expect(read(text).draft).toMatchObject({ amount })
+  })
+
+  it('takes a discount off the amount worked out', () => {
+    expect(read('potato x1.21 kg *9.62 -10%').draft).toMatchObject({
+      amount: 1048,
+      priceBeforeDiscount: 1164,
+    })
+    expect(read('potato x1.21 kg *9.62 was:12').draft).toMatchObject({
+      amount: 1164,
+      priceBeforeDiscount: 1200,
+    })
+    expect(unreadable('potato x1.21 kg *9.62 was:11')[0]?.reason).toBe(
+      'The price before discount must be more than the amount.',
+    )
+  })
+
+  const priceHelp = 'Type the price of one unit straight after *, such as *9.62.'
+  it.each([
+    ['potato *9.62', '*9.62', 'A price per unit needs a quantity on the line, such as x1.21 kg.'],
+    ['x2 potato *', '*', priceHelp],
+    ['x2 potato *cheap', '*cheap', priceHelp],
+    ['x2 potato *-5', '*-5', priceHelp],
+    ['x2 potato *9.625', '*9.625', 'Use at most 2 decimals.'],
+    ['x2 potato 20 *9.62', '*9.62', 'A line has one amount.'],
+  ])('says why %s cannot be read', (text, piece, reason) => {
+    const found = unreadable(text)
+    expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
+    expect(read(text).cannotSave).toBe(reason)
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('is read on a receipt line too', () => {
+    expect(onReceipt('x1.21 kg *9.62').draft).toMatchObject({ amount: 1164, shopId: 'ak-gaya' })
+  })
+})
+
+const readExample = (text: string) =>
+  readQuickLine({
+    text,
+    categories,
+    wallets: [...wallets, { id: 'home', name: 'Home Balance', currency: 'TMT' }],
+    items: [
+      ...items,
+      { id: 'sleepy', name: 'Sleepy newborn' },
+      { id: 'water', name: 'Water' },
+      { id: 'pepsi', name: 'Pepsi' },
+    ],
+    people: [...people, { id: 'guests', name: 'Guests' }],
+    tags,
+    events,
+    shops,
+    units,
+    lastCategories,
+    lastUnits,
+    date: '2026-12-10',
+    walletId: 'home',
+    receipt: { shopId: 'ak-gaya', eventId: null, personIds: [], tagIds: ['home-ag'] },
+    today: '2026-12-18',
+  })
+
+describe('the example receipt lines of the feature scope', () => {
+  it.each([
+    [
+      'potato x1.21 kg *9.62',
+      { itemId: 'potato', quantity: 1210, unitId: 'kg', amount: 1164, walletId: 'home' },
+    ],
+    [
+      'sleepy newborn x2 pack (40 item) 300 -10%',
+      {
+        itemId: 'sleepy',
+        quantity: 2000,
+        unitId: 'unit-pack',
+        sizeQuantity: 40_000,
+        sizeUnitId: 'unit-item',
+        amount: 27_000,
+        priceBeforeDiscount: 30_000,
+      },
+    ],
+    [
+      'water x1 bottle (20 l) 18 $cash',
+      {
+        itemId: 'water',
+        quantity: 1000,
+        unitId: 'unit-bottle',
+        sizeQuantity: 20_000,
+        sizeUnitId: 'l',
+        amount: 1800,
+        walletId: 'cash',
+      },
+    ],
+    [
+      'pepsi x1 bottle 5 @guests',
+      {
+        itemId: 'pepsi',
+        quantity: 1000,
+        unitId: 'unit-bottle',
+        amount: 500,
+        personIds: ['guests'],
+      },
+    ],
+    [
+      'kiwi x0.5 kg 14 /fruits_&_veggies',
+      {
+        itemId: 'kiwi',
+        quantity: 500,
+        unitId: 'kg',
+        amount: 1400,
+        categoryId: 'fruits-veggies',
+      },
+    ],
+  ])('reads %s', (text, fields) => {
+    expect(readExample(text).draft).toMatchObject({
+      ...fields,
+      shopId: 'ak-gaya',
+      tagIds: ['home-ag'],
+    })
   })
 })
 

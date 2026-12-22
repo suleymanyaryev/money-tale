@@ -187,6 +187,26 @@ describe('as a quick line', () => {
     })
   })
 
+  it('writes the paid amount and never the price per unit it was typed with', () => {
+    const { draft } = readQuickLine({
+      text: 'potato x1.21 kg *9.62',
+      ...names,
+      lastCategories: {},
+      lastUnits: {},
+      date: '2026-12-18',
+      walletId: 'cash',
+      today: '2026-12-21',
+    })
+    const { text, reading } = readBack({
+      quantity: draft!.quantity,
+      unitId: draft!.unitId,
+      amount: -draft!.amount,
+    })
+
+    expect(text).toBe('Potato x1.21 kg 11.64 /Taxi $Cash date:2026-12-18 ; airport')
+    expect(reading.draft).toMatchObject({ amount: 1164, quantity: 1210, unitId: 'kg' })
+  })
+
   it('writes the event and the shop after the tags, and reads back to the same ones', () => {
     const { text, reading } = readBack({ eventId: 'ramadan', shopId: 'ak-gaya' })
 
