@@ -23,10 +23,22 @@ export function focusFirstField() {
   document.querySelector<HTMLElement>(firstField)?.focus()
 }
 
-export const gridRowIds = () =>
+const gridRowIds = () =>
   [...document.querySelectorAll<HTMLElement>('[aria-label="Batch"] [data-row]')].map(
     ({ dataset }) => dataset.row!,
   )
+
+/** For a selected row that is about to go, so the keys keep working when it has. */
+export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number }) {
+  const ids = gridRowIds()
+  const at = ids.indexOf(rowId)
+  const next = ids[at + 1] ?? ids[at - 1]
+  if (next) {
+    selectCell(next, col)
+  } else {
+    focusFirstField()
+  }
+}
 
 export function focusBatch(pane: HTMLElement) {
   const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Batch"] [tabindex="0"]')

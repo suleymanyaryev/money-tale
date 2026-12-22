@@ -46,6 +46,7 @@ vi.mock('@/db/use-live-query', () => ({
   },
 }))
 vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
+vi.mock('./utils/move-line', () => ({ addIn: vi.fn(), takeOut: vi.fn() }))
 const repeatRow = vi.hoisted(() => vi.fn())
 vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))

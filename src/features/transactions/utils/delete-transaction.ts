@@ -5,11 +5,11 @@ import { neighbour } from '../logic/neighbour'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
-import { leaveBatch } from './batch-actions'
+import { leaveBatch, returnToBatch } from './batch-actions'
 import { chooseTransaction } from './choose-transaction'
 import { unfoldReceipt } from './fold-receipt'
 import { focusListBox, listedIds } from './focus-list'
-import { focusFirstField, gridRowIds, selectCell } from './grid-selection'
+import { leaveSelectedRow } from './grid-selection'
 
 /** The same for the grid and the list. An empty row is only dropped. */
 async function deleteWithUndo(id: string) {
@@ -31,11 +31,7 @@ async function deleteWithUndo(id: string) {
         if (deleted.row.receipt_id) {
           unfoldReceipt(deleted.row.receipt_id)
         }
-        if (place !== -1) {
-          useBatch.setState(({ ids }) => ({
-            ids: ids.toSpliced(Math.min(place, ids.length), 0, id),
-          }))
-        }
+        returnToBatch(id, place)
       }),
     )
   })
@@ -62,13 +58,6 @@ export function deleteSelectedRow() {
   if (!selected) {
     return
   }
-  const ids = gridRowIds()
-  const at = ids.indexOf(selected.rowId)
-  const next = ids[at + 1] ?? ids[at - 1]
-  if (next) {
-    selectCell(next, selected.col)
-  } else {
-    focusFirstField()
-  }
+  leaveSelectedRow(selected)
   void deleteWithUndo(selected.rowId)
 }

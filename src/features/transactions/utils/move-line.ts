@@ -1,0 +1,42 @@
+import { addToReceipt, takeOutOfReceipt, undoAddToReceipt, undoTakeOut } from '@/db/receipts'
+import { attempt, undo } from '@/shared/undo/undo-actions'
+import { showMessage } from '@/shared/undo/undo-store'
+import { useBatch } from '../stores/batch'
+import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
+import { returnToBatch } from './batch-actions'
+import { unfoldOpenReceipt, unfoldReceipt } from './fold-receipt'
+import { leaveSelectedRow } from './grid-selection'
+
+export async function takeOut(id: string) {
+  await attempt('Could not take the line out of the receipt', async () => {
+    const { selected } = useGrid.getState()
+    if (selected?.rowId === id) {
+      leaveSelectedRow(selected)
+    }
+    const taken = await takeOutOfReceipt(id)
+    showMessage('Taken out of the receipt.', () =>
+      undo(async () => {
+        await undoTakeOut(taken)
+        unfoldReceipt(taken.place.receiptId)
+      }),
+    )
+  })
+}
+
+export async function addIn(id: string) {
+  await attempt('Could not add the transaction to the receipt', async () => {
+    const added = await addToReceipt(id)
+    const place = useBatch.getState().ids.indexOf(id)
+    useBatch.setState(({ ids }) => ({ ids: ids.filter((other) => other !== id) }))
+    unfoldOpenReceipt()
+    // The list follows the date of the receipt, which the line has now.
+    useList.setState({ month: undefined })
+    showMessage('Added to the receipt.', () =>
+      undo(async () => {
+        await undoAddToReceipt(added)
+        returnToBatch(id, place)
+      }),
+    )
+  })
+}
