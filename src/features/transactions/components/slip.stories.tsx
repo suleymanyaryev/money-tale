@@ -7,16 +7,30 @@ import { Slip } from './slip'
 const meta = preview.meta({
   component: Slip,
   args: {
-    receipt: { id: null, date: '2026-12-18', walletId: 'cash', shopId: null },
+    receipt: {
+      id: null,
+      date: '2026-12-18',
+      walletId: 'cash',
+      shopId: null,
+      eventId: null,
+      personIds: [],
+      tagIds: [],
+    },
     today: '2026-12-21',
     wallets: [
       { id: 'cash', name: 'Home balance', currency: 'TMT', archived: 0 },
       { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
     ],
     names: {
-      people: [],
-      tags: [],
-      events: [],
+      people: [
+        { id: 'wife', name: 'Wife' },
+        { id: 'son', name: 'Son' },
+      ],
+      tags: [
+        { id: 'home-ag', name: 'home-ag' },
+        { id: 'gift', name: 'gift' },
+      ],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [
         { id: 'ak-gaya', name: 'Ak gaya' },
         { id: 'bereket', name: 'Bereket bazaar' },
@@ -38,9 +52,22 @@ export const Empty = meta.story({
 })
 
 export const Filled = meta.story({
-  args: { receipt: { id: 'r1', date: '2026-12-18', walletId: 'card', shopId: 'ak-gaya' } },
+  args: {
+    receipt: {
+      id: 'r1',
+      date: '2026-12-18',
+      walletId: 'card',
+      shopId: 'ak-gaya',
+      eventId: 'ramadan',
+      personIds: ['wife', 'son'],
+      tagIds: ['home-ag'],
+    },
+  },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Shop' })).toHaveValue('Ak gaya')
+    await expect(canvas.getByRole('textbox', { name: 'Tags' })).toHaveValue('#home-ag')
+    await expect(canvas.getByRole('textbox', { name: 'People' })).toHaveValue('@Wife @Son')
+    await expect(canvas.getByRole('textbox', { name: 'Event' })).toHaveValue('^Ramadan_2026')
   },
 })
 
@@ -58,6 +85,14 @@ export const ARefusedValue = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Date' })).toHaveValue('13-45')
     await expect(canvas.getByRole('status')).toHaveTextContent('Not kept. Type a real day')
+  },
+})
+
+export const EditingTheTags = meta.story({
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('textbox', { name: 'Tags' }))
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Edit tags' }), '#home-ag #ga')
+    await expect(canvas.getByRole('option', { name: /Create/ })).toBeVisible()
   },
 })
 

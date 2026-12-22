@@ -25,6 +25,15 @@ export interface EmptyRow {
   savedAs?: string
 }
 
+/** What a row that is not saved yet takes, unless it was given its own. Only a receipt gives more than the first two. */
+interface TopValues {
+  date: string
+  walletId: string
+  personIds?: string[]
+  tagIds?: string[]
+  eventId?: string | null
+}
+
 export const savedRow = (row: ListedTransaction): GridRow => ({
   id: row.id,
   saved: true,
@@ -46,7 +55,7 @@ export function gridRows(
   ids: string[],
   saved: ListedTransaction[],
   empty: Record<string, EmptyRow>,
-  top: { date: string; walletId: string },
+  top: TopValues,
 ): GridRow[] {
   return ids.flatMap((id): GridRow[] => {
     const row = saved.find((found) => found.id === id)
@@ -62,10 +71,10 @@ export function gridRows(
             saved: false,
             date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
-            personIds: unsaved.personIds ?? [],
-            eventId: unsaved.eventId ?? null,
+            personIds: unsaved.personIds ?? top.personIds ?? [],
+            eventId: unsaved.eventId === undefined ? (top.eventId ?? null) : unsaved.eventId,
             shopId: unsaved.shopId ?? null,
-            tagIds: unsaved.tagIds ?? [],
+            tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
             priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
           },
@@ -80,7 +89,7 @@ export function receiptRows(
   ids: string[],
   lines: ListedTransaction[],
   empty: Record<string, EmptyRow>,
-  top: { date: string; walletId: string },
+  top: TopValues,
 ) {
   const unsaved = ids.filter((id) => empty[id]?.onReceipt)
   const swappedSoon = new Set(unsaved.map((id) => empty[id]!.savedAs))
