@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WriteTx } from './migrations'
 import {
+  addToReceipt,
   addReceiptLine,
   changeReceiptHeader,
   closeReceipt,
@@ -12,12 +13,20 @@ import {
   receiptsByIdsQuery,
   startReceipt,
   stepReceiptDate,
+  takeOutOfReceipt,
+  undoAddToReceipt,
   undoDiscount,
+  undoTakeOut,
   type DiscountableLine,
-  type ReceiptHeader,
 } from './receipts'
+import type { ReceiptHeader } from './receipt-rows'
 import { testDb } from './test-db'
-import { changeTransaction, deleteTransaction, restoreTransaction } from './transactions'
+import {
+  addTransaction,
+  changeTransaction,
+  deleteTransaction,
+  restoreTransaction,
+} from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -605,12 +614,9 @@ describe('the lines of a receipt', () => {
     expect(await open()).toMatchObject({ walletId: 'cash', ...shared })
   })
 
-  it('cannot lose the only one, and take back a deleted one at its position', async () => {
+  it('take back a deleted one at its position', async () => {
     await startReceipt(header)
     const first = await addReceiptLine(line({ note: 'a' }))
-    await expect(deleteTransaction(first.id)).rejects.toThrow('only line')
-    expect(await stored()).toHaveLength(1)
-
     await addReceiptLine(line({ note: 'b' }))
     await restoreTransaction(await deleteTransaction(first.id))
     expect(await stored()).toMatchObject([
@@ -736,5 +742,340 @@ describe('a discount on the receipt', () => {
 
   it('is refused with no receipt open', async () => {
     await expect(discountReceipt(takeOne)).rejects.toThrow('No receipt is open')
+  })
+})
+
+async function insertDollarRates() {
+  for (const [id, rate, from] of [
+    ['early', 19, '2026-12-01'],
+    ['late', 20, '2026-12-08'],
+  ] as const) {
+    await tx.execute(
+      'INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, 'USD', rate, from, 'now', 'now'],
+    )
+  }
+}
+
+const single = (extra = {}) =>
+  addTransaction(
+    line({
+      date: '2026-12-05',
+      shopId: 'bereket',
+      walletId: 'dollars',
+      eventId: 'wedding',
+      personIds: ['son'],
+      tagIds: ['work'],
+      note: 'single',
+      ...extra,
+    }),
+  )
+
+const onlyLine = async () => {
+  await startReceipt({ ...header, ...shared, note: 'for guests', printedTotal: 1500 })
+  return addReceiptLine(line({ ...shared, note: 'a' }))
+}
+
+/** Everything a move of a line writes to, for "as it was". */
+const everything = async () => {
+  const tables = [
+    'transactions',
+    'transaction_people',
+    'transaction_tags',
+    'receipts',
+    'receipt_people',
+    'receipt_tags',
+    'settings',
+  ]
+  const rows = await Promise.all(
+    tables.map((name) => tx.getAll(`SELECT * FROM ${name} ORDER BY id`)),
+  )
+  return JSON.parse(
+    JSON.stringify(rows, (key, value: unknown) =>
+      // The time of the last write is not put back.
+      key === 'updated_at' ? undefined : value,
+    ),
+  ) as unknown
+}
+const notesInOrder = async () => {
+  const rows = await stored()
+  return rows.filter((row) => row.receipt_id).map(({ note, position }) => [note, position])
+}
+
+describe.each([
+  {
+    move: 'deleting',
+    leave: async (id: string) => {
+      const deleted = await deleteTransaction(id)
+      return () => restoreTransaction(deleted)
+    },
+  },
+  {
+    move: 'taking out',
+    leave: async (id: string) => {
+      const taken = await takeOutOfReceipt(id)
+      return () => undoTakeOut(taken)
+    },
+  },
+])('$move a line of a receipt', ({ leave }) => {
+  beforeEach(insertDollarRates)
+
+  it('leaves the receipt with its other lines, and undo puts it back at its position', async () => {
+    await threeLines()
+    const [, second] = await stored()
+    const before = await everything()
+    const undo = await leave(second!.id as string)
+    expect(await receipts()).toHaveLength(1)
+    expect(await notesInOrder()).toHaveLength(2)
+    await undo()
+    expect(await everything()).toEqual(before)
+  })
+
+  it('puts the last line back before one added since', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'a' }))
+    const { id } = await addReceiptLine(line({ note: 'b' }))
+    const undo = await leave(id)
+    await addReceiptLine(line({ note: 'c' }))
+    await undo()
+    expect(await notesInOrder()).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['c', 3],
+    ])
+  })
+
+  it('removes a closed receipt with its last line, and undo brings it back closed', async () => {
+    const { id } = await onlyLine()
+    await closeReceipt()
+    const before = await everything()
+    const undo = await leave(id)
+    expect(await receipts()).toEqual([])
+    expect(await linkIds('receipt_people')).toEqual([])
+    expect(await linkIds('receipt_tags')).toEqual([])
+    expect(await open()).toBeUndefined()
+    await undo()
+    expect(await everything()).toEqual(before)
+  })
+
+  it('keeps the header of an open receipt open, and undo makes it the stored receipt again', async () => {
+    const { id, receipt_id: receiptId } = await onlyLine()
+    const before = await everything()
+    const undo = await leave(id)
+    expect(await receipts()).toEqual([])
+    const kept = { ...header, ...shared, note: 'for guests', printedTotal: 1500 }
+    expect(await open()).toEqual({ id: null, ...kept })
+    await undo()
+    expect(await everything()).toEqual(before)
+    expect(await open()).toEqual({ id: receiptId, ...kept })
+  })
+
+  it('undoes into the receipt that went on with a new line', async () => {
+    const { id, receipt_id: receiptId } = await onlyLine()
+    const undo = await leave(id)
+    await addReceiptLine(line({ note: 'b' }))
+    await undo()
+    expect(await receipts()).toMatchObject([{ id: receiptId }])
+    expect(await notesInOrder()).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ])
+  })
+
+  it('keeps what the open header took since, on undo', async () => {
+    const { id, receipt_id: receiptId } = await onlyLine()
+    const undo = await leave(id)
+    await changeReceiptHeader({ printedTotal: 9900, tagIds: ['work'] })
+    await undo()
+    expect(await open()).toMatchObject({ id: receiptId, printedTotal: 9900, tagIds: ['work'] })
+    expect(await linksOf('transaction_tags', 'tag_id', id)).toEqual(['home-ag'])
+  })
+
+  it('opens the receipt again on undo after closing it, but not in place of another', async () => {
+    const { id, receipt_id: receiptId } = await onlyLine()
+    let undo = await leave(id)
+    await closeReceipt()
+    expect(await undo()).toBe('open')
+    expect(await open()).toMatchObject({ id: receiptId, ...shared })
+
+    undo = await leave(id)
+    await startReceipt({ ...header, note: 'another' })
+    expect(await undo()).toBe('closed')
+    expect(await receipts()).toMatchObject([{ id: receiptId }])
+    expect(await open()).toMatchObject({ id: null, note: 'another' })
+  })
+
+  it.each([
+    ['date', { date: '2026-12-11' }],
+    ['shop', { shopId: 'bereket' }],
+  ])('is not undone when the %s of the receipt has changed since', async (name, change) => {
+    const { id } = await onlyLine()
+    const reason = `The line and the receipt no longer have the same ${name}.`
+    let undo = await leave(id)
+    await changeReceiptHeader(change)
+    let before = await everything()
+    await expect(undo()).rejects.toThrow(reason)
+    expect(await everything()).toEqual(before)
+
+    await startReceipt(header)
+    const first = await addReceiptLine(line())
+    await addReceiptLine(line())
+    undo = await leave(first.id)
+    await changeReceiptHeader(change)
+    before = await everything()
+    await expect(undo()).rejects.toThrow(reason)
+    expect(await everything()).toEqual(before)
+  })
+
+  it('is not undone when the receipt has gone by other means', async () => {
+    const [id, ...others] = await threeLines()
+    const undo = await leave(id)
+    for (const other of others) {
+      await deleteTransaction(other)
+    }
+    const before = await everything()
+    await expect(undo()).rejects.toThrow('The receipt no longer exists')
+    expect(await everything()).toEqual(before)
+  })
+
+  it.each([
+    ['wallets', 'cash', 'The wallet'],
+    ['shops', 'ak-gaya', 'The shop'],
+    ['events', 'ramadan', 'The event'],
+    ['people', 'wife', 'The person'],
+    ['tags', 'home-ag', 'The tag'],
+  ])(
+    'does not bring back a receipt that names one of the %s that is gone',
+    async (table, name, noun) => {
+      await startReceipt({ ...header, ...shared })
+      const { id } = await addReceiptLine(line({ walletId: 'card' }))
+      await closeReceipt()
+      const undo = await leave(id)
+      await tx.execute(`DELETE FROM ${table} WHERE id = ?`, [name])
+      const before = await everything()
+      await expect(undo()).rejects.toThrow(`${noun} no longer exists`)
+      expect(await everything()).toEqual(before)
+    },
+  )
+})
+
+describe('taking a line out of its receipt', () => {
+  beforeEach(insertDollarRates)
+
+  it('clears its receipt and position and changes nothing else', async () => {
+    const [, id] = await threeLines()
+    const before = await lineOf(id)
+    await takeOutOfReceipt(id)
+    expect(await lineOf(id)).toEqual({
+      ...before,
+      receipt_id: null,
+      position: null,
+      updated_at: expect.any(String) as string,
+    })
+    expect(await linksOf('transaction_people', 'person_id', id)).toEqual(['son', 'wife'])
+    expect(await linksOf('transaction_tags', 'tag_id', id)).toEqual(['home-ag'])
+  })
+
+  it('is refused for a transaction in no receipt, or gone', async () => {
+    const { id } = await addTransaction(line())
+    await expect(takeOutOfReceipt(id)).rejects.toThrow('This transaction is in no receipt.')
+    await expect(takeOutOfReceipt('gone')).rejects.toThrow('The transaction no longer exists')
+  })
+
+  it('is not undone once the line has gone or is in a receipt again', async () => {
+    const [, id] = await threeLines()
+    const taken = await takeOutOfReceipt(id)
+    await addToReceipt(id)
+    await expect(undoTakeOut(taken)).rejects.toThrow('This transaction is already in a receipt.')
+    await deleteTransaction(id)
+    await expect(undoTakeOut(taken)).rejects.toThrow('The transaction no longer exists')
+  })
+
+  it('is not undone when the line has another date by now', async () => {
+    const [, id] = await threeLines()
+    const taken = await takeOutOfReceipt(id)
+    await changeTransaction(id, { date: '2026-12-11' })
+    await expect(undoTakeOut(taken)).rejects.toThrow('no longer have the same date')
+  })
+})
+
+describe('adding a transaction to the open receipt', () => {
+  beforeEach(insertDollarRates)
+
+  it('puts it last with the date, its rate and the shop of the receipt, and keeps the rest', async () => {
+    await startReceipt({ ...header, ...shared })
+    const { receipt_id: receiptId } = await addReceiptLine(line())
+    const { id } = await single()
+    await addToReceipt(id)
+    expect(await lineOf(id)).toMatchObject({
+      receipt_id: receiptId,
+      position: 2,
+      date: '2026-12-10',
+      rate: 20,
+      shop_id: 'ak-gaya',
+      wallet_id: 'dollars',
+      event_id: 'wedding',
+      amount: -1500,
+      note: 'single',
+    })
+    expect(await linksOf('transaction_people', 'person_id', id)).toEqual(['son'])
+    expect(await linksOf('transaction_tags', 'tag_id', id)).toEqual(['work'])
+  })
+
+  it('keeps the rate when the date is the same', async () => {
+    await startReceipt(header)
+    const { id } = await single({ date: header.date })
+    await tx.execute("UPDATE rates SET rate = 30 WHERE id = 'late'")
+    await addToReceipt(id)
+    expect(await lineOf(id)).toMatchObject({ rate: 20 })
+  })
+
+  it('creates the receipt when it is the first line, and undo leaves the header open', async () => {
+    await startReceipt({ ...header, ...shared })
+    const { id } = await single()
+    const before = await lineOf(id)
+    const added = await addToReceipt(id)
+    expect(await open()).toMatchObject({ id: expect.any(String) as string, ...shared })
+    expect(await notesInOrder()).toEqual([['single', 1]])
+
+    await undoAddToReceipt(added)
+    expect(await lineOf(id)).toEqual({ ...before, updated_at: expect.any(String) as string })
+    expect(await receipts()).toEqual([])
+    expect(await open()).toEqual({ id: null, ...header, ...shared })
+  })
+
+  it('is undone to the date, rate and shop it had, and leaves the other lines', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const { id } = await single()
+    const before = await everything()
+    await undoAddToReceipt(await addToReceipt(id))
+    expect(await everything()).toEqual(before)
+  })
+
+  it('is refused for one already in a receipt, with none open, and for a day with no rate', async () => {
+    const { id } = await single()
+    await expect(addToReceipt(id)).rejects.toThrow('No receipt is open')
+    await startReceipt({ ...header, date: '2026-11-01' })
+    await expect(addToReceipt(id)).rejects.toThrow('No USD rate on 1 Nov')
+    expect(await receipts()).toEqual([])
+    await startReceipt(header)
+    await addToReceipt(id)
+    await expect(addToReceipt(id)).rejects.toThrow('This transaction is already in a receipt.')
+  })
+
+  it('is not undone when the line has changed or gone since, or its old shop has', async () => {
+    await startReceipt(header)
+    const { id } = await single()
+    let added = await addToReceipt(id)
+    await changeTransaction(id, { walletId: 'cash' })
+    await expect(undoAddToReceipt(added)).rejects.toThrow('The line has changed since.')
+
+    const other = await single()
+    added = await addToReceipt(other.id)
+    await tx.execute("DELETE FROM shops WHERE id = 'bereket'")
+    await expect(undoAddToReceipt(added)).rejects.toThrow('The shop no longer exists')
+    await deleteTransaction(other.id)
+    await expect(undoAddToReceipt(added)).rejects.toThrow('The transaction no longer exists')
   })
 })

@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -16,6 +24,7 @@ import {
 } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
+import { useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
@@ -68,6 +77,8 @@ export function QuickLine({
   const [placed, setPlaced] = useState({ at: initialText.length })
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
   const [entering, setEntering] = useState(false)
+  const enterWaits = useReceiptSwitch((state) => state.enterWaits)
+  const busy = entering || enterWaits
   // Where the arrows put the choice among the suggestions, until the text changes.
   const [moved, setMoved] = useState<number>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
@@ -125,6 +136,10 @@ export function QuickLine({
   }
 
   async function enter(entered: string) {
+    if (useReceiptSwitch.getState().to) {
+      useReceiptSwitch.setState({ enterWaits: true })
+      return
+    }
     if (entered.trim() === '') {
       setResult({ text: `Nothing saved. ${read('').cannotSave}`, refused: true })
       return
@@ -152,6 +167,19 @@ export function QuickLine({
     }
   }
 
+  const enterWaiting = useEffectEvent(() => void enter(text))
+  useEffect(
+    () =>
+      useReceiptSwitch.subscribe(({ to, enterWaits }) => {
+        if (to || !enterWaits) {
+          return
+        }
+        useReceiptSwitch.setState({ enterWaits: false })
+        enterWaiting()
+      }),
+    [],
+  )
+
   async function take(suggestion: Suggestion) {
     const created = suggestion.create
       ? await createListName(suggestion.create, suggestion.name)
@@ -172,7 +200,7 @@ export function QuickLine({
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = event.clipboardData.getData('text').replaceAll(/\r\n?/g, '\n')
-    if (entering || !pasted.includes('\n')) {
+    if (busy || !pasted.includes('\n')) {
       return
     }
     event.preventDefault()
@@ -190,7 +218,7 @@ export function QuickLine({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (entering) {
+    if (busy) {
       return
     }
     const suggested = suggestionKey(event.key, suggestions, highlight)
@@ -241,7 +269,7 @@ export function QuickLine({
             placeholder="/taxi 20+15+20"
             autoComplete="off"
             rows={Math.min(lineCount, shownLines)}
-            readOnly={entering}
+            readOnly={busy}
             value={text}
             onChange={(event) => change(event.target.value, event.target.selectionStart)}
             onSelect={(event) => {

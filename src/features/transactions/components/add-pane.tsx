@@ -10,9 +10,11 @@ import { gridRows, receiptRows } from '../logic/grid-rows'
 import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
+import { useReceiptSwitch } from '../stores/receipt-switch'
 import { swapSavedRows } from '../utils/edit-cell'
 import { focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
+import { endSwitch } from '../utils/receipt-actions'
 import { BatchCards } from './batch-cards'
 import { BatchGrid } from './batch-grid'
 import { ClosedReceipts } from './closed-receipts'
@@ -52,6 +54,8 @@ export function AddPane({
   text,
   adding,
 }: AddPaneProps) {
+  const switchTo = useReceiptSwitch((state) => state.to)
+  useEffect(() => endSwitch(receipt), [receipt, switchTo])
   const ids = useBatch((state) => state.ids)
   const empty = useBatch((state) => state.empty)
   const found = useTransactions(
