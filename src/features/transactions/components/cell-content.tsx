@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
+import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { CategoryLook } from '../logic/category-looks'
 import type { GridField, GridRow } from '../logic/cell-value'
 import { CategoryLabel } from './category-label'
@@ -38,6 +39,9 @@ export function CellContent({
   }
   if (field === 'amount') {
     return row.amount === null ? '' : formatAmount(Math.abs(row.amount), currency)
+  }
+  if (field === 'per unit' && row.amount !== null && row.quantity !== null) {
+    return formatAmount(pricePerUnit(Math.abs(row.amount), row.quantity), currency)
   }
   return <span className="truncate">{text}</span>
 }

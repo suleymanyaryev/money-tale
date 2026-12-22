@@ -1,7 +1,7 @@
 import { expect, userEvent } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
-import type { GridRow } from '../logic/cell-value'
+import { gridFields, type GridRow } from '../logic/cell-value'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
 
@@ -25,6 +25,10 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   note: 'airport',
   toFinish: false,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   ...extra,
 })
 
@@ -141,7 +145,7 @@ export const ARowNotSavedYet = meta.story({
 export const ARefusedValue = meta.story({
   beforeEach: () => {
     useGrid.setState({
-      selected: { rowId: 'a', col: 1 },
+      selected: { rowId: 'a', col: gridFields.indexOf('amount') },
       rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
     })
   },
@@ -153,7 +157,10 @@ export const ARefusedValue = meta.story({
 
 export const EditingWithSuggestions = meta.story({
   beforeEach: () => {
-    useGrid.setState({ selected: { rowId: 'a', col: 2 }, editing: 'Taxi' })
+    useGrid.setState({
+      selected: { rowId: 'a', col: gridFields.indexOf('category') },
+      editing: 'Taxi',
+    })
   },
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Edit category' })
@@ -166,5 +173,42 @@ export const WithAProduct = meta.story({
   args: { rows: [row('a', { itemId: 'powder', productId: 'persil' })] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeVisible()
+  },
+})
+
+const packs = {
+  quantity: 2000,
+  unitId: 'unit-pack',
+  sizeQuantity: 40_000,
+  sizeUnitId: 'unit-item',
+}
+
+export const WithQuantities = meta.story({
+  args: {
+    rows: [
+      row('a', { ...packs, amount: -30_000 }),
+      row('b', { quantity: 1210, unitId: 'kg', amount: -1164 }),
+      row('c', { quantity: 3000 }),
+      row('empty-1', { ...packs, saved: false, quantity: null, amount: null, note: '' }),
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('gridcell', { name: '40 item' })).toHaveLength(2)
+    await expect(canvas.getByRole('gridcell', { name: '150.00' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '9.62' })).toBeVisible()
+  },
+})
+
+export const ARefusedQuantity = meta.story({
+  args: { rows: [row('a', { quantity: 1000, unitId: 'kg' })] },
+  beforeEach: () => {
+    useGrid.setState({
+      selected: { rowId: 'a', col: gridFields.indexOf('qty') },
+      rejected: { 'a:qty': { text: '1.2345', reason: 'Use at most 3 decimals.' } },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Not kept. Use at most 3 decimals.')).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '1.2345' })).toBeInvalid()
   },
 })

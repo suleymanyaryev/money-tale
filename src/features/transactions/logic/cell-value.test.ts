@@ -46,6 +46,10 @@ const baseRow: GridRow = {
   note: '',
   toFinish: false,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
 }
 
 describe('reading a cell', () => {
@@ -408,6 +412,10 @@ describe('the text of a cell', () => {
     note: 'x',
     toFinish: false,
     priceBeforeDiscount: null,
+    quantity: null,
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
   }
 
   it('writes each field the way it is read back', () => {
@@ -585,5 +593,162 @@ describe('the discount on a receipt', () => {
 
   it('is not stored, so its field shows nothing', () => {
     expect(cellText(baseRow, 'discount', lists)).toBe('')
+  })
+})
+
+const kept = (change: object) => ({ ok: true, change })
+const refused = (reason: string) => ({ ok: false, reason })
+
+describe('the quantity cells', () => {
+  const withUnits = {
+    ...lists,
+    units: [
+      { id: 'kg', name: 'kg' },
+      { id: 'unit-pack', name: 'pack' },
+      { id: 'unit-box', name: 'box' },
+      { id: 'unit-item', name: 'item' },
+    ],
+  }
+  const nothing = { quantity: null, unitId: null, sizeQuantity: null, sizeUnitId: null }
+  const packs = {
+    quantity: 2000,
+    unitId: 'unit-pack',
+    sizeQuantity: 40_000,
+    sizeUnitId: 'unit-item',
+  }
+  const kilos = { ...nothing, quantity: 1210, unitId: 'kg' }
+  const texts = (row: object) =>
+    (['qty', 'unit', 'size', 'per unit', 'quantity'] as const).map((field) =>
+      cellText({ ...baseRow, amount: -30_000, ...row }, field, withUnits),
+    )
+  const read = (field: Parameters<typeof readCell>[0], text: string, row = nothing as object) =>
+    readCell(field, text, withUnits, { ...baseRow, ...row })
+
+  it('reads a number in Qty and leaves the unit and the size', () => {
+    expect(read('qty', ' 1,21 ', packs)).toEqual(kept({ quantity: 1210 }))
+    expect(read('qty', 'x3', packs)).toEqual(kept({ quantity: 3000 }))
+  })
+
+  it.each(['2 pack (40 item)', 'x2 pack (40 item)', 'X2pack (40item)'])(
+    'fills the unit and the size from %s in Qty',
+    (text) => {
+      expect(read('qty', text)).toEqual(kept(packs))
+    },
+  )
+
+  it('drops the old size when the text in Qty has a unit and no size', () => {
+    expect(read('qty', '1.21 kg', packs)).toEqual(kept(kilos))
+  })
+
+  it('clears the quantity, the unit and the size with an empty Qty', () => {
+    expect(read('qty', '', packs)).toEqual(kept(nothing))
+  })
+
+  it.each([
+    ['0', 'Type a quantity above zero.'],
+    ['1.2345', 'Use at most 3 decimals.'],
+    ['abc', 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'],
+    ['2 bag', 'No unit “bag”. Pick one, or choose Create unit …'],
+    ['2 pack soon', 'Only a quantity goes here, such as 2 pack (40 item).'],
+    ['2 kg (40 item)', 'kg is a measure, and only a counted unit has a size.'],
+  ])('refuses "%s" in Qty', (text, reason) => {
+    expect(read('qty', text)).toEqual(refused(reason))
+  })
+
+  it('reads the whole quantity in the details, where a number alone has no unit', () => {
+    expect(read('quantity', '2 pack (40 item)')).toEqual(kept(packs))
+    expect(read('quantity', '3', packs)).toEqual(kept({ ...nothing, quantity: 3000 }))
+    expect(read('quantity', '', packs)).toEqual(kept(nothing))
+  })
+
+  it('reads one unit, and a measure clears the size', () => {
+    expect(read('unit', 'BOX', packs)).toEqual(kept({ unitId: 'unit-box' }))
+    expect(read('unit', 'kg', packs)).toEqual(
+      kept({ unitId: 'kg', sizeQuantity: null, sizeUnitId: null }),
+    )
+  })
+
+  it('clears the unit and the size with an empty Unit, also on a row with no quantity', () => {
+    const cleared = kept({ unitId: null, sizeQuantity: null, sizeUnitId: null })
+    expect(read('unit', '', packs)).toEqual(cleared)
+    expect(read('unit', '', { ...packs, quantity: null })).toEqual(cleared)
+  })
+
+  it('refuses a unit it does not know, and any unit on a row with no quantity', () => {
+    expect(read('unit', 'bag', packs)).toEqual(
+      refused('No unit “bag”. Pick one, or choose Create unit …'),
+    )
+    expect(read('unit', 'kg')).toEqual(refused('Type a quantity on the row first.'))
+  })
+
+  it('reads a size as a number and a unit, with or without the brackets', () => {
+    const size = kept({ sizeQuantity: 3000, sizeUnitId: 'kg' })
+    expect(read('size', '3 kg', packs)).toEqual(size)
+    expect(read('size', '(3kg)', packs)).toEqual(size)
+    expect(read('size', '', packs)).toEqual(kept({ sizeQuantity: null, sizeUnitId: null }))
+  })
+
+  it('refuses half a size, and any size on a row with no counted unit', () => {
+    expect(read('size', '40', packs)).toEqual(
+      refused('The size needs its own unit, such as (40 item).'),
+    )
+    expect(read('size', '40 bag', packs)).toEqual(
+      refused('No unit “bag”. Pick one, or choose Create unit …'),
+    )
+    const reason = 'A size needs a counted unit on the row, such as pack.'
+    expect(read('size', '40 item', kilos)).toEqual(refused(reason))
+    expect(read('size', '40 item', { ...nothing, quantity: 2000 })).toEqual(refused(reason))
+  })
+
+  it('works out the amount from a price in Per unit', () => {
+    expect(read('per unit', '9.62', kilos)).toEqual(kept({ amount: 1164 }))
+    expect(read('per unit', '100+50', packs)).toEqual(kept({ amount: 30_000 }))
+  })
+
+  it('refuses a price it cannot read, one that gives no amount, and any on a row with no quantity', () => {
+    expect(read('per unit', 'abc', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
+    expect(read('per unit', '0', kilos)).toEqual(
+      refused('Type a price that gives an amount above zero.'),
+    )
+    expect(read('per unit', '9.62')).toEqual(refused('Type a quantity on the row first.'))
+  })
+
+  it('stores nothing for an emptied Per unit, which is only worked out', () => {
+    expect(read('per unit', '', kilos)).toEqual(kept({}))
+  })
+
+  it('does not take a price per unit in the amount', () => {
+    expect(read('amount', '*9.62', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
+  })
+
+  it('shows each part in its own cell, and the whole in the details', () => {
+    expect(texts(packs)).toEqual(['2', 'pack', '40 item', '150.00', '2 pack (40 item)'])
+    expect(texts(nothing)).toEqual(['', '', '', '', ''])
+    expect(texts({ ...kilos, amount: null })).toEqual(['1.21', 'kg', '', '', '1.21 kg'])
+  })
+
+  it.each([
+    ['qty', '2 pa', 'pa', '2 pack'],
+    ['qty', 'x2pa', 'pa', 'x2pack'],
+    ['qty', '2 box (40 it', 'it', '2 box (40 pack)'],
+    ['qty', '2 box (40 it)', 'it', '2 box (40 pack)'],
+    ['quantity', '2 pa', 'pa', '2 pack'],
+    ['unit', 'pa', 'pa', 'pack'],
+    ['size', '40 pa', 'pa', '40 pack'],
+    ['size', '(40 pa', 'pa', '(40 pack)'],
+  ] as const)('suggests units in %s for "%s"', (field, text, name, completed) => {
+    const typed = typedName(field, text, withUnits)
+    expect(typed).toMatchObject({ list: 'unit', text: name })
+    expect(typed!.completed('pack')).toBe(completed)
+  })
+
+  it.each([
+    ['qty', '2'],
+    ['qty', 'pa'],
+    ['qty', '2 kg pa'],
+    ['size', '40'],
+    ['per unit', '9'],
+  ] as const)('suggests nothing in %s for "%s"', (field, text) => {
+    expect(typedName(field, text, withUnits)).toBeUndefined()
   })
 })

@@ -7,7 +7,7 @@ interface Place {
   field: string
 }
 
-const readOnly = new Set(['product', 'quantity', 'price per unit', 'receipt'])
+const readOnly = new Set(['product', 'price per unit', 'receipt'])
 
 export type DetailsAction =
   { kind: 'select'; at: number } | { kind: 'edit' } | { kind: 'switch' } | { kind: 'list' }

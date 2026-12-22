@@ -16,5 +16,5 @@ export async function repeatRow(row: GridRow, onReceipt: boolean) {
   }
   const latest = { ...(await followed), ...(edited?.id === row.id && change) }
   const rowId = addUnsaved(repeated(latest, onReceipt))
-  useGrid.setState({ selected: { rowId, col: gridFields.indexOf('amount') }, editing: '' })
+  useGrid.setState({ selected: { rowId, col: gridFields.indexOf('qty') }, editing: '' })
 }

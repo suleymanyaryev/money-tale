@@ -99,7 +99,7 @@ function sizeText(words: Word[]): { length: number; text: string; typing?: Word 
   }
 }
 
-function readSize(
+export function readSize(
   text: string,
   units: Unit[],
 ): { ok: true; size: Size } | { ok: false; reason: string } {
