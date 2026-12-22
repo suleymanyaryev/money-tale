@@ -27,7 +27,7 @@ export function detailsKey(
     return { kind: 'select', at: Math.max(0, at - 1) }
   }
   if (is('enter')) {
-    if (field === 'exchange rate' || isShownOnly(field)) {
+    if (field === 'transfer rate' || isShownOnly(field)) {
       return undefined
     }
     return { kind: isMark(field) ? 'switch' : 'edit' }

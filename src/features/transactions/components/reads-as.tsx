@@ -2,7 +2,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
-import { exchangeRateText } from '../logic/exchange-rate'
+import { transferRateText } from '../logic/transfer-rate'
 import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
@@ -129,7 +129,7 @@ function exchangeRows({
   toCurrency,
   currency,
   amountIn,
-  exchangeRate,
+  transferRate,
   rateSource,
 }: TransferFields): ReadsAsField[] {
   if (!toCurrency || toCurrency === currency) {
@@ -144,9 +144,9 @@ function exchangeRows({
     ),
     {
       field: 'Rate',
-      value: exchangeRate ? exchangeRateText(exchangeRate) : '—',
-      source: (exchangeRate && rateSource) ?? '',
-      muted: !exchangeRate,
+      value: transferRate ? transferRateText(transferRate) : '—',
+      source: (transferRate && rateSource) ?? '',
+      muted: !transferRate,
     },
   ]
 }

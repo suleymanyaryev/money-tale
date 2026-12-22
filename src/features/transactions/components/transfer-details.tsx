@@ -29,7 +29,7 @@ const titles: Record<TransferField, string> = {
   to: 'To',
   'amount out': 'Amount out',
   'amount in': 'Amount in',
-  'exchange rate': 'Rate',
+  'transfer rate': 'Rate',
   fee: 'Fee',
   tags: 'Tags',
   date: 'Date',
@@ -49,7 +49,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
   const { out, into } = transfer
   const { from, to, isExchange } = walletsOf(transfer, wallets)
   const fields = transferFields.filter(
-    (field) => isExchange || (field !== 'amount in' && field !== 'exchange rate'),
+    (field) => isExchange || (field !== 'amount in' && field !== 'transfer rate'),
   )
   const { current, editing, focusRef, onKeyDown, endEdit } = useDetailsFields(
     transferFields,
@@ -78,7 +78,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
   }
 
   const editorOf = (field: TransferField, initial: string) =>
-    field !== 'exchange rate' && (
+    field !== 'transfer rate' && (
       <CellEditor
         field={typedAs[field]}
         name={field}

@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import type { MonthTransaction } from './day-cards'
 import { rowValue } from './row-value'
 
@@ -45,7 +46,7 @@ export function dayEntries(
         const entry: TransferEntry = { kind: 'transfer', half: row }
         transfers.set(row.transferId, entry)
         entries.push(entry)
-      } else if (row.categoryId !== 'transfer') {
+      } else if (row.categoryId !== transferCategory.id) {
         transfer.fee = row
       }
       continue

@@ -1,3 +1,4 @@
+import { commissionCategory, transferCategory } from '@/shared/category/built-in-categories'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertAllExist, tagLinks } from './links'
@@ -14,7 +15,7 @@ import {
   transactionColumns,
 } from './transactions'
 
-export const wholeTransfersQuery = (ids: string[]) =>
+export const transactionsWithTransferPartsQuery = (ids: string[]) =>
   db
     .selectFrom('transactions')
     .select(transactionColumns)
@@ -104,7 +105,7 @@ export const addTransfer = (draft: TransferDraft) =>
         // Inside a day only the time orders the rows, so no two of a transfer share one.
         at: new Date(now + place).toISOString(),
       })
-    const ofHalf = { categoryId: 'transfer', note: draft.note }
+    const ofHalf = { categoryId: transferCategory.id, note: draft.note }
     const out = await rowOf(from, -draft.amountOut, 0, ofHalf)
     const into = await rowOf(to, amountIn, 1, ofHalf)
     for (const row of [out, into]) {
@@ -120,7 +121,7 @@ export const addTransfer = (draft: TransferDraft) =>
     if (draft.fee === undefined) {
       return { out, into }
     }
-    const fee = await rowOf(from, -draft.fee, 2, { categoryId: 'commission', note: '' })
+    const fee = await rowOf(from, -draft.fee, 2, { categoryId: commissionCategory.id, note: '' })
     await insertRow(tx, fee)
     return { out, into, fee }
   })
@@ -203,7 +204,7 @@ async function changeFee(
     date,
     wallet,
     amount: -fee,
-    categoryId: 'commission',
+    categoryId: commissionCategory.id,
     note: '',
     at: new Date(at).toISOString(),
   })
@@ -216,13 +217,13 @@ async function readTransfer(tx: WriteTx, transferId: string) {
     'SELECT * FROM transactions WHERE transfer_id = ?',
     [transferId],
   )
-  const halves = rows.filter((row) => row.category_id === 'transfer')
+  const halves = rows.filter((row) => row.category_id === transferCategory.id)
   const out = halves.find(({ amount }) => amount < 0)
   const into = halves.find(({ amount }) => amount > 0)
   if (!out || !into) {
     throw new IntegrityError(goneReason)
   }
-  return { out, into, fee: rows.find((row) => row.category_id === 'commission') }
+  return { out, into, fee: rows.find((row) => row.category_id === commissionCategory.id) }
 }
 
 /** A wallet it already has may be archived. */

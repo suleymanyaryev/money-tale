@@ -1,9 +1,10 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
-import { exchangeRate, type ExchangeRate } from './exchange-rate'
+import { transferRate, type TransferRate } from './transfer-rate'
 import type { Piece, QuickLineReading, TypingName } from './quick-line'
 
 export interface TransferLine {
+  kind: 'transfer'
   date: string
   fromWalletId: string
   toWalletId: string
@@ -28,7 +29,7 @@ export interface TransferFields {
   /** Of an exchange, as typed after `=` or worked out from the rate. */
   amountIn?: number
   /** Of an exchange, as typed or worked out from the two amounts. */
-  exchangeRate?: ExchangeRate
+  transferRate?: TransferRate
   /** The amount in is worked out when the rate is typed, and typed when the rate is worked out. */
   rateSource?: 'typed' | 'worked out'
   fee?: number
@@ -202,6 +203,7 @@ export function readTransfer({
   return {
     ...reading,
     transferDraft: {
+      kind: 'transfer',
       date: transferFields.date,
       fromWalletId: from.id,
       toWalletId: to.id,
@@ -227,15 +229,15 @@ function readExchange(
     toCurrency: CurrencyCode
     mainCurrency: CurrencyCode
   },
-): Pick<TransferFields, 'amountIn' | 'exchangeRate' | 'rateSource'> {
+): Pick<TransferFields, 'amountIn' | 'transferRate' | 'rateSource'> {
   const typedIn = pieces.find((piece) => piece.kind === 'amount in')?.minor
   if (typedIn !== undefined) {
     return {
       amountIn: typedIn,
       rateSource: 'worked out',
-      exchangeRate:
+      transferRate:
         amountOut && typedIn
-          ? exchangeRate(
+          ? transferRate(
               { currency, amount: amountOut },
               { currency: toCurrency, amount: typedIn },
               mainCurrency,
@@ -252,6 +254,6 @@ function readExchange(
   return {
     amountIn: amountOut && convert(amountOut, rate),
     rateSource: 'typed',
-    exchangeRate: { of: intoMain ? currency : toCurrency, in: mainCurrency, rate },
+    transferRate: { of: intoMain ? currency : toCurrency, in: mainCurrency, rate },
   }
 }

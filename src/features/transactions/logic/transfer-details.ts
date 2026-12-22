@@ -1,10 +1,11 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, formatAmount } from '@/shared/money/money'
 import { readCell, type CellField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { detailDate, linked, signedAmount } from './details'
-import { exchangeRate, exchangeRateText } from './exchange-rate'
+import { transferRate, transferRateText } from './transfer-rate'
 import { tagsText } from './marker-text'
 
 /** The stored rows of one transfer. */
@@ -17,28 +18,28 @@ export interface Transfer {
 }
 
 export function transferOf(rows: ListedTransaction[]): Transfer {
-  const halves = rows.filter(({ categoryId }) => categoryId === 'transfer')
+  const halves = rows.filter(({ categoryId }) => categoryId === transferCategory.id)
   return {
     out: halves.find(({ amount }) => amount < 0)!,
     into: halves.find(({ amount }) => amount > 0)!,
-    fee: rows.find(({ categoryId }) => categoryId !== 'transfer'),
+    fee: rows.find(({ categoryId }) => categoryId !== transferCategory.id),
   }
 }
 
-/** `exchange rate` is worked out and never typed, unlike the `rate` of an ordinary transaction. */
+/** `transfer rate` is worked out and never typed, unlike the `rate` of an ordinary transaction. */
 export const transferFields = [
   'from',
   'to',
   'amount out',
   'amount in',
-  'exchange rate',
+  'transfer rate',
   'fee',
   'tags',
   'date',
   'note',
 ] as const
 export type TransferField = (typeof transferFields)[number]
-export type TypedTransferField = Exclude<TransferField, 'exchange rate'>
+export type TypedTransferField = Exclude<TransferField, 'transfer rate'>
 
 /** The field of an ordinary transaction that is typed in the same way. */
 export const typedAs: Record<TypedTransferField, CellField> = {
@@ -116,9 +117,9 @@ export function shownTransferValue(
     case 'amount in': {
       return unsigned(into.amount, to.currency)
     }
-    case 'exchange rate': {
-      return exchangeRateText(
-        exchangeRate(
+    case 'transfer rate': {
+      return transferRateText(
+        transferRate(
           { currency: from.currency, amount: -out.amount },
           { currency: to.currency, amount: into.amount },
           mainCurrency,
@@ -162,7 +163,7 @@ export function transferStoredAs(
     case 'amount in': {
       return signedAmount(into.amount, to.currency)
     }
-    case 'exchange rate': {
+    case 'transfer rate': {
       return 'worked out, not kept'
     }
     case 'fee': {

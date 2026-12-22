@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
@@ -38,7 +39,9 @@ export function suggestionsFor(
   const sources = {
     item: lists.items,
     // By name, as one the user gave this name earlier cannot be typed either.
-    category: lists.categories.filter(({ name }) => name.toLowerCase() !== 'transfer'),
+    category: lists.categories.filter(
+      ({ name }) => name.toLowerCase() !== transferCategory.name.toLowerCase(),
+    ),
     wallet: lists.wallets,
     person: lists.people,
     event: lists.events,

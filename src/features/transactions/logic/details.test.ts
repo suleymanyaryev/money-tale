@@ -266,6 +266,7 @@ describe('as a quick line', () => {
 
     expect(reading.cannotSave).toBeUndefined()
     expect(reading.draft).toEqual({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'cash',
       amount: 2000,
@@ -338,6 +339,7 @@ describe('as a quick line', () => {
       'Potato 20.00 /Taxi $Cash @Wife #home-ag ^Ramadan_2026 shop:Ak_gaya date:2026-12-18 ; airport',
     )
     expect(reading.draft).toEqual({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'cash',
       amount: 2000,
@@ -394,6 +396,7 @@ describe('as a quick line', () => {
 
     expect(text).toContain('/Fruits_&_veggies $Home_safe ')
     expect(reading.draft).toEqual({
+      kind: 'transaction',
       date: '2025-02-03',
       walletId: 'home-safe',
       amount: 123_456,

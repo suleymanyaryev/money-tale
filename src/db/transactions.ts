@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { sql } from 'kysely'
 import { periodProblem } from '@/shared/date/period'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
@@ -662,7 +663,7 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
 }
 
 async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
-  if (id === 'transfer') {
+  if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
   await assertExists(tx, 'categories', id, 'The category')

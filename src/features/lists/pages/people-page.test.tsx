@@ -218,7 +218,7 @@ describe('merging', () => {
     await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('mother'))
     expect(message()?.text).toBe('“Mom” merged into “Mother”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restorePerson).toHaveBeenCalledWith(removed, moved)
   })
 
@@ -254,12 +254,12 @@ describe('merging', () => {
     render(<PeoplePage />)
     await choose(user, '@Mom')
     await mergeIntoMother(user)
-    await waitFor(() => expect(message()?.undo).toBeDefined())
-    await message()?.undo?.()
+    await waitFor(() => expect(message()?.action).toBeDefined())
+    await message()?.action?.()
 
     expect(message()).toEqual({
       text: 'Not undone. Another person already has this name.',
-      undo: undefined,
+      action: undefined,
     })
   })
 })
@@ -279,7 +279,7 @@ describe('deleting', () => {
     expect(deletePerson).toHaveBeenCalledWith('mom')
     await waitFor(() => expect(message()?.text).toBe('Person deleted.'))
     expect(useChosenEntry.getState().chosen).toBeUndefined()
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restorePerson).toHaveBeenCalledWith(row)
   })
 
@@ -325,8 +325,8 @@ describe('deleting', () => {
     render(<PeoplePage />)
     await choose(user, '@Mom')
     await pressDelete(user)
-    await waitFor(() => expect(message()?.undo).toBeDefined())
-    await message()?.undo?.()
+    await waitFor(() => expect(message()?.action).toBeDefined())
+    await message()?.action?.()
 
     expect(message()?.text).toBe('Not undone. Another person already has this name.')
   })

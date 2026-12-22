@@ -201,7 +201,7 @@ export function QuickLine({
       showMessage(savedOn)
     }
     for (const transfer of saved) {
-      if (!('toWalletId' in transfer) || transfer.amountIn === null) {
+      if (transfer.kind !== 'transfer' || transfer.amountIn === null) {
         continue
       }
       const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer

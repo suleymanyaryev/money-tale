@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
@@ -46,6 +47,7 @@ export type Piece =
   | { kind: 'unreadable'; start: number; end: number; reason: string }
 
 export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
+  kind: 'transaction'
   date: string
   walletId: string
   /** Unsigned minor units of the wallet's currency. */
@@ -437,7 +439,8 @@ export function readQuickLine({
   if (fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
   }
-  const draft = {
+  const draft: TransactionLine = {
+    kind: 'transaction',
     date: fields.date,
     walletId: fields.walletId,
     amount: fields.amount,
@@ -1071,7 +1074,7 @@ function readName(
     kind === 'category'
       ? categoryByName(list, name)
       : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  if (kind === 'category' && found?.id === 'transfer') {
+  if (kind === 'category' && found?.id === transferCategory.id) {
     return { pieces: [unread([marker], transferHelp), ...(rest?.pieces ?? [])], typing }
   }
   const unknown = {

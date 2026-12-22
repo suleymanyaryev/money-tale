@@ -15,7 +15,7 @@ import {
   lastUnitOfItemsQuery,
   transactionsOfMonthQuery,
 } from '@/db/transactions'
-import { wholeTransfersQuery } from '@/db/transfers'
+import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
@@ -96,7 +96,7 @@ export function TransactionsPage() {
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
-  const chosenRows = useTransactions(wholeTransfersQuery(chosenId ? [chosenId] : []))
+  const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])

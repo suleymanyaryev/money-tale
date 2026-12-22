@@ -177,7 +177,7 @@ describe('merging and deleting', () => {
     expect(mergeEvent).toHaveBeenCalledWith('wed', 'reno')
     await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('reno'))
     expect(message()?.text).toBe('“Wedding” merged into “Renovation”.')
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreEvent).toHaveBeenCalledWith(row, { transactions: ['t1', 't2'] })
   })
 
@@ -189,7 +189,7 @@ describe('merging and deleting', () => {
     await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(message()?.text).toBe('Event deleted.'))
-    await message()?.undo?.()
+    await message()?.action?.()
     expect(restoreEvent).toHaveBeenCalledWith(row)
   })
 

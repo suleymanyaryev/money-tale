@@ -60,6 +60,7 @@ describe('a transfer line', () => {
     const reading = read('$cash > $home_balance 520')
 
     expect(reading.transferDraft).toEqual({
+      kind: 'transfer',
       date: '2026-12-10',
       fromWalletId: 'cash',
       toWalletId: 'home',
@@ -94,6 +95,7 @@ describe('a transfer line', () => {
     expect(
       read('$cash > $home_balance #gift date:12-17 520 #home-ag ; for the roof').transferDraft,
     ).toEqual({
+      kind: 'transfer',
       date: '2026-12-17',
       fromWalletId: 'cash',
       toWalletId: 'home',
@@ -202,6 +204,7 @@ describe('a transfer line', () => {
 
   it('takes a fee on an exchange, in the from wallet’s currency', () => {
     expect(read('$dollars > $cash 100 = 1950 fee:5').transferDraft).toEqual({
+      kind: 'transfer',
       date: '2026-12-10',
       fromWalletId: 'dollars',
       toWalletId: 'cash',
@@ -218,20 +221,20 @@ describe('a transfer line', () => {
     expect(read('$dollars > $cash 100 = 1950').transferFields).toMatchObject({
       toCurrency: 'TMT',
       amountIn: 195_000,
-      exchangeRate: rate,
+      transferRate: rate,
       rateSource: 'worked out',
     })
-    expect(read('$cash > $dollars 1950 = 100').transferFields?.exchangeRate).toEqual(rate)
+    expect(read('$cash > $dollars 1950 = 100').transferFields?.transferRate).toEqual(rate)
     expect(read('$cash > $dollars 1950 rate:19.5').transferFields).toMatchObject({
       toCurrency: 'USD',
       amountIn: 10_000,
-      exchangeRate: rate,
+      transferRate: rate,
       rateSource: 'typed',
     })
   })
 
   it('shows the rate with neither wallet in the main currency per one unit that left', () => {
-    expect(read('$dollars > $euros 100 = 92').transferFields?.exchangeRate).toEqual({
+    expect(read('$dollars > $euros 100 = 92').transferFields?.transferRate).toEqual({
       of: 'USD',
       in: 'EUR',
       rate: 0.92,

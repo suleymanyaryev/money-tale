@@ -1,3 +1,4 @@
+import { transferCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
@@ -205,7 +206,7 @@ export function readCell(
         lists.categories.filter(({ archived }) => !archived),
         typed,
       )
-      if (category?.id === 'transfer') {
+      if (category?.id === transferCategory.id) {
         return { ok: false, reason: transferHelp }
       }
       return !typed || category

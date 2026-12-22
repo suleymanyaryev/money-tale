@@ -17,7 +17,7 @@ import {
   deleteTransfer,
   restoreTransfer,
   transferIdOf,
-  wholeTransfersQuery,
+  transactionsWithTransferPartsQuery,
   type TransferChange,
 } from './transfers'
 import { archiveWallet, saveWallet, walletsQuery } from './wallets'
@@ -344,7 +344,7 @@ const addRates = () =>
   )
 
 const whole = async (id: string) => {
-  const { sql, parameters } = wholeTransfersQuery([id]).compile()
+  const { sql, parameters } = transactionsWithTransferPartsQuery([id]).compile()
   return tx.getAll<{ id: string }>(sql, [...(parameters as string[])])
 }
 

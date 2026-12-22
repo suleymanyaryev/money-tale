@@ -181,7 +181,7 @@ const changeTransfer = vi.hoisted(() => vi.fn())
 const deleteTransfer = vi.hoisted(() => vi.fn())
 const restoreTransfer = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transfers', () => ({
-  wholeTransfersQuery: (partIds: string[]) => ({ partIds }),
+  transactionsWithTransferPartsQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,
   changeTransfer,
   deleteTransfer,
@@ -867,6 +867,7 @@ describe('entering a line', () => {
     await user.type(quickLine(), '/taxi 20+15+20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'cash',
       amount: 5500,
@@ -1338,6 +1339,7 @@ describe('entering the whole line', () => {
     await user.type(quickLine(), '/taxi 20 $card ; at the door{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith({
+      kind: 'transaction',
       date: '2026-12-18',
       walletId: 'card',
       amount: 2000,
@@ -1434,6 +1436,7 @@ describe('a transfer', () => {
     await user.keyboard('{Enter}')
 
     expect(addTransfer).toHaveBeenCalledWith({
+      kind: 'transfer',
       date: '2026-12-18',
       fromWalletId: 'cash',
       toWalletId: 'card',
@@ -3696,7 +3699,7 @@ describe('the batch grid', () => {
     await prefix(user, '2')
     await prefix(user, 'd')
 
-    await act(() => undoNow().undo!())
+    await act(() => undoNow().action!())
 
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
   })
