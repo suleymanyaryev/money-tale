@@ -188,8 +188,8 @@ describe('the proposed amount', () => {
 
 describe('how the price of the line compares', () => {
   const kilos = { ...line, quantity: 1210, unitId: 'kg' }
-  const change = (amount: number | null, own = {}, purchase = {}) =>
-    lastPrice([bought(purchase)], { ...kilos, amount, ...own })?.change
+  const change = (amount: number | null, own = {}, purchases = [bought()]) =>
+    lastPrice(purchases, { ...kilos, amount, ...own })?.change
 
   it.each([
     ['dearer', { than: 'dearer', percent: 5 }, -1164],
@@ -212,11 +212,9 @@ describe('how the price of the line compares', () => {
 
   it('is equal when both prices are written the same', () => {
     expect(
-      change(
-        -333,
-        { quantity: 1000, unitId: 'pack' },
-        { amount: -1000, quantity: 3000, unitId: 'pack' },
-      ),
+      change(-333, { quantity: 1000, unitId: 'pack' }, [
+        bought({ amount: -1000, quantity: 3000, unitId: 'pack' }),
+      ]),
     ).toEqual({ than: 'equal', percent: 0 })
   })
 
@@ -256,14 +254,12 @@ describe('the text', () => {
   })
 
   it('names the shop for the grid, after the price and how it compares', () => {
-    const bought = (extra = {}) => lastBoughtText({ ...last, ...extra }, names, line)
     const change = { than: 'dearer' as const, percent: 5 }
 
-    expect(bought()).toBe('9.20/kg, Kamil, 2 Dec')
-    expect(bought({ isShopOfLine: true, change })).toBe('9.20/kg ▲ 5 %, Kamil, 2 Dec')
-    expect(bought({ shopId: null, change: { ...change, percent: 0 } })).toBe(
-      '9.20/kg ▲ <1 %, 2 Dec',
-    )
+    expect(lastBoughtText(last, names, line)).toBe('9.20/kg, Kamil, 2 Dec')
+    expect(lastBoughtText({ ...last, change }, names, line)).toBe('9.20/kg ▲ 5 %, Kamil, 2 Dec')
+    const noShop = { ...last, shopId: null, change: { ...change, percent: 0 } }
+    expect(lastBoughtText(noShop, names, line)).toBe('9.20/kg ▲ <1 %, 2 Dec')
   })
 
   it('has the year of a day in another year', () => {

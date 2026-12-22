@@ -28,7 +28,7 @@ interface CellEditorProps {
     folded?: boolean
   }
   /** The amount offered while the field is empty. */
-  proposal?: string | undefined
+  proposal?: string
   /** Leaving the field in any way ends the edit, also a click elsewhere. */
   keepsWhenLeft?: boolean
   /**

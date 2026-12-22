@@ -2458,6 +2458,23 @@ const quantityCells = () =>
     .slice(1, 5)
     .map(({ textContent }) => textContent)
 
+const twoPacks = { itemId: 'potato', quantity: 2000, unitId: 'unit-pack' }
+const lastCell = (row: number) =>
+  within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')[5]!
+
+const amountField = () => screen.getByRole('textbox', { name: 'Edit amount' })
+async function editAmount() {
+  useBatch.setState({
+    ids: ['e'],
+    empty: { e: { ...twoPacks, amount: null, categoryId: null, note: '' } },
+  })
+  const user = userEvent.setup()
+  render(<TransactionsPage />)
+  act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+  await user.keyboard('l{Enter}')
+  return user
+}
+
 describe('the Last column', () => {
   const potatoPacks = {
     itemId: 'potato',
@@ -2472,10 +2489,6 @@ describe('the Last column', () => {
     date: '2026-12-12',
     createdAt: '2026-12-12T10:00:00.000Z',
   }
-  const twoPacks = { itemId: 'potato', quantity: 2000, unitId: 'unit-pack' }
-  const cellAfter = (row: number) =>
-    within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')[5]!
-
   beforeEach(() => {
     stored.purchases = [potatoPacks]
   })
@@ -2505,11 +2518,11 @@ describe('the Last column', () => {
     render(<TransactionsPage />)
 
     expect(titles().slice(4, 7)).toEqual(['Per unit', 'Last', 'Amount'])
-    expect(cellAfter(1).textContent).toBe('150.00 ▲ 10 %')
-    expect(cellAfter(1).title).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
-    expect(cellAfter(2).textContent).toBe('165.00 =')
-    expect(cellAfter(3).textContent).toBe('')
-    expect(cellAfter(4).textContent).toBe('')
+    expect(lastCell(1).textContent).toBe('150.00 ▲ 10 %')
+    expect(lastCell(1).title).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
+    expect(lastCell(2).textContent).toBe('165.00 =')
+    expect(lastCell(3).textContent).toBe('')
+    expect(lastCell(4).textContent).toBe('')
   })
 
   it('is passed over by the keys, and its shop and date show under the grid', async () => {
@@ -2530,19 +2543,6 @@ describe('the Last column', () => {
   })
 
   describe('an empty amount', () => {
-    const amountField = () => screen.getByRole('textbox', { name: 'Edit amount' })
-    async function editAmount() {
-      useBatch.setState({
-        ids: ['e'],
-        empty: { e: { ...twoPacks, amount: null, categoryId: null, note: '' } },
-      })
-      const user = userEvent.setup()
-      render(<TransactionsPage />)
-      act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
-      await user.keyboard('l{Enter}')
-      return user
-    }
-
     it('offers the proposed amount, which Tab takes', async () => {
       const user = await editAmount()
       expect(
