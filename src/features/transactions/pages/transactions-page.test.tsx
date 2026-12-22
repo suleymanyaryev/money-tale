@@ -2458,6 +2458,134 @@ const quantityCells = () =>
     .slice(1, 5)
     .map(({ textContent }) => textContent)
 
+const twoPacks = { itemId: 'potato', quantity: 2000, unitId: 'unit-pack' }
+const lastCell = (row: number) =>
+  within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')[5]!
+
+const amountField = () => screen.getByRole('textbox', { name: 'Edit amount' })
+async function editAmount() {
+  useBatch.setState({
+    ids: ['e'],
+    empty: { e: { ...twoPacks, amount: null, categoryId: null, note: '' } },
+  })
+  const user = userEvent.setup()
+  render(<TransactionsPage />)
+  act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+  await user.keyboard('l{Enter}')
+  return user
+}
+
+describe('the Last column', () => {
+  const potatoPacks = {
+    itemId: 'potato',
+    productId: null,
+    amount: -30_000,
+    currency: 'TMT',
+    quantity: 2000,
+    unitId: 'unit-pack',
+    sizeQuantity: null,
+    sizeUnitId: null,
+    shopId: 'ak-gaya',
+    date: '2026-12-12',
+    createdAt: '2026-12-12T10:00:00.000Z',
+  }
+  beforeEach(() => {
+    stored.purchases = [potatoPacks]
+  })
+
+  it('compares each row with the purchases before it, and is empty with nothing to compare', () => {
+    const second = { ...twoPacks, createdAt: '2026-12-18T11:00:00.000Z' }
+    stored.rows = [
+      entry('a', '2026-12-18', 'cash', -33_000, {
+        ...twoPacks,
+        createdAt: '2026-12-18T10:00:00.000Z',
+      }),
+      entry('b', '2026-12-18', 'cash', -33_000, second),
+      entry('c', '2026-12-18', 'cash', -33_000, { itemId: 'potato' }),
+      entry('d', '2026-12-18', 'cash', -33_000, { ...twoPacks, unitId: 'kg' }),
+    ]
+    stored.purchases = [
+      { ...potatoPacks, ...second, amount: -33_000, date: '2026-12-18' },
+      {
+        ...potatoPacks,
+        amount: -33_000,
+        date: '2026-12-18',
+        createdAt: '2026-12-18T10:00:00.000Z',
+      },
+      potatoPacks,
+    ]
+    useBatch.setState({ ids: ['a', 'b', 'c', 'd'] })
+    render(<TransactionsPage />)
+
+    expect(titles().slice(4, 7)).toEqual(['Per unit', 'Last', 'Amount'])
+    expect(lastCell(1).textContent).toBe('150.00 ▲ 10 %')
+    expect(lastCell(1).title).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
+    expect(lastCell(2).textContent).toBe('165.00 =')
+    expect(lastCell(3).textContent).toBe('')
+    expect(lastCell(4).textContent).toBe('')
+  })
+
+  it('is passed over by the keys, and its shop and date show under the grid', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -30_000, twoPacks)]
+    useBatch.setState({ ids: ['a'] })
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    expect(screen.queryByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeNull()
+
+    act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+    expect(screen.getByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeTruthy()
+    await user.keyboard('l')
+    expect(selectedCell().textContent).toBe('300.00')
+    await user.keyboard('{ArrowLeft}')
+    expect(selectedCell().textContent).toBe('150.00')
+    await user.keyboard('{Enter}{Tab}')
+    expect(selectedCell().textContent).toBe('300.00')
+  })
+
+  describe('an empty amount', () => {
+    it('offers the proposed amount, which Tab takes', async () => {
+      const user = await editAmount()
+      expect(
+        within(screen.getByRole('listbox', { name: 'Suggestions' })).getByRole('option')
+          .textContent,
+      ).toContain('300.00')
+      await user.keyboard('{Tab}')
+      await waitFor(() =>
+        expect(addTransaction).toHaveBeenCalledWith(
+          expect.objectContaining({ itemId: 'potato', amount: 30_000, quantity: 2000 }),
+        ),
+      )
+    })
+
+    it.each(['{Enter}', '{Shift>}{Tab}{/Shift}', '{Escape}{Escape}'])(
+      'saves nothing untaken with %s',
+      async (keys) => {
+        const user = await editAmount()
+        await user.keyboard(keys)
+        expect(screen.queryByRole('textbox', { name: 'Edit amount' })).toBeNull()
+        expect(addTransaction).not.toHaveBeenCalled()
+      },
+    )
+
+    it('is taken with an arrow and Enter', async () => {
+      const user = await editAmount()
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(amountField()).toHaveProperty('value', '300.00')
+      await user.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 30_000 })),
+      )
+    })
+
+    it('offers nothing more once an amount is typed', async () => {
+      const user = await editAmount()
+      await user.keyboard('25')
+      expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+      expect(amountField()).toHaveProperty('value', '25')
+    })
+  })
+})
+
 describe('several lines', () => {
   it('are saved when pasted, in their order, and the unreadable one stays', async () => {
     const user = userEvent.setup()
@@ -2809,7 +2937,7 @@ describe('a narrow batch grid', () => {
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     resize(900)
-    act(() => within(grid()).getAllByRole('gridcell')[9]!.focus())
+    act(() => within(grid()).getAllByRole('gridcell')[10]!.focus())
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('l{Enter}{Control>}a{/Control}^ram{Enter} ; home{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
@@ -2829,7 +2957,7 @@ describe('a narrow batch grid', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[12]!)
     await user.keyboard('{Enter}airport')
     resize(900)
     expect(await within(grid()).findByText('; airport')).toBeTruthy()
@@ -2841,7 +2969,7 @@ describe('a narrow batch grid', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[11]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[12]!)
     await user.click(quickLine())
     resize(900)
     expect(hasFocus(quickLine())).toBe(true)
@@ -3221,7 +3349,7 @@ describe('the batch grid', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[5]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[6]!)
     await user.keyboard('1x{Alt>}r{/Alt}')
     expect(selectedCell().textContent).toContain('1x')
     expect(screen.getByText(/^Not kept\./)).toBeTruthy()
@@ -4638,7 +4766,7 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     await prefix(user, '3')
     await user.keyboard('potato 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[12]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[13]!)
     await user.keyboard('{Enter}shop:bereket_bazaar{Enter}')
     expect(screen.getByText('Not kept. The shop is set on the receipt.')).toBeTruthy()
     expect(changeTransaction).not.toHaveBeenCalled()
@@ -4761,11 +4889,11 @@ describe('a receipt', () => {
     expect(totalCheck().textContent).toContain('2 lines, paid28.00')
     expect(check.getByText('3.00 too much')).toBeTruthy()
 
-    await user.click(within(receiptLines()[1]!).getAllByRole('gridcell')[5]!)
+    await user.click(within(receiptLines()[1]!).getAllByRole('gridcell')[6]!)
     await user.keyboard('5{Enter}')
     expect(check.getByText('matches')).toBeTruthy()
 
-    act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[5]!.focus())
+    act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[6]!.focus())
     await prefix(user, 'd')
     expect(check.getByText('5.00 missing')).toBeTruthy()
 

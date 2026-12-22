@@ -1,6 +1,7 @@
-import type { RefObject } from 'react'
+import { Fragment, type RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { formatAmount } from '@/shared/money/money'
+import { editableAmount, formatAmount } from '@/shared/money/money'
+import { useLastPrice } from '../hooks/use-last-price'
 import type { CategoryLook } from '../logic/category-looks'
 import {
   cellText,
@@ -16,6 +17,7 @@ import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { FinishMark } from './finish-mark'
 import { GridCell } from './grid-cell'
+import { LastCell } from './last-cell'
 
 interface BatchRowProps {
   row: GridRow
@@ -46,29 +48,39 @@ export function BatchRow({
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
+  const last = useLastPrice(row, lists.currency)
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
   return (
     <tr data-row={row.id} className="h-10 border-b border-edge">
       {columns.map(({ field, col }) => (
-        <GridCell
-          key={field}
-          row={row}
-          field={field}
-          col={col}
-          folded={folded}
-          tabbable={
-            selected ? selected.rowId === row.id && selected.col === col : first && col === 0
-          }
-          selected={selected?.rowId === row.id && selected.col === col}
-          editing={selected?.rowId === row.id && selected.col === col ? editing : undefined}
-          rejection={rejected[rejectionKey(row.id, field)]}
-          text={cellText(row, field, lists)}
-          look={look}
-          currency={lists.currency}
-          lists={editorLists}
-          onEnd={(end, key) => onEnd(field, end, key)}
-          focusRef={focusRef}
-        />
+        <Fragment key={field}>
+          <GridCell
+            row={row}
+            field={field}
+            col={col}
+            folded={folded}
+            tabbable={
+              selected ? selected.rowId === row.id && selected.col === col : first && col === 0
+            }
+            selected={selected?.rowId === row.id && selected.col === col}
+            editing={selected?.rowId === row.id && selected.col === col ? editing : undefined}
+            rejection={rejected[rejectionKey(row.id, field)]}
+            text={cellText(row, field, lists)}
+            look={look}
+            currency={lists.currency}
+            lists={editorLists}
+            proposal={
+              field === 'amount' && last?.proposal
+                ? editableAmount(last.proposal, lists.currency)
+                : undefined
+            }
+            onEnd={(end, key) => onEnd(field, end, key)}
+            focusRef={focusRef}
+          />
+          {field === 'per unit' && (
+            <LastCell row={row} last={last} names={lists} currency={lists.currency} />
+          )}
+        </Fragment>
       ))}
       <td className={cn('px-1', storedLook)}>
         <span className="flex items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap">

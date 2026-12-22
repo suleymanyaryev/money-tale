@@ -1,7 +1,9 @@
-import { expect, userEvent } from 'storybook/test'
+import { expect, mocked, userEvent } from 'storybook/test'
+import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import { gridFields, type GridRow } from '../logic/cell-value'
+import type { Purchase } from '../logic/last-price'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
 
@@ -29,6 +31,21 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
+  ...extra,
+})
+
+const bought = (extra: Partial<Purchase> & { itemId?: string } = {}) => ({
+  itemId: 'ride',
+  productId: null,
+  amount: -920,
+  currency: 'TMT' as const,
+  quantity: 1000,
+  unitId: 'kg',
+  sizeQuantity: null,
+  sizeUnitId: null,
+  shopId: 'ak-gaya',
+  date: '2026-12-12',
+  createdAt: '2026-12-12T10:00:00.000Z',
   ...extra,
 })
 
@@ -82,6 +99,7 @@ const meta = preview.meta({
     wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 }],
   },
   beforeEach: () => {
+    mocked(useLiveQuery).mockReturnValue([])
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   decorators: [(Story) => <div className="w-[1064px]">{Story()}</div>],
@@ -228,6 +246,47 @@ export const WithQuantities = meta.story({
   },
 })
 
+const kilo = { quantity: 1000, unitId: 'kg' }
+
+export const DearerCheaperAndNothingToCompare = meta.story({
+  args: {
+    rows: [
+      row('dearer', { ...kilo, amount: -966 }),
+      row('cheaper', { ...kilo, amount: -828 }),
+      row('equal', { ...kilo, amount: -920 }),
+      row('grams', { quantity: 500_000, unitId: 'g', amount: -506 }),
+      row('packs', { ...packs, amount: -30_000 }),
+      row('no quantity', {}),
+    ],
+  },
+  beforeEach: () => {
+    mocked(useLiveQuery).mockReturnValue([bought()])
+    useGrid.setState({ selected: { rowId: 'dearer', col: gridFields.indexOf('amount') } })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: '9.20 ▲ 5 %' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '9.20 ▼ 10 %' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '9.20 =' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '9.20/kg ▲ 10 %' })).toBeVisible()
+    await expect(canvas.getAllByTitle(/, Ak gaya, 12 Dec$/)).toHaveLength(4)
+    await expect(canvas.getByText('Last bought: 9.20/kg ▲ 5 %, Ak gaya, 12 Dec')).toBeVisible()
+  },
+})
+
+export const AProposedAmount = meta.story({
+  args: { rows: [row('empty-1', { ...packs, saved: false, amount: null, note: '' })] },
+  beforeEach: () => {
+    mocked(useLiveQuery).mockReturnValue([bought({ ...packs, amount: -30_000 })])
+    useGrid.setState({
+      selected: { rowId: 'empty-1', col: gridFields.indexOf('amount') },
+      editing: '',
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('option', { name: '300.00' })).toBeVisible()
+  },
+})
+
 export const ARefusedQuantity = meta.story({
   args: { rows: [row('a', { quantity: 1000, unitId: 'kg' })] },
   beforeEach: () => {
@@ -254,6 +313,13 @@ const full = {
   toFinish: true,
 }
 
+const longPrices = () => {
+  mocked(useLiveQuery).mockReturnValue([
+    bought({ ...packs, itemId: 'long', amount: -50_000_000 }),
+    bought(),
+  ])
+}
+
 const neverSideways = async (grid: HTMLElement) => {
   const scroller = grid.parentElement!
   await expect(scroller.scrollWidth).toBe(scroller.clientWidth)
@@ -271,6 +337,7 @@ export const ANarrowPane = meta.story({
       { id: 'long', name: 'Labneh cheese with olive oil and herbs' },
     ],
   },
+  beforeEach: longPrices,
   decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('columnheader', { name: 'Event' })).toBeNull()
@@ -278,14 +345,17 @@ export const ANarrowPane = meta.story({
     await expect(
       canvas.getByText('^Ramadan_2026 shop:Ak_gaya ? ; for the guests who come on Friday'),
     ).toBeVisible()
+    await expect(canvas.getByText(/^250,000\.00/)).toBeVisible()
     await neverSideways(canvas.getByRole('grid'))
   },
 })
 
 export const ANarrowPaneOnAReceipt = meta.story({
   args: { ...ANarrowPane.input.args, onReceipt: true },
+  beforeEach: longPrices,
   decorators: [(Story) => <div className="w-[456px]">{Story()}</div>],
   play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^250,000\.00/)).toBeVisible()
     await neverSideways(canvas.getByRole('grid'))
   },
 })

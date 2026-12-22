@@ -38,12 +38,14 @@ interface TopValues {
   personIds?: string[]
   tagIds?: string[]
   eventId?: string | null
+  shopId?: string | null
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({
   id: row.id,
   saved: true,
   date: row.date,
+  createdAt: row.createdAt,
   itemId: row.itemId,
   productId: row.productId,
   amount: row.amount,
@@ -85,7 +87,7 @@ export function gridRows(
             walletId: unsaved.walletId ?? top.walletId,
             personIds: unsaved.personIds ?? top.personIds ?? [],
             eventId: unsaved.eventId === undefined ? (top.eventId ?? null) : unsaved.eventId,
-            shopId: unsaved.shopId ?? null,
+            shopId: unsaved.shopId ?? top.shopId ?? null,
             tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
             priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,

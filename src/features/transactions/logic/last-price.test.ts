@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastPrice, lastPriceText, type Purchase } from './last-price'
+import { lastBoughtText, lastPrice, lastPriceText, type Purchase } from './last-price'
 
 const bought = (extra: Partial<Purchase> = {}): Purchase => ({
   amount: -920,
@@ -145,6 +145,25 @@ describe('the proposed amount', () => {
     expect(lastPrice(packs, { ...twoPacks, quantity: 1500 })?.proposal).toBe(22_500)
   })
 
+  it('is rounded once, from the price that was really paid', () => {
+    const threePacks = [bought({ amount: -1000, quantity: 3000, unitId: 'pack' })]
+
+    expect(lastPrice(threePacks, { ...twoPacks, quantity: 3000 })).toMatchObject({
+      price: 333,
+      proposal: 1000,
+    })
+    expect(lastPrice(threePacks, twoPacks)?.proposal).toBe(667)
+  })
+
+  it('rounds a half up', () => {
+    const twoPacksBought = [bought({ amount: -101, quantity: 2000, unitId: 'pack' })]
+
+    expect(lastPrice(twoPacksBought, { ...twoPacks, quantity: 1000 })).toMatchObject({
+      price: 51,
+      proposal: 51,
+    })
+  })
+
   it('follows the size of the line', () => {
     const pack = [bought({ amount: -4000, ...packOf(40, 'item') })]
 
@@ -164,6 +183,49 @@ describe('the proposed amount', () => {
 
     expect(last).toBeDefined()
     expect(last?.proposal).toBeUndefined()
+  })
+})
+
+describe('how the price of the line compares', () => {
+  const kilos = { ...line, quantity: 1210, unitId: 'kg' }
+  const change = (amount: number | null, own = {}, purchases = [bought()]) =>
+    lastPrice(purchases, { ...kilos, amount, ...own })?.change
+
+  it.each([
+    ['dearer', { than: 'dearer', percent: 5 }, -1164],
+    ['cheaper', { than: 'cheaper', percent: 10 }, -1002],
+    ['equal', { than: 'equal', percent: 0 }, -1113],
+  ])('is %s', (_name, expected, amount) => {
+    expect(change(amount)).toEqual(expected)
+  })
+
+  it('is worked out in the same unit', () => {
+    expect(change(-506, { quantity: 500_000, unitId: 'g' })).toEqual({
+      than: 'dearer',
+      percent: 10,
+    })
+    expect(change(-1840, { quantity: 1000, ...packOf(2, 'kg') })).toEqual({
+      than: 'equal',
+      percent: 0,
+    })
+  })
+
+  it('is equal when both prices are written the same', () => {
+    expect(
+      change(-333, { quantity: 1000, unitId: 'pack' }, [
+        bought({ amount: -1000, quantity: 3000, unitId: 'pack' }),
+      ]),
+    ).toEqual({ than: 'equal', percent: 0 })
+  })
+
+  it('is not equal when it is less than half a percent', () => {
+    expect(change(-923, { quantity: 1000 })).toEqual({ than: 'dearer', percent: 0 })
+  })
+
+  it('is missing with no amount, with no quantity and for money in', () => {
+    expect(change(null)).toBeUndefined()
+    expect(change(-1164, { quantity: null })).toBeUndefined()
+    expect(change(1164)).toBeUndefined()
   })
 })
 
@@ -189,6 +251,15 @@ describe('the text', () => {
   it('leaves out a unit or a shop the purchase does not have', () => {
     expect(text({ unitId: null })).toBe('last 9.20 at Kamil, 2 Dec')
     expect(text({ shopId: null })).toBe('last 9.20/kg, 2 Dec')
+  })
+
+  it('names the shop for the grid, after the price and how it compares', () => {
+    const change = { than: 'dearer' as const, percent: 5 }
+
+    expect(lastBoughtText(last, names, line)).toBe('9.20/kg, Kamil, 2 Dec')
+    expect(lastBoughtText({ ...last, change }, names, line)).toBe('9.20/kg ▲ 5 %, Kamil, 2 Dec')
+    const noShop = { ...last, shopId: null, change: { ...change, percent: 0 } }
+    expect(lastBoughtText(noShop, names, line)).toBe('9.20/kg ▲ <1 %, 2 Dec')
   })
 
   it('has the year of a day in another year', () => {

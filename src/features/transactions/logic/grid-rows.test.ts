@@ -50,6 +50,7 @@ describe('the rows of the batch grid', () => {
         id: 't1',
         saved: true,
         date: '2026-12-10',
+        createdAt: 'a',
         itemId: 'potato',
         productId: 'potato-bag',
         amount: -500,
@@ -135,8 +136,8 @@ describe('the rows of the grid while a receipt is open', () => {
     ])
   })
 
-  it('give a row that is not saved the people, tags and event of the receipt, unless it has its own', () => {
-    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+  it('give a row that is not saved the people, tags, event and shop of the receipt, unless it has its own', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid', shopId: 'ak' }
     const own = { personIds: [], tagIds: ['work'], eventId: null }
     const rows = receiptRows(
       null,
@@ -145,7 +146,12 @@ describe('the rows of the grid while a receipt is open', () => {
       { a: { ...empty, onReceipt: true }, b: { ...empty, onReceipt: true, ...own } },
       receipt,
     )
-    expect(rows[0]).toMatchObject({ personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' })
+    expect(rows[0]).toMatchObject({
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'eid',
+      shopId: 'ak',
+    })
     expect(rows[1]).toMatchObject(own)
   })
 
