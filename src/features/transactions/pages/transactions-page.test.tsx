@@ -9,6 +9,7 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
+import type { spreadDiscount } from '../logic/discount-spread'
 import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
 import { useDetails } from '../stores/details'
@@ -122,6 +123,8 @@ const receipts = vi.hoisted(() => ({
   closeReceipt: vi.fn(),
   changeReceiptHeader: vi.fn(),
   addReceiptLine: vi.fn(),
+  discountReceipt: vi.fn(),
+  undoDiscount: vi.fn(),
 }))
 vi.mock('@/db/receipts', () => ({
   openReceiptQuery: queries.openReceipt,
@@ -291,6 +294,37 @@ beforeEach(() => {
     stored.rows = [...stored.rows!, row]
     live.changed()
     return Promise.resolve({ id: row.id })
+  })
+  interface Prices {
+    id: string
+    amount: number
+    priceBeforeDiscount: number | null
+  }
+  const store = (lines: Prices[]) => {
+    stored.rows = stored.rows!.map((row) => ({ ...row, ...lines.find(({ id }) => id === row.id) }))
+    live.changed()
+  }
+  receipts.discountReceipt
+    .mockReset()
+    .mockImplementation(
+      async (spread: (lines: Parameters<typeof spreadDiscount>[0]) => Prices[]) => {
+        const lines = stored
+          .rows!.filter((row) => 'receiptId' in row && row.receiptId === stored.openReceipt!.id)
+          .map((row) => ({
+            id: row.id,
+            amount: row.amount,
+            priceBeforeDiscount: (row as unknown as Prices).priceBeforeDiscount,
+            currency: 'TMT',
+            headerCurrency: 'TMT',
+          }))
+        const after = await Promise.resolve(lines).then(spread)
+        store(after)
+        return { before: lines.filter((line) => after.some(({ id }) => id === line.id)), after }
+      },
+    )
+  receipts.undoDiscount.mockReset().mockImplementation(({ before }: { before: Prices[] }) => {
+    store(before)
+    return Promise.resolve()
   })
   changeTransaction
     .mockReset()
@@ -3356,7 +3390,9 @@ describe('a receipt', () => {
     expect(hasFocus(field('Edit wallet'))).toBe(true)
     await user.keyboard('{Control>}a{/Control}card{Enter}')
     expect(hasFocus(field('Edit note'))).toBe(true)
-    await user.keyboard('for guests{Enter}25{Enter}')
+    await user.keyboard('for guests{Enter}')
+    expect(hasFocus(field('Edit discount'))).toBe(true)
+    await user.keyboard('{Enter}25{Enter}')
     expect(hasFocus(field('Edit printed total'))).toBe(true)
     expect(field('Note')).toHaveProperty('value', 'for guests')
     expect(field('Shop')).toHaveProperty('value', 'Ak gaya')
@@ -3404,7 +3440,7 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     await user.keyboard('{Tab}{Tab}{Shift>}{Tab}{/Shift}')
     expect(hasFocus(field('Edit date'))).toBe(true)
-    await user.keyboard('{Tab}{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}')
     const close = within(slip()).getByRole('button', { name: /Close receipt/ })
     expect(hasFocus(close)).toBe(true)
 
@@ -3575,5 +3611,55 @@ describe('a receipt', () => {
     await prefix(user, 'r')
     expect(receipts.closeReceipt).toHaveBeenCalled()
     expect(screen.queryByRole('complementary', { name: 'Receipt' })).toBeNull()
+  })
+
+  it('spreads a typed discount over the lines, says so, and undoes it', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 30{Enter}bread 20{Enter}')
+    await user.click(field('Discount'))
+    await user.keyboard('12,5%{Enter}')
+
+    expect(screen.getByText('12.5 % off 2 lines.')).toBeTruthy()
+    expect(totalCheck().textContent).toContain('2 lines, paid43.75')
+    expect(field('Discount')).toHaveProperty('value', '')
+    expect(hasFocus(field('Edit printed total'))).toBe(true)
+    expect(receiptLines()[0]!.textContent).toContain('26.25')
+    expect(receiptLines()[0]!.textContent).toContain('was:30.00')
+    expect(receipts.changeReceiptHeader).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(totalCheck().textContent).toContain('2 lines, paid50.00')
+    expect(receiptLines()[0]!.textContent).not.toContain('was:')
+  })
+
+  it('takes a paid total as the discount', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 30{Enter}')
+    await user.click(field('Discount'))
+    await user.keyboard('25{Enter}')
+    expect(screen.getByText('5.00 TMT off 1 line.')).toBeTruthy()
+    expect(totalCheck().textContent).toContain('1 line, paid25.00')
+  })
+
+  it('keeps a refused discount in its field with the reason, until it is emptied', async () => {
+    const user = await startReceiptByKey()
+    await user.click(field('Discount'))
+    await user.keyboard('10%{Enter}')
+    expect(field('Discount')).toHaveProperty('value', '10%')
+    expect(within(slip()).getByText('Not kept. There is no line to discount.')).toBeTruthy()
+
+    await user.click(field('Discount'))
+    await user.keyboard('{Control>}a{/Control}ten{Enter}')
+    expect(
+      within(slip()).getByText('Not kept. Type a percent, such as 10%, or the paid total.'),
+    ).toBeTruthy()
+
+    const calls = receipts.discountReceipt.mock.calls.length
+    await user.click(field('Discount'))
+    await user.keyboard('{Control>}a{/Control}{Backspace}{Enter}')
+    expect(within(slip()).queryByText(/Not kept/)).toBeNull()
+    expect(receipts.discountReceipt).toHaveBeenCalledTimes(calls)
   })
 })

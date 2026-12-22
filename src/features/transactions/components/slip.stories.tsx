@@ -126,3 +126,21 @@ export const EditingTheShop = meta.story({
     await expect(canvas.getByRole('option', { name: 'Ak gaya' })).toBeVisible()
   },
 })
+
+export const ARefusedDiscount = meta.story({
+  args: { receipt: filled, lines },
+  beforeEach: () => {
+    useGrid.setState({
+      rejected: {
+        [`${headerRowId}:discount`]: {
+          text: '120%',
+          reason: 'Type a percent above 0 and below 100.',
+        },
+      },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('textbox', { name: 'Discount' })).toHaveValue('120%')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Not kept. Type a percent above 0')
+  },
+})

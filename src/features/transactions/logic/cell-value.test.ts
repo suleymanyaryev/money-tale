@@ -546,3 +546,35 @@ describe('the printed total of a receipt', () => {
     expect(cellText({ ...baseRow, printedTotal: null }, 'printed total', lists)).toBe('')
   })
 })
+
+describe('the discount on a receipt', () => {
+  it('is a percent, with decimals too, or the paid total', () => {
+    for (const [text, discount] of [
+      ['10%', { percent: '10' }],
+      [' 12,5 % ', { percent: '12.5' }],
+      ['125.50', { paidTotal: 12_550 }],
+      ['1 250', { paidTotal: 125_000 }],
+      ['', null],
+    ] as const) {
+      expect(readCell('discount', text, lists)).toEqual({ ok: true, change: { discount } })
+    }
+  })
+
+  it.each(['ten', '-10%', '%', '10%5'])('does not read %s', (text) => {
+    expect(readCell('discount', text, lists)).toEqual({
+      ok: false,
+      reason: 'Type a percent, such as 10%, or the paid total.',
+    })
+  })
+
+  it('says when a paid total has too many decimals', () => {
+    expect(readCell('discount', '12.555', lists)).toEqual({
+      ok: false,
+      reason: 'Use at most 2 decimals.',
+    })
+  })
+
+  it('is not stored, so its field shows nothing', () => {
+    expect(cellText(baseRow, 'discount', lists)).toBe('')
+  })
+})

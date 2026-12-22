@@ -4,7 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
-import { rejectionKey } from '../logic/cell-value'
+import { rejectionKey, type CellField } from '../logic/cell-value'
 import type { MarkerNames } from '../logic/marker-text'
 import { headerRow, headerRowId, slipFields, type OpenReceipt } from '../logic/slip'
 import { totalCheck } from '../logic/total-check'
@@ -12,6 +12,11 @@ import { useGrid } from '../stores/grid'
 import { closeReceipt } from '../utils/receipt-actions'
 import { SlipField } from './slip-field'
 import { TotalCheckPanel } from './total-check-panel'
+
+const placeholders: Partial<Record<CellField, string>> = {
+  'shop name': 'Shop',
+  discount: '10% or total',
+}
 
 interface SlipProps {
   receipt: OpenReceipt
@@ -63,7 +68,7 @@ export function Slip({ receipt, lines, today, wallets, names }: SlipProps) {
             field={field}
             id={id}
             label={label}
-            placeholder={isShop ? 'Shop' : undefined}
+            placeholder={placeholders[field]}
             row={row}
             lists={lists}
             editorLists={editorLists}
