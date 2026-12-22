@@ -10,6 +10,8 @@ export interface TransferDraft {
   toWalletId: string
   /** Unsigned minor units of the from wallet's currency. */
   amountOut: number
+  /** Unsigned minor units of the to wallet's currency. Only an exchange needs it. */
+  amountIn?: number | null
   /** A repeated id is stored once. */
   tagIds: string[]
   note: string
@@ -32,8 +34,14 @@ export const addTransfer = (draft: TransferDraft) =>
     }
     const from = await readWallet(tx, draft.fromWalletId)
     const to = await readWallet(tx, draft.toWalletId)
-    if (from.currency !== to.currency) {
-      throw new IntegrityError('A transfer is between two wallets of one currency.')
+    const amountIn = draft.amountIn ?? (from.currency === to.currency ? draft.amountOut : 0)
+    if (!amountIn) {
+      throw new IntegrityError('An exchange needs the amount that arrived')
+    }
+    if (from.currency === to.currency && amountIn !== draft.amountOut) {
+      throw new IntegrityError(
+        `Both wallets are in ${from.currency}, so the two amounts must be equal.`,
+      )
     }
     const tagIds = [...new Set(draft.tagIds)]
     await assertAllExist(tx, tagLinks, tagIds)
@@ -77,7 +85,7 @@ export const addTransfer = (draft: TransferDraft) =>
       }
     }
     const out = await half(from, -draft.amountOut, 0)
-    const into = await half(to, draft.amountOut, 1)
+    const into = await half(to, amountIn, 1)
     for (const row of [out, into]) {
       await insertRow(tx, row)
       for (const tagId of tagIds) {

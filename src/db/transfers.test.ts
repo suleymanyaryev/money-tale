@@ -142,6 +142,11 @@ describe('adding a transfer', () => {
     expect(taxi.transfer_id).toBeNull()
   })
 
+  it('takes an amount in that equals the amount out', async () => {
+    const { into } = await addTransfer(draft({ amountIn: 52_000 }))
+    expect(into.amount).toBe(52_000)
+  })
+
   it('puts the same tags on both halves, each once', async () => {
     const { out, into } = await addTransfer(draft({ tagIds: ['home-ag', 'gift', 'gift'] }))
 
@@ -187,13 +192,53 @@ describe('adding a transfer', () => {
     ['an archived from wallet', { fromWalletId: 'old' }, '“old” is archived'],
     ['an archived to wallet', { toWalletId: 'old' }, '“old” is archived'],
     ['a wallet that is gone', { toWalletId: 'gone' }, 'The wallet'],
-    ['wallets of two currencies', { toWalletId: 'dollars' }, 'one currency'],
+    ['an exchange with no amount in', { toWalletId: 'dollars' }, 'the amount that arrived'],
+    ['an exchange with a zero amount in', { toWalletId: 'dollars', amountIn: 0 }, 'that arrived'],
+    ['unequal amounts in one currency', { amountIn: 51_900 }, 'must be equal'],
     ['a tag that is gone', { tagIds: ['gone'] }, 'The tag'],
   ])('refuses %s and writes nothing', async (_name, extra, words) => {
     const failure = addTransfer(draft(extra))
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow(words)
     expect(await allRows()).toEqual([])
+  })
+})
+
+describe('adding an exchange', () => {
+  const exchange = {
+    fromWalletId: 'dollars',
+    toWalletId: 'cash',
+    amountOut: 10_000,
+    amountIn: 195_000,
+  }
+  beforeEach(async () => {
+    await tx.execute(
+      "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES ('r', 'USD', 19.2, '2026-12-01', 'now', 'now')",
+    )
+  })
+
+  it('stores each amount in its own wallet with one transfer id and the rates of the list', async () => {
+    const { out, into } = await addTransfer(draft(exchange))
+
+    expect(await allRows()).toEqual([out, into])
+    expect(out).toMatchObject({ wallet_id: 'dollars', amount: -10_000, rate: 19.2 })
+    expect(into).toMatchObject({ wallet_id: 'cash', amount: 195_000, rate: 1 })
+    expect(into.transfer_id).toBe(out.transfer_id)
+  })
+
+  it('moves each wallet’s balance by its own amount', async () => {
+    await addTransfer(draft(exchange))
+    expect(await balances()).toMatchObject({ dollars: 90_000, cash: 295_000 })
+  })
+
+  it('gives each half of the month its own amount and the other one', async () => {
+    await addTransfer(draft(exchange))
+    expect(await month('dollars')).toMatchObject([
+      { amount: -10_000, otherWalletId: 'cash', otherAmount: 195_000 },
+    ])
+    expect(await month('cash')).toMatchObject([
+      { amount: 195_000, otherWalletId: 'dollars', otherAmount: -10_000 },
+    ])
   })
 })
 
