@@ -1,10 +1,5 @@
-import type { Page } from '@playwright/test'
+import { prefix } from './keys'
 import { expect, test } from './server'
-
-async function prefix(page: Page, key: string) {
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press(key)
-}
 
 test('walks the main flow by keyboard alone', async ({ page, context, app }) => {
   const quickLine = page.getByLabel('Quick line')

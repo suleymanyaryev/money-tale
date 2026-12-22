@@ -5,6 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { DetailsPane } from './details-pane'
+import { products, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -58,21 +59,8 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
-      units: [
-        { id: 'kg', name: 'kg' },
-        { id: 'unit-pack', name: 'pack' },
-        { id: 'unit-item', name: 'item' },
-      ],
-      products: [
-        {
-          id: 'persil',
-          name: 'Persil 3kg',
-          itemId: 'powder',
-          unitId: 'unit-pack',
-          sizeQuantity: 3000,
-          sizeUnitId: 'kg',
-        },
-      ],
+      units,
+      products,
     },
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },

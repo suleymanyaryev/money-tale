@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { prefix } from './keys'
 import { expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
@@ -7,11 +8,6 @@ const persilRow = (page: Page) =>
   page.getByRole('button', { name: /^persil 3kg 2 pack \(3 kg\) Cash −370.00 TMT/ })
 const picked = (page: Page) =>
   page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option', { selected: true })
-
-async function prefix(page: Page, key: string) {
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press(key)
-}
 
 /** Presses the key until the element has the keyboard, and fails when it never comes there. */
 async function pressUntilFocused(page: Page, key: string, element: Locator) {

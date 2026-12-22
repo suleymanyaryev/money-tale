@@ -1,14 +1,10 @@
 import type { Page } from '@playwright/test'
+import { prefix } from './keys'
 import { expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const slip = (page: Page) => page.getByRole('complementary', { name: 'Receipt' })
 const wallets = (page: Page) => page.getByLabel('Wallet shown')
-
-async function prefix(page: Page, key: string) {
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press(key)
-}
 
 async function addWallet(page: Page, name: string, opening: string) {
   await prefix(page, 'n')
