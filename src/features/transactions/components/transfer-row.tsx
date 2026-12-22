@@ -1,4 +1,3 @@
-import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
@@ -27,9 +26,14 @@ export function TransferRow({
   ...state
 }: TransferRowProps) {
   const own = wallets.get(half.walletId)!
-  const otherName = wallets.get(half.otherWalletId!)!.name
+  const other = wallets.get(half.otherWalletId!)!
   const isOut = half.amount < 0
-  const [from, to] = isOut ? [own.name, otherName] : [otherName, own.name]
+  const [from, to] = isOut ? [own.name, other.name] : [other.name, own.name]
+  const sides = [{ amount: half.amount, currency: own.currency }]
+  if (bothHalves && own.currency !== other.currency) {
+    sides.push({ amount: half.otherAmount!, currency: other.currency })
+  }
+  const isPlain = bothHalves && sides.length === 1
   const oneSide = isOut ? `To ${to}` : `From ${from}`
   return (
     <ListRow id={half.id} {...state}>
@@ -41,13 +45,19 @@ export function TransferRow({
           details={rowDetails(half, { categoryName: undefined, walletName: undefined, ...names })}
         />
       </span>
-      {bothHalves ? (
+      {isPlain ? (
         <span className="tabular-nums">
           {formatAmount(Math.abs(half.amount), own.currency)} {own.currency}
         </span>
       ) : (
-        <span className={cn('tabular-nums', isOut ? 'text-danger' : 'text-good')}>
-          {signedAmount(half.amount, own.currency)}
+        <span className="grid justify-items-end tabular-nums">
+          {sides
+            .toSorted((a, b) => a.amount - b.amount)
+            .map(({ amount, currency }) => (
+              <span key={currency} className={amount < 0 ? 'text-danger' : 'text-good'}>
+                {signedAmount(amount, currency)}
+              </span>
+            ))}
         </span>
       )}
     </ListRow>

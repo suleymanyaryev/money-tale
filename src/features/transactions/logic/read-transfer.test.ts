@@ -14,6 +14,7 @@ const read = (text: string, receipt?: ReceiptValues) =>
       { id: 'card', name: 'Card', currency: 'TMT' },
       { id: 'dollars', name: 'Dollars', currency: 'USD' },
       { id: 'dollars-2', name: 'Dollars 2', currency: 'USD' },
+      { id: 'euros', name: 'Euros', currency: 'EUR' },
       { id: 'old', name: 'Old', currency: 'TMT', archived: 1 },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
@@ -60,6 +61,7 @@ describe('a transfer line', () => {
       fromWalletId: 'cash',
       toWalletId: 'home',
       amountOut: 52_000,
+      amountIn: null,
       tagIds: [],
       note: '',
     })
@@ -93,6 +95,7 @@ describe('a transfer line', () => {
       fromWalletId: 'cash',
       toWalletId: 'home',
       amountOut: 52_000,
+      amountIn: null,
       tagIds: ['gift', 'home-ag'],
       note: 'for the roof',
     })
@@ -138,6 +141,93 @@ describe('a transfer line', () => {
     expect(refused(text)).toEqual([[piece, reason]])
     expect(read(text).cannotSave).toBe(reason)
     expect(read(text).transferDraft).toBeUndefined()
+  })
+
+  it.each([
+    ['$dollars > $cash 100 = 1950', 10_000, 195_000],
+    ['$dollars > $cash = 1950.5 100', 10_000, 195_050],
+    ['$dollars > $cash 100 = 1900+50', 10_000, 195_000],
+    ['$dollars > $cash 100 rate:19.5', 10_000, 195_000],
+    ['$cash > $dollars 1950 rate:19,5', 195_000, 10_000],
+    ['$cash > $dollars rate:19.5 1950', 195_000, 10_000],
+    // 0.01 × 19.5 is 0.195, and 0.05 ÷ 0.2 is 0.25.
+    ['$dollars > $cash 0.01 rate:19.5', 1, 20],
+    ['$cash > $dollars 0.05 rate:0.2', 5, 25],
+    // 0.01 ÷ 0.08 is 0.125.
+    ['$cash > $dollars 0.01 rate:0.08', 1, 13],
+    ['$dollars > $euros 100 = 92', 10_000, 9200],
+  ])('%s is an exchange of %i for %i', (text, amountOut, amountIn) => {
+    expect(refused(text)).toEqual([])
+    expect(read(text).transferDraft).toMatchObject({ amountOut, amountIn })
+  })
+
+  it('knows which of the amount in and the rate was worked out', () => {
+    const rate = { of: 'USD', in: 'TMT', rate: 19.5 }
+    expect(read('$dollars > $cash 100 = 1950').transferFields).toMatchObject({
+      toCurrency: 'TMT',
+      amountIn: 195_000,
+      exchangeRate: rate,
+      rateSource: 'worked out',
+    })
+    expect(read('$cash > $dollars 1950 = 100').transferFields?.exchangeRate).toEqual(rate)
+    expect(read('$cash > $dollars 1950 rate:19.5').transferFields).toMatchObject({
+      toCurrency: 'USD',
+      amountIn: 10_000,
+      exchangeRate: rate,
+      rateSource: 'typed',
+    })
+  })
+
+  it('shows the rate with neither wallet in the main currency per one unit that left', () => {
+    expect(read('$dollars > $euros 100 = 92').transferFields?.exchangeRate).toEqual({
+      of: 'USD',
+      in: 'EUR',
+      rate: 0.92,
+    })
+  })
+
+  it('cannot save an exchange with neither the amount in nor a rate, and shows both forms', () => {
+    const reading = read('$dollars > $cash 100')
+    expect(reading.transferDraft).toBeUndefined()
+    expect(reading.cannotSave).toBe(
+      'Add what arrived, such as = 1950, or the rate, such as rate:19.5',
+    )
+    expect(refused('$dollars > $cash 100')).toEqual([])
+    expect(read('$dollars > $cash').cannotSave).toBe('Add an amount')
+    expect(read('$dollars > $euros 100').cannotSave).toBe('Add what arrived, such as = 1950')
+  })
+
+  it.each([
+    [
+      '$dollars > $cash 100 = 1950 rate:19.5',
+      'rate:19.5',
+      'A transfer has = or rate:, not both. The rate is worked out from the two amounts.',
+    ],
+    [
+      '$dollars > $euros 100 rate:0.92',
+      'rate:0.92',
+      'Neither wallet is in TMT. Type what arrived instead, such as = 1950.',
+    ],
+    [
+      '$cash > $home_balance 520 = 520',
+      '= 520',
+      'Both wallets are in TMT, so what leaves is what arrives.',
+    ],
+    [
+      '$dollars > $dollars_2 100 rate:19.5',
+      'rate:19.5',
+      'Both wallets are in USD, so what leaves is what arrives.',
+    ],
+    ['$dollars > $cash 100 = 19.555', '= 19.555', 'Use at most 2 decimals.'],
+    ['$dollars > $cash 100 =', '=', 'Type what arrived after =, such as = 1950.'],
+    ['$dollars > $cash 100 =1950', '=1950', 'Put a space on each side of =.'],
+    ['$dollars > $cash 100 = 1950 = 5', '= 5', 'A line has one amount after =.'],
+    ['$dollars > $cash 100 rate:0', 'rate:0', 'A rate must be above zero.'],
+    ['/taxi 100 = 1950', '= 1950', 'Only a transfer has =, such as $usd > $cash 100 = 1950.'],
+  ])('%s marks the piece that cannot be there', (text, piece, reason) => {
+    expect(refused(text)).toEqual([[piece, reason]])
+    expect(read(text)).toMatchObject({ cannotSave: reason })
+    expect(read(text).transferDraft ?? read(text).draft).toBeUndefined()
   })
 
   it.each(['!refund', 'orig:50tmt', 'orig:50usd', 'rate:19.5'])('refuses %s', (piece) => {

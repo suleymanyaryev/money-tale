@@ -167,6 +167,41 @@ export const ATransfer = meta.story({
   },
 })
 
+export const AnExchangeFromTheAmountIn = meta.story({
+  args: args('$dollars > $cash 100 = 1950'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'From',
+      'To',
+      'Amount out',
+      'Amount in',
+      'Rate',
+      'Tags',
+      'Date',
+      'Note',
+    ])
+    await expect(canvas.getByText('1,950.00 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('worked out')
+  },
+})
+
+export const AnExchangeFromTheRate = meta.story({
+  args: args('$cash > $dollars 1950 rate:19.5'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('100.00 USD').nextSibling).toHaveTextContent('worked out')
+    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const AnExchangeWithNoAmountIn = meta.story({
+  args: args('$dollars > $cash 100'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('needed')).toBeVisible()
+    await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
+  },
+})
+
 export const AnUnfinishedTransfer = meta.story({
   args: args('$cash >'),
   play: async ({ canvas }) => {

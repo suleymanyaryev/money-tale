@@ -54,6 +54,7 @@ describe('entering several lines', () => {
       fromWalletId: 'cash',
       toWalletId: 'home',
       amountOut: 52_000,
+      amountIn: null,
       tagIds: [],
       note: '',
     }

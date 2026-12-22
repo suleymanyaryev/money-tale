@@ -286,6 +286,32 @@ export const ATransfer = meta.story({
   },
 })
 
+const exchanged = { ...transferHalf, tagIds: [], note: '' }
+const dollarsOut = row('b', {
+  ...exchanged,
+  walletId: 'dollars',
+  amount: -10_000,
+  rate: 19.2,
+  otherWalletId: 'cash',
+  otherAmount: 195_000,
+})
+const manatIn = row('c', {
+  ...exchanged,
+  amount: 195_000,
+  otherWalletId: 'dollars',
+  otherAmount: -10_000,
+})
+
+export const AnExchange = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), dollarsOut, manatIn], -2000) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+    await expect(
+      canvas.getByRole('button', { name: /Dollars → Cash.*−100\.00 USD.*\+1,950\.00 TMT/ }),
+    ).toBeVisible()
+  },
+})
+
 export const OneWalletsHalfOfATransfer = meta.story({
   args: { card: card([outHalf], -52_000, { inMain: false }), showWallet: false },
   play: async ({ canvas }) => {

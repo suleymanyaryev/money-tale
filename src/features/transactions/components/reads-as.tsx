@@ -2,6 +2,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { dayHeading } from '../logic/days'
+import { exchangeRateText } from '../logic/exchange-rate'
 import { listRate, type RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
@@ -124,11 +125,49 @@ function rateRows(
   ]
 }
 
+function exchangeRows({
+  toCurrency,
+  currency,
+  amountIn,
+  exchangeRate,
+  rateSource,
+}: TransferFields): ReadsAsField[] {
+  if (!toCurrency || toCurrency === currency) {
+    return []
+  }
+  return [
+    transferAmount(
+      'Amount in',
+      amountIn,
+      toCurrency,
+      rateSource === 'typed' ? 'worked out' : 'typed',
+    ),
+    {
+      field: 'Rate',
+      value: exchangeRate ? exchangeRateText(exchangeRate) : '—',
+      source: (exchangeRate && rateSource) ?? '',
+      muted: !exchangeRate,
+    },
+  ]
+}
+
+const transferAmount = (
+  field: string,
+  amount: number | undefined,
+  currency: CurrencyCode,
+  source: string,
+): ReadsAsField =>
+  amount === undefined
+    ? { field, value: 'needed', source: '', warn: true }
+    : { field, value: `${formatAmount(amount, currency)} ${currency}`, source }
+
 function transferRows(
-  { fromWalletId, toWalletId, amountOut, currency, tagIds, date, dateSource, note }: TransferFields,
+  fields: TransferFields,
   wallets: ReadsAsProps['wallets'],
   tags: MarkerNames['tags'],
 ): ReadsAsField[] {
+  const { fromWalletId, toWalletId, amountOut, currency, tagIds, date, dateSource, note } = fields
+  const exchange = exchangeRows(fields)
   const side = (field: 'From' | 'To', walletId: string | undefined): ReadsAsField => {
     const wallet = wallets.find(({ id }) => id === walletId)
     return wallet
@@ -138,13 +177,8 @@ function transferRows(
   return [
     side('From', fromWalletId),
     side('To', toWalletId),
-    amountOut === undefined
-      ? { field: 'Amount', value: 'needed', source: '', warn: true }
-      : {
-          field: 'Amount',
-          value: `${formatAmount(amountOut, currency)} ${currency}`,
-          source: 'typed',
-        },
+    transferAmount(exchange.length > 0 ? 'Amount out' : 'Amount', amountOut, currency, 'typed'),
+    ...exchange,
     {
       field: 'Tags',
       value: tagsText(tagIds, tags) || '—',
