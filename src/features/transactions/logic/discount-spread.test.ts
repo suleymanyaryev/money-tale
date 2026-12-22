@@ -120,19 +120,19 @@ describe('spreading a discount', () => {
       expect(Math.max(...after)).toBeLessThan(0)
       for (const { id, amount } of lines) {
         const line = changed.get(id)
-        expect(line ? line.priceBeforeDiscount === amount && line.amount > amount : true).toBe(true)
+        expect(!line || (line.priceBeforeDiscount === amount && line.amount > amount)).toBe(true)
       }
     }
     expect(done).toBeGreaterThan(1000)
   })
 })
 
-describe('a refused discount', () => {
-  const reasonOf = (lines: Line[], discount: Parameters<typeof spreadDiscount>[1]) => {
-    const result = spreadDiscount(lines, discount)
-    return result.ok ? undefined : result.reason
-  }
+const reasonOf = (lines: Line[], discount: Parameters<typeof spreadDiscount>[1]) => {
+  const result = spreadDiscount(lines, discount)
+  return result.ok ? undefined : result.reason
+}
 
+describe('a refused discount', () => {
   it('needs a line it can cover', () => {
     const none = 'There is no line to discount.'
     expect(reasonOf([], { percent: '10' })).toBe(none)

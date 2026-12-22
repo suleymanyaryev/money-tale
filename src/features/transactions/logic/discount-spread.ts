@@ -36,10 +36,8 @@ export function spreadDiscount(lines: Line[], discount: Discount): Spread {
   const price = -covered.reduce((sum, { amount }) => sum + amount, 0)
   // A share times the discount can be more than a number holds exactly.
   const cuts = covered.map(({ amount }) => Number((BigInt(-amount) * BigInt(off)) / BigInt(price)))
-  const largest = covered.reduce(
-    (best, { amount }, at) => (amount < covered[best]!.amount ? at : best),
-    0,
-  )
+  const amounts = covered.map(({ amount }) => amount)
+  const largest = amounts.indexOf(Math.min(...amounts))
   cuts[largest]! += off - cuts.reduce((sum, cut) => sum + cut, 0)
   if (cuts[largest]! >= -covered[largest]!.amount) {
     return { ok: false, reason: 'The discount would take a line to zero.' }

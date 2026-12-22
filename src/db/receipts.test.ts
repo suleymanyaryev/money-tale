@@ -299,16 +299,19 @@ describe('the lines of a receipt', () => {
   })
 })
 
-describe('a discount on the receipt', () => {
-  /** Takes 100 off every line it is given. */
-  const takeOne = (lines: DiscountableLine[]) =>
-    lines.map(({ id, amount, priceBeforeDiscount }) => ({
-      id,
-      amount: amount + 100,
-      priceBeforeDiscount: priceBeforeDiscount ?? amount,
-    }))
-  const prices = async () => (await stored()).map((row) => [row.amount, row.price_before_discount])
+/** Takes 100 off every line it is given. */
+const takeOne = (lines: DiscountableLine[]) =>
+  lines.map(({ id, amount, priceBeforeDiscount }) => ({
+    id,
+    amount: amount + 100,
+    priceBeforeDiscount: priceBeforeDiscount ?? amount,
+  }))
+const prices = async () => {
+  const rows = await stored()
+  return rows.map((row) => [row.amount, row.price_before_discount])
+}
 
+describe('a discount on the receipt', () => {
   it('gets the lines by position, with their currency and that of the header', async () => {
     await tx.execute(
       'INSERT INTO rates (id, currency, start_date, rate, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',

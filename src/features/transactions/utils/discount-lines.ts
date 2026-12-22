@@ -6,6 +6,9 @@ import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { spreadDiscount, type Discount } from '../logic/discount-spread'
 
+const sumOf = (lines: { amount: number }[]) =>
+  lines.reduce((total, { amount }) => total + amount, 0)
+
 export async function discountLines(discount: Discount, currency: CurrencyCode) {
   const done = await discountReceipt((lines) => {
     const spread = spreadDiscount(lines, discount)
@@ -15,11 +18,9 @@ export async function discountLines(discount: Discount, currency: CurrencyCode) 
     return spread.lines
   })
   const { before, after } = done
-  const sum = (lines: { amount: number }[]) =>
-    lines.reduce((total, { amount }) => total + amount, 0)
   const off = discount.percent
     ? `${discount.percent} %`
-    : `${formatAmount(sum(after) - sum(before), currency)} ${currency}`
+    : `${formatAmount(sumOf(after) - sumOf(before), currency)} ${currency}`
   showMessage(`${off} off ${after.length} ${after.length === 1 ? 'line' : 'lines'}.`, () =>
     undo(() => undoDiscount(done)),
   )
