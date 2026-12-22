@@ -61,7 +61,8 @@ export function readItem(
     change: {
       itemId,
       ...(product ? { productId: product.id } : leavesProduct && { productId: null }),
-      ...(row.categoryId === null && usualCategory(itemId, product, lists)),
+      // An income category would turn the sign of a saved amount.
+      ...(!row.saved && row.categoryId === null && usualCategory(itemId, product, lists)),
       ...(takesUnit && usualUnit(itemId, product, lists)),
     },
   }

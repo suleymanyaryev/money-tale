@@ -764,15 +764,24 @@ describe('the item cell', () => {
     expect(change('', row)).toEqual({ itemId: null, productId: null })
   })
 
-  it('fills a missing category from the product, else from its item', () => {
-    expect(change('persil 3kg', { categoryId: null })).toMatchObject({ categoryId: 'laundry' })
-    expect(change('ariel 4kg', { categoryId: null })).toMatchObject({ categoryId: 'household' })
-    expect(change('potato', { categoryId: null })).toEqual({ itemId: 'potato', categoryId: 'food' })
+  it('fills a missing category of a row not saved yet from the product, else from its item', () => {
+    const unsaved = { saved: false, categoryId: null }
+    expect(change('persil 3kg', unsaved)).toMatchObject({ categoryId: 'laundry' })
+    expect(change('ariel 4kg', unsaved)).toMatchObject({ categoryId: 'household' })
+    expect(change('potato', unsaved)).toEqual({ itemId: 'potato', categoryId: 'food' })
+  })
+
+  it('leaves a missing category of a saved row, where it could turn the sign of the amount', () => {
+    expect(change('potato', { categoryId: null })).toEqual({ itemId: 'potato' })
+    expect(change('persil 3kg', { categoryId: null })).toEqual({
+      itemId: 'powder',
+      productId: 'persil',
+    })
   })
 
   it('does not fill a category archived since', () => {
     const lastUsed = { ...withProducts.lastUsed, lastCategories: { potato: 'old', powder: 'old' } }
-    const row = { ...full, categoryId: null }
+    const row = { ...full, saved: false, categoryId: null }
     expect(readCell('item', 'potato', { ...withProducts, lastUsed }, row)).toEqual({
       ok: true,
       change: { itemId: 'potato' },

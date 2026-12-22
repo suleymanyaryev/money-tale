@@ -23,8 +23,7 @@ Spec: `../spec.md` (What a transaction may hold; The grid: Item cell, Filling in
 
 Choices where the spec is silent:
 
-- A pick fills the category only where the row has none, on a saved row too. A category the row has is never replaced. An archived category is not filled.
-- Filling the category of a saved row leaves its "to finish" mark, as setting the category by hand does. An income category turns the sign of the amount, as it does by hand; the number stays.
+- A pick fills the category only on a row that is not saved yet, and only where it has none. An archived category is not filled. A pick first filled it on a saved row too; the code review took that back, because an income category would turn the sign of a saved amount.
 - A product with no usual unit fills no unit, not the unit of its item, as in the quick line.
 - Picking the item of the product the row has keeps the product. Emptying the cell is how to drop it.
 - The details show the item in the Item row, as the product has its own row, but editing the Item row starts from the product's name, which is what the field holds.
