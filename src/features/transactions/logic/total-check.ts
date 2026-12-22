@@ -14,6 +14,15 @@ export interface TotalCheck {
   verdict: Verdict
 }
 
+export interface SavedReceipt {
+  id: string
+  shopId: string | null
+  walletId: string
+  /** Minor units of the wallet's currency. */
+  printedTotal: number | null
+  lines: { walletId: string; amount: number }[]
+}
+
 export function totalCheck(
   lines: { walletId: string; amount: number }[],
   receipt: { walletId: string; printedTotal: number | null },

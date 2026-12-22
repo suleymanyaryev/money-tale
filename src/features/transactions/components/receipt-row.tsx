@@ -1,0 +1,61 @@
+import { ChevronDown, ChevronRight, ReceiptText } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { cn } from '@/shared/lib/cn'
+import type { CurrencyCode } from '@/shared/money/currencies'
+import { receiptStop, type ReceiptEntry } from '../logic/day-entries'
+import { signedAmount } from '../logic/details'
+import { linesText, receiptName } from '../logic/receipt-text'
+import { useList } from '../stores/list'
+import { foldReceipt, noteReceiptRow } from '../utils/fold-receipt'
+
+interface ReceiptRowProps {
+  receipt: ReceiptEntry
+  shops: { id: string; name: string }[]
+  currency: CurrencyCode
+  tabbable: boolean
+  /** The rows of its lines. */
+  children: ReactNode
+}
+
+export function ReceiptRow({ receipt, shops, currency, tabbable, children }: ReceiptRowProps) {
+  const { id, shopId, lines, total, open, unfolded } = receipt
+  const Arrow = unfolded ? ChevronDown : ChevronRight
+  // Once it leaves the list, with its month or its last line, the keyboard is not on it.
+  useEffect(
+    () => () =>
+      useList.setState(({ receiptRow }) => ({
+        receiptRow: receiptRow === id ? undefined : receiptRow,
+      })),
+    [id],
+  )
+
+  return (
+    <li>
+      <button
+        type="button"
+        id={receiptStop(id)}
+        aria-expanded={unfolded}
+        tabIndex={tabbable ? 0 : -1}
+        onFocus={() => noteReceiptRow(id)}
+        onClick={() => foldReceipt(id, !unfolded)}
+        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint"
+      >
+        <span className="grid size-8 place-content-center rounded-lg border border-field">
+          <ReceiptText size={18} aria-hidden />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">{receiptName(shopId, shops)}</span>{' '}
+          <span className="flex items-center gap-1 text-[13px] text-muted">
+            <Arrow size={13} aria-hidden />
+            {linesText(lines.length)}
+            {open && ', open'}
+          </span>
+        </span>{' '}
+        <span className={cn('tabular-nums', total > 0 ? 'text-good' : 'text-danger')}>
+          {signedAmount(total, currency)}
+        </span>
+      </button>
+      {unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
+    </li>
+  )
+}

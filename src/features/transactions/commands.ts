@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { openReceiptQuery } from '@/db/receipts'
+import { transactionsByIdsQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
@@ -15,7 +16,7 @@ import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { openAdd } from './utils/open-add'
-import { closeReceipt, startReceipt } from './utils/receipt-actions'
+import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -33,6 +34,13 @@ export function useTransactionsCommands() {
   const activePane = usePaneStore((state) => state.activeNumber)
   // The add pane and the details are both pane 2; the details show while a transaction is chosen.
   const inGrid = activePane === 2 && !chosenId
+  const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
+  const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
+    ({ id }) => id === targetId,
+  )
+  const receiptRow = useList((state) => state.receiptRow)
+  // An id and not the row, which is new on every render and would offer the commands without end.
+  const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
@@ -73,6 +81,18 @@ export function useTransactionsCommands() {
           void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
         },
       },
+      ...(continuable
+        ? [
+            {
+              id: 'continue-receipt',
+              title: 'Receipt: continue',
+              run: () => {
+                goToList()
+                void continueReceipt(continuable)
+              },
+            },
+          ]
+        : []),
       {
         id: 'clear-batch',
         title: 'Add pane: clear the batch',
@@ -134,6 +154,7 @@ export function useTransactionsCommands() {
   }, [
     activePane,
     chosenId,
+    continuable,
     date,
     dateMonth,
     gridRowId,

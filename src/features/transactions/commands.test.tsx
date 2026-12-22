@@ -21,16 +21,27 @@ vi.mock('./utils/details-selection', () => ({ enterDetails }))
 const open = vi.hoisted(() => ({ rows: [] as { date: string }[] }))
 const startReceipt = vi.hoisted(() => vi.fn())
 const closeReceipt = vi.hoisted(() => vi.fn())
+const continueReceipt = vi.hoisted(() => vi.fn())
 const wallets = vi.hoisted(() => ({
   query: {},
   rows: [] as { id: string; archived: number }[],
 }))
+const rows = vi.hoisted(() => ({
+  query: {},
+  stored: [] as { id: string; receiptId: string | null }[],
+}))
+vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: object) => (query === wallets.query ? wallets.rows : open.rows),
+  useLiveQuery: (query: object) => {
+    if (query === rows.query) {
+      return rows.stored
+    }
+    return query === wallets.query ? wallets.rows : open.rows
+  },
 }))
-vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt }))
+vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
 vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
@@ -43,12 +54,14 @@ beforeEach(() => {
   enterDetails.mockReset()
   startReceipt.mockReset()
   closeReceipt.mockReset()
+  continueReceipt.mockReset()
+  rows.stored = []
   open.rows = []
   wallets.rows = [
     { id: 'old', archived: 1 },
     { id: 'cash', archived: 0 },
   ]
-  useList.setState({ month: undefined, chosen: undefined })
+  useList.setState({ month: undefined, chosen: undefined, receiptRow: undefined })
   useGrid.setState({ selected: undefined })
   usePaneStore.setState({ activeNumber: 1 })
 })
@@ -180,5 +193,38 @@ describe('prefix r', () => {
     wallets.rows = []
     renderHook(() => useTransactionsCommands())
     expect(titles()).not.toContain('Receipt: start')
+  })
+})
+
+const offered = () => {
+  cleanup()
+  renderHook(() => useTransactionsCommands())
+  return titles().includes('Receipt: continue')
+}
+
+describe('continuing a receipt', () => {
+  it('is offered while the row of a receipt has the keyboard', () => {
+    useList.setState({ receiptRow: 'r1' })
+    command('Receipt: continue').run()
+    expect(continueReceipt).toHaveBeenCalledWith('r1')
+    usePaneStore.setState({ activeNumber: 3 })
+    expect(offered()).toBe(false)
+  })
+
+  it('is offered for a receipt line chosen in the list or the grid, and no other', () => {
+    rows.stored = [
+      { id: 'milk', receiptId: 'r1' },
+      { id: 'taxi', receiptId: null },
+    ]
+    expect(offered()).toBe(false)
+    useList.setState({ chosen: 'taxi' })
+    expect(offered()).toBe(false)
+    useList.setState({ chosen: 'milk' })
+    expect(offered()).toBe(true)
+
+    useList.setState({ chosen: undefined })
+    usePaneStore.setState({ activeNumber: 2 })
+    useGrid.setState({ selected: { rowId: 'milk', col: 0 } })
+    expect(offered()).toBe(true)
   })
 })

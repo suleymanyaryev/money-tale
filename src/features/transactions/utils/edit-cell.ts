@@ -17,6 +17,7 @@ import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
+import { unfoldOpenReceipt } from './fold-receipt'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
@@ -152,6 +153,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
   })
   if (filled.onReceipt) {
+    unfoldOpenReceipt()
     useBatch.setState({ newLine: id })
   }
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.

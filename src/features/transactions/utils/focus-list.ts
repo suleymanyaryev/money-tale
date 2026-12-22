@@ -4,7 +4,9 @@ const list = () => document.querySelector<HTMLElement>('section[aria-label="Tran
 
 export function focusList() {
   useDetails.setState({ focus: false })
-  const row = list()?.querySelector<HTMLElement>('[id^="transaction-"][tabindex="0"]')
+  const row = list()?.querySelector<HTMLElement>(
+    ':is([id^="transaction-"], [id^="receipt-row-"])[tabindex="0"]',
+  )
   // A month with no transactions has no row; the list still takes the keys.
   ;(row ?? list())?.focus()
 }

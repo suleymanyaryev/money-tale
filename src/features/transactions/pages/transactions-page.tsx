@@ -28,6 +28,7 @@ import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useReceipts } from '../hooks/use-receipts'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
@@ -62,6 +63,7 @@ export function TransactionsPage() {
   const listWallet = useList((state) => state.walletId)
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
+  const unfolded = useList((state) => state.unfolded)
   const paneOpen = useList((state) => state.paneOpen)
   const newSingleId = useBatch((state) => state.ids.at(-1))
   const newLineId = useBatch((state) => state.newLine)
@@ -70,6 +72,9 @@ export function TransactionsPage() {
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsByIdsQuery(chosenId ? [chosenId] : []))
+
+  const chosenReceiptId = chosenRows?.[0]?.receiptId
+  const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
 
   if (
     !wallets ||
@@ -132,7 +137,10 @@ export function TransactionsPage() {
               itemNames={itemNames}
               names={names}
               month={month}
-              cards={dayCards(rows, today, !shownWallet)}
+              cards={dayCards(rows, today, !shownWallet, {
+                openId: receipt?.id ?? undefined,
+                unfolded,
+              })}
               addingDate={adding ? enteringDate : undefined}
               newId={adding ? newId : undefined}
             />
@@ -183,6 +191,7 @@ export function TransactionsPage() {
               <div className="px-5 pt-4 pb-5">
                 <DetailsPane
                   row={chosen}
+                  receipt={chosenReceipt}
                   today={today}
                   looks={looks}
                   items={items}

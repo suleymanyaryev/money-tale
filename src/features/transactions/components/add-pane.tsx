@@ -15,6 +15,7 @@ import { focusBatch, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { BatchCards } from './batch-cards'
 import { BatchGrid } from './batch-grid'
+import { ClosedReceipts } from './closed-receipts'
 import { QuickLine } from './quick-line'
 import { Slip } from './slip'
 
@@ -91,12 +92,15 @@ export function AddPane({
             names={names}
           />
         ) : (
-          <BatchCards
-            wallets={wallets}
-            date={date}
-            walletId={walletId}
-            rows={rows.filter(({ saved }) => saved)}
-          />
+          <div>
+            <BatchCards
+              wallets={wallets}
+              date={date}
+              walletId={walletId}
+              rows={rows.filter(({ saved }) => saved)}
+            />
+            <ClosedReceipts shops={names.shops} wallets={wallets} />
+          </div>
         )}
 
         <BatchGrid
