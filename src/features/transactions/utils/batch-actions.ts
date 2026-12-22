@@ -1,4 +1,5 @@
-import { rejectionKey } from '../logic/cell-value'
+import { gridFields, rejectionKey, type GridRow } from '../logic/cell-value'
+import { repeated, type EmptyRow } from '../logic/grid-rows'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { focusFirstField, selectCell } from './grid-selection'
@@ -32,16 +33,20 @@ export function clearBatch() {
   }
 }
 
-export function addEmptyRow(onReceipt: boolean) {
+function addUnsaved(row: EmptyRow) {
   const id = `empty-${crypto.randomUUID()}`
-  useBatch.setState(({ ids, empty }) => ({
-    ids: [...ids, id],
-    empty: {
-      ...empty,
-      [id]: { itemId: null, amount: null, categoryId: null, note: '', onReceipt },
-    },
-  }))
+  useBatch.setState(({ ids, empty }) => ({ ids: [...ids, id], empty: { ...empty, [id]: row } }))
   // Not openAdd, which would move the cursor to the quick line.
   showAddPane()
+  return id
+}
+
+export function addEmptyRow(onReceipt: boolean) {
+  const id = addUnsaved({ itemId: null, amount: null, categoryId: null, note: '', onReceipt })
   selectCell(id, 0)
+}
+
+export function repeatRow(row: GridRow, onReceipt: boolean) {
+  const rowId = addUnsaved(repeated(row, onReceipt))
+  useGrid.setState({ selected: { rowId, col: gridFields.indexOf('amount') }, editing: '' })
 }
