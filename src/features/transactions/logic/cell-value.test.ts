@@ -26,6 +26,7 @@ const lists = {
   ],
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+  units: [],
 }
 
 const baseRow: GridRow = {

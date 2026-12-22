@@ -24,6 +24,18 @@ export const migrations: Migration[] = [
     },
   },
   { version: 2, up: insertStartingCategories },
+  {
+    version: 3,
+    up: async (tx) => {
+      const now = new Date().toISOString()
+      for (const measure of ['kg', 'g', 'l', 'ml', 'm', 'm2']) {
+        await tx.execute(
+          'INSERT INTO units (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+          [measure, measure, now, now],
+        )
+      }
+    },
+  },
 ]
 
 export class DatabaseTooNewError extends Error {

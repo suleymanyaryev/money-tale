@@ -22,6 +22,7 @@ interface CellEditorProps {
     events: { id: string; name: string }[]
     shops: { id: string; name: string }[]
     tags: { id: string; name: string }[]
+    units: { id: string; name: string }[]
     onReceipt?: boolean
   }
   /** Leaving the field in any way ends the edit, also a click elsewhere. */

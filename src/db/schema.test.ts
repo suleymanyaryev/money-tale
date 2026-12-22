@@ -70,6 +70,10 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       receipt_id: 'TEXT',
       position: 'INTEGER',
       price_before_discount: 'INTEGER',
+      quantity: 'INTEGER',
+      unit_id: 'TEXT',
+      size_quantity: 'INTEGER',
+      size_unit_id: 'TEXT',
     },
   },
   local_items: {
@@ -80,6 +84,10 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       created_at: 'TEXT',
       updated_at: 'TEXT',
     },
+  },
+  local_units: {
+    view: 'units',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
   },
   local_people: {
     view: 'people',

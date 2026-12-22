@@ -21,6 +21,7 @@ const lists = {
   tags: [{ id: 'gift', name: 'gift' }],
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+  units: [],
 }
 
 afterEach(cleanup)

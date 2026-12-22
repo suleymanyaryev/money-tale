@@ -1,14 +1,18 @@
 import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { quantityText } from './quantity-text'
 
 export const detailFields = [
   'item',
   'category',
   'amount',
+  'quantity',
+  'price per unit',
   'before discount',
   'wallet',
   'people',
@@ -24,6 +28,20 @@ export type DetailField = (typeof detailFields)[number]
 
 export const signedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
+
+/** Empty with no quantity. */
+export function pricePerUnitText(
+  { amount, quantity, unitId }: ListedTransaction,
+  units: { id: string; name: string }[],
+  currency: CurrencyCode,
+) {
+  if (quantity === null) {
+    return ''
+  }
+  const price = `${formatAmount(pricePerUnit(Math.abs(amount), quantity), currency)} ${currency}`
+  const unit = units.find(({ id }) => id === unitId)?.name
+  return unit ? `${price} per ${unit}` : price
+}
 
 export const detailDate = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', {
@@ -57,6 +75,12 @@ export function storedAs(
     }
     case 'amount': {
       return `${signedAmount(row.amount, currency)}, money ${row.amount > 0 ? 'in' : 'out'}`
+    }
+    case 'quantity': {
+      return row.quantity === null ? 'none' : `${row.quantity} thousandths`
+    }
+    case 'price per unit': {
+      return 'worked out, not kept'
     }
     case 'before discount': {
       return row.priceBeforeDiscount === null
@@ -120,20 +144,22 @@ interface Names {
   tags: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+  units: { id: string; name: string }[]
 }
 
 /**
  * The transaction in the quick line's shorthand. The order keeps every name apart from the next:
- * an amount ends the item, and a marker ends a category or a wallet.
+ * a quantity or an amount ends the item, and a marker ends a category or a wallet.
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, categories, wallets, people, tags, events, shops }: Names,
+  { items, categories, wallets, people, tags, events, shops, units }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   return [
     items.find(({ id }) => id === row.itemId)?.name,
+    row.quantity !== null && `x${quantityText(row, units)}`,
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,

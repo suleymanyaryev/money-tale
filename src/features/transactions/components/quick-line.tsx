@@ -38,6 +38,7 @@ interface QuickLineProps {
   items: { id: string; name: string }[]
   names: MarkerNames
   lastCategories: Record<string, string>
+  lastUnits: Record<string, string>
   date: string
   walletId: string
   /** Missing when no receipt is open. */
@@ -64,6 +65,7 @@ export function QuickLine({
   items,
   names,
   lastCategories,
+  lastUnits,
   date,
   walletId,
   receipt,
@@ -95,6 +97,7 @@ export function QuickLine({
       items,
       ...names,
       lastCategories,
+      lastUnits,
       date,
       walletId,
       receipt,

@@ -30,6 +30,8 @@ interface AddPaneProps {
   names: MarkerNames
   /** The category last used with each item, by item id. */
   lastCategories: Record<string, string>
+  /** The unit last used with each item, by item id. */
+  lastUnits: Record<string, string>
   looks: Map<string, CategoryLook>
   /** The date and wallet for single lines, kept while a receipt is open. */
   date: string
@@ -47,6 +49,7 @@ export function AddPane({
   items,
   names,
   lastCategories,
+  lastUnits,
   looks,
   date,
   walletId,
@@ -130,6 +133,7 @@ export function AddPane({
           items={items}
           names={names}
           lastCategories={lastCategories}
+          lastUnits={lastUnits}
           date={top.date}
           walletId={top.walletId}
           receipt={receipt}

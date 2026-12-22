@@ -21,8 +21,14 @@ const meta = preview.meta({
       tags: [{ id: 'home-ag', name: 'home-ag' }],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+      units: [
+        { id: 'kg', name: 'kg' },
+        { id: 'unit-pack', name: 'pack' },
+        { id: 'unit-item', name: 'item' },
+      ],
     },
     lastCategories: {},
+    lastUnits: {},
     date: '2026-12-18',
     walletId: 'cash',
     today: '2026-12-18',
@@ -63,6 +69,14 @@ export const WithSuggestions = meta.story({
   },
 })
 
+export const WithUnitSuggestions = meta.story({
+  args: { initialText: 'potato 300 x2 pa' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('option', { name: 'pack' })).toBeVisible()
+    await expect(canvas.getByRole('option', { name: 'Create unit “pa”' })).toBeVisible()
+  },
+})
+
 export const SuggestionsMoveNothing = meta.story({
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
@@ -82,6 +96,7 @@ export const SuggestionsMoveNothing = meta.story({
       ['#ho', 'home-ag'],
       ['^ra', 'Ramadan 2026'],
       ['shop:ak', 'Ak gaya'],
+      ['x2 pac', 'pack'],
     ] as const) {
       await userEvent.type(input, name)
       await expect(canvas.getByRole('option', { name: option })).toBeVisible()

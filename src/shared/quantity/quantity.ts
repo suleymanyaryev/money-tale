@@ -1,0 +1,40 @@
+/** The built-in units, by their fixed ids, which are also their names. `factor` is to the base of the kind. */
+export const measures = {
+  kg: { kind: 'mass', factor: 1 },
+  g: { kind: 'mass', factor: 0.001 },
+  l: { kind: 'volume', factor: 1 },
+  ml: { kind: 'volume', factor: 0.001 },
+  m: { kind: 'length', factor: 1 },
+  m2: { kind: 'area', factor: 1 },
+} as const
+
+/** Any other unit is a counted one. */
+export const isMeasure = (unitId: string) => Object.hasOwn(measures, unitId)
+
+export type ParsedQuantity = { ok: true; thousandths: number } | { ok: false; reason: string }
+
+/** Reads typed text into whole thousandths from its digits, never by multiplying a decimal number. */
+export function parseQuantity(text: string): ParsedQuantity {
+  const match = /^(\d+)(?:[.,](\d+))?$/.exec(text)
+  if (!match) {
+    return { ok: false, reason: 'Type a number, such as 1.21.' }
+  }
+  const [, whole, fraction = ''] = match
+  if (fraction.length > 3) {
+    return { ok: false, reason: 'Use at most 3 decimals.' }
+  }
+  const thousandths = Number(whole + fraction.padEnd(3, '0'))
+  if (!Number.isSafeInteger(thousandths)) {
+    return { ok: false, reason: 'That quantity is too large.' }
+  }
+  return thousandths > 0
+    ? { ok: true, thousandths }
+    : { ok: false, reason: 'Type a quantity above zero.' }
+}
+
+/** What parseQuantity reads back to the same quantity. */
+export const formatQuantity = (thousandths: number) => String(thousandths / 1000)
+
+/** Rounded to whole minor units, for showing only. `minor` is unsigned. */
+export const pricePerUnit = (minor: number, thousandths: number) =>
+  Math.round((minor * 1000) / thousandths)

@@ -62,6 +62,7 @@ export const appSchema = new Schema({
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
+   * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
    */
   local_transactions: local(
     'transactions',
@@ -81,6 +82,10 @@ export const appSchema = new Schema({
       receipt_id: column.text,
       position: column.integer,
       price_before_discount: column.integer,
+      quantity: column.integer,
+      unit_id: column.text,
+      size_quantity: column.integer,
+      size_unit_id: column.text,
     },
     {
       date: ['date'],
@@ -96,6 +101,12 @@ export const appSchema = new Schema({
   local_items: local('items', {
     name: column.text,
     parent_id: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
+  /** The six built-in measures, whose id is their name, and the counted units the user made. */
+  local_units: local('units', {
+    name: column.text,
     created_at: column.text,
     updated_at: column.text,
   }),
@@ -221,11 +232,21 @@ export interface Database {
     receipt_id: string | null
     position: number | null
     price_before_discount: number | null
+    quantity: number | null
+    unit_id: string | null
+    size_quantity: number | null
+    size_unit_id: string | null
   }
   items: {
     id: string
     name: string
     parent_id: string | null
+    created_at: string
+    updated_at: string
+  }
+  units: {
+    id: string
+    name: string
     created_at: string
     updated_at: string
   }

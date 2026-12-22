@@ -32,6 +32,7 @@ const listOf = {
   tag: 'tags',
   event: 'events',
   shop: 'shops',
+  unit: 'units',
 } as const
 
 type KeptField = CellField | 'finish'

@@ -9,9 +9,11 @@ import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
 import {
   lastCategoryOfItemsQuery,
+  lastUnitOfItemsQuery,
   transactionsByIdsQuery,
   transactionsOfMonthQuery,
 } from '@/db/transactions'
+import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useMainCurrency } from '@/features/currencies'
@@ -53,7 +55,9 @@ export function TransactionsPage() {
   const tags = useLiveQuery(tagsQuery)
   const events = useLiveQuery(eventsQuery)
   const shops = useLiveQuery(shopsQuery)
+  const units = useLiveQuery(unitsQuery)
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
+  const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
@@ -85,7 +89,9 @@ export function TransactionsPage() {
     !tags ||
     !events ||
     !shops ||
+    !units ||
     !lastCategoryRows ||
+    !lastUnitRows ||
     !rates ||
     !main ||
     !rows ||
@@ -96,7 +102,7 @@ export function TransactionsPage() {
     return null
   }
 
-  const names = { people, tags, events, shops }
+  const names = { people, tags, events, shops, units }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -105,6 +111,7 @@ export function TransactionsPage() {
   const lastCategories = Object.fromEntries(
     lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
   )
+  const lastUnits = Object.fromEntries(lastUnitRows.map(({ itemId, unitId }) => [itemId, unitId]))
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
   const { total, missing } = walletsTotal(wallets, rates, main.code)
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
@@ -164,6 +171,7 @@ export function TransactionsPage() {
                   items={items}
                   names={names}
                   lastCategories={lastCategories}
+                  lastUnits={lastUnits}
                   looks={looks}
                   date={date}
                   walletId={walletId}

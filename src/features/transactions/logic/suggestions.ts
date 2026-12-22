@@ -16,13 +16,14 @@ interface Lists {
   tags: { name: string }[]
   events: { name: string }[]
   shops: { name: string }[]
+  units: { name: string }[]
 }
 
-export type CreatableList = 'item' | 'person' | 'tag' | 'event' | 'shop'
+export type CreatableList = 'item' | 'person' | 'tag' | 'event' | 'shop' | 'unit'
 
 export type ListName = CreatableList | 'category' | 'wallet'
 
-const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop'])
+const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop', 'unit'])
 
 const isCreatable = (list: ListName): list is CreatableList => creatable.has(list)
 
@@ -48,6 +49,7 @@ export function suggestionsFor(
     event: lists.events,
     shop: lists.shops,
     tag: lists.tags,
+    unit: lists.units,
   }
   const rank = (name: string) => {
     const lower = name.toLowerCase()

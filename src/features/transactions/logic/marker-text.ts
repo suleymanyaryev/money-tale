@@ -2,12 +2,13 @@ import { oneWord } from '@/shared/names/one-word'
 
 type Named = { id: string; name: string }[]
 
-/** The lists that `@`, `#`, `^` and `shop:` name, always in this order. */
+/** The lists that `@`, `#`, `^` and `shop:` name, always in this order, and the units of a quantity. */
 export interface MarkerNames {
   people: Named
   tags: Named
   events: { id: string; name: string; startDate: string | null; endDate: string | null }[]
   shops: Named
+  units: Named
 }
 
 const markedText = (marker: string, ids: string[], list: Named) =>

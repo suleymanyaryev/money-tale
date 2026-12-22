@@ -12,6 +12,11 @@ interface SuggestionPopoverProps {
   className: string
 }
 
+const labelOf = ({ name, create }: Suggestion) => {
+  const noun = create === 'unit' ? 'unit ' : ''
+  return create ? `Create ${noun}“${name}”` : name
+}
+
 export function SuggestionPopover({
   suggestions,
   highlight,
@@ -60,7 +65,7 @@ export function SuggestionPopover({
                   : 'font-semibold',
               )}
             >
-              {suggestion.create ? `Create “${suggestion.name}”` : suggestion.name}
+              {labelOf(suggestion)}
             </span>
           </li>
         ))}

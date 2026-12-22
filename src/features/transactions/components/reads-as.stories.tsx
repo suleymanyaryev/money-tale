@@ -18,6 +18,11 @@ const tags = [
 ]
 const events = [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }]
 const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
+const units = [
+  { id: 'kg', name: 'kg' },
+  { id: 'unit-pack', name: 'pack' },
+  { id: 'unit-item', name: 'item' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -28,7 +33,7 @@ const args = (text: string, receipt?: ReceiptValues) => ({
   categories,
   wallets,
   items,
-  names: { people, tags, events, shops },
+  names: { people, tags, events, shops, units },
   reading: readQuickLine({
     text,
     categories,
@@ -38,7 +43,9 @@ const args = (text: string, receipt?: ReceiptValues) => ({
     tags,
     events,
     shops,
+    units,
     lastCategories: { potato: 'taxi' },
+    lastUnits: { potato: 'kg' },
     date: '2026-12-18',
     walletId: 'cash',
     receipt,
@@ -89,6 +96,28 @@ export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('last with Potato')).toBeVisible()
+  },
+})
+
+export const WithAQuantity = meta.story({
+  args: args('/taxi x2 pack (40 item) 300'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+  },
+})
+
+export const AUnitFilledFromTheItem = meta.story({
+  args: args('potato x1.21 11.64'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1.21 kg')).toBeVisible()
+    await expect(canvas.getByText('unit last with Potato')).toBeVisible()
+  },
+})
+
+export const AnUnreadableQuantity = meta.story({
+  args: args('potato x2 kg (40 item) 300'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/only a counted unit has a size/)).toBeVisible()
   },
 })
 

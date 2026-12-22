@@ -7,11 +7,13 @@ interface CategoryLabelProps {
   size: number
   /** Written in place of the category name, such as the item. */
   title?: string
+  /** Such as the quantity, after the title. */
+  aside?: string
   /** A smaller second line. */
   details?: string
 }
 
-export function CategoryLabel({ look, size, title, details }: CategoryLabelProps) {
+export function CategoryLabel({ look, size, title, aside, details }: CategoryLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {look ? (
@@ -24,8 +26,16 @@ export function CategoryLabel({ look, size, title, details }: CategoryLabelProps
         />
       )}
       <span className="min-w-0">
-        <span className={cn('block truncate', !look && !title && 'text-caution')}>
-          {title ?? look?.name ?? 'No category'}
+        <span className="flex items-baseline gap-1.5">
+          <span className={cn('truncate', !look && !title && 'text-caution')}>
+            {title ?? look?.name ?? 'No category'}
+          </span>
+          {aside && (
+            <span className="shrink-0 text-[13px] font-normal text-muted tabular-nums">
+              {' '}
+              {aside}
+            </span>
+          )}
         </span>
         {details && (
           <span className="block truncate text-[13px] font-normal text-muted">{details}</span>

@@ -19,6 +19,12 @@ export interface ListedTransaction {
   toFinish: number
   /** Signed like the amount. */
   priceBeforeDiscount: number | null
+  /** Whole thousandths. */
+  quantity: number | null
+  unitId: string | null
+  /** What is inside one counted unit, in whole thousandths. */
+  sizeQuantity: number | null
+  sizeUnitId: string | null
   createdAt: string
   receiptId: string | null
   /** The line's place in its receipt. */

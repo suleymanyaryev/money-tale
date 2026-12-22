@@ -9,6 +9,37 @@ const meta = async (tx: ReturnType<typeof testDb>, id: string) => {
   return row?.value
 }
 
+const measures = (tx: ReturnType<typeof testDb>) =>
+  tx.getAll<{ id: string; name: string }>('SELECT id, name FROM units')
+const sixMeasures = ['kg', 'g', 'l', 'ml', 'm', 'm2'].map((name) => ({ id: name, name }))
+
+describe('the built-in measures', () => {
+  it('are in a new database, with their names as ids', async () => {
+    const tx = testDb()
+    await runMigrations(tx)
+    expect(await measures(tx)).toEqual(sixMeasures)
+  })
+
+  it('come to a database at the version before, and leave its transactions as they are', async () => {
+    const tx = testDb()
+    await runMigrations(
+      tx,
+      migrations.filter(({ version }) => version <= 2),
+    )
+    await tx.execute('INSERT INTO transactions (id, amount, note) VALUES (?, ?, ?)', [
+      'old',
+      -100,
+      'before',
+    ])
+    const before = await tx.getAll('SELECT * FROM transactions')
+    expect(await measures(tx)).toEqual([])
+
+    await runMigrations(tx)
+    expect(await measures(tx)).toEqual(sixMeasures)
+    expect(await tx.getAll('SELECT * FROM transactions')).toEqual(before)
+  })
+})
+
 describe('runMigrations', () => {
   it('prepares a new database', async () => {
     const tx = testDb()

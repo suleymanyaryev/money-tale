@@ -7,6 +7,8 @@ interface Place {
   field: string
 }
 
+const readOnly = new Set(['quantity', 'price per unit', 'receipt'])
+
 export type DetailsAction =
   { kind: 'select'; at: number } | { kind: 'edit' } | { kind: 'switch' } | { kind: 'list' }
 
@@ -25,7 +27,7 @@ export function detailsKey(
     return { kind: 'select', at: Math.max(0, at - 1) }
   }
   if (is('enter')) {
-    if (field === 'receipt') {
+    if (readOnly.has(field)) {
       return undefined
     }
     return { kind: field === 'finish' ? 'switch' : 'edit' }

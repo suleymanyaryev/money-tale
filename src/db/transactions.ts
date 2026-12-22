@@ -5,6 +5,7 @@ import { db, powerSync } from './database'
 import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { isMeasure } from '@/shared/quantity/quantity'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
@@ -26,6 +27,10 @@ export const transactionColumns = [
   'receipt_id as receiptId',
   'position',
   'price_before_discount as priceBeforeDiscount',
+  'quantity',
+  'unit_id as unitId',
+  'size_quantity as sizeQuantity',
+  'size_unit_id as sizeUnitId',
 ] as const
 
 /**
@@ -79,6 +84,21 @@ export const lastCategoryOfItemsQuery = db
   )
   .$narrowType<{ itemId: string; categoryId: string }>()
 
+/** As `lastCategoryOfItemsQuery`, for the unit. */
+export const lastUnitOfItemsQuery = db
+  .selectFrom('transactions as t')
+  .select(['t.item_id as itemId', 't.unit_id as unitId'])
+  .where('t.item_id', 'is not', null)
+  .where('t.unit_id', 'is not', null)
+  .where('t.created_at', '=', (eb) =>
+    eb
+      .selectFrom('transactions as newer')
+      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
+      .whereRef('newer.item_id', '=', 't.item_id')
+      .where('newer.unit_id', 'is not', null),
+  )
+  .$narrowType<{ itemId: string; unitId: string }>()
+
 export interface TransactionDraft {
   date: string
   walletId: string
@@ -96,6 +116,12 @@ export interface TransactionDraft {
   toFinish: boolean
   /** Unsigned like the amount, and more than it. */
   priceBeforeDiscount?: number | null
+  /** Whole thousandths of the unit. */
+  quantity?: number | null
+  unitId?: string | null
+  /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
+  sizeQuantity?: number | null
+  sizeUnitId?: string | null
 }
 
 export const addTransaction = (draft: TransactionDraft) =>
@@ -131,6 +157,12 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   const tagIds = [...new Set(draft.tagIds)]
   await assertAllExist(tx, tagLinks, tagIds)
 
+  const quantity = await changedQuantity(
+    tx,
+    { quantity: null, unit_id: null, size_quantity: null, size_unit_id: null },
+    draft,
+  )
+
   const rate = await rateOn(tx, wallet.currency, draft.date)
   const now = new Date().toISOString()
   const row: Database['transactions'] = {
@@ -150,6 +182,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     receipt_id: place?.receiptId ?? null,
     position: place?.position ?? null,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    ...quantity,
   }
   await insertRow(tx, row)
   for (const [links, ids] of [
@@ -207,6 +240,8 @@ export async function updateTransaction(
   await assertAllExist(tx, personLinks, changes.personIds)
   await assertAllExist(tx, tagLinks, changes.tagIds)
 
+  const quantity = await changedQuantity(tx, old, changes)
+
   const amount = changes.amount ?? Math.abs(old.amount)
   const beforeDiscount =
     changes.priceBeforeDiscount === undefined
@@ -230,9 +265,10 @@ export async function updateTransaction(
     event_id: eventId,
     shop_id: shopId,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    ...quantity,
   }
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ? WHERE id = ?',
     [
       row.date,
       row.wallet_id,
@@ -246,6 +282,10 @@ export async function updateTransaction(
       row.event_id,
       row.shop_id,
       row.price_before_discount,
+      row.quantity,
+      row.unit_id,
+      row.size_quantity,
+      row.size_unit_id,
       id,
     ],
   )
@@ -303,7 +343,7 @@ function assertAsReceiptSets(
 /** The id after a change, which must exist unless it is the one the row already has. */
 async function changedId(
   tx: WriteTx,
-  table: 'events' | 'shops',
+  table: 'events' | 'shops' | 'units',
   noun: string,
   old: string | null,
   id: string | null = old,
@@ -312,6 +352,53 @@ async function changedId(
     await assertExists(tx, table, id, noun)
   }
   return id
+}
+
+type QuantityColumns = Pick<
+  Database['transactions'],
+  'quantity' | 'unit_id' | 'size_quantity' | 'size_unit_id'
+>
+
+/** What the four hold after a change, checked together because each needs the others. */
+async function changedQuantity(
+  tx: WriteTx,
+  old: QuantityColumns,
+  {
+    quantity = old.quantity,
+    unitId = old.unit_id,
+    sizeQuantity = old.size_quantity,
+    sizeUnitId = old.size_unit_id,
+  }: Partial<TransactionDraft>,
+): Promise<QuantityColumns> {
+  if (quantity !== null && quantity <= 0) {
+    throw new IntegrityError('A quantity is more than zero.')
+  }
+  if (unitId && quantity === null) {
+    throw new IntegrityError('A unit needs a quantity.')
+  }
+  if ((sizeQuantity === null) !== !sizeUnitId) {
+    throw new IntegrityError('A size needs both its number and its unit.')
+  }
+  if (sizeQuantity !== null) {
+    if (sizeQuantity <= 0) {
+      throw new IntegrityError('A size is more than zero.')
+    }
+    if (!unitId || isMeasure(unitId)) {
+      throw new IntegrityError('A size needs a counted unit, such as pack.')
+    }
+  }
+  return {
+    quantity,
+    unit_id: await changedId(tx, 'units', 'The unit', old.unit_id, unitId),
+    size_quantity: sizeQuantity,
+    size_unit_id: await changedId(
+      tx,
+      'units',
+      'The unit of the size',
+      old.size_unit_id,
+      sizeUnitId,
+    ),
+  }
 }
 
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
@@ -400,6 +487,12 @@ export function restoreTransaction(deleted: DeletedTransaction) {
     if (row.shop_id) {
       await assertExists(tx, 'shops', row.shop_id, 'The shop')
     }
+    if (row.unit_id) {
+      await assertExists(tx, 'units', row.unit_id, 'The unit')
+    }
+    if (row.size_unit_id) {
+      await assertExists(tx, 'units', row.size_unit_id, 'The unit of the size')
+    }
     await assertAllExist(
       tx,
       tagLinks,
@@ -447,7 +540,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -465,6 +558,10 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.receipt_id,
       row.position,
       row.price_before_discount,
+      row.quantity,
+      row.unit_id,
+      row.size_quantity,
+      row.size_unit_id,
     ],
   )
 }
