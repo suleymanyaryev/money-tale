@@ -117,7 +117,7 @@ How much was bought:
 |---|---|---|
 | `quantity` | integer | optional; thousandths |
 | `unit_id` | text | optional; what the quantity is in |
-| `size_quantity` | integer | optional; how much is inside one unit, in thousandths |
+| `size_quantity` | integer | optional; how much is inside one counted unit, in thousandths |
 | `size_unit_id` | text | optional; what the size is in |
 
 Money details:
@@ -355,8 +355,8 @@ Names used once:
 
 | Table | A name is used once |
 |---|---|
-| `wallets`, `people`, `events`, `tags`, `shops`, `units`, `products` | in the whole table |
-| `items` | in the whole table |
+| `wallets`, `people`, `events`, `tags`, `shops`, `units` | in the whole table |
+| `items`, `products` | in the two tables together |
 | `categories` | under the same parent; among top-level categories of the same kind |
 | `rates` | one row per currency and start date |
 
@@ -383,7 +383,8 @@ Required to save a transaction: `date`, `wallet_id`, `amount` and `rate`.
 
 Indexes can be added and removed at any time without losing data, so this list is a start, not a promise.
 
-- `transactions`: `date`, `wallet_id`, `category_id`, `item_id`, `receipt_id`, `transfer_id`, `import_id`, and `shop_id` with `printed_text` for matching scanned lines.
+- `transactions`: `date`, `wallet_id`, `category_id`, `item_id`, `product_id`, `receipt_id`, `transfer_id`, `import_id`, and `shop_id` with `printed_text` for matching scanned lines.
+- `products`: `item_id`.
 - Each link table: each of its two columns.
 
 ## What later versions add

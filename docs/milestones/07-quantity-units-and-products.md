@@ -24,14 +24,14 @@ The rows get the quantity field (number, unit, size). The quick line now also re
 
 ## Done when
 
-- [ ] `potato x1.21 kg *9.62` stores 11.64 and a quantity of 1.21 kg
-- [ ] `x2 pack (40 item)` stores quantity 2, unit pack and size 40 item
-- [ ] Picking a product fills its item, the category, the unit and the size, and never the amount
-- [ ] The hint shows the last price per unit at the current shop, or the last price anywhere with its shop and date
-- [ ] The hint compares 500 g with 1 kg, and never a pack with a kilogram
-- [ ] Changing a product's usual unit leaves old transactions unchanged
-- [ ] Moving a product to another item moves every transaction of it
-- [ ] The six measures exist in every database and cannot be renamed, merged or deleted
+- [x] `potato x1.21 kg *9.62` stores 11.64 and a quantity of 1.21 kg
+- [x] `x2 pack (40 item)` stores quantity 2, unit pack and size 40 item
+- [x] Picking a product fills its item, the category, the unit and the size, and never the amount
+- [x] The hint shows the last price per unit at the current shop, or the last price anywhere with its shop and date
+- [x] The hint compares 500 g with 1 kg, and never a pack with a kilogram
+- [x] Changing a product's usual unit leaves old transactions unchanged
+- [x] Moving a product to another item moves every transaction of it
+- [x] The six measures exist in every database and cannot be renamed, merged or deleted
 
 ## Tables released
 
