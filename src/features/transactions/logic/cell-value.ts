@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { editableAmount } from '@/shared/money/money'
+import { editableAmount, parseAmount } from '@/shared/money/money'
 import { readDay } from './days'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
@@ -18,8 +18,8 @@ export const gridFields = [
   'more',
 ] as const
 export type GridField = (typeof gridFields)[number]
-/** The grid's fields, and the date and the shop, which the details pane edits on its own. */
-export type CellField = GridField | 'date' | 'shop'
+/** The grid's fields, and those of the More cell that the details pane edits on their own. */
+export type CellField = GridField | 'date' | 'shop' | 'before discount'
 
 /** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
 export interface GridRow {
@@ -37,6 +37,8 @@ export interface GridRow {
   tagIds: string[]
   note: string
   toFinish: boolean
+  /** Signed or not as the amount is. */
+  priceBeforeDiscount: number | null
 }
 
 interface NamedLists {
@@ -68,6 +70,7 @@ export interface CellChange {
   date?: string
   note?: string
   toFinish?: boolean
+  priceBeforeDiscount?: number | null
 }
 
 export type CellReading = { ok: true; change: CellChange } | { ok: false; reason: string }
@@ -124,6 +127,13 @@ export function readCell(field: CellField, text: string, lists: NamedLists): Cel
     case 'date': {
       return readDate(typed, lists.today)
     }
+    case 'before discount': {
+      if (!typed) {
+        return { ok: true, change: { priceBeforeDiscount: null } }
+      }
+      const price = parseAmount(typed, lists.currency)
+      return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
+    }
     case 'note': {
       return { ok: true, change: { note: typed } }
     }
@@ -140,8 +150,8 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 }
 
 /**
- * `?`, `date:` and `shop:`, as in the quick line. A missing `?` clears the mark and a missing
- * `shop:` clears the shop, a missing date keeps the day.
+ * `?`, `date:`, `shop:` and `was:`, as in the quick line. A missing `?`, `shop:` or `was:` clears
+ * the mark, the shop or the price before discount, a missing date keeps the day.
  */
 function readMore(typed: string, lists: NamedLists): CellReading {
   const change: CellChange = { toFinish: false }
@@ -156,16 +166,33 @@ function readMore(typed: string, lists: NamedLists): CellReading {
         return { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
       }
       change.date = date
+    } else if (word.startsWith('was:') && change.priceBeforeDiscount === undefined) {
+      const typedPrice = word.slice('was:'.length)
+      if (!typedPrice) {
+        return { ok: false, reason: 'Type the price before discount after was:.' }
+      }
+      const price = parseAmount(typedPrice, lists.currency)
+      if (!price.ok) {
+        return price
+      }
+      change.priceBeforeDiscount = price.minor
     } else if (word.startsWith('shop:')) {
       shopWords.push(word)
     } else {
-      return { ok: false, reason: 'Only ?, date: and shop: go in More.' }
+      return { ok: false, reason: 'Only ?, date:, shop: and was: go in More.' }
     }
   }
   const { ids, reason } = readMarkerCell(shopWords.join(' '), 'shop', lists)
   return reason
     ? { ok: false, reason }
-    : { ok: true, change: { ...change, shopId: ids[0] ?? null } }
+    : {
+        ok: true,
+        change: {
+          ...change,
+          shopId: ids[0] ?? null,
+          priceBeforeDiscount: change.priceBeforeDiscount ?? null,
+        },
+      }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -248,17 +275,29 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     case 'date': {
       return row.date
     }
+    case 'before discount': {
+      return beforeDiscountText(row, lists.currency)
+    }
     case 'note': {
       return row.note
     }
     case 'more': {
       const date = row.date === lists.batchDate ? '' : `date:${row.date}`
-      return [date, shopText(row.shopId, lists.shops), row.toFinish ? '?' : '']
+      const price = beforeDiscountText(row, lists.currency)
+      return [
+        date,
+        shopText(row.shopId, lists.shops),
+        price && `was:${price}`,
+        row.toFinish ? '?' : '',
+      ]
         .filter(Boolean)
         .join(' ')
     }
   }
 }
+
+const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: CurrencyCode) =>
+  priceBeforeDiscount === null ? '' : editableAmount(Math.abs(priceBeforeDiscount), currency)
 
 /** Where the grid and the details pane keep what a field refused. With no field it starts every key of the row. */
 export const rejectionKey = (rowId: string, field: CellField | 'finish' | '') => `${rowId}:${field}`

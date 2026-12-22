@@ -31,6 +31,13 @@ export function DetailValue({ field, row, text, look, currency, rejection }: Det
   if (field === 'amount') {
     return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
   }
+  if (field === 'before discount' && row.priceBeforeDiscount !== null) {
+    return (
+      <span className="tabular-nums">
+        {formatAmount(Math.abs(row.priceBeforeDiscount), currency)}
+      </span>
+    )
+  }
   if (field === 'date') {
     return detailDate(row.date)
   }

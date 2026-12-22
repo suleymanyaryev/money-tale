@@ -132,6 +132,7 @@ async function fillEmptyRow(row: GridRow, change: CellChange) {
     tagIds: filled.tagIds ?? [],
     note: filled.note,
     toFinish: filled.toFinish ?? false,
+    priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
   })
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))

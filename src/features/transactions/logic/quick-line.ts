@@ -331,11 +331,7 @@ export function readSlots(text: string, words: Word[], lists: Lists, today: stri
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (
-      amountWord.test(word.text) ||
-      percentWord.test(word.text) ||
-      word.text.startsWith('was:')
-    ) {
+    if (amountWord.test(word.text) || percentWord.test(word.text) || word.text.startsWith('was:')) {
       slots.push(word)
       i++
     } else if (word.text === '?') {

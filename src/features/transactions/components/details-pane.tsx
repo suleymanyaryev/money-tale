@@ -127,7 +127,7 @@ export function DetailsPane({
       >
         <thead>
           <tr className="border-b border-field text-[11px] font-semibold tracking-wide text-muted uppercase">
-            <th scope="col" className="w-24 px-2 py-1">
+            <th scope="col" className="w-32 px-2 py-1">
               Field
             </th>
             <th scope="col" className="px-2 py-1">
