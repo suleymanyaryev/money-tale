@@ -28,6 +28,7 @@ import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
+import { offerRate } from '../utils/offer-rate'
 import { CreateProduct } from './create-product'
 import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
@@ -148,6 +149,8 @@ export function QuickLine({
     inputRef.current!.setSelectionRange(placed.at, placed.at)
   }, [placed])
 
+  const currencyOf = (id: string) => wallets.find((wallet) => wallet.id === id)!.currency
+
   function change(next: string, nextCursor: number) {
     setText(next)
     void setQuickLineText(next)
@@ -183,6 +186,7 @@ export function QuickLine({
       changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
     }
     setIsLeft(left.length > 0)
+    let savedOn: string | undefined
     if (saved.length + left.length > 1) {
       setResult({
         text: firstLeft
@@ -193,7 +197,17 @@ export function QuickLine({
     } else if (firstLeft) {
       setResult({ text: `Nothing saved. ${firstLeft.reason}`, refused: true })
     } else if (saved[0] && saved[0].date !== date) {
-      showMessage(`Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`)
+      savedOn = `Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`
+      showMessage(savedOn)
+    }
+    for (const transfer of saved) {
+      if (!('toWalletId' in transfer) || transfer.amountIn === null) {
+        continue
+      }
+      const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer
+      const out = { currency: currencyOf(fromWalletId), amount: amountOut }
+      const into = { currency: currencyOf(toWalletId), amount: amountIn }
+      offerRate({ date: day, out, into }, rates, savedOn)
     }
   }
 

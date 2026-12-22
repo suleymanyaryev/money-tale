@@ -135,6 +135,35 @@ describe('Undo', () => {
   })
 })
 
+describe('an action with its own label', () => {
+  it('names the button and the command, shows the key and does not take the focus', async () => {
+    const take = vi.fn(done)
+    render(<UndoMessage />)
+    act(() => showMessage('1 USD = 19.5 TMT.', take, 'Make current'))
+
+    const button = screen.getByRole('button', { name: /^Make current/ })
+    expect(button.textContent).toMatch(/B U$/)
+    expect(button.matches(':focus')).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(usableCommands(useCommandStore.getState().groups)).toContainEqual(
+      expect.objectContaining({ title: 'Make current', shortcut: 'prefix u' }),
+    )
+
+    fireEvent.click(button)
+    await flush()
+    expect(take).toHaveBeenCalledOnce()
+    expect(status().textContent).toBe('')
+  })
+
+  it('goes with its message when the next one comes', () => {
+    render(<UndoMessage />)
+    act(() => showMessage('1 USD = 19.5 TMT.', done, 'Make current'))
+    act(() => showMessage('Deleted “Cash”.', done))
+    expect(screen.queryByRole('button', { name: /^Make current/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
+  })
+})
+
 function WithListener() {
   useShortcutListener('/wallets')
   return <UndoMessage />

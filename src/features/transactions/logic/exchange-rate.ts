@@ -8,7 +8,7 @@ export interface ExchangeRate {
   rate: number
 }
 
-interface Side {
+export interface Side {
   currency: CurrencyCode
   /** Unsigned minor units. */
   amount: number
