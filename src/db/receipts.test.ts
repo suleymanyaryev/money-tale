@@ -1,0 +1,253 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WriteTx } from './migrations'
+import {
+  addReceiptLine,
+  changeReceiptHeader,
+  closeReceipt,
+  openReceiptQuery,
+  receiptLinesQuery,
+  startReceipt,
+} from './receipts'
+import { testDb } from './test-db'
+import { changeTransaction, deleteTransaction, restoreTransaction } from './transactions'
+
+vi.mock('./database', async () => {
+  const { databaseMock } = await import('./test-db')
+  return databaseMock()
+})
+
+let tx: WriteTx
+
+beforeEach(async () => {
+  tx = testDb()
+  await tx.execute('INSERT INTO data_settings (id, value) VALUES (?, ?)', ['main_currency', 'TMT'])
+  for (const [id, currency, archived] of [
+    ['cash', 'TMT', 0],
+    ['card', 'TMT', 0],
+    ['dollars', 'USD', 0],
+    ['old', 'TMT', 1],
+  ]) {
+    await tx.execute(
+      'INSERT INTO wallets (id, name, currency, opening_balance, position, archived, created_at, updated_at) VALUES (?, ?, ?, 0, 0, ?, ?, ?)',
+      [id, id, currency, archived, 'now', 'now'],
+    )
+  }
+  for (const id of ['ak-gaya', 'bereket']) {
+    await tx.execute('INSERT INTO shops (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+      id,
+      id,
+      'now',
+      'now',
+    ])
+  }
+})
+
+const header = { date: '2026-12-10', walletId: 'cash', shopId: 'ak-gaya' as string | null }
+
+const line = (extra = {}) => ({
+  date: header.date,
+  walletId: 'cash',
+  amount: 1500,
+  categoryId: null,
+  itemId: null,
+  personIds: [],
+  eventId: null,
+  shopId: header.shopId,
+  tagIds: [],
+  note: '',
+  toFinish: false,
+  ...extra,
+})
+
+function rowsOf<T>(query: { compile: () => { sql: string; parameters: readonly unknown[] } }) {
+  const { sql, parameters } = query.compile()
+  return tx.getAll<T>(sql, [...parameters])
+}
+interface Open {
+  id: string | null
+  date: string
+  walletId: string
+  shopId: string | null
+}
+const open = async () => (await rowsOf<Open>(openReceiptQuery))[0]
+const receipts = () => tx.getAll<Record<string, unknown>>('SELECT * FROM receipts')
+const stored = () =>
+  tx.getAll<Record<string, unknown>>('SELECT * FROM transactions ORDER BY position')
+
+describe('the open receipt', () => {
+  it('is none until one is started, and none again once it is closed', async () => {
+    expect(await open()).toBeUndefined()
+    await startReceipt(header)
+    expect(await open()).toEqual({ id: null, ...header })
+    await closeReceipt()
+    expect(await open()).toBeUndefined()
+  })
+
+  it('stores nothing but the setting while it has no lines', async () => {
+    await startReceipt(header)
+    await closeReceipt()
+    expect(await receipts()).toEqual([])
+    expect(await tx.getAll('SELECT id FROM settings')).toEqual([])
+  })
+
+  it('is read from its row once it has a line', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const [receipt] = await receipts()
+    expect(await open()).toEqual({ id: receipt!.id, ...header })
+  })
+
+  it('is none when the setting names a receipt that has gone', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await tx.execute('DELETE FROM receipts')
+    expect(await open()).toBeUndefined()
+    await expect(addReceiptLine(line())).rejects.toThrow('No receipt is open')
+    expect(await stored()).toHaveLength(1)
+  })
+})
+
+describe('the header of a receipt with no lines', () => {
+  it('keeps each changed field', async () => {
+    await startReceipt({ ...header, shopId: null })
+    await changeReceiptHeader({ shopId: 'bereket' })
+    await changeReceiptHeader({ date: '2026-12-11' })
+    await changeReceiptHeader({ walletId: 'card' })
+    expect(await open()).toEqual({
+      id: null,
+      date: '2026-12-11',
+      walletId: 'card',
+      shopId: 'bereket',
+    })
+    await changeReceiptHeader({ shopId: null })
+    expect(await open()).toMatchObject({ date: '2026-12-11', shopId: null })
+  })
+
+  it('refuses a wallet or shop that cannot be used', async () => {
+    await startReceipt(header)
+    await expect(changeReceiptHeader({ walletId: 'old' })).rejects.toThrow('“old” is archived')
+    await expect(changeReceiptHeader({ shopId: 'gone' })).rejects.toThrow(
+      'The shop no longer exists',
+    )
+    expect(await open()).toEqual({ id: null, ...header })
+  })
+
+  it('cannot be changed after the first line', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    await expect(changeReceiptHeader({ date: '2026-12-11' })).rejects.toThrow(
+      'only before the first line',
+    )
+    expect(await open()).toMatchObject(header)
+  })
+})
+
+describe('adding a line to the open receipt', () => {
+  it('creates the receipt with the first line', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const [receipt, ...others] = await receipts()
+    expect(others).toEqual([])
+    expect(receipt).toMatchObject({ date: '2026-12-10', wallet_id: 'cash', shop_id: 'ak-gaya' })
+    expect(await stored()).toMatchObject([
+      {
+        receipt_id: receipt!.id,
+        position: 1,
+        date: '2026-12-10',
+        wallet_id: 'cash',
+        shop_id: 'ak-gaya',
+        amount: -1500,
+      },
+    ])
+  })
+
+  it('gives later lines rising positions, and makes one receipt of quick ones', async () => {
+    await startReceipt(header)
+    await Promise.all([100, 200, 300].map((amount) => addReceiptLine(line({ amount }))))
+    expect(await receipts()).toHaveLength(1)
+    const rows = await stored()
+    expect(rows.map(({ amount, position }) => [amount, position])).toEqual([
+      [-100, 1],
+      [-200, 2],
+      [-300, 3],
+    ])
+  })
+
+  it('counts on from the last position when a line in between has gone', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line())
+    const second = await addReceiptLine(line())
+    await addReceiptLine(line())
+    await deleteTransaction(second.id)
+    expect(await addReceiptLine(line())).toMatchObject({ position: 4 })
+  })
+
+  it('takes the date and shop of the receipt whatever the line says, and keeps its own wallet', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line({ date: '2026-01-01', shopId: 'bereket', walletId: 'card' }))
+    expect(await stored()).toMatchObject([
+      { date: '2026-12-10', shop_id: 'ak-gaya', wallet_id: 'card' },
+    ])
+    expect(await open()).toMatchObject({ walletId: 'cash' })
+  })
+
+  it('leaves nothing behind when the first line is refused', async () => {
+    await startReceipt(header)
+    await expect(addReceiptLine(line({ walletId: 'dollars' }))).rejects.toThrow(
+      'No USD rate on 10 Dec',
+    )
+    expect(await receipts()).toEqual([])
+    expect(await stored()).toEqual([])
+    expect(await open()).toEqual({ id: null, ...header })
+  })
+
+  it('is refused with no receipt open', async () => {
+    await expect(addReceiptLine(line())).rejects.toThrow('No receipt is open')
+    expect(await stored()).toEqual([])
+  })
+})
+
+describe('the lines of a receipt', () => {
+  it('are read by position, without those of other receipts', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'other' }))
+    await startReceipt(header)
+    await addReceiptLine(line({ note: 'a' }))
+    await addReceiptLine(line({ note: 'b' }))
+    const { id } = (await open())!
+    const lines = await rowsOf<{ note: string; receiptId: string; personIds: string }>(
+      receiptLinesQuery(id!),
+    )
+    expect(lines.map(({ note }) => note)).toEqual(['a', 'b'])
+    expect(lines[0]).toMatchObject({ receiptId: id, position: 1, personIds: '[]' })
+  })
+
+  it('refuse another date or shop, but not the ones they have', async () => {
+    await startReceipt(header)
+    const { id } = await addReceiptLine(line())
+    await expect(changeTransaction(id, { date: '2026-12-11' })).rejects.toThrow(
+      'The receipt sets the date. Change it in the receipt’s header.',
+    )
+    await expect(changeTransaction(id, { shopId: null })).rejects.toThrow(
+      'The receipt sets the shop. Change it in the receipt’s header.',
+    )
+    await changeTransaction(id, { date: header.date, shopId: header.shopId, walletId: 'card' })
+    expect(await stored()).toMatchObject([
+      { date: '2026-12-10', shop_id: 'ak-gaya', wallet_id: 'card', position: 1 },
+    ])
+  })
+
+  it('cannot lose the only one, and take back a deleted one at its position', async () => {
+    await startReceipt(header)
+    const first = await addReceiptLine(line({ note: 'a' }))
+    await expect(deleteTransaction(first.id)).rejects.toThrow('only line')
+    expect(await stored()).toHaveLength(1)
+
+    await addReceiptLine(line({ note: 'b' }))
+    await restoreTransaction(await deleteTransaction(first.id))
+    expect(await stored()).toMatchObject([
+      { note: 'a', position: 1, receipt_id: first.receipt_id },
+      { note: 'b', position: 2 },
+    ])
+  })
+})

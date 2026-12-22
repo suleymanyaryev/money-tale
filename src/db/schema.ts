@@ -60,6 +60,7 @@ export const appSchema = new Schema({
    * `amount` is signed whole minor units of the wallet's currency: plus for an income category,
    * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
+   * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    */
   local_transactions: local(
     'transactions',
@@ -76,6 +77,8 @@ export const appSchema = new Schema({
       updated_at: column.text,
       event_id: column.text,
       shop_id: column.text,
+      receipt_id: column.text,
+      position: column.integer,
     },
     {
       date: ['date'],
@@ -84,6 +87,7 @@ export const appSchema = new Schema({
       item_id: ['item_id'],
       event_id: ['event_id'],
       shop_id: ['shop_id'],
+      receipt_id: ['receipt_id'],
     },
   ),
   /** `parent_id` is empty on a top-level item. An item has one parent at most, one level deep. */
@@ -131,6 +135,20 @@ export const appSchema = new Schema({
     { transaction_id: column.text, tag_id: column.text },
     { transaction_id: ['transaction_id'], tag_id: ['tag_id'] },
   ),
+  /**
+   * What the lines of a receipt share. A row exists only while the receipt has lines.
+   * `printed_total` is minor units of the header wallet's currency.
+   */
+  local_receipts: local('receipts', {
+    date: column.text,
+    wallet_id: column.text,
+    shop_id: column.text,
+    event_id: column.text,
+    printed_total: column.integer,
+    note: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  }),
 })
 
 interface KeyValueRow {
@@ -186,6 +204,8 @@ export interface Database {
     updated_at: string
     event_id: string | null
     shop_id: string | null
+    receipt_id: string | null
+    position: number | null
   }
   items: {
     id: string
@@ -229,5 +249,16 @@ export interface Database {
     id: string
     transaction_id: string
     tag_id: string
+  }
+  receipts: {
+    id: string
+    date: string
+    wallet_id: string
+    shop_id: string | null
+    event_id: string | null
+    printed_total: number | null
+    note: string | null
+    created_at: string
+    updated_at: string
   }
 }
