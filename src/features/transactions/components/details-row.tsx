@@ -10,7 +10,7 @@ import {
 } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
-import { storedAs, type DetailField } from '../logic/details'
+import { isShownOnly, storedAs, type DetailField, type ShownOnlyField } from '../logic/details'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
@@ -48,7 +48,7 @@ interface DetailsRowProps {
   itemName: string | undefined
   productName: string | undefined
   /** What the fields that are only shown hold. */
-  shown: Record<'product' | 'price per unit' | 'receipt', string>
+  shown: Record<ShownOnlyField, string>
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
@@ -77,7 +77,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const onlyShown = field === 'product' || field === 'price per unit' || field === 'receipt'
+  const onlyShown = isShownOnly(field)
   const editable = !onlyShown && field !== 'finish'
   function text() {
     // The product, which the cell's own text would be, has the row below it.

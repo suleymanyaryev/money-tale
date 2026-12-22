@@ -8,6 +8,7 @@ import {
   gridFields,
   rejectionKey,
   type CellEnd,
+  type GridColumn,
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
@@ -22,7 +23,7 @@ import { LastCell } from './last-cell'
 interface BatchRowProps {
   row: GridRow
   /** Those the grid has room for. */
-  columns: { field: GridField; col: number }[]
+  columns: GridColumn[]
   folded: boolean
   /** With nothing selected, the first cell of the first row is where Tab lands. */
   first: boolean
@@ -52,7 +53,7 @@ export function BatchRow({
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
   return (
     <tr data-row={row.id} className="h-10 border-b border-edge">
-      {columns.map(({ field, col }) => (
+      {columns.map(({ field, col, beforeLast }) => (
         <Fragment key={field}>
           <GridCell
             row={row}
@@ -77,9 +78,7 @@ export function BatchRow({
             onEnd={(end, key) => onEnd(field, end, key)}
             focusRef={focusRef}
           />
-          {field === 'per unit' && (
-            <LastCell row={row} last={last} names={lists} currency={lists.currency} />
-          )}
+          {beforeLast && <LastCell row={row} last={last} names={lists} currency={lists.currency} />}
         </Fragment>
       ))}
       <td className={cn('px-1', storedLook)}>

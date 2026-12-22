@@ -1,8 +1,12 @@
+import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 
-/** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
-export interface EmptyRow {
+/**
+ * A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount.
+ * Its unit and size are dropped when it is saved with no quantity.
+ */
+export interface EmptyRow extends Partial<QuantityOrNone> {
   itemId: string | null
   productId?: string | null
   /** Unsigned minor units. */
@@ -22,13 +26,8 @@ export interface EmptyRow {
   onReceipt?: boolean
   /** Unsigned minor units. */
   priceBeforeDiscount?: number | null
-  quantity?: number | null
-  /** Dropped with the size when the row is saved with no quantity. */
-  unitId?: string | null
   /** The unit was copied or came from the item or product, and was not typed. */
   unitFilled?: boolean
-  sizeQuantity?: number | null
-  sizeUnitId?: string | null
   /** The id it was saved under, until the live query has the saved row to take its place. */
   savedAs?: string
 }

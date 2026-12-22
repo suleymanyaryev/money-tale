@@ -1,7 +1,6 @@
-import { Fragment, useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import {
@@ -12,15 +11,14 @@ import {
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
-import { columnLook, lastLook, storedLook } from '../logic/column-looks'
 import { gridKey } from '../logic/grid-keys'
-import type { LastUsed } from '../logic/pick-item'
+import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
-import { clearBatch } from '../utils/batch-actions'
 import { editCell, editStart } from '../utils/edit-cell'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
+import { BatchHead } from './batch-head'
 import { BatchRow } from './batch-row'
 import { LastBought } from './last-bought'
 
@@ -38,22 +36,6 @@ interface BatchGridProps {
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
-}
-
-const titles: Record<GridField, string> = {
-  item: 'Item',
-  qty: 'Qty',
-  unit: 'Unit',
-  size: 'Size',
-  'per unit': 'Per unit',
-  amount: 'Amount',
-  category: 'Category',
-  wallet: 'Wallet',
-  people: 'People',
-  tags: 'Tags',
-  event: 'Event',
-  note: 'Note',
-  more: 'More',
 }
 
 export function BatchGrid({
@@ -198,37 +180,7 @@ export function BatchGrid({
           onKeyDown={onKeyDown}
           className="w-full min-w-[900px] text-left lg:min-w-0 lg:text-[13px]"
         >
-          <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
-            <tr>
-              {columns.map(({ field }) => (
-                <Fragment key={field}>
-                  <th
-                    scope="col"
-                    className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
-                  >
-                    {titles[field]}
-                  </th>
-                  {field === 'per unit' && (
-                    <th scope="col" className={cn('truncate py-1.5 font-normal', lastLook)}>
-                      Last
-                    </th>
-                  )}
-                </Fragment>
-              ))}
-              <th scope="col" className={cn('px-1 py-1.5 font-normal', storedLook)}>
-                <span className="flex flex-wrap items-center justify-end gap-x-2 overflow-hidden">
-                  Stored
-                  <button
-                    type="button"
-                    onClick={clearBatch}
-                    className="flex items-center gap-1 rounded-ui px-1 text-ink hover:bg-tint"
-                  >
-                    Clear <Kbd shortcut="alt+c" />
-                  </button>
-                </span>
-              </th>
-            </tr>
-          </thead>
+          <BatchHead columns={columns} folded={folded} />
           <tbody>
             {rows.map((row, rowIndex) => {
               const lists = listsFor(row)

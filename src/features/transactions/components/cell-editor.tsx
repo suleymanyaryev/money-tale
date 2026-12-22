@@ -4,9 +4,8 @@ import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
 import type { KeyPress } from '../logic/key-press'
-import type { LastUsed } from '../logic/pick-item'
-import type { Product } from '../logic/quick-line'
-import { bareTextSuggestions, suggestionsFor } from '../logic/suggestions'
+import type { LastUsed, Product } from '../logic/quick-line'
+import { itemAndProductSuggestions, suggestionsFor } from '../logic/suggestions'
 import { CreateProduct } from './create-product'
 
 interface CellEditorProps {
@@ -74,7 +73,10 @@ export function CellEditor({
       return proposes ? [{ name: proposal }] : []
     }
     return typed.list === 'item'
-      ? bareTextSuggestions(typed.text, { ...lists, lastUnits: lists.lastUsed?.lastUnits ?? {} })
+      ? itemAndProductSuggestions(typed.text, {
+          ...lists,
+          lastUnits: lists.lastUsed?.lastUnits ?? {},
+        })
       : suggestionsFor(typed.list, typed.text, lists)
   }
   const suggestions = closed ? [] : offered()

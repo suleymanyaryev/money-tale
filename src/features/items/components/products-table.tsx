@@ -1,12 +1,7 @@
 import { useId } from 'react'
+import type { Unit, UnitAndSize } from '@/shared/quantity/quantity'
 import type { ItemRow } from '../logic/item-tree'
-import {
-  mergeSuggestions,
-  moveSuggestions,
-  type ProductRow as Product,
-  type Unit,
-  type UsualUnit,
-} from '../logic/products'
+import { mergeSuggestions, moveSuggestions, type Product } from '../logic/products'
 import { ProductRow } from './product-row'
 
 interface ProductsTableProps {
@@ -18,7 +13,7 @@ interface ProductsTableProps {
   /** Gives the reason when the change is refused. */
   onSave: (
     id: string,
-    changes: Partial<UsualUnit> & { name?: string },
+    changes: Partial<UnitAndSize> & { name?: string },
   ) => Promise<string | undefined>
   onMove: (product: Product, item: ItemRow) => void
   onMerge: (product: Product, kept: Product) => void

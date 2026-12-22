@@ -114,13 +114,15 @@ export function TransactionsPage() {
   const walletId = enteringWalletId(active, remembered.walletId)
   const looks = categoryLooks(categories)
   const itemNames = new Map(items.map(({ id, name }) => [id, name]))
-  const lastCategories = Object.fromEntries(
-    lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
-  )
-  const lastProductCategories = Object.fromEntries(
-    lastProductCategoryRows.map(({ productId, categoryId }) => [productId, categoryId]),
-  )
-  const lastUnits = Object.fromEntries(lastUnitRows.map(({ itemId, unitId }) => [itemId, unitId]))
+  const lastUsed = {
+    lastCategories: Object.fromEntries(
+      lastCategoryRows.map(({ itemId, categoryId }) => [itemId, categoryId]),
+    ),
+    lastProductCategories: Object.fromEntries(
+      lastProductCategoryRows.map(({ productId, categoryId }) => [productId, categoryId]),
+    ),
+    lastUnits: Object.fromEntries(lastUnitRows.map(({ itemId, unitId }) => [itemId, unitId])),
+  }
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
   const { total, missing } = walletsTotal(wallets, rates, main.code)
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
@@ -179,9 +181,7 @@ export function TransactionsPage() {
                   categories={categories}
                   items={items}
                   names={names}
-                  lastCategories={lastCategories}
-                  lastProductCategories={lastProductCategories}
-                  lastUnits={lastUnits}
+                  lastUsed={lastUsed}
                   looks={looks}
                   date={date}
                   walletId={walletId}
@@ -214,7 +214,7 @@ export function TransactionsPage() {
                   looks={looks}
                   items={items}
                   names={names}
-                  lastUsed={{ lastCategories, lastProductCategories, lastUnits }}
+                  lastUsed={lastUsed}
                   categories={categories}
                   wallets={wallets}
                 />

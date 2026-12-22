@@ -1,7 +1,7 @@
 import { oneWord } from '@/shared/names/one-word'
-import { unitText } from '@/shared/quantity/quantity'
+import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
-import type { Product } from './quick-line'
+import type { LastUsed, Product } from './quick-line'
 
 interface Lists {
   items: { name: string }[]
@@ -52,18 +52,15 @@ export function suggestionsFor(
   return found
 }
 
-interface BareTextLists {
+interface ItemAndProductLists extends Pick<LastUsed, 'lastUnits'> {
   items: { id: string; name: string }[]
   products: Product[]
-  units: { id: string; name: string }[]
-  /** The unit last used with each item, by item id. */
-  lastUnits: Record<string, string>
+  units: Unit[]
 }
 
-/** For the bare text of the quick line, which finds items and products together. */
-export function bareTextSuggestions(
+export function itemAndProductSuggestions(
   text: string,
-  { items, products, units, lastUnits }: BareTextLists,
+  { items, products, units, lastUnits }: ItemAndProductLists,
 ): Suggestion[] {
   const typed = text.trim()
   if (!typed) {

@@ -1,10 +1,14 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
-import { isMeasure, measures } from '@/shared/quantity/quantity'
+import {
+  contentOf,
+  isMeasure,
+  roundedQuotient,
+  type Quantity,
+  type QuantityOrNone,
+  type UnitAndSize,
+} from '@/shared/quantity/quantity'
 import { dateOf } from './days'
-import type { Quantity } from './read-quantity'
-
-type Unit = Omit<Quantity, 'quantity'>
 
 export interface Purchase extends Quantity {
   /** Minor units as paid, below zero. */
@@ -15,13 +19,12 @@ export interface Purchase extends Quantity {
   createdAt: string
 }
 
-interface PricedLine extends Unit {
+interface PricedLine extends QuantityOrNone {
   currency: CurrencyCode
   shopId: string | null
   date: string
   /** Missing until the line is saved, which puts it after all of its day. */
   createdAt?: string
-  quantity: number | null
   /** Below zero for money out. Missing until one is typed. */
   amount?: number | null
 }
@@ -40,26 +43,8 @@ export interface LastPrice {
   change?: { than: 'dearer' | 'cheaper' | 'equal'; percent: number }
 }
 
-const baseUnits = { mass: 'kg', volume: 'l', length: 'm', area: 'm2' }
-
-/**
- * What one unit holds, in millionths of the base of a measure or of a counted unit. Only the same
- * `of` compares.
- */
-function contentOf({ unitId, sizeQuantity, sizeUnitId }: Unit) {
-  const inner = sizeUnitId ?? unitId
-  const measure = inner && isMeasure(inner) ? measures[inner as keyof typeof measures] : undefined
-  return {
-    of: measure ? baseUnits[measure.kind] : inner,
-    each: BigInt(sizeQuantity ?? 1000) * BigInt((measure?.factor ?? 1) * 1000),
-  }
-}
-
-/** Both are unsigned. A half goes up. */
-const rounded = (amount: bigint, by: bigint) => Number((amount * 2n + by) / (by * 2n))
-
 /** The unit a price is shown per. */
-const shownPer = (unit: Unit): Unit =>
+const shownPer = (unit: UnitAndSize): UnitAndSize =>
   unit.unitId && isMeasure(unit.unitId) ? { ...unit, unitId: contentOf(unit).of } : unit
 
 /** `purchases` are of the item or product of the line, newest first. */
@@ -85,24 +70,24 @@ export function lastPrice(purchases: Purchase[], line: PricedLine): LastPrice | 
   const per = shownPer(own ?? last)
   const paid = BigInt(Math.abs(last.amount))
   const bought = BigInt(last.quantity) * contentOf(last).each
-  const price = rounded(paid * 1000n * contentOf(per).each, bought)
+  const price = roundedQuotient(paid * 1000n * contentOf(per).each, bought)
   const isCounted = line.unitId !== null && !isMeasure(line.unitId)
   const proposal =
     isCounted && line.quantity !== null && !line.amount
-      ? rounded(paid * BigInt(line.quantity) * contentOf(line).each, bought)
+      ? roundedQuotient(paid * BigInt(line.quantity) * contentOf(line).each, bought)
       : 0
 
   function changeOf(amount: number, quantity: number) {
     const paidNow = BigInt(-amount)
     const boughtNow = BigInt(quantity) * contentOf(line).each
-    if (rounded(paidNow * 1000n * contentOf(per).each, boughtNow) === price) {
+    if (roundedQuotient(paidNow * 1000n * contentOf(per).each, boughtNow) === price) {
       return { than: 'equal' as const, percent: 0 }
     }
     const now = paidNow * bought
     const before = paid * boughtNow
     return now > before
-      ? { than: 'dearer' as const, percent: rounded((now - before) * 100n, before) }
-      : { than: 'cheaper' as const, percent: rounded((before - now) * 100n, before) }
+      ? { than: 'dearer' as const, percent: roundedQuotient((now - before) * 100n, before) }
+      : { than: 'cheaper' as const, percent: roundedQuotient((before - now) * 100n, before) }
   }
 
   return {

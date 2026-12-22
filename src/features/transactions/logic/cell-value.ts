@@ -1,13 +1,14 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount } from '@/shared/money/money'
+import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { readDay } from './days'
 import type { Discount } from './discount-spread'
 import { readMarkerCell } from './marker-cell'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { readPercent } from './percent-off'
-import { readItem, type LastUsed, type RowValues } from './pick-item'
-import { quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
-import { readWas, setOnReceipt, type Product } from './quick-line'
+import { readItem, type RowValues } from './pick-item'
+import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
+import { readWas, setOnReceipt, type LastUsed, type Product } from './quick-line'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from './sum-amount'
 
@@ -31,10 +32,17 @@ export type GridField = (typeof gridFields)[number]
 /** They have no column in a narrow grid, where the More cell holds them. */
 const foldedFields = new Set<GridField>(['event', 'note'])
 
+export interface GridColumn {
+  field: GridField
+  col: number
+  /** The Last column, which is no field, stands after it. */
+  beforeLast: boolean
+}
+
 /** `col` stays the index in `gridFields`, so a selected cell keeps its field when the grid folds. */
 export const shownColumns = (folded: boolean) =>
   gridFields
-    .map((field, col) => ({ field, col }))
+    .map((field, col): GridColumn => ({ field, col, beforeLast: field === 'per unit' }))
     .filter(({ field }) => !folded || !foldedFields.has(field))
 
 /**
@@ -52,8 +60,11 @@ export type CellField =
   | 'printed total'
   | 'discount'
 
-/** A row of the batch grid: a saved transaction, or an empty row that is not saved yet. */
-export interface GridRow {
+/**
+ * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
+ * wait for its quantity.
+ */
+export interface GridRow extends QuantityOrNone {
   id: string
   saved: boolean
   date: string
@@ -74,13 +85,6 @@ export interface GridRow {
   toFinish: boolean
   /** Signed or not as the amount is. */
   priceBeforeDiscount: number | null
-  /** Whole thousandths. */
-  quantity: number | null
-  /** On a row that is not saved yet it may wait for its quantity. */
-  unitId: string | null
-  /** What is inside one counted unit, in whole thousandths. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
 }
@@ -119,7 +123,7 @@ export interface CellEnd {
 }
 
 /** What is stored for the field, as the fields of a change. */
-export interface CellChange {
+export interface CellChange extends Partial<QuantityOrNone> {
   itemId?: string | null
   productId?: string | null
   amount?: number
@@ -133,10 +137,6 @@ export interface CellChange {
   note?: string
   toFinish?: boolean
   priceBeforeDiscount?: number | null
-  quantity?: number | null
-  unitId?: string | null
-  sizeQuantity?: number | null
-  sizeUnitId?: string | null
   printedTotal?: number | null
   /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
   discount?: Discount | null
@@ -165,6 +165,9 @@ export function readCell(
   const named = (list: { id: string; name: string; archived?: number }[]) =>
     list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
 
+  if (isQuantityField(field)) {
+    return readQuantityField(field, typed, lists, row)
+  }
   switch (field) {
     case 'item': {
       return readItem(typed, lists, row)
@@ -189,23 +192,7 @@ export function readCell(
       }
     }
     case 'amount': {
-      if (!typed) {
-        return { ok: false, reason: 'A saved amount cannot be cleared.' }
-      }
-      const amount = sumAmount(typed, lists.currency)
-      if (!amount.ok) {
-        return amount
-      }
-      return amount.minor > 0
-        ? { ok: true, change: { amount: amount.minor } }
-        : { ok: false, reason: 'Type an amount above zero.' }
-    }
-    case 'qty':
-    case 'quantity':
-    case 'unit':
-    case 'size':
-    case 'per unit': {
-      return readQuantityField(field, typed, lists, row)
+      return readAmount(typed, lists.currency)
     }
     case 'shop name': {
       const shop = named(lists.shops)
@@ -238,6 +225,19 @@ export function readCell(
       return readMore(typed, lists)
     }
   }
+}
+
+function readAmount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: false, reason: 'A saved amount cannot be cleared.' }
+  }
+  const amount = sumAmount(typed, currency)
+  if (!amount.ok) {
+    return amount
+  }
+  return amount.minor > 0
+    ? { ok: true, change: { amount: amount.minor } }
+    : { ok: false, reason: 'Type an amount above zero.' }
 }
 
 function readBeforeDiscount(typed: string, currency: CurrencyCode): CellReading {
@@ -429,13 +429,7 @@ export function typedName(
   if (field === 'shop name') {
     return { list: 'shop', text, completed: (name) => name }
   }
-  if (
-    field === 'qty' ||
-    field === 'quantity' ||
-    field === 'unit' ||
-    field === 'size' ||
-    field === 'per unit'
-  ) {
+  if (isQuantityField(field)) {
     const typed = typedUnit(field, text, lists.units)
     return typed && { list: 'unit', ...typed }
   }
@@ -454,6 +448,9 @@ export function typedName(
 
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
+  if (isQuantityField(field)) {
+    return quantityFieldText(field, row, lists.units, lists.currency)
+  }
   switch (field) {
     case 'item': {
       const product = lists.products.find(({ id }) => id === row.productId)
@@ -461,13 +458,6 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
     }
     case 'amount': {
       return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
-    }
-    case 'qty':
-    case 'quantity':
-    case 'unit':
-    case 'size':
-    case 'per unit': {
-      return quantityFieldText(field, row, lists.units, lists.currency)
     }
     case 'category': {
       return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''
@@ -506,16 +496,20 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      const date = lists.onReceipt || row.date === lists.batchDate ? '' : `date:${row.date}`
-      const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
-      const price = beforeDiscountText(row, lists.currency)
-      const event = lists.folded ? eventText(row.eventId, lists.events) : ''
-      const note = lists.folded && row.note && `; ${row.note}`
-      return [event, date, shop, price && `was:${price}`, row.toFinish ? '?' : '', note]
-        .filter(Boolean)
-        .join(' ')
+      return moreText(row, lists)
     }
   }
+}
+
+function moreText(row: GridRow, lists: NamedLists) {
+  const date = lists.onReceipt || row.date === lists.batchDate ? '' : `date:${row.date}`
+  const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
+  const price = beforeDiscountText(row, lists.currency)
+  const event = lists.folded ? eventText(row.eventId, lists.events) : ''
+  const note = lists.folded && row.note && `; ${row.note}`
+  return [event, date, shop, price && `was:${price}`, row.toFinish ? '?' : '', note]
+    .filter(Boolean)
+    .join(' ')
 }
 
 const beforeDiscountText = ({ priceBeforeDiscount }: GridRow, currency: CurrencyCode) =>

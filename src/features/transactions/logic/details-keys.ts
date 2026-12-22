@@ -1,13 +1,12 @@
 import { matchesShortcut, type PaneKey } from '@/shared/commands/shortcut'
+import { isShownOnly, type DetailField } from './details'
 import type { KeyPress } from './key-press'
 
 interface Place {
   at: number
   count: number
-  field: string
+  field: DetailField
 }
-
-const readOnly = new Set(['product', 'price per unit', 'receipt'])
 
 export type DetailsAction =
   { kind: 'select'; at: number } | { kind: 'edit' } | { kind: 'switch' } | { kind: 'list' }
@@ -27,7 +26,7 @@ export function detailsKey(
     return { kind: 'select', at: Math.max(0, at - 1) }
   }
   if (is('enter')) {
-    if (readOnly.has(field)) {
+    if (isShownOnly(field)) {
       return undefined
     }
     return { kind: field === 'finish' ? 'switch' : 'edit' }

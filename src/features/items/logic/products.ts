@@ -1,15 +1,16 @@
-import { isMeasure, parseQuantity, unitText } from '@/shared/quantity/quantity'
+import {
+  readSize,
+  unitNamed,
+  unitText,
+  whyNoSize,
+  type Unit,
+  type UnitAndSize,
+} from '@/shared/quantity/quantity'
 import { matching, type Suggestion } from '@/shared/suggestions/suggestions'
 import type { ItemRow } from './item-tree'
 
-export interface UsualUnit {
-  unitId: string | null
-  /** What is inside one usual unit, in whole thousandths of `sizeUnitId`. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
-}
-
-export interface ProductRow extends UsualUnit {
+/** Its unit and size are its usual ones. */
+export interface Product extends UnitAndSize {
   id: string
   name: string
   itemId: string
@@ -17,59 +18,38 @@ export interface ProductRow extends UsualUnit {
   uses: number
 }
 
-export interface Unit {
-  id: string
-  name: string
-}
-
-type UsualUnitReading = { ok: true; usual: UsualUnit } | { ok: false; reason: string }
+type UsualUnitReading = { ok: true; usual: UnitAndSize } | { ok: false; reason: string }
 
 const refused = (reason: string) => ({ ok: false as const, reason })
 
-const noUnit = (name: string) => refused(`No unit “${name}”. Units are made while you type a line.`)
+const unitHelp = 'Units are made while you type a line.'
 
-/** Reads what `unitText` writes. */
 export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
-  const unitNamed = (name: string) =>
-    units.find((unit) => unit.name.toLowerCase() === name.toLowerCase())
-
-  const typed = text.trim()
+  const typed = text.trim().replaceAll(/\s+/g, ' ')
   if (!typed) {
     return { ok: true, usual: { unitId: null, sizeQuantity: null, sizeUnitId: null } }
   }
-  const match = /^(\p{L}[^\s()]*)(?:\s*\(\s*([\d.,]+)\s*(\p{L}[^\s()]*)\s*\))?$/u.exec(typed)
+  const match = /^(\p{L}[^\s()]*)\s?(\(\s?[\d.,]+\s?\p{L}[^\s()]*\s?\))?$/u.exec(typed)
   if (!match) {
     return refused('Type a unit, or a unit and its size, such as pack (3 kg).')
   }
-  const [, unitName, number, sizeUnitName] = match
-  const unit = unitNamed(unitName!)
+  const [, unitName, sizeText] = match
+  const unit = unitNamed(units, unitName!)
   if (!unit) {
-    return noUnit(unitName!)
+    return refused(`No unit “${unitName}”. ${unitHelp}`)
   }
-  if (!number || !sizeUnitName) {
+  if (!sizeText) {
     return { ok: true, usual: { unitId: unit.id, sizeQuantity: null, sizeUnitId: null } }
   }
-  if (isMeasure(unit.id)) {
-    return refused(`${unit.name} is a measure, and only a counted unit has a size.`)
+  const noSize = whyNoSize(unit)
+  if (noSize) {
+    return refused(noSize)
   }
-  const size = parseQuantity(number)
-  if (!size.ok) {
-    return size
-  }
-  const sizeUnit = unitNamed(sizeUnitName)
-  return sizeUnit
-    ? {
-        ok: true,
-        usual: { unitId: unit.id, sizeQuantity: size.thousandths, sizeUnitId: sizeUnit.id },
-      }
-    : noUnit(sizeUnitName)
+  const size = readSize(sizeText, units, unitHelp)
+  return size.ok ? { ok: true, usual: { unitId: unit.id, ...size.size } } : size
 }
 
-export const moveSuggestions = (
-  text: string,
-  product: ProductRow,
-  items: ItemRow[],
-): Suggestion[] =>
+export const moveSuggestions = (text: string, product: Product, items: ItemRow[]): Suggestion[] =>
   text.trim()
     ? matching(
         items.filter(({ id }) => id !== product.itemId),
@@ -79,8 +59,8 @@ export const moveSuggestions = (
 
 export const mergeSuggestions = (
   text: string,
-  product: ProductRow,
-  products: ProductRow[],
+  product: Product,
+  products: Product[],
   items: ItemRow[],
   units: Unit[],
 ): Suggestion[] =>

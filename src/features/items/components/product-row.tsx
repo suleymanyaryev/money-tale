@@ -1,14 +1,9 @@
 import { GitMerge, MoveRight, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { unitText } from '@/shared/quantity/quantity'
+import { unitText, type Unit, type UnitAndSize } from '@/shared/quantity/quantity'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { Button } from '@/shared/ui/button'
-import {
-  readUsualUnit,
-  type ProductRow as Product,
-  type Unit,
-  type UsualUnit,
-} from '../logic/products'
+import { readUsualUnit, type Product } from '../logic/products'
 import { ProductCell } from './product-cell'
 import { ProductTarget } from './product-target'
 
@@ -17,7 +12,7 @@ interface ProductRowProps {
   units: Unit[]
   itemsFor: (text: string) => Suggestion[]
   productsFor: (text: string) => Suggestion[]
-  onSave: (changes: Partial<UsualUnit> & { name?: string }) => Promise<string | undefined>
+  onSave: (changes: Partial<UnitAndSize> & { name?: string }) => Promise<string | undefined>
   onMove: (itemName: string) => void
   onMerge: (productName: string) => void
   onDelete: () => void

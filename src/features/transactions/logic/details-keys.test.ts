@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { DetailField } from './details'
 import { detailsEditKey, detailsKey } from './details-keys'
 
 const press = (key: string, extra = {}) => ({
@@ -10,7 +11,7 @@ const press = (key: string, extra = {}) => ({
   shiftKey: false,
   ...extra,
 })
-const at = (index: number, field = 'amount') => ({
+const at = (index: number, field: DetailField = 'amount') => ({
   at: index,
   count: 7,
   field,
@@ -36,7 +37,7 @@ describe('the keys of the details pane', () => {
     expect(detailsKey(press('Enter'), at(6, 'finish'))).toEqual({ kind: 'switch' })
   })
 
-  it.each(['product', 'price per unit', 'receipt'])(
+  it.each(['product', 'price per unit', 'receipt'] as const)(
     'does not edit the %s, only shown there',
     (field) => {
       expect(detailsKey(press('Enter'), at(6, field))).toBeUndefined()
