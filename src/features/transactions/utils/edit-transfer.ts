@@ -93,7 +93,10 @@ function forgetReplaced(id: string, cell: TransferCell, change: TransferFieldCha
     if (change.note !== undefined) {
       forgetRejected(id, 'note')
     }
-  } else if (heldByMore.some((field) => field === cell)) {
+  } else if (
+    heldByMore.some((field) => field === cell) ||
+    (cell === 'note' && useGrid.getState().folded)
+  ) {
     forgetRejected(id, 'more')
   }
 }

@@ -10,4 +10,12 @@ export const useGrid = create<{
   rejected: Record<string, { text: string; reason: string }>
   /** The last value to be kept. Its change is undefined if it was refused. */
   keeping: { row: GridRow; change: Promise<CellChange | undefined> } | undefined
-}>(() => ({ selected: undefined, editing: undefined, rejected: {}, keeping: undefined }))
+  /** There is no room for the Event and Note columns, so More holds the event and the note. */
+  folded: boolean
+}>(() => ({
+  selected: undefined,
+  editing: undefined,
+  rejected: {},
+  keeping: undefined,
+  folded: false,
+}))

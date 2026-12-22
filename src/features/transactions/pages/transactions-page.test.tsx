@@ -714,6 +714,7 @@ beforeEach(() => {
     editing: undefined,
     rejected: {},
     keeping: undefined,
+    folded: false,
   })
   useList.setState({
     walletId: undefined,
@@ -3388,6 +3389,40 @@ describe('a narrow batch grid', () => {
     expect(selectedCell().textContent).toBe('; airport')
   })
 
+  it('loses what More refused once the details keep the note or event it holds, but only while folded', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'old' })]
+    useBatch.setState({ ids: ['a'] })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const more = () => within(grid()).getAllByRole('gridcell').at(-1)!
+    async function refuseInMore() {
+      await user.click(more())
+      await user.keyboard('{Enter}{Control>}a{/Control}was:x{Enter}')
+      expect(more().textContent).toBe('was:x')
+    }
+    async function changeNote(note: string) {
+      await choose(user, /Taxi/)
+      await user.click(valueOf('Note'))
+      await user.keyboard(`{Enter}{Control>}a{/Control}${note}{Enter}`)
+      await prefix(user, 'n')
+    }
+
+    await refuseInMore()
+    await changeNote('new')
+    expect(more().textContent).toBe('was:x')
+
+    resize(900)
+    await changeNote('newer')
+    expect(more().textContent).toBe('; newer')
+
+    await refuseInMore()
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Event'))
+    await user.keyboard('{Enter}^Renovation{Enter}')
+    await prefix(user, 'n')
+    expect(more().textContent).toBe('^Renovation ; newer')
+  })
+
   it('leaves the cursor in the quick line when it folds', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -4055,6 +4090,43 @@ describe('the batch grid', () => {
     render(<WithCommands />)
 
     expect(screen.getByText(/^Enter saves a line · .*B 1 the list · .*B 2 the batch$/)).toBeTruthy()
+  })
+})
+
+describe('what More refused', () => {
+  it.each([
+    ['Refund', '', '!refund'],
+    ['To finish', '', '?'],
+    ['Period', '2026-11', 'period:2026-11'],
+    ['Before discount', '25', 'was:25.00'],
+    ['Original amount', '1 usd', 'orig:1.00usd'],
+    ['Shop', 'shop:Ak_gaya', 'shop:Ak_gaya'],
+    ['Date', '12-17', 'date:2026-12-17'],
+  ])('gives way to %s kept in the details', async (name, typed, inMore) => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+    expect(selectedCell().textContent).toBe('was:x')
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.click(valueOf(name))
+    await user.keyboard('{Enter}')
+    if (typed) {
+      await user.keyboard(`{Control>}a{/Control}${typed}{Enter}`)
+    }
+    await prefix(user, 'n')
+    expect(within(grid()).getAllByRole('gridcell').at(-1)!.textContent).toBe(inMore)
+  })
+
+  it('stays when the details keep what More does not hold', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}hhhhhhh{Enter}30{Enter}')
+    expect(within(grid()).getAllByRole('gridcell').at(-1)!.textContent).toBe('was:x')
   })
 })
 
@@ -5213,6 +5285,21 @@ describe('a transfer in the batch grid', () => {
     await user.keyboard('{Backspace}{Enter}')
     await prefix(user, 'n')
     expect(transferCell('More').textContent).toBe('> $Card')
+  })
+
+  it('gives up what a folded More refused once the details keep the note', async () => {
+    const user = await entered('$cash > $card 520 fee:5 ; old')
+    act(() => useGrid.setState({ folded: true }))
+    await prefix(user, '2')
+    await user.keyboard('llll{Enter}{Control>}a{/Control}> $card fee:x ; old{Enter}')
+    expect(transferCell('More').textContent).toBe('> $card fee:x ; old')
+
+    await user.click(rowOf(today, /Cash → Card/))
+    await user.keyboard('{Enter}')
+    await edit(user, 'Note')
+    await user.keyboard('{Control>}a{/Control}new{Enter}')
+    await prefix(user, 'n')
+    expect(transferCell('More').textContent).toBe('> $Card fee:5.00 ; new')
   })
 
   it('keeps an edit before a new row is added, and adds none when it is refused', async () => {
