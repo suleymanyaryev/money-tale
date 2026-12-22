@@ -1,7 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
@@ -9,8 +8,8 @@ import { TagsPage } from './tags-page'
 
 const stored = vi.hoisted(() => ({
   entries: [
-    { id: 'a', name: 'Alpha one', uses: 2 },
-    { id: 'b', name: 'Beta', uses: 0 },
+    { id: 'a', name: 'Alpha one', uses: 2, inHeader: 0 },
+    { id: 'b', name: 'Beta', uses: 0, inHeader: 0 },
   ] as unknown[],
 }))
 // A tab page loads the database modules of every list, which need a database to load.
@@ -70,7 +69,7 @@ it('renames with the trimmed name under its id', async () => {
 
 it('merges into the kept tag and offers Undo that restores the link changes', async () => {
   const row = { id: 'b', name: 'Beta' }
-  merge.mockResolvedValue({ row, movedIds: ['l1'], deletedLinks: [{ id: 'l2' }] })
+  merge.mockResolvedValue({ row, moved: { transactions: ['x1'] } })
   const user = userEvent.setup()
   render(<TagsPage />)
   await choose(user, '#Beta')
@@ -82,7 +81,7 @@ it('merges into the kept tag and offers Undo that restores the link changes', as
   await waitFor(() => expect(useChosenEntry.getState().chosen).toBe('a'))
   expect(message()?.text).toBe('“Beta” merged into “Alpha one”.')
   await message()?.undo?.()
-  expect(restore).toHaveBeenCalledWith(row, ['l1'], [{ id: 'l2' }])
+  expect(restore).toHaveBeenCalledWith(row, { transactions: ['x1'] })
 })
 
 it('deletes at once and offers Undo that puts the row back', async () => {
@@ -98,16 +97,11 @@ it('deletes at once and offers Undo that puts the row back', async () => {
   expect(restore).toHaveBeenCalledWith(row)
 })
 
-it('says why a delete is refused', async () => {
-  remove.mockRejectedValue(
-    new IntegrityError('“Alpha one” has transactions. Merge it into another tag first.'),
-  )
+it('does not offer Delete for a tag with transactions, and says why', async () => {
   const user = userEvent.setup()
   render(<TagsPage />)
   await choose(user, '#Alpha_one')
-  await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
-  await waitFor(() =>
-    expect(message()?.text).toBe('“Alpha one” has transactions. Merge it into another tag first.'),
-  )
+  expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
 })

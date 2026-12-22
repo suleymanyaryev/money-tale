@@ -2,7 +2,7 @@ import { GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
-import { mergeChoices, type Entry } from '../logic/entries'
+import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
 import { useMergeSelect } from '../stores/merge-select'
 import { openMergeSelect } from '../utils/open-merge-select'
 
@@ -24,6 +24,7 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
   useEffect(() => selectRef.current?.focus(), [focusRequest, mergeOpen])
 
+  const keptBecause = whyNotDelete(entry)
   const choices = mergeChoices(entries, entry.id)
   const kept = choices.find(({ id }) => id === keepId)
 
@@ -33,10 +34,13 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
         <Button onClick={() => openMergeSelect(entry.id)}>
           <GitMerge size={14} aria-hidden /> Merge
         </Button>
-        <Button onClick={onDelete}>
-          <Trash2 size={14} aria-hidden /> Delete
-        </Button>
+        {!keptBecause && (
+          <Button onClick={onDelete}>
+            <Trash2 size={14} aria-hidden /> Delete
+          </Button>
+        )}
       </div>
+      {keptBecause && <p className="text-sm text-muted">{keptBecause}</p>}
       {mergeOpen && (
         <div className="flex flex-wrap items-end gap-2">
           <Select

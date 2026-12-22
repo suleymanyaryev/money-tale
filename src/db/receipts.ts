@@ -1,6 +1,7 @@
 import { sql } from 'kysely'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
+import { openKey } from './header-uses'
 import { assertExists } from './integrity'
 import type { WriteTx } from './migrations'
 import {
@@ -30,10 +31,9 @@ export interface ReceiptHeader {
 }
 
 /**
- * The setting of the open receipt. A receipt has a row only while it has lines, so until the first
+ * What the setting `openKey` holds. A receipt has a row only while it has lines, so until the first
  * one the setting holds the header itself, and after it the id of the receipt.
  */
-const openKey = 'open-receipt'
 type OpenSetting = ReceiptHeader | { id: string }
 
 const headerValue = <T>(column: string, path: string) =>

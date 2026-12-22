@@ -37,7 +37,12 @@ vi.mock('@/db/people', () => ({
   restorePerson,
 }))
 
-const person = (id: string, name: string, uses = 0): Entry => ({ id, name, uses })
+const person = (id: string, name: string, uses = 0, inHeader = 0): Entry => ({
+  id,
+  name,
+  uses,
+  inHeader,
+})
 
 beforeEach(() => {
   stored.people = [
@@ -202,8 +207,8 @@ const mergeIntoMother = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('merging', () => {
   it('merges into the kept person, chooses it and offers Undo that puts everything back', async () => {
     const removed = { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' }
-    const deletedLinks = [{ id: 'l2', transaction_id: 't9', person_id: 'mom' }]
-    mergePerson.mockResolvedValue({ row: removed, movedIds: ['l1'], deletedLinks })
+    const moved = { transactions: { ids: ['l1'], deletedLinks: [] } }
+    mergePerson.mockResolvedValue({ row: removed, moved })
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Mom')
@@ -214,7 +219,7 @@ describe('merging', () => {
     expect(message()?.text).toBe('“Mom” merged into “Mother”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
     await message()?.undo?.()
-    expect(restorePerson).toHaveBeenCalledWith(removed, ['l1'], deletedLinks)
+    expect(restorePerson).toHaveBeenCalledWith(removed, moved)
   })
 
   it('offers every other person to merge into, sorted', async () => {
@@ -242,8 +247,7 @@ describe('merging', () => {
   it('says why the undo is refused', async () => {
     mergePerson.mockResolvedValue({
       row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
-      movedIds: [],
-      deletedLinks: [],
+      moved: {},
     })
     restorePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))
     const user = userEvent.setup()
@@ -280,18 +284,38 @@ describe('deleting', () => {
   })
 
   it('says why a delete is refused and keeps the person chosen', async () => {
-    deletePerson.mockRejectedValue(
-      new IntegrityError('“Wife” has transactions. Merge it into another person first.'),
-    )
+    deletePerson.mockRejectedValue(new IntegrityError('The person no longer exists.'))
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+    await pressDelete(user)
+
+    await waitFor(() => expect(message()?.text).toBe('The person no longer exists.'))
+    expect(useChosenEntry.getState().chosen).toBe('mom')
+  })
+
+  it('is not offered for a person with transactions, and the pane says why', async () => {
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Wife')
-    await pressDelete(user)
 
-    await waitFor(() =>
-      expect(message()?.text).toBe('“Wife” has transactions. Merge it into another person first.'),
-    )
-    expect(useChosenEntry.getState().chosen).toBe('wife')
+    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+    expect(within(pane()).getByRole('button', { name: 'Merge' })).toBeTruthy()
+  })
+
+  it('is not offered for a person that only a receipt header uses, and the pane says why', async () => {
+    stored.people = [person('mom', 'Mom', 0, 1), person('wife', 'Wife')]
+    const user = userEvent.setup()
+    render(<PeoplePage />)
+    await choose(user, '@Mom')
+
+    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(
+      within(pane()).getByText('Cannot be deleted while it is in the header of a receipt.'),
+    ).toBeTruthy()
+    expect(within(pane()).queryByText('None, so it can be deleted')).toBeNull()
+    expect(within(pane()).getByText('None')).toBeTruthy()
   })
 
   it('says why the undo is refused', async () => {
@@ -368,6 +392,7 @@ describe('panes', () => {
   })
 
   it('puts the keyboard in the list when the person in the form is deleted', async () => {
+    stored.people = [person('son', 'My son'), person('wife', 'Wife', 3)]
     deletePerson.mockResolvedValue({ id: 'son', name: 'My son' })
     const user = userEvent.setup()
     render(<WithPaneKeys />)
