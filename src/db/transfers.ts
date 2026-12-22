@@ -14,7 +14,6 @@ import {
   transactionColumns,
 } from './transactions'
 
-/** The rows with these ids. One that is of a transfer brings the other rows of it. */
 export const wholeTransfersQuery = (ids: string[]) =>
   db
     .selectFrom('transactions')
@@ -318,7 +317,6 @@ const newRow = async (
   transfer_id: transferId,
 })
 
-/** What `deleteTransfer` removed, which `restoreTransfer` puts back. */
 interface DeletedTransfer {
   rows: Database['transactions'][]
   tagLinks: Database['transaction_tags'][]

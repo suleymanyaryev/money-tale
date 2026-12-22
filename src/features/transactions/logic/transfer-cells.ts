@@ -23,7 +23,6 @@ export const transferCells: Partial<Record<GridField, TransferCell>> = {
   more: 'more',
 }
 
-/** Those of the row that the keys stop on. */
 export const editableColumns = (row: GridRow, columns: GridColumn[]) =>
   row.transfer ? columns.filter(({ field }) => transferCells[field]) : columns
 

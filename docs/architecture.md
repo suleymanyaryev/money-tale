@@ -30,7 +30,7 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `settings` | The settings page, which mounts sections from other features |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
-| `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
+| `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group with Transfer and Commission |
 | `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
 | `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
@@ -91,7 +91,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
-- `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
+- `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them

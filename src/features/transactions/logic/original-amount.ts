@@ -1,7 +1,6 @@
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, formatAmount, parseAmount } from '@/shared/money/money'
 
-/** Reads a number and a currency code, such as `50usd` or `50 USD`. */
 export function readOriginalAmount(
   text: string,
   walletCurrency: CurrencyCode,
@@ -47,7 +46,6 @@ export const originalAmountText = ({ originalAmount, originalCurrency }: Origina
     ? ''
     : `${editableAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
 
-/** As a word of the quick line. */
 export function originalAmountWord(row: OriginalAmount) {
   const text = originalAmountText(row)
   return text && `orig:${text.replace(' ', '').toLowerCase()}`

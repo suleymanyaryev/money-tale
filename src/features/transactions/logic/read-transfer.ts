@@ -17,7 +17,6 @@ export interface TransferLine {
   note: string
 }
 
-/** What the line says so far. */
 export interface TransferFields {
   /** Of the from wallet. */
   currency: CurrencyCode
@@ -215,7 +214,6 @@ export function readTransfer({
   }
 }
 
-/** The one of the amount in and the rate that is typed, and the other worked out from it. */
 function readExchange(
   pieces: Piece[],
   {

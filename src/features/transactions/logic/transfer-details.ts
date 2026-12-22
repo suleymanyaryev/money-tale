@@ -64,7 +64,6 @@ export function walletsOf({ out, into }: Transfer, wallets: Lists['wallets']) {
   return { from, to, isExchange: from.currency !== to.currency }
 }
 
-/** What editing the field starts from. */
 export function transferText(
   transfer: Transfer,
   field: TypedTransferField,
@@ -103,7 +102,6 @@ export function transferText(
 const unsigned = (minor: number, currency: CurrencyCode) =>
   `${formatAmount(Math.abs(minor), currency)} ${currency}`
 
-/** What the pane shows for the field. Empty with nothing stored. */
 export function shownTransferValue(
   transfer: Transfer,
   field: TransferField,
@@ -142,7 +140,6 @@ export function shownTransferValue(
   }
 }
 
-/** What is kept for the field, in words and never as an id. */
 export function transferStoredAs(
   transfer: Transfer,
   field: TransferField,
@@ -224,7 +221,6 @@ export function readTransferField(
   return { ok: true, change: changes[field] }
 }
 
-/** The transfer in the quick line's shorthand. */
 export function transferAsQuickLine(transfer: Transfer, lists: Lists) {
   const { from, to, isExchange } = walletsOf(transfer, lists.wallets)
   const { out, fee } = transfer

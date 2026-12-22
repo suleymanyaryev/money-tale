@@ -20,7 +20,6 @@ const rejectedIn = ({ out }: Transfer, cell: TransferCell) =>
 export const transferEditStart = (transfer: Transfer, cell: TransferCell, lists: Lists) =>
   rejectedIn(transfer, cell)?.text ?? transferCellText(transfer, cell, lists)
 
-/** Keeps what was typed for all the rows of the transfer, or marks it with the reason, as a cell of the grid. */
 export function editTransfer(transfer: Transfer, cell: TransferCell, end: CellEnd, lists: Lists) {
   const kept = keepTransfer(transfer, cell, end, lists)
   // The change of a transfer has other fields than that of a row, and nobody reads more than whether it was kept.
