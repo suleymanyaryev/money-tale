@@ -8,6 +8,29 @@ export const measures = {
   m2: { kind: 'area', factor: 1 },
 } as const
 
+export interface Unit {
+  id: string
+  name: string
+}
+
+export interface UnitAndSize {
+  unitId: string | null
+  /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
+  sizeQuantity: number | null
+  sizeUnitId: string | null
+}
+
+export interface Quantity extends UnitAndSize {
+  /** Whole thousandths of the unit. */
+  quantity: number
+}
+
+/** With no quantity, the unit and size may still wait for one. */
+export interface QuantityOrNone extends UnitAndSize {
+  /** Whole thousandths of the unit. */
+  quantity: number | null
+}
+
 /** Any other unit is a counted one. */
 export const isMeasure = (unitId: string) => Object.hasOwn(measures, unitId)
 
@@ -41,23 +64,69 @@ export function parseQuantity(text: string): ParsedQuantity {
 /** What parseQuantity reads back to the same quantity. */
 export const formatQuantity = (thousandths: number) => String(thousandths / 1000)
 
+/** Both are unsigned. A half goes up. */
+export const roundedQuotient = (amount: bigint, by: bigint) =>
+  Number((amount * 2n + by) / (by * 2n))
+
 /** Rounded to whole minor units, for showing only. `minor` is unsigned. */
 export const pricePerUnit = (minor: number, thousandths: number) =>
-  Math.round((minor * 1000) / thousandths)
+  roundedQuotient(BigInt(minor) * 1000n, BigInt(thousandths))
 
 /** Whole minor units, with a half going away from zero. `price` is unsigned and for one unit. */
 export const amountOfPrice = (price: number, thousandths: number) =>
-  Number((BigInt(price) * BigInt(thousandths) + 500n) / 1000n)
+  roundedQuotient(BigInt(price) * BigInt(thousandths), 1000n)
+
+const baseUnits = { mass: 'kg', volume: 'l', length: 'm', area: 'm2' }
+
+/**
+ * What one unit holds, in millionths of the base of a measure or of a counted unit. Only the same
+ * `of` compares.
+ */
+export function contentOf({ unitId, sizeQuantity, sizeUnitId }: UnitAndSize) {
+  const inner = sizeUnitId ?? unitId
+  const measure = inner && isMeasure(inner) ? measures[inner as keyof typeof measures] : undefined
+  return {
+    of: measure ? baseUnits[measure.kind] : inner,
+    each: BigInt(sizeQuantity ?? 1000) * BigInt((measure?.factor ?? 1) * 1000),
+  }
+}
+
+export const unitNamed = (units: Unit[], name: string) =>
+  units.find((unit) => unit.name.toLowerCase() === name.toLowerCase())
+
+const sizeExample = 'such as (40 item)'
+
+/** One space at most between the parts. `help` says what to do about a unit that is not there. */
+export function readSize(
+  text: string,
+  units: Unit[],
+  help: string,
+): { ok: true; size: Omit<UnitAndSize, 'unitId'> } | { ok: false; reason: string } {
+  if (!text.endsWith(')')) {
+    return { ok: false, reason: `Close the size with a ), ${sizeExample}.` }
+  }
+  const [, number, name] = /^\(\s?([\d.,]+)\s?(\p{L}[^\s()]*)?\s?\)$/u.exec(text) ?? []
+  if (!number) {
+    return { ok: false, reason: `Type a size as a number and a unit, ${sizeExample}.` }
+  }
+  const parsed = parseQuantity(number)
+  if (!parsed.ok) {
+    return parsed
+  }
+  if (!name) {
+    return { ok: false, reason: `The size needs its own unit, ${sizeExample}.` }
+  }
+  const unit = unitNamed(units, name)
+  return unit
+    ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
+    : { ok: false, reason: `No unit “${name}”. ${help}` }
+}
+
+export const whyNoSize = ({ id, name }: Unit) =>
+  isMeasure(id) ? `${name} is a measure, and only a counted unit has a size.` : undefined
 
 /** `pack (3 kg)`, as the quick line writes it. Empty with no unit. */
-export function unitText(
-  {
-    unitId,
-    sizeQuantity,
-    sizeUnitId,
-  }: { unitId: string | null; sizeQuantity: number | null; sizeUnitId: string | null },
-  units: { id: string; name: string }[],
-) {
+export function unitText({ unitId, sizeQuantity, sizeUnitId }: UnitAndSize, units: Unit[]) {
   const nameOf = (wanted: string | null) => units.find(({ id }) => id === wanted)?.name
   const size = sizeQuantity && `(${formatQuantity(sizeQuantity)} ${nameOf(sizeUnitId)})`
   return [nameOf(unitId), size].filter(Boolean).join(' ')

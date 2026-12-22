@@ -5,6 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { DetailsPane } from './details-pane'
+import { products, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -58,21 +59,8 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
-      units: [
-        { id: 'kg', name: 'kg' },
-        { id: 'unit-pack', name: 'pack' },
-        { id: 'unit-item', name: 'item' },
-      ],
-      products: [
-        {
-          id: 'persil',
-          name: 'Persil 3kg',
-          itemId: 'powder',
-          unitId: 'unit-pack',
-          sizeQuantity: 3000,
-          sizeUnitId: 'kg',
-        },
-      ],
+      units,
+      products,
     },
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
@@ -84,7 +72,7 @@ const meta = preview.meta({
     ],
   },
   beforeEach: () => {
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],
@@ -185,7 +173,7 @@ export const OtherCurrency = meta.story({
 
 export const EditingAField = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 1, editing: 'Taxi' })
+    useDetails.setState({ field: 'category', editing: 'Taxi' })
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Edit category' })).toHaveValue('Taxi')
@@ -194,7 +182,7 @@ export const EditingAField = meta.story({
 
 export const ARefusedValue = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 2, editing: undefined })
+    useDetails.setState({ field: 'amount', editing: undefined })
     useGrid.setState({
       rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
     })

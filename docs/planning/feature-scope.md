@@ -181,8 +181,8 @@ Rules:
 - The size says how much is inside one counted unit: "2 packs of 40" is quantity 2, unit pack, size 40 item. It needs a counted unit, never a measure, and always has a number and a unit of its own.
 - The price per unit is never stored. It is the paid amount divided by the quantity.
 - A transaction may have a quantity and no item (3 taxi rides). It takes no part in price history.
-- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount. A unit and size are stored only with a quantity.
-- A product with no usual unit takes the unit and size of the first line that gives it one. After that they change only on the Items page.
+- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount, and on a saved transaction neither fills the category. A unit and size are stored only with a quantity.
+- A product with no usual unit takes the unit and size of the first line where they are typed, not filled in. After that they change only on the Items page.
 - The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. A product is compared only with its own purchases, and an item with its purchases that have no product. For a counted unit the app proposes quantity times last price, which the user accepts or types over. It is never saved unless accepted.
 - Each transaction stores its own quantity, unit and size. Changing a product's usual unit and size never changes old transactions.
 - Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it, and an item only when it has no products.
@@ -271,7 +271,7 @@ Layout:
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
 - A row's fields: item or product, quantity, unit, size, price per unit, amount, category, wallet, people, tags, event, note, and one "More" field.
-- The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three.
+- The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
 - Beside them, Per unit shows the amount divided by the quantity, and a price typed there gives the amount. Last shows the last price before that row and how much this one is above or below it. It cannot be edited, and the keys pass over it. The shop and date it comes from show under the grid.
 - On a desktop the grid never scrolls sideways. When it is too narrow for every column, event and note fold into "More", written there as in the quick line.
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
@@ -348,6 +348,7 @@ Names:
 - Names are found ignoring letter case. "Create …" keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
 - Picking a suggestion writes the name with `_` for its spaces.
 - The item has no marker and runs until the next marker or number, so `labneh cheese x1 pack 32` needs no quotes or dashes.
+- A known product or item is found first by its whole name, the longest one, even with a number or a unit in it: with the product "Persil 3 kg", `persil 3 kg x1 185` is that product for 185.
 - The same person, tag, event or shop typed twice is kept once, with a warning. Two different events or shops on one line cannot be read.
 - The bare text searches items and products together.
 - A category can only be picked, never created from the line.

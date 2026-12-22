@@ -5,21 +5,14 @@ import type { Purchase } from '../logic/last-price'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { QuickLine } from './quick-line'
+import { bought, products, units } from './story-fixtures'
 
-const bought = (extra: Partial<Purchase> = {}): Purchase & { itemId: string; productId: null } => ({
+const packsOfPotato = {
   itemId: 'potato',
-  productId: null,
   amount: -30_000,
-  currency: 'TMT',
   quantity: 2000,
   unitId: 'unit-pack',
-  sizeQuantity: null,
-  sizeUnitId: null,
-  shopId: 'ak-gaya',
-  date: '2026-12-12',
-  createdAt: '2026-12-12T10:00:00.000Z',
-  ...extra,
-})
+}
 
 const meta = preview.meta({
   component: QuickLine,
@@ -41,25 +34,10 @@ const meta = preview.meta({
       tags: [{ id: 'home-ag', name: 'home-ag' }],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
-      units: [
-        { id: 'kg', name: 'kg' },
-        { id: 'unit-pack', name: 'pack' },
-        { id: 'unit-item', name: 'item' },
-      ],
-      products: [
-        {
-          id: 'persil',
-          name: 'Persil 3kg',
-          itemId: 'powder',
-          unitId: 'unit-pack',
-          sizeQuantity: 3000,
-          sizeUnitId: 'kg',
-        },
-      ],
+      units,
+      products,
     },
-    lastCategories: {},
-    lastProductCategories: {},
-    lastUnits: {},
+    lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
     date: '2026-12-18',
     walletId: 'cash',
     today: '2026-12-18',
@@ -120,7 +98,7 @@ export const WithUnitSuggestions = meta.story({
 
 export const SuggestionsMoveNothing = meta.story({
   beforeEach: () => {
-    mocked(useLiveQuery).mockReturnValue([bought()])
+    mocked(useLiveQuery).mockReturnValue([bought(packsOfPotato)])
   },
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
@@ -195,7 +173,7 @@ export const MoreLinesThanItGrowsTo = meta.story({
 })
 
 const purchased = (extra: Partial<Purchase>) => () => {
-  mocked(useLiveQuery).mockReturnValue([bought(extra)])
+  mocked(useLiveQuery).mockReturnValue([bought({ ...packsOfPotato, ...extra })])
 }
 
 export const LastPriceAtThisShop = meta.story({

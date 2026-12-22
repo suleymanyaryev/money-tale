@@ -18,9 +18,9 @@ import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
 import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine, type LastUsed, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
-import { bareTextSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
+import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
@@ -37,9 +37,7 @@ interface QuickLineProps {
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
-  lastCategories: Record<string, string>
-  lastProductCategories: Record<string, string>
-  lastUnits: Record<string, string>
+  lastUsed: LastUsed
   date: string
   walletId: string
   /** Missing when no receipt is open. */
@@ -67,9 +65,7 @@ export function QuickLine({
   wallets,
   items,
   names,
-  lastCategories,
-  lastProductCategories,
-  lastUnits,
+  lastUsed,
   date,
   walletId,
   receipt,
@@ -103,9 +99,7 @@ export function QuickLine({
       wallets,
       items,
       ...names,
-      lastCategories,
-      lastProductCategories,
-      lastUnits,
+      ...lastUsed,
       date,
       walletId,
       receipt,
@@ -124,7 +118,7 @@ export function QuickLine({
   }
   const offered = () =>
     typing!.list === 'item'
-      ? bareTextSuggestions(typing!.text, { ...lists, lastUnits })
+      ? itemAndProductSuggestions(typing!.text, { ...lists, ...lastUsed })
       : suggestionsFor(typing!.list, typing!.text, lists, typing!.only)
   const suggestions = typing && !closed ? offered() : []
   const highlight = highlighted(suggestions, moved, typing?.text)

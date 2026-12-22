@@ -2,7 +2,7 @@ export interface Suggestion {
   name: string
   /** The list the name is made in, for "Create …". */
   create?: 'item' | 'product' | 'person' | 'tag' | 'event' | 'shop' | 'unit'
-  /** The heading it stands under. Only the bare text has several. */
+  /** The heading it stands under. */
   group?: 'Products' | 'Items' | 'Create'
   /** The item of a product. */
   of?: string

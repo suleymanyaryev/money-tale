@@ -27,6 +27,12 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
+const shownOnlyFields = ['product', 'price per unit', 'receipt'] as const
+export type ShownOnlyField = (typeof shownOnlyFields)[number]
+
+export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
+  shownOnlyFields.some((shownOnly) => shownOnly === field)
+
 export const signedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
 

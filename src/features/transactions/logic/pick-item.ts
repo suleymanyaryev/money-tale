@@ -1,33 +1,23 @@
-import { lastUnitId, readCategory, type Product } from './quick-line'
-import type { Quantity } from './read-quantity'
-
-export interface LastUsed {
-  /** The category last used with each item, by item id. */
-  lastCategories: Record<string, string>
-  /** The category last used with each product, by product id. */
-  lastProductCategories: Record<string, string>
-  /** The unit last used with each item, by item id. */
-  lastUnits: Record<string, string>
-}
+import type { QuantityOrNone, Unit, UnitAndSize } from '@/shared/quantity/quantity'
+import { lastUnitId, readCategory, type LastUsed, type Product } from './quick-line'
 
 interface Lists {
   items: { id: string; name: string }[]
   products: Product[]
   categories: { id: string; archived?: number }[]
-  units: { id: string; name: string }[]
+  units: Unit[]
   lastUsed?: LastUsed
 }
 
 /** What the row has, which decides what its cells take and what a pick fills. */
-export interface RowValues {
+export interface RowValues extends Pick<QuantityOrNone, 'quantity' | 'unitId'> {
   saved: boolean
+  itemId: string | null
   productId: string | null
   categoryId: string | null
-  quantity: number | null
-  unitId: string | null
 }
 
-type PickedChange = Partial<Omit<Quantity, 'quantity'>> & {
+type PickedChange = Partial<UnitAndSize> & {
   itemId: string | null
   productId?: string | null
   categoryId?: string
@@ -38,7 +28,7 @@ export function readItem(
   typed: string,
   lists: Lists,
   row: RowValues,
-): { ok: true; change: PickedChange } | { ok: false; reason: string } {
+): { ok: true; change: PickedChange; unitFilled?: boolean } | { ok: false; reason: string } {
   if (!typed) {
     return { ok: true, change: { itemId: null, productId: null } }
   }
@@ -56,14 +46,17 @@ export function readItem(
   const leavesProduct = row.productId !== null && productBefore?.itemId !== itemId
   // A saved row can store a unit only beside a quantity.
   const takesUnit = row.unitId === null && (!row.saved || row.quantity !== null)
+  const unit = takesUnit ? usualUnit(itemId, product, lists) : {}
   return {
     ok: true,
     change: {
       itemId,
       ...(product ? { productId: product.id } : leavesProduct && { productId: null }),
-      ...(row.categoryId === null && usualCategory(itemId, product, lists)),
-      ...(takesUnit && usualUnit(itemId, product, lists)),
+      // An income category would turn the sign of a saved amount.
+      ...(!row.saved && row.categoryId === null && usualCategory(itemId, product, lists)),
+      ...unit,
     },
+    ...(unit.unitId && { unitFilled: true }),
   }
 }
 
@@ -82,7 +75,12 @@ function usualCategory(
   return categoryId ? { categoryId } : {}
 }
 
-function usualUnit(itemId: string, product: Product | undefined, { units, lastUsed }: Lists) {
+/** The unit of a product comes only from the product, as in the quick line. */
+export function usualUnit(
+  itemId: string | null,
+  product: Product | undefined,
+  { units, lastUsed }: Pick<Lists, 'units' | 'lastUsed'>,
+): Partial<UnitAndSize> {
   if (product) {
     const { unitId, sizeQuantity, sizeUnitId } = product
     return unitId ? { unitId, sizeQuantity, sizeUnitId } : {}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
-import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
+import type { Suggestion } from '@/shared/suggestions/suggestions'
+import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
 
 interface ProductTargetProps {
   /** Such as "Move “Persil” to". */
@@ -13,7 +13,6 @@ interface ProductTargetProps {
   onLeave: () => void
 }
 
-/** The text field that asks where a product moves to or what it is merged into. */
 export function ProductTarget({
   label,
   noun,
@@ -22,58 +21,26 @@ export function ProductTarget({
   onCancel,
   onLeave,
 }: ProductTargetProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState('')
-  const [moved, setMoved] = useState<number>()
-  const [refusal, setRefusal] = useState<string>()
-  const suggestions = suggestionsFor(text)
-  const highlight = highlighted(suggestions, moved, text)
-  useEffect(() => inputRef.current?.focus(), [])
-
-  function onKeyDown(event: KeyboardEvent) {
-    const suggested = suggestionKey(event.key, suggestions, highlight)
-    if (suggested?.kind === 'move') {
-      event.preventDefault()
-      setMoved(suggested.to)
-    } else if (suggested?.kind === 'take') {
-      event.preventDefault()
-      onPick(suggested.suggestion.name)
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      if (highlight === undefined) {
-        setRefusal(text.trim() ? `No other ${noun} “${text.trim()}”.` : `Type the ${noun}.`)
+  const { suggestions, highlight, refusal, setRefusal, inputProps } = useSuggestionField({
+    suggestionsFor,
+    onTake: (suggestion, text) => {
+      if (suggestion) {
+        onPick(suggestion.name)
       } else {
-        onPick(suggestions[highlight]!.name)
+        setRefusal(text.trim() ? `No other ${noun} “${text.trim()}”.` : `Type the ${noun}.`)
       }
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      onCancel()
-    }
-  }
+    },
+    onCancel,
+    onLeave,
+  })
 
   return (
     <div className="relative grid gap-1 px-2 py-2">
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {label}
         <input
-          ref={inputRef}
-          aria-invalid={refusal ? true : undefined}
+          {...inputProps}
           placeholder={noun}
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value)
-            setMoved(undefined)
-            setRefusal(undefined)
-          }}
-          onKeyDown={onKeyDown}
-          // A window losing the focus leaves the field the active element, and open.
-          onBlur={(event) => {
-            if (document.activeElement !== event.currentTarget) {
-              onLeave()
-            }
-          }}
           className="min-h-11 min-w-40 flex-1 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-8"
         />
       </label>

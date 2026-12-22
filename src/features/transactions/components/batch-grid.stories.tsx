@@ -3,9 +3,9 @@ import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import { gridFields, type GridRow } from '../logic/cell-value'
-import type { Purchase } from '../logic/last-price'
 import { useGrid } from '../stores/grid'
 import { BatchGrid } from './batch-grid'
+import { bought, products, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -31,21 +31,6 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   unitId: null,
   sizeQuantity: null,
   sizeUnitId: null,
-  ...extra,
-})
-
-const bought = (extra: Partial<Purchase> & { itemId?: string } = {}) => ({
-  itemId: 'ride',
-  productId: null,
-  amount: -920,
-  currency: 'TMT' as const,
-  quantity: 1000,
-  unitId: 'kg',
-  sizeQuantity: null,
-  sizeUnitId: null,
-  shopId: 'ak-gaya',
-  date: '2026-12-12',
-  createdAt: '2026-12-12T10:00:00.000Z',
   ...extra,
 })
 
@@ -76,21 +61,8 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
-      units: [
-        { id: 'kg', name: 'kg' },
-        { id: 'unit-pack', name: 'pack' },
-        { id: 'unit-item', name: 'item' },
-      ],
-      products: [
-        {
-          id: 'persil',
-          name: 'Persil 3kg',
-          itemId: 'powder',
-          unitId: 'unit-pack',
-          sizeQuantity: 3000,
-          sizeUnitId: 'kg',
-        },
-      ],
+      units,
+      products,
     },
     categories: [
       { id: 'taxi', name: 'Taxi', archived: 0 },

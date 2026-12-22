@@ -1,26 +1,18 @@
-import { isMeasure, parseQuantity } from '@/shared/quantity/quantity'
+import {
+  parseQuantity,
+  readSize,
+  unitNamed,
+  whyNoSize,
+  type Quantity,
+  type Unit,
+  type UnitAndSize,
+} from '@/shared/quantity/quantity'
 
 export interface Word {
   text: string
   start: number
   end: number
 }
-
-interface Unit {
-  id: string
-  name: string
-}
-
-export interface Quantity {
-  /** Whole thousandths of the unit. */
-  quantity: number
-  unitId: string | null
-  /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
-}
-
-type Size = Pick<Quantity, 'sizeQuantity' | 'sizeUnitId'>
 
 interface QuantityWords {
   /** How many of the words it takes. */
@@ -30,11 +22,7 @@ interface QuantityWords {
   typing?: Word
 }
 
-export const pickUnit = 'Pick one, or choose Create unit …'
-const sizeExample = 'such as (40 item)'
-
-const unitNamed = (units: Unit[], name: string) =>
-  units.find((unit) => unit.name.toLowerCase() === name.toLowerCase())
+export const pickUnitHelp = 'Pick one, or choose Create unit …'
 
 /** Reads what starts with `x` and a number. A next word that is no unit is left to be read as before. */
 export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
@@ -54,17 +42,18 @@ export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
     return refused(parsed.reason)
   }
   if (glued && !unit) {
-    return refused(`No unit “${glued}”. ${pickUnit}`)
+    return refused(`No unit “${glued}”. ${pickUnitHelp}`)
   }
-  let read: Size = { sizeQuantity: null, sizeUnitId: null }
+  let read: Omit<UnitAndSize, 'unitId'> = { sizeQuantity: null, sizeUnitId: null }
   if (size.length > 0) {
     if (!unit) {
       return refused(`A size needs a unit before it, such as x2 pack (40 item).`)
     }
-    if (isMeasure(unit.id)) {
-      return refused(`${unit.name} is a measure, and only a counted unit has a size.`)
+    const noSize = whyNoSize(unit)
+    if (noSize) {
+      return refused(noSize)
     }
-    const sizeReading = readSize(size.text, units)
+    const sizeReading = readSize(size.text, units, pickUnitHelp)
     if (!sizeReading.ok) {
       return refused(sizeReading.reason)
     }
@@ -80,6 +69,10 @@ export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
   }
 }
 
+/** The unit at the end of a size that is not closed yet, with or without its bracket. */
+export const typedSizeUnit = (text: string) =>
+  /^[\d.,]+\s?(\p{L}[^\s()]*)$/u.exec(text.replace(/^\s*\(?\s?/, ''))?.[1]
+
 /** The words of the bracket that `words` start with, up to the one that closes it. */
 function sizeText(words: Word[]): { length: number; text: string; typing?: Word } {
   if (!words[0]?.text.startsWith('(')) {
@@ -90,35 +83,11 @@ function sizeText(words: Word[]): { length: number; text: string; typing?: Word 
   const closedAt = line.findIndex(({ text }) => text.endsWith(')'))
   const own = closedAt === -1 ? line : line.slice(0, closedAt + 1)
   const text = own.map((word) => word.text).join(' ')
-  const unit = /^\(\s?[\d.,]+\s?(\p{L}[^\s()]*)$/u.exec(text)?.[1]
+  const unit = typedSizeUnit(text)
   const { end } = own.at(-1)!
   return {
     length: own.length,
     text,
     typing: unit ? { text: unit, start: end - unit.length, end } : undefined,
   }
-}
-
-export function readSize(
-  text: string,
-  units: Unit[],
-): { ok: true; size: Size } | { ok: false; reason: string } {
-  if (!text.endsWith(')')) {
-    return { ok: false, reason: `Close the size with a ), ${sizeExample}.` }
-  }
-  const [, number, name] = /^\(\s?([\d.,]+)\s?(\p{L}[^\s()]*)?\s?\)$/u.exec(text) ?? []
-  if (!number) {
-    return { ok: false, reason: `Type a size as a number and a unit, ${sizeExample}.` }
-  }
-  const parsed = parseQuantity(number)
-  if (!parsed.ok) {
-    return parsed
-  }
-  if (!name) {
-    return { ok: false, reason: `The size needs its own unit, ${sizeExample}.` }
-  }
-  const unit = unitNamed(units, name)
-  return unit
-    ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
-    : { ok: false, reason: `No unit “${name}”. ${pickUnit}` }
 }

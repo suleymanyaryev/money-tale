@@ -10,7 +10,7 @@ import type { LinkRow } from './named-lists'
 import { readProduct, takeUsualUnit } from './products'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
 import type { Database } from './schema'
-import { assertSize } from './units'
+import { assertSize, assertUnitsExist } from './units'
 
 export const transactionColumns = [
   'id',
@@ -71,49 +71,30 @@ export const transactionsByIdsQuery = (ids: string[]) =>
     .select(tagIdsColumn)
     .where('id', 'in', ids)
 
-/** The newest transaction by `created_at` that has the item and a category decides. */
-export const lastCategoryOfItemsQuery = db
-  .selectFrom('transactions as t')
+/** The transactions that are the newest by `created_at` of their item or product to have the value. */
+const newestWith = (value: 'category_id' | 'unit_id', of: 'item_id' | 'product_id') =>
+  db
+    .selectFrom('transactions as t')
+    .where(`t.${of}`, 'is not', null)
+    .where(`t.${value}`, 'is not', null)
+    .where('t.created_at', '=', (eb) =>
+      eb
+        .selectFrom('transactions as newer')
+        .select((inner) => inner.fn.max('newer.created_at').as('latest'))
+        .whereRef(`newer.${of}`, '=', `t.${of}`)
+        .where(`newer.${value}`, 'is not', null),
+    )
+
+export const lastCategoryOfItemsQuery = newestWith('category_id', 'item_id')
   .select(['t.item_id as itemId', 't.category_id as categoryId'])
-  .where('t.item_id', 'is not', null)
-  .where('t.category_id', 'is not', null)
-  .where('t.created_at', '=', (eb) =>
-    eb
-      .selectFrom('transactions as newer')
-      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
-      .whereRef('newer.item_id', '=', 't.item_id')
-      .where('newer.category_id', 'is not', null),
-  )
   .$narrowType<{ itemId: string; categoryId: string }>()
 
-/** As `lastCategoryOfItemsQuery`, for the products. */
-export const lastCategoryOfProductsQuery = db
-  .selectFrom('transactions as t')
+export const lastCategoryOfProductsQuery = newestWith('category_id', 'product_id')
   .select(['t.product_id as productId', 't.category_id as categoryId'])
-  .where('t.product_id', 'is not', null)
-  .where('t.category_id', 'is not', null)
-  .where('t.created_at', '=', (eb) =>
-    eb
-      .selectFrom('transactions as newer')
-      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
-      .whereRef('newer.product_id', '=', 't.product_id')
-      .where('newer.category_id', 'is not', null),
-  )
   .$narrowType<{ productId: string; categoryId: string }>()
 
-/** As `lastCategoryOfItemsQuery`, for the unit. */
-export const lastUnitOfItemsQuery = db
-  .selectFrom('transactions as t')
+export const lastUnitOfItemsQuery = newestWith('unit_id', 'item_id')
   .select(['t.item_id as itemId', 't.unit_id as unitId'])
-  .where('t.item_id', 'is not', null)
-  .where('t.unit_id', 'is not', null)
-  .where('t.created_at', '=', (eb) =>
-    eb
-      .selectFrom('transactions as newer')
-      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
-      .whereRef('newer.item_id', '=', 't.item_id')
-      .where('newer.unit_id', 'is not', null),
-  )
   .$narrowType<{ itemId: string; unitId: string }>()
 
 /** What was paid for a product, or for an item with no product. Newest first. */
@@ -164,6 +145,8 @@ export interface TransactionDraft {
   /** Whole thousandths of the unit. */
   quantity?: number | null
   unitId?: string | null
+  /** Nobody typed the unit, so a product does not take it as its usual one. */
+  unitFilled?: boolean
   /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
   sizeQuantity?: number | null
   sizeUnitId?: string | null
@@ -233,7 +216,9 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     ...quantity,
   }
   await insertRow(tx, row)
-  await takeUsualUnit(tx, row)
+  if (!draft.unitFilled) {
+    await takeUsualUnit(tx, row)
+  }
   for (const [links, ids] of [
     [personLinks, personIds],
     [tagLinks, tagIds],
@@ -412,7 +397,7 @@ function assertAsReceiptSets(
 /** The id after a change, which must exist unless it is the one the row already has. */
 async function changedId(
   tx: WriteTx,
-  table: 'events' | 'shops' | 'units',
+  table: 'events' | 'shops',
   noun: string,
   old: string | null,
   id: string | null = old,
@@ -446,17 +431,12 @@ async function changedQuantity(
     throw new IntegrityError('A unit needs a quantity.')
   }
   assertSize({ unitId, sizeQuantity, sizeUnitId })
+  await assertUnitsExist(tx, { unitId, sizeUnitId }, [old.unit_id, old.size_unit_id])
   return {
     quantity,
-    unit_id: await changedId(tx, 'units', 'The unit', old.unit_id, unitId),
+    unit_id: unitId,
     size_quantity: sizeQuantity,
-    size_unit_id: await changedId(
-      tx,
-      'units',
-      'The unit of the size',
-      old.size_unit_id,
-      sizeUnitId,
-    ),
+    size_unit_id: sizeUnitId,
   }
 }
 
@@ -549,12 +529,7 @@ export function restoreTransaction(deleted: DeletedTransaction) {
     if (row.shop_id) {
       await assertExists(tx, 'shops', row.shop_id, 'The shop')
     }
-    if (row.unit_id) {
-      await assertExists(tx, 'units', row.unit_id, 'The unit')
-    }
-    if (row.size_unit_id) {
-      await assertExists(tx, 'units', row.size_unit_id, 'The unit of the size')
-    }
+    await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
     await assertAllExist(
       tx,
       tagLinks,

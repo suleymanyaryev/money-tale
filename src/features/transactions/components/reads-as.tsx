@@ -7,6 +7,7 @@ import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
+import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
 
 interface ReadsAsProps {
   text: string
@@ -19,18 +20,10 @@ interface ReadsAsProps {
 
 const sources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
 
-interface Row {
-  field: string
-  value: string
-  source: string
-  muted?: boolean
-  warn?: boolean
-}
-
 function markerRows(
   fields: NonNullable<QuickLineReading['fields']>,
   { people, tags, events, shops }: MarkerNames,
-): Row[] {
+): ReadsAsField[] {
   return [
     {
       field: 'People',
@@ -63,7 +56,7 @@ function quantityRow(
   fields: NonNullable<QuickLineReading['fields']>,
   units: MarkerNames['units'],
   itemName: string | undefined,
-): Row {
+): ReadsAsField {
   if (fields.quantity === null) {
     return { field: 'Quantity', value: '—', source: '', muted: true }
   }
@@ -75,7 +68,10 @@ function quantityRow(
   }
 }
 
-function amountRows(fields: NonNullable<QuickLineReading['fields']>, typed: boolean): Row[] {
+function amountRows(
+  fields: NonNullable<QuickLineReading['fields']>,
+  typed: boolean,
+): ReadsAsField[] {
   const { amount, priceBeforeDiscount, percentOff, pricePerUnit, quantity, currency } = fields
   const source =
     pricePerUnit === undefined || quantity === null
@@ -120,7 +116,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
   const category = categories.find(({ id }) => id === fields.categoryId)
   const wallet = wallets.find(({ id }) => id === fields.walletId)
 
-  const rows: Row[] = [
+  const rows: ReadsAsField[] = [
     {
       field: 'Product',
       value: product?.name ?? '—',
@@ -175,23 +171,8 @@ export function ReadsAs({ text, reading, wallets, categories, items, names }: Re
         {reading.draft && <span className="font-normal text-good">ready, Enter saves</span>}
       </h2>
       <dl>
-        {rows.map(({ field, value, source, muted, warn }) => (
-          <div key={field} className="flex items-baseline gap-2 py-0.5">
-            <dt className="w-16 shrink-0 text-muted">{field}</dt>
-            <dd className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
-              <span className={cn('truncate', muted && 'text-muted', warn && 'text-caution')}>
-                {value}
-              </span>
-              <span
-                className={cn(
-                  'shrink-0 text-xs',
-                  source === 'receipt' ? 'text-anchor' : 'text-muted',
-                )}
-              >
-                {source}
-              </span>
-            </dd>
-          </div>
+        {rows.map((row) => (
+          <ReadsAsRow key={row.field} {...row} />
         ))}
       </dl>
       {/* Outside the flow where the panel sits beside the quick line, which a taller panel would push up. */}

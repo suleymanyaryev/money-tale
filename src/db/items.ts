@@ -1,6 +1,6 @@
 import { db, powerSync } from './database'
 import { assertExists, assertUnique } from './integrity'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 
@@ -85,10 +85,9 @@ export async function assertNameFree(
     ['items', table === 'items' ? 'Another item' : 'An item'],
     ['products', table === 'products' ? 'Another product' : 'A product'],
   ] as const) {
-    await assertUnique(tx, other, 'name', name, { exceptId }).catch((error: unknown) => {
-      throw error instanceof NameTakenError
-        ? new NameTakenError(`${owner} already has this name.`)
-        : error
+    await assertUnique(tx, other, 'name', name, {
+      exceptId,
+      message: `${owner} already has this name.`,
     })
   }
 }

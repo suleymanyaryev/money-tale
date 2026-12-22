@@ -708,6 +708,7 @@ describe('the discount on a receipt', () => {
 })
 
 const kept = (change: object) => ({ ok: true, change })
+const filled = (change: object) => ({ ...kept(change), unitFilled: true })
 const refused = (reason: string) => ({ ok: false, reason })
 
 describe('the item cell', () => {
@@ -764,15 +765,24 @@ describe('the item cell', () => {
     expect(change('', row)).toEqual({ itemId: null, productId: null })
   })
 
-  it('fills a missing category from the product, else from its item', () => {
-    expect(change('persil 3kg', { categoryId: null })).toMatchObject({ categoryId: 'laundry' })
-    expect(change('ariel 4kg', { categoryId: null })).toMatchObject({ categoryId: 'household' })
-    expect(change('potato', { categoryId: null })).toEqual({ itemId: 'potato', categoryId: 'food' })
+  it('fills a missing category of a row not saved yet from the product, else from its item', () => {
+    const unsaved = { saved: false, categoryId: null }
+    expect(change('persil 3kg', unsaved)).toMatchObject({ categoryId: 'laundry' })
+    expect(change('ariel 4kg', unsaved)).toMatchObject({ categoryId: 'household' })
+    expect(change('potato', unsaved)).toEqual({ itemId: 'potato', categoryId: 'food' })
+  })
+
+  it('leaves a missing category of a saved row, where it could turn the sign of the amount', () => {
+    expect(change('potato', { categoryId: null })).toEqual({ itemId: 'potato' })
+    expect(change('persil 3kg', { categoryId: null })).toEqual({
+      itemId: 'powder',
+      productId: 'persil',
+    })
   })
 
   it('does not fill a category archived since', () => {
     const lastUsed = { ...withProducts.lastUsed, lastCategories: { potato: 'old', powder: 'old' } }
-    const row = { ...full, categoryId: null }
+    const row = { ...full, saved: false, categoryId: null }
     expect(readCell('item', 'potato', { ...withProducts, lastUsed }, row)).toEqual({
       ok: true,
       change: { itemId: 'potato' },
@@ -863,10 +873,56 @@ describe('the quantity cells', () => {
     expect(read('qty', text)).toEqual(refused(reason))
   })
 
-  it('reads the whole quantity in the details, where a number alone has no unit', () => {
+  it('reads the whole quantity in the details', () => {
     expect(read('quantity', '2 pack (40 item)')).toEqual(kept(packs))
-    expect(read('quantity', '3', packs)).toEqual(kept({ ...nothing, quantity: 3000 }))
     expect(read('quantity', '', packs)).toEqual(kept(nothing))
+  })
+
+  describe.each(['qty', 'quantity'] as const)('a number alone in %s', (field) => {
+    const usual = { unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' }
+    const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+    const withUsual = {
+      ...withUnits,
+      products: [
+        { id: 'persil', name: 'Persil 3kg', itemId: 'powder', ...usual },
+        { id: 'ariel', name: 'Ariel 4kg', itemId: 'powder', ...none },
+      ],
+      lastUsed: {
+        lastCategories: {},
+        lastProductCategories: {},
+        lastUnits: { potato: 'kg', powder: 'kg' },
+      },
+    }
+    const typed = (row: Partial<GridRow>) =>
+      readCell(field, '3', withUsual, { ...baseRow, ...nothing, ...row })
+
+    it('leaves the unit and the size of a row that has a quantity, also when it has none', () => {
+      expect(typed({ ...packs, itemId: 'potato' })).toEqual(kept({ quantity: 3000 }))
+      expect(typed({ quantity: 1000, itemId: 'potato' })).toEqual(kept({ quantity: 3000 }))
+    })
+
+    it.each([true, false])(
+      'fills the unit of a first quantity as the quick line, saved: %s',
+      (saved) => {
+        expect(typed({ saved, itemId: 'potato' })).toEqual(filled({ quantity: 3000, unitId: 'kg' }))
+        expect(typed({ saved, itemId: 'powder', productId: 'persil' })).toEqual(
+          filled({ quantity: 3000, ...usual }),
+        )
+        expect(typed({ saved, itemId: 'powder', productId: 'ariel' })).toEqual(
+          kept({ quantity: 3000 }),
+        )
+        expect(typed({ saved, itemId: null })).toEqual(kept({ quantity: 3000 }))
+      },
+    )
+
+    it('fills nothing for a product made just now, which the lists may not have yet', () => {
+      expect(typed({ itemId: 'powder', productId: 'new' })).toEqual(kept({ quantity: 3000 }))
+    })
+
+    it('leaves a unit that waits for its quantity', () => {
+      const waiting = { ...usual, saved: false, itemId: 'potato' }
+      expect(typed(waiting)).toEqual(kept({ quantity: 3000 }))
+    })
   })
 
   it('reads one unit, and a measure clears the size', () => {

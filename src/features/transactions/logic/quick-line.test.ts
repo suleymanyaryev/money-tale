@@ -1606,3 +1606,78 @@ describe('the unit being typed', () => {
     expect(read('20 x2 kg po').typing).toMatchObject({ list: 'item', text: 'po' })
   })
 })
+
+describe('a known name with a number or a unit in it', () => {
+  const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+  const product = (name: string) => ({ id: name, name, itemId: 'powder', ...none })
+  const readWith = (text: string, ...names: string[]) =>
+    readQuickLine({
+      text,
+      categories,
+      wallets,
+      items,
+      products: [...products, ...names.map((name) => product(name))],
+      people,
+      tags,
+      events,
+      shops,
+      units,
+      lastCategories,
+      lastProductCategories,
+      lastUnits,
+      date: '2026-12-10',
+      walletId: 'cash',
+      today: '2026-12-18',
+    })
+
+  it.each([
+    'persil 3 kg x1 185',
+    'x1 PERSIL 3 KG 185',
+    '185 x1 persil 3 kg',
+    '/taxi persil 3 kg 185 x1',
+    '@wife 185 x1 #gift persil  3 kg ; 3 kg',
+  ])('is matched whole in "%s"', (text) => {
+    expect(readWith(text, 'Persil 3 kg').draft).toMatchObject({
+      productId: 'Persil 3 kg',
+      itemId: 'powder',
+      quantity: 1000,
+      amount: 18_500,
+    })
+  })
+
+  it.each(['7 Up', 'x2 cable', 'M&M 100+20', 'Mix 50 -10% off', 'Tide; 3 kg', 'Set @home'])(
+    'may be %s, with an amount after it',
+    (name) => {
+      expect(readWith(`${name} 5`, name).draft).toMatchObject({ productId: name, amount: 500 })
+    },
+  )
+
+  it('is the longest one that fits', () => {
+    const names = ['Persil 3', 'Persil 3 kg', 'Persil 3 kg box']
+    expect(readWith('persil 3 kg 185', ...names).draft?.productId).toBe('Persil 3 kg')
+    expect(readWith('persil 3 185', ...names).draft?.productId).toBe('Persil 3')
+  })
+
+  it('ends only at the end of a word', () => {
+    expect(readWith('persil 3 kgs', 'Persil 3 kg').draft).toBeUndefined()
+  })
+
+  it('leaves another name, and numbers after the item, as they are', () => {
+    const names = ['Milk 2', '5']
+    expect(readWith('potato 2', ...names).draft).toMatchObject({ itemId: 'potato', amount: 200 })
+    expect(readWith('potato 5', ...names).draft).toMatchObject({ itemId: 'potato', amount: 500 })
+    expect(readWith('oat milk 2', ...names).typing).toBeUndefined()
+    expect(readWith('oat milk 2', ...names).cannotSave).toBe(
+      'No item or product “oat milk”. Pick one, or choose Create …',
+    )
+  })
+
+  it('is the name being typed at the end, for the suggestions', () => {
+    expect(readWith('185 persil 3 kg', 'Persil 3 kg').typing).toEqual({
+      list: 'item',
+      start: 4,
+      end: 15,
+      text: 'persil 3 kg',
+    })
+  })
+})

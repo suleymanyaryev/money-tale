@@ -5,7 +5,7 @@ import { assertExists } from './integrity'
 import { assertNameFree, moveProduct } from './items'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
-import { assertSize } from './units'
+import { assertSize, assertUnitsExist } from './units'
 
 export const productsQuery = db
   .selectFrom('products')
@@ -19,7 +19,6 @@ export const productsQuery = db
   ])
   .orderBy(sql`name COLLATE NOCASE`)
 
-/** With the number of transactions of each. */
 export const productsUsesQuery = productsQuery.select(
   sql<number>`(SELECT count(*) FROM transactions WHERE product_id = products.id)`.as('uses'),
 )
@@ -158,18 +157,14 @@ function checkedName(name: string) {
 }
 
 async function assertItemAndUnits(tx: WriteTx, row: ProductRow) {
-  assertSize({
+  const usual = {
     unitId: row.unit_id,
     sizeQuantity: row.size_quantity,
     sizeUnitId: row.size_unit_id,
-  })
+  }
+  assertSize(usual)
   await assertExists(tx, 'items', row.item_id, 'The item')
-  if (row.unit_id) {
-    await assertExists(tx, 'units', row.unit_id, 'The unit')
-  }
-  if (row.size_unit_id) {
-    await assertExists(tx, 'units', row.size_unit_id, 'The unit of the size')
-  }
+  await assertUnitsExist(tx, usual)
 }
 
 const insertRow = (tx: WriteTx, row: ProductRow) =>

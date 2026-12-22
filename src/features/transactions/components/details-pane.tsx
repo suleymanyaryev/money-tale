@@ -19,7 +19,7 @@ import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
-import type { LastUsed } from '../logic/pick-item'
+import type { LastUsed } from '../logic/quick-line'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
@@ -57,11 +57,10 @@ export function DetailsPane({
       (field !== 'product' || row.productId !== null) &&
       (field !== 'price per unit' || row.quantity !== null),
   )
-  // The field stays current when another transaction is chosen, which may have fewer fields.
-  const at = Math.min(
-    useDetails((state) => state.at),
-    fields.length - 1,
-  )
+  // One that is not shown, as the product of a transaction with none, gives way to the next.
+  const field = useDetails((state) => state.field)
+  const at = fields.findIndex((shown) => detailFields.indexOf(shown) >= detailFields.indexOf(field))
+  const current = fields[at]!
   const editing = useDetails((state) => state.editing)
   const focus = useDetails((state) => state.focus)
   // Held by the current field while it is not edited, so the keys go to it.
@@ -70,7 +69,7 @@ export function DetailsPane({
     if (focus) {
       focusRef.current?.focus()
     }
-  }, [focus, at, editing])
+  }, [focus, current, editing])
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const productName = names.products.find(({ id }) => id === row.productId)?.name
@@ -93,7 +92,7 @@ export function DetailsPane({
   }
   const check = receipt && totalCheck(receipt.lines, receipt, wallets)
   const receiptCurrency = wallets.find(({ id }) => id === receipt?.walletId)?.currency
-  const place = { at, count: fields.length, field: fields[at]! }
+  const place = { at, count: fields.length, field: current }
 
   function onKeyDown(event: KeyboardEvent) {
     const action = detailsKey(event, place)
@@ -102,7 +101,7 @@ export function DetailsPane({
     }
     event.preventDefault()
     if (action.kind === 'select') {
-      selectField(action.at)
+      selectField(fields[action.at]!)
     } else if (action.kind === 'edit') {
       useDetails.setState({ editing: editStart(saved, place.field as CellField, lists) })
     } else if (action.kind === 'switch') {
@@ -125,10 +124,10 @@ export function DetailsPane({
     }
     const action = detailsEditKey(key, place)
     if (action?.kind !== 'keep') {
-      selectField(at)
+      selectField(place.field)
       return
     }
-    selectField(action.to)
+    selectField(fields[action.to]!)
     void editCell(saved, field, end, lists)
   }
 
@@ -169,12 +168,11 @@ export function DetailsPane({
           </tr>
         </thead>
         <tbody>
-          {fields.map((field, index) => (
+          {fields.map((field) => (
             <DetailsRow
               key={field}
               field={field}
-              index={index}
-              current={index === at}
+              current={field === current}
               row={row}
               saved={saved}
               lists={lists}

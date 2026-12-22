@@ -1,8 +1,9 @@
+import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { dateOf, shiftDay } from './days'
 import { dayEntries, type DayEntry, type Folding } from './day-entries'
 import { rowValue } from './row-value'
 
-export interface ListedTransaction {
+export interface ListedTransaction extends QuantityOrNone {
   id: string
   date: string
   walletId: string
@@ -21,12 +22,6 @@ export interface ListedTransaction {
   toFinish: number
   /** Signed like the amount. */
   priceBeforeDiscount: number | null
-  /** Whole thousandths. */
-  quantity: number | null
-  unitId: string | null
-  /** What is inside one counted unit, in whole thousandths. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
   createdAt: string
   receiptId: string | null
   /** The line's place in its receipt. */

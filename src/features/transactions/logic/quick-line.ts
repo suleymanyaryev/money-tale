@@ -1,9 +1,14 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
-import { amountOfPrice } from '@/shared/quantity/quantity'
+import {
+  amountOfPrice,
+  type Quantity,
+  type QuantityOrNone,
+  type UnitAndSize,
+} from '@/shared/quantity/quantity'
 import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
-import { pickUnit, readQuantity, type Quantity, type Word } from './read-quantity'
+import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { sumAmount } from './sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -25,7 +30,7 @@ type Piece =
   | { kind: 'date'; start: number; end: number; date: string }
   | { kind: 'unreadable'; start: number; end: number; reason: string }
 
-export interface TransactionLine {
+export interface TransactionLine extends QuantityOrNone {
   date: string
   walletId: string
   /** Unsigned minor units of the wallet's currency. */
@@ -41,19 +46,13 @@ export interface TransactionLine {
   toFinish: boolean
   /** Unsigned, and more than the amount. */
   priceBeforeDiscount: number | null
-  /** Whole thousandths. */
-  quantity: number | null
-  unitId: string | null
-  /** What is inside one counted unit, in whole thousandths. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
 }
 
 /** `top` is the add pane's own date and wallet, `receipt` the header of the open receipt. */
 type Source = 'typed' | 'top' | 'receipt'
 
 /** What the line says so far, and where each value comes from. */
-interface ReadFields {
+interface ReadFields extends QuantityOrNone {
   currency: CurrencyCode
   /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
@@ -68,14 +67,8 @@ interface ReadFields {
   itemId: string | null
   /** Its item is `itemId`. */
   productId: string | null
-  /** Whole thousandths. */
-  quantity: number | null
-  unitId: string | null
-  /** Missing when there is no unit. */
+  /** Of the unit and its size. Missing when there is no unit. */
   unitSource?: 'typed' | 'item' | 'product'
-  /** Has the source of the unit. */
-  sizeQuantity: number | null
-  sizeUnitId: string | null
   walletId: string
   walletSource: Source
   /** Each once, those of the receipt first and then in the order typed. */
@@ -137,17 +130,23 @@ interface Named {
   name: string
 }
 
-export interface Product {
+export interface LastUsed {
+  /** The category last used with each item, by item id. */
+  lastCategories: Record<string, string>
+  /** The category last used with each product, by product id. */
+  lastProductCategories: Record<string, string>
+  /** The unit last used with each item, by item id. */
+  lastUnits: Record<string, string>
+}
+
+/** Its unit and size are its usual ones. */
+export interface Product extends UnitAndSize {
   id: string
   name: string
   itemId: string
-  /** Its usual unit and size, as a quantity has them. */
-  unitId: string | null
-  sizeQuantity: number | null
-  sizeUnitId: string | null
 }
 
-interface QuickLineInput {
+interface QuickLineInput extends LastUsed {
   text: string
   /** The active ones. */
   categories: Named[]
@@ -161,12 +160,6 @@ interface QuickLineInput {
   shops: Named[]
   tags: Named[]
   units: Named[]
-  /** The category last used with each item, by item id. */
-  lastCategories: Record<string, string>
-  /** The category last used with each product, by product id. */
-  lastProductCategories: Record<string, string>
-  /** The unit last used with each item, by item id. */
-  lastUnits: Record<string, string>
   /** The day and wallet of the open receipt or of the add pane, which a line uses unless it says otherwise. */
   date: string
   walletId: string
@@ -524,7 +517,14 @@ export function readSlots(
   for (let i = 0; i < words.length;) {
     const word = words[i]!
     typing = undefined
-    if (
+    const known = namesToFind(slots, lists)
+    const name = wholeName(words, i, known)
+    if (name) {
+      const read = readItem(name, lists)
+      slots.push(read.pieces)
+      typing = read.typing
+      i += name.length
+    } else if (
       amountWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
@@ -550,7 +550,7 @@ export function readSlots(
       typing = read.typing
       i += read.length
     } else {
-      const run = nameRun(words, i)
+      const run = nameRun(words, i, known)
       const read = readRun(run, lists, receipt, words[i - 1])
       slots.push(read.pieces)
       typing = read.typing
@@ -655,13 +655,40 @@ const endsName = (word: string) =>
   percentOf(word) !== undefined ||
   /^\w+:/.test(word)
 
-/** A name runs until the next marker or number. */
-function nameRun(words: Word[], from: number) {
+/** A name runs until the next marker or number, or after a marker until a known name that has one. */
+function nameRun(words: Word[], from: number, known: Named[]) {
+  if (endsName(words[from]!.text) && wholeName(words, from + 1, known)) {
+    return [words[from]!]
+  }
   let next = from + 1
   while (next < words.length && !endsName(words[next]!.text)) {
     next++
   }
   return words.slice(from, next)
+}
+
+const joined = (words: Word[]) =>
+  words
+    .map(({ text }) => text)
+    .join(' ')
+    .toLowerCase()
+
+/** None once the line has its item, after which a number is a number again. */
+function namesToFind(slots: (Piece[] | Word)[], { products, items }: Lists): Named[] {
+  const hasItem = slots
+    .flat()
+    .some((piece) => 'kind' in piece && (piece.kind === 'item' || piece.kind === 'product'))
+  return hasItem ? [] : [...products, ...items]
+}
+
+/** The longest known name at `from` that `nameRun` would cut, such as Persil 3 kg at its number. */
+function wholeName(words: Word[], from: number, known: Named[]) {
+  const lengths = known
+    .map(({ name }) => wordsOf(name))
+    .filter((name) => joined(words.slice(from, from + name.length)) === joined(name))
+    .map(({ length }) => length)
+  const name = words.slice(from, from + Math.max(0, ...lengths))
+  return name.some(({ text }) => endsName(text)) ? name : undefined
 }
 
 export interface Lists {
@@ -736,7 +763,7 @@ const unread = (run: Word[], reason: string): Piece => ({
 /** The whole run is the name of an item or a product, so the first words of a longer name never stand for it. */
 function readItem(run: Word[], { items, products }: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
-  const named = ({ name }: Named) => name.toLowerCase() === typed.toLowerCase()
+  const named = ({ name }: Named) => joined(wordsOf(name)) === joined(run)
   const product = products.find((candidate) => named(candidate))
   const found = product ?? items.find((candidate) => named(candidate))
   const typing: TypingName = {
@@ -758,7 +785,7 @@ function readAfterQuantity(run: Word[], lists: Lists): ReadRun {
   return {
     pieces: pieces.map((piece) =>
       piece.kind === 'unreadable'
-        ? unread(run, `No unit “${word.text}” and no item “${typing!.text}”. ${pickUnit}`)
+        ? unread(run, `No unit “${word.text}” and no item “${typing!.text}”. ${pickUnitHelp}`)
         : piece,
     ),
     typing: run.length === 1 ? { list: 'unit', ...word } : typing,

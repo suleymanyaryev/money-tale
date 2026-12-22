@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { highlighted, suggestionKey } from '@/shared/suggestions/suggestions'
-import { bareTextSuggestions, suggestionsFor, takenText } from './suggestions'
+import { itemAndProductSuggestions, suggestionsFor, takenText } from './suggestions'
 
 const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
@@ -152,13 +152,13 @@ const bareLists = {
 }
 
 const chosen = (text: string) => {
-  const found = bareTextSuggestions(text, bareLists)
+  const found = itemAndProductSuggestions(text, bareLists)
   return found[highlighted(found, undefined, text)!]!.name
 }
 
 describe('suggestions for the bare text', () => {
   it('groups the products, the items and what can be created', () => {
-    expect(bareTextSuggestions('pow', bareLists)).toEqual([
+    expect(itemAndProductSuggestions('pow', bareLists)).toEqual([
       { group: 'Products', name: 'Persil powder 3kg', of: 'Washing powder', usual: 'pack (3 kg)' },
       { group: 'Products', name: 'Ariel powder', of: 'Washing powder', usual: '' },
       { group: 'Items', name: 'Washing powder', usual: undefined },
@@ -168,7 +168,7 @@ describe('suggestions for the bare text', () => {
   })
 
   it('says the unit last used with an item', () => {
-    expect(bareTextSuggestions('potato', bareLists)).toContainEqual({
+    expect(itemAndProductSuggestions('potato', bareLists)).toContainEqual({
       group: 'Items',
       name: 'Potato',
       usual: 'kg',
@@ -177,10 +177,10 @@ describe('suggestions for the bare text', () => {
 
   it('creates nothing for a name that an item or a product has, and suggests nothing for none', () => {
     const creates = (text: string) =>
-      bareTextSuggestions(text, bareLists).filter(({ create }) => create)
+      itemAndProductSuggestions(text, bareLists).filter(({ create }) => create)
     expect(creates('POTATO')).toEqual([])
     expect(creates('ariel POWDER ')).toEqual([])
-    expect(bareTextSuggestions(' ', bareLists)).toEqual([])
+    expect(itemAndProductSuggestions(' ', bareLists)).toEqual([])
   })
 
   it('chooses the best match first, whichever group it is in, and a product before an item', () => {
@@ -190,7 +190,7 @@ describe('suggestions for the bare text', () => {
   })
 
   it('takes "Create item …" with Tab when nothing is found', () => {
-    const found = bareTextSuggestions('mango', bareLists)
+    const found = itemAndProductSuggestions('mango', bareLists)
     expect(suggestionKey('Tab', found, highlighted(found, undefined, 'mango'))).toEqual({
       kind: 'take',
       suggestion: { group: 'Create', name: 'mango', create: 'item' },

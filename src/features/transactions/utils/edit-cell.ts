@@ -102,13 +102,13 @@ async function keepCell(
     reject(row.id, field, text, reading.reason)
     return
   }
-  const { change } = reading
+  const { change, unitFilled = false } = reading
 
   const kept = await keepOrReject(
     row.id,
     field,
     () => text,
-    () => save(row, change, lists.currency),
+    () => save(row, change, unitFilled, lists.currency),
   )
   if (!kept) {
     return
@@ -139,7 +139,7 @@ function clearReplaced(rowId: string, change: CellChange) {
   }
 }
 
-async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
+async function save(row: GridRow, change: CellChange, unitFilled: boolean, currency: CurrencyCode) {
   if (change.discount) {
     return discountLines(change.discount, currency)
   }
@@ -154,7 +154,7 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
     }
     return
   }
-  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
+  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change, unitFilled))
 }
 
 /** A refused step leaves the day it stepped to in the slip's date field. */
@@ -210,9 +210,13 @@ async function keepOrReject(
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(shown: GridRow, change: CellChange) {
+async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean) {
   const row = await afterHeaderChanges(shown)
-  const filled = { ...useBatch.getState().empty[row.id]!, ...change }
+  const filled = {
+    ...useBatch.getState().empty[row.id]!,
+    ...change,
+    ...(change.unitId !== undefined && { unitFilled }),
+  }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
     return
@@ -236,6 +240,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange) {
     ...(filled.quantity && {
       quantity: filled.quantity,
       unitId: filled.unitId,
+      unitFilled: filled.unitFilled,
       sizeQuantity: filled.sizeQuantity,
       sizeUnitId: filled.sizeUnitId,
     }),

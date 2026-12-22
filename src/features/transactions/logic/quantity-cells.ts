@@ -1,27 +1,41 @@
 import { editableAmount, type ParsedAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { amountOfPrice, formatQuantity, isMeasure, pricePerUnit } from '@/shared/quantity/quantity'
-import { wordsOf } from './quick-line'
+import {
+  amountOfPrice,
+  formatQuantity,
+  isMeasure,
+  pricePerUnit,
+  readSize,
+  unitNamed,
+  type QuantityOrNone,
+  type Unit,
+} from '@/shared/quantity/quantity'
+import { usualUnit, type RowValues } from './pick-item'
+import { wordsOf, type LastUsed, type Product } from './quick-line'
 import { quantityText } from './quantity-text'
-import { pickUnit, readQuantity, readSize, type Quantity } from './read-quantity'
+import { pickUnitHelp, readQuantity, typedSizeUnit } from './read-quantity'
 import { sumAmount } from './sum-amount'
 
-interface Unit {
-  id: string
-  name: string
+interface Lists {
+  units: Unit[]
+  products: Product[]
+  lastUsed?: LastUsed
+  currency: CurrencyCode
 }
 
-export type QuantityField = 'qty' | 'quantity' | 'unit' | 'size' | 'per unit'
+const quantityFields = ['qty', 'quantity', 'unit', 'size', 'per unit'] as const
+type QuantityField = (typeof quantityFields)[number]
+
+export const isQuantityField = (field: string): field is QuantityField =>
+  quantityFields.some((quantityField) => quantityField === field)
 
 /** What the row has, which decides what its cells take. */
-export type RowQuantity = Pick<Quantity, 'unitId'> & { quantity: number | null }
+export type RowQuantity = Pick<QuantityOrNone, 'quantity' | 'unitId'>
 
-type QuantityChange = Partial<Omit<Quantity, 'quantity'>> & {
-  quantity?: number | null
-  amount?: number
-}
+type QuantityChange = Partial<QuantityOrNone> & { amount?: number }
 
-type QuantityReading = { ok: true; change: QuantityChange } | { ok: false; reason: string }
+type QuantityReading =
+  { ok: true; change: QuantityChange; unitFilled?: boolean } | { ok: false; reason: string }
 
 const noSize = { sizeQuantity: null, sizeUnitId: null }
 
@@ -41,10 +55,10 @@ export function blockedOn(field: string, { quantity, unitId }: RowQuantity) {
 export function readQuantityField(
   field: QuantityField,
   typed: string,
-  units: Unit[],
-  currency: CurrencyCode,
-  row: RowQuantity,
+  lists: Lists,
+  row: RowValues,
 ): QuantityReading {
+  const { units, currency } = lists
   const blocked = typed ? blockedOn(field, row) : undefined
   if (blocked) {
     return refused(blocked)
@@ -52,7 +66,7 @@ export function readQuantityField(
   switch (field) {
     case 'qty':
     case 'quantity': {
-      return readWhole(field, typed, units)
+      return readWhole(typed, lists, row)
     }
     case 'unit': {
       return readUnit(typed, units)
@@ -66,8 +80,7 @@ export function readQuantityField(
   }
 }
 
-/** Only the Qty cell stands beside a unit and a size, which a number alone leaves as they are. */
-function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): QuantityReading {
+function readWhole(typed: string, lists: Lists, row: RowValues): QuantityReading {
   if (!typed) {
     return { ok: true, change: { quantity: null, unitId: null, ...noSize } }
   }
@@ -76,7 +89,7 @@ function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): Qua
     return refused('Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).')
   }
   const words = wordsOf(text)
-  const { length, reading } = readQuantity(words, units)
+  const { length, reading } = readQuantity(words, lists.units)
   if (!reading.ok) {
     return reading
   }
@@ -86,11 +99,22 @@ function readWhole(field: 'qty' | 'quantity', typed: string, units: Unit[]): Qua
     return refused(
       value.unitId
         ? 'Only a quantity goes here, such as 2 pack (40 item).'
-        : `No unit “${left.text}”. ${pickUnit}`,
+        : `No unit “${left.text}”. ${pickUnitHelp}`,
     )
   }
-  const numberOnly = field === 'qty' && value.unitId === null
-  return { ok: true, change: numberOnly ? { quantity: value.quantity } : value }
+  if (value.unitId) {
+    return { ok: true, change: value }
+  }
+  const product = lists.products.find(({ id }) => id === row.productId)
+  // A product made just now may not be in the lists yet, and has no usual unit.
+  const isKnown = row.productId === null || product !== undefined
+  const fills = isKnown && row.quantity === null && row.unitId === null
+  const unit = fills ? usualUnit(row.itemId, product, lists) : {}
+  return {
+    ok: true,
+    change: { quantity: value.quantity, ...unit },
+    ...(unit.unitId && { unitFilled: true }),
+  }
 }
 
 /** As the quick line reads it. Undefined when no number follows. */
@@ -103,10 +127,10 @@ function readUnit(typed: string, units: Unit[]): QuantityReading {
   if (!typed) {
     return { ok: true, change: { unitId: null, ...noSize } }
   }
-  const unit = units.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
+  const unit = unitNamed(units, typed)
   return unit
     ? { ok: true, change: { unitId: unit.id, ...(isMeasure(unit.id) && noSize) } }
-    : refused(`No unit “${typed}”. ${pickUnit}`)
+    : refused(`No unit “${typed}”. ${pickUnitHelp}`)
 }
 
 function readSizeCell(typed: string, units: Unit[]): QuantityReading {
@@ -114,7 +138,7 @@ function readSizeCell(typed: string, units: Unit[]): QuantityReading {
     return { ok: true, change: noSize }
   }
   const size = typed.replaceAll(/\s+/g, ' ')
-  const reading = readSize(size.startsWith('(') ? size : `(${size})`, units)
+  const reading = readSize(size.startsWith('(') ? size : `(${size})`, units, pickUnitHelp)
   return reading.ok ? { ok: true, change: reading.size } : reading
 }
 
@@ -141,7 +165,7 @@ export function typedUnit(
     return { text, completed: (name) => name }
   }
   const open = text.replace(/\)$/, '')
-  const found = field === 'size' ? sizeUnitOf(open) : unitOf(open, units)
+  const found = field === 'size' ? typedSizeUnit(open) : unitOf(open, units)
   if (!found) {
     return undefined
   }
@@ -158,12 +182,9 @@ function unitOf(text: string, units: Unit[]) {
   return typing && typing.end === line.length ? typing.text : undefined
 }
 
-const sizeUnitOf = (text: string) =>
-  /^[\d.,]+\s?(\p{L}[^\s()]*)$/u.exec(text.replace(/^\s*\(?\s?/, ''))?.[1]
-
 export function quantityFieldText(
   field: QuantityField,
-  row: Omit<Quantity, 'quantity'> & { quantity: number | null; amount: number | null },
+  row: QuantityOrNone & { amount: number | null },
   units: Unit[],
   currency: CurrencyCode,
 ) {
