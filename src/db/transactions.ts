@@ -7,8 +7,10 @@ import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
+import { readProduct, takeUsualUnit } from './products'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
 import type { Database } from './schema'
+import { assertSize, assertUnitsExist } from './units'
 
 export const transactionColumns = [
   'id',
@@ -18,6 +20,7 @@ export const transactionColumns = [
   'rate',
   'category_id as categoryId',
   'item_id as itemId',
+  'product_id as productId',
   'note',
   'to_finish as toFinish',
   'created_at as createdAt',
@@ -26,6 +29,10 @@ export const transactionColumns = [
   'receipt_id as receiptId',
   'position',
   'price_before_discount as priceBeforeDiscount',
+  'quantity',
+  'unit_id as unitId',
+  'size_quantity as sizeQuantity',
+  'size_unit_id as sizeUnitId',
 ] as const
 
 /**
@@ -64,20 +71,57 @@ export const transactionsByIdsQuery = (ids: string[]) =>
     .select(tagIdsColumn)
     .where('id', 'in', ids)
 
-/** The newest transaction by `created_at` that has the item and a category decides. */
-export const lastCategoryOfItemsQuery = db
-  .selectFrom('transactions as t')
+/** The transactions that are the newest by `created_at` of their item or product to have the value. */
+const newestWith = (value: 'category_id' | 'unit_id', of: 'item_id' | 'product_id') =>
+  db
+    .selectFrom('transactions as t')
+    .where(`t.${of}`, 'is not', null)
+    .where(`t.${value}`, 'is not', null)
+    .where('t.created_at', '=', (eb) =>
+      eb
+        .selectFrom('transactions as newer')
+        .select((inner) => inner.fn.max('newer.created_at').as('latest'))
+        .whereRef(`newer.${of}`, '=', `t.${of}`)
+        .where(`newer.${value}`, 'is not', null),
+    )
+
+export const lastCategoryOfItemsQuery = newestWith('category_id', 'item_id')
   .select(['t.item_id as itemId', 't.category_id as categoryId'])
-  .where('t.item_id', 'is not', null)
-  .where('t.category_id', 'is not', null)
-  .where('t.created_at', '=', (eb) =>
-    eb
-      .selectFrom('transactions as newer')
-      .select((inner) => inner.fn.max('newer.created_at').as('latest'))
-      .whereRef('newer.item_id', '=', 't.item_id')
-      .where('newer.category_id', 'is not', null),
-  )
   .$narrowType<{ itemId: string; categoryId: string }>()
+
+export const lastCategoryOfProductsQuery = newestWith('category_id', 'product_id')
+  .select(['t.product_id as productId', 't.category_id as categoryId'])
+  .$narrowType<{ productId: string; categoryId: string }>()
+
+export const lastUnitOfItemsQuery = newestWith('unit_id', 'item_id')
+  .select(['t.item_id as itemId', 't.unit_id as unitId'])
+  .$narrowType<{ itemId: string; unitId: string }>()
+
+/** What was paid for a product, or for an item with no product. Newest first. */
+export const purchasesQuery = (itemId: string, productId: string | null) =>
+  db
+    .selectFrom('transactions as t')
+    .innerJoin('wallets as w', 'w.id', 't.wallet_id')
+    .select([
+      't.item_id as itemId',
+      't.product_id as productId',
+      't.amount',
+      'w.currency',
+      't.quantity',
+      't.unit_id as unitId',
+      't.size_quantity as sizeQuantity',
+      't.size_unit_id as sizeUnitId',
+      't.shop_id as shopId',
+      't.date',
+      't.created_at as createdAt',
+    ])
+    .where('t.item_id', '=', itemId)
+    .where('t.product_id', 'is', productId)
+    .where('t.amount', '<', 0)
+    .where('t.quantity', 'is not', null)
+    .orderBy('t.date', 'desc')
+    .orderBy('t.created_at', 'desc')
+    .$narrowType<{ quantity: number }>()
 
 export interface TransactionDraft {
   date: string
@@ -85,7 +129,9 @@ export interface TransactionDraft {
   /** Whole minor units, unsigned. Adding gives it the sign of the category. */
   amount: number
   categoryId: string | null
+  /** A product brings its own item, whatever is given here. */
   itemId: string | null
+  productId?: string | null
   /** A repeated id is stored once. */
   personIds: string[]
   eventId: string | null
@@ -96,6 +142,14 @@ export interface TransactionDraft {
   toFinish: boolean
   /** Unsigned like the amount, and more than it. */
   priceBeforeDiscount?: number | null
+  /** Whole thousandths of the unit. */
+  quantity?: number | null
+  unitId?: string | null
+  /** Nobody typed the unit, so a product does not take it as its usual one. */
+  unitFilled?: boolean
+  /** What is inside one counted unit, in whole thousandths of `sizeUnitId`. */
+  sizeQuantity?: number | null
+  sizeUnitId?: string | null
 }
 
 export const addTransaction = (draft: TransactionDraft) =>
@@ -117,8 +171,10 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
 
   const wallet = await readWallet(tx, draft.walletId)
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
-  if (draft.itemId) {
-    await assertExists(tx, 'items', draft.itemId, 'The item')
+  const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
+  const itemId = product?.item_id ?? draft.itemId
+  if (itemId) {
+    await assertExists(tx, 'items', itemId, 'The item')
   }
   const personIds = [...new Set(draft.personIds)]
   await assertAllExist(tx, personLinks, personIds)
@@ -131,6 +187,12 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   const tagIds = [...new Set(draft.tagIds)]
   await assertAllExist(tx, tagLinks, tagIds)
 
+  const quantity = await changedQuantity(
+    tx,
+    { quantity: null, unit_id: null, size_quantity: null, size_unit_id: null },
+    draft,
+  )
+
   const rate = await rateOn(tx, wallet.currency, draft.date)
   const now = new Date().toISOString()
   const row: Database['transactions'] = {
@@ -140,7 +202,8 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     amount: signOf(category) * draft.amount,
     rate,
     category_id: draft.categoryId,
-    item_id: draft.itemId,
+    item_id: itemId,
+    product_id: product?.id ?? null,
     note: draft.note,
     to_finish: draft.toFinish || !draft.categoryId ? 1 : 0,
     created_at: now,
@@ -150,8 +213,12 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     receipt_id: place?.receiptId ?? null,
     position: place?.position ?? null,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    ...quantity,
   }
   await insertRow(tx, row)
+  if (!draft.unitFilled) {
+    await takeUsualUnit(tx, row)
+  }
   for (const [links, ids] of [
     [personLinks, personIds],
     [tagLinks, tagIds],
@@ -191,7 +258,7 @@ export async function updateTransaction(
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
-  const itemId = changes.itemId === undefined ? old.item_id : changes.itemId
+  const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
   }
@@ -206,6 +273,8 @@ export async function updateTransaction(
   const shopId = await changedId(tx, 'shops', 'The shop', old.shop_id, changes.shopId)
   await assertAllExist(tx, personLinks, changes.personIds)
   await assertAllExist(tx, tagLinks, changes.tagIds)
+
+  const quantity = await changedQuantity(tx, old, changes)
 
   const amount = changes.amount ?? Math.abs(old.amount)
   const beforeDiscount =
@@ -224,15 +293,17 @@ export async function updateTransaction(
     rate: takesRate ? await rateOn(tx, wallet.currency, date) : old.rate,
     category_id: categoryId,
     item_id: itemId,
+    product_id: productId,
     note: changes.note ?? old.note,
     to_finish: toFinish ? 1 : 0,
     updated_at: new Date().toISOString(),
     event_id: eventId,
     shop_id: shopId,
     price_before_discount: beforeDiscount && signOf(category) * beforeDiscount,
+    ...quantity,
   }
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ? WHERE id = ?',
+    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ? WHERE id = ?',
     [
       row.date,
       row.wallet_id,
@@ -240,15 +311,23 @@ export async function updateTransaction(
       row.rate,
       row.category_id,
       row.item_id,
+      row.product_id,
       row.note,
       row.to_finish,
       row.updated_at,
       row.event_id,
       row.shop_id,
       row.price_before_discount,
+      row.quantity,
+      row.unit_id,
+      row.size_quantity,
+      row.size_unit_id,
       id,
     ],
   )
+  if (changes.productId !== undefined || changes.unitId !== undefined) {
+    await takeUsualUnit(tx, row)
+  }
   if (changes.personIds) {
     await setLinks(tx, personLinks, id, changes.personIds)
   }
@@ -256,6 +335,21 @@ export async function updateTransaction(
     await setLinks(tx, tagLinks, id, changes.tagIds)
   }
   return row
+}
+
+/** A product brings its item, and goes when the item changes to one it is not of. */
+async function changedItem(
+  tx: WriteTx,
+  old: Database['transactions'],
+  { itemId = old.item_id, productId }: Partial<TransactionDraft>,
+) {
+  const kept = itemId === old.item_id ? old.product_id : null
+  const nextId = productId === undefined ? kept : productId
+  if (nextId && nextId !== old.product_id) {
+    const product = await readProduct(tx, nextId)
+    return { itemId: product.item_id, productId: nextId }
+  }
+  return { itemId: nextId ? old.item_id : itemId, productId: nextId }
 }
 
 function assertNotEmptied(changes: Partial<TransactionDraft>) {
@@ -312,6 +406,38 @@ async function changedId(
     await assertExists(tx, table, id, noun)
   }
   return id
+}
+
+type QuantityColumns = Pick<
+  Database['transactions'],
+  'quantity' | 'unit_id' | 'size_quantity' | 'size_unit_id'
+>
+
+/** What the four hold after a change, checked together because each needs the others. */
+async function changedQuantity(
+  tx: WriteTx,
+  old: QuantityColumns,
+  {
+    quantity = old.quantity,
+    unitId = old.unit_id,
+    sizeQuantity = old.size_quantity,
+    sizeUnitId = old.size_unit_id,
+  }: Partial<TransactionDraft>,
+): Promise<QuantityColumns> {
+  if (quantity !== null && quantity <= 0) {
+    throw new IntegrityError('A quantity is more than zero.')
+  }
+  if (unitId && quantity === null) {
+    throw new IntegrityError('A unit needs a quantity.')
+  }
+  assertSize({ unitId, sizeQuantity, sizeUnitId })
+  await assertUnitsExist(tx, { unitId, sizeUnitId }, [old.unit_id, old.size_unit_id])
+  return {
+    quantity,
+    unit_id: unitId,
+    size_quantity: sizeQuantity,
+    size_unit_id: sizeUnitId,
+  }
 }
 
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
@@ -380,8 +506,11 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
  * archived since. Returns whether its receipt is open now, or nothing for a line in no receipt.
  */
 export function restoreTransaction(deleted: DeletedTransaction) {
-  const { row } = deleted
   return powerSync.writeTransaction(async (tx) => {
+    const { product_id: productId } = deleted.row
+    const product = productId ? await readProduct(tx, productId) : undefined
+    // The product may be under another item since.
+    const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
       await readCategory(tx, row.category_id)
@@ -400,6 +529,7 @@ export function restoreTransaction(deleted: DeletedTransaction) {
     if (row.shop_id) {
       await assertExists(tx, 'shops', row.shop_id, 'The shop')
     }
+    await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
     await assertAllExist(
       tx,
       tagLinks,
@@ -447,7 +577,7 @@ const signOf = (category: Database['categories'] | undefined) =>
 
 async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       row.id,
       row.date,
@@ -456,6 +586,7 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.rate,
       row.category_id,
       row.item_id,
+      row.product_id,
       row.note,
       row.to_finish,
       row.created_at,
@@ -465,6 +596,10 @@ async function insertRow(tx: WriteTx, row: Database['transactions']) {
       row.receipt_id,
       row.position,
       row.price_before_discount,
+      row.quantity,
+      row.unit_id,
+      row.size_quantity,
+      row.size_unit_id,
     ],
   )
 }

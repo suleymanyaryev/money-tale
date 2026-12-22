@@ -1,10 +1,5 @@
-import type { Page } from '@playwright/test'
+import { prefix } from './keys'
 import { expect, test } from './server'
-
-async function prefix(page: Page, key: string) {
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press(key)
-}
 
 test('walks the main flow by keyboard alone', async ({ page, context, app }) => {
   const quickLine = page.getByLabel('Quick line')
@@ -51,7 +46,9 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(grid.getByRole('row')).toHaveCount(3)
   await prefix(page, '2')
   await page.keyboard.press('j')
-  await page.keyboard.press('ArrowRight')
+  for (let cell = 0; cell < 5; cell++) {
+    await page.keyboard.press('ArrowRight')
+  }
   await expect(grid.getByRole('gridcell', { name: '12.00', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Edit amount')).toBeFocused()

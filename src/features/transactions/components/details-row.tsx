@@ -1,11 +1,16 @@
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CategoryLook } from '../logic/category-looks'
-import type { CreatableList } from '../logic/suggestions'
-import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
+import {
+  cellText,
+  rejectionKey,
+  type CellEnd,
+  type CellField,
+  type GridRow,
+} from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
-import { storedAs, type DetailField } from '../logic/details'
+import { isShownOnly, storedAs, type DetailField, type ShownOnlyField } from '../logic/details'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
@@ -13,8 +18,11 @@ import { DetailValue } from './detail-value'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
+  product: 'Product',
   category: 'Category',
   amount: 'Amount',
+  quantity: 'Quantity',
+  'price per unit': 'Price per unit',
   'before discount': 'Before discount',
   wallet: 'Wallet',
   people: 'People',
@@ -29,7 +37,8 @@ const titles: Record<DetailField, string> = {
 
 interface DetailsRowProps {
   field: DetailField
-  index: number
+  /** The field the keys go to. */
+  current: boolean
   row: ListedTransaction
   saved: GridRow
   lists: Parameters<typeof cellText>[2]
@@ -37,11 +46,13 @@ interface DetailsRowProps {
   look: CategoryLook | undefined
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
-  receiptText: string
+  productName: string | undefined
+  /** What the fields that are only shown hold. */
+  shown: Record<ShownOnlyField, string>
   event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
-    end: { text: string; create?: CreatableList },
+    end: CellEnd,
     key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) => void
   /** For the current field, which takes the focus when it is not edited. */
@@ -50,7 +61,7 @@ interface DetailsRowProps {
 
 export function DetailsRow({
   field,
-  index,
+  current,
   row,
   saved,
   lists,
@@ -58,17 +69,27 @@ export function DetailsRow({
   look,
   categoryKind,
   itemName,
-  receiptText,
+  productName,
+  shown,
   event,
   onEnd,
   focusRef,
 }: DetailsRowProps) {
-  const at = useDetails((state) => state.at)
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const current = index === at
-  const editable = field !== 'finish' && field !== 'receipt'
-  const rejection = field === 'receipt' ? undefined : rejected[rejectionKey(row.id, field)]
+  const onlyShown = isShownOnly(field)
+  const editable = !onlyShown && field !== 'finish'
+  function text() {
+    // The product, which the cell's own text would be, has the row below it.
+    if (field === 'item') {
+      return itemName ?? ''
+    }
+    if (onlyShown) {
+      return shown[field]
+    }
+    return editable ? cellText(saved, field, lists) : ''
+  }
+  const rejection = onlyShown ? undefined : rejected[rejectionKey(row.id, field)]
   return (
     <tr className={cn('h-8 border-b border-edge', current && 'bg-tint')}>
       <th scope="row" className="px-2 font-normal text-muted">
@@ -80,8 +101,8 @@ export function DetailsRow({
         tabIndex={current ? 0 : -1}
         aria-selected={current}
         aria-invalid={rejection ? true : undefined}
-        onClick={() => useDetails.setState({ at: index })}
-        onFocus={() => !current && useDetails.setState({ at: index })}
+        onClick={() => useDetails.setState({ field })}
+        onFocus={() => !current && useDetails.setState({ field })}
         className={cn(
           'border-x border-edge px-2 outline-none',
           current && 'ring-2 ring-accent ring-inset',
@@ -99,7 +120,7 @@ export function DetailsRow({
           <DetailValue
             field={field}
             row={row}
-            text={editable ? cellText(saved, field, lists) : receiptText}
+            text={text()}
             look={look}
             currency={lists.currency}
             rejection={rejection}
@@ -109,7 +130,13 @@ export function DetailsRow({
       <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
         {rejection
           ? 'not kept'
-          : storedAs(field, row, { currency: lists.currency, categoryKind, itemName, event })}
+          : storedAs(field, row, {
+              currency: lists.currency,
+              categoryKind,
+              itemName,
+              productName,
+              event,
+            })}
       </td>
     </tr>
   )

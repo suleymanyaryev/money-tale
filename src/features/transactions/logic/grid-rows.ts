@@ -1,9 +1,14 @@
+import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 
-/** A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount. */
-export interface EmptyRow {
+/**
+ * A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount.
+ * Its unit and size are dropped when it is saved with no quantity.
+ */
+export interface EmptyRow extends Partial<QuantityOrNone> {
   itemId: string | null
+  productId?: string | null
   /** Unsigned minor units. */
   amount: number | null
   categoryId: string | null
@@ -21,6 +26,8 @@ export interface EmptyRow {
   onReceipt?: boolean
   /** Unsigned minor units. */
   priceBeforeDiscount?: number | null
+  /** The unit was copied or came from the item or product, and was not typed. */
+  unitFilled?: boolean
   /** The id it was saved under, until the live query has the saved row to take its place. */
   savedAs?: string
 }
@@ -32,13 +39,16 @@ interface TopValues {
   personIds?: string[]
   tagIds?: string[]
   eventId?: string | null
+  shopId?: string | null
 }
 
 export const savedRow = (row: ListedTransaction): GridRow => ({
   id: row.id,
   saved: true,
   date: row.date,
+  createdAt: row.createdAt,
   itemId: row.itemId,
+  productId: row.productId,
   amount: row.amount,
   categoryId: row.categoryId,
   walletId: row.walletId,
@@ -49,6 +59,10 @@ export const savedRow = (row: ListedTransaction): GridRow => ({
   note: row.note,
   toFinish: row.toFinish === 1,
   priceBeforeDiscount: row.priceBeforeDiscount,
+  quantity: row.quantity,
+  unitId: row.unitId,
+  sizeQuantity: row.sizeQuantity,
+  sizeUnitId: row.sizeUnitId,
 })
 
 export function gridRows(
@@ -69,14 +83,19 @@ export function gridRows(
             ...unsaved,
             id,
             saved: false,
+            productId: unsaved.productId ?? null,
             date: unsaved.date ?? top.date,
             walletId: unsaved.walletId ?? top.walletId,
             personIds: unsaved.personIds ?? top.personIds ?? [],
             eventId: unsaved.eventId === undefined ? (top.eventId ?? null) : unsaved.eventId,
-            shopId: unsaved.shopId ?? null,
+            shopId: unsaved.shopId ?? top.shopId ?? null,
             tagIds: unsaved.tagIds ?? top.tagIds ?? [],
             toFinish: unsaved.toFinish ?? false,
             priceBeforeDiscount: unsaved.priceBeforeDiscount ?? null,
+            quantity: unsaved.quantity ?? null,
+            unitId: unsaved.unitId ?? null,
+            sizeQuantity: unsaved.sizeQuantity ?? null,
+            sizeUnitId: unsaved.sizeUnitId ?? null,
           },
         ]
       : []
@@ -123,6 +142,11 @@ export function followHeader<T extends LineValues>(
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
   itemId: row.itemId,
+  productId: row.productId,
+  quantity: null,
+  unitId: row.unitId,
+  sizeQuantity: row.sizeQuantity,
+  sizeUnitId: row.sizeUnitId,
   amount: null,
   categoryId: row.categoryId,
   walletId: row.walletId,

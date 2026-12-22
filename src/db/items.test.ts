@@ -172,9 +172,9 @@ describe('merging an item', () => {
     const potatoes = await addItem('Potatoes')
     const keptBefore = await read(potato.id)
 
-    const { row, movedIds } = await mergeItem(potatoes.id, potato.id)
+    const { row, move } = await mergeItem(potatoes.id, potato.id)
     expect(row).toEqual(potatoes)
-    expect(movedIds).toEqual([])
+    expect(move.transactionIds).toEqual([])
     expect(await read(potatoes.id)).toBeNull()
     expect(await read(potato.id)).toEqual(keptBefore)
   })
@@ -187,9 +187,9 @@ describe('merging an item', () => {
     const own = await addTransaction(potato.id)
     const none = await addTransaction(null)
 
-    const { movedIds } = await mergeItem(potatoes.id, potato.id)
-    expect(movedIds).toHaveLength(2)
-    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
+    const { move } = await mergeItem(potatoes.id, potato.id)
+    expect(move.transactionIds).toHaveLength(2)
+    expect(move.transactionIds).toEqual(expect.arrayContaining([a, b]))
     expect(await itemsOfTransactions()).toEqual({
       [a]: potato.id,
       [b]: potato.id,
@@ -232,11 +232,11 @@ describe('undoing a merge', () => {
     const potatoes = await addItem('Potatoes')
     const moved = await addTransaction(potatoes.id)
     const own = await addTransaction(potato.id)
-    const { row, movedIds } = await mergeItem(potatoes.id, potato.id)
+    const { row, move } = await mergeItem(potatoes.id, potato.id)
     // Entered after the merge, so it belongs to the kept item.
     const later = await addTransaction(potato.id)
 
-    await restoreItem(row, movedIds)
+    await restoreItem(row, move)
     expect(await read(potatoes.id)).toEqual(potatoes)
     expect(await itemsOfTransactions()).toEqual({
       [moved]: potatoes.id,
@@ -250,8 +250,8 @@ describe('undoing a merge', () => {
     const labneh = await addChild('Labneh', cheese.id)
     const dairy = await addItem('Dairy')
     const before = await read(labneh)
-    const { row, movedIds } = await mergeItem(labneh, dairy.id)
-    await restoreItem(row, movedIds)
+    const { row, move } = await mergeItem(labneh, dairy.id)
+    await restoreItem(row, move)
     expect(await read(labneh)).toEqual(before)
   })
 
@@ -259,10 +259,10 @@ describe('undoing a merge', () => {
     const potato = await addItem('Potato')
     const potatoes = await addItem('Potatoes')
     const moved = await addTransaction(potatoes.id)
-    const { row, movedIds } = await mergeItem(potatoes.id, potato.id)
+    const { row, move } = await mergeItem(potatoes.id, potato.id)
     await addItem('POTATOES')
 
-    await expect(restoreItem(row, movedIds)).rejects.toThrow(NameTakenError)
+    await expect(restoreItem(row, move)).rejects.toThrow(NameTakenError)
     expect(await itemsOfTransactions()).toEqual({ [moved]: potato.id })
   })
 

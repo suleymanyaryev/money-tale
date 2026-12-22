@@ -10,26 +10,26 @@ import {
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { editableAmount } from '@/shared/money/money'
+import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
+import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { showMessage } from '@/shared/undo/undo-store'
+import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
+import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine, type ReceiptValues } from '../logic/quick-line'
+import { readQuickLine, type LastUsed, type ReceiptValues } from '../logic/quick-line'
 import { enterLines, lineAt } from '../logic/several-lines'
-import {
-  highlighted,
-  suggestionKey,
-  suggestionsFor,
-  takenText,
-  type Suggestion,
-} from '../logic/suggestions'
+import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
 import { enterLine } from '../utils/enter-line'
 import { clearSelection } from '../utils/grid-selection'
+import { CreateProduct } from './create-product'
+import { LastPriceHint } from './last-price-hint'
 import { ReadsAs } from './reads-as'
-import { SuggestionList } from './suggestion-list'
 
 interface QuickLineProps {
   categories: { id: string; name: string }[]
@@ -37,7 +37,7 @@ interface QuickLineProps {
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
-  lastCategories: Record<string, string>
+  lastUsed: LastUsed
   date: string
   walletId: string
   /** Missing when no receipt is open. */
@@ -55,6 +55,8 @@ const examples = [
   ['#home-ag paint 85', 'Tagged home-ag'],
 ]
 
+const popoverPlace = 'absolute inset-x-0 bottom-full mb-1'
+
 /** The quick line grows to this many lines, then scrolls. */
 const shownLines = 6
 
@@ -63,7 +65,7 @@ export function QuickLine({
   wallets,
   items,
   names,
-  lastCategories,
+  lastUsed,
   date,
   walletId,
   receipt,
@@ -79,11 +81,16 @@ export function QuickLine({
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
+  const [scrolled, setScrolled] = useState(0)
   const [entering, setEntering] = useState(false)
   const enterWaits = useReceiptSwitch((state) => state.enterWaits)
   const busy = entering || enterWaits
   // Where the arrows put the choice among the suggestions, until the text changes.
   const [moved, setMoved] = useState<number>()
+  // Esc closed the suggestions, until the text or the place in it changes.
+  const [closed, setClosed] = useState(false)
+  // Set once "Create product …" is taken, while its item field has the keyboard.
+  const [newProduct, setNewProduct] = useState<string>()
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
   const read = (line: string) =>
     readQuickLine({
@@ -92,7 +99,7 @@ export function QuickLine({
       wallets,
       items,
       ...names,
-      lastCategories,
+      ...lastUsed,
       date,
       walletId,
       receipt,
@@ -100,21 +107,28 @@ export function QuickLine({
     })
   const line = lineAt(text, cursor)
   const reading = read(line.text)
-  const { typing } = reading
-  const suggestions = typing
-    ? suggestionsFor(
-        typing.list,
-        typing.text,
-        {
-          items,
-          categories,
-          wallets: wallets.filter(({ archived }) => !archived),
-          ...names,
-        },
-        typing.only,
-      )
-    : []
-  const highlight = highlighted(suggestions, moved)
+  const { typing, fields } = reading
+  const purchases = usePurchases(fields?.itemId ?? null, fields?.productId ?? null)
+  const last = fields && lastPrice(purchases, fields)
+  const lists = {
+    items,
+    categories,
+    wallets: wallets.filter(({ archived }) => !archived),
+    ...names,
+  }
+  const offered = () =>
+    typing!.list === 'item'
+      ? itemAndProductSuggestions(typing!.text, { ...lists, ...lastUsed })
+      : suggestionsFor(typing!.list, typing!.text, lists, typing!.only)
+  const suggestions = typing && !closed ? offered() : []
+  const highlight = highlighted(suggestions, moved, typing?.text)
+  // Tab belongs to the suggestions while they are open.
+  const proposal =
+    newProduct === undefined &&
+    suggestions.length === 0 &&
+    reading.pieces.every(({ kind }) => kind !== 'unreadable')
+      ? last?.proposal
+      : undefined
 
   const lineCount = text.split('\n').length
   const typedHint =
@@ -137,6 +151,8 @@ export function QuickLine({
     setResult(undefined)
     setIsLeft(false)
     setMoved(undefined)
+    setClosed(false)
+    setNewProduct(undefined)
   }
 
   function changeAndPlaceCursor(next: string, nextCursor: number) {
@@ -191,6 +207,10 @@ export function QuickLine({
   )
 
   async function take(suggestion: Suggestion) {
+    if (suggestion.create === 'product') {
+      setNewProduct(suggestion.name)
+      return
+    }
     const created = suggestion.create
       ? await createListName(suggestion.create, suggestion.name)
       : undefined
@@ -198,13 +218,26 @@ export function QuickLine({
       setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
       return
     }
+    write(suggestion.name)
+  }
+
+  function write(suggested: string) {
     // Typing goes on while the name is being made; keep what came after it.
     const after = text.slice(line.end)
     const value = inputRef.current!.value
     const typedSince = value.slice(line.end, value.length - after.length)
-    const name = takenText(typing!.list, suggestion.name)
+    const name = takenText(typing!.list, suggested)
     const taken = `${text.slice(0, line.start + typing!.start)}${name}${typedSince.startsWith(' ') ? '' : ' '}${typedSince}`
     changeAndPlaceCursor(`${taken}${after}`, taken.length)
+    inputRef.current?.focus()
+  }
+
+  function takeProposal() {
+    // A note runs to the end of its line, so the amount goes before it.
+    const note = reading.pieces.find(({ kind }) => kind === 'note')
+    const at = note ? line.start + note.start : line.end
+    const taken = `${text.slice(0, at).trimEnd()} ${editableAmount(proposal!, fields!.currency)}`
+    changeAndPlaceCursor(`${taken}${note ? ' ' : ''}${text.slice(at)}`, taken.length)
     inputRef.current?.focus()
   }
 
@@ -241,6 +274,9 @@ export function QuickLine({
     } else if (suggested?.kind === 'take') {
       event.preventDefault()
       void take(suggested.suggestion)
+    } else if (proposal !== undefined && event.key === 'Tab' && !event.shiftKey) {
+      event.preventDefault()
+      takeProposal()
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const chosen = highlight === undefined ? undefined : suggestions[highlight]
@@ -250,6 +286,8 @@ export function QuickLine({
       } else {
         void enter(text)
       }
+    } else if (event.key === 'Escape' && suggestions.length > 0) {
+      setClosed(true)
     } else if (event.key === 'Escape') {
       clearLine()
     }
@@ -257,13 +295,6 @@ export function QuickLine({
 
   return (
     <div className="grid gap-2 border-t border-edge bg-sunk px-5 py-3">
-      {suggestions.length > 0 && (
-        <SuggestionList
-          suggestions={suggestions}
-          highlight={highlight}
-          onPick={(suggestion) => void take(suggestion)}
-        />
-      )}
       {batchIsEmpty && !receipt && text === '' && (
         <ul aria-label="Example lines" className="grid gap-1 text-[13px]">
           {examples.map(([line, shows]) => (
@@ -276,28 +307,71 @@ export function QuickLine({
       )}
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-2">
-          <textarea
-            ref={inputRef}
-            aria-label="Quick line"
-            placeholder="/taxi 20+15+20"
-            autoComplete="off"
-            rows={Math.min(lineCount, shownLines)}
-            readOnly={busy}
-            value={text}
-            onChange={(event) => change(event.target.value, event.target.selectionStart)}
-            onSelect={(event) => {
-              const { selectionStart } = event.currentTarget
-              if (selectionStart === cursor) {
-                return
-              }
-              setCursor(selectionStart)
-              setMoved(undefined)
-            }}
-            onPaste={onPaste}
-            onKeyDown={onKeyDown}
-            onFocus={clearSelection}
-            className="resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre"
-          />
+          <div className="relative grid">
+            {newProduct !== undefined && (
+              <CreateProduct
+                name={newProduct}
+                lists={lists}
+                onCreated={() => write(newProduct)}
+                onCancel={(focusMoved) => {
+                  setNewProduct(undefined)
+                  if (!focusMoved) {
+                    inputRef.current?.focus()
+                  }
+                }}
+                className={popoverPlace}
+              />
+            )}
+            {newProduct === undefined && suggestions.length > 0 && (
+              <SuggestionPopover
+                suggestions={suggestions}
+                highlight={highlight}
+                onPick={(suggestion) => void take(suggestion)}
+                className={popoverPlace}
+              />
+            )}
+            <textarea
+              ref={inputRef}
+              aria-label="Quick line"
+              placeholder="/taxi 20+15+20"
+              autoComplete="off"
+              rows={Math.min(lineCount, shownLines)}
+              readOnly={busy}
+              value={text}
+              onChange={(event) => change(event.target.value, event.target.selectionStart)}
+              onSelect={(event) => {
+                const { selectionStart } = event.currentTarget
+                if (selectionStart === cursor) {
+                  return
+                }
+                setCursor(selectionStart)
+                setMoved(undefined)
+                setClosed(false)
+              }}
+              onPaste={onPaste}
+              onKeyDown={onKeyDown}
+              onFocus={clearSelection}
+              onScroll={(event) => setScrolled(event.currentTarget.scrollTop)}
+              className={cn(
+                'resize-none overflow-x-hidden rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre',
+                // Room for the chip, so a long line is not typed under it. A browser scrolls the text into
+                // a padding, but not into a border. The hint draws the edge over it.
+                proposal !== undefined && 'border-r-[8rem] border-r-transparent',
+              )}
+            />
+            {fields && last && (
+              <LastPriceHint
+                typed={line.text}
+                linesAbove={text.slice(0, line.start).split('\n').length - 1}
+                scrolled={scrolled}
+                text={lastPriceText(last, names, fields)}
+                proposal={
+                  proposal === undefined ? undefined : editableAmount(proposal, fields.currency)
+                }
+                onTake={takeProposal}
+              />
+            )}
+          </div>
           <p
             role="status"
             className={cn(

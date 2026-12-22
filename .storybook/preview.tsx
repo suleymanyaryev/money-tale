@@ -1,6 +1,11 @@
 import { definePreview } from '@storybook/react-vite'
 import addonA11y from '@storybook/addon-a11y'
+import { sb } from 'storybook/test'
 import '../src/styles.css'
+
+// A story has no database. One that shows live rows gives them with `mocked(useLiveQuery)`.
+// @ts-expect-error Storybook finds the file only by its path with the extension.
+sb.mock(import('../src/db/use-live-query.ts'))
 
 export default definePreview({
   addons: [addonA11y()],

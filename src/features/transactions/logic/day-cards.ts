@@ -1,8 +1,9 @@
+import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { dateOf, shiftDay } from './days'
 import { dayEntries, type DayEntry, type Folding } from './day-entries'
 import { rowValue } from './row-value'
 
-export interface ListedTransaction {
+export interface ListedTransaction extends QuantityOrNone {
   id: string
   date: string
   walletId: string
@@ -11,6 +12,8 @@ export interface ListedTransaction {
   rate: number
   categoryId: string | null
   itemId: string | null
+  /** Its item is `itemId`. */
+  productId: string | null
   personIds: string[]
   eventId: string | null
   shopId: string | null

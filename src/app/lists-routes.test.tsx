@@ -58,6 +58,14 @@ vi.mock('@/db/shops', () => ({
   deleteShop: vi.fn(),
   restoreShop: vi.fn(),
 }))
+vi.mock('@/db/units', () => ({
+  unitsUsesQuery: {},
+  latestTransactionsOfUnitQuery: (latestOf: string) => ({ latestOf }),
+  saveUnit: vi.fn(),
+  mergeUnit: vi.fn(),
+  deleteUnit: vi.fn(),
+  restoreUnit: vi.fn(),
+}))
 
 afterEach(cleanup)
 
@@ -96,6 +104,7 @@ it.each([
   ['Events', '/lists/events', 'Events'],
   ['Tags', '/lists/tags', 'Tags'],
   ['Shops', '/lists/shops', 'Shops'],
+  ['Units', '/lists/units', 'Units'],
 ])(
   'opens the %s tab from its link, with the tab current and its list shown',
   async (title, path, region) => {
@@ -119,6 +128,7 @@ it.each([
   ['e', '/lists/people', '/lists/events'],
   ['g', '/lists/people', '/lists/tags'],
   ['o', '/lists/people', '/lists/shops'],
+  ['n', '/lists/people', '/lists/units'],
   ['p', '/lists/shops', '/lists/people'],
 ])('opens the tab with the prefix and %s while on the Lists page', async (key, from, to) => {
   const user = userEvent.setup()

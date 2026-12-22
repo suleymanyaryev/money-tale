@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { highlighted, moveHighlight, suggestionKey, suggestionsFor, takenText } from './suggestions'
+import { highlighted, suggestionKey } from '@/shared/suggestions/suggestions'
+import { itemAndProductSuggestions, suggestionsFor, takenText } from './suggestions'
 
 const lists = {
   items: [{ name: 'Potato' }, { name: 'Sweet potato' }, { name: 'Pot' }, { name: 'Bread' }],
@@ -9,6 +10,7 @@ const lists = {
   tags: [{ name: 'home-ag' }, { name: 'gift' }, { name: 'Home dz' }],
   events: [{ name: 'Ramadan 2026' }, { name: 'Renovation' }],
   shops: [{ name: 'Ak gaya' }, { name: 'Bereket bazaar' }],
+  units: [{ name: 'kg' }, { name: 'pack' }, { name: 'six-pack' }],
 }
 
 const names = (list: Parameters<typeof suggestionsFor>[0], text: string) =>
@@ -35,6 +37,12 @@ describe('suggestions for a name', () => {
   it('offers "Create …" with the typed text trimmed, and only when there is some', () => {
     expect(names('item', 'mango ')).toEqual(['+mango'])
     expect(names('item', '')).toEqual([])
+  })
+
+  it('offers measures and counted units together, whatever the letter case, and creates one', () => {
+    expect(names('unit', 'K')).toEqual(['kg', 'pack', 'six-pack', '+K'])
+    expect(names('unit', 'PACK')).toEqual(['pack', 'six-pack'])
+    expect(names('unit', 'bottle')).toEqual(['+bottle'])
   })
 
   it('offers only the names given for it, with no "Create …"', () => {
@@ -118,54 +126,75 @@ describe('suggestions for an event and a shop', () => {
   })
 })
 
-describe('the chosen suggestion', () => {
-  const list = suggestionsFor('item', 'pot', lists)
-  const onlyCreate = suggestionsFor('item', 'mango', lists)
+const usual = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+const bareLists = {
+  items: [
+    { id: 'powder', name: 'Washing powder' },
+    { id: 'potato', name: 'Potato' },
+  ],
+  products: [
+    {
+      id: 'persil',
+      name: 'Persil powder 3kg',
+      itemId: 'powder',
+      unitId: 'pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    },
+    { id: 'ariel', name: 'Ariel powder', itemId: 'powder', ...usual },
+    { id: 'chips', name: 'Lays potato chips', itemId: 'potato', ...usual },
+  ],
+  units: [
+    { id: 'kg', name: 'kg' },
+    { id: 'pack', name: 'pack' },
+  ],
+  lastUnits: { potato: 'kg' },
+}
 
-  it('is the first one that is not "Create …" until an arrow moves it', () => {
-    expect(highlighted(list)).toBe(0)
-    expect(highlighted(suggestionsFor('item', 'potat', lists))).toBe(0)
+const chosen = (text: string) => {
+  const found = itemAndProductSuggestions(text, bareLists)
+  return found[highlighted(found, undefined, text)!]!.name
+}
+
+describe('suggestions for the bare text', () => {
+  it('groups the products, the items and what can be created', () => {
+    expect(itemAndProductSuggestions('pow', bareLists)).toEqual([
+      { group: 'Products', name: 'Persil powder 3kg', of: 'Washing powder', usual: 'pack (3 kg)' },
+      { group: 'Products', name: 'Ariel powder', of: 'Washing powder', usual: '' },
+      { group: 'Items', name: 'Washing powder', usual: undefined },
+      { group: 'Create', name: 'pow', create: 'item' },
+      { group: 'Create', name: 'pow', create: 'product' },
+    ])
   })
 
-  it('is none when "Create …" is all there is, until an arrow moves onto it', () => {
-    expect(highlighted(onlyCreate)).toBeUndefined()
-    expect(highlighted(onlyCreate, 0)).toBe(0)
-  })
-
-  it('follows the arrows, around the ends', () => {
-    expect(moveHighlight(4, 0, 'ArrowDown')).toBe(1)
-    expect(moveHighlight(4, 3, 'ArrowDown')).toBe(0)
-    expect(moveHighlight(4, 0, 'ArrowUp')).toBe(3)
-    expect(moveHighlight(1, undefined, 'ArrowDown')).toBe(0)
-    expect(moveHighlight(3, undefined, 'ArrowUp')).toBe(2)
-  })
-})
-
-describe('the keys of the suggestions', () => {
-  const list = suggestionsFor('item', 'pot', lists)
-  const withCreate = suggestionsFor('item', 'potat', lists)
-
-  it('moves the choice with the arrows', () => {
-    expect(suggestionKey('ArrowDown', list, 0)).toEqual({ kind: 'move', to: 1 })
-    expect(suggestionKey('ArrowUp', list, undefined)).toEqual({ kind: 'move', to: 2 })
-  })
-
-  it('takes the chosen one with Tab, or the last, "Create …" if nothing is chosen', () => {
-    expect(suggestionKey('Tab', list, 1)).toEqual({ kind: 'take', suggestion: { name: 'Potato' } })
-    expect(suggestionKey('Tab', withCreate, 0)).toEqual({
-      kind: 'take',
-      suggestion: { name: 'Potato' },
+  it('says the unit last used with an item', () => {
+    expect(itemAndProductSuggestions('potato', bareLists)).toContainEqual({
+      group: 'Items',
+      name: 'Potato',
+      usual: 'kg',
     })
-    expect(suggestionKey('Tab', suggestionsFor('item', 'mango', lists), undefined)).toEqual({
-      kind: 'take',
-      suggestion: { name: 'mango', create: 'item' },
-    })
   })
 
-  it('leaves every other key, and every key when nothing is suggested', () => {
-    expect(suggestionKey('Enter', list, 0)).toBeUndefined()
-    expect(suggestionKey('Tab', [], undefined)).toBeUndefined()
-    expect(suggestionKey('ArrowDown', [], undefined)).toBeUndefined()
+  it('creates nothing for a name that an item or a product has, and suggests nothing for none', () => {
+    const creates = (text: string) =>
+      itemAndProductSuggestions(text, bareLists).filter(({ create }) => create)
+    expect(creates('POTATO')).toEqual([])
+    expect(creates('ariel POWDER ')).toEqual([])
+    expect(itemAndProductSuggestions(' ', bareLists)).toEqual([])
+  })
+
+  it('chooses the best match first, whichever group it is in, and a product before an item', () => {
+    expect(chosen('potato')).toBe('Potato')
+    expect(chosen('was')).toBe('Washing powder')
+    expect(chosen('powder')).toBe('Persil powder 3kg')
+  })
+
+  it('takes "Create item …" with Tab when nothing is found', () => {
+    const found = itemAndProductSuggestions('mango', bareLists)
+    expect(suggestionKey('Tab', found, highlighted(found, undefined, 'mango'))).toEqual({
+      kind: 'take',
+      suggestion: { group: 'Create', name: 'mango', create: 'item' },
+    })
   })
 })
 

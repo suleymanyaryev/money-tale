@@ -7,6 +7,7 @@ import { Pane } from '@/shared/panes/pane'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import { gridRows, receiptRows } from '../logic/grid-rows'
+import type { LastUsed } from '../logic/quick-line'
 import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
@@ -28,8 +29,7 @@ interface AddPaneProps {
   categories: { id: string; name: string; archived: number }[]
   items: { id: string; name: string }[]
   names: MarkerNames
-  /** The category last used with each item, by item id. */
-  lastCategories: Record<string, string>
+  lastUsed: LastUsed
   looks: Map<string, CategoryLook>
   /** The date and wallet for single lines, kept while a receipt is open. */
   date: string
@@ -46,7 +46,7 @@ export function AddPane({
   categories,
   items,
   names,
-  lastCategories,
+  lastUsed,
   looks,
   date,
   walletId,
@@ -118,6 +118,7 @@ export function AddPane({
           looks={looks}
           items={items}
           names={names}
+          lastUsed={lastUsed}
           categories={categories}
           wallets={wallets}
         />
@@ -129,7 +130,7 @@ export function AddPane({
           wallets={wallets}
           items={items}
           names={names}
-          lastCategories={lastCategories}
+          lastUsed={lastUsed}
           date={top.date}
           walletId={top.walletId}
           receipt={receipt}

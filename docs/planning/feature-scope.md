@@ -172,19 +172,21 @@ Stories:
 Rules:
 
 - The item list is separate from the categories and grows as the user types. An item may have one parent item, one level only (Cheese > Labneh cheese).
-- A product has a name, belongs to exactly one item, and remembers its usual unit and size. The brand is part of the name. Product names are unique. There is no brand list, barcode or shop article number.
+- A product has a name, belongs to exactly one item, and remembers its usual unit and size. The brand is part of the name. Products and items share one set of names, because they are typed in one field: no two products, and no product and item, have the same name. There is no brand list, barcode or shop article number.
 - A transaction with a product always has that product's item. Bazaar goods have an item and no product.
 - Quantity, unit and size are all optional and empty by default. The quantity may have decimals.
 - Units are of two kinds:
   - Measures, built in and fixed: `kg`, `g`, `l`, `ml`, `m`, `m2`. The app converts between measures of the same kind.
-  - Counted units, a list the user grows: `item`, `pack`, `bottle`, `can`, `tetrapack`, `bar`, `bunch`, `pair`. They can be renamed and merged.
-- The size says how much is inside one counted unit: "2 packs of 40" is quantity 2, unit pack, size 40 item.
+  - Counted units, a list the user grows: `item`, `pack`, `bottle`, `can`, `tetrapack`, `bar`, `bunch`, `pair`. None is there from the start. They can be renamed and merged, never into a measure, and deleted when no transaction and no product uses them.
+- The size says how much is inside one counted unit: "2 packs of 40" is quantity 2, unit pack, size 40 item. It needs a counted unit, never a measure, and always has a number and a unit of its own.
 - The price per unit is never stored. It is the paid amount divided by the quantity.
 - A transaction may have a quantity and no item (3 taxi rides). It takes no part in price history.
-- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount.
-- The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. For a counted unit the app proposes quantity times last price, which the user accepts or types over.
+- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount, and on a saved transaction neither fills the category. A unit and size are stored only with a quantity.
+- A product with no usual unit takes the unit and size of the first line where they are typed, not filled in. After that they change only on the Items page.
+- The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. A product is compared only with its own purchases, and an item with its purchases that have no product. For a counted unit the app proposes quantity times last price, which the user accepts or types over. It is never saved unless accepted.
 - Each transaction stores its own quantity, unit and size. Changing a product's usual unit and size never changes old transactions.
-- Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it.
+- Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it, and an item only when it has no products.
+- Products are tidied on the Items page, in the pane of their item: rename, change the usual unit and size, move, merge and delete. Counted units are tidied on the Lists page, in the Units tab, which also shows the measures as built in.
 
 ## People, events, tags and shops
 
@@ -204,7 +206,7 @@ Rules:
 - **Tags** are flat, with no parent. A tag should not repeat the category, item, person, event or shop; this is advice to the user, and the app does not refuse such a tag.
 - The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
 - A **Shop** is a name only. Two branches are two shops only if the user names them so.
-- A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions.
+- A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions. "Create product ..." also asks for its item.
 - A merge moves every transaction to the kept entry. An entry can be deleted only when nothing uses it.
 
 ## Receipts
@@ -268,7 +270,10 @@ Layout:
 
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
-- A row's fields: item or product, quantity (number, unit, size), amount, category, people, tags, event, wallet, note, and one "More" field.
+- A row's fields: item or product, quantity, unit, size, price per unit, amount, category, wallet, people, tags, event, note, and one "More" field.
+- The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
+- Beside them, Per unit shows the amount divided by the quantity, and a price typed there gives the amount. Last shows the last price before that row and how much this one is above or below it. It cannot be edited, and the keys pass over it. The shop and date it comes from show under the grid.
+- On a desktop the grid never scrolls sideways. When it is too narrow for every column, event and note fold into "More", written there as in the quick line.
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
 - Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
 - A transfer is one row that shows both wallets, both amounts and the fee.
@@ -298,7 +303,9 @@ Moving and editing:
 
 Suggestions:
 
-- Suggestions show while typing, in the quick line and in a cell. Up and Down choose; Tab or Enter takes the chosen one.
+- Suggestions show while typing, in the quick line, in a cell and in the header fields of a receipt. They open in a popover, so nothing on the page moves. Up and Down choose; Tab or Enter takes the chosen one; Esc closes them and keeps the text.
+- Products and items are suggested together, in groups, a product with its item and its usual unit and size.
+- The last price shows inside the quick line, after the typed text. Tab takes the proposed amount when no suggestions are open; an empty amount cell suggests it too.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
 
@@ -341,6 +348,7 @@ Names:
 - Names are found ignoring letter case. "Create …" keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
 - Picking a suggestion writes the name with `_` for its spaces.
 - The item has no marker and runs until the next marker or number, so `labneh cheese x1 pack 32` needs no quotes or dashes.
+- A known product or item is found first by its whole name, the longest one, even with a number or a unit in it: with the product "Persil 3 kg", `persil 3 kg x1 185` is that product for 185.
 - The same person, tag, event or shop typed twice is kept once, with a warning. Two different events or shops on one line cannot be read.
 - The bare text searches items and products together.
 - A category can only be picked, never created from the line.
@@ -352,9 +360,9 @@ Order and what may be left out:
 
 Quantity and amount:
 
-- Quantity: `x`, a number, an optional unit, an optional size in brackets: `x2`, `x1.21 kg`, `x2 pack (40 item)`, `x1 bottle (20 l)`. A number with no `x` is never a quantity.
+- Quantity: `x`, a number, an optional unit, an optional size in brackets: `x2`, `x1.21 kg`, `x2 pack (40 item)`, `x1 bottle (20 l)`. A number with no `x` is never a quantity. A unit's name is one word.
 - Amount: a bare number with `.` or `,` as the decimal mark and no thousands separator. A sum works (`20+15+20`); only the total is stored.
-- `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64.
+- `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64. It needs a quantity on the line.
 - Discount on one line: `was:25` gives the price before discount. `-10%` after the amount means the typed amount is the price before discount.
 - `!refund` is refused with an income category.
 - A period is months only, with no season words.

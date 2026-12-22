@@ -7,7 +7,20 @@ const categories = [
   { id: 'taxi', name: 'Taxi' },
   { id: 'salary', name: 'Salary' },
 ]
-const items = [{ id: 'potato', name: 'Potato' }]
+const items = [
+  { id: 'potato', name: 'Potato' },
+  { id: 'powder', name: 'Washing powder' },
+]
+const products = [
+  {
+    id: 'persil',
+    name: 'Persil 3kg',
+    itemId: 'powder',
+    unitId: 'unit-pack',
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+  },
+]
 const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'my-son', name: 'My son' },
@@ -18,6 +31,11 @@ const tags = [
 ]
 const events = [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }]
 const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
+const units = [
+  { id: 'kg', name: 'kg' },
+  { id: 'unit-pack', name: 'pack' },
+  { id: 'unit-item', name: 'item' },
+]
 const wallets = [
   { id: 'cash', name: 'Cash', currency: 'TMT' as const },
   { id: 'card', name: 'Card', currency: 'TMT' as const },
@@ -28,17 +46,21 @@ const args = (text: string, receipt?: ReceiptValues) => ({
   categories,
   wallets,
   items,
-  names: { people, tags, events, shops },
+  names: { people, tags, events, shops, units, products },
   reading: readQuickLine({
     text,
     categories,
     wallets,
     items,
+    products,
     people,
     tags,
     events,
     shops,
+    units,
     lastCategories: { potato: 'taxi' },
+    lastProductCategories: { persil: 'salary' },
+    lastUnits: { potato: 'kg' },
     date: '2026-12-18',
     walletId: 'cash',
     receipt,
@@ -52,7 +74,7 @@ const meta = preview.meta({
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div className="w-72 pt-24">
         <Story />
       </div>
     ),
@@ -89,6 +111,65 @@ export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('last with Potato')).toBeVisible()
+  },
+})
+
+export const WithAQuantity = meta.story({
+  args: args('/taxi x2 pack (40 item) 300'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+  },
+})
+
+export const AUnitFilledFromTheItem = meta.story({
+  args: args('potato x1.21 11.64'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1.21 kg')).toBeVisible()
+    await expect(canvas.getByText('unit last with Potato')).toBeVisible()
+  },
+})
+
+export const FilledFromAProduct = meta.story({
+  args: args('persil 3kg x1 185'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Persil 3kg')).toBeVisible()
+    await expect(canvas.getByText('Washing powder')).toBeVisible()
+    await expect(canvas.getByText('of the product')).toBeVisible()
+    await expect(canvas.getByText('1 pack (3 kg)')).toBeVisible()
+    await expect(canvas.getByText('usual unit')).toBeVisible()
+    await expect(canvas.getByText('last with Persil 3kg')).toBeVisible()
+  },
+})
+
+export const WithAPricePerUnit = meta.story({
+  args: args('potato x1.21 kg *9.62'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+  },
+})
+
+export const APricePerUnitWithAPercentOff = meta.story({
+  args: args('potato x1.21 kg *9.62 -10%'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('10.48 TMT')).toBeVisible()
+    await expect(canvas.getByText('10% off')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+  },
+})
+
+export const APricePerUnitWithNoQuantity = meta.story({
+  args: args('potato *9.62'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/needs a quantity on the line/)).toBeVisible()
+  },
+})
+
+export const AnUnreadableQuantity = meta.story({
+  args: args('potato x2 kg (40 item) 300'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/only a counted unit has a size/)).toBeVisible()
   },
 })
 

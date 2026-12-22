@@ -6,14 +6,20 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
-import type { CreatableList } from '../logic/suggestions'
-import type { CellField } from '../logic/cell-value'
+import type { CellEnd, CellField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
-import { asQuickLine, detailDate, detailFields, signedAmount } from '../logic/details'
+import {
+  asQuickLine,
+  detailDate,
+  detailFields,
+  pricePerUnitText,
+  signedAmount,
+} from '../logic/details'
 import { detailsEditKey, detailsKey } from '../logic/details-keys'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
+import type { LastUsed } from '../logic/quick-line'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
 import { editCell, editStart, switchFinish } from '../utils/edit-cell'
@@ -29,6 +35,7 @@ interface DetailsPaneProps {
   looks: Map<string, CategoryLook>
   items: { id: string; name: string }[]
   names: MarkerNames
+  lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */
   categories: { id: string; name: string; kind: 'expense' | 'income'; archived: number }[]
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -41,10 +48,19 @@ export function DetailsPane({
   looks,
   items,
   names,
+  lastUsed,
   categories,
   wallets,
 }: DetailsPaneProps) {
-  const at = useDetails((state) => state.at)
+  const fields = detailFields.filter(
+    (field) =>
+      (field !== 'product' || row.productId !== null) &&
+      (field !== 'price per unit' || row.quantity !== null),
+  )
+  // One that is not shown, as the product of a transaction with none, gives way to the next.
+  const field = useDetails((state) => state.field)
+  const at = fields.findIndex((shown) => detailFields.indexOf(shown) >= detailFields.indexOf(field))
+  const current = fields[at]!
   const editing = useDetails((state) => state.editing)
   const focus = useDetails((state) => state.focus)
   // Held by the current field while it is not edited, so the keys go to it.
@@ -53,27 +69,30 @@ export function DetailsPane({
     if (focus) {
       focusRef.current?.focus()
     }
-  }, [focus, at, editing])
+  }, [focus, current, editing])
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
+  const productName = names.products.find(({ id }) => id === row.productId)?.name
   const saved = savedRow(row)
   const lists = {
     currency: wallet.currency,
     today,
     items,
     ...names,
+    lastUsed,
     categories,
     wallets,
   }
   const active = {
     items,
     ...names,
+    lastUsed,
     categories: categories.filter(({ archived }) => !archived),
     wallets: wallets.filter(({ archived }) => !archived),
   }
   const check = receipt && totalCheck(receipt.lines, receipt, wallets)
   const receiptCurrency = wallets.find(({ id }) => id === receipt?.walletId)?.currency
-  const place = { at, count: detailFields.length, field: detailFields[at]! }
+  const place = { at, count: fields.length, field: current }
 
   function onKeyDown(event: KeyboardEvent) {
     const action = detailsKey(event, place)
@@ -82,7 +101,7 @@ export function DetailsPane({
     }
     event.preventDefault()
     if (action.kind === 'select') {
-      selectField(action.at)
+      selectField(fields[action.at]!)
     } else if (action.kind === 'edit') {
       useDetails.setState({ editing: editStart(saved, place.field as CellField, lists) })
     } else if (action.kind === 'switch') {
@@ -94,22 +113,22 @@ export function DetailsPane({
 
   function onEnd(
     field: CellField,
-    end: { text: string; create?: CreatableList },
+    end: CellEnd,
     key: Parameters<typeof detailsEditKey>[0] | undefined,
   ) {
     if (!key) {
       // The focus moved elsewhere, and stays there.
       useDetails.setState({ editing: undefined, focus: false })
-      void editCell(saved, field, end.text, lists, end.create)
+      void editCell(saved, field, end, lists)
       return
     }
     const action = detailsEditKey(key, place)
     if (action?.kind !== 'keep') {
-      selectField(at)
+      selectField(place.field)
       return
     }
-    selectField(action.to)
-    void editCell(saved, field, end.text, lists, end.create)
+    selectField(fields[action.to]!)
+    void editCell(saved, field, end, lists)
   }
 
   return (
@@ -149,11 +168,11 @@ export function DetailsPane({
           </tr>
         </thead>
         <tbody>
-          {detailFields.map((field, index) => (
+          {fields.map((field) => (
             <DetailsRow
               key={field}
               field={field}
-              index={index}
+              current={field === current}
               row={row}
               saved={saved}
               lists={lists}
@@ -161,11 +180,14 @@ export function DetailsPane({
               look={looks.get(row.categoryId ?? '')}
               categoryKind={category?.kind}
               itemName={items.find(({ id }) => id === row.itemId)?.name}
-              receiptText={
-                check
+              productName={productName}
+              shown={{
+                product: productName ?? '',
+                'price per unit': pricePerUnitText(row, names.units, wallet.currency),
+                receipt: check
                   ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
-                  : ''
-              }
+                  : '',
+              }}
               event={names.events.find(({ id }) => id === row.eventId)}
               onEnd={onEnd}
               focusRef={focusRef}

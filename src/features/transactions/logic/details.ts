@@ -1,14 +1,19 @@
 import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
+import { quantityText } from './quantity-text'
 
 export const detailFields = [
   'item',
+  'product',
   'category',
   'amount',
+  'quantity',
+  'price per unit',
   'before discount',
   'wallet',
   'people',
@@ -22,8 +27,28 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
+const shownOnlyFields = ['product', 'price per unit', 'receipt'] as const
+export type ShownOnlyField = (typeof shownOnlyFields)[number]
+
+export const isShownOnly = (field: DetailField): field is ShownOnlyField =>
+  shownOnlyFields.some((shownOnly) => shownOnly === field)
+
 export const signedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${formatAmount(minor, currency)} ${currency}`
+
+/** Empty with no quantity. */
+export function pricePerUnitText(
+  { amount, quantity, unitId }: ListedTransaction,
+  units: { id: string; name: string }[],
+  currency: CurrencyCode,
+) {
+  if (quantity === null) {
+    return ''
+  }
+  const price = `${formatAmount(pricePerUnit(Math.abs(amount), quantity), currency)} ${currency}`
+  const unit = units.find(({ id }) => id === unitId)?.name
+  return unit ? `${price} per ${unit}` : price
+}
 
 export const detailDate = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', {
@@ -38,6 +63,7 @@ interface StoredContext {
   /** Missing when the transaction has no category. */
   categoryKind: 'expense' | 'income' | undefined
   itemName: string | undefined
+  productName: string | undefined
   /** Missing when the transaction has no event. */
   event: { startDate: string | null; endDate: string | null } | undefined
 }
@@ -46,17 +72,26 @@ interface StoredContext {
 export function storedAs(
   field: DetailField,
   row: ListedTransaction,
-  { currency, categoryKind, itemName, event }: StoredContext,
+  { currency, categoryKind, itemName, productName, event }: StoredContext,
 ) {
   switch (field) {
     case 'item': {
-      return itemName ? `item “${itemName}”` : 'none'
+      return namedOne('item', itemName)
+    }
+    case 'product': {
+      return namedOne('product', productName)
     }
     case 'category': {
       return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
     }
     case 'amount': {
       return `${signedAmount(row.amount, currency)}, money ${row.amount > 0 ? 'in' : 'out'}`
+    }
+    case 'quantity': {
+      return row.quantity === null ? 'none' : `${row.quantity} thousandths`
+    }
+    case 'price per unit': {
+      return 'worked out, not kept'
     }
     case 'before discount': {
       return row.priceBeforeDiscount === null
@@ -93,6 +128,7 @@ export function storedAs(
   }
 }
 
+const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
 
@@ -114,26 +150,30 @@ function eventDates(eventId: string | null, event: StoredContext['event']) {
 
 interface Names {
   items: { id: string; name: string }[]
+  products: { id: string; name: string }[]
   categories: { id: string; name: string }[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   people: { id: string; name: string }[]
   tags: { id: string; name: string }[]
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
+  units: { id: string; name: string }[]
 }
 
 /**
  * The transaction in the quick line's shorthand. The order keeps every name apart from the next:
- * an amount ends the item, and a marker ends a category or a wallet.
+ * a quantity or an amount ends the item, and a marker ends a category or a wallet.
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, categories, wallets, people, tags, events, shops }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
+  const product = products.find(({ id }) => id === row.productId)
   return [
-    items.find(({ id }) => id === row.itemId)?.name,
+    product?.name ?? items.find(({ id }) => id === row.itemId)?.name,
+    row.quantity !== null && `x${quantityText(row, units)}`,
     editableAmount(Math.abs(row.amount), wallet.currency),
     row.priceBeforeDiscount !== null &&
       `was:${editableAmount(Math.abs(row.priceBeforeDiscount), wallet.currency)}`,

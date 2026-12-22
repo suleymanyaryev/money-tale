@@ -8,12 +8,13 @@ import {
   typedName,
   rejectionKey,
   type CellChange,
+  type CellEnd,
   type CellField,
   type GridRow,
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
+import { blockedOn } from '../logic/quantity-cells'
 import { headerRowId } from '../logic/slip'
-import type { CreatableList } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -24,7 +25,7 @@ import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
-type Edit = [field: CellField, text: string, lists: Lists, create?: CreatableList]
+type Edit = [field: CellField, end: CellEnd, lists: Lists]
 
 const listOf = {
   item: 'items',
@@ -32,6 +33,7 @@ const listOf = {
   tag: 'tags',
   event: 'events',
   shop: 'shops',
+  unit: 'units',
 } as const
 
 type KeptField = CellField | 'finish'
@@ -65,12 +67,11 @@ export function editCell(row: GridRow, ...edit: Edit) {
 
 /**
  * Keeps what was typed in a cell, unless it is what the cell holds. A value that cannot be read, or
- * that the database refuses, is not kept: it stays in the cell, marked with its reason. `create`
- * makes the new name first, in the list it says.
+ * that the database refuses, is not kept: it stays in the cell, marked with its reason.
  */
 async function keepCell(
   row: GridRow,
-  ...[field, text, lists, create]: Edit
+  ...[field, { text, create, product }, lists]: Edit
 ): Promise<CellChange | undefined> {
   if (
     text === cellText(row, field, lists) &&
@@ -78,8 +79,14 @@ async function keepCell(
   ) {
     return {}
   }
-  let readFrom = lists
+  const current = await afterLastEdit(row)
+  let readFrom = product ? { ...lists, products: [...lists.products, product] } : lists
   if (create) {
+    const blocked = blockedOn(field, current)
+    if (blocked) {
+      reject(row.id, field, text, blocked)
+      return
+    }
     // The text ends with the name that "Create …" offered, which is made before it is read.
     const name = typedName(field, text, lists)!.text.trim()
     const created = await createListName(create, name)
@@ -90,23 +97,49 @@ async function keepCell(
     const key = listOf[create]
     readFrom = { ...lists, [key]: [...lists[key], { id: created.id, name }] }
   }
-  const reading = readCell(field, text, readFrom)
+  const reading = readCell(field, text, readFrom, current)
   if (!reading.ok) {
     reject(row.id, field, text, reading.reason)
     return
   }
-  const { change } = reading
+  const { change, unitFilled = false } = reading
 
   const kept = await keepOrReject(
     row.id,
     field,
     () => text,
-    () => save(row, change, lists.currency),
+    () => save(row, change, unitFilled, lists.currency),
   )
-  return kept ? change : undefined
+  if (!kept) {
+    return
+  }
+  clearReplaced(row.id, change)
+  return change
 }
 
-async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
+/** The screen may not show the last value kept in the row yet, which a unit, size or price needs. */
+async function afterLastEdit(row: GridRow): Promise<GridRow> {
+  const { keeping } = useGrid.getState()
+  return keeping?.row.id === row.id ? { ...row, ...(await keeping.change) } : row
+}
+
+/** One cell can set what another one shows, so what that one had refused no longer hides it. */
+function clearReplaced(rowId: string, change: CellChange) {
+  const replaced: CellField[] = [
+    ...(change.amount === undefined ? [] : (['amount', 'per unit'] as const)),
+    ...(change.categoryId === undefined ? [] : (['category'] as const)),
+    ...(change.quantity === undefined ? [] : (['qty', 'quantity'] as const)),
+    ...(change.unitId === undefined ? [] : (['unit'] as const)),
+    ...(change.sizeUnitId === undefined ? [] : (['size'] as const)),
+    ...(change.eventId === undefined ? [] : (['event'] as const)),
+    ...(change.note === undefined ? [] : (['note'] as const)),
+  ]
+  for (const field of replaced) {
+    keep(rowId, field)
+  }
+}
+
+async function save(row: GridRow, change: CellChange, unitFilled: boolean, currency: CurrencyCode) {
   if (change.discount) {
     return discountLines(change.discount, currency)
   }
@@ -121,7 +154,7 @@ async function save(row: GridRow, change: CellChange, currency: CurrencyCode) {
     }
     return
   }
-  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change))
+  await (row.saved ? changeTransaction(row.id, change) : fillEmptyRow(row, change, unitFilled))
 }
 
 /** A refused step leaves the day it stepped to in the slip's date field. */
@@ -177,9 +210,13 @@ async function keepOrReject(
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(shown: GridRow, change: CellChange) {
+async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean) {
   const row = await afterHeaderChanges(shown)
-  const filled = { ...useBatch.getState().empty[row.id]!, ...change }
+  const filled = {
+    ...useBatch.getState().empty[row.id]!,
+    ...change,
+    ...(change.unitId !== undefined && { unitFilled }),
+  }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
     return
@@ -192,6 +229,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange) {
     amount: filled.amount,
     categoryId: filled.categoryId,
     itemId: filled.itemId,
+    productId: filled.productId,
     personIds: filled.personIds ?? row.personIds,
     eventId: filled.eventId === undefined ? row.eventId : filled.eventId,
     shopId: filled.shopId ?? null,
@@ -199,6 +237,13 @@ async function fillEmptyRow(shown: GridRow, change: CellChange) {
     note: filled.note,
     toFinish: filled.toFinish ?? false,
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
+    ...(filled.quantity && {
+      quantity: filled.quantity,
+      unitId: filled.unitId,
+      unitFilled: filled.unitFilled,
+      sizeQuantity: filled.sizeQuantity,
+      sizeUnitId: filled.sizeUnitId,
+    }),
   })
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))

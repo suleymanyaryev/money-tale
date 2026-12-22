@@ -9,6 +9,7 @@ const saved = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'potato',
+  productId: 'potato-bag',
   personIds: ['wife'],
   tagIds: ['gift'],
   eventId: 'ramadan',
@@ -16,6 +17,10 @@ const saved = {
   note: 'x',
   toFinish: 1,
   priceBeforeDiscount: -600,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -45,7 +50,9 @@ describe('the rows of the batch grid', () => {
         id: 't1',
         saved: true,
         date: '2026-12-10',
+        createdAt: 'a',
         itemId: 'potato',
+        productId: 'potato-bag',
         amount: -500,
         categoryId: 'taxi',
         walletId: 'card',
@@ -56,6 +63,10 @@ describe('the rows of the batch grid', () => {
         note: 'x',
         toFinish: true,
         priceBeforeDiscount: -600,
+        quantity: null,
+        unitId: null,
+        sizeQuantity: null,
+        sizeUnitId: null,
       },
     ])
   })
@@ -125,8 +136,8 @@ describe('the rows of the grid while a receipt is open', () => {
     ])
   })
 
-  it('give a row that is not saved the people, tags and event of the receipt, unless it has its own', () => {
-    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' }
+  it('give a row that is not saved the people, tags, event and shop of the receipt, unless it has its own', () => {
+    const receipt = { ...top, personIds: ['wife'], tagIds: ['gift'], eventId: 'eid', shopId: 'ak' }
     const own = { personIds: [], tagIds: ['work'], eventId: null }
     const rows = receiptRows(
       null,
@@ -135,7 +146,12 @@ describe('the rows of the grid while a receipt is open', () => {
       { a: { ...empty, onReceipt: true }, b: { ...empty, onReceipt: true, ...own } },
       receipt,
     )
-    expect(rows[0]).toMatchObject({ personIds: ['wife'], tagIds: ['gift'], eventId: 'eid' })
+    expect(rows[0]).toMatchObject({
+      personIds: ['wife'],
+      tagIds: ['gift'],
+      eventId: 'eid',
+      shopId: 'ak',
+    })
     expect(rows[1]).toMatchObject(own)
   })
 
@@ -157,9 +173,18 @@ describe('the rows of the grid while a receipt is open', () => {
 })
 
 describe('a repeated row', () => {
-  it('copies all of a single row but its amount, its note and its price before discount', () => {
-    expect(repeated(savedRow(saved), false)).toEqual({
-      itemId: 'potato',
+  it('copies all of a single row but its quantity, amount, note and price before discount', () => {
+    const packs = {
+      quantity: 2000,
+      unitId: 'unit-pack',
+      sizeQuantity: 40_000,
+      sizeUnitId: 'unit-item',
+    }
+    const product = { itemId: 'powder', productId: 'persil' }
+    expect(repeated(savedRow({ ...saved, ...packs, ...product }), false)).toEqual({
+      ...packs,
+      ...product,
+      quantity: null,
       amount: null,
       categoryId: 'taxi',
       walletId: 'card',

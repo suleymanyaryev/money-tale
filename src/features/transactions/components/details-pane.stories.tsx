@@ -5,6 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { DetailsPane } from './details-pane'
+import { products, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
@@ -18,6 +19,7 @@ const row: ListedTransaction = {
   rate: 1,
   categoryId: 'taxi',
   itemId: 'ride',
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,
@@ -25,6 +27,10 @@ const row: ListedTransaction = {
   note: 'airport',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: 'a',
   receiptId: null,
   position: null,
@@ -37,7 +43,11 @@ const meta = preview.meta({
     receipt: undefined,
     today: '2026-12-21',
     looks,
-    items: [{ id: 'ride', name: 'Ride' }],
+    lastUsed: { lastCategories: {}, lastProductCategories: {}, lastUnits: {} },
+    items: [
+      { id: 'ride', name: 'Ride' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
     names: {
       people: [
         { id: 'wife', name: 'Wife' },
@@ -49,6 +59,8 @@ const meta = preview.meta({
       ],
       events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: '2026-02-18', endDate: null }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+      units,
+      products,
     },
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
@@ -60,7 +72,7 @@ const meta = preview.meta({
     ],
   },
   beforeEach: () => {
-    useDetails.setState({ at: 0, editing: undefined, focus: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],
@@ -111,6 +123,25 @@ export const WithAnEventAndAShop = meta.story({
   },
 })
 
+export const WithAQuantity = meta.story({
+  args: {
+    row: {
+      ...row,
+      quantity: 2000,
+      unitId: 'unit-pack',
+      sizeQuantity: 40_000,
+      sizeUnitId: 'unit-item',
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+    await expect(canvas.getByText('10.00 TMT per pack')).toBeVisible()
+    await expect(
+      canvas.getByText('Ride x2 pack (40 item) 20.00 /Taxi $Cash date:2026-12-18 ; airport'),
+    ).toBeVisible()
+  },
+})
+
 export const Discounted = meta.story({
   args: { row: { ...row, priceBeforeDiscount: -2500 } },
   play: async ({ canvas }) => {
@@ -142,7 +173,7 @@ export const OtherCurrency = meta.story({
 
 export const EditingAField = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 1, editing: 'Taxi' })
+    useDetails.setState({ field: 'category', editing: 'Taxi' })
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Edit category' })).toHaveValue('Taxi')
@@ -151,7 +182,7 @@ export const EditingAField = meta.story({
 
 export const ARefusedValue = meta.story({
   beforeEach: () => {
-    useDetails.setState({ at: 2, editing: undefined })
+    useDetails.setState({ field: 'amount', editing: undefined })
     useGrid.setState({
       rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
     })
@@ -179,5 +210,24 @@ export const AReceiptLine = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Ak gaya · 2 lines · 74.00 TMT')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Continue receipt' })).toBeVisible()
+  },
+})
+
+export const WithAProduct = meta.story({
+  args: {
+    row: {
+      ...row,
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 1000,
+      unitId: 'unit-pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Washing powder' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg' })).toBeVisible()
+    await expect(canvas.getByText('product “Persil 3kg”')).toBeVisible()
   },
 })

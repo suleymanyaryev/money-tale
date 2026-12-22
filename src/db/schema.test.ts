@@ -61,6 +61,7 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       rate: 'REAL',
       category_id: 'TEXT',
       item_id: 'TEXT',
+      product_id: 'TEXT',
       note: 'TEXT',
       to_finish: 'INTEGER',
       created_at: 'TEXT',
@@ -70,6 +71,10 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       receipt_id: 'TEXT',
       position: 'INTEGER',
       price_before_discount: 'INTEGER',
+      quantity: 'INTEGER',
+      unit_id: 'TEXT',
+      size_quantity: 'INTEGER',
+      size_unit_id: 'TEXT',
     },
   },
   local_items: {
@@ -80,6 +85,22 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       created_at: 'TEXT',
       updated_at: 'TEXT',
     },
+  },
+  local_products: {
+    view: 'products',
+    columns: {
+      name: 'TEXT',
+      item_id: 'TEXT',
+      unit_id: 'TEXT',
+      size_quantity: 'INTEGER',
+      size_unit_id: 'TEXT',
+      created_at: 'TEXT',
+      updated_at: 'TEXT',
+    },
+  },
+  local_units: {
+    view: 'units',
+    columns: { name: 'TEXT', created_at: 'TEXT', updated_at: 'TEXT' },
   },
   local_people: {
     view: 'people',
@@ -258,14 +279,31 @@ describe('released schema', () => {
 })
 
 describe('transactions table', () => {
-  it('is indexed by date, wallet, category, item, event, shop and receipt, for the list and the balances', () => {
+  it('is indexed by date, wallet, category, item, product, event, shop and receipt, for the list and the balances', () => {
     const transactions = appSchema.tables.find(
       (candidate) => candidate.name === 'local_transactions',
     )
     const indexed = transactions?.indexes.flatMap((index) => index.columns.map((c) => c.name))
     expect(new Set(indexed)).toEqual(
-      new Set(['category_id', 'date', 'event_id', 'item_id', 'receipt_id', 'shop_id', 'wallet_id']),
+      new Set([
+        'category_id',
+        'date',
+        'event_id',
+        'item_id',
+        'product_id',
+        'receipt_id',
+        'shop_id',
+        'wallet_id',
+      ]),
     )
+  })
+})
+
+describe('products table', () => {
+  it('is indexed by item, for the products of an item', () => {
+    const products = appSchema.tables.find((candidate) => candidate.name === 'local_products')
+    const indexed = products?.indexes.flatMap((index) => index.columns.map((c) => c.name))
+    expect(indexed).toEqual(['item_id'])
   })
 })
 

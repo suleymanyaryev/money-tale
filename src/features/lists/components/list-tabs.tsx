@@ -6,7 +6,7 @@ export function ListTabs() {
   return (
     <nav
       aria-label="Lists"
-      className="mt-3 grid grid-cols-4 rounded-ui border border-field bg-surface p-0.5 text-center"
+      className="mt-3 grid grid-cols-5 rounded-ui border border-field bg-surface p-0.5 text-center"
     >
       {listTabs.map(({ to, title }) => (
         <Link

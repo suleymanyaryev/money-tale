@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { dayText, eventTimeline, mergeChoices, sortEntries, type Entry } from './entries'
+import {
+  dayText,
+  eventTimeline,
+  mergeChoices,
+  sortEntries,
+  type Entry,
+  whyNotDelete,
+} from './entries'
 
 const entry = (id: string, name: string): Entry => ({ id, name, uses: 0, inHeader: 0 })
 
@@ -15,6 +22,15 @@ describe('sorting entries', () => {
     expect(names).toEqual(['Ahmet', 'Çaýy', 'çorba', 'Dilşat', 'zehra'])
   })
 
+  it('puts the measures before the counted units', () => {
+    const units = [
+      { ...entry('1', 'bottle'), builtIn: 0 },
+      { ...entry('kg', 'kg'), builtIn: 1 },
+      { ...entry('g', 'g'), builtIn: 1 },
+    ]
+    expect(sortEntries(units).map(({ name }) => name)).toEqual(['g', 'kg', 'bottle'])
+  })
+
   it('does not change the list it is given', () => {
     const list = [entry('1', 'b'), entry('2', 'a')]
     sortEntries(list)
@@ -26,6 +42,23 @@ describe('the entries to merge into', () => {
   it('are all the others, sorted', () => {
     const list = [entry('1', 'Mother'), entry('2', 'Mom'), entry('3', 'Aunt')]
     expect(mergeChoices(list, '2').map(({ id }) => id)).toEqual(['3', '1'])
+  })
+
+  it('are never a measure', () => {
+    const list = [entry('1', 'pak'), entry('2', 'pack'), { ...entry('kg', 'kg'), builtIn: 1 }]
+    expect(mergeChoices(list, '1').map(({ id }) => id)).toEqual(['2'])
+  })
+})
+
+const why = (uses: number, productUses?: number) =>
+  whyNotDelete({ id: 'pack', name: 'pack', uses, productUses })
+
+describe('why an entry cannot be deleted', () => {
+  it('names the transactions first, and a product when only that uses the unit', () => {
+    expect(why(2)).toBe('Cannot be deleted while it has transactions.')
+    expect(why(2, 1)).toBe('Cannot be deleted while it has transactions.')
+    expect(why(1, 1)).toBe('Cannot be deleted while a product uses it.')
+    expect(why(0, 0)).toBeUndefined()
   })
 })
 

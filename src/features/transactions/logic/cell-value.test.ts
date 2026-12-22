@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellText, readCell, typedName, type GridRow } from './cell-value'
+import { cellText, readCell, shownColumns, typedName, type GridRow } from './cell-value'
 
 const lists = {
   currency: 'TMT' as const,
@@ -26,6 +26,8 @@ const lists = {
   ],
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+  units: [],
+  products: [],
 }
 
 const baseRow: GridRow = {
@@ -33,6 +35,7 @@ const baseRow: GridRow = {
   saved: true,
   date: '2026-12-18',
   itemId: null,
+  productId: null,
   amount: -100,
   categoryId: null,
   walletId: 'cash',
@@ -43,6 +46,10 @@ const baseRow: GridRow = {
   note: '',
   toFinish: false,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
 }
 
 describe('reading a cell', () => {
@@ -69,14 +76,17 @@ describe('reading a cell', () => {
   })
 
   it('clears the item and the category when the cell is empty', () => {
-    expect(readCell('item', '  ', lists)).toEqual({ ok: true, change: { itemId: null } })
+    expect(readCell('item', '  ', lists)).toEqual({
+      ok: true,
+      change: { itemId: null, productId: null },
+    })
     expect(readCell('category', '', lists)).toEqual({ ok: true, change: { categoryId: null } })
   })
 
   it('names the reason when the name is not known', () => {
     expect(readCell('item', 'mango', lists)).toEqual({
       ok: false,
-      reason: 'No item “mango”. Pick one, or choose Create “mango”.',
+      reason: 'No item or product “mango”. Pick one, or choose Create …',
     })
     expect(readCell('category', 'fun', lists)).toEqual({
       ok: false,
@@ -394,6 +404,7 @@ describe('the text of a cell', () => {
     saved: true,
     date: '2026-12-18',
     itemId: 'potato',
+    productId: null,
     amount: -1164,
     categoryId: 'taxi',
     walletId: 'cash',
@@ -404,6 +415,10 @@ describe('the text of a cell', () => {
     note: 'x',
     toFinish: false,
     priceBeforeDiscount: null,
+    quantity: null,
+    unitId: null,
+    sizeQuantity: null,
+    sizeUnitId: null,
   }
 
   it('writes each field the way it is read back', () => {
@@ -502,6 +517,114 @@ describe('the More cell of a receipt line', () => {
   })
 })
 
+describe('the More cell with Event and Note folded into it', () => {
+  const folded = { ...lists, folded: true }
+  const onReceipt = { ...folded, onReceipt: true }
+  const nothing = {
+    eventId: null,
+    note: '',
+    toFinish: false,
+    shopId: null,
+    priceBeforeDiscount: null,
+  }
+
+  it('shows them with their markers around what it holds else, the note last', () => {
+    const row = {
+      ...baseRow,
+      eventId: 'ramadan',
+      note: 'for school',
+      shopId: 'ak-gaya',
+      toFinish: true,
+    }
+    expect(cellText(row, 'more', folded)).toBe(
+      '^Ramadan_2026 date:2026-12-18 shop:Ak_gaya ? ; for school',
+    )
+    expect(cellText(row, 'more', onReceipt)).toBe('^Ramadan_2026 ? ; for school')
+    expect(cellText({ ...row, eventId: null, note: '' }, 'more', onReceipt)).toBe('?')
+  })
+
+  it('reads them beside the others, and clears each that is missing', () => {
+    expect(
+      readCell('more', '? ^ramadan_2026 shop:ak_gaya date:12-17 ; for shop:x; twice ', folded),
+    ).toEqual({
+      ok: true,
+      change: {
+        eventId: 'ramadan',
+        note: 'for shop:x; twice',
+        toFinish: true,
+        shopId: 'ak-gaya',
+        date: '2026-12-17',
+        priceBeforeDiscount: null,
+      },
+    })
+    expect(readCell('more', '^ramadan_2026', folded)).toEqual({
+      ok: true,
+      change: { ...nothing, eventId: 'ramadan' },
+    })
+    expect(readCell('more', ';airport', folded)).toEqual({
+      ok: true,
+      change: { ...nothing, note: 'airport' },
+    })
+    expect(readCell('more', '', folded)).toEqual({ ok: true, change: nothing })
+  })
+
+  it('takes a date and a shop on a receipt line only as words of the note', () => {
+    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt)).toEqual({
+      ok: true,
+      change: { ...nothing, eventId: 'ramadan', note: 'ask shop:bereket', shopId: undefined },
+    })
+    expect(readCell('more', 'shop:ak_gaya ; x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'The shop is set on the receipt.',
+    })
+  })
+
+  it.each([
+    ['^eid', 'No event “eid”. Pick one, or choose Create …'],
+    ['#home-ag', 'Only ^, ?, date:, shop:, was: and ; go in More.'],
+  ])('refuses %s', (text, reason) => {
+    expect(readCell('more', text, folded)).toEqual({ ok: false, reason })
+  })
+
+  it('refuses two events, and what does not go on a receipt line', () => {
+    const two = { ...folded, events: [...lists.events, { id: 'eid', name: 'Eid' }] }
+    expect(readCell('more', '^eid ^ramadan_2026', two)).toEqual({
+      ok: false,
+      reason: 'Only one event goes here.',
+    })
+    expect(readCell('more', 'x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'Only ^, ?, was: and ; go in More.',
+    })
+  })
+
+  it('suggests events, and shops where they go, but nothing in the note', () => {
+    const typed = typedName('more', '? ^ram', folded)
+    expect(typed).toMatchObject({ list: 'event', text: 'ram' })
+    expect(typed?.completed('Ramadan 2026')).toBe('? ^Ramadan_2026')
+    expect(typedName('more', '^ramadan_2026 shop:ak', folded)).toMatchObject({ list: 'shop' })
+    expect(typedName('more', '^ram', onReceipt)).toMatchObject({ list: 'event', text: 'ram' })
+    expect(typedName('more', 'shop:ak', onReceipt)).toBeUndefined()
+    expect(typedName('more', '; ^ram', folded)).toBeUndefined()
+  })
+
+  it('takes neither while they are columns', () => {
+    const reason = 'Only ?, date:, shop: and was: go in More.'
+    expect(readCell('more', '^ramadan_2026', lists)).toEqual({ ok: false, reason })
+    expect(readCell('more', '; x', lists)).toEqual({ ok: false, reason })
+    expect(typedName('more', '^ram', lists)).toBeUndefined()
+  })
+})
+
+describe('the columns of the grid', () => {
+  it('leave out Event and Note when they are folded, and keep the places of the others', () => {
+    const fields = (folded: boolean) => shownColumns(folded).map(({ field }) => field)
+    expect(fields(false).slice(-3)).toEqual(['event', 'note', 'more'])
+    expect(fields(true).slice(-2)).toEqual(['tags', 'more'])
+    expect(shownColumns(true).at(-1)).toEqual(shownColumns(false).at(-1))
+  })
+})
+
 describe('a shop by its plain name, as on the slip', () => {
   it('reads and shows the name, with its spaces', () => {
     expect(readCell('shop name', ' ak gaya ', lists)).toEqual({
@@ -581,5 +704,315 @@ describe('the discount on a receipt', () => {
 
   it('is not stored, so its field shows nothing', () => {
     expect(cellText(baseRow, 'discount', lists)).toBe('')
+  })
+})
+
+const kept = (change: object) => ({ ok: true, change })
+const filled = (change: object) => ({ ...kept(change), unitFilled: true })
+const refused = (reason: string) => ({ ok: false, reason })
+
+describe('the item cell', () => {
+  const usual = { unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' }
+  const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+  const withProducts = {
+    ...lists,
+    items: [
+      { id: 'potato', name: 'Potato' },
+      { id: 'powder', name: 'Washing powder' },
+    ],
+    products: [
+      { id: 'persil', name: 'Persil 3kg', itemId: 'powder', ...usual },
+      { id: 'ariel', name: 'Ariel 4kg', itemId: 'powder', ...none },
+    ],
+    units: [
+      { id: 'kg', name: 'kg' },
+      { id: 'unit-pack', name: 'pack' },
+    ],
+    categories: [
+      { id: 'food', name: 'Food' },
+      { id: 'household', name: 'Household' },
+      { id: 'laundry', name: 'Laundry' },
+      { id: 'old', name: 'Old', archived: 1 },
+    ],
+    lastUsed: {
+      lastCategories: { potato: 'food', powder: 'household' },
+      lastProductCategories: { persil: 'laundry' },
+      lastUnits: { potato: 'kg', powder: 'kg' },
+    },
+  }
+  const full = { ...baseRow, categoryId: 'taxi', quantity: 1000, unitId: 'kg' }
+  const change = (text: string, row: Partial<GridRow> = {}) => {
+    const reading = readCell('item', text, withProducts, { ...full, ...row })
+    return reading.ok ? reading.change : reading.reason
+  }
+
+  it('sets a product with its item, and leaves a category and a unit the row has', () => {
+    expect(change(' persil 3KG ')).toEqual({ itemId: 'powder', productId: 'persil' })
+  })
+
+  it('sets an item, and clears a product of another item only', () => {
+    expect(change('potato', { itemId: 'powder', productId: 'persil' })).toEqual({
+      itemId: 'potato',
+      productId: null,
+    })
+    expect(change('washing powder', { itemId: 'powder', productId: 'persil' })).toEqual({
+      itemId: 'powder',
+    })
+  })
+
+  it('clears the item and the product when it is empty, and fills nothing', () => {
+    const row = { itemId: 'powder', productId: 'persil', categoryId: null, unitId: null }
+    expect(change('', row)).toEqual({ itemId: null, productId: null })
+  })
+
+  it('fills a missing category of a row not saved yet from the product, else from its item', () => {
+    const unsaved = { saved: false, categoryId: null }
+    expect(change('persil 3kg', unsaved)).toMatchObject({ categoryId: 'laundry' })
+    expect(change('ariel 4kg', unsaved)).toMatchObject({ categoryId: 'household' })
+    expect(change('potato', unsaved)).toEqual({ itemId: 'potato', categoryId: 'food' })
+  })
+
+  it('leaves a missing category of a saved row, where it could turn the sign of the amount', () => {
+    expect(change('potato', { categoryId: null })).toEqual({ itemId: 'potato' })
+    expect(change('persil 3kg', { categoryId: null })).toEqual({
+      itemId: 'powder',
+      productId: 'persil',
+    })
+  })
+
+  it('does not fill a category archived since', () => {
+    const lastUsed = { ...withProducts.lastUsed, lastCategories: { potato: 'old', powder: 'old' } }
+    const row = { ...full, saved: false, categoryId: null }
+    expect(readCell('item', 'potato', { ...withProducts, lastUsed }, row)).toEqual({
+      ok: true,
+      change: { itemId: 'potato' },
+    })
+  })
+
+  it('fills a missing unit of a row not saved yet, also before it has a quantity', () => {
+    const unsaved = { saved: false, amount: null, quantity: null, unitId: null }
+    expect(change('potato', unsaved)).toEqual({ itemId: 'potato', unitId: 'kg' })
+    expect(change('persil 3kg', unsaved)).toEqual({
+      itemId: 'powder',
+      productId: 'persil',
+      ...usual,
+    })
+    expect(change('persil 3kg', { ...unsaved, unitId: 'kg' })).not.toHaveProperty('unitId')
+  })
+
+  it('fills a missing unit of a saved row only when it has a quantity', () => {
+    expect(change('potato', { unitId: null })).toEqual({ itemId: 'potato', unitId: 'kg' })
+    expect(change('persil 3kg', { unitId: null })).toMatchObject(usual)
+    expect(change('persil 3kg', { unitId: null, quantity: null })).not.toHaveProperty('unitId')
+  })
+
+  it('fills no unit from the item of a product that has no usual one', () => {
+    expect(change('ariel 4kg', { unitId: null })).toEqual({ itemId: 'powder', productId: 'ariel' })
+  })
+
+  it('shows the product, else the item', () => {
+    const row = { ...baseRow, itemId: 'powder' }
+    expect(cellText({ ...row, productId: 'persil' }, 'item', withProducts)).toBe('Persil 3kg')
+    expect(cellText(row, 'item', withProducts)).toBe('Washing powder')
+  })
+})
+
+describe('the quantity cells', () => {
+  const withUnits = {
+    ...lists,
+    units: [
+      { id: 'kg', name: 'kg' },
+      { id: 'unit-pack', name: 'pack' },
+      { id: 'unit-box', name: 'box' },
+      { id: 'unit-item', name: 'item' },
+    ],
+  }
+  const nothing = { quantity: null, unitId: null, sizeQuantity: null, sizeUnitId: null }
+  const packs = {
+    quantity: 2000,
+    unitId: 'unit-pack',
+    sizeQuantity: 40_000,
+    sizeUnitId: 'unit-item',
+  }
+  const kilos = { ...nothing, quantity: 1210, unitId: 'kg' }
+  const texts = (row: object) =>
+    (['qty', 'unit', 'size', 'per unit', 'quantity'] as const).map((field) =>
+      cellText({ ...baseRow, amount: -30_000, ...row }, field, withUnits),
+    )
+  const read = (field: Parameters<typeof readCell>[0], text: string, row = nothing as object) =>
+    readCell(field, text, withUnits, { ...baseRow, ...row })
+
+  it('reads a number in Qty and leaves the unit and the size', () => {
+    expect(read('qty', ' 1,21 ', packs)).toEqual(kept({ quantity: 1210 }))
+    expect(read('qty', 'x3', packs)).toEqual(kept({ quantity: 3000 }))
+  })
+
+  it.each(['2 pack (40 item)', 'x2 pack (40 item)', 'X2pack (40item)'])(
+    'fills the unit and the size from %s in Qty',
+    (text) => {
+      expect(read('qty', text)).toEqual(kept(packs))
+    },
+  )
+
+  it('drops the old size when the text in Qty has a unit and no size', () => {
+    expect(read('qty', '1.21 kg', packs)).toEqual(kept(kilos))
+  })
+
+  it('clears the quantity, the unit and the size with an empty Qty', () => {
+    expect(read('qty', '', packs)).toEqual(kept(nothing))
+  })
+
+  it.each([
+    ['0', 'Type a quantity above zero.'],
+    ['1.2345', 'Use at most 3 decimals.'],
+    ['abc', 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'],
+    ['2 bag', 'No unit “bag”. Pick one, or choose Create unit …'],
+    ['2 pack soon', 'Only a quantity goes here, such as 2 pack (40 item).'],
+    ['2 kg (40 item)', 'kg is a measure, and only a counted unit has a size.'],
+  ])('refuses "%s" in Qty', (text, reason) => {
+    expect(read('qty', text)).toEqual(refused(reason))
+  })
+
+  it('reads the whole quantity in the details', () => {
+    expect(read('quantity', '2 pack (40 item)')).toEqual(kept(packs))
+    expect(read('quantity', '', packs)).toEqual(kept(nothing))
+  })
+
+  describe.each(['qty', 'quantity'] as const)('a number alone in %s', (field) => {
+    const usual = { unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' }
+    const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
+    const withUsual = {
+      ...withUnits,
+      products: [
+        { id: 'persil', name: 'Persil 3kg', itemId: 'powder', ...usual },
+        { id: 'ariel', name: 'Ariel 4kg', itemId: 'powder', ...none },
+      ],
+      lastUsed: {
+        lastCategories: {},
+        lastProductCategories: {},
+        lastUnits: { potato: 'kg', powder: 'kg' },
+      },
+    }
+    const typed = (row: Partial<GridRow>) =>
+      readCell(field, '3', withUsual, { ...baseRow, ...nothing, ...row })
+
+    it('leaves the unit and the size of a row that has a quantity, also when it has none', () => {
+      expect(typed({ ...packs, itemId: 'potato' })).toEqual(kept({ quantity: 3000 }))
+      expect(typed({ quantity: 1000, itemId: 'potato' })).toEqual(kept({ quantity: 3000 }))
+    })
+
+    it.each([true, false])(
+      'fills the unit of a first quantity as the quick line, saved: %s',
+      (saved) => {
+        expect(typed({ saved, itemId: 'potato' })).toEqual(filled({ quantity: 3000, unitId: 'kg' }))
+        expect(typed({ saved, itemId: 'powder', productId: 'persil' })).toEqual(
+          filled({ quantity: 3000, ...usual }),
+        )
+        expect(typed({ saved, itemId: 'powder', productId: 'ariel' })).toEqual(
+          kept({ quantity: 3000 }),
+        )
+        expect(typed({ saved, itemId: null })).toEqual(kept({ quantity: 3000 }))
+      },
+    )
+
+    it('fills nothing for a product made just now, which the lists may not have yet', () => {
+      expect(typed({ itemId: 'powder', productId: 'new' })).toEqual(kept({ quantity: 3000 }))
+    })
+
+    it('leaves a unit that waits for its quantity', () => {
+      const waiting = { ...usual, saved: false, itemId: 'potato' }
+      expect(typed(waiting)).toEqual(kept({ quantity: 3000 }))
+    })
+  })
+
+  it('reads one unit, and a measure clears the size', () => {
+    expect(read('unit', 'BOX', packs)).toEqual(kept({ unitId: 'unit-box' }))
+    expect(read('unit', 'kg', packs)).toEqual(
+      kept({ unitId: 'kg', sizeQuantity: null, sizeUnitId: null }),
+    )
+  })
+
+  it('clears the unit and the size with an empty Unit, also on a row with no quantity', () => {
+    const cleared = kept({ unitId: null, sizeQuantity: null, sizeUnitId: null })
+    expect(read('unit', '', packs)).toEqual(cleared)
+    expect(read('unit', '', { ...packs, quantity: null })).toEqual(cleared)
+  })
+
+  it('refuses a unit it does not know, and any unit on a row with no quantity', () => {
+    expect(read('unit', 'bag', packs)).toEqual(
+      refused('No unit “bag”. Pick one, or choose Create unit …'),
+    )
+    expect(read('unit', 'kg')).toEqual(refused('Type a quantity on the row first.'))
+  })
+
+  it('reads a size as a number and a unit, with or without the brackets', () => {
+    const size = kept({ sizeQuantity: 3000, sizeUnitId: 'kg' })
+    expect(read('size', '3 kg', packs)).toEqual(size)
+    expect(read('size', '(3kg)', packs)).toEqual(size)
+    expect(read('size', '', packs)).toEqual(kept({ sizeQuantity: null, sizeUnitId: null }))
+  })
+
+  it('refuses half a size, and any size on a row with no counted unit', () => {
+    expect(read('size', '40', packs)).toEqual(
+      refused('The size needs its own unit, such as (40 item).'),
+    )
+    expect(read('size', '40 bag', packs)).toEqual(
+      refused('No unit “bag”. Pick one, or choose Create unit …'),
+    )
+    const reason = 'A size needs a counted unit on the row, such as pack.'
+    expect(read('size', '40 item', kilos)).toEqual(refused(reason))
+    expect(read('size', '40 item', { ...nothing, quantity: 2000 })).toEqual(refused(reason))
+  })
+
+  it('works out the amount from a price in Per unit', () => {
+    expect(read('per unit', '9.62', kilos)).toEqual(kept({ amount: 1164 }))
+    expect(read('per unit', '100+50', packs)).toEqual(kept({ amount: 30_000 }))
+  })
+
+  it('refuses a price it cannot read, one that gives no amount, and any on a row with no quantity', () => {
+    expect(read('per unit', 'abc', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
+    expect(read('per unit', '0', kilos)).toEqual(
+      refused('Type a price that gives an amount above zero.'),
+    )
+    expect(read('per unit', '9.62')).toEqual(refused('Type a quantity on the row first.'))
+  })
+
+  it('stores nothing for an emptied Per unit, which is only worked out', () => {
+    expect(read('per unit', '', kilos)).toEqual(kept({}))
+  })
+
+  it('does not take a price per unit in the amount', () => {
+    expect(read('amount', '*9.62', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
+  })
+
+  it('shows each part in its own cell, and the whole in the details', () => {
+    expect(texts(packs)).toEqual(['2', 'pack', '40 item', '150.00', '2 pack (40 item)'])
+    expect(texts(nothing)).toEqual(['', '', '', '', ''])
+    expect(texts({ ...kilos, amount: null })).toEqual(['1.21', 'kg', '', '', '1.21 kg'])
+  })
+
+  it.each([
+    ['qty', '2 pa', 'pa', '2 pack'],
+    ['qty', 'x2pa', 'pa', 'x2pack'],
+    ['qty', '2 box (40 it', 'it', '2 box (40 pack)'],
+    ['qty', '2 box (40 it)', 'it', '2 box (40 pack)'],
+    ['quantity', '2 pa', 'pa', '2 pack'],
+    ['unit', 'pa', 'pa', 'pack'],
+    ['size', '40 pa', 'pa', '40 pack'],
+    ['size', '(40 pa', 'pa', '(40 pack)'],
+  ] as const)('suggests units in %s for "%s"', (field, text, name, completed) => {
+    const typed = typedName(field, text, withUnits)
+    expect(typed).toMatchObject({ list: 'unit', text: name })
+    expect(typed!.completed('pack')).toBe(completed)
+  })
+
+  it.each([
+    ['qty', '2'],
+    ['qty', 'pa'],
+    ['qty', '2 kg pa'],
+    ['size', '40'],
+    ['per unit', '9'],
+  ] as const)('suggests nothing in %s for "%s"', (field, text) => {
+    expect(typedName(field, text, withUnits)).toBeUndefined()
   })
 })

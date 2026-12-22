@@ -168,6 +168,20 @@ describe('the open receipt', () => {
     expect(await open()).toEqual({ id: receipt!.id, ...header })
   })
 
+  it('takes a line with a quantity, a unit and a size', async () => {
+    for (const id of ['pack', 'piece']) {
+      await tx.execute('INSERT INTO units (id, name) VALUES (?, ?)', [id, id])
+    }
+    await startReceipt(header)
+    await addReceiptLine(
+      line({ quantity: 2000, unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'piece' }),
+    )
+    const receipt = await open()
+    expect(await rowsOf(receiptLinesQuery(receipt!.id!))).toMatchObject([
+      { quantity: 2000, unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'piece' },
+    ])
+  })
+
   it('is none when the setting names a receipt that has gone', async () => {
     await startReceipt(header)
     await addReceiptLine(line())

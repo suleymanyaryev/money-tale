@@ -33,7 +33,13 @@ export async function assertUnique(
   {
     exceptId = '',
     scope = {},
-  }: { exceptId?: string; scope?: Record<string, string | number | null> } = {},
+    message = `${table} already has "${value}" in ${column}`,
+  }: {
+    exceptId?: string
+    scope?: Record<string, string | number | null>
+    /** Why the value is refused, in the words of the app. */
+    message?: string
+  } = {},
 ) {
   const conditions = Object.keys(scope).map((name) => ` AND ${safe(name)} IS ?`)
   const rows = await tx.getAll<{ taken: string }>(
@@ -42,6 +48,6 @@ export async function assertUnique(
   )
   const wanted = value.toLowerCase()
   if (rows.some(({ taken }) => taken.toLowerCase() === wanted)) {
-    throw new NameTakenError(`${table} already has "${value}" in ${column}`)
+    throw new NameTakenError(message)
   }
 }

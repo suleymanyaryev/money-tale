@@ -56,6 +56,8 @@ const meta = preview.meta({
         { id: 'ak-gaya', name: 'Ak gaya' },
         { id: 'bereket', name: 'Bereket bazaar' },
       ],
+      units: [],
+      products: [],
     },
   },
   beforeEach: () => {

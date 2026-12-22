@@ -28,11 +28,11 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
-| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid, quick line and what it reads), receipts (the slip with the header, total check and discount), the details pane, and the transaction commands |
+| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
-| `items` | The Items page: the list of items with the chosen one in the pane (name and parent), Merge and Delete, and the item commands |
-| `lists` | The Lists page: the People, Events, Tags and Shops tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
+| `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
+| `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
@@ -78,6 +78,8 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
 
+The SQL that moves a product to another item is in `items.ts`, not in `products.ts`: merging two items moves their products too, and `products.ts` already imports `items.ts`.
+
 ## What `shared` is
 
 `shared` is grouped by topic, not by the seven feature folders:
@@ -86,9 +88,11 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
+- `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
 - `shared/undo`: the one message with an Undo button, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
+- `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`

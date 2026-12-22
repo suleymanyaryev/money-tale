@@ -1,8 +1,9 @@
+import type { DetailField } from '../logic/details'
 import { useDetails } from '../stores/details'
 import { chooseTransaction } from './choose-transaction'
 
-export function selectField(at: number) {
-  useDetails.setState({ at, editing: undefined, focus: true })
+export function selectField(field: DetailField) {
+  useDetails.setState({ field, editing: undefined, focus: true })
 }
 
 export function focusDetails(pane: HTMLElement) {

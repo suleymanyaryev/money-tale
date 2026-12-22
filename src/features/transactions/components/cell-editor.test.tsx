@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
 
+vi.mock('../utils/create-list-name', () => ({}))
+
 const lists = {
   items: [
     { id: 'labneh', name: 'Labneh cheese' },
@@ -21,6 +23,8 @@ const lists = {
   tags: [{ id: 'gift', name: 'gift' }],
   events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
+  units: [],
+  products: [],
 }
 
 afterEach(cleanup)
@@ -76,6 +80,17 @@ describe('a cell editor', () => {
     expect(input.value).toBe('@Wife @My_son')
     await user.keyboard('{Enter}')
     expect(onEnd).toHaveBeenCalledWith({ text: '@Wife @My_son' }, expect.anything())
+  })
+
+  it('closes the suggestions on Esc and keeps the text, and ends the edit on the next Esc', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('item', '')
+    await user.type(input, 'bre{Escape}')
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+    expect(input.value).toBe('bre')
+    expect(onEnd).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(onEnd).toHaveBeenCalledWith({ text: 'bre' }, expect.objectContaining({ key: 'Escape' }))
   })
 
   it('offers Create for an unknown name in a cell, and ends with the whole text', async () => {

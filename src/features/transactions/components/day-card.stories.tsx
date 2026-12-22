@@ -9,7 +9,10 @@ const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
 ])
-const itemNames = new Map([['potato', 'Potato']])
+const itemNames = new Map([
+  ['potato', 'Potato'],
+  ['powder', 'Washing powder'],
+])
 const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'son', name: 'Son' },
@@ -19,6 +22,21 @@ const tags = [
   { id: 'gift', name: 'gift' },
 ]
 const events = [{ id: 'renovation', name: 'Renovation', startDate: null, endDate: null }]
+const units = [
+  { id: 'kg', name: 'kg' },
+  { id: 'unit-pack', name: 'pack' },
+  { id: 'unit-item', name: 'item' },
+]
+const products = [
+  {
+    id: 'persil',
+    name: 'Persil 3kg',
+    itemId: 'powder',
+    unitId: 'unit-pack',
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+  },
+]
 const wallets = new Map([
   ['cash', { name: 'Cash', currency: 'TMT' as const }],
   ['dollars', { name: 'Dollars', currency: 'USD' as const }],
@@ -31,6 +49,7 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   rate: 1,
   categoryId: 'taxi',
   itemId: null,
+  productId: null,
   personIds: [],
   tagIds: [],
   eventId: null,
@@ -38,6 +57,10 @@ const row = (id: string, extra: Partial<ListedTransaction>): ListedTransaction =
   note: '',
   toFinish: 0,
   priceBeforeDiscount: null,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
   createdAt: id,
   receiptId: null,
   position: null,
@@ -59,7 +82,7 @@ const meta = preview.meta({
     card: card([row('a', { note: 'airport' })], -2000),
     looks,
     itemNames,
-    names: { people, tags, events, shops: [{ id: 'ak-gaya', name: 'Ak gaya' }] },
+    names: { people, tags, events, shops: [{ id: 'ak-gaya', name: 'Ak gaya' }], units, products },
     wallets,
     currency: 'TMT',
     showWallet: true,
@@ -84,6 +107,30 @@ export const NoCategory = meta.story({
 
 export const WithItem = meta.story({
   args: { card: card([row('a', { itemId: 'potato', note: 'market' })], -2000) },
+})
+
+export const WithAQuantity = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { itemId: 'potato', quantity: 1210, unitId: 'kg', note: 'market' }),
+        row('b', {
+          itemId: 'potato',
+          quantity: 2000,
+          unitId: 'unit-pack',
+          sizeQuantity: 40_000,
+          sizeUnitId: 'unit-item',
+        }),
+        row('c', { quantity: 3000 }),
+      ],
+      -6000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /Potato 1\.21 kg/ })).toBeVisible()
+    await expect(canvas.getByText('2 pack (40 item)')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /Taxi 3/ })).toBeVisible()
+  },
 })
 
 export const WithPeople = meta.story({
@@ -161,5 +208,18 @@ export const TheOpenReceipt = meta.story({
       'aria-expanded',
       'true',
     )
+  },
+})
+
+export const WithAProduct = meta.story({
+  args: {
+    card: card(
+      [row('a', { itemId: 'powder', productId: 'persil', quantity: 1000, unitId: 'unit-pack' })],
+      -2000,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Persil 3kg')).toBeVisible()
+    await expect(canvas.queryByText('Washing powder')).toBeNull()
   },
 })

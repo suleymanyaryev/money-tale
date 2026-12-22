@@ -2,7 +2,8 @@ import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
-import type { GridField, GridRow } from '../logic/cell-value'
+import { columnLook } from '../logic/column-looks'
+import { gridFields, type GridField, type GridRow } from '../logic/cell-value'
 import { selectCell } from '../utils/grid-selection'
 import { CellContent } from './cell-content'
 import { CellEditor } from './cell-editor'
@@ -11,6 +12,7 @@ interface GridCellProps {
   row: GridRow
   field: GridField
   col: number
+  folded: boolean
   tabbable: boolean
   selected: boolean
   /** The text the edit starts with, while this cell is edited. */
@@ -20,15 +22,22 @@ interface GridCellProps {
   look: CategoryLook | undefined
   currency: CurrencyCode
   lists: Parameters<typeof CellEditor>[0]['lists']
+  proposal: string | undefined
   onEnd: Parameters<typeof CellEditor>[0]['onEnd']
   /** For the selected cell, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>
 }
 
+const itemBesideProduct = (
+  { itemId, productId }: GridRow,
+  items: { id: string; name: string }[],
+) => (productId ? items.find(({ id }) => id === itemId)?.name : undefined)
+
 export function GridCell({
   row,
   field,
   col,
+  folded,
   tabbable,
   selected,
   editing,
@@ -37,9 +46,12 @@ export function GridCell({
   look,
   currency,
   lists,
+  proposal,
   onEnd,
   focusRef,
 }: GridCellProps) {
+  const itemOfProduct = field === 'item' ? itemBesideProduct(row, lists.items) : undefined
+  const whole = [text, itemOfProduct].filter(Boolean).join(' ')
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
@@ -47,12 +59,16 @@ export function GridCell({
       tabIndex={tabbable ? 0 : -1}
       aria-selected={selected}
       aria-invalid={rejection ? true : undefined}
-      title={rejection?.reason}
+      title={rejection?.reason ?? (whole || undefined)}
       onFocus={() => !selected && selectCell(row.id, col)}
       className={cn(
-        'px-2 outline-none',
+        // A column may be narrower than what is typed in it, so the editor reaches over its neighbours.
+        'relative px-1 outline-none [&>input]:absolute [&>input]:inset-y-1.5 [&>input]:z-1 [&>input]:w-[max(calc(100%-0.5rem),min(10rem,40cqw))]',
+        col > gridFields.indexOf('amount') ? '[&>input]:right-1' : '[&>input]:left-1',
+        folded && field === 'more' && '[&>input]:w-[min(20rem,60cqw)]',
         field === 'item' && 'font-semibold',
-        field === 'amount' && 'text-right tabular-nums',
+        columnLook(field, folded),
+        field === 'size' && 'text-muted',
         field === 'people' && 'text-(--color-cat-teal)',
         field === 'tags' && 'text-(--color-cat-amber)',
         field === 'event' && 'text-(--color-cat-purple)',
@@ -60,17 +76,26 @@ export function GridCell({
         rejection && 'bg-danger-soft text-danger',
       )}
     >
-      {editing === undefined ? (
+      {/* It stays under the editor, so the column keeps its width. */}
+      <span className={cn('block truncate', editing !== undefined && 'invisible')}>
         <CellContent
           row={row}
           field={field}
           text={text}
+          itemOfProduct={itemOfProduct}
           look={look}
           currency={currency}
           rejection={rejection}
         />
-      ) : (
-        <CellEditor field={field} initial={editing} lists={lists} onEnd={onEnd} />
+      </span>
+      {editing !== undefined && (
+        <CellEditor
+          field={field}
+          initial={editing}
+          lists={lists}
+          proposal={proposal}
+          onEnd={onEnd}
+        />
       )}
     </td>
   )
