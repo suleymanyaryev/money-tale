@@ -33,7 +33,7 @@ const row: ListedTransaction = {
 const stored = (
   field: DetailField,
   changes: Partial<ListedTransaction> = {},
-  categoryKind?: 'expense' | 'income',
+  categoryKind?: 'expense' | 'income' | null,
 ) => {
   const changed = { ...row, ...changes }
   return storedAs(field, changed, {
@@ -54,6 +54,9 @@ describe('stored as', () => {
     expect(stored('category', {}, 'expense')).toBe('expense category')
     expect(stored('category', { amount: 900_000 }, 'income')).toBe('income category')
     expect(stored('category', { categoryId: null })).toBe('none, counts as money out')
+    expect(stored('category', { categoryId: 'transfer' }, null)).toBe(
+      'built in, neither expense nor income',
+    )
     expect(stored('amount')).toBe('−20.00 TMT, money out')
     expect(stored('amount', { amount: 900_000 })).toBe('+9,000.00 TMT, money in')
     expect(stored('quantity')).toBe('none')

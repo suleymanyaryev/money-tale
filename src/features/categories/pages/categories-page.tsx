@@ -10,11 +10,13 @@ import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { ArchivedCategories } from '../components/archived-categories'
+import { BuiltInCategories } from '../components/built-in-categories'
 import { CategoryList } from '../components/category-list'
 import { CategoryPane } from '../components/category-pane'
 import { CategoryTabs } from '../components/category-tabs'
 import { NoCategories } from '../components/no-categories'
 import { categoryTree } from '../logic/category-tree'
+import { ownCategories } from '../logic/own-categories'
 import { useChosenCategory } from '../stores/chosen-category'
 import {
   archiveWithUndo,
@@ -25,13 +27,14 @@ import {
 import { startNewCategory } from '../utils/start-new-category'
 
 export function CategoriesPage() {
-  const categories = useLiveQuery(categoriesQuery)
+  const stored = useLiveQuery(categoriesQuery)
   const { tab, chosen: chosenId, newParent } = useChosenCategory()
   const armed = useCommandStore((state) => state.armed)
-  if (!categories) {
+  if (!stored) {
     return null
   }
 
+  const categories = ownCategories(stored)
   const { shown, archived } = categoryTree(categories, tab)
   // A category deleted in another tab is no longer chosen.
   const category = [...shown, ...archived].find(({ id }) => id === chosenId)
@@ -68,6 +71,7 @@ export function CategoriesPage() {
               </div>
             )}
             {archived.length > 0 && <ArchivedCategories categories={archived} />}
+            <BuiltInCategories categories={stored} />
           </section>
         </Pane>
 

@@ -7,6 +7,7 @@ import {
   type QuantityOrNone,
   type UnitAndSize,
 } from '@/shared/quantity/quantity'
+import { categoryByName, transferHelp } from './category-by-name'
 import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
 import { readPeriod } from './period'
@@ -866,7 +867,13 @@ function readName(
     const reason = `Type ${kind === 'event' ? 'an' : 'a'} ${kind} name after ${prefix}.`
     return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
   }
-  const found = list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  const found =
+    kind === 'category'
+      ? categoryByName(list, name)
+      : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  if (kind === 'category' && found?.id === 'transfer') {
+    return { pieces: [unread([marker], transferHelp), ...(rest?.pieces ?? [])], typing }
+  }
   const unknown = {
     category: `No category “${name}”. Categories are added on the Categories page.`,
     wallet: `No wallet “${name}”.`,

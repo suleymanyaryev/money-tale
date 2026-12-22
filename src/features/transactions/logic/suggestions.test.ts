@@ -60,6 +60,18 @@ describe('suggestions for a name', () => {
     expect(names('wallet', 'bank')).toEqual([])
   })
 
+  it('offers the built-in Commission, and never Transfer', () => {
+    const builtIn = {
+      ...lists,
+      categories: [{ name: 'Transport' }, { name: 'Transfer' }, { name: 'Commission' }],
+    }
+    const offered = (text: string) =>
+      suggestionsFor('category', text, builtIn).map(({ name }) => name)
+    expect(offered('')).toEqual(['Transport', 'Commission'])
+    expect(offered('trans')).toEqual(['Transport'])
+    expect(offered('com')).toEqual(['Commission'])
+  })
+
   it('lists every category or wallet right after the marker, up to six', () => {
     expect(names('category', '')).toEqual(['Taxi', 'Fruits', 'Fruits & veggies'])
     const many = Array.from({ length: 9 }, (_, index) => ({ name: `Item ${index}` }))

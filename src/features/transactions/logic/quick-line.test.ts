@@ -87,10 +87,15 @@ const wallets = [
   { id: 'home safe', name: 'Home safe', currency: 'TMT' as const },
 ]
 
-const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
+const read = (
+  text: string,
+  walletId = 'cash',
+  today = '2026-12-18',
+  knownCategories = categories,
+) =>
   readQuickLine({
     text,
-    categories,
+    categories: knownCategories,
     wallets,
     items,
     products,
@@ -106,6 +111,13 @@ const read = (text: string, walletId = 'cash', today = '2026-12-18') =>
     walletId,
     today,
   })
+
+const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
+  read(text, 'cash', '2026-12-18', [
+    ...ofUser,
+    { id: 'transfer', name: 'Transfer' },
+    { id: 'commission', name: 'Commission' },
+  ])
 
 const unreadable = (text: string) =>
   read(text).pieces.filter((piece) => piece.kind === 'unreadable')
@@ -242,6 +254,27 @@ describe('reading a category', () => {
       start: 0,
       end: 10,
       reason: 'No category “groceries”. Categories are added on the Categories page.',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('reads /commission as any category', () => {
+    const { draft } = readWithBuiltIn('/commission 5')
+    expect(draft).toMatchObject({ categoryId: 'commission', amount: 500, toFinish: false })
+  })
+
+  it('takes the built-in Commission before one the user made earlier', () => {
+    const { draft } = readWithBuiltIn('/commission 5', [{ id: 'mine', name: 'Commission' }])
+    expect(draft).toMatchObject({ categoryId: 'commission' })
+  })
+
+  it.each(['/transfer 5', '/TRANSFER 5'])('refuses %j and says how a transfer is typed', (text) => {
+    const reading = readWithBuiltIn(text, [{ id: 'mine', name: 'Transfer' }])
+    expect(reading.pieces[0]).toEqual({
+      kind: 'unreadable',
+      start: 0,
+      end: 9,
+      reason: 'For a transfer, type $from > $to amount in the quick line.',
     })
     expect(reading.draft).toBeUndefined()
   })

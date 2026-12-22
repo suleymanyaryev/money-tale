@@ -16,8 +16,11 @@ interface Row {
 
 const byText = (a: string, b: string) => a.localeCompare(b)
 
+/** Without the built-in ones, which are not the user's. */
 const readAll = (tx: ReturnType<typeof testDb>) =>
-  tx.getAll<Row>('SELECT id, name, kind, parent_id, icon, color, archived FROM categories')
+  tx.getAll<Row>(
+    "SELECT id, name, kind, parent_id, icon, color, archived FROM categories WHERE id NOT IN ('transfer', 'commission')",
+  )
 
 /** Every group of the spec with its children, as the user reads them. */
 const expected: Record<string, string[]> = {

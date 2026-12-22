@@ -64,6 +64,25 @@ describe('reading a cell', () => {
     expect(readCell('wallet', 'card', lists)).toEqual({ ok: true, change: { walletId: 'card' } })
   })
 
+  it('reads the built-in Commission before one of the user, and never Transfer', () => {
+    const builtIn = {
+      ...lists,
+      categories: [
+        { id: 'mine', name: 'Commission' },
+        { id: 'commission', name: 'Commission' },
+        { id: 'transfer', name: 'Transfer' },
+      ],
+    }
+    expect(readCell('category', 'commission', builtIn)).toEqual({
+      ok: true,
+      change: { categoryId: 'commission' },
+    })
+    expect(readCell('category', 'transfer', builtIn)).toEqual({
+      ok: false,
+      reason: 'For a transfer, type $from > $to amount in the quick line.',
+    })
+  })
+
   it('does not choose an archived category or wallet, though a row may keep one', () => {
     const archived = {
       ...lists,
