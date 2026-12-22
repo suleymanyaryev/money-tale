@@ -62,6 +62,7 @@ export const appSchema = new Schema({
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
+   * `original_amount` has it too, and is minor units of `original_currency`. Both are filled or empty.
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
    */
   local_transactions: local(
@@ -87,6 +88,8 @@ export const appSchema = new Schema({
       unit_id: column.text,
       size_quantity: column.integer,
       size_unit_id: column.text,
+      original_amount: column.integer,
+      original_currency: column.text,
     },
     {
       date: ['date'],
@@ -254,6 +257,8 @@ export interface Database {
     unit_id: string | null
     size_quantity: number | null
     size_unit_id: string | null
+    original_amount: number | null
+    original_currency: CurrencyCode | null
   }
   items: {
     id: string
