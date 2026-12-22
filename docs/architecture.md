@@ -89,6 +89,7 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 - `shared/category`: the icon set, the colour names and the component that draws a category icon on its colour
 - `shared/date`: today's calendar date on the device (`calendar-date.ts`), and a hook that moves it on at midnight (`use-today.ts`)
 - `shared/undo`: the one message with an Undo button, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
+- `shared/suggestions`: the popover of names under or above a text field, which name matches best, and its keys
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`
