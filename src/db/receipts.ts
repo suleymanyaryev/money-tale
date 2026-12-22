@@ -316,6 +316,8 @@ export interface DiscountableLine {
   /** Signed minor units, as the price is. */
   amount: number
   priceBeforeDiscount: number | null
+  /** 1 for money back in an expense category. */
+  refund: number
   currency: string
   headerCurrency: string
 }
@@ -324,8 +326,7 @@ type LinePrice = Pick<DiscountableLine, 'id' | 'amount' | 'priceBeforeDiscount'>
 
 /**
  * `spread` gives the new prices, or throws to refuse. It gets the lines as this write finds them, so
- * a line another tab has just added is discounted too, but never a refund, as money back has no
- * discount. Returns what `undoDiscount` needs.
+ * a line another tab has just added is discounted too. Returns what `undoDiscount` needs.
  */
 export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice[]) {
   return powerSync.writeTransaction(async (tx) => {
@@ -334,14 +335,14 @@ export function discountReceipt(spread: (lines: DiscountableLine[]) => LinePrice
       'id' in open
         ? await tx.getAll<DiscountableLine>(
             `SELECT line.id, line.amount, line.price_before_discount AS priceBeforeDiscount,
+              coalesce(line.amount > 0 AND categories.kind = 'expense', 0) AS refund,
               own.currency, header.currency AS headerCurrency
             FROM transactions AS line
             JOIN wallets AS own ON own.id = line.wallet_id
             JOIN receipts ON receipts.id = line.receipt_id
             JOIN wallets AS header ON header.id = receipts.wallet_id
             LEFT JOIN categories ON categories.id = line.category_id
-            WHERE line.receipt_id = ? AND NOT (line.amount > 0 AND categories.kind = 'expense')
-            ORDER BY line.position`,
+            WHERE line.receipt_id = ? ORDER BY line.position`,
             [open.id],
           )
         : []

@@ -414,7 +414,7 @@ Stories: the day card (a same-currency transfer, an exchange with a fee, one wal
 3. The page loads the rates it needs to know the list's rate on a row's own date, not only the rates valid today.
 4. The offer of a rate is taken with the key that acts on the message today (prefix, then `u`), and the message shows that key with the action's own label. When a transfer of another day also gives "Saved on …", one message says both and keeps the offer.
 5. The "Built in" group is a component of its own with a story, and its rows are not buttons.
-6. A receipt discount leaves refund lines out fully: they are not discounted, and they do not lower the sum a percent is taken from. Lines in an income category work as before. The total check still counts a refund.
+6. A receipt discount never changes a refund line. A percent is taken from the sum of the other lines, which a refund does not lower. A typed paid total is the total on the paper, refund lines included: the discount is the sum of all lines, lowered by the refunds, less the typed total, and is spread over the other lines only, so that the total check then shows the typed total. Lines in an income category work as before.
 7. A change of wallet to the currency of a stored original amount is refused with the reason, on a single line and through the header of a receipt. The original amount never disappears silently.
 8. A database that already has a user category named Transfer or Commission keeps it as it is. Where a name is looked up, the built-in one wins, so `/commission` means one thing.
 9. With the new Rate row in the details, the Wallet row no longer says the rate.

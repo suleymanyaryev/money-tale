@@ -34,7 +34,7 @@ All criteria are met. Choices where the spec is silent:
 - "Reads as" has the Refund row only when `!refund` is typed, as the Was and Period rows do.
 - "Stored as" in the details says `money in, expense category`, or `none`.
 - Row queries give `refund` (1 or 0), worked out from the sign and the category's kind. Nothing new is stored.
-- A refund is left out of a receipt discount in both forms. A typed paid total is therefore the total of the other lines, and the total check then shows that total less the refund.
+- A receipt discount never changes a refund line. A percent is taken from the other lines only. A typed paid total includes the refunds, as the paper does, so the total check then shows the typed total (item 6 of "Settled while building").
 - A refund line gets no last price at all: no hint or proposed amount in the quick line, and nothing in the grid's Last column.
 - "This batch … out" goes down by a refund, as the outflow of the month does.
 - "Repeat the last row" does not copy the mark, as it does not copy the price before discount or the period.

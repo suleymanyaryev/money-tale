@@ -697,6 +697,7 @@ describe('a discount on the receipt', () => {
         id: first.id,
         amount: -1500,
         priceBeforeDiscount: -2000,
+        refund: 0,
         currency: 'TMT',
         headerCurrency: 'TMT',
       },
@@ -704,13 +705,14 @@ describe('a discount on the receipt', () => {
         id: second.id,
         amount: -700,
         priceBeforeDiscount: null,
+        refund: 0,
         currency: 'USD',
         headerCurrency: 'TMT',
       },
     ])
   })
 
-  it('leaves a refund as it is, and still gets a line of income', async () => {
+  it('tells which lines are refunds, and leaves one as it is when it gets no new price', async () => {
     for (const [id, kind] of [
       ['food', 'expense'],
       ['found', 'income'],
@@ -725,9 +727,14 @@ describe('a discount on the receipt', () => {
     const refund = await addReceiptLine(line({ categoryId: 'food', amount: 1200, refund: true }))
     await addReceiptLine(line({ categoryId: 'found', amount: 300 }))
 
-    const { before } = await discountReceipt(takeOne)
+    const spread = vi.fn((lines: DiscountableLine[]) => takeOne(lines.slice(0, 1)))
+    await discountReceipt(spread)
 
-    expect(before.map(({ amount }) => amount)).toEqual([-1500, 300])
+    expect(spread.mock.lastCall![0]).toMatchObject([
+      { amount: -1500, refund: 0 },
+      { amount: 1200, refund: 1 },
+      { amount: 300, refund: 0 },
+    ])
     const [, after] = await stored()
     expect(after).toEqual(refund)
     expect(await rowsOf(receiptLinesQuery(refund.receipt_id!))).toMatchObject([

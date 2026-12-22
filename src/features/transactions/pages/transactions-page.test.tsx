@@ -437,6 +437,7 @@ beforeEach(() => {
             id: row.id,
             amount: row.amount,
             priceBeforeDiscount: (row as unknown as Prices).priceBeforeDiscount,
+            refund: (row as unknown as { refund: number }).refund,
             currency: 'TMT',
             headerCurrency: 'TMT',
           }))
@@ -5238,6 +5239,21 @@ describe('a receipt', () => {
     await user.keyboard('25{Enter}')
     expect(screen.getByText('5.00 TMT off 1 line.')).toBeTruthy()
     expect(totalCheck().textContent).toContain('1 line, paid25.00')
+  })
+
+  it('brings the total check to a typed paid total, with a refund on the receipt', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato 50{Enter}/taxi 12 !refund{Enter}')
+    expect(totalCheck().textContent).toContain('2 lines, paid38.00')
+
+    await user.click(field('Discount'))
+    await user.keyboard('33{Enter}')
+
+    expect(screen.getByText('5.00 TMT off 1 line.')).toBeTruthy()
+    expect(totalCheck().textContent).toContain('2 lines, paid33.00')
+    expect(receiptLines()[0]!.textContent).toContain('45.00')
+    expect(receiptLines()[1]!.textContent).toContain('12.00')
   })
 
   it('keeps a refused discount in its field with the reason, until it is emptied', async () => {
