@@ -1,6 +1,6 @@
 # Receipts
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/06-receipts.md`. Product rules: the sections "Receipts", "The entering place" and "Quick line" (with "On a receipt line") of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`. Keys: `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`. Builds on `.scratch/entering-single-lines/spec.md`, `.scratch/people-events-tags-and-shops/spec.md` and `.scratch/keyboard-navigation/spec.md`.
 
