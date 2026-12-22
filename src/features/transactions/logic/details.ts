@@ -115,9 +115,7 @@ export function storedAs(
         : signedAmount(row.priceBeforeDiscount, currency)
     }
     case 'original amount': {
-      return row.originalAmount !== null && row.originalCurrency !== null
-        ? signedAmount(row.originalAmount, row.originalCurrency)
-        : 'none'
+      return signedOriginal(row)
     }
     case 'wallet': {
       return `${currency}, rate ${row.rate}`
@@ -149,6 +147,10 @@ export function storedAs(
   }
 }
 
+const signedOriginal = ({ originalAmount, originalCurrency }: ListedTransaction) =>
+  originalAmount === null || originalCurrency === null
+    ? 'none'
+    : signedAmount(originalAmount, originalCurrency)
 const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
 const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
 const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')

@@ -135,14 +135,14 @@ describe('the price per unit', () => {
   })
 })
 
+const impliedBy = (amount: number, originalAmount: number) =>
+  impliedRateText({ ...row, amount, originalAmount, originalCurrency: 'USD' }, 'TMT')
+
 describe('the implied rate', () => {
   it('is what one unit of the original currency cost, from the paid and the original amount', () => {
-    const paid = (amount: number, originalAmount: number) =>
-      impliedRateText({ ...row, amount, originalAmount, originalCurrency: 'USD' }, 'TMT')
-
-    expect(paid(-90_000, -5000)).toBe('1 USD = 18 TMT')
-    expect(paid(90_000, 5000)).toBe('1 USD = 18 TMT')
-    expect(paid(-100_000, -5123)).toBe('1 USD = 19.5198 TMT')
+    expect(impliedBy(-90_000, -5000)).toBe('1 USD = 18 TMT')
+    expect(impliedBy(90_000, 5000)).toBe('1 USD = 18 TMT')
+    expect(impliedBy(-100_000, -5123)).toBe('1 USD = 19.5198 TMT')
   })
 
   it('is empty with no original amount', () => {

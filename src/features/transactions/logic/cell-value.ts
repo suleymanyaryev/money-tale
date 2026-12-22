@@ -400,10 +400,9 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
     const price = readWas(word, lists.currency)
     return price.ok ? { ok: true, change: { priceBeforeDiscount: price.minor } } : price
   }
-  if (word.startsWith('orig:') && earlier.originalAmount === null) {
-    return readOriginal(word.slice('orig:'.length), lists.currency)
-  }
-  return { ok: false, reason: onlyInMore(lists) }
+  return word.startsWith('orig:') && earlier.originalAmount === null
+    ? readOriginal(word.slice('orig:'.length), lists.currency)
+    : { ok: false, reason: onlyInMore(lists) }
 }
 
 function readDate(typed: string, today: string): CellReading {

@@ -37,15 +37,15 @@ export interface OriginalAmount {
 
 /** Unsigned, for reading. Empty with no original amount. */
 export const shownOriginalAmount = ({ originalAmount, originalCurrency }: OriginalAmount) =>
-  originalAmount !== null && originalCurrency !== null
-    ? `${formatAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
-    : ''
+  originalAmount === null || originalCurrency === null
+    ? ''
+    : `${formatAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
 
 /** For a text field: what `readOriginalAmount` reads back to the same amount. */
 export const originalAmountText = ({ originalAmount, originalCurrency }: OriginalAmount) =>
-  originalAmount !== null && originalCurrency !== null
-    ? `${editableAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
-    : ''
+  originalAmount === null || originalCurrency === null
+    ? ''
+    : `${editableAmount(Math.abs(originalAmount), originalCurrency)} ${originalCurrency}`
 
 /** As a word of the quick line. */
 export function originalAmountWord(row: OriginalAmount) {
