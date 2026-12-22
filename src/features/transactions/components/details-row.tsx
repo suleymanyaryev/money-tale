@@ -106,7 +106,7 @@ export function DetailsRow({
           />
         )}
       </td>
-      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted">
+      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
         {rejection
           ? 'not kept'
           : storedAs(field, row, { currency: lists.currency, categoryKind, itemName, event })}
