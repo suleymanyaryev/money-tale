@@ -267,25 +267,28 @@ Stories:
 Layout:
 
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
-- The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is only for adding; saved transactions are listed in the day cards.
+- The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
 - A row's fields: item or product, quantity (number, unit, size), amount, category, people, tags, event, wallet, note, and one "More" field.
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
 - Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
 - A transfer is one row that shows both wallets, both amounts and the fee.
+- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of the date and wallet for single lines. The slip holds the header fields, the total check and "Close receipt".
+- The grid shows one receipt at a time: all lines of the open one, or the single lines when none is open. The receipts closed since the app started are buttons above the grid.
+- In the day cards a receipt is one row with its shop, number of lines and sum. It folds open to its lines, in their order. The open receipt starts unfolded, the others folded.
 
 Shared and per row:
 
 - Single lines use the date and wallet shown at the top. Both stay as set until changed; the date does not jump back to today.
-- Starting a receipt shows its header with the date and wallet prefilled and the cursor on the shop. While it is open, quick lines become its lines. After it is closed, lines are single lines again. A closed receipt can be continued.
-- The header fields (date, wallet, shop, tags, people, event, printed total, discount) are plain fields with suggestions. They have no shorthand and are not part of the arrow grid.
+- Starting a receipt shows its slip with the date and wallet prefilled and the cursor on the shop. While it is open, quick lines become its lines. After it is closed, lines are single lines again. A closed receipt can be continued.
+- The header fields (shop, date, wallet, tags, people, event, note, discount, printed total) are fields with suggestions and are not part of the arrow grid. Tags, people and event are written there with their markers (`#home-ag`, `@wife`, `^Ramadan_2026`); the others have no shorthand.
 - Every line shows its own full values.
 - A transfer is refused inside an open receipt.
-- The receipt's footer shows the number of lines, the paid sum, the printed total and the difference. There is no total for the whole evening.
+- The foot of the slip shows the number of lines, the paid sum, the printed total and the difference. There is no total for the whole evening.
 
 Moving and editing:
 
 - A cell is either selected or being edited.
-- Selected: the arrows or `h` `j` `k` `l` move one cell, across rows and across receipts. Enter or `i` starts editing. Other letters do not start an edit. A digit or Backspace clears the cell and starts a retype.
+- Selected: the arrows or `h` `j` `k` `l` move one cell, across the rows of the grid. They do not leave the open receipt. Enter or `i` starts editing. Other letters do not start an edit. A digit or Backspace clears the cell and starts a retype.
 - The grid and the **Quick line** stop at their edges. No arrow, Enter, Tab or Esc moves from one to the other.
 - Editing: Enter keeps the change and selects the same field one row down. Tab keeps it and selects the next field. Esc cancels.
 - A value the app cannot read stays in the cell, marked, and is not kept.

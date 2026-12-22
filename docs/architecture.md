@@ -28,7 +28,7 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
-| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid, quick line and what it reads), the details pane, and the transaction commands |
+| `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid, quick line and what it reads), receipts (the slip with the header, total check and discount), the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, and the chosen category in the pane |
 | `items` | The Items page: the list of items with the chosen one in the pane (name and parent), Merge and Delete, and the item commands |
