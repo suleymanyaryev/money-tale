@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { TransactionLine } from './quick-line'
+import { enterLines, lineAt } from './several-lines'
+
+const draft = (note: string): TransactionLine => ({
+  date: '2026-12-18',
+  walletId: 'cash',
+  amount: 500,
+  categoryId: null,
+  itemId: null,
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
+  note,
+  toFinish: true,
+})
+const read = (line: string) =>
+  line.includes('bad') ? { cannotSave: `Cannot read ${line}` } : { draft: draft(line) }
+const save = () => Promise.resolve(undefined)
+
+describe('entering several lines', () => {
+  it('saves the readable lines in their order and leaves the others with the reason', async () => {
+    const enter = vi.fn(save)
+
+    const { saved, left } = await enterLines('one\nbad 1\ntwo\nbad 2\nthree', read, enter)
+
+    expect(enter.mock.calls.flat()).toEqual([draft('one'), draft('two'), draft('three')])
+    expect(saved).toEqual([draft('one'), draft('two'), draft('three')])
+    expect(left).toEqual([
+      { text: 'bad 1', reason: 'Cannot read bad 1' },
+      { text: 'bad 2', reason: 'Cannot read bad 2' },
+    ])
+  })
+
+  it('skips blank lines', async () => {
+    expect(await enterLines('\none\n   \n\ntwo\n', read, save)).toEqual({
+      saved: [draft('one'), draft('two')],
+      left: [],
+    })
+  })
+
+  it('leaves a line that saving refuses in its place among the unreadable ones', async () => {
+    const enter = (line: TransactionLine) =>
+      Promise.resolve(line.note === 'two' ? 'No USD rate on 18 Dec' : undefined)
+
+    expect(await enterLines('one\ntwo\nbad', read, enter)).toEqual({
+      saved: [draft('one')],
+      left: [
+        { text: 'two', reason: 'No USD rate on 18 Dec' },
+        { text: 'bad', reason: 'Cannot read bad' },
+      ],
+    })
+  })
+})
+
+describe('the line with the cursor', () => {
+  it.each([
+    [0, { start: 0, end: 3, text: 'one' }],
+    [3, { start: 0, end: 3, text: 'one' }],
+    [4, { start: 4, end: 4, text: '' }],
+    [5, { start: 5, end: 8, text: 'two' }],
+    [8, { start: 5, end: 8, text: 'two' }],
+  ])('at %i', (cursor, line) => {
+    expect(lineAt('one\n\ntwo', cursor)).toEqual(line)
+  })
+})
