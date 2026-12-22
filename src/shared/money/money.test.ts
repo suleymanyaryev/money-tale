@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { convertMinor, divideMinor, editableAmount, formatAmount, impliedRate, parseAmount } from './money'
+import {
+  convertMinor,
+  divideMinor,
+  editableAmount,
+  formatAmount,
+  impliedRate,
+  parseAmount,
+} from './money'
 
 const value = (text: string) => parseAmount(text, 'TMT')
 
