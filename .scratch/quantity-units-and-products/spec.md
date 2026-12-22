@@ -396,4 +396,13 @@ Stories: the batch grid at a narrow pane with Event and Note folded into More, t
 
 **Done-when lines and where they are proven:** the two quick lines in the reader tests; "picking a product fills…" in the reader and cell tests; the two hint lines in the hint tests; "changing a product's usual unit" and "moving a product" in the products database tests; the six measures in the migration and units database tests.
 
+**Known limits and departures**, from the code review:
+
+- A saved quantity with no unit is written back as `x2`, as the quick line has no way to say "no unit". Read again it takes the unit of the item or product, if there is one.
+- There is no query for the latest transactions of one product, because a product has no pane to show them.
+- The price per unit is a column of the grid and a row of the details. "Reads as" shows a price only when `*` is typed, and the day cards show the quantity with no price.
+- Undoing a product's move or merge follows the comments of ticket 09: the item goes back to every transaction the product has at that time, not only to the ones that were changed, so a transaction and its product always have the same item.
+- A pick fills the category only on a row that is not saved yet. Ticket 08 filled it on saved rows too; that was taken back, because an income category would turn the sign of a saved amount.
+- A saved row does not remember whether its unit was typed. When it is given a product with no usual unit, the product takes the row's unit, also one that was filled in.
+
 **When this ships:** tick the boxes in `docs/milestones/07-quantity-units-and-products.md` and check its common list in `docs/milestones/README.md`. Add the new tables and columns to the released list in the schema test. In the feature scope, say that products are tidied on the Items page and units on the Lists page, that product and item names are unique together, and that a size needs a counted unit. The architecture document's lines about the items and lists features get products and units, and its shared list gets the measures module.

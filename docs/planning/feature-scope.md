@@ -181,8 +181,8 @@ Rules:
 - The size says how much is inside one counted unit: "2 packs of 40" is quantity 2, unit pack, size 40 item. It needs a counted unit, never a measure, and always has a number and a unit of its own.
 - The price per unit is never stored. It is the paid amount divided by the quantity.
 - A transaction may have a quantity and no item (3 taxi rides). It takes no part in price history.
-- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount. A unit and size are stored only with a quantity.
-- A product with no usual unit takes the unit and size of the first line that gives it one. After that they change only on the Items page.
+- Picking an item fills the category and unit last used with it. Picking a product fills its item, the category, the unit and the size. Neither fills the amount, and on a saved transaction neither fills the category. A unit and size are stored only with a quantity.
+- A product with no usual unit takes the unit and size of the first line where they are typed, not filled in. After that they change only on the Items page.
 - The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. A product is compared only with its own purchases, and an item with its purchases that have no product. For a counted unit the app proposes quantity times last price, which the user accepts or types over. It is never saved unless accepted.
 - Each transaction stores its own quantity, unit and size. Changing a product's usual unit and size never changes old transactions.
 - Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it, and an item only when it has no products.
