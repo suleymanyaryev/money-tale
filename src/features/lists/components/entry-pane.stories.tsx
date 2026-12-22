@@ -1,5 +1,6 @@
 import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
+import { checkEntryForm, checkUnitForm } from '../logic/entry-form'
 import { EntryPane } from './entry-pane'
 
 const year = new Date().getFullYear()
@@ -16,6 +17,7 @@ const meta = preview.meta({
     latest: [
       { id: 't1', date: `${year}-03-05`, amount: -2000, currency: 'TMT', label: 'Chocolate' },
     ],
+    check: checkEntryForm,
     onSave: fn(async () => {}),
     onMerge: fn(),
     onDelete: fn(),
@@ -52,6 +54,27 @@ export const EventWithTheEndBeforeTheStart = meta.story({
     await userEvent.type(canvas.getByLabelText('End'), `${year}-01-01`)
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
     await expect(await canvas.findByText('The end cannot be before the start.')).toBeVisible()
+    await expect(args.onSave).not.toHaveBeenCalled()
+  },
+})
+
+export const CountedUnit = meta.story({
+  args: {
+    entry: { id: 'pak', name: 'pak', uses: 2, builtIn: 0 },
+    entries: [
+      { id: 'pak', name: 'pak', uses: 2, builtIn: 0 },
+      { id: 'pack', name: 'pack', uses: 5, builtIn: 0 },
+    ],
+    noun: 'unit',
+    check: checkUnitForm,
+  },
+})
+
+export const CountedUnitWithANameOfTwoWords = CountedUnit.extend({
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.type(canvas.getByLabelText('Name'), ' two')
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
+    await expect(await canvas.findByText(/A unit name is one word/)).toBeVisible()
     await expect(args.onSave).not.toHaveBeenCalled()
   },
 })

@@ -37,7 +37,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
 
   return (
     <ul className="overflow-hidden rounded-xl border border-edge bg-surface">
-      {entries.map(({ id, name, uses }, index) => (
+      {entries.map(({ id, name, uses, builtIn }, index) => (
         <li key={id} className="border-t border-edge first:border-0">
           <button
             id={`entry-${id}`}
@@ -53,6 +53,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
             className="flex min-h-11 w-full items-baseline justify-between gap-3 px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
           >
             <span className="truncate font-mono">{`${marker}${oneWord(name)}`}</span>
+            {builtIn ? <span className="ml-auto text-xs text-muted">Built in</span> : null}
             <span className="text-xs text-muted tabular-nums">{uses}</span>
           </button>
         </li>

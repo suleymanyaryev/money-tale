@@ -52,6 +52,16 @@ vi.mock('@/db/shops', () => ({
   restoreShop: vi.fn(),
 }))
 
+const deleteUnit = vi.hoisted(() => vi.fn())
+vi.mock('@/db/units', () => ({
+  unitsUsesQuery: {},
+  latestTransactionsOfUnitQuery: vi.fn(),
+  saveUnit: vi.fn(),
+  deleteUnit,
+  mergeUnit: vi.fn(),
+  restoreUnit: vi.fn(),
+}))
+
 afterEach(cleanup)
 
 beforeEach(() => {
@@ -81,6 +91,7 @@ it.each([
   ['Events', 'e', '/lists/events'],
   ['Tags', 'g', '/lists/tags'],
   ['Shops', 'o', '/lists/shops'],
+  ['Units', 'n', '/lists/units'],
 ])(
   'opens the %s tab from any page, with the prefix and %s only on the Lists pages',
   (title, key, to) => {
@@ -171,5 +182,29 @@ describe('on another tab', () => {
     useChosenEntry.setState({ chosen: 'ram' })
     expect(find('Delete event')).toBeUndefined()
     expect(find('Merge event')).toBeDefined()
+  })
+})
+
+describe('on the Units tab', () => {
+  beforeEach(() => {
+    route.pathname = '/lists/units'
+    stored.people = [
+      { id: 'kg', name: 'kg', uses: 0, builtIn: 1 },
+      { id: 'g', name: 'g', uses: 0, builtIn: 1 },
+      { id: 'pack', name: 'pack', uses: 0, builtIn: 0 },
+    ]
+  })
+
+  it('offers nothing for a measure', () => {
+    useChosenEntry.setState({ chosen: 'kg' })
+    expect(find('Merge unit')).toBeUndefined()
+    expect(find('Delete unit')).toBeUndefined()
+  })
+
+  it('offers no merge for the only counted unit, but Delete', () => {
+    useChosenEntry.setState({ chosen: 'pack' })
+    expect(find('Merge unit')).toBeUndefined()
+    find('Delete unit')?.run()
+    expect(deleteUnit).toHaveBeenCalledWith('pack')
   })
 })

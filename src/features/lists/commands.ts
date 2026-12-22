@@ -2,7 +2,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
-import { whyNotDelete } from './logic/entries'
+import { mergeChoices, whyNotDelete } from './logic/entries'
 import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
 import { openMergeSelect } from './utils/open-merge-select'
@@ -15,8 +15,10 @@ export function useListsCommands() {
   // The chosen entry is not visible on other pages.
   const chosenId = useChosenEntry((state) => state.chosen)
   const entries = useLiveQuery((openTab ?? lists.people).usesQuery)
-  const chosen = openTab ? entries?.find(({ id }) => id === chosenId) : undefined
-  const hasMergeTarget = entries && entries.length > 1
+  const chosen = openTab
+    ? entries?.find(({ id, builtIn }) => id === chosenId && !builtIn)
+    : undefined
+  const hasMergeTarget = entries && chosen && mergeChoices(entries, chosen.id).length > 0
   const commands = useMemo<Command[]>(
     () => [
       ...listTabs.map(({ to, title, key }) => ({
@@ -28,7 +30,7 @@ export function useListsCommands() {
         run: () => void navigate({ to }),
       })),
       // Only for what can happen, so the palette never offers what cannot.
-      ...(openTab && chosen && hasMergeTarget
+      ...(openTab && hasMergeTarget
         ? [
             {
               id: `merge-${openTab.noun}`,
