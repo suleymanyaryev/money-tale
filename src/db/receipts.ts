@@ -265,14 +265,14 @@ export const takeOutOfReceipt = (id: string): Promise<TakenOut> =>
     }
   })
 
-export async function undoTakeOut({ id, place, receipt }: TakenOut) {
-  await powerSync.writeTransaction(async (tx) => {
+export const undoTakeOut = ({ id, place, receipt }: TakenOut) =>
+  powerSync.writeTransaction(async (tx) => {
     const line = await readTransaction(tx, id)
     assertInNoReceipt(line)
-    await reopenPlace(tx, place, line, receipt)
+    const receiptIs = await reopenPlace(tx, place, line, receipt)
     await writePlace(tx, id, place)
+    return receiptIs
   })
-}
 
 function assertInNoReceipt(line: Database['transactions']) {
   if (line.receipt_id) {

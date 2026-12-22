@@ -10,6 +10,7 @@ import { chooseTransaction } from './choose-transaction'
 import { unfoldReceipt } from './fold-receipt'
 import { focusListBox, listedIds } from './focus-list'
 import { leaveSelectedRow } from './grid-selection'
+import { returnLine } from './receipt-actions'
 
 /** The same for the grid and the list. An empty row is only dropped. */
 async function deleteWithUndo(id: string) {
@@ -27,7 +28,7 @@ async function deleteWithUndo(id: string) {
     }
     showMessage('Transaction deleted.', () =>
       undo(async () => {
-        await restoreTransaction(deleted)
+        await returnLine(deleted.receipt, () => restoreTransaction(deleted))
         if (deleted.row.receipt_id) {
           unfoldReceipt(deleted.row.receipt_id)
         }

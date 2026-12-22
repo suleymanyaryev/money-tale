@@ -239,7 +239,10 @@ export interface Place {
   position: number
 }
 
-/** Makes the place of a line that left free again. `line` is what the receipt must still agree with. */
+/**
+ * Makes the place of a line that left free again. `line` is what the receipt must still agree with.
+ * Returns whether the receipt is open now.
+ */
 export async function reopenPlace(
   tx: WriteTx,
   { receiptId, position }: Place,
@@ -272,4 +275,6 @@ export async function reopenPlace(
       [new Date().toISOString(), receiptId, position],
     )
   }
+  const open = await readSetting(tx)
+  return open && 'id' in open && open.id === receiptId ? 'open' : 'closed'
 }

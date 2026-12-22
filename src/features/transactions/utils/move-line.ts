@@ -7,6 +7,7 @@ import { useList } from '../stores/list'
 import { returnToBatch } from './batch-actions'
 import { unfoldOpenReceipt, unfoldReceipt } from './fold-receipt'
 import { leaveSelectedRow } from './grid-selection'
+import { returnLine } from './receipt-actions'
 
 export async function takeOut(id: string) {
   await attempt('Could not take the line out of the receipt', async () => {
@@ -17,7 +18,7 @@ export async function takeOut(id: string) {
     const taken = await takeOutOfReceipt(id)
     showMessage('Taken out of the receipt.', () =>
       undo(async () => {
-        await undoTakeOut(taken)
+        await returnLine(taken.receipt, () => undoTakeOut(taken))
         unfoldReceipt(taken.place.receiptId)
       }),
     )

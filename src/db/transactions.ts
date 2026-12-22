@@ -395,10 +395,13 @@ export async function deleteTransaction(id: string): Promise<DeletedTransaction>
   })
 }
 
-/** Puts the row and its links back as they were, unless something they point at has gone or been archived since. */
-export async function restoreTransaction(deleted: DeletedTransaction) {
+/**
+ * Puts the row and its links back as they were, unless something they point at has gone or been
+ * archived since. Returns whether its receipt, if it has one, is open now.
+ */
+export function restoreTransaction(deleted: DeletedTransaction) {
   const { row } = deleted
-  await powerSync.writeTransaction(async (tx) => {
+  return powerSync.writeTransaction(async (tx) => {
     await readWallet(tx, row.wallet_id)
     if (row.category_id) {
       await readCategory(tx, row.category_id)
@@ -422,10 +425,8 @@ export async function restoreTransaction(deleted: DeletedTransaction) {
       tagLinks,
       deleted.tagLinks.map((link) => link.tag_id),
     )
-    if (row.receipt_id) {
-      const place = { receiptId: row.receipt_id, position: row.position! }
-      await reopenPlace(tx, place, row, deleted.receipt)
-    }
+    const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
+    const receiptIs = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
     await insertRow(tx, row)
     for (const link of deleted.personLinks) {
       await insertLink(tx, personLinks, link)
@@ -433,6 +434,7 @@ export async function restoreTransaction(deleted: DeletedTransaction) {
     for (const link of deleted.tagLinks) {
       await insertLink(tx, tagLinks, link)
     }
+    return receiptIs
   })
 }
 
