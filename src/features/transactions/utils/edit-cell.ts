@@ -240,6 +240,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     priceBeforeDiscount: filled.priceBeforeDiscount ?? null,
     periodStart: filled.periodStart ?? null,
     periodEnd: filled.periodEnd ?? null,
+    originalAmount: filled.originalAmount ?? null,
+    originalCurrency: filled.originalCurrency ?? null,
     refund: filled.refund ?? false,
     ...(filled.quantity && {
       quantity: filled.quantity,

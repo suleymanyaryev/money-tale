@@ -23,6 +23,8 @@ const draft = (note: string): TransactionLine => ({
   sizeUnitId: null,
   periodStart: null,
   periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
 })
 const read = (line: string) =>
   line.includes('bad') ? { cannotSave: `Cannot read ${line}` } : { draft: draft(line) }

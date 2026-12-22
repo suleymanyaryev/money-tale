@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertMinor, editableAmount, formatAmount, parseAmount } from './money'
+import { convertMinor, editableAmount, formatAmount, impliedRate, parseAmount } from './money'
 
 const value = (text: string) => parseAmount(text, 'TMT')
 
@@ -106,5 +106,16 @@ describe('convertMinor', () => {
     expect(convertMinor(-3, 0.5)).toBe(-2)
     expect(convertMinor(-1, 0.49)).toBe(0)
     expect(Object.is(convertMinor(-1, 0.49), 0)).toBe(true)
+  })
+})
+
+describe('impliedRate', () => {
+  it.each([
+    [90_000, 'TMT', 5000, 'USD', 18],
+    [-90_000, 'TMT', -5000, 'USD', 18],
+    [5000, 'USD', 90_000, 'TMT', 0.0555556],
+    [100_000, 'TMT', 5123, 'USD', 19.5198],
+  ] as const)('of %i %s for %i %s is %f', (paid, paidIn, original, originalIn, rate) => {
+    expect(impliedRate(paid, paidIn, original, originalIn)).toBe(rate)
   })
 })

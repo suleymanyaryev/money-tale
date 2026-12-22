@@ -10,6 +10,7 @@ import {
 import { categoryByName, transferHelp } from './category-by-name'
 import { readDay } from './days'
 import { readPercent, takePercentOff } from './percent-off'
+import { readOriginalAmount } from './original-amount'
 import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { sumAmount } from './sum-amount'
@@ -29,6 +30,7 @@ type Piece =
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
   | { kind: 'discount'; start: number; end: number; percent: string; was?: undefined }
   | { kind: 'period'; start: number; end: number; periodStart: string; periodEnd: string }
+  | { kind: 'original amount'; start: number; end: number; minor: number; currency: CurrencyCode }
   | { kind: 'refund'; start: number; end: number }
   | { kind: 'finish'; start: number; end: number }
   | { kind: 'note'; start: number; end: number; text: string }
@@ -51,6 +53,9 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   toFinish: boolean
   /** Unsigned, and more than the amount. */
   priceBeforeDiscount: number | null
+  /** Unsigned minor units of `originalCurrency`. */
+  originalAmount: number | null
+  originalCurrency: CurrencyCode | null
   refund: boolean
 }
 
@@ -67,6 +72,9 @@ interface ReadFields extends QuantityOrNone, PeriodOrNone {
   priceBeforeDiscount: number | null
   /** The percent typed, when the amount is what it left. */
   percentOff?: string
+  /** Minor units of `originalCurrency`. */
+  originalAmount: number | null
+  originalCurrency: CurrencyCode | null
   refund: boolean
   categoryId: string | null
   /** Missing when there is no category, or when it is filled from the item. */
@@ -184,7 +192,6 @@ const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 const laterPieces: { is: (word: string) => boolean; reason: string }[] = [
   { is: (word) => word.startsWith('>'), reason: 'Transfers come in milestone 8.' },
-  { is: (word) => word.startsWith('orig:'), reason: 'The original amount comes in milestone 8.' },
   { is: (word) => word.startsWith('rate:'), reason: 'A rate on a line comes in milestone 8.' },
   { is: (word) => word.startsWith('fee:'), reason: 'A transfer fee comes in milestone 8.' },
 ]
@@ -205,6 +212,7 @@ const oneOf: Partial<Record<Piece['kind'], string>> = {
   quantity: 'quantity',
   discount: 'discount',
   period: 'period',
+  'original amount': 'original amount',
   refund: '!refund mark',
   category: 'category',
   wallet: 'wallet',
@@ -313,6 +321,7 @@ export function readQuickLine({
   const warnings = [
     ...new Set([...linkedPeople.warnings, ...linkedTags.warnings, ...repeatWarnings(text, pieces)]),
   ]
+  const original = first(pieces, 'original amount')
   const wallet = first(pieces, 'wallet')
   const period = first(pieces, 'period')
   const typedDate = first(pieces, 'date')
@@ -337,6 +346,8 @@ export function readQuickLine({
     percentOff: discount.percentOff,
     periodStart: period?.periodStart ?? null,
     periodEnd: period?.periodEnd ?? null,
+    originalAmount: original?.minor ?? null,
+    originalCurrency: original?.currency ?? null,
     refund: first(pieces, 'refund') !== undefined,
     ...filled,
     itemId,
@@ -381,6 +392,8 @@ export function readQuickLine({
     note: fields.note ?? '',
     toFinish: fields.toFinish,
     priceBeforeDiscount: fields.priceBeforeDiscount,
+    originalAmount: fields.originalAmount,
+    originalCurrency: fields.originalCurrency,
     refund: fields.refund,
     quantity: fields.quantity,
     unitId: fields.unitId,
@@ -515,8 +528,9 @@ export function setOnReceipt(word: string) {
 }
 
 /**
- * An amount and a discount stay words here, because they take their decimals from the wallet, and a
- * price per unit its quantity, wherever those are typed.
+ * An amount and a discount stay words here, because they take their decimals from the wallet, an
+ * original amount because it may not be in the wallet's currency, and a price per unit because it
+ * needs the quantity, wherever those are typed.
  */
 export function readSlots(
   text: string,
@@ -541,6 +555,7 @@ export function readSlots(
       amountWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
+      word.text.startsWith('orig:') ||
       word.text.startsWith('*')
     ) {
       slots.push(word)
@@ -621,6 +636,12 @@ function readNumber(word: Word, currency: CurrencyCode, quantity: number | undef
     return was.ok
       ? { kind: 'discount', start, end, was: was.minor }
       : { kind: 'unreadable', start, end, reason: was.reason }
+  }
+  if (word.text.startsWith('orig:')) {
+    const original = readOriginalAmount(word.text.slice('orig:'.length), currency)
+    return original.ok
+      ? { kind: 'original amount', start, end, minor: original.minor, currency: original.currency }
+      : { kind: 'unreadable', start, end, reason: original.reason }
   }
   if (word.text.startsWith('*')) {
     return readPricePerUnit(word, currency, quantity)
