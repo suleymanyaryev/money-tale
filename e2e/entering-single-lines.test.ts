@@ -60,6 +60,18 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible()
   await expect(quickLine(page)).toBeFocused()
 
+  const suggestions = page.getByRole('listbox', { name: 'Suggestions' })
+  await quickLine(page).pressSequentially('8 ')
+  const place = await quickLine(page).boundingBox()
+  await quickLine(page).pressSequentially('/fo')
+  await expect(suggestions).toBeVisible()
+  expect(await quickLine(page).boundingBox()).toEqual(place)
+  await page.keyboard.press('Escape')
+  await expect(suggestions).toBeHidden()
+  expect(await quickLine(page).boundingBox()).toEqual(place)
+  await page.keyboard.press('Escape')
+  await expect(quickLine(page)).toHaveValue('')
+
   await createItem(page, 'potato')
   await enter(page, '11.64')
   await enter(page, '/taxi 20+15+20')

@@ -32,7 +32,14 @@ const meta = preview.meta({
     useBatch.setState({ ids: [], empty: {} })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
-  decorators: [(Story) => <div className="w-[900px]">{Story()}</div>],
+  // At the foot, as on the page, with room above for the suggestions.
+  decorators: [
+    (Story) => (
+      <div className="flex min-h-dvh items-end">
+        <div className="w-[900px]">{Story()}</div>
+      </div>
+    ),
+  ],
   parameters: { layout: 'fullscreen' },
 })
 
@@ -53,6 +60,42 @@ export const WithSuggestions = meta.story({
   args: { initialText: 'pot' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('option', { name: 'Potato' })).toBeVisible()
+  },
+})
+
+export const SuggestionsMoveNothing = meta.story({
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    const places = () =>
+      [input, canvas.getByRole('region', { name: 'Reads as' })].map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+    // Something typed already, as the examples go with the first letter.
+    await userEvent.type(input, '5 ')
+    const before = places()
+    for (const [name, option] of [
+      ['pot', 'Potato'],
+      ['/ta', 'Taxi'],
+      ['$ca', 'Cash'],
+      ['@wi', 'Wife'],
+      ['#ho', 'home-ag'],
+      ['^ra', 'Ramadan 2026'],
+      ['shop:ak', 'Ak gaya'],
+    ] as const) {
+      await userEvent.type(input, name)
+      await expect(canvas.getByRole('option', { name: option })).toBeVisible()
+      const popover = canvas.getByRole('listbox').parentElement!.getBoundingClientRect()
+      await expect(popover.width).toBe(before[0]!.width)
+      await expect(popover.bottom).toBeLessThanOrEqual(before[0]!.y)
+      await expect(popover.top).toBeGreaterThanOrEqual(0)
+      await expect(places()).toEqual(before)
+      await expect(input).toHaveFocus()
+      await userEvent.keyboard('{Escape}')
+      await expect(canvas.queryByRole('listbox')).toBeNull()
+      await expect(places()).toEqual(before)
+      await userEvent.type(input, '{Backspace}'.repeat(name.length))
+    }
   },
 })
 

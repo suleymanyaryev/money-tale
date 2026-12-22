@@ -52,7 +52,7 @@ const meta = preview.meta({
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div className="w-72 pt-24">
         <Story />
       </div>
     ),
