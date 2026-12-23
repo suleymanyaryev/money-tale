@@ -102,15 +102,11 @@ describe('each filter alone', () => {
   })
 
   it('includes the children of a parent category and of a parent item', async () => {
-    const parent = await add({ categoryId: 'food', itemId: 'cheese' })
-    const child = await add({ categoryId: 'cafe', itemId: 'labneh' })
+    const parent = await add({ date: '2026-12-02', categoryId: 'food', itemId: 'cheese' })
+    const child = await add({ date: '2026-12-01', categoryId: 'cafe', itemId: 'labneh' })
     await add({ itemId: 'powder' })
-    expect((await find({ field: 'category', value: 'food' })).toSorted()).toEqual(
-      [parent, child].toSorted(),
-    )
-    expect((await find({ field: 'item', value: 'cheese' })).toSorted()).toEqual(
-      [parent, child].toSorted(),
-    )
+    expect(await find({ field: 'category', value: 'food' })).toEqual([parent, child])
+    expect(await find({ field: 'item', value: 'cheese' })).toEqual([parent, child])
   })
 
   it('leaves out the lines with no category', async () => {

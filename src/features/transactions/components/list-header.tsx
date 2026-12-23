@@ -1,13 +1,10 @@
-import { Plus } from 'lucide-react'
 import { MissingRates } from '@/features/wallets'
-import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
-import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { useList } from '../stores/list'
-import { openAdd } from '../utils/open-add'
+import { AddButton } from './add-button'
 
 interface ListHeaderProps {
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number }[]
@@ -29,9 +26,8 @@ export function ListHeader({
   months,
   month,
 }: ListHeaderProps) {
-  const armed = useCommandStore((state) => state.armed)
   return (
-    <header className="grid gap-2.5 px-3.5">
+    <header className="grid gap-2.5">
       <div className="flex items-center gap-2">
         <select
           aria-label="Wallet shown"
@@ -46,9 +42,7 @@ export function ListHeader({
             </option>
           ))}
         </select>
-        <Button primary className="ml-auto" onClick={openAdd}>
-          <Plus size={14} aria-hidden /> Add {armed && <Kbd shortcut="prefix n" />}
-        </Button>
+        <AddButton />
       </div>
       <div>
         <p aria-label="Balance shown" className="text-2xl leading-tight font-bold tabular-nums">

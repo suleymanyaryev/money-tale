@@ -14,7 +14,7 @@ export function PhoneNav() {
         <Link
           key={to}
           to={to}
-          activeOptions={{ exact: exact ?? true }}
+          activeOptions={{ exact: exact ?? true, includeSearch: false }}
           className="grid h-13 content-center justify-items-center gap-1 px-0.5 text-[10px] @min-[640px]:text-xs @max-[360px]:px-px @max-[360px]:tracking-tight aria-[current=page]:font-bold aria-[current=page]:shadow-[inset_0_3px_var(--color-action)]"
         >
           <Icon size={18} aria-hidden />

@@ -3,8 +3,8 @@ import { addFilters, filterMarkers, type Filter } from './filters'
 /** The filters as the search params of the Transactions page. */
 export type FilterParams = Partial<Record<Filter['field'], string[]>>
 
-const fields: string[] = ['text', ...filterMarkers.map(({ field }) => field)]
-const isField = (name: string): name is Filter['field'] => fields.includes(name)
+const fields = new Set<string>(['text', ...filterMarkers.map(({ field }) => field)])
+const isField = (name: string): name is Filter['field'] => fields.has(name)
 
 /** Drops what is no filter. A number is a text such as 50, which the router reads as one. */
 export function readFilters(params: Record<string, unknown>): Filter[] {
@@ -19,6 +19,9 @@ export function readFilters(params: Record<string, unknown>): Filter[] {
   )
   return addFilters([], read)
 }
+
+/** What the route keeps of the search params. */
+export const readSearch = (params: Record<string, unknown>) => filterParams(readFilters(params))
 
 export function filterParams(filters: Filter[]) {
   const params: FilterParams = {}

@@ -12,7 +12,7 @@ export interface SearchLineReading {
   typing?: { field: NamedField; name: string }
 }
 
-type ReadWord = { filters: Filter[] } | { reason: string } | 'text'
+type ReadWord = 'text' | { filters: Filter[] } | { reason: string }
 
 /** A word is read at the space after it. The last one is still being typed, unless the line is done. */
 export function readSearchLine(

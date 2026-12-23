@@ -1,0 +1,591 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CommandPalette } from '@/shared/commands/command-palette'
+import { useShortcutListener } from '@/shared/commands/commands'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { useTransactionsCommands } from '../commands'
+import { readSearch } from '../logic/filter-params'
+import { useDetails } from '../stores/details'
+import { useList } from '../stores/list'
+import { useSearchLine } from '../stores/search-line'
+import { TransactionsPage } from './transactions-page'
+
+interface Row {
+  id: string
+  date: string
+  walletId: string
+  categoryId: string | null
+  note: string
+  tagIds: string
+  [column: string]: unknown
+}
+
+const stored = vi.hoisted(() => ({ rows: [] as Row[], tags: [] as object[] }))
+const changed = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const state = { version: 0 }
+  return {
+    state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    tell: () => {
+      state.version++
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+  }
+})
+
+/** A query is a function here, and its answer is what it returns. */
+type Query = () => unknown[]
+vi.mock('@/db/use-live-query', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    useLiveQuery: (query: Query | undefined) => {
+      useSyncExternalStore(changed.subscribe, () => changed.state.version)
+      return query?.()
+    },
+  }
+})
+// How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
+vi.mock('@/db/find', () => ({
+  findQuery: (filters: { field: string; value: string }[]) => () =>
+    stored.rows.filter((row) =>
+      filters.every(({ field, value }) =>
+        field === 'text'
+          ? row.note.toLowerCase().includes(value.toLowerCase())
+          : [row.walletId, row.categoryId, ...(JSON.parse(row.tagIds) as string[])].includes(value),
+      ),
+    ),
+}))
+const none = vi.hoisted(() => () => [])
+vi.mock('@/db/transactions', () => ({
+  transactionsOfMonthQuery: (month: string, walletId?: string) => () =>
+    stored.rows.filter(
+      (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
+    ),
+  listedByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
+  transactionsByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
+  lastCategoryOfItemsQuery: none,
+  lastCategoryOfProductsQuery: none,
+  lastUnitOfItemsQuery: none,
+  purchasesQuery: () => none,
+  addTransaction: vi.fn(),
+  changeTransaction: (id: string, change: Partial<Row>) => {
+    stored.rows = stored.rows.map((row) => (row.id === id ? { ...row, ...change } : row))
+    changed.tell()
+    return Promise.resolve({})
+  },
+  deleteTransaction: vi.fn(),
+  restoreTransaction: vi.fn(),
+}))
+vi.mock('@/db/transfers', () => ({
+  transactionsWithTransferPartsQuery: (ids: string[]) => () =>
+    stored.rows.filter(({ id }) => ids.includes(id)),
+  transferIdOf: vi.fn(),
+  addTransfer: vi.fn(),
+  changeTransfer: vi.fn(),
+  deleteTransfer: vi.fn(),
+  restoreTransfer: vi.fn(),
+}))
+vi.mock('@/db/receipts', () => ({
+  openReceiptQuery: none,
+  receiptLinesQuery: () => none,
+  receiptsByIdsQuery: () => none,
+  linesOfReceiptsQuery: () => none,
+  startReceipt: vi.fn(),
+  closeReceipt: vi.fn(),
+  continueReceipt: vi.fn(),
+  changeReceiptHeader: vi.fn(),
+  stepReceiptDate: vi.fn(),
+  addReceiptLine: vi.fn(),
+  discountReceipt: vi.fn(),
+  undoDiscount: vi.fn(),
+  takeOutOfReceipt: vi.fn(),
+  undoTakeOut: vi.fn(),
+  addToReceipt: vi.fn(),
+  undoAddToReceipt: vi.fn(),
+}))
+vi.mock('@/db/settings', () => ({
+  settingQuery: () => none,
+  saveSetting: () => Promise.resolve(),
+  changeSetting: () => Promise.resolve(),
+}))
+vi.mock('@/db/categories', () => ({
+  categoriesQuery: () =>
+    [
+      ['taxi', 'Taxi', 0],
+      ['old-gym', 'Gym', 1],
+      ['correction', 'Correction', 0],
+    ].map(([id, name, archived]) => ({
+      id,
+      name,
+      kind: 'expense',
+      parent_id: null,
+      icon: 'car',
+      color: 'blue',
+      archived,
+    })),
+}))
+vi.mock('@/db/wallets', () => ({
+  walletsQuery: () => [
+    { id: 'cash', name: 'Cash', currency: 'TMT', balance: 100_000, archived: 0 },
+    { id: 'old-card', name: 'Old card', currency: 'TMT', balance: 0, archived: 1 },
+  ],
+}))
+vi.mock('@/db/tags', () => ({ tagsQuery: () => stored.tags, addTag: vi.fn() }))
+vi.mock('@/db/items', () => ({ itemsQuery: none, addItem: vi.fn() }))
+vi.mock('@/db/products', () => ({ productsQuery: none, addProduct: vi.fn() }))
+vi.mock('@/db/people', () => ({ peopleQuery: none, addPerson: vi.fn() }))
+vi.mock('@/db/events', () => ({ eventsQuery: none, addEvent: vi.fn() }))
+vi.mock('@/db/shops', () => ({ shopsQuery: none, addShop: vi.fn() }))
+vi.mock('@/db/units', () => ({ unitsQuery: none, addUnit: vi.fn() }))
+vi.mock('@/db/rates', () => ({
+  ratesValidOnQuery: () => none,
+  ratesQuery: none,
+  saveRate: vi.fn(),
+}))
+vi.mock('@/db/debts', () => ({}))
+vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
+vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
+
+const row = (id: string, date: string, note: string, extra: Partial<Row> = {}): Row => ({
+  id,
+  date,
+  note,
+  walletId: 'cash',
+  amount: -1000,
+  rate: 1,
+  categoryId: 'taxi',
+  itemId: null,
+  productId: null,
+  personIds: '[]',
+  tagIds: '[]',
+  eventId: null,
+  shopId: null,
+  toFinish: 0,
+  priceBeforeDiscount: null,
+  refund: 0,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
+  createdAt: id,
+  receiptId: null,
+  position: null,
+  transferId: null,
+  otherId: null,
+  otherWalletId: null,
+  otherAmount: null,
+  ...extra,
+})
+
+class NoObserver {
+  observe() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', NoObserver)
+  Element.prototype.scrollIntoView = vi.fn()
+  stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
+  stored.rows = [
+    row('now', '2026-12-17', 'this month'),
+    row('airport', '2026-10-05', 'Airport', { tagIds: '["home-ag"]' }),
+    row('station', '2026-03-04', 'Station'),
+    row('gym', '2025-01-02', 'Airport gym', { categoryId: 'old-gym', walletId: 'old-card' }),
+  ]
+  useList.setState({
+    walletId: undefined,
+    month: undefined,
+    chosen: undefined,
+    receiptRow: undefined,
+    unfolded: {},
+    paneOpen: false,
+  })
+  useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  useSearchLine.setState({ draft: '', pending: undefined, focus: false })
+  usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+})
+afterEach(cleanup)
+afterEach(() => vi.unstubAllGlobals())
+
+async function open(path = '/') {
+  const Root = () => {
+    useTransactionsCommands()
+    usePaneCommands()
+    useShortcutListener(router.state.location.pathname)
+    return (
+      <>
+        <Outlet />
+        <CommandPalette />
+      </>
+    )
+  }
+  const root = createRootRoute({ component: Root })
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: '/',
+        validateSearch: readSearch,
+        component: TransactionsPage,
+      }),
+      createRoute({ getParentRoute: () => root, path: '/wallets', component: () => 'Wallets' }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  })
+  render(<RouterProvider router={router} />)
+  await act(() => router.load())
+  return { user: userEvent.setup(), router }
+}
+
+const prefix = '{Control>}b{/Control}'
+const line = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' })
+const hasFocus = (element: Element) => element.matches(':focus')
+const chips = () => screen.queryAllByRole('button', { name: /^Remove / })
+const chipTexts = () => chips().map(({ textContent }) => textContent)
+const list = () => screen.getByRole('region', { name: 'Transactions' })
+const transactionId = /^transaction-(.+)$/
+const listed = () =>
+  within(list())
+    .queryAllByRole('button')
+    .flatMap(({ id }) => transactionId.exec(id)?.[1] ?? [])
+/** The transaction whose row has the keyboard. */
+const focused = () =>
+  within(list())
+    .getAllByRole('button')
+    .find((button) => hasFocus(button))?.id
+
+/** With the filters that are there already, after the prefix. */
+const comeBack = (user: ReturnType<typeof userEvent.setup>, typed: string) =>
+  user.keyboard(`${prefix}/${typed}`)
+
+/** Puts the keyboard in the line and types. */
+async function search(typed: string, path?: string) {
+  const { user, router } = await open(path)
+  await user.keyboard(`${prefix}/${typed}`)
+  return { user, router }
+}
+
+describe('coming to the line', () => {
+  it('has prefix / on the page', async () => {
+    await search('')
+    expect(hasFocus(line())).toBe(true)
+  })
+
+  it('has it on any other page, and opens the line', async () => {
+    const { router } = await search('', '/wallets')
+    await waitFor(() => expect(hasFocus(line())).toBe(true))
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('brings the list back over the details on a phone', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: /Taxi/ }))
+    expect(useList.getState().paneOpen).toBe(true)
+    await user.keyboard(`${prefix}/`)
+    expect(useList.getState().paneOpen).toBe(false)
+  })
+})
+
+describe('text', () => {
+  it('finds in all dates while it is typed, in place of the month', async () => {
+    await search('airport')
+    expect(listed()).toEqual(['airport', 'gym'])
+    expect(chips()).toEqual([])
+    expect(screen.queryByLabelText('Wallet shown')).toBeNull()
+    expect(screen.queryByLabelText('Balance shown')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Month' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Month flows' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
+  })
+
+  it('becomes a chip on Enter, which goes to the list', async () => {
+    await search('airport{Enter}')
+    expect(chipTexts()).toEqual(['“airport”'])
+    expect(line().value).toBe('')
+    expect(focused()).toBe('transaction-airport')
+  })
+
+  it('says when nothing matches', async () => {
+    await search('zebra')
+    expect(screen.getByText('Nothing matches.')).toBeTruthy()
+  })
+})
+
+describe('a name', () => {
+  it('becomes a chip at the space after it, and the text around it stays', async () => {
+    await search('airport #home-ag gate')
+    expect(chipTexts()).toEqual(['#home-ag'])
+    expect(line().value).toBe('airport gate')
+  })
+
+  it('adds one filter after another, however quickly they are typed', async () => {
+    await search('/taxi #home-ag $cash ')
+    expect(chipTexts()).toEqual(['/Taxi', '#home-ag', '$Cash'])
+    expect(listed()).toEqual(['airport'])
+  })
+
+  it.each(['Enter', 'Tab'])(
+    'is taken from the suggestions with %s, staying in the line',
+    async (key) => {
+      const { user } = await search('/ta')
+      expect(screen.getByRole('option', { name: 'Taxi' })).toBeTruthy()
+      await user.keyboard(`{${key}}`)
+      expect(chipTexts()).toEqual(['/Taxi'])
+      expect(line().value).toBe('')
+      expect(hasFocus(line())).toBe(true)
+    },
+  )
+
+  it('is taken with the mouse', async () => {
+    const { user } = await search('/ta')
+    await user.click(screen.getByRole('option', { name: 'Taxi' }))
+    expect(chipTexts()).toEqual(['/Taxi'])
+    expect(hasFocus(line())).toBe(true)
+  })
+
+  it('has the arrows move in its suggestions, which offer archived and built-in names', async () => {
+    const { user } = await search('/')
+    const offered = within(screen.getByRole('listbox', { name: 'Suggestions' }))
+    const names = offered.getAllByRole('option').map(({ textContent }) => textContent)
+    expect(names).toEqual(['Taxi', 'Gym', 'Correction'])
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{Enter}')
+    expect(chipTexts()).toEqual(['/Gym'])
+    await user.keyboard('$old{Enter}')
+    expect(chipTexts()).toEqual(['/Gym', '$Old card'])
+    expect(listed()).toEqual(['gym'])
+  })
+})
+
+describe('Shift+Enter', () => {
+  it('keeps only what was typed since the keyboard came to the line', async () => {
+    const { user } = await search('airport{Enter}')
+    await comeBack(user, '#home-ag this{Shift>}{Enter}{/Shift}')
+    expect(chipTexts()).toEqual(['#home-ag', '“this”'])
+    expect(hasFocus(line())).toBe(false)
+  })
+
+  it('takes the open suggestion', async () => {
+    const { user } = await search('station{Enter}')
+    await comeBack(user, '#ho{Shift>}{Enter}{/Shift}')
+    expect(chipTexts()).toEqual(['#home-ag'])
+    expect(focused()).toBe('transaction-airport')
+  })
+
+  it('leaves out a filter that was typed and removed again', async () => {
+    const { user } = await search('/taxi {Backspace}{Backspace}gym{Shift>}{Enter}{/Shift}')
+    expect(chipTexts()).toEqual(['“gym”'])
+    await user.keyboard('{Enter}')
+  })
+})
+
+describe('a word that cannot be read', () => {
+  it('stays with its reason, and Enter does not leave the line', async () => {
+    const { user } = await search('airport /zebra{Enter}')
+    expect(screen.getByText('No category “zebra”.')).toBeTruthy()
+    expect(line().value).toBe('/zebra')
+    expect(chipTexts()).toEqual(['“airport”'])
+    expect(hasFocus(line())).toBe(true)
+
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    expect(line().value).toBe('/zebra')
+    expect(hasFocus(line())).toBe(true)
+
+    await user.keyboard('{Backspace}')
+    expect(screen.queryByText(/No category/)).toBeNull()
+  })
+
+  it('has its reason at the space after it', async () => {
+    await search('itme:potato ')
+    expect(screen.getByText('“itme:” is not a filter.')).toBeTruthy()
+  })
+})
+
+describe('leaving the line', () => {
+  it('goes to the list with Down', async () => {
+    await search('airport{ArrowDown}')
+    expect(focused()).toBe('transaction-airport')
+    expect(line().value).toBe('airport')
+  })
+
+  it('clears the text with Esc, then goes to the list with the filters kept', async () => {
+    const { user } = await search('#home-ag airport{Escape}')
+    expect(line().value).toBe('')
+    expect(hasFocus(line())).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-airport')
+    expect(chipTexts()).toEqual(['#home-ag'])
+  })
+})
+
+describe('the keys of a chip', () => {
+  const three = '/taxi #home-ag $cash '
+
+  it.each(['Backspace', 'ArrowLeft'])(
+    'come with %s in an empty line, which removes nothing',
+    async (key) => {
+      await search(`${three}{${key}}`)
+      expect(chips()).toHaveLength(3)
+      expect(hasFocus(chips()[2]!)).toBe(true)
+    },
+  )
+
+  it('walk with the arrows, and Right on the last one goes to the line', async () => {
+    const { user } = await search(three)
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(hasFocus(chips()[1]!)).toBe(true)
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(hasFocus(chips()[0]!)).toBe(true)
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(hasFocus(chips()[2]!)).toBe(true)
+    await user.keyboard('{ArrowRight}')
+    expect(hasFocus(line())).toBe(true)
+  })
+
+  it.each(['Backspace', 'Delete', 'Enter'])(
+    'remove with %s and go to the one before, else the next, else the line',
+    async (key) => {
+      const { user } = await search(three)
+      await user.keyboard('{ArrowLeft}{ArrowLeft}')
+      await user.keyboard(`{${key}}`)
+      expect(chipTexts()).toEqual(['/Taxi', '$Cash'])
+      expect(hasFocus(chips()[0]!)).toBe(true)
+      await user.keyboard(`{${key}}`)
+      expect(chipTexts()).toEqual(['$Cash'])
+      expect(hasFocus(chips()[0]!)).toBe(true)
+      await user.keyboard(`{${key}}`)
+      expect(chips()).toEqual([])
+      expect(hasFocus(line())).toBe(true)
+    },
+  )
+
+  it('go back to the line with Esc', async () => {
+    const { user } = await search(three)
+    await user.keyboard('{ArrowLeft}{Escape}')
+    expect(hasFocus(line())).toBe(true)
+    expect(chips()).toHaveLength(3)
+  })
+
+  it('remove with the mouse', async () => {
+    const { user } = await search(three)
+    await user.click(chips()[1]!)
+    expect(chipTexts()).toEqual(['/Taxi', '$Cash'])
+  })
+})
+
+it('puts a character typed on a chip in the line', async () => {
+  await search('/taxi {ArrowLeft}[[g')
+  expect(hasFocus(line())).toBe(true)
+  expect(line().value).toBe('[g')
+})
+
+describe('the list of a search', () => {
+  it('brings back the month and the wallet with Esc', async () => {
+    useList.setState({ month: '2026-10', walletId: 'cash' })
+    const { user, router } = await search('#home-ag gate{Enter}')
+    await user.keyboard('{ArrowDown}{Escape}')
+    expect(chips()).toEqual([])
+    expect(screen.getByLabelText('Wallet shown')).toHaveProperty('value', 'cash')
+    expect(listed()).toEqual(['airport'])
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+  })
+
+  it('keeps the keyboard when Esc clears the search', async () => {
+    const { user } = await search('station{Enter}')
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-now')
+  })
+
+  it('has no month to step with [ and ]', async () => {
+    useList.setState({ month: '2026-10' })
+    const { user } = await search('airport{Enter}')
+    await user.keyboard('[[]')
+    expect(useList.getState().month).toBe('2026-10')
+  })
+
+  it('opens the details of a match with Enter', async () => {
+    const { user } = await search('station{Enter}')
+    await user.keyboard('{Enter}')
+    const details = screen.getByRole('region', { name: 'Transaction' })
+    expect(within(details).getByText('Station')).toBeTruthy()
+    expect(hasFocus(within(details).getByRole('gridcell', { selected: true }))).toBe(true)
+  })
+
+  it('draws the first matches, and more when the keys reach the last one', async () => {
+    stored.rows = Array.from({ length: 130 }, (_, at) => {
+      const date = new Date(Date.UTC(2026, 11, 18 - at)).toISOString().slice(0, 10)
+      return row(`t${at}`, date, 'ride')
+    })
+    const { user } = await search('ride{Enter}')
+    expect(listed()).toHaveLength(60)
+    act(() => useList.setState({ chosen: 't58' }))
+    await user.keyboard('{ArrowDown}')
+    expect(listed()).toHaveLength(120)
+    await user.keyboard('{ArrowDown}')
+    expect(focused()).toBe('transaction-t60')
+  })
+})
+
+describe('the URL', () => {
+  it('has the filters, in place of the entry before', async () => {
+    const { router } = await search('/taxi station{Enter}')
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ category: ['taxi'], text: ['station'] }),
+    )
+    expect(router.history).toHaveLength(1)
+  })
+
+  it('brings them back after a reload', async () => {
+    await open('/?category=["taxi"]&text=["station"]')
+    expect(chipTexts()).toEqual(['/Taxi', '“station”'])
+    expect(listed()).toEqual(['station'])
+  })
+
+  it('drops an id that no longer exists and what cannot be read', async () => {
+    const { user, router } = await open('/?category=["gone","taxi"]&tag=5&colour=red')
+    expect(chipTexts()).toEqual(['/Taxi'])
+    await comeBack(user, '#home-ag ')
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ category: ['taxi'], tag: ['home-ag'] }),
+    )
+  })
+
+  it('shows the month when no filter is left', async () => {
+    await open('/?category=["gone"]')
+    expect(listed()).toEqual(['now'])
+  })
+
+  it('keeps them when a command of the page runs', async () => {
+    const { user, router } = await search('/taxi {Escape}')
+    await user.keyboard(`${prefix}n`)
+    expect(chipTexts()).toEqual(['/Taxi'])
+    expect(router.state.location.search).toEqual({ category: ['taxi'] })
+  })
+
+  it('is left out of the way of typed text that was not entered, on another page', async () => {
+    const { router } = await search('airport')
+    await act(() => router.navigate({ to: '/wallets' }))
+    await act(() => router.navigate({ to: '/' }))
+    expect(line().value).toBe('')
+    expect(listed()).toEqual(['now'])
+  })
+})

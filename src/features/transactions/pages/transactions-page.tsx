@@ -30,6 +30,7 @@ import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
 import { DetailsPane } from '../components/details-pane'
 import { TransferDetails } from '../components/transfer-details'
+import { SearchLine } from '../components/search-line'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards, type ListedTransaction } from '../logic/day-cards'
@@ -37,11 +38,13 @@ import { enteringWalletId } from '../logic/entering-wallet'
 import { transferOf } from '../logic/transfer-details'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useReceipts } from '../hooks/use-receipts'
+import { useSearch } from '../hooks/use-search'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
+import { useSearchLine } from '../stores/search-line'
 import { focusDetails } from '../utils/details-selection'
-import { focusList } from '../utils/focus-list'
+import { startList } from '../utils/open-search'
 
 function BackToList() {
   return (
@@ -98,6 +101,17 @@ export function TransactionsPage() {
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
+  const { matches, filters, lists, edit } = useSearch({
+    category: categories,
+    item: items,
+    person: people,
+    tag: tags,
+    event: events,
+    shop: shops,
+    wallet: wallets,
+  })
+  const lineHasKeyboard = useSearchLine((state) => state.focus)
+
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
 
@@ -147,10 +161,11 @@ export function TransactionsPage() {
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
   const chosen = chosenId ? chosenRows[0] : undefined
   const adding = !chosen
+  const list = matches ?? { rows, walletId: shownWallet?.id }
 
   return (
     // With nothing chosen to come back to, the day's entering starts in the quick line.
-    <Panes entry={chosen ? 1 : 3}>
+    <Panes entry={chosen || lineHasKeyboard ? 1 : 3}>
       <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
         {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
@@ -159,14 +174,23 @@ export function TransactionsPage() {
         <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
           <Pane
             number={1}
-            start={focusList}
+            start={startList}
             className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
           >
             <TransactionsList
+              searchLine={
+                <SearchLine
+                  filters={filters}
+                  lists={lists}
+                  edit={(next, left) => void edit(next, left)}
+                />
+              }
+              matches={matches}
+              onClearSearch={() => void edit([])}
               today={today}
               wallets={active}
               allWallets={walletsById}
-              walletId={shownWallet?.id}
+              walletId={list.walletId}
               balance={shownWallet ? shownWallet.balance : total}
               missingRates={shownWallet ? [] : missing}
               mainCurrency={main.code}
@@ -174,7 +198,7 @@ export function TransactionsPage() {
               itemNames={itemNames}
               names={names}
               month={month}
-              cards={dayCards(rows, today, !shownWallet, {
+              cards={dayCards(list.rows, today, !list.walletId, {
                 openId: receipt?.id ?? undefined,
                 unfolded,
               })}

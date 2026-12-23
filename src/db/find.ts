@@ -56,9 +56,10 @@ function hasEveryWord(text: string) {
  */
 function lowerFor(word: string) {
   let lowered = sql<string>`lower(${searchedText})`
-  for (const letter of new Set(word)) {
+  const letters = new Set(word.replaceAll(/[a-z]/g, ''))
+  for (const letter of letters) {
     const capital = letter.toUpperCase()
-    if (letter > '\u007F' && capital !== letter) {
+    if (capital !== letter) {
       lowered = sql<string>`replace(${lowered}, ${capital}, ${letter})`
     }
   }
