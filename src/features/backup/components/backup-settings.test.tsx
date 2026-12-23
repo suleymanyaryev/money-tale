@@ -12,6 +12,8 @@ const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: s
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.lastBackup }))
 vi.mock('@/db/backup', () => ({ lastBackupQuery: {}, readBackupData, saveLastBackup }))
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('../utils/choose-backup', () => ({ chooseBackup }))
 
 const tables = { wallets: [{ id: 'cash', name: 'Cash' }] }
 const evening = new Date(2026, 11, 20, 18, 4)
@@ -41,6 +43,12 @@ describe('the Backup group of Settings', () => {
     stored.lastBackup = [{ value: evening.toISOString() }]
     render(<BackupSettings />)
     expect(screen.getByText('20 December 2026 at 18:04')).toBeTruthy()
+  })
+
+  it('asks for a backup file to restore', () => {
+    render(<BackupSettings />)
+    fireEvent.click(screen.getByRole('button', { name: 'Restore a backup' }))
+    expect(chooseBackup).toHaveBeenCalledOnce()
   })
 
   it('downloads everything as a file named with today, and keeps the time it was made', async () => {

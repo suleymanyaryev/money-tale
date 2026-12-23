@@ -58,18 +58,30 @@ function createTables(sqlite: DatabaseSync) {
 /** A failing statement must reject the promise, as in the real database, not throw at the call. */
 const settle = <T>(run: () => T) => Promise.try(run)
 
-let latest: WriteTx | undefined
+let latest: ReturnType<typeof makeTx> | undefined
 
 /**
  * In-memory SQLite with the tables of `appSchema`, for tests. The database code under test writes
  * to the last one made, see `databaseMock`.
  */
-export function testDb() {
+export function testDb(): WriteTx {
   const sqlite = new DatabaseSync(':memory:')
   createTables(sqlite)
-  const tx: WriteTx = {
+  latest = makeTx(sqlite)
+  return latest
+}
+
+function makeTx(sqlite: DatabaseSync) {
+  const tx: WriteTx & { executeBatch(sql: string, rows: unknown[][]): Promise<unknown> } = {
     execute: (sql, params = []) =>
       settle(() => sqlite.prepare(sql).run(...(params as SQLInputValue[]))),
+    executeBatch: (sql, rows) =>
+      settle(() => {
+        const statement = sqlite.prepare(sql)
+        for (const row of rows) {
+          statement.run(...(row as SQLInputValue[]))
+        }
+      }),
     getOptional: <T>(sql: string, params: unknown[] = []) =>
       settle(
         () => (sqlite.prepare(sql).get(...(params as SQLInputValue[])) as T | undefined) ?? null,
@@ -77,14 +89,13 @@ export function testDb() {
     getAll: <T>(sql: string, params: unknown[] = []) =>
       settle(() => sqlite.prepare(sql).all(...(params as SQLInputValue[])) as T[]),
   }
-  latest = tx
   return tx
 }
 
 let queue: Promise<unknown> = Promise.resolve()
 
 /** One at a time, and a failed one leaves nothing behind, as in the real database. */
-function writeTransaction<T>(work: (tx: WriteTx) => Promise<T>) {
+function writeTransaction<T>(work: (tx: ReturnType<typeof makeTx>) => Promise<T>) {
   const tx = latest!
   const run = queue.then(async () => {
     await tx.execute('BEGIN')

@@ -39,7 +39,12 @@ const manyWallets: Summary = {
 
 const meta = preview.meta({
   component: RestoreDialog,
-  args: { check: { ok: true, summary: fewWallets }, onCancel: fn(), onRestore: fn() },
+  args: {
+    check: { ok: true, summary: fewWallets },
+    savesCopy: true,
+    onCancel: fn(),
+    onRestore: fn(),
+  },
 })
 
 // The dialog is outside the story's own element, so the stories look for it on the whole screen.
@@ -54,6 +59,14 @@ export const ManyWallets = meta.story({
   args: { check: { ok: true, summary: manyWallets } },
   play: async () => {
     await expect(await screen.findByRole('button', { name: 'Restore' })).toBeVisible()
+  },
+})
+
+export const IntoAnEmptyApp = meta.story({
+  args: { savesCopy: false },
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await expect(dialog).not.toHaveTextContent('safety copy')
   },
 })
 

@@ -42,6 +42,10 @@ export function clearBatch() {
   }
 }
 
+/** For data that was replaced: a row not saved yet may name a wallet that is gone. */
+export const forgetBatch = () =>
+  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false })
+
 export function addUnsaved(row: EmptyRow) {
   const id = `empty-${crypto.randomUUID()}`
   useBatch.setState(({ ids, empty }) => ({ ids: [...ids, id], empty: { ...empty, [id]: row } }))

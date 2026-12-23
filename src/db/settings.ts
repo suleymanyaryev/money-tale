@@ -1,4 +1,12 @@
 import { db, powerSync } from './database'
+import type { WriteTx } from './migrations'
+
+export async function writeSetting(tx: WriteTx, key: string, value: string) {
+  const row = await tx.getOptional('SELECT id FROM settings WHERE id = ?', [key])
+  await (row
+    ? tx.execute('UPDATE settings SET value = ? WHERE id = ?', [value, key])
+    : tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [key, value]))
+}
 
 /** The new value is worked out inside the write, so quick changes in a row each count. */
 export async function changeSetting(key: string, change: (old: string | undefined) => string) {
@@ -6,10 +14,7 @@ export async function changeSetting(key: string, change: (old: string | undefine
     const row = await tx.getOptional<{ value: string }>('SELECT value FROM settings WHERE id = ?', [
       key,
     ])
-    const value = change(row?.value)
-    await (row
-      ? tx.execute('UPDATE settings SET value = ? WHERE id = ?', [value, key])
-      : tx.execute('INSERT INTO settings (id, value) VALUES (?, ?)', [key, value]))
+    await writeSetting(tx, key, change(row?.value))
   })
 }
 

@@ -16,6 +16,7 @@ import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
 import type { OpenReceipt } from '../logic/slip'
 import { useBatch } from '../stores/batch'
+import { forgetBatch } from '../utils/batch-actions'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -8119,6 +8120,21 @@ describe('the backup offer on leaving the entering place', () => {
     unmount()
 
     await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('does not come for rows of data that a restore has replaced', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    // What the app shell does after a restore: it forgets the batch, then starts the page over.
+    act(() => forgetBatch())
+    unmount()
+    // Leaving is noticed a moment later.
+    await act(() => Promise.resolve())
+
+    expect(readLastBackup).not.toHaveBeenCalled()
+    expect(undoNow()).toBeUndefined()
   })
 
   it('asks once for one visit, and not again until something else is entered', async () => {

@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button'
 import { SettingGroup } from '@/shared/ui/setting-group'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { backUpNow } from '../utils/back-up-now'
+import { chooseBackup } from '../utils/choose-backup'
 
 export function BackupSettings() {
   const lastBackup = useLiveQuery(lastBackupQuery)
@@ -14,9 +15,12 @@ export function BackupSettings() {
       <SettingRow name="Last backup">
         {lastBackup && (madeAt ? dateTimeText(madeAt) : 'Never')}
       </SettingRow>
-      <Button primary className="justify-self-start" onClick={() => void backUpNow()}>
-        Back up now
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button primary onClick={() => void backUpNow()}>
+          Back up now
+        </Button>
+        <Button onClick={chooseBackup}>Restore a backup</Button>
+      </div>
     </SettingGroup>
   )
 }

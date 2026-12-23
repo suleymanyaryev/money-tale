@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useRef } from 'react'
+import { useHoldShortcuts } from '@/shared/commands/commands'
 import { dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
@@ -14,12 +15,15 @@ const refusals = {
 
 interface RestoreDialogProps {
   check: RestoreCheck
+  /** False when the app is empty, as there is nothing to keep a copy of. */
+  savesCopy: boolean
   onCancel: () => void
   onRestore: () => void
 }
 
 /** Mount it while a chosen file waits for an answer. */
-export function RestoreDialog({ check, onCancel, onRestore }: RestoreDialogProps) {
+export function RestoreDialog({ check, savesCopy, onCancel, onRestore }: RestoreDialogProps) {
+  useHoldShortcuts()
   // The keyboard starts here, so that Enter alone never replaces the data.
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -36,7 +40,7 @@ export function RestoreDialog({ check, onCancel, onRestore }: RestoreDialogProps
               {check.ok ? 'Restore this backup?' : 'Can’t restore this file'}
             </Dialog.Title>
             {check.ok ? (
-              <Summary summary={check.summary} />
+              <Summary summary={check.summary} savesCopy={savesCopy} />
             ) : (
               <Dialog.Description>
                 {refusals[check.refusal]} Nothing was changed.
@@ -59,13 +63,17 @@ export function RestoreDialog({ check, onCancel, onRestore }: RestoreDialogProps
   )
 }
 
-function Summary({ summary }: { summary: Extract<RestoreCheck, { ok: true }>['summary'] }) {
+type SummaryProps = Pick<RestoreDialogProps, 'savesCopy'> & {
+  summary: Extract<RestoreCheck, { ok: true }>['summary']
+}
+
+function Summary({ summary, savesCopy }: SummaryProps) {
   const { madeAt, transactions, wallets, lastTransaction } = summary
   return (
     <>
       <Dialog.Description>
-        Restore replaces everything in Money Tale with this file. A safety copy of the data you have
-        now is downloaded first.
+        Restore replaces everything in Money Tale with this file.
+        {savesCopy && ' A safety copy of the data you have now is downloaded first.'}
       </Dialog.Description>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         <dt className="text-muted">Made on</dt>
