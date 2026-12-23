@@ -15,6 +15,7 @@ export const walletsQuery = db
     'id',
     'name',
     'currency',
+    'opening_balance as openingBalance',
     eb(
       'opening_balance',
       '+',

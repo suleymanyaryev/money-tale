@@ -24,9 +24,13 @@ let tx: WriteTx
 
 async function readWallets() {
   const { sql, parameters } = walletsQuery.compile()
-  return tx.getAll<{ name: string; currency: string; balance: number; archived: number }>(sql, [
-    ...parameters,
-  ])
+  return tx.getAll<{
+    name: string
+    currency: string
+    openingBalance: number
+    balance: number
+    archived: number
+  }>(sql, [...parameters])
 }
 
 const names = async () => {
@@ -61,7 +65,7 @@ describe('wallets', () => {
     expect(await readWallets()).toEqual([])
   })
 
-  it('shows a saved wallet with its balance, which is the opening balance for now', async () => {
+  it('shows a saved wallet with its balance, which is the opening balance before any transaction', async () => {
     await saveWallet(wallet('Cash', { currency: 'USD', openingBalance: 150_025 }))
     expect(await readWallets()).toEqual([
       expect.objectContaining({ name: 'Cash', currency: 'USD', balance: 150_025, archived: 0 }),
@@ -78,6 +82,23 @@ describe('wallets', () => {
     expect(await readWallets()).toEqual([
       expect.objectContaining({ name: 'Cash', balance: 8200 }),
       expect.objectContaining({ name: 'Card', balance: -300 }),
+    ])
+  })
+
+  it('moves the balance by as much as the opening balance changes, and not when saved as it is', async () => {
+    const id = await saveWallet(wallet('Cash', { openingBalance: 10_000 }))
+    await addTransaction(id, -2500)
+    const [before] = await readWallets()
+    expect(before).toMatchObject({ openingBalance: 10_000, balance: 7500 })
+
+    await saveWallet(wallet('Purse', { id, openingBalance: before!.openingBalance }))
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ name: 'Purse', openingBalance: 10_000, balance: 7500 }),
+    ])
+
+    await saveWallet(wallet('Purse', { id, openingBalance: 10_400 }))
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ openingBalance: 10_400, balance: 7900 }),
     ])
   })
 
