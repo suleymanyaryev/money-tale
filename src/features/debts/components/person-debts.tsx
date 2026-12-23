@@ -19,7 +19,6 @@ interface PersonDebtsProps {
   categories: StoredCategory[]
   onSettle: (balance: Balance, draft: SettleDraft) => Promise<void>
   onForgive: (balance: Balance, values: ForgiveValues) => Promise<void>
-  onOpenInPeople: () => void
 }
 
 export function PersonDebts({
@@ -29,9 +28,8 @@ export function PersonDebts({
   categories,
   onSettle,
   onForgive,
-  onOpenInPeople,
 }: PersonDebtsProps) {
-  const { name, balances } = person
+  const { id, name, balances } = person
   const settled = new Set(
     transactions
       .map(({ currency }) => currency)
@@ -54,7 +52,7 @@ export function PersonDebts({
         </h2>
         <Link
           to="/lists/people"
-          onClick={onOpenInPeople}
+          search={{ person: id }}
           className="shrink-0 text-sm text-anchor underline"
         >
           Open in People

@@ -14,12 +14,7 @@ import { DebtsOverview } from '../components/debts-overview'
 import { peopleWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
 
-interface DebtsPageProps {
-  /** The route gives it, because the People tab already imports this feature. */
-  onOpenInPeople: (personId: string) => void
-}
-
-export function DebtsPage({ onOpenInPeople }: DebtsPageProps) {
+export function DebtsPage() {
   const balances = useLiveQuery(debtBalancesQuery)
   const everyone = useLiveQuery(peopleQuery)
   const today = useToday()
@@ -64,15 +59,7 @@ export function DebtsPage({ onOpenInPeople }: DebtsPageProps) {
               !person && 'grid place-content-center text-muted',
             )}
           >
-            {person ? (
-              <ChosenPerson
-                key={person.id}
-                person={person}
-                onOpenInPeople={() => onOpenInPeople(person.id)}
-              />
-            ) : (
-              'Choose a person.'
-            )}
+            {person ? <ChosenPerson key={person.id} person={person} /> : 'Choose a person.'}
           </section>
         </Pane>
       </div>

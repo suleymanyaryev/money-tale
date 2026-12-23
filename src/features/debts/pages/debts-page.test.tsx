@@ -63,17 +63,14 @@ vi.mock('@/db/transactions', async (original) => ({
   addTransaction,
   undoAdd,
 }))
+interface LinkProps {
+  to: string
+  search: Record<string, string>
+  children: ReactNode
+}
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, onClick, children }: { to: string; onClick?: () => void; children: ReactNode }) => (
-    <a
-      href={to}
-      onClick={(event) => {
-        event.preventDefault()
-        onClick?.()
-      }}
-    >
-      {children}
-    </a>
+  Link: ({ to, search, children }: LinkProps) => (
+    <a href={`${to}?${new URLSearchParams(search).toString()}`}>{children}</a>
   ),
   useRouterState: () => true,
 }))
@@ -96,8 +93,7 @@ const category = (id: string, name: string, extra = {}) => ({
   archived: 0,
   ...extra,
 })
-const openInPeople = vi.fn()
-const page = () => <DebtsPage onOpenInPeople={openInPeople} />
+const page = () => <DebtsPage />
 
 beforeEach(() => {
   stored.balances = [merdan, ali, ...guests]
@@ -138,7 +134,6 @@ beforeEach(() => {
   ]
   forgive.mockReset().mockResolvedValue({ debt: { amount: 30_000 }, counted: { amount: -30_000 } })
   undoForgive.mockReset().mockResolvedValue()
-  openInPeople.mockReset()
   addTransaction.mockReset().mockResolvedValue({ id: 'repayment' })
   undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
@@ -236,14 +231,11 @@ describe('the chosen person', () => {
     expect(table.queryByRole('button')).toBeNull()
   })
 
-  it('opens in People', async () => {
-    const user = userEvent.setup()
+  it('opens in People', () => {
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
     const link = screen.getByRole('link', { name: 'Open in People' })
-    expect(link.getAttribute('href')).toBe('/lists/people')
-    await user.click(link)
-    expect(openInPeople).toHaveBeenCalledWith('ali')
+    expect(link.getAttribute('href')).toBe('/lists/people?person=ali')
   })
 
   it('opens with the whole history at a balance of zero, though the list leaves them out', () => {
