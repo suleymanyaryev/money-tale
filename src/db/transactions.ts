@@ -327,7 +327,8 @@ export async function updateTransaction(
     refund: changes.refund ?? (await isRefund(tx, old)),
     direction: changes.direction ?? debtDirection(old),
   })
-  const sign = categoryId === correctionCategory.id ? Math.sign(old.amount) : signOfCategory
+  // Also when it leaves Correction, so that the wallet's balance does not move.
+  const sign = old.category_id === correctionCategory.id ? Math.sign(old.amount) : signOfCategory
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -419,12 +420,18 @@ async function changedCategory(tx: WriteTx, old: Database['transactions'], id: s
   if (id === old.category_id) {
     return id ? readCategory(tx, id, false) : undefined
   }
-  if (old.category_id === correctionCategory.id) {
-    throw new IntegrityError('The category of a correction cannot be changed yet.')
-  }
   assertDebtStays(old.category_id, id)
   assertNotCorrection(id)
-  return id ? readCategory(tx, id) : undefined
+  const category = id ? await readCategory(tx, id) : undefined
+  if (old.category_id === correctionCategory.id) {
+    if (!category) {
+      throw new IntegrityError('A correction needs an expense or income category.')
+    }
+    if (old.amount < 0 && category.kind === 'income') {
+      throw new IntegrityError('This correction is money out, so it needs an expense category.')
+    }
+  }
+  return category
 }
 
 /** A product brings its item, and goes when the item changes to one it is not of. */

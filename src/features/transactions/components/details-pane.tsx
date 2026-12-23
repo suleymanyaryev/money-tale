@@ -1,3 +1,4 @@
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
@@ -116,7 +117,11 @@ export function DetailsPane({
           </Button>
         )
       }
-      quickLine={asQuickLine(row, { items, ...names, categories, wallets, rates })}
+      quickLine={
+        row.categoryId === correctionCategory.id
+          ? undefined
+          : asQuickLine(row, { items, ...names, categories, wallets, rates })
+      }
     >
       {fields.map((field) => (
         <DetailsRow
