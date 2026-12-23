@@ -6,7 +6,7 @@ Spec: `../spec.md` (To finish; The list while a search is on: a line that stops 
 
 **Blocked by:** 01 (Find by the search line)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `prefix q` replaces all filters with the "to finish" filter and puts the keyboard on the first match; it is in the palette
 - [x] A lone `?` in the search line adds the same filter
