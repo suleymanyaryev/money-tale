@@ -88,4 +88,4 @@ Also found and fixed: the palette offered "Transaction: delete" and "Batch: dele
 
 Found and left: the quick line, a grid cell and a field of the details still take the first of two categories of one name. This is from an earlier milestone.
 
-The times with 20,000 transactions are as in ticket 09: every median but opening the app is at most 125 ms. One of 15 runs of `>0.01` took 348 ms.
+The times with 20,000 transactions are as in ticket 09: every median but opening the app is at most 125 ms. One of 15 runs of `>0.01` took 348 ms. Measured again on the merged code with 30 runs of each search: none of the 240 took over 200 ms, and the worst was 153 ms (`>0.01`), so that one run was not repeated.

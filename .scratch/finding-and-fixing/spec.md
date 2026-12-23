@@ -1,6 +1,6 @@
 # Finding and fixing
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/10-finding-and-fixing.md`. Product rules: the sections "Finding and fixing", "Transfers and fees", "Debts", "Receipts", "Quick line" and "Moving by keyboard" of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`, "Transactions" (with "What a row may hold, by kind"). Decisions already made: `docs/adr/0002-transfer-is-two-linked-transactions.md`, `docs/adr/0004-the-amount-is-signed.md`, `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`.
 
