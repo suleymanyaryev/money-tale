@@ -247,6 +247,26 @@ export const ACorrection = meta.story({
   },
 })
 
+export const ACorrectionWithALongReason = meta.story({
+  args: { row: { ...row, categoryId: 'correction', itemId: null, note: '' } },
+  beforeEach: () => {
+    useDetails.setState({ field: 'category', editing: undefined })
+    useGrid.setState({
+      rejected: {
+        'a:category': {
+          text: 'Salary',
+          reason: 'This correction is money out, so it needs an expense category.',
+        },
+      },
+    })
+  },
+  play: async ({ canvas }) => {
+    const refused = canvas.getByText(/^Salary · This correction/)
+    await expect(refused).toBeVisible()
+    await expect(refused.scrollWidth).toBe(refused.clientWidth)
+  },
+})
+
 export const Income = meta.story({
   args: {
     row: { ...row, amount: 900_000, categoryId: 'salary', itemId: null, note: '' },
