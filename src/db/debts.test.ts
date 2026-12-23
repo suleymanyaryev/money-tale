@@ -176,17 +176,15 @@ describe('the debt transactions of a person', () => {
     ])
   })
 
-  it('has the counted amount and currency, the wallet and the note', async () => {
+  it('has the counted amount and currency, and the note', async () => {
     const original = { originalAmount: 10_000, originalCurrency: 'USD' } as const
     await enter('in', 195_000, { original, note: 'for the car' })
     expect(await transactions()).toEqual([
       {
         id: expect.any(String) as string,
         date: '2026-12-18',
-        createdAt: expect.any(String) as string,
         amount: 10_000,
         currency: 'USD',
-        wallet: 'TMT',
         note: 'for the car',
       },
     ])

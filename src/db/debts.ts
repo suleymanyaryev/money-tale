@@ -41,10 +41,8 @@ export const debtTransactionsQuery = (personId: string) =>
     .select([
       't.id',
       't.date',
-      't.created_at as createdAt',
       countedAmount.as('amount'),
       countedCurrency.as('currency'),
-      'w.name as wallet',
       't.note',
     ])
     .where('t.category_id', '=', debtCategory.id)
