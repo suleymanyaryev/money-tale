@@ -13,12 +13,15 @@ import { deleteTransaction } from '@/db/transactions'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneStore } from '@/shared/panes/pane-moves'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
 import { readSearch } from '../logic/filter-params'
 import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
+import { useSelection } from '../stores/selection'
 import { TransactionsPage } from './transactions-page'
 
 interface Row {
@@ -37,6 +40,8 @@ const stored = vi.hoisted(() => ({
   /** The database has not answered the last query yet. */
   late: false,
   changeTransfer: vi.fn(),
+  deleteMany: vi.fn(),
+  restoreMany: vi.fn(),
 }))
 const changed = vi.hoisted(() => {
   const listeners = new Set<() => void>()
@@ -128,6 +133,10 @@ vi.mock('@/db/transfers', () => ({
   changeTransfer: stored.changeTransfer,
   deleteTransfer: vi.fn(),
   restoreTransfer: vi.fn(),
+}))
+vi.mock('@/db/many-transactions', () => ({
+  deleteMany: stored.deleteMany,
+  restoreMany: stored.restoreMany,
 }))
 vi.mock('@/db/receipts', () => ({
   openReceiptQuery: none,
@@ -239,6 +248,7 @@ beforeEach(() => {
   stored.late = false
   stored.changeTransfer.mockReset()
   stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
+  stored.deleteMany.mockReset()
   stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
   stored.rows = [
     row('now', '2026-12-17', 'this month'),
@@ -257,6 +267,8 @@ beforeEach(() => {
   })
   useDetails.setState({ field: 'item', editing: undefined, focus: false })
   useSearchLine.setState({ draft: '', pending: undefined, focus: false, toList: false })
+  useSelection.setState({ ids: [], allAsked: false })
+  useUndoStore.setState({ message: undefined })
   usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
 })
 afterEach(cleanup)
@@ -1362,5 +1374,319 @@ describe('the right pane with the advanced search', () => {
     await user.keyboard(`${prefix}\\${prefix}d`)
     expect(vi.mocked(deleteTransaction)).not.toHaveBeenCalled()
     expect(form()).toBeTruthy()
+  })
+})
+
+/** The ids of the rows whose checkbox is checked, or nothing while no row has one. */
+const selected = () => {
+  const boxes = within(list()).queryAllByRole<HTMLInputElement>('checkbox')
+  return boxes.length === 0
+    ? undefined
+    : boxes.flatMap((box) =>
+        box.checked ? (box.getAttribute('aria-labelledby') ?? '').replace('transaction-', '') : [],
+      )
+}
+const selection = () => screen.getByRole('region', { name: 'Selection' })
+const summary = () => ({
+  count: within(selection()).getByRole('heading').textContent,
+  sum: within(selection()).getByLabelText('Sum').textContent,
+})
+const button = (name: string) => within(selection()).getByRole('button', { name })
+const rightPane = () =>
+  ['Selection', 'Transaction', 'Add'].filter((name) =>
+    // The add pane is only hidden, by a class.
+    screen.queryByRole('region', { name })?.matches(':not(.hidden), .lg\\:block'),
+  )
+const ride = (id: string) => screen.getByRole('button', { name: new RegExp(`ride ${id}`) })
+
+describe('selecting', () => {
+  beforeEach(() => {
+    stored.rows = [
+      row('a', '2026-12-18', 'ride a', { amount: -500 }),
+      row('b', '2026-12-17', 'ride b'),
+      row('c', '2026-12-16', 'ride c', { toFinish: 1 }),
+      row('old', '2026-03-04', 'ride old'),
+    ]
+  })
+
+  it('toggles the current row with x, in a plain month, and shows the number and the sum', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}1`)
+    expect(selected()).toBeUndefined()
+    await user.keyboard('{ArrowDown}x')
+    expect(selected()).toEqual(['a'])
+    expect(summary()).toEqual({ count: '1 selected', sum: '−5.00 TMT' })
+    await user.keyboard('{ArrowDown}x')
+    expect(selected()).toEqual(['a', 'b'])
+    expect(summary()).toEqual({ count: '2 selected', sum: '−15.00 TMT' })
+    await user.keyboard('x{ArrowUp}x')
+    expect(selected()).toBeUndefined()
+    expect(rightPane()).toEqual(['Transaction'])
+  })
+
+  it('extends with Shift and an arrow', async () => {
+    const { user } = await search('ride{Enter}')
+    await user.keyboard('{ArrowDown}{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    await user.keyboard('{ArrowDown}')
+    expect(focused()).toBe('transaction-old')
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    expect(selected()).toEqual(['a', 'b', 'c', 'old'])
+  })
+
+  it('takes every row of the month with prefix a, from the add pane too', async () => {
+    const { user } = await open()
+    expect(rightPane()).toEqual(['Add'])
+    await user.keyboard(`${prefix}a`)
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    expect(rightPane()).toEqual(['Selection'])
+    expect(focused()).toBe('transaction-a')
+  })
+
+  it('takes every match with prefix a, also those not drawn', async () => {
+    stored.rows = Array.from({ length: 130 }, (_, at) => {
+      const date = new Date(Date.UTC(2026, 11, 18 - at)).toISOString().slice(0, 10)
+      return row(`t${at}`, date, 'ride')
+    })
+    const { user } = await search('ride')
+    await user.keyboard(`${prefix}a`)
+    expect(summary()).toEqual({ count: '130 selected', sum: '−1,300.00 TMT' })
+    expect(selected()).toHaveLength(60)
+  })
+
+  it('waits for the answer of a search before it takes them all', async () => {
+    const { user } = await open()
+    stored.late = true
+    await user.keyboard(`${prefix}/old`)
+    await user.keyboard(`${prefix}a`)
+    expect(selected()).toBeUndefined()
+    stored.late = false
+    act(() => changed.tell())
+    expect(selected()).toEqual(['old'])
+  })
+
+  it('works with the checkboxes, and with Cmd or Shift and a click', async () => {
+    const { user } = await open()
+    await user.keyboard('{Meta>}')
+    await user.click(ride('b'))
+    await user.keyboard('{/Meta}')
+    expect(selected()).toEqual(['b'])
+    await user.keyboard('{Shift>}')
+    await user.click(ride('c'))
+    await user.keyboard('{/Shift}')
+    expect(selected()).toEqual(['b', 'c'])
+    await user.click(within(list()).getAllByRole('checkbox')[0]!)
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    await user.keyboard('{ArrowUp}x')
+    expect(selected()).toEqual(['a', 'c'])
+    await user.click(ride('a'))
+    expect(selected()).toEqual(['a', 'c'])
+  })
+
+  it('takes all listed lines on the row of a receipt, which a click with Cmd does not fold', async () => {
+    stored.rows = [
+      receiptLine('tea', 1, 'tea'),
+      receiptLine('milk', 2, 'milk'),
+      receiptLine('green', 3, 'green tea'),
+    ]
+    const { user } = await search('tea{Enter}')
+    await user.keyboard('x')
+    expect(summary()).toEqual({ count: '2 selected', sum: '−20.00 TMT' })
+    await user.keyboard('{ArrowDown}x')
+    const [ofReceipt] = within(list()).getAllByRole<HTMLInputElement>('checkbox')
+    expect(ofReceipt!.checked).toBe(false)
+    expect(ofReceipt!.indeterminate).toBe(true)
+    await user.keyboard('{Meta>}')
+    await user.click(receipt())
+    await user.keyboard('{/Meta}')
+    expect(ofReceipt!.checked).toBe(true)
+    expect(listed()).toEqual(['tea', 'green'])
+  })
+
+  it('counts a transfer with its fee as one', async () => {
+    stored.rows = [...exchange(), row('a', '2026-11-01', '')]
+    const { user } = await search('from:2026-11{Enter}')
+    await user.keyboard('x')
+    expect(selected()).toEqual(['out'])
+    expect(summary()).toEqual({ count: '1 selected', sum: '−19.50 TMT' })
+    await user.keyboard(`${prefix}a`)
+    expect(summary()).toEqual({ count: '2 selected', sum: '−29.50 TMT' })
+  })
+
+  it('is cleared with Esc before the search is', async () => {
+    const { user } = await search('ride{Enter}')
+    await user.keyboard('xx')
+    await user.keyboard('x{Escape}')
+    expect(selected()).toBeUndefined()
+    expect(chips()).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    expect(chips()).toEqual([])
+  })
+
+  it('is cleared with the button, and the keyboard goes back to the list', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.click(button('Clear selection'))
+    expect(selected()).toBeUndefined()
+    expect(rightPane()).toEqual(['Add'])
+    expect(focused()).toBe('transaction-a')
+  })
+
+  it('has Enter go to the selection and Esc back to the list, which clears nothing', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard('{Enter}')
+    expect(hasFocus(selection())).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-a')
+    expect(selected()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('goes when the add pane is opened', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}n`)
+    expect(selected()).toBeUndefined()
+    expect(rightPane()).toEqual(['Add'])
+  })
+
+  it.each([
+    ['a filter', (user: ReturnType<typeof userEvent.setup>) => comeBack(user, 'ride')],
+    [
+      'the wallet',
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.selectOptions(screen.getByLabelText('Wallet shown'), 'cash'),
+    ],
+    ['the month', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('[[]')],
+  ])('is cleared when %s changes', async (_name, make) => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await make(user)
+    expect(listed()).toContain('a')
+    expect(selected()).toBeUndefined()
+  })
+
+  it('is left by a row that leaves the list, also when it comes back', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    change('b', { date: '2026-10-01' })
+    expect(summary().count).toBe('2 selected')
+    change('b', { date: '2026-12-17' })
+    expect(selected()).toEqual(['a', 'c'])
+  })
+})
+
+describe('selecting with the advanced search open', () => {
+  beforeEach(() => {
+    stored.rows = [row('a', '2026-12-18', 'ride a'), row('b', '2026-12-17', 'ride b')]
+  })
+
+  it.each([
+    ['x', 'x', ['a']],
+    ['Shift with an arrow', '{Shift>}{ArrowDown}{/Shift}', ['a', 'b']],
+    ['prefix a', `${prefix}a`, ['a', 'b']],
+  ])('closes the form with %s, and shows the selection', async (_name, keys, ids) => {
+    const { user } = await openForm()
+    await user.keyboard(`${prefix}1`)
+    await user.keyboard('{ArrowDown}')
+    expect(form()).toBeTruthy()
+    await user.keyboard(keys)
+    expect(form()).toBeNull()
+    expect(selected()).toEqual(ids)
+    expect(rightPane()).toEqual(['Selection'])
+  })
+
+  it('has the form over the selection, where prefix d deletes nothing', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}\\`)
+    await waitFor(() => expect(hasFocus(field('Text'))).toBe(true))
+    expect(rightPane()).toEqual([])
+    await user.keyboard(`${prefix}d`)
+    expect(stored.deleteMany).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(rightPane()).toEqual(['Selection'])
+    expect(selected()).toEqual(['a', 'b'])
+  })
+
+  it('shows the selection with Enter on a row', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}\\`)
+    await user.keyboard(`${prefix}1`)
+    await user.keyboard('{Enter}')
+    expect(rightPane()).toEqual(['Selection'])
+    await user.keyboard('{Enter}')
+    expect(hasFocus(selection())).toBe(true)
+  })
+})
+
+describe('deleting the selection', () => {
+  beforeEach(() => {
+    stored.rows = [
+      row('a', '2026-12-18', 'ride a'),
+      row('b', '2026-12-17', 'ride b'),
+      row('c', '2026-12-16', 'ride c'),
+      row('d', '2026-12-15', 'ride d'),
+    ]
+    const before = stored.rows
+    stored.deleteMany.mockReset()
+    stored.deleteMany.mockImplementation((ids: string[]) => {
+      const rows = stored.rows.filter(({ id }) => ids.includes(id))
+      stored.rows = stored.rows.filter(({ id }) => !ids.includes(id))
+      changed.tell()
+      return Promise.resolve({
+        transactions: rows.map(({ id }) => ({ row: { id }, receipt: undefined })),
+        transfers: [],
+      })
+    })
+    stored.restoreMany.mockReset()
+    stored.restoreMany.mockImplementation(() => {
+      stored.rows = before
+      changed.tell()
+      return Promise.resolve()
+    })
+  })
+
+  it('has prefix d and one undo, and the keyboard goes to the row after them', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}1`)
+    await user.keyboard('{ArrowDown}{ArrowDown}{Shift>}{ArrowDown}{/Shift}')
+    await user.keyboard(`${prefix}d`)
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['b', 'c'])
+    expect(listed()).toEqual(['a', 'd'])
+    expect(focused()).toBe('transaction-d')
+    expect(selected()).toBeUndefined()
+    const { message } = useUndoStore.getState()
+    expect(message?.text).toBe('2 transactions deleted.')
+    await act(() => message!.action!())
+    expect(listed()).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('goes to the row before when none is after them', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}1`)
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Shift>}{ArrowDown}{/Shift}')
+    await user.keyboard(`${prefix}d`)
+    expect(focused()).toBe('transaction-b')
+  })
+
+  it('has a button, and the list keeps the keyboard when nothing is left', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.click(button('Delete'))
+    expect(listed()).toEqual([])
+    expect(rightPane()).toEqual(['Add'])
+    expect(hasFocus(list())).toBe(true)
+  })
+
+  it('keeps the selection when the database refuses', async () => {
+    stored.deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}d`)
+    expect(useUndoStore.getState().message?.text).toBe('The transaction no longer exists.')
+    expect(selected()).toEqual(['a', 'b', 'c', 'd'])
   })
 })

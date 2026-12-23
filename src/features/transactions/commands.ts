@@ -19,9 +19,11 @@ import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
 import { useSearchLine } from './stores/search-line'
+import { useSelection } from './stores/selection'
 import { stepDate } from './utils/add-pane-settings'
 import { applyFilters } from './utils/apply-filters'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
+import { deleteSelection } from './utils/delete-selection'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
@@ -30,6 +32,7 @@ import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
+import { askForAll } from './utils/select-rows'
 import { isDebt } from './logic/is-debt'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -54,11 +57,12 @@ export function useTransactionsCommands() {
   const chosenId = useList((state) => state.chosen)
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
+  const selecting = useSelection((state) => state.ids.length > 0)
   const activePane = usePaneStore((state) => state.activeNumber)
-  // The form, the details and the add pane are all pane 2. The form covers the others, and the
+  // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
   const inForm = activePane === 2 && searchFormOpen
-  const inGrid = activePane === 2 && !searchFormOpen && !chosenId
+  const inGrid = activePane === 2 && !searchFormOpen && !selecting && !chosenId
   const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
@@ -240,7 +244,17 @@ export function useTransactionsCommands() {
         run: () => stepMonth(-1),
       },
       { id: 'next-month', title: 'List: next month', usable: !searching, run: () => stepMonth(1) },
-      ...(chosenId
+      {
+        id: 'select-all',
+        title: 'List: select all',
+        shortcut: 'prefix a',
+        shortcutPage: '/',
+        run: () => {
+          goToList()
+          askForAll()
+        },
+      },
+      ...(chosenId && !selecting
         ? [
             {
               id: 'open-details',
@@ -258,8 +272,16 @@ export function useTransactionsCommands() {
         title: 'Transaction: delete',
         shortcut: 'prefix d',
         shortcutPage: '/',
-        usable: chosenId !== undefined && activePane !== 3 && !inForm,
+        usable: chosenId !== undefined && activePane !== 3 && !inForm && !selecting,
         run: () => deleteChosen(chosenId!),
+      },
+      {
+        id: 'delete-selection',
+        title: 'Selected transactions: delete',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: selecting && !inForm,
+        run: () => void deleteSelection(),
       },
       {
         id: 'delete-batch-row',
@@ -286,6 +308,7 @@ export function useTransactionsCommands() {
     onPage,
     onReceipt,
     searching,
+    selecting,
     switching,
     today,
     walletId,

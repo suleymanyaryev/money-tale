@@ -260,48 +260,54 @@ async function changeRow(
   return row
 }
 
-interface DeletedTransfer {
+export interface DeletedTransfer {
   rows: Database['transactions'][]
   tagLinks: Database['transaction_tags'][]
 }
 
-export const deleteTransfer = (transferId: string): Promise<DeletedTransfer> =>
-  powerSync.writeTransaction(async (tx) => {
-    const rows = await tx.getAll<Database['transactions']>(
-      'SELECT * FROM transactions WHERE transfer_id = ?',
-      [transferId],
-    )
-    if (rows.length === 0) {
-      throw new IntegrityError(goneReason)
-    }
-    const ofTransfer = 'transaction_id IN (SELECT id FROM transactions WHERE transfer_id = ?)'
-    const links = await tx.getAll<Database['transaction_tags']>(
-      `SELECT * FROM transaction_tags WHERE ${ofTransfer}`,
-      [transferId],
-    )
-    await tx.execute(`DELETE FROM transaction_tags WHERE ${ofTransfer}`, [transferId])
-    await tx.execute('DELETE FROM transactions WHERE transfer_id = ?', [transferId])
-    return { rows, tagLinks: links }
-  })
+export const deleteTransfer = (transferId: string) =>
+  powerSync.writeTransaction((tx) => removeTransfer(tx, transferId))
+
+/** Deletes inside a write that does more. */
+export async function removeTransfer(tx: WriteTx, transferId: string): Promise<DeletedTransfer> {
+  const rows = await tx.getAll<Database['transactions']>(
+    'SELECT * FROM transactions WHERE transfer_id = ?',
+    [transferId],
+  )
+  if (rows.length === 0) {
+    throw new IntegrityError(goneReason)
+  }
+  const ofTransfer = 'transaction_id IN (SELECT id FROM transactions WHERE transfer_id = ?)'
+  const links = await tx.getAll<Database['transaction_tags']>(
+    `SELECT * FROM transaction_tags WHERE ${ofTransfer}`,
+    [transferId],
+  )
+  await tx.execute(`DELETE FROM transaction_tags WHERE ${ofTransfer}`, [transferId])
+  await tx.execute('DELETE FROM transactions WHERE transfer_id = ?', [transferId])
+  return { rows, tagLinks: links }
+}
 
 /** Refused when a wallet or a tag has gone, or a wallet is archived, since. */
 export const restoreTransfer = (deleted: DeletedTransfer) =>
-  powerSync.writeTransaction(async (tx) => {
-    for (const row of deleted.rows) {
-      await readWallet(tx, row.wallet_id)
-    }
-    await assertAllExist(
-      tx,
-      tagLinks,
-      deleted.tagLinks.map((link) => link.tag_id),
-    )
-    for (const row of deleted.rows) {
-      await insertRow(tx, row)
-    }
-    for (const link of deleted.tagLinks) {
-      await insertLink(tx, tagLinks, link)
-    }
-  })
+  powerSync.writeTransaction((tx) => putTransferBack(tx, deleted))
+
+/** Restores inside a write that does more. */
+export async function putTransferBack(tx: WriteTx, deleted: DeletedTransfer) {
+  for (const row of deleted.rows) {
+    await readWallet(tx, row.wallet_id)
+  }
+  await assertAllExist(
+    tx,
+    tagLinks,
+    deleted.tagLinks.map((link) => link.tag_id),
+  )
+  for (const row of deleted.rows) {
+    await insertRow(tx, row)
+  }
+  for (const link of deleted.tagLinks) {
+    await insertLink(tx, tagLinks, link)
+  }
+}
 
 /** Missing for an ordinary transaction and for one that has gone. */
 export async function transferIdOf(transactionId: string) {
