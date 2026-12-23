@@ -63,6 +63,7 @@ const open = async (path: string) => {
       page('/', () => <PageWithPanes />),
       page('/items'),
       page('/wallets', () => <PageWithPanes entry={3} />),
+      page('/debts'),
       page('/lists'),
       page('/lists/people', () => <PageWithPanes />),
     ]),
@@ -88,6 +89,18 @@ it('puts Lists after Items and before Settings', async () => {
   const position = (title: string) => titles.findIndex((text) => text.startsWith(title))
   expect(position('Lists')).toBe(position('Items') + 1)
   expect(position('Settings')).toBe(position('Lists') + 1)
+})
+
+it('puts Debts after Wallets and opens it with its letter', async () => {
+  const user = userEvent.setup()
+  const router = await open('/')
+  const titles = sidebar()
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+  expect(titles.indexOf('Debts')).toBe(titles.indexOf('Wallets') + 1)
+
+  await user.keyboard('{Control>}b{/Control}b')
+  expect(router.state.location.pathname).toBe('/debts')
 })
 
 it('marks Lists current on a child route, in the sidebar and on the phone', async () => {
