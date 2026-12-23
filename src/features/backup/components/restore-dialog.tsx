@@ -1,0 +1,99 @@
+import { Dialog } from '@base-ui/react/dialog'
+import { useRef } from 'react'
+import { dayText } from '@/shared/date/calendar-date'
+import { cn } from '@/shared/lib/cn'
+import { formatAmount } from '@/shared/money/money'
+import { Button } from '@/shared/ui/button'
+import type { RestoreCheck } from '../logic/restore-check'
+
+const refusals = {
+  'not-backup': 'This is not a Money Tale backup.',
+  damaged: 'This backup is damaged.',
+  newer: 'This backup is from a newer version of Money Tale. Update the app first.',
+}
+
+interface RestoreDialogProps {
+  check: RestoreCheck
+  onCancel: () => void
+  onRestore: () => void
+}
+
+/** Mount it while a chosen file waits for an answer. */
+export function RestoreDialog({ check, onCancel, onRestore }: RestoreDialogProps) {
+  // The keyboard starts here, so that Enter alone never replaces the data.
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  return (
+    <Dialog.Root open onOpenChange={onCancel}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
+        <Dialog.Popup
+          initialFocus={cancelRef}
+          className="fixed inset-x-4 top-[10dvh] z-50 mx-auto max-h-[80dvh] max-w-md overflow-auto rounded-xl border border-field bg-page"
+        >
+          <div className="grid gap-3 p-4">
+            <Dialog.Title className="text-lg font-bold">
+              {check.ok ? 'Restore this backup?' : 'Can’t restore this file'}
+            </Dialog.Title>
+            {check.ok ? (
+              <Summary summary={check.summary} />
+            ) : (
+              <Dialog.Description>
+                {refusals[check.refusal]} Nothing was changed.
+              </Dialog.Description>
+            )}
+          </div>
+          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-edge bg-page p-3">
+            <Button ref={cancelRef} onClick={onCancel}>
+              {check.ok ? 'Cancel' : 'Close'}
+            </Button>
+            {check.ok && (
+              <Button primary onClick={onRestore}>
+                Restore
+              </Button>
+            )}
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+function Summary({ summary }: { summary: Extract<RestoreCheck, { ok: true }>['summary'] }) {
+  const { madeAt, transactions, wallets, lastTransaction } = summary
+  return (
+    <>
+      <Dialog.Description>
+        Restore replaces everything in Money Tale with this file. A safety copy of the data you have
+        now is downloaded first.
+      </Dialog.Description>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <dt className="text-muted">Made on</dt>
+        <dd className="text-right">
+          {new Date(madeAt).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })}
+        </dd>
+        <dt className="text-muted">Transactions</dt>
+        <dd className="text-right tabular-nums">{transactions.toLocaleString('en-US')}</dd>
+        <dt className="text-muted">Last transaction</dt>
+        <dd className="text-right">{lastTransaction ? dayText(lastTransaction) : 'None'}</dd>
+      </dl>
+      {wallets.length > 0 && (
+        <div>
+          <h3 className="font-semibold">Wallets</h3>
+          <ul>
+            {wallets.map(({ id, name, balance, currency }) => (
+              <li key={id} className="flex justify-between gap-4 border-b border-edge py-1.5">
+                <span className="min-w-0 wrap-break-word">{name}</span>
+                <span
+                  className={cn('whitespace-nowrap tabular-nums', balance < 0 && 'text-danger')}
+                >
+                  {formatAmount(balance, currency)} {currency}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+}
