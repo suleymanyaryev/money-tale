@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { findQuery, type Filter } from './find'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { addTransaction, listedByIdsQuery, type TransactionDraft } from './transactions'
+import {
+  addTransaction,
+  changeTransaction,
+  listedByIdsQuery,
+  type TransactionDraft,
+} from './transactions'
 import { addTransfer, type TransferDraft } from './transfers'
 
 vi.mock('./database', async () => {
@@ -97,6 +102,7 @@ describe('each filter alone', () => {
       { personIds: ['father'] },
     ],
     [{ field: 'tag', value: 'gift' }, { tagIds: ['home-ag', 'gift'] }, { tagIds: ['home-ag'] }],
+    [{ field: 'finish', value: 'yes' }, { toFinish: true }, { toFinish: false }],
     [{ field: 'text', value: 'door' }, { note: 'paid at the door' }, { note: 'paid' }],
   ])('finds by %j', async (filter, matching, other) => {
     const id = await add(matching)
@@ -117,6 +123,16 @@ describe('each filter alone', () => {
     await add({ categoryId: null })
     expect(await find({ field: 'category', value: 'food' })).toEqual([])
   })
+})
+
+it('finds a line to finish until its mark is cleared, also with a category', async () => {
+  const id = await add({ categoryId: null })
+  const toFinish: Filter = { field: 'finish', value: 'yes' }
+  expect(await find(toFinish)).toEqual([id])
+  await changeTransaction(id, { categoryId: 'taxi' })
+  expect(await find(toFinish)).toEqual([id])
+  await changeTransaction(id, { toFinish: false })
+  expect(await find(toFinish)).toEqual([])
 })
 
 describe('text', () => {
@@ -272,12 +288,14 @@ describe('filters together', () => {
       eventId: 'ramadan',
       shopId: 'bazaar',
       note: 'evening',
+      toFinish: true,
       periodStart: '2026-10',
       periodEnd: '2026-10',
     }
     const id = await add(all)
     await add({ ...all, shopId: 'ak-gaya' })
     await add({ ...all, personIds: [] })
+    await add({ ...all, toFinish: false })
     await add({ ...all, amount: 1501 })
     await add({ ...all, amount: 1499 })
     await add({ ...all, date: '2026-12-17' })
@@ -294,6 +312,7 @@ describe('filters together', () => {
         { field: 'tag', value: 'gift' },
         { field: 'event', value: 'ramadan' },
         { field: 'shop', value: 'bazaar' },
+        { field: 'finish', value: 'yes' },
         { field: 'from', value: '2026-12-18' },
         { field: 'to', value: '2026-12-18' },
         { field: 'min', value: '15' },

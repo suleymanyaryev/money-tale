@@ -101,7 +101,7 @@ export function TransactionsPage() {
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
-  const { matches, filters, lists, edit } = useSearch({
+  const { matches, isSettled, filters, lists, edit } = useSearch({
     category: categories,
     item: items,
     person: people,
@@ -110,7 +110,7 @@ export function TransactionsPage() {
     shop: shops,
     wallet: wallets,
   })
-  const lineHasKeyboard = useSearchLine((state) => state.focus)
+  const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -165,7 +165,7 @@ export function TransactionsPage() {
 
   return (
     // With nothing chosen to come back to, the day's entering starts in the quick line.
-    <Panes entry={chosen || lineHasKeyboard ? 1 : 3}>
+    <Panes entry={chosen || searchHasKeyboard ? 1 : 3}>
       <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
         {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
@@ -186,6 +186,7 @@ export function TransactionsPage() {
                 />
               }
               matches={matches}
+              isSettled={isSettled}
               onClearSearch={() => void edit([])}
               today={today}
               wallets={active}
@@ -203,6 +204,9 @@ export function TransactionsPage() {
                 unfolded: matches?.unfolded ?? unfolded,
                 startUnfolded: matches !== undefined,
               })}
+              chosenTransferId={
+                chosenRows.find(({ id }) => id === chosenId)?.transferId ?? undefined
+              }
               addingDate={adding ? enteringDate : undefined}
               newId={adding ? newId : undefined}
             />

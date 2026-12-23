@@ -1,9 +1,6 @@
-import { useEffect } from 'react'
-import { usePaneStore } from '@/shared/panes/pane-moves'
 import { addFilters, type FilterLists } from '../logic/filters'
 import { readSearchLine } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
-import { focusList } from '../utils/focus-list'
 import { useFilters } from './use-filters'
 import { useMatches } from './use-matches'
 
@@ -21,7 +18,6 @@ export function useSearch(names: {
     wallet: names.wallet ?? [],
   }
   const { filters, edit } = useFilters(lists)
-  const toList = useSearchLine((state) => state.toList)
   const draft = useSearchLine((state) => state.draft)
   // Text applies while it is typed.
   const { text } = readSearchLine(draft, lists, false)
@@ -29,15 +25,5 @@ export function useSearch(names: {
     text ? addFilters(filters, [{ field: 'text', value: text }]) : filters,
   )
 
-  useEffect(() => {
-    if (!toList || !isSettled) {
-      return
-    }
-    useSearchLine.setState({ toList: false })
-    if (usePaneStore.getState().activeNumber === 1) {
-      focusList()
-    }
-  }, [toList, isSettled])
-
-  return { lists, filters, edit, matches }
+  return { lists, filters, edit, matches, isSettled }
 }

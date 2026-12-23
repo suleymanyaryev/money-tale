@@ -7,7 +7,7 @@ import { refundSql } from './transactions'
 
 /**
  * A name is held by its id, an amount as typed, a date as a day or a month, and a period as
- * `2026-10` or `2026-06..2026-11`.
+ * `2026-10` or `2026-06..2026-11`. "To finish" has the value 'yes'.
  */
 export interface Filter {
   field:
@@ -24,6 +24,7 @@ export interface Filter {
     | 'min'
     | 'max'
     | 'period'
+    | 'finish'
   value: string
 }
 
@@ -50,6 +51,7 @@ const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Exp
     event: (eb, ids) => eb('event_id', 'in', ids),
     shop: (eb, ids) => eb('shop_id', 'in', ids),
     wallet: (eb, ids) => eb('wallet_id', 'in', ids),
+    finish: (eb) => eb('to_finish', '=', 1),
     // Dates compare as text: a month sorts before its first day, and no day sorts after its 31st.
     from: (eb, [date]) => eb('date', '>=', date!),
     to: (eb, [date]) => eb('date', '<=', date!.length === 7 ? `${date}-31` : date!),

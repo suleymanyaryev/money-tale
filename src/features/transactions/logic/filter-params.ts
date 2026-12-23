@@ -6,10 +6,18 @@ type FilterParams = Partial<Record<Filter['field'], string[]>>
 
 const fields = new Set<string>([
   'text',
+  'finish',
   ...filterMarkers.map(({ field }) => field),
   ...Object.keys(limitMarkers),
 ])
 const isField = (name: string): name is Filter['field'] => fields.has(name)
+
+function isReadable(field: Filter['field'], value: string) {
+  if (field === 'finish') {
+    return value === 'yes'
+  }
+  return isLimit(field) ? 'value' in readLimit(field, value) : value !== ''
+}
 
 /** Drops what is no filter. A number is a text such as 50, which the router reads as one. */
 export function readFilters(params: Record<string, unknown>): Filter[] {
@@ -19,9 +27,7 @@ export function readFilters(params: Record<string, unknown>): Filter[] {
           .flat()
           .filter((value) => typeof value === 'string' || typeof value === 'number')
           .map((value) => ({ field, value: String(value).trim() }))
-          .filter(
-            ({ value }) => value !== '' && (!isLimit(field) || 'value' in readLimit(field, value)),
-          )
+          .filter(({ field, value }) => isReadable(field, value))
       : [],
   )
   return addFilters([], read)
