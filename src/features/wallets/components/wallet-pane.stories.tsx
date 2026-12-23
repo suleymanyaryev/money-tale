@@ -68,3 +68,36 @@ export const CannotBeChanged = meta.story({
     await expect(canvas.queryByText('Another wallet already has this name.')).toBeNull()
   },
 })
+
+const counted = {
+  wallet: { name: 'Cash', currency: 'TMT' as const, balance: 41_250 },
+  canMoveDown: true,
+  onCount: fn(async () => {}),
+}
+
+export const CountWithADifference = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('300+80+20')
+    await expect(canvas.getByRole('status')).toHaveTextContent('−12.50 TMT')
+  },
+})
+
+export const CountAgreeing = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('412.50')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Agrees')
+  },
+})
+
+export const CountRefused = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('300+x')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Type a number')
+  },
+})

@@ -14,9 +14,11 @@ export function focusFirstControl(pane: HTMLElement) {
   firstControl(pane)?.focus()
 }
 
+// A field goes before a button above it, such as Count.
 // The Back button of the phone comes first, and is hidden from the desktop width up.
 const firstControl = (pane: HTMLElement) =>
-  pane.querySelector<HTMLElement>('input, select, textarea, button:not([data-phone-back])')
+  pane.querySelector<HTMLElement>('input, select, textarea') ??
+  pane.querySelector<HTMLElement>('button:not([data-phone-back])')
 
 export function enterRow(event: KeyboardEvent, chosen: boolean, choose: () => void) {
   event.preventDefault()

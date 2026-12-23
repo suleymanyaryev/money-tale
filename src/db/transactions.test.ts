@@ -276,17 +276,17 @@ describe('a transaction in a built-in category', () => {
   })
 })
 
+const insertCorrection = async (amount: number, itemId: string | null = null) => {
+  const { id } = await addTransaction(draft({ itemId }))
+  await tx.execute(
+    "UPDATE transactions SET category_id = 'correction', amount = ?, created_at = ? WHERE id = ?",
+    [amount, '2099-01-01T00:00:00.000Z', id],
+  )
+  return id
+}
+
 describe('a correction', () => {
   beforeEach(() => insertCategory('correction', null))
-
-  const insertCorrection = async (amount: number, itemId: string | null = null) => {
-    const { id } = await addTransaction(draft({ itemId }))
-    await tx.execute(
-      "UPDATE transactions SET category_id = 'correction', amount = ?, created_at = ? WHERE id = ?",
-      [amount, '2099-01-01T00:00:00.000Z', id],
-    )
-    return id
-  }
 
   it.each([
     [1250, 900],

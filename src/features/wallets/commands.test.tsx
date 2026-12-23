@@ -19,7 +19,9 @@ vi.mock('@tanstack/react-router', () => ({
   }) => select({ location: { pathname: route.pathname } }),
 }))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.wallets }))
+vi.mock('@/db/transactions', () => ({ deleteTransaction: vi.fn() }))
 vi.mock('@/db/wallets', () => ({
+  countWallet: vi.fn(),
   moveWallet,
   archiveWallet,
   unarchiveWallet,
@@ -115,6 +117,31 @@ describe('moving the chosen wallet', () => {
     useChosenWallet.setState({ chosen })
     find('Move wallet up')?.run()
     expect(moveWallet).not.toHaveBeenCalled()
+  })
+})
+
+describe('counting the chosen wallet', () => {
+  it('has the m key on the Wallets page', () => {
+    useChosenWallet.setState({ chosen: 'a' })
+    expect(find('Count wallet')).toMatchObject({
+      shortcut: 'prefix m',
+      shortcutPage: '/wallets',
+      usable: true,
+    })
+  })
+
+  it.each([undefined, 'new', 'gone', 'z'])(
+    'cannot be used while the chosen wallet is %s, where z is archived',
+    (chosen) => {
+      useChosenWallet.setState({ chosen })
+      expect(find('Count wallet')?.usable).toBe(false)
+    },
+  )
+
+  it('cannot be used on other pages', () => {
+    route.pathname = '/settings'
+    useChosenWallet.setState({ chosen: 'a' })
+    expect(find('Count wallet')?.usable).toBe(false)
   })
 })
 

@@ -318,15 +318,7 @@ export async function updateTransaction(
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
-  if (categoryId !== old.category_id) {
-    if (old.category_id === correctionCategory.id) {
-      throw new IntegrityError('The category of a correction cannot be changed yet.')
-    }
-    assertNotCorrection(categoryId)
-  }
-  const category = categoryId
-    ? await readCategory(tx, categoryId, categoryId !== old.category_id)
-    : undefined
+  const category = await changedCategory(tx, old, categoryId)
   const signOfCategory = signOf(category, changes.refund ?? (await isRefund(tx, old)))
   const sign = categoryId === correctionCategory.id ? Math.sign(old.amount) : signOfCategory
   const { itemId, productId } = await changedItem(tx, old, changes)
@@ -414,6 +406,17 @@ export async function updateTransaction(
     await setLinks(tx, tagLinks, id, changes.tagIds)
   }
   return row
+}
+
+async function changedCategory(tx: WriteTx, old: Database['transactions'], id: string | null) {
+  if (id === old.category_id) {
+    return id ? readCategory(tx, id, false) : undefined
+  }
+  if (old.category_id === correctionCategory.id) {
+    throw new IntegrityError('The category of a correction cannot be changed yet.')
+  }
+  assertNotCorrection(id)
+  return id ? readCategory(tx, id) : undefined
 }
 
 /** A product brings its item, and goes when the item changes to one it is not of. */

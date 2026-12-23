@@ -430,6 +430,12 @@ describe('currencies in use', () => {
   })
 })
 
+const balances = async () => {
+  const rows = await readWallets()
+  return rows.map(({ balance }) => balance)
+}
+const transactions = () => tx.getAll<Record<string, unknown>>('SELECT * FROM transactions')
+
 describe('counting a wallet', () => {
   const date = '2026-12-23'
 
@@ -439,12 +445,6 @@ describe('counting a wallet', () => {
       "INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES ('correction', 'Correction', NULL, NULL, 'coins', 'slate', 0, 'now', 'now')",
     )
   })
-
-  const balances = async () => {
-    const rows = await readWallets()
-    return rows.map(({ balance }) => balance)
-  }
-  const transactions = () => tx.getAll<Record<string, unknown>>('SELECT * FROM transactions')
 
   it.each([
     ['less', 40_000, -1250],
