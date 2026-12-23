@@ -13,6 +13,5 @@ export const dayText = (date: string) =>
     timeZone: 'UTC',
   })
 
-/** A stored time, as the device clock reads it. */
 export const dateTimeText = (moment: string) =>
   new Date(moment).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

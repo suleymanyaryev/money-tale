@@ -1,4 +1,5 @@
-import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import type { Backup } from '@/shared/backup/backup'
+import { currencies, mainCurrencyKey, type CurrencyCode } from '@/shared/money/currencies'
 
 interface BackupSummary {
   /** An ISO time. */
@@ -11,19 +12,20 @@ interface BackupSummary {
 
 type Refusal = 'not-backup' | 'damaged' | 'newer'
 
-export type RestoreCheck = { ok: true; summary: BackupSummary } | { ok: false; refusal: Refusal }
-
-type Row = Record<string, unknown>
-
-/** What a good file holds. It may lack a table or a column of the app's. */
-export interface Backup {
-  databaseVersion: number
-  createdAt: string
-  tables: Record<string, Row[]>
+interface Passed {
+  ok: true
+  summary: BackupSummary
 }
 
-export type CheckedBackup =
-  { ok: true; summary: BackupSummary; backup: Backup } | { ok: false; refusal: Refusal }
+interface Refused {
+  ok: false
+  refusal: Refusal
+}
+
+export type RestoreCheck = Passed | Refused
+export type CheckedBackup = (Passed & { backup: Backup }) | Refused
+
+type Row = Record<string, unknown>
 
 /** What the app can take in: its database version, and the type of every column of its tables. */
 interface App {
@@ -96,7 +98,7 @@ function checkTables(tables: Row, columns: App['columns']): Refusal | undefined 
       }
     }
   }
-  return checkCurrencies((tables.wallets ?? []) as Row[])
+  return checkCurrencies(tables as Backup['tables'])
 }
 
 function checkRow(row: unknown, types: Record<string, string>): Refusal | undefined {
@@ -117,9 +119,23 @@ function checkRow(row: unknown, types: Record<string, string>): Refusal | undefi
 }
 
 /** A newer app may know more currencies, with no new table or column, and this one cannot show them. */
-function checkCurrencies(wallets: Row[]): Refusal | undefined {
+function checkCurrencies({
+  wallets = [],
+  rates = [],
+  transactions = [],
+  data_settings: settings = [],
+}: Backup['tables']): Refusal | undefined {
+  const needed = [...wallets, ...rates].map(({ currency }) => currency ?? null)
+  if (needed.includes(null)) {
+    return 'damaged'
+  }
+  const rest = [
+    ...transactions.map((row) => row.original_currency),
+    settings.find(({ id }) => id === mainCurrencyKey)?.value,
+  ]
   const known = new Set<unknown>(currencies.map(({ code }) => code))
-  return wallets.every(({ currency }) => known.has(currency)) ? undefined : 'newer'
+  const isKnown = [...needed, ...rest].every((code) => code == null || known.has(code))
+  return isKnown ? undefined : 'newer'
 }
 
 interface WalletRow {

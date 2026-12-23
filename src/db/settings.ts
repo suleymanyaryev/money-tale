@@ -1,6 +1,13 @@
 import { db, powerSync } from './database'
 import type { WriteTx } from './migrations'
 
+export async function readSetting(from: Pick<WriteTx, 'getOptional'>, key: string) {
+  const row = await from.getOptional<{ value: string }>('SELECT value FROM settings WHERE id = ?', [
+    key,
+  ])
+  return row?.value
+}
+
 export async function writeSetting(tx: WriteTx, key: string, value: string) {
   const row = await tx.getOptional('SELECT id FROM settings WHERE id = ?', [key])
   await (row
@@ -11,10 +18,7 @@ export async function writeSetting(tx: WriteTx, key: string, value: string) {
 /** The new value is worked out inside the write, so quick changes in a row each count. */
 export async function changeSetting(key: string, change: (old: string | undefined) => string) {
   await powerSync.writeTransaction(async (tx) => {
-    const row = await tx.getOptional<{ value: string }>('SELECT value FROM settings WHERE id = ?', [
-      key,
-    ])
-    await writeSetting(tx, key, change(row?.value))
+    await writeSetting(tx, key, change(await readSetting(tx, key)))
   })
 }
 

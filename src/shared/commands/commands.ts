@@ -70,7 +70,6 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
-/** For a dialog that waits for an answer: no shortcut acts behind it while it is mounted. */
 export function useHoldShortcuts() {
   useEffect(() => {
     useCommandStore.setState({ held: true })

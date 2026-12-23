@@ -5,17 +5,22 @@ import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { returnToBatch } from './batch-actions'
+import { noteRowsEntered } from './entering-visit'
 import { setReceiptUnfolded, unfoldOpenReceipt } from './fold-receipt'
 import { leaveSelectedRow } from './grid-selection'
 import { returnLine } from './receipt-actions'
 
-export async function takeOut(id: string) {
+export async function takeOut(id: string, inAddPane: boolean) {
   await attempt('Could not take the line out of the receipt', async () => {
     const { selected } = useGrid.getState()
     if (selected?.rowId === id) {
       leaveSelectedRow(selected)
     }
     const taken = await takeOutOfReceipt(id)
+    // Only what changes in the add pane counts for the backup offer.
+    if (inAddPane) {
+      noteRowsEntered()
+    }
     showMessage('Taken out of the receipt.', () =>
       undo(async () => {
         await returnLine(taken.receipt, () => undoTakeOut(taken))

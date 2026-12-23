@@ -2,7 +2,6 @@ import { useRestore } from '../stores/restore'
 import { cancelRestore, confirmRestore } from '../utils/answer-restore'
 import { RestoreDialog } from './restore-dialog'
 
-/** The restore dialog, while a chosen file waits for an answer. */
 export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
   const waiting = useRestore((state) => state.waiting)
   if (!waiting) {

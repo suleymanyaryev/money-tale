@@ -5,6 +5,7 @@ import {
   holdsNoData,
   lastBackupQuery,
   takeBackupData,
+  noteChange,
   readLastBackup,
   reminderDaysQuery,
   reminderQuery,
@@ -97,6 +98,18 @@ describe('takeBackupData', () => {
   })
 })
 
+describe('the change since the last backup, around a backup', () => {
+  it('is told of by the reading that turns it off, and can be noted again', async () => {
+    await noteChange()
+
+    expect(await takeBackupData()).toHaveProperty('wasChanged', true)
+    expect(await takeBackupData()).toHaveProperty('wasChanged', false)
+
+    await noteChange()
+    expect(await takeBackupData()).toHaveProperty('wasChanged', true)
+  })
+})
+
 describe('saveLastBackup', () => {
   it('keeps the time of the last backup', async () => {
     await saveLastBackup('2026-12-13T08:00:00.000Z')
@@ -124,7 +137,7 @@ describe('reminderQuery', () => {
     ])
 
     await saveReminderDays('off')
-    await saveSetting('changed_since_backup', '1')
+    await saveSetting('changed-since-backup', '1')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
 
     expect(await read(reminderQuery)).toEqual([
@@ -138,7 +151,6 @@ describe('reminderQuery', () => {
   })
 })
 
-/** Some of everything: a row in every backed-up table. */
 async function enterData() {
   await setMainCurrency('TMT')
   await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-01-01' })
@@ -237,14 +249,13 @@ async function enterData() {
   await addReceiptLine({ ...line, date: '2026-12-12', amount: 1800 })
 }
 
-/** The file as the app would read it back, taken from the data now in the database. */
 async function backUp(createdAt = '2026-12-20T18:04:11.482Z') {
   const data = await takeBackupData()
   const text = JSON.stringify({ ...data, createdAt })
   return JSON.parse(text) as typeof data & { createdAt: string }
 }
 
-/** Every backed-up table, in an order that does not depend on how the rows got there. */
+// Sorted, as the order of the rows depends on how they got there.
 async function everyRow() {
   const { tables } = await takeBackupData()
   return Object.fromEntries(
@@ -280,7 +291,7 @@ const mark = (number: number): Migration => ({
 const dataAndSettings = async () => ({
   rows: await everyRow(),
   version: await version(),
-  lastBackup: await setting('last_backup_at'),
+  lastBackup: await setting('last-backup-at'),
   wallet: await setting('add-pane-wallet'),
 })
 
@@ -395,15 +406,15 @@ describe('restoreBackup', () => {
     await saveSetting('add-pane-date', '2026-12-01')
     await saveReminderDays('14')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
-    await saveSetting('changed_since_backup', '1')
+    await saveSetting('changed-since-backup', '1')
 
     await restoreBackup(file)
 
     expect(await setting('theme')).toBe('dark')
     expect(await setting('add-pane-date')).toBe('2026-12-01')
     expect(await read(reminderDaysQuery)).toEqual([{ value: '14' }])
-    expect(await setting('last_backup_at')).toBe('2026-12-13T08:00:00.000Z')
-    expect(await setting('changed_since_backup')).toBe('0')
+    expect(await setting('last-backup-at')).toBe('2026-12-13T08:00:00.000Z')
+    expect(await setting('changed-since-backup')).toBe('0')
     expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])
   })
 
@@ -447,12 +458,12 @@ describe('holdsNoData', () => {
   })
 })
 
-/** After the writes that are waiting, the watcher's own among them. */
+// An empty write waits behind the others, the watcher's own among them.
 const settled = () => powerSync.writeTransaction(async () => {})
 
 const changed = async () => {
   await settled()
-  return setting('changed_since_backup')
+  return setting('changed-since-backup')
 }
 
 const write = (sql: string) => powerSync.writeTransaction((write) => write.execute(sql))
@@ -482,7 +493,7 @@ describe('watchForChanges', () => {
   it('takes no note of a restore, though it writes every table', async () => {
     await enterData()
     const file = await backUp()
-    await saveSetting('changed_since_backup', '1')
+    await saveSetting('changed-since-backup', '1')
 
     await restoreBackup(file)
 

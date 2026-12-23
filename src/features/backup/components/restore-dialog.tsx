@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useRef } from 'react'
 import { useHoldShortcuts } from '@/shared/commands/commands'
-import { dayText } from '@/shared/date/calendar-date'
+import { dateTimeText, dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
@@ -77,9 +77,7 @@ function Summary({ summary, savesCopy }: SummaryProps) {
       </Dialog.Description>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         <dt className="text-muted">Made on</dt>
-        <dd className="text-right">
-          {new Date(madeAt).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })}
-        </dd>
+        <dd className="text-right">{dateTimeText(madeAt)}</dd>
         <dt className="text-muted">Transactions</dt>
         <dd className="text-right tabular-nums">{transactions.toLocaleString('en-US')}</dd>
         <dt className="text-muted">Last transaction</dt>

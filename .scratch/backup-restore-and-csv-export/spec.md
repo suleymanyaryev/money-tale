@@ -95,15 +95,15 @@ The app lives at one permanent hosted address. I install it from there on the la
 - The database version travels in the top of the file, not as `app_meta` rows.
 - All tables are read in one write transaction that also turns "changed since the last backup" off, so the file is one moment of the data and a change that it lacks turns the flag on again.
 - The file name is `money-tale-<today>.json`. The safety copy is `money-tale-<today>-before-restore.json` (settled).
-- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup. The flag is already off from reading the tables.
+- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup. The flag is already off from reading the tables, and goes on again if the file cannot be made or its download cannot start.
 
 ### Reading and checking a file
 
 A pure function takes the file's text and the app's schema and database version, and returns either the checked backup with its summary, or a refusal with its reason. Nothing is written before it succeeds.
 
 - **Not a backup:** the text is not JSON, or the marker is missing. Message: this is not a Money Tale backup.
-- **Damaged** (settled): the marker is there but the shape is wrong: `tables` is missing, a table is not a list of rows, a row has no id, or a value is not of its column's type (text, whole number, number, or empty). There is no checksum, and ids are not checked against the rows they point to.
-- **Newer** (settled): the file's database version is higher than the app's, or the file holds a table or a column the app does not know. Message: update the app first. The second half matters because a new table or column needs no migration here.
+- **Damaged** (settled): the marker is there but the shape is wrong: `tables` is missing, a table is not a list of rows, a row has no id, a value is not of its column's type (text, whole number, number, or empty), or a wallet or a rate has no currency. There is no checksum, and ids are not checked against the rows they point to.
+- **Newer** (settled): the file's database version is higher than the app's, or the file holds a table or a column the app does not know, or a currency the app does not know, in a wallet, a rate, the main currency or an original amount. Message: update the app first. The last two matter because a new table, column or currency needs no migration here.
 - **Older:** a table or column the app knows and the file lacks is read as no rows or an empty value. A lower database version is fine.
 
 The summary is worked out from the file alone: the time it was made, the number of transactions, each wallet that is not archived with its balance (opening balance plus its transactions) in its currency, and the date of the last transaction.
@@ -115,6 +115,7 @@ The summary is worked out from the file alone: the time it was made, the number 
 - Replacing is one write transaction: delete every row of every table that a backup holds, insert the file's rows, set the database version to the file's, and run the app's migrations from there. A failure changes nothing. Running the migrations is what makes an older file restore.
 - `settings` rows are kept, with these changes in the same write (settled): "changed since the last backup" off, the time of the last backup set to the time the file was made, and the add pane's remembered wallet, the unsent quick-line text and the open receipt cleared, because they may point at rows that are gone. So a restore also closes the open receipt, which the user accepted on 2026-12-23. The theme, the reminder days and the add pane's date stay.
 - The fact "stored on this device since" stays the device's own.
+- Every other open tab reloads once the restore is written, since its batch, fields and lists are of the data before, and a wallet that is gone crashes it.
 - The Undo message is cleared, since what it would undo is gone. Stores that hold a chosen row are left alone, as pages already cope with a chosen row that was deleted.
 - There is no undo of a restore. The safety copy is the way back.
 

@@ -5,7 +5,6 @@ import { daysSince, isReminderDue } from '../logic/backup-due'
 import { backUpNow } from '../utils/back-up-now'
 import { BackupReminder } from './backup-reminder'
 
-/** The reminder line, and nothing while no backup is due. */
 export function DueBackupReminder() {
   const today = useToday()
   const stored = useLiveQuery(reminderQuery)?.[0]

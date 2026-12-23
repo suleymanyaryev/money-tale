@@ -1,9 +1,10 @@
+import type { Backup, BackupData } from '@/shared/backup/backup'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
 import { appSchema } from './schema'
 import { quickLineTextKey, rememberedWalletKey } from './setting-keys'
-import { metaQuery, saveSetting, settingQuery, writeSetting } from './settings'
+import { metaQuery, readSetting, saveSetting, settingQuery, writeSetting } from './settings'
 
 /** Device settings and the facts about this database stay here. A later table is backed up by default. */
 const deviceTables = new Set(['settings', 'app_meta'])
@@ -19,24 +20,27 @@ export const backupColumns: Record<string, Record<string, string>> = Object.from
 
 export const latestVersion = migrations.at(-1)!.version
 
-const lastBackupKey = 'last_backup_at'
-const changedKey = 'changed_since_backup'
-const reminderDaysKey = 'backup_reminder_days'
+const lastBackupKey = 'last-backup-at'
+const changedKey = 'changed-since-backup'
+const reminderDaysKey = 'backup-reminder-days'
 
 /**
- * Reads everything for a file and notes that nothing changed since. One write does both, so the file
- * is one moment of the data, and a change that the file lacks is noted again after it.
+ * One write reads the tables and turns the flag off, so the file is one moment of the data, and a
+ * change that the file lacks is noted again after it.
  */
 export function takeBackupData() {
   return powerSync.writeTransaction(async (tx) => {
-    const tables: Record<string, Record<string, unknown>[]> = {}
+    const tables: BackupData['tables'] = {}
     for (const { viewName } of backupTables) {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
+    const wasChanged = (await readSetting(tx, changedKey)) === '1'
     await writeSetting(tx, changedKey, '0')
-    return { databaseVersion: await readVersion(tx), tables }
+    return { databaseVersion: await readVersion(tx), tables, wasChanged }
   })
 }
+
+export const noteChange = () => saveSetting(changedKey, '1')
 
 export const saveLastBackup = (madeAt: string) => saveSetting(lastBackupKey, madeAt)
 
@@ -49,7 +53,7 @@ export function watchForChanges() {
     {
       onChange: async ({ changedTables }) => {
         if (changedTables.every((name) => !name.endsWith('local_app_meta'))) {
-          await saveSetting(changedKey, '1')
+          await noteChange()
         }
       },
     },
@@ -75,15 +79,8 @@ export async function holdsNoData() {
 /** Each may name rows that the restore removes. */
 const forgotten = [rememberedWalletKey, quickLineTextKey, openKey]
 
-/** A table that the backup lacks gets no rows, and a column that a row lacks stays empty. */
-interface Restored {
-  databaseVersion: number
-  createdAt: string
-  tables: Record<string, Record<string, unknown>[]>
-}
-
-/** Replaces the data with a checked backup, in one write, so a failure changes nothing. */
-export function restoreBackup({ databaseVersion, createdAt, tables }: Restored, list = migrations) {
+// One write, so a failure changes nothing.
+export function restoreBackup({ databaseVersion, createdAt, tables }: Backup, list = migrations) {
   return powerSync.writeTransaction(async (tx) => {
     for (const { viewName, columns } of backupTables) {
       await tx.execute(`DELETE FROM ${viewName}`)
@@ -117,10 +114,4 @@ export const reminderQuery = db.selectNoFrom([
   metaQuery('created_at').as('createdAt'),
 ])
 
-export async function readLastBackup() {
-  const row = await powerSync.getOptional<{ value: string }>(
-    'SELECT value FROM settings WHERE id = ?',
-    [lastBackupKey],
-  )
-  return row?.value
-}
+export const readLastBackup = () => readSetting(powerSync, lastBackupKey)

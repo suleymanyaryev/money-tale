@@ -101,6 +101,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/date`: today's calendar date on the device and how a date and a time are written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
+- `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
 - `shared/download`: saving a text as a file through the browser's download
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form

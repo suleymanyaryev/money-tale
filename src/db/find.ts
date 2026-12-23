@@ -154,7 +154,6 @@ export const findQuery = (filters: Filter[]) =>
     .orderBy('date', 'desc')
     .orderBy('created_at')
 
-/** One row for each match, with names in place of ids, in the order of the list. */
 const csvRowsQuery = (filters: Filter[]) =>
   db
     .selectFrom('transactions')

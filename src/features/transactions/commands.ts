@@ -46,7 +46,7 @@ export function useTransactionsCommands() {
   const hasDraft = useSearchLine((state) => state.draft !== '')
   const toList = useSearchLine((state) => state.toList)
   const searching = onPage && (hasFilters || hasDraft)
-  const hasMatches = useSearchLine((state) => state.applied.length > 0)
+  const isSearchOn = useSearchLine((state) => state.applied.length > 0)
   const today = useToday()
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
@@ -148,7 +148,7 @@ export function useTransactionsCommands() {
       {
         id: 'export-matches',
         title: 'Export the matches as CSV',
-        usable: hasMatches,
+        usable: isSearchOn,
         run: () => void exportMatches(),
       },
       {
@@ -214,7 +214,8 @@ export function useTransactionsCommands() {
               title: 'Transaction: take out of the receipt',
               run: () => {
                 goToList()
-                void takeOut(inReceiptId)
+                // With no current transaction, the line is the one selected in the grid.
+                void takeOut(inReceiptId, currentId === undefined)
               },
             },
           ]
@@ -326,10 +327,10 @@ export function useTransactionsCommands() {
     date,
     dateMonth,
     gridRowId,
-    hasMatches,
     inForm,
     inGrid,
     inReceiptId,
+    isSearchOn,
     lastRow,
     navigate,
     onPage,

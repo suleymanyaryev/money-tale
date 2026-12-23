@@ -34,7 +34,6 @@ const bare: CsvRow = {
   transferId: null,
 }
 
-/** The line of one row, without the mark, the header and the last line break. */
 const line = (row: Partial<CsvRow>) => matchesCsv([{ ...bare, ...row }]).split('\r\n', 2)[1]
 
 describe('the text of the file', () => {

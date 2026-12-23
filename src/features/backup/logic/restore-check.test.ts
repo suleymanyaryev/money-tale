@@ -11,8 +11,16 @@ const app = {
       position: 'INTEGER',
       archived: 'INTEGER',
     },
-    transactions: { wallet_id: 'TEXT', date: 'TEXT', amount: 'INTEGER', rate: 'REAL' },
+    transactions: {
+      wallet_id: 'TEXT',
+      date: 'TEXT',
+      amount: 'INTEGER',
+      rate: 'REAL',
+      original_currency: 'TEXT',
+    },
     tags: { name: 'TEXT' },
+    rates: { currency: 'TEXT' },
+    data_settings: { value: 'TEXT' },
   },
 }
 
@@ -139,6 +147,14 @@ describe('a file that is refused', () => {
     ['has a whole number too large to keep exactly', row({ amount: 2 ** 60 })],
     ['has text where a rate belongs', row({ rate: '19.5' })],
     ['has a value that is neither text nor a number', row({ date: true })],
+    [
+      'has a wallet without a currency',
+      file({ tables: { wallets: [{ id: 'cash', name: 'Cash' }] } }),
+    ],
+    [
+      'has a rate with an empty currency',
+      file({ tables: { rates: [{ id: '1', currency: null }] } }),
+    ],
   ])('is damaged when it %s', (_, text) => {
     expect(check(text)).toEqual(refused('damaged'))
   })
@@ -151,6 +167,15 @@ describe('a file that is refused', () => {
     [
       'has a wallet in a currency the app does not know',
       file({ tables: { wallets: [{ ...cash, currency: 'CHF' }] } }),
+    ],
+    [
+      'has a main currency the app does not know',
+      file({ tables: { data_settings: [{ id: 'main_currency', value: 'CHF' }] } }),
+    ],
+    ['has an original currency the app does not know', row({ original_currency: 'CHF' })],
+    [
+      'has a rate of a currency the app does not know',
+      file({ tables: { rates: [{ id: '1', currency: 'CHF' }] } }),
     ],
   ])('is from a newer app when it %s', (_, text) => {
     expect(check(text)).toEqual(refused('newer'))
