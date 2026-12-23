@@ -4,7 +4,7 @@ A personal finance tracker for the web. It works offline and keeps its data on y
 
 ## Run it
 
-Needs Node 24 and pnpm.
+Needs Node 24, pnpm, and Bun 1.5 for type checks, formatting and quick tests. `mise install` gets the Node and Bun versions in `mise.toml`.
 
 ```sh
 pnpm install
@@ -16,6 +16,7 @@ pnpm preview    # serves the build, with offline support
 ## Check it
 
 ```sh
+pnpm test:fast           # unit tests in Bun, for quick feedback
 pnpm check               # import cycles, unused code, types, tests, lint and story tests
 pnpm build && pnpm e2e   # needs Chrome, and `pnpm exec playwright install webkit` once
 pnpm storybook           # the components, in light and dark

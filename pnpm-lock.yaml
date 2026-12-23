@@ -153,9 +153,6 @@ importers:
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       storybook:
         specifier: ^11.0.7
         version: 11.0.7(@types/react@19.3.4)(prettier@3.10.3)(react@19.3.1)
