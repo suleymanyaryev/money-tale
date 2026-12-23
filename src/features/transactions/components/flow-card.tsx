@@ -20,7 +20,7 @@ export function FlowCard({ title, names, inflow, outflow, net, currency }: FlowC
       aria-label={title}
       className="rounded-xl border border-edge bg-surface px-3.5 py-2.5 text-xs text-muted"
     >
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="flex flex-wrap gap-x-2 gap-y-1 *:grow *:basis-[30%]">
         <div>
           <dt>{names[0]}</dt>
           <dd className="text-sm font-bold text-good tabular-nums">{signed(inflow, currency)}</dd>
