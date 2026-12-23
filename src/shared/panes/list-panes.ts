@@ -30,3 +30,13 @@ export function enterRow(event: KeyboardEvent, chosen: boolean, choose: () => vo
   moveToPaneOnceShown(2)
   choose()
 }
+
+/** The row that an arrow key moves to. None at either end, and for any other key. */
+export function arrowRow<Row>(event: KeyboardEvent, rows: Row[], index: number) {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+  if (!step) {
+    return
+  }
+  event.preventDefault()
+  return rows[index + step]
+}

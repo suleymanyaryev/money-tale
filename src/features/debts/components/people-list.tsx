@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { enterRow } from '@/shared/panes/list-panes'
+import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
 import { PersonRow } from './person-row'
@@ -15,15 +15,11 @@ export function PeopleList({ people }: { people: PersonWithDebts[] }) {
       enterRow(event, chosenId === id, () => useChosenPerson.setState({ chosen: id }))
       return
     }
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-    if (!step) {
-      return
-    }
-    event.preventDefault()
-    const next = people[index + step]
+    const next = arrowRow(event, people, index)
     if (!next) {
       return
     }
+
     useChosenPerson.setState({ chosen: next.id })
     document.querySelector<HTMLElement>(`#person-${next.id}`)?.focus()
   }

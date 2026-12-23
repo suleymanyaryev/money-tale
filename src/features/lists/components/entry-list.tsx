@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { oneWord } from '@/shared/names/one-word'
-import { enterRow } from '@/shared/panes/list-panes'
+import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -22,15 +22,11 @@ export function EntryList({ entries, marker }: EntryListProps) {
       enterRow(event, chosenId === id, () => chooseEntry(id))
       return
     }
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-    if (!step) {
-      return
-    }
-    event.preventDefault()
-    const next = entries[index + step]
+    const next = arrowRow(event, entries, index)
     if (!next) {
       return
     }
+
     chooseEntry(next.id)
     document.querySelector<HTMLElement>(`#entry-${next.id}`)?.focus()
   }
