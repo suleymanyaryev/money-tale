@@ -1394,6 +1394,12 @@ describe('the cells of a debt transaction', () => {
     expect(readCell('amount', text, lists, lent)).toEqual({ ok: false, reason })
   })
 
+  it('suggest no shop and no event in More', () => {
+    const folded = { ...lists, folded: true }
+    expect(typedName('more', '^ram', { ...folded, noNamesInMore: true })).toBeUndefined()
+    expect(typedName('more', 'shop:ak', { ...folded, noNamesInMore: true })).toBeUndefined()
+  })
+
   it('hold exactly one person', () => {
     expect(readCell('people', '@my_wife', lists, lent)).toEqual({
       ok: true,

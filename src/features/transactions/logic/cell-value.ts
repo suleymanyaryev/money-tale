@@ -130,6 +130,8 @@ interface NamedLists {
   onReceipt?: boolean
   /** The More cell holds the event and the note too, as the grid has no room for their columns. */
   folded?: boolean
+  /** The row is a debt transaction or a transfer, which has no shop and no event. */
+  noNamesInMore?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -522,9 +524,12 @@ const changeOf = {
 
 function markersOf(
   field: CellField,
-  { onReceipt, folded }: Pick<NamedLists, 'onReceipt' | 'folded'>,
+  { onReceipt, folded, noNamesInMore }: Pick<NamedLists, 'onReceipt' | 'folded' | 'noNamesInMore'>,
 ): Marker[] {
   if (field === 'more') {
+    if (noNamesInMore) {
+      return []
+    }
     return [...(onReceipt ? [] : ['shop' as const]), ...(folded ? ['event' as const] : [])]
   }
   const marker = markerOfField[field]
