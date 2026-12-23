@@ -20,7 +20,11 @@ export function MatchesTotal({ count, ...flows }: MatchesTotalProps) {
         <p className="font-semibold tabular-nums">
           {count.toLocaleString('en-US')} {count === 1 ? 'match' : 'matches'}
         </p>
-        <Button onClick={() => void exportMatches()}>
+        <Button
+          // Leaving the search line takes its hint away, which would move this button mid-click.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void exportMatches()}
+        >
           <Download size={14} aria-hidden /> CSV
         </Button>
         <AddButton />
