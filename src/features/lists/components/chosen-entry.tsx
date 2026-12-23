@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { useLiveQuery } from '@/db/use-live-query'
-import { DebtsLink } from '@/features/debts'
+import { PersonDebtsLink } from '@/features/debts'
 import { Button } from '@/shared/ui/button'
 import type { Entry } from '../logic/entries'
 import { chooseEntry } from '../utils/choose-entry'
@@ -30,7 +30,7 @@ export function ChosenEntry({ list, entry, entries }: ChosenEntryProps) {
           entry={entry}
           entries={entries}
           noun={list.noun}
-          debts={list === lists.people && <DebtsLink personId={entry.id} />}
+          debts={list === lists.people && <PersonDebtsLink personId={entry.id} />}
           latest={latest ?? []}
           check={list.check}
           onSave={(draft) => list.save(entry.id, draft)}

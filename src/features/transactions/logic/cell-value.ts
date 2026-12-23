@@ -23,7 +23,7 @@ import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
 import { dayHelp, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
-import { readSignedAmount, signedAmountText } from './signed-amount'
+import { readSignedAmount, editableSignedAmount } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
@@ -578,7 +578,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
         return ''
       }
       return row.categoryId === debtCategory.id
-        ? signedAmountText(row.amount, lists.currency)
+        ? editableSignedAmount(row.amount, lists.currency)
         : editableAmount(Math.abs(row.amount), lists.currency)
     }
     case 'category': {

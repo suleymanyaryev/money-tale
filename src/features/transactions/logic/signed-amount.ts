@@ -20,5 +20,5 @@ export function readSignedAmount(typed: string, currency: CurrencyCode): SignedA
   return amount.ok ? { ...amount, direction: typed.startsWith('+') ? 'in' : 'out' } : amount
 }
 
-export const signedAmountText = (minor: number, currency: CurrencyCode) =>
+export const editableSignedAmount = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${editableAmount(minor, currency)}`

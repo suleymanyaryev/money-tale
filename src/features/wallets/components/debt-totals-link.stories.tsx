@@ -1,9 +1,9 @@
 import preview from '../../../../.storybook/preview'
 import { withRouter } from '../../../../.storybook/with-router'
-import { DebtsLink } from './debts-link'
+import { DebtTotalsLink } from './debt-totals-link'
 
 const meta = preview.meta({
-  component: DebtsLink,
+  component: DebtTotalsLink,
   args: { mainCurrency: 'TMT' },
   decorators: [(Story) => <div className="w-90 bg-sunk p-3.5">{Story()}</div>, withRouter],
 })

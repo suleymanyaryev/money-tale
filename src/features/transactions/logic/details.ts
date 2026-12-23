@@ -12,7 +12,7 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
-import { signedAmountText } from './signed-amount'
+import { editableSignedAmount } from './signed-amount'
 
 export const detailFields = [
   'item',
@@ -39,7 +39,7 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
-export const debtFields = [
+export const debtDetailFields = [
   'people',
   'amount',
   'wallet',
@@ -248,7 +248,7 @@ export function asQuickLine(
     return [
       `/${debtCategory.name}`,
       peopleText(row.personIds, people),
-      signedAmountText(row.amount, wallet.currency),
+      editableSignedAmount(row.amount, wallet.currency),
       `$${oneWord(wallet.name)}`,
       originalAmountWord(row),
       tagsText(row.tagIds, tags),

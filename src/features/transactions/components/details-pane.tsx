@@ -10,7 +10,7 @@ import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
-  debtFields,
+  debtDetailFields,
   detailDate,
   detailFields,
   impliedRateText,
@@ -67,9 +67,9 @@ export function DetailsPane({
       (field !== 'refund' || category?.kind === 'expense') &&
       (field !== 'rate' || wallet.currency !== rates.main),
   )
-  const fields = isDebt ? debtFields : ordinaryFields
+  const fields = isDebt ? debtDetailFields : ordinaryFields
   const { current, focusRef, onKeyDown, endEdit } = useDetailsFields<DetailField>(
-    isDebt ? debtFields : detailFields,
+    isDebt ? debtDetailFields : detailFields,
     fields,
   )
   const productName = names.products.find(({ id }) => id === row.productId)?.name
