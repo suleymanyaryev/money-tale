@@ -9,6 +9,7 @@ const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
   ['transfer', { name: 'Transfer', icon: 'repeat', color: 'slate' }],
+  ['correction', { name: 'Correction', icon: 'coins', color: 'slate' }],
 ])
 const itemNames = new Map([
   ['potato', 'Potato'],
@@ -363,6 +364,26 @@ export const TheOtherWalletsHalf = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('From Cash')).toBeVisible()
     await expect(canvas.getByText('+520.00 TMT')).toBeVisible()
+  },
+})
+
+export const ACorrectionEachWay = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { categoryId: 'correction', amount: -1250 }),
+        row('b', { categoryId: 'correction', amount: 700, walletId: 'home' }),
+      ],
+      -550,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: /Correction\s*Cash\s*−12\.50 TMT/ }),
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole('button', { name: /Correction\s*Home Balance\s*\+7\.00 TMT/ }),
+    ).toBeVisible()
   },
 })
 

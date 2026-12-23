@@ -1,6 +1,6 @@
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount } from '@/shared/money/money'
-import { unsignedAmount } from './amount-text'
+import { unsignedAmount } from '@/shared/money/amount-text'
 
 export function readOriginalAmount(
   text: string,

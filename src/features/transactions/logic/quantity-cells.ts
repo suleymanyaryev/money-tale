@@ -15,7 +15,7 @@ import type { LastUsed } from './quick-line'
 import { wordsOf, type Product } from './read-pieces'
 import { quantityText } from './quantity-text'
 import { pickUnitHelp, readQuantity, typedSizeUnit } from './read-quantity'
-import { sumAmount } from './sum-amount'
+import { sumAmount } from '@/shared/money/sum-amount'
 
 interface Lists {
   units: Unit[]

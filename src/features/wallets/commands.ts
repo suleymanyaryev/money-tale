@@ -6,6 +6,7 @@ import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { useChosenWallet } from './stores/chosen-wallet'
 import { focusWallet } from './utils/focus-wallet'
+import { requestCount } from './utils/request-count'
 import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -52,6 +53,14 @@ export function useWalletCommands() {
         title: 'Move wallet down',
         shortcut: 'alt+arrowdown',
         run: () => moveChosen('down'),
+      },
+      {
+        id: 'count-wallet',
+        title: 'Count wallet',
+        shortcut: 'prefix m',
+        shortcutPage: '/wallets',
+        usable: chosen !== undefined && archived === 0,
+        run: requestCount,
       },
       // Only for a wallet that is in the list, so the palette never offers what cannot happen.
       ...(chosen && archived === 0

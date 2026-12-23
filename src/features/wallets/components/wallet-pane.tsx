@@ -1,18 +1,34 @@
 import { ArchiveRestore } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
+import { Amount } from './amount'
+import { WalletCount } from './wallet-count'
 import { WalletForm, type WalletFormProps } from './wallet-form'
 
 interface WalletPaneProps extends WalletFormProps {
   /** Missing for a new wallet. */
   wallet?: WalletFormProps['wallet'] & { archived?: number }
   onBringBack?: () => void
+  onCount?: (counted: number) => Promise<void>
 }
 
 /** Give it a new `key` for each wallet, so that the fields start again. */
-export function WalletPane({ onBringBack, ...formProps }: WalletPaneProps) {
+export function WalletPane({ onBringBack, onCount, ...formProps }: WalletPaneProps) {
   const { wallet } = formProps
   if (!wallet?.archived) {
-    return <WalletForm {...formProps} />
+    return (
+      <div className="grid max-w-md gap-5">
+        <div>
+          <h2 className="text-lg font-bold">{wallet?.name ?? 'New wallet'}</h2>
+          {wallet && (
+            <p className="mt-1 text-3xl font-bold">
+              <Amount minor={wallet.balance} currency={wallet.currency} />
+            </p>
+          )}
+        </div>
+        {wallet && onCount && <WalletCount wallet={wallet} onCount={onCount} />}
+        <WalletForm {...formProps} />
+      </div>
+    )
   }
   return (
     <div className="grid max-w-md gap-5">
