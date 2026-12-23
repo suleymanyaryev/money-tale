@@ -22,13 +22,13 @@
 
 ## Done when
 
-- [ ] Every filter in the scope works alone and together with the others
-- [ ] The total of the matches is shown and changes with the filters
-- [ ] The "to finish" list opens with one shortcut, and a line leaves it when its mark is cleared
-- [ ] Changing the category of fifty selected transactions is one action and one undo
-- [ ] A transfer found through one wallet shows that wallet's half, and editing it changes both halves
-- [ ] Changing many at once refuses a change a kind of row may not have, such as an item on a transfer
-- [ ] The search stays quick with 20,000 transactions
+- [x] Every filter in the scope works alone and together with the others
+- [x] The total of the matches is shown and changes with the filters
+- [x] The "to finish" list opens with one shortcut, and a line leaves it when its mark is cleared
+- [x] Changing the category of fifty selected transactions is one action and one undo
+- [x] A transfer found through one wallet shows that wallet's half, and editing it changes both halves
+- [x] Changing many at once refuses a change a kind of row may not have, such as an item on a transfer
+- [x] The search stays quick with 20,000 transactions
 
 ## Tables released
 

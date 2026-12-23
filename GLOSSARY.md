@@ -155,6 +155,14 @@ _Avoid_: Description, comment
 One typed line that fills the fields of one **Transaction** or **Transfer** at once. Only the fields are kept, never the typed text.
 _Avoid_: Shorthand, one-liner, command
 
+**Filter**:
+One field and one value that a **Transaction** is searched by, such as the **Tag** home-ag or an amount of at least 50. Filters of different fields must all match, and of several in one field any may.
+_Avoid_: Condition, criterion, query
+
+**Selection**:
+The **Transactions** the user has picked in the list to change or delete together. A **Transfer** is in it whole, and the one transaction whose details are open is not a selection.
+_Avoid_: Marked transactions, bulk, batch
+
 ### Keyboard
 
 **Page**:
