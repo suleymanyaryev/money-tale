@@ -20,6 +20,6 @@ Spec: `../spec.md` (Testing Decisions, 4; Settled with variant B, 11; "Done-when
 
 ## Comments
 
-- The prototype box is open on purpose: the user has not been asked yet, so the branch `prototype/m09-debts` and its worktree are still there.
+- The prototype box is still open: the user agreed on 2026-12-23 to delete the branch `prototype/m09-debts` and its worktree, but a dev server of theirs still runs from it.
 - The history table on the Debts page was wider than its box at a window width of 1280. "Balance after" now wraps and the cells have less padding. On a phone the table still scrolls sideways inside its box; the page itself does not.
 - The story tests did not fail on an empty Vite cache but on an older one: Vite then does not look for dependencies again, so the first story that uses one (here `@tanstack/react-router`) makes it reload during the run. The story projects now look for them on every run (`optimizeDeps.force` in `vitest.config.ts`).
