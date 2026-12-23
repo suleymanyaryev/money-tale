@@ -18,10 +18,30 @@ export const extendSelection = (ids: string[]) =>
 
 export const dropSelection = () => useSelection.setState({ ids: [] })
 
+/** For a list that gives its place to another. */
+export const leaveList = () =>
+  useSelection.setState(({ listNumber }) => ({ ids: [], listNumber: listNumber + 1 }))
+
 /** On a phone the pane that showed the selection is over the list. */
 export function leaveSelection() {
   dropSelection()
   useList.setState({ paneOpen: false })
+}
+
+export function deselect(ids: string[]) {
+  const gone = new Set(ids)
+  const left = useSelection.getState().ids.filter((id) => !gone.has(id))
+  if (left.length > 0) {
+    selectIds(left)
+  } else {
+    leaveSelection()
+  }
+}
+
+/** Puts the keyboard in the change form. */
+export function askForChange() {
+  useList.setState({ searchFormOpen: false, paneOpen: true })
+  useSelection.setState({ changeAsked: true })
 }
 
 export function askForAll() {

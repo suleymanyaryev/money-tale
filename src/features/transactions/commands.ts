@@ -32,7 +32,7 @@ import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
-import { askForAll } from './utils/select-rows'
+import { askForAll, askForChange } from './utils/select-rows'
 import { isDebt } from './logic/is-debt'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -274,6 +274,14 @@ export function useTransactionsCommands() {
         shortcutPage: '/',
         usable: chosenId !== undefined && activePane !== 3 && !inForm && !selecting,
         run: () => deleteChosen(chosenId!),
+      },
+      {
+        id: 'change-selection',
+        title: 'Selected transactions: change',
+        shortcut: 'prefix e',
+        shortcutPage: '/',
+        usable: selecting,
+        run: askForChange,
       },
       {
         id: 'delete-selection',

@@ -252,6 +252,7 @@ export function TransactionsPage() {
             walletId={list.walletId}
             wallets={walletsById}
             mainCurrency={main.code}
+            categories={categories}
           />
         )}
         {shows === 'details' && (

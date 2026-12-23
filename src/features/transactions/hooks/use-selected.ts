@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { leftOver } from '../logic/selection'
 import { useSelection } from '../stores/selection'
-import { dropSelection } from '../utils/select-rows'
+import { leaveList } from '../utils/select-rows'
 
 /**
  * The selected ones of the rows. `key` changes when the list becomes another one, with other
@@ -10,7 +10,7 @@ import { dropSelection } from '../utils/select-rows'
 export function useSelected<Row extends { id: string }>(rows: Row[], key: string) {
   const ids = new Set(useSelection((state) => state.ids))
   const listedRef = useRef(new Set<string>())
-  useEffect(() => dropSelection, [key])
+  useEffect(() => leaveList, [key])
   useEffect(() => {
     const before = listedRef.current
     listedRef.current = new Set(rows.map(({ id }) => id))

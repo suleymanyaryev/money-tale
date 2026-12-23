@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import type { ComponentProps, KeyboardEvent } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -10,26 +10,35 @@ import { matchesTotal } from '../logic/matches-total'
 import { useList } from '../stores/list'
 import { deleteSelection } from '../utils/delete-selection'
 import { BackToList } from './back-to-list'
+import { ChangeForm } from './change-form'
 import { focusList } from '../utils/focus-list'
 import { focusSelection, leaveSelection } from '../utils/select-rows'
 
 interface SelectionPaneProps {
-  rows: Parameters<typeof matchesTotal>[0]
+  rows: (Parameters<typeof matchesTotal>[0][number] & { id: string })[]
   /** The wallet the list shows, or all wallets when undefined. */
   walletId: string | undefined
   wallets: Map<string, { currency: CurrencyCode }>
   mainCurrency: CurrencyCode
+  categories: ComponentProps<typeof ChangeForm>['categories']
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  if (!matchesShortcut(event, 'escape')) {
+  // The suggestions have used it to close.
+  if (event.defaultPrevented || !matchesShortcut(event, 'escape')) {
     return
   }
   event.preventDefault()
   focusList()
 }
 
-export function SelectionPane({ rows, walletId, wallets, mainCurrency }: SelectionPaneProps) {
+export function SelectionPane({
+  rows,
+  walletId,
+  wallets,
+  mainCurrency,
+  categories,
+}: SelectionPaneProps) {
   const paneOpen = useList((state) => state.paneOpen)
   const { count, net } = matchesTotal(rows, !walletId)
   const currency = walletId ? wallets.get(walletId)!.currency : mainCurrency
@@ -57,6 +66,7 @@ export function SelectionPane({ rows, walletId, wallets, mainCurrency }: Selecti
             {signedAmount(net, currency)}
           </span>
         </div>
+        <ChangeForm rows={rows} categories={categories} />
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void deleteSelection()}>Delete</Button>
           <Button onClick={leaveSelection}>Clear selection</Button>
@@ -72,6 +82,10 @@ export function SelectionPane({ rows, walletId, wallets, mainCurrency }: Selecti
             <Kbd shortcut="prefix a" />
           </span>{' '}
           all ·{' '}
+          <span className="text-ink">
+            <Kbd shortcut="prefix e" />
+          </span>{' '}
+          change ·{' '}
           <span className="text-ink">
             <Kbd shortcut="prefix d" />
           </span>{' '}
