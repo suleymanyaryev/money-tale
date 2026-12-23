@@ -59,6 +59,8 @@ type Query = () => unknown[]
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const useLiveQuery = (query: Query | undefined) => {
+    // The compiler would keep the answer of a query after the stored rows change.
+    'use no memo'
     useSyncExternalStore(changed.subscribe, () => changed.state.version)
     return query?.()
   }
@@ -75,11 +77,14 @@ vi.mock('@/db/find', () => ({
   findQuery: (filters: { field: string; value: string }[]) => () =>
     stored.rows.filter((row) =>
       filters.every(({ field, value }) => {
+        if (field === 'text') {
+          return row.note.toLowerCase().includes(value.toLowerCase())
+        }
         if (field === 'from') {
           return row.date >= value
         }
-        return field === 'text'
-          ? row.note.toLowerCase().includes(value.toLowerCase())
+        return field === 'finish'
+          ? row.toFinish
           : [row.walletId, row.categoryId, ...(JSON.parse(row.tagIds) as string[])].includes(value)
       }),
     ),
@@ -595,6 +600,150 @@ describe('the list of a search', () => {
     expect(listed()).toHaveLength(120)
     await user.keyboard('{ArrowDown}')
     expect(focused()).toBe('transaction-t60')
+  })
+})
+
+const marked = (id: string, date: string, extra?: Partial<Row>) =>
+  row(id, date, `about ${id}`, { toFinish: 1, ...extra })
+
+const change = (id: string, changes: Partial<Row>) =>
+  act(() => {
+    stored.rows = stored.rows.map((one) => (one.id === id ? { ...one, ...changes } : one))
+    changed.tell()
+  })
+
+/** Clears or sets the mark in the details of the row with the keyboard, and goes back. */
+async function switchMark(user: ReturnType<typeof userEvent.setup>) {
+  act(() => useDetails.setState({ field: 'finish' }))
+  await user.keyboard('{Enter}{Enter}')
+}
+
+describe('the "to finish" list', () => {
+  beforeEach(() => {
+    stored.rows = [
+      row('done', '2026-12-18', 'done'),
+      marked('a', '2026-12-17'),
+      marked('b', '2026-12-16'),
+      marked('c', '2026-11-05'),
+      marked('d', '2025-01-02'),
+    ]
+  })
+
+  it('comes with prefix q in place of all filters, with the keyboard on the first match', async () => {
+    const { user, router } = await search('/taxi #home-ag airp')
+    await user.keyboard('{Escape}{Escape}')
+    await user.keyboard(`${prefix}q`)
+    expect(chipTexts()).toEqual(['to finish'])
+    expect(listed()).toEqual(['a', 'b', 'c', 'd'])
+    expect(focused()).toBe('transaction-a')
+    await waitFor(() => expect(router.state.location.search).toEqual({ finish: ['yes'] }))
+  })
+
+  it('comes from the quick line and from the details of another transaction', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    expect(focused()).toBe('transaction-a')
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await user.keyboard(`${prefix}q`)
+    expect(focused()).toBe('transaction-a')
+    expect(useList.getState().chosen).toBeUndefined()
+  })
+
+  it('comes from any other page', async () => {
+    const { user, router } = await open('/wallets')
+    await user.keyboard(`${prefix}q`)
+    await waitFor(() => expect(focused()).toBe('transaction-a'))
+    expect(chipTexts()).toEqual(['to finish'])
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('waits for the answer before a row has the keyboard', async () => {
+    const { user } = await open('/wallets')
+    stored.late = true
+    await user.keyboard(`${prefix}q`)
+    await waitFor(() => expect(hasFocus(list())).toBe(true))
+    stored.late = false
+    act(() => changed.tell())
+    expect(focused()).toBe('transaction-a')
+  })
+
+  it('is in the palette', async () => {
+    const { user } = await open()
+    await user.keyboard('{Meta>}k{/Meta}to finish{Enter}')
+    await waitFor(() => expect(focused()).toBe('transaction-a'))
+  })
+
+  it('comes from a lone ? in the line, beside the other filters', async () => {
+    await search('/taxi ? ')
+    expect(chipTexts()).toEqual(['/Taxi', 'to finish'])
+    expect(line().value).toBe('')
+  })
+
+  it('loses a line whose mark is cleared, with its details still open, and Down goes on', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(focused()).toBe('transaction-b')
+    await switchMark(user)
+    expect(listed()).toEqual(['a', 'c', 'd'])
+    const details = screen.getByRole('region', { name: 'Transaction' })
+    expect(within(details).getByText('about b')).toBeTruthy()
+
+    await user.keyboard('h')
+    expect(focused()).toBe('transaction-c')
+    expect(within(details).getByText('about b')).toBeTruthy()
+    await user.keyboard('{ArrowDown}')
+    expect(focused()).toBe('transaction-c')
+    expect(useList.getState().chosen).toBe('c')
+
+    await switchMark(user)
+    await user.keyboard('h{ArrowDown}')
+    expect(useList.getState().chosen).toBe('d')
+  })
+
+  it('goes with Up to the line before the one that left', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    act(() => useList.setState({ chosen: 'c' }))
+    change('c', { toFinish: 0 })
+    await user.keyboard('{ArrowUp}')
+    expect(useList.getState().chosen).toBe('b')
+  })
+
+  it('goes on from a row that any other edit takes out of the list', async () => {
+    const { user } = await search('/taxi {Enter}')
+    act(() => useList.setState({ chosen: 'b' }))
+    change('b', { categoryId: 'old-gym' })
+    expect(listed()).toEqual(['done', 'a', 'c', 'd'])
+    await user.keyboard('{ArrowDown}')
+    expect(useList.getState().chosen).toBe('c')
+  })
+
+  it('goes on in a plain month too', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: /about a/ }))
+    change('a', { date: '2026-10-01' })
+    expect(listed()).toEqual(['done', 'b'])
+    await user.keyboard('{ArrowDown}')
+    expect(useList.getState().chosen).toBe('b')
+  })
+
+  it('starts at the first match of another search, and not where the old one was', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    act(() => useList.setState({ chosen: 'c' }))
+    change('c', { toFinish: 0 })
+    await comeBack(user, '/taxi{Enter}{Enter}')
+    await user.keyboard('{ArrowDown}')
+    expect(useList.getState().chosen).toBe('a')
+  })
+
+  it('keeps a line that was given a category', async () => {
+    stored.rows = [marked('a', '2026-12-17', { categoryId: null })]
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    change('a', { categoryId: 'taxi' })
+    expect(listed()).toEqual(['a'])
   })
 })
 

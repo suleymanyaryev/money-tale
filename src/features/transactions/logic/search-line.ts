@@ -3,6 +3,7 @@ import {
   filterMarkers,
   isLimit,
   limitMarkers,
+  toFinishFilter,
   type Filter,
   type FilterLists,
   type NamedField,
@@ -67,6 +68,9 @@ function typedName(word: string) {
 }
 
 function readWord(word: string, lists: FilterLists): ReadWord {
+  if (word === '?') {
+    return { filters: [toFinishFilter] }
+  }
   const typed = typedName(word)
   if (typed) {
     return readName(typed, lists)

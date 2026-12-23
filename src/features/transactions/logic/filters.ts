@@ -3,10 +3,12 @@ export type NamedField = 'category' | 'item' | 'person' | 'tag' | 'event' | 'sho
 export type LimitField = 'from' | 'to' | 'min' | 'max' | 'period'
 
 export interface Filter {
-  field: 'text' | NamedField | LimitField
-  /** As typed, or the id of what is named. */
+  field: 'text' | 'finish' | NamedField | LimitField
+  /** As typed, the id of what is named, or 'yes' for "to finish". */
   value: string
 }
+
+export const toFinishFilter: Filter = { field: 'finish', value: 'yes' }
 
 /** What the filters of each field can name. */
 export type FilterLists = Record<NamedField, { id: string; name: string }[]>
@@ -54,12 +56,18 @@ export const removeFilter = (filters: Filter[], removed: Filter) =>
 export const knownFilters = (filters: Filter[], lists: FilterLists) =>
   filters.filter(
     ({ field, value }) =>
-      field === 'text' || isLimit(field) || lists[field].some(({ id }) => id === value),
+      field === 'text' ||
+      field === 'finish' ||
+      isLimit(field) ||
+      lists[field].some(({ id }) => id === value),
   )
 
 export function filterText({ field, value }: Filter, lists: FilterLists) {
   if (field === 'text') {
     return `“${value}”`
+  }
+  if (field === 'finish') {
+    return 'to finish'
   }
   if (isLimit(field)) {
     return `${limitMarkers[field]}${value}`

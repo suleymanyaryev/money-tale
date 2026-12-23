@@ -8,8 +8,8 @@ Spec: `../spec.md` (To finish; The list while a search is on: a line that stops 
 
 **Status:** ready-for-agent
 
-- [ ] `prefix q` replaces all filters with the "to finish" filter and puts the keyboard on the first match; it is in the palette
-- [ ] A lone `?` in the search line adds the same filter
-- [ ] A line whose mark is cleared leaves the list at once, and its details stay open
-- [ ] Down then goes to the row that came after it, Up to the one before it; this holds for any edit that makes a row stop matching
-- [ ] Giving a category does not clear the mark
+- [x] `prefix q` replaces all filters with the "to finish" filter and puts the keyboard on the first match; it is in the palette
+- [x] A lone `?` in the search line adds the same filter
+- [x] A line whose mark is cleared leaves the list at once, and its details stay open
+- [x] Down then goes to the row that came after it, Up to the one before it; this holds for any edit that makes a row stop matching
+- [x] Giving a category does not clear the mark
