@@ -5,7 +5,8 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
-import { listStops, receiptStop, transactionStop } from '../logic/day-entries'
+import { listedId, listStops, receiptStop, transactionStop } from '../logic/day-entries'
+import { matchesTotal } from '../logic/matches-total'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
 import { usePlace } from '../hooks/use-place'
@@ -15,16 +16,26 @@ import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { enterDetails } from '../utils/details-selection'
 import { focusList } from '../utils/focus-list'
-import { AddButton } from './add-button'
+import { foldReceipt } from '../utils/fold-receipt'
 import { DayCard } from './day-card'
+import { FlowCard } from './flow-card'
 import { ListHeader } from './list-header'
-import { MonthFlowCard } from './month-flow-card'
+import { MatchesTotal } from './matches-total'
 import { MoreMatches } from './more-matches'
 
 interface TransactionsListProps {
   searchLine: ReactNode
   /** Set while a search is on. The cards are then of the matches, and not of the month. */
-  matches: { key: string; hasMore: boolean; drawMore: () => void } | undefined
+  matches:
+    | {
+        key: string
+        /** All of them, also those not drawn. */
+        found: Parameters<typeof matchesTotal>[0]
+        hasMore: boolean
+        drawMore: () => void
+        foldReceipt: typeof foldReceipt
+      }
+    | undefined
   /** False while the cards are still those of the search before. */
   isSettled: boolean
   onClearSearch: () => void
@@ -43,6 +54,8 @@ interface TransactionsListProps {
   names: MarkerNames
   month: string
   cards: DayCardData[]
+  /** Of the chosen transaction, when it is a part of a transfer. */
+  chosenTransferId: string | undefined
   /** The date of the add pane, while it shows. */
   addingDate: string | undefined
   /** The line just entered in the add pane. */
@@ -73,31 +86,31 @@ export function TransactionsList({
   names,
   month,
   cards,
+  chosenTransferId,
   addingDate: dateOfAdding,
   newId: newRowId,
 }: TransactionsListProps) {
   const rows = cards.flatMap((card) => card.rows)
-  // One wallet's list may have the other half of a transfer than the one that was entered or chosen.
-  const listedId = (id: string | undefined) =>
-    id && (rows.find((row) => row.id === id || row.otherId === id)?.id ?? id)
+  const entries = cards.flatMap((card) => card.entries)
+  // The list may have another row of a transfer than the one that was entered or chosen.
+  const shownId = (id: string | undefined) => id && listedId(entries, id)
   // The list of a month goes to what is being added. That of a search stays where the user is.
   const addingDate = matches ? undefined : dateOfAdding
-  const newId = matches ? undefined : listedId(newRowId)
+  const newId = matches ? undefined : shownId(newRowId)
   const chosen = useList((state) => state.chosen)
-  const chosenId = listedId(chosen)
+  const chosenId = shownId(chosen)
   const receiptRow = useList((state) => state.receiptRow)
-  const gridRowId = listedId(useGrid((state) => state.selected?.rowId))
+  const gridRowId = shownId(useGrid((state) => state.selected?.rowId))
   const boxRef = useRef<HTMLDivElement>(null)
   const currency = walletId ? allWallets.get(walletId)!.currency : mainCurrency
-  const stops = cards.flatMap(({ entries }) => listStops(entries))
+  const stops = listStops(entries)
   const chosenStop = chosenId && transactionStop(chosenId)
   const currentStop = receiptRow ? receiptStop(receiptRow) : chosenStop
   const { isListed, stepFrom } = usePlace(
     { key: matches?.key ?? `${month} ${walletId}`, stops, isSettled },
-    { rowId: receiptRow ?? chosen, stop: currentStop },
+    { rowId: receiptRow ?? chosenTransferId ?? chosen, stop: currentStop },
   )
   const tabbableStop = isListed ? currentStop : stepFrom(1)
-  const flows = monthFlows(rows, !walletId)
   const order = rows.map((row) => row.id).join(',')
   const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
   const searchKey = matches?.key
@@ -180,9 +193,7 @@ export function TransactionsList({
       <div className="grid gap-2.5 px-3.5">
         {searchLine}
         {matches ? (
-          <div className="flex">
-            <AddButton />
-          </div>
+          <MatchesTotal {...matchesTotal(matches.found, !walletId)} currency={currency} />
         ) : (
           <ListHeader
             wallets={wallets}
@@ -199,7 +210,14 @@ export function TransactionsList({
         ref={boxRef}
         className="grid min-h-0 auto-rows-min content-start gap-2.5 overflow-auto px-3.5 pb-4"
       >
-        {!matches && <MonthFlowCard {...flows} currency={currency} />}
+        {!matches && (
+          <FlowCard
+            title="Month flows"
+            names={['Inflow', 'Outflow']}
+            {...monthFlows(rows, !walletId)}
+            currency={currency}
+          />
+        )}
         {cards.length === 0 && (
           <p className="py-10 text-center text-muted">
             {matches ? 'Nothing matches.' : 'No transactions this month.'}
@@ -220,6 +238,7 @@ export function TransactionsList({
             gridRowId={gridRowId}
             tabbableStop={tabbableStop}
             adding={card.date === addingDate}
+            onFold={matches?.foldReceipt ?? foldReceipt}
           />
         ))}
         {matches?.hasMore && <MoreMatches key={order} onReach={matches.drawMore} />}

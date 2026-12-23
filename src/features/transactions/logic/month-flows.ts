@@ -1,6 +1,6 @@
 import { rowValue } from './row-value'
 
-type FlowRow = Parameters<typeof rowValue>[0] & { refund: number }
+export type FlowRow = Parameters<typeof rowValue>[0] & { refund: number }
 
 export function monthFlows(rows: FlowRow[], inMain: boolean) {
   let inflow = 0
