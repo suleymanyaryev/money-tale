@@ -691,7 +691,7 @@ export async function removeUnchanged(tx: WriteTx, added: Database['transactions
 }
 
 /** Deletes inside a write that does more. */
-export async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
+async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
   const row = await readTransaction(tx, id)
   if (row.transfer_id) {
     throw new IntegrityError('A part of a transfer cannot be deleted alone.')
