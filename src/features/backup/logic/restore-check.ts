@@ -1,4 +1,4 @@
-import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import { currencies, mainCurrencyKey, type CurrencyCode } from '@/shared/money/currencies'
 
 interface BackupSummary {
   /** An ISO time. */
@@ -96,7 +96,7 @@ function checkTables(tables: Row, columns: App['columns']): Refusal | undefined 
       }
     }
   }
-  return checkCurrencies((tables.wallets ?? []) as Row[])
+  return checkCurrencies(tables as Backup['tables'])
 }
 
 function checkRow(row: unknown, types: Record<string, string>): Refusal | undefined {
@@ -117,9 +117,23 @@ function checkRow(row: unknown, types: Record<string, string>): Refusal | undefi
 }
 
 /** A newer app may know more currencies, with no new table or column, and this one cannot show them. */
-function checkCurrencies(wallets: Row[]): Refusal | undefined {
+function checkCurrencies({
+  wallets = [],
+  rates = [],
+  transactions = [],
+  data_settings: settings = [],
+}: Backup['tables']): Refusal | undefined {
+  const needed = [...wallets, ...rates].map(({ currency }) => currency ?? null)
+  if (needed.includes(null)) {
+    return 'damaged'
+  }
+  const rest = [
+    ...transactions.map((row) => row.original_currency),
+    settings.find(({ id }) => id === mainCurrencyKey)?.value,
+  ]
   const known = new Set<unknown>(currencies.map(({ code }) => code))
-  return wallets.every(({ currency }) => known.has(currency)) ? undefined : 'newer'
+  const isKnown = [...needed, ...rest].every((code) => code == null || known.has(code))
+  return isKnown ? undefined : 'newer'
 }
 
 interface WalletRow {

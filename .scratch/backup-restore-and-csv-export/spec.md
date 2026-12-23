@@ -102,8 +102,8 @@ The app lives at one permanent hosted address. I install it from there on the la
 A pure function takes the file's text and the app's schema and database version, and returns either the checked backup with its summary, or a refusal with its reason. Nothing is written before it succeeds.
 
 - **Not a backup:** the text is not JSON, or the marker is missing. Message: this is not a Money Tale backup.
-- **Damaged** (settled): the marker is there but the shape is wrong: `tables` is missing, a table is not a list of rows, a row has no id, or a value is not of its column's type (text, whole number, number, or empty). There is no checksum, and ids are not checked against the rows they point to.
-- **Newer** (settled): the file's database version is higher than the app's, or the file holds a table or a column the app does not know. Message: update the app first. The second half matters because a new table or column needs no migration here.
+- **Damaged** (settled): the marker is there but the shape is wrong: `tables` is missing, a table is not a list of rows, a row has no id, a value is not of its column's type (text, whole number, number, or empty), or a wallet or a rate has no currency. There is no checksum, and ids are not checked against the rows they point to.
+- **Newer** (settled): the file's database version is higher than the app's, or the file holds a table or a column the app does not know, or a currency the app does not know, in a wallet, a rate, the main currency or an original amount. Message: update the app first. The last two matter because a new table, column or currency needs no migration here.
 - **Older:** a table or column the app knows and the file lacks is read as no rows or an empty value. A lower database version is fine.
 
 The summary is worked out from the file alone: the time it was made, the number of transactions, each wallet that is not archived with its balance (opening balance plus its transactions) in its currency, and the date of the last transaction.

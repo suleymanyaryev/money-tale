@@ -1,9 +1,7 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
+import { mainCurrencyKey, type CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
-
-const mainCurrencyKey = 'main_currency'
 
 export async function readMainCurrency(tx: WriteTx) {
   const row = await tx.getOptional<{ value: CurrencyCode }>(
