@@ -227,6 +227,8 @@ vi.mock('@/db/shops', () => ({ shopsQuery: queries.shops, addShop }))
 const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
+// The Wallets page loads with the wallets feature.
+vi.mock('@/db/debts', () => ({}))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 const saveRate = vi.hoisted(() => vi.fn())
 vi.mock('@/db/rates', () => ({
