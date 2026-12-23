@@ -13,7 +13,8 @@ export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
     return { ok: true, minor: 0 }
   }
 
-  const match = /^(-?)(\d+)(?:[.,](\d+))?$/.exec(typed)
+  // A copied amount has the minus sign that formatAmount writes.
+  const match = /^([-−]?)(\d+)(?:[.,](\d+))?$/.exec(typed)
   if (!match) {
     return { ok: false, reason: 'Type a number, such as 1840.50.' }
   }

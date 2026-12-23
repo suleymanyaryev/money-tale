@@ -72,6 +72,11 @@ describe('a debt line', () => {
     expect(read('/debt @ali +500').draft).toMatchObject({ direction: 'in', amount: 50_000 })
   })
 
+  it('reads the minus sign the app shows as the one on the keyboard', () => {
+    expect(read('/debt @ali −1950.5').draft).toEqual(read('/debt @ali -1950.5').draft)
+    expect(read('/debt @ali −1950.5').draft).toMatchObject({ direction: 'out', amount: 195_050 })
+  })
+
   it.each([
     '/debt @ali -1950.5 $cash orig:100usd date:12-17 #car ; for the car, +5 later',
     '#car orig:100usd -1950,5 date:12-17 $cash @ali /DEBT ; for the car, +5 later',
@@ -149,15 +154,18 @@ describe('a debt line', () => {
     expect(unreadable('x2 *5 /debt @ali').map(({ word }) => word)).toEqual(['x2', '*5'])
   })
 
-  it.each(['-20+30', '+500-200', '-500+200.5'])('takes no sum after the sign: %s', (word) => {
-    expect(unreadable(`/debt @ali ${word}`)).toEqual([
-      { word, reason: 'A debt transaction takes one amount after its sign, not a sum.' },
-    ])
-  })
+  it.each(['-20+30', '+500-200', '-500+200.5', '−20+30', '+500−200'])(
+    'takes no sum after the sign: %s',
+    (word) => {
+      expect(unreadable(`/debt @ali ${word}`)).toEqual([
+        { word, reason: 'A debt transaction takes one amount after its sign, not a sum.' },
+      ])
+    },
+  )
 
-  it('says that the sign stands straight before the amount', () => {
-    expect(unreadable('/debt @ali - 500')).toEqual([
-      { word: '-', reason: 'Put the sign straight before the amount, such as -500.' },
+  it.each(['-', '−', '+'])('says that the sign %s stands straight before the amount', (sign) => {
+    expect(unreadable(`/debt @ali ${sign} 500`)).toEqual([
+      { word: sign, reason: 'Put the sign straight before the amount, such as -500.' },
     ])
   })
 
@@ -188,18 +196,25 @@ describe('a debt line', () => {
 })
 
 describe('a signed amount on any other line', () => {
-  it.each(['-500 potato', 'potato +500', '/taxi -5', '@ali -20+30', '$cash > $dollars -5 = 1'])(
-    'is refused with a hint: %s',
-    (text) => {
-      const [piece] = unreadable(text)
-      expect(piece!.word).toMatch(/^[+-]/)
-      expect(piece!.reason).toBe('A sign is typed only with /debt, such as /debt @ali -500.')
-      expect(read(text).draft).toBeUndefined()
-    },
-  )
+  it.each([
+    '-500 potato',
+    '−500 potato',
+    'potato −500',
+    'potato +500',
+    '/taxi -5',
+    '@ali -20+30',
+    '$cash > $dollars -5 = 1',
+    '$cash > $dollars −5 = 1',
+  ])('is refused with a hint: %s', (text) => {
+    const [piece] = unreadable(text)
+    expect(piece!.word).toMatch(/^[+\-−]/)
+    expect(piece!.reason).toBe('A sign is typed only with /debt, such as /debt @ali -500.')
+    expect(read(text).draft).toBeUndefined()
+  })
 
   it('leaves a percent off and a sum as they are', () => {
     expect(read('/taxi 100 -10%').draft).toMatchObject({ amount: 9000 })
+    expect(read('/taxi 100 −10%').draft).toMatchObject({ amount: 9000 })
     expect(read('/taxi 20+15').draft).toMatchObject({ amount: 3500 })
   })
 })

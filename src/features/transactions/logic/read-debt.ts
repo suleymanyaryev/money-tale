@@ -18,7 +18,7 @@ export function readDebt(
         : undefined
     }
     const word = text.slice(piece.start, piece.end)
-    if (word === '-' || word === '+') {
+    if (/^[+\-−]$/.test(word)) {
       return 'Put the sign straight before the amount, such as -500.'
     }
     const meant = meantAs(word)

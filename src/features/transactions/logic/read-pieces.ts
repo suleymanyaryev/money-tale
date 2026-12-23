@@ -82,10 +82,10 @@ export interface Product extends UnitAndSize {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 /** With whatever is added to it, so that a sum after a sign is refused as one word. */
-const signedWord = /^[+-]\d[\d.,+-]*$/
+const signedWord = /^[+\-−]\d[\d.,+\-−]*$/
 const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
-const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
+const percentOf = (word: string) => (/^[-−]/.test(word) ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>='
 export const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 

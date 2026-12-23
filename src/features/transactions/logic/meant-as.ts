@@ -6,14 +6,14 @@ const looks: [RegExp, string][] = [
   [/^\//, 'category'],
   [/^x\d/i, 'quantity'],
   [/^\*/, 'price per unit'],
-  [/^(?:was:|-.*%$)/, 'discount'],
+  [/^(?:was:|[-−].*%$)/, 'discount'],
   [/^orig:/, 'original amount'],
   [/^period:/, 'period'],
   [/^rate:/, 'rate'],
   [/^fee:/, 'fee'],
   [/^!/, '!refund mark'],
   [/^\?/, '? mark'],
-  [/^(?!\w+:|[$>=;#]|[+-]?[\d.,][\d.,+-]*$)/, 'item'],
+  [/^(?!\w+:|[$>=;#]|[+\-−]?[\d.,][\d.,+\-−]*$)/, 'item'],
 ]
 
 export const meantAs = (word: string) => looks.find(([look]) => look.test(word))?.[1]

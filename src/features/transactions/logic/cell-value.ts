@@ -341,7 +341,7 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
   if (percent) {
     return { ok: true, change: { discount: { percent } } }
   }
-  if (!/^[\d\s.,-]+$/.test(typed)) {
+  if (!/^[\d\s.,\-−]+$/.test(typed)) {
     return { ok: false, reason: 'Type a percent, such as 10%, or the paid total.' }
   }
   const total = parseAmount(typed, currency)
