@@ -6,7 +6,7 @@ Spec: `../spec.md` (Filters: dates, amounts, period; The search line; user stori
 
 **Blocked by:** 01 (Find by the search line)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `from:` and `to:` take a day or a month, both inclusive; a month in `to:` means its last day
 - [x] Amounts are inclusive, compared without the sign, in the currency of each transaction's own wallet and with its decimals
