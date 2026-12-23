@@ -6,7 +6,7 @@ Spec: `../spec.md` (Device settings; The reminder and the offer; Settings page; 
 
 **Blocked by:** 01 (the reminder line and its place), 03 (a restore must leave the flag off)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A change to any backed-up table turns "changed since the last backup" on, from one place in the database layer and not from each write function
 - [x] A backup turns it off. A restore leaves it off: its own write does not turn it back on. Both are tested on real SQLite
