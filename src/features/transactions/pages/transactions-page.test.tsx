@@ -15,7 +15,7 @@ import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
 import type { OpenReceipt } from '../logic/slip'
-import { gridFields, type GridField } from '../logic/cell-value'
+import { gridFields } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { forgetBatch } from '../utils/batch-actions'
 import { useDetails } from '../stores/details'
@@ -3330,8 +3330,10 @@ const grid = () => screen.getByRole('grid', { name: 'Batch' })
 const colorOf = (cellName: string) =>
   within(grid()).getByRole('gridcell', { name: cellName }).className
 const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
-const cellOf = (field: GridField) =>
-  grid().querySelector<HTMLElement>(`[data-col="${gridFields.indexOf(field)}"]`)!
+const walletCell = () =>
+  within(grid())
+    .getAllByRole('gridcell')
+    .find(({ dataset }) => dataset.col === String(gridFields.indexOf('wallet')))!
 const selectedRow = () =>
   within(grid())
     .getAllByRole('row')
@@ -3727,7 +3729,7 @@ describe('the batch grid', () => {
 
     expect(within(grid()).getByText('not saved')).toBeTruthy()
     expect(within(grid()).getByTitle('lunch')).toBeTruthy()
-    await user.click(cellOf('wallet'))
+    await user.click(walletCell())
     await user.keyboard('{Enter}cash{Enter}')
     await user.keyboard('{ArrowLeft}{ArrowLeft}5{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
@@ -3745,7 +3747,7 @@ describe('the batch grid', () => {
     stored.wallets = stored.wallets.slice(0, 2)
 
     render(<WithCommands />)
-    await user.click(cellOf('wallet'))
+    await user.click(walletCell())
     await user.keyboard('{Enter}cash{Enter}{ArrowLeft}{ArrowLeft}5{Enter}')
 
     expect(addTransaction).toHaveBeenLastCalledWith(

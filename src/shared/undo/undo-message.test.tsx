@@ -6,7 +6,7 @@ import {
   usableCommands,
   useShortcutListener,
 } from '@/shared/commands/commands'
-import { placeMessageHere, showMessage, useUndoStore } from './undo-store'
+import { placeMessageHere, showMessage, showOffer, useUndoStore } from './undo-store'
 import { UndoMessage } from './undo-message'
 
 beforeEach(() => {
@@ -188,11 +188,11 @@ describe('undoing with a key', () => {
   })
 })
 
-describe('a message that takes no key', () => {
+describe('an offer', () => {
   it('leaves prefix u to Undo, and keeps its button and its command', async () => {
     const backUp = vi.fn(done)
     render(<WithListener />)
-    act(() => showMessage('No backup.', backUp, 'Back up now', { noKey: true }))
+    act(() => showOffer('No backup.', backUp, 'Back up now'))
     const commands = () => usableCommands(useCommandStore.getState().groups)
 
     // Its name is all it shows, with no key.

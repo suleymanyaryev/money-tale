@@ -129,19 +129,20 @@ describe('FirstStartGate', () => {
 
 /** Takes "Restore a backup" by keyboard and picks a file with this text. */
 async function chooseFile(user: ReturnType<typeof userEvent.setup>, text: string) {
-  let picker: HTMLInputElement | undefined
+  const pickers: HTMLInputElement[] = []
   vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
     this: HTMLInputElement,
   ) {
-    picker = this
+    pickers.push(this)
   })
   // From the currencies over Continue.
   await user.tab()
   await user.tab()
-  expect(document.activeElement?.textContent).toBe('Restore a backup')
+  expect(screen.getByRole('button', { name: 'Restore a backup' }).matches(':focus')).toBe(true)
   await user.keyboard('{Enter}')
-  Object.defineProperty(picker!, 'files', { value: [new File([text], 'backup.json')] })
-  picker!.dispatchEvent(new Event('change'))
+  const picker = pickers[0]!
+  Object.defineProperty(picker, 'files', { value: [new File([text], 'backup.json')] })
+  picker.dispatchEvent(new Event('change'))
   await screen.findByRole('dialog')
 }
 

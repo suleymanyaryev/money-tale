@@ -21,12 +21,12 @@ export const useUndoStore = create<{
 export const placeMessageHere = (element: HTMLElement | null) =>
   useUndoStore.setState({ place: element ?? undefined })
 
-export const showMessage = (
-  text: string,
-  action?: () => Promise<void>,
-  label?: string,
-  options?: Pick<Message, 'noKey'>,
-) => useUndoStore.setState({ message: { text, action, label, ...options } })
+export const showMessage = (text: string, action?: () => Promise<void>, label?: string) =>
+  useUndoStore.setState({ message: { text, action, label } })
+
+/** For what nobody asked for, so its button has no key. */
+export const showOffer = (text: string, action: () => Promise<void>, label: string) =>
+  useUndoStore.setState({ message: { text, action, label, noKey: true } })
 
 export async function runAction(action: () => Promise<void>) {
   useUndoStore.setState({ message: undefined })
