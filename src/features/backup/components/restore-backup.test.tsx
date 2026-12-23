@@ -66,6 +66,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -116,6 +117,38 @@ it('downloads the data as it is now as a safety copy, then replaces it with the 
   expect(onRestored).toHaveBeenCalledOnce()
 })
 
+/** What another tab of the app would hear. */
+function otherTab() {
+  const channel = new BroadcastChannel('money-tale-restore')
+  const heard = vi.fn()
+  channel.addEventListener('message', heard)
+  return { channel, heard }
+}
+
+it('tells the other tabs once it has replaced the data, and not before', async () => {
+  const { channel, heard } = otherTab()
+  choose(file)
+  await screen.findByRole('dialog')
+  expect(heard).not.toHaveBeenCalled()
+
+  await press('Restore')
+  await closed()
+
+  await waitFor(() => expect(heard).toHaveBeenCalledOnce())
+  channel.close()
+})
+
+it('starts over when another tab has restored, as what it holds is of the data before', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  const { channel } = otherTab()
+
+  channel.postMessage(null)
+
+  await waitFor(() => expect(reload).toHaveBeenCalled())
+  channel.close()
+})
+
 it('makes no safety copy of an empty app, and promises none', async () => {
   choose(file)
   const dialog = await screen.findByRole('dialog')
@@ -129,6 +162,7 @@ it('makes no safety copy of an empty app, and promises none', async () => {
 
 it('replaces nothing when the safety copy fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { channel, heard } = otherTab()
   await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
   downloadFile.mockImplementation(() => {
     throw new Error('blocked')
@@ -140,6 +174,10 @@ it('replaces nothing when the safety copy fails', async () => {
   expect(await walletNames()).toEqual(['Here'])
   expect(useUndoStore.getState().message?.text).toBe('Could not restore. Nothing was changed.')
   expect(onRestored).not.toHaveBeenCalled()
+  // A message would have come by now.
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(heard).not.toHaveBeenCalled()
+  channel.close()
 })
 
 it('restores once, however often it is asked while it works', async () => {

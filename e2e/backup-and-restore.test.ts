@@ -189,3 +189,41 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   await expect(phone.getByRole('button', { name: /^cash/ })).toContainText('820.00 TMT')
   await phoneContext.close()
 })
+
+test('restores in one tab while another has rows of a wallet that the file lacks', async ({
+  context,
+  app,
+}, info) => {
+  const first = context.pages()[0]!
+  await first.goto(app.url)
+  await continueWithTmt(first)
+  const addWallet = async (name: string) => {
+    await prefix(first, 'n')
+    await first.keyboard.type(name)
+    await first.keyboard.press('Enter')
+    await expect(first.getByRole('heading', { name })).toBeVisible()
+  }
+  await addWallet('cash')
+  const backup = await download(first, info, () => command(first, 'Back up now'))
+  await addWallet('card')
+  await prefix(first, 't')
+  await expect(quickLine(first)).toBeFocused()
+  await enter(first, '$card /taxi 10 ; ride on the card')
+  await expect(rows(first, /ride on the card/)).toBeVisible()
+
+  const second = await context.newPage()
+  await second.goto(`${app.url}/settings`)
+  await choose(second, backup.path, () =>
+    second.getByRole('button', { name: 'Restore a backup' }).click(),
+  )
+  await download(second, info, () =>
+    dialog(second).getByRole('button', { name: 'Restore' }).click(),
+  )
+  await expect(dialog(second)).toBeHidden()
+
+  await first.bringToFront()
+  await expect(wallet(first)).toContainText('cash')
+  await expect(wallet(first)).not.toContainText('card')
+  await expect(rows(first, /ride on the card/)).toHaveCount(0)
+  await expect(quickLine(first)).toBeVisible()
+})

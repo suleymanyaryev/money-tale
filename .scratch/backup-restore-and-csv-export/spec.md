@@ -115,6 +115,7 @@ The summary is worked out from the file alone: the time it was made, the number 
 - Replacing is one write transaction: delete every row of every table that a backup holds, insert the file's rows, set the database version to the file's, and run the app's migrations from there. A failure changes nothing. Running the migrations is what makes an older file restore.
 - `settings` rows are kept, with these changes in the same write (settled): "changed since the last backup" off, the time of the last backup set to the time the file was made, and the add pane's remembered wallet, the unsent quick-line text and the open receipt cleared, because they may point at rows that are gone. So a restore also closes the open receipt, which the user accepted on 2026-12-23. The theme, the reminder days and the add pane's date stay.
 - The fact "stored on this device since" stays the device's own.
+- Every other open tab reloads once the restore is written, since its batch, fields and lists are of the data before, and a wallet that is gone crashes it.
 - The Undo message is cleared, since what it would undo is gone. Stores that hold a chosen row are left alone, as pages already cope with a chosen row that was deleted.
 - There is no undo of a restore. The safety copy is the way back.
 

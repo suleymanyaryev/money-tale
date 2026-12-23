@@ -6,6 +6,10 @@ import { safetyCopyName } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
 import { downloadBackup } from './back-up-now'
 
+// Another tab still holds rows and fields of the data before, and crashes on a wallet that is gone.
+const restores = new BroadcastChannel('money-tale-restore')
+restores.addEventListener('message', () => location.reload())
+
 export function cancelRestore() {
   if (!useRestore.getState().restoring) {
     useRestore.setState({ waiting: undefined })
@@ -23,6 +27,7 @@ export async function confirmRestore(backup: Backup, onRestored: () => void) {
       await downloadBackup(safetyCopyName)
     }
     await restoreBackup(backup)
+    restores.postMessage(null)
     // What it would undo is gone.
     useUndoStore.setState({ message: undefined })
     onRestored()
