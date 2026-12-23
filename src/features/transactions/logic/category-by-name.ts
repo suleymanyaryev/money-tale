@@ -5,10 +5,10 @@ import {
   transferCategory,
 } from '@/shared/category/built-in-categories'
 
-/** Why a built-in category cannot be typed, by its id. */
+/** Why a built-in category cannot be given to a row, by its id. A quick line can be in Debt. */
 export const untypedCategories: Partial<Record<string, string>> = {
   [transferCategory.id]: 'For a transfer, type $from > $to amount in the quick line.',
-  [debtCategory.id]: 'Debt transactions cannot be entered yet.',
+  [debtCategory.id]: 'For a debt, type /debt, a person and a signed amount in the quick line.',
   [correctionCategory.id]: 'For a correction, count the wallet on the Wallets page.',
 }
 

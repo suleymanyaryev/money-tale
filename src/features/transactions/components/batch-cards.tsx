@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
@@ -22,10 +23,13 @@ const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
   useTakeFocus('cards', dateFieldId)
   const wallet = wallets.find(({ id }) => id === walletId)!
-  // Of a transfer only the fee has left the wallets, as in the totals of the list.
+  // As in the totals of the list, a debt is no spending, and of a transfer only the fee is.
   const outRows = rows.flatMap((row) => {
     if (row.transfer) {
       return row.transfer.fee ?? []
+    }
+    if (row.categoryId === debtCategory.id) {
+      return []
     }
     return row.amount! < 0 || row.refund ? row : []
   })

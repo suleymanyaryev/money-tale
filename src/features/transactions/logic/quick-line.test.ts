@@ -292,12 +292,23 @@ describe('reading a category', () => {
   })
 
   it.each([
-    ['/debt 5', 'Debt', 'Debt transactions cannot be entered yet.'],
-    ['/CORRECTION 5', 'Correction', 'For a correction, count the wallet on the Wallets page.'],
-  ])('refuses %j, also when the user has a category named %s', (text, name, reason) => {
-    const reading = readWithBuiltIn(text, [{ id: 'mine', name, kind: 'expense' }])
-    expect(reading.pieces[0]).toMatchObject({ kind: 'unreadable', start: 0, reason })
+    ['/correction 5', []],
+    ['/CORRECTION 5', [{ id: 'mine', name: 'Correction', kind: 'expense' as const }]],
+  ])('refuses %j, also when the user has a category of that name', (text, ofUser) => {
+    const reading = readWithBuiltIn(text, ofUser)
+    expect(reading.pieces[0]).toMatchObject({
+      kind: 'unreadable',
+      start: 0,
+      reason: 'For a correction, count the wallet on the Wallets page.',
+    })
     expect(reading.draft).toBeUndefined()
+  })
+
+  it('takes the built-in Debt before one the user made earlier', () => {
+    const { draft } = readWithBuiltIn('/debt @wife -5', [
+      { id: 'mine', name: 'Debt', kind: 'expense' },
+    ])
+    expect(draft).toMatchObject({ categoryId: 'debt' })
   })
 
   it('refuses an empty name after /', () => {
@@ -1898,11 +1909,12 @@ const readSingleExample = (text: string) =>
       { id: 'pharmacy', name: 'Pharmacy', kind: 'expense' },
       { id: 'gifts', name: 'Gifts', kind: 'expense' },
       { id: 'barbershop', name: 'Barbershop', kind: 'expense' },
+      { id: 'debt', name: 'Debt', kind: null },
     ],
     wallets: [...wallets, { id: 'usd', name: 'USD', currency: 'USD' }],
     items,
     products,
-    people: ['father', 'ykjam', 'sisters'].map((name) => ({ id: name, name })),
+    people: ['father', 'ykjam', 'sisters', 'ali'].map((name) => ({ id: name, name })),
     tags,
     events: [{ id: 'birthday', name: 'Wife birthday' }],
     shops,
@@ -1975,6 +1987,10 @@ describe('the example single lines of the feature scope', () => {
       },
     ],
     ['/barbershop 40 ?', { categoryId: 'barbershop', amount: 4000, toFinish: true }],
+    [
+      '/debt @ali -500',
+      { categoryId: 'debt', direction: 'out', amount: 50_000, personIds: ['ali'] },
+    ],
   ])('reads %s', (text, fields) => {
     expect(readSingleExample(text).draft).toEqual({ ...blank, ...fields })
   })

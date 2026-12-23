@@ -102,7 +102,7 @@ describe('reading a cell', () => {
     })
     expect(readCell('category', 'debt', builtIn)).toEqual({
       ok: false,
-      reason: 'Debt transactions cannot be entered yet.',
+      reason: 'For a debt, type /debt, a person and a signed amount in the quick line.',
     })
     expect(readCell('category', 'correction', builtIn)).toEqual({
       ok: false,

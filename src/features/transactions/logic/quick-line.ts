@@ -1,7 +1,9 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { Quantity, QuantityOrNone } from '@/shared/quantity/quantity'
 import { takePercentOff } from './percent-off'
+import { debtTyping, missingOnDebt, readDebtPieces } from './read-debt'
 import {
   first,
   readNumber,
@@ -22,6 +24,8 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   walletId: string
   /** Unsigned minor units of the wallet's currency. */
   amount: number
+  /** Only of a debt transaction. */
+  direction?: 'in' | 'out'
   categoryId: string | null
   itemId: string | null
   productId: string | null
@@ -49,6 +53,8 @@ interface ReadFields extends QuantityOrNone, PeriodOrNone {
   currency: CurrencyCode
   /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
+  /** From the sign of the amount on a debt line. */
+  direction?: 'in' | 'out'
   /** Minor units, when a price per unit is typed. */
   pricePerUnit?: number
   priceBeforeDiscount: number | null
@@ -187,7 +193,7 @@ export function readQuickLine({
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
-  const { slots, typing } = readSlots(
+  const { slots, typing: typedLast } = readSlots(
     text,
     wordsOf(text),
     {
@@ -211,6 +217,7 @@ export function readQuickLine({
   const currency =
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const arrow = first(named, 'arrow')
+  const onDebt = first(named, 'category')?.id === debtCategory.id
   const toWallet =
     arrow &&
     first(
@@ -225,7 +232,7 @@ export function readQuickLine({
     return start < arrow.start ? 'wallet before >' : 'wallet after >'
   }
   const earlier = new Map<string, Piece>()
-  const single = slots
+  const once = slots
     .flatMap((slot) =>
       'text' in slot
         ? [
@@ -235,6 +242,7 @@ export function readQuickLine({
               mainCurrency,
               quantity: typedQuantity,
               onTransfer: arrow !== undefined,
+              onDebt,
             }),
           ]
         : slot,
@@ -262,11 +270,11 @@ export function readQuickLine({
   if (arrow) {
     return readTransfer({
       text,
-      pieces: single,
-      typing,
+      pieces: once,
+      typing: typedLast,
       arrow: arrow.start,
       nouns: oneOf,
-      tags: keepOnce(text, single, 'tag'),
+      tags: keepOnce(text, once, 'tag'),
       currency,
       toCurrency,
       mainCurrency,
@@ -275,6 +283,8 @@ export function readQuickLine({
     })
   }
 
+  const single = onDebt ? readDebtPieces(text, once, receipt !== undefined) : once
+  const typing = onDebt ? debtTyping(typedLast) : typedLast
   const amount = first(single, 'amount')
   const discount = readDiscount(first(single, 'discount'), amount?.minor)
   const productId = first(single, 'product')?.id
@@ -324,6 +334,7 @@ export function readQuickLine({
   const fields: ReadFields = {
     currency,
     amount: discount.paid ?? amount?.minor,
+    direction: amount?.direction,
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
@@ -362,11 +373,16 @@ export function readQuickLine({
   if (fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
   }
+  const missing = onDebt ? missingOnDebt(fields.direction, fields.personIds) : undefined
+  if (missing) {
+    return { pieces, typing, fields, cannotSave: missing, warnings }
+  }
   const draft: TransactionLine = {
     kind: 'transaction',
     date: fields.date,
     walletId: fields.walletId,
     amount: fields.amount,
+    direction: fields.direction,
     categoryId: fields.categoryId,
     itemId: fields.itemId,
     productId: fields.productId,

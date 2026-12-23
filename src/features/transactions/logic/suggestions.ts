@@ -1,4 +1,4 @@
-import { builtInCategories } from '@/shared/category/built-in-categories'
+import { builtInCategories, debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
@@ -10,6 +10,8 @@ interface Lists {
   items: { name: string }[]
   /** The active ones. */
   categories: { name: string }[]
+  /** Set where a debt can be typed: in a quick line with no receipt open. */
+  offersDebt?: boolean
   /** The active ones. */
   wallets: { name: string }[]
   people: { name: string }[]
@@ -45,7 +47,11 @@ export function suggestionsFor(
   const sources = {
     item: lists.items,
     // By name, as one the user gave this name earlier cannot be typed either.
-    category: lists.categories.filter(({ name }) => !untypedNames.has(name.toLowerCase())),
+    category: lists.categories.filter(
+      ({ name }) =>
+        !untypedNames.has(name.toLowerCase()) ||
+        (lists.offersDebt && name.toLowerCase() === debtCategory.name.toLowerCase()),
+    ),
     wallet: lists.wallets,
     person: lists.people,
     event: lists.events,

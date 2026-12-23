@@ -1,3 +1,4 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -229,6 +230,24 @@ export function asQuickLine(
   { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
+  // The whole date, because a short one reads as the latest such day, which may be another year.
+  const date = `date:${row.date}`
+  const note = row.note && `; ${row.note}`
+  if (row.categoryId === debtCategory.id) {
+    const sign = row.amount > 0 ? '+' : '-'
+    return [
+      `/${debtCategory.name}`,
+      peopleText(row.personIds, people),
+      `${sign}${editableAmount(Math.abs(row.amount), wallet.currency)}`,
+      `$${oneWord(wallet.name)}`,
+      originalAmountWord(row),
+      tagsText(row.tagIds, tags),
+      date,
+      note,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
   const category = categories.find(({ id }) => id === row.categoryId)
   const product = products.find(({ id }) => id === row.productId)
   return [
@@ -247,10 +266,9 @@ export function asQuickLine(
     tagsText(row.tagIds, tags),
     eventText(row.eventId, events),
     shopText(row.shopId, shops),
-    // The whole date, because a short one reads as the latest such day, which may be another year.
-    `date:${row.date}`,
+    date,
     row.toFinish === 1 && '?',
-    row.note && `; ${row.note}`,
+    note,
   ]
     .filter(Boolean)
     .join(' ')

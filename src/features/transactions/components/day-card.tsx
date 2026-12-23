@@ -1,4 +1,4 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
+import { debtCategory, transferCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -6,6 +6,7 @@ import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData, ListedTransaction } from '../logic/day-cards'
 import { receiptStop, transactionStop } from '../logic/day-entries'
+import { DebtRow } from './debt-row'
 import { ReceiptRow } from './receipt-row'
 import { TransactionRow } from './transaction-row'
 import { TransferRow } from './transfer-row'
@@ -53,16 +54,21 @@ export function DayCard({
 
   function transactionRow(row: ListedTransaction) {
     const wallet = wallets.get(row.walletId)!
-    return (
+    const props = {
+      row,
+      look: row.categoryId ? looks.get(row.categoryId) : undefined,
+      names,
+      currency: wallet.currency,
+      walletName: showWallet ? wallet.name : undefined,
+      ...stateOf(row.id),
+    }
+    return row.categoryId === debtCategory.id ? (
+      <DebtRow key={row.id} {...props} />
+    ) : (
       <TransactionRow
         key={row.id}
-        row={row}
-        look={row.categoryId ? looks.get(row.categoryId) : undefined}
         itemName={row.itemId ? itemNames.get(row.itemId) : undefined}
-        names={names}
-        currency={wallet.currency}
-        walletName={showWallet ? wallet.name : undefined}
-        {...stateOf(row.id)}
+        {...props}
       />
     )
   }

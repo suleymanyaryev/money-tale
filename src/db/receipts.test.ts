@@ -1171,7 +1171,7 @@ describe('adding a transaction to the open receipt', () => {
     await tx.execute("INSERT INTO people (id, name) VALUES ('ali', 'Ali')")
     await tx.execute("INSERT INTO categories (id, name, archived) VALUES ('debt', 'Debt', 0)")
     const debt = { categoryId: 'debt', direction: 'out' as const, personIds: ['ali'] }
-    const lent = await addTransaction(line({ walletId: 'cash', ...debt }))
+    const lent = await addTransaction(line({ walletId: 'cash', shopId: null, ...debt }))
     await startReceipt(header)
 
     const reason = 'A receipt holds only what was bought, not a debt transaction.'

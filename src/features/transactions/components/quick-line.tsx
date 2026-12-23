@@ -119,6 +119,7 @@ export function QuickLine({
   const lists = {
     items,
     categories,
+    offersDebt: !receipt,
     wallets: wallets.filter(({ archived }) => !archived),
     ...names,
   }

@@ -328,19 +328,22 @@ describe('a debt transaction', () => {
     ['a refund mark', { refund: true }, 'no refund mark'],
     ['a "to finish" mark', { toFinish: true }, 'no “to finish” mark'],
     ['a typed rate', { walletId: seed.usdWallet, rate: 20 }, 'no rate of its own'],
-  ])('is refused with %s, when it is added and when it is changed', async (_name, extra, reason) => {
-    const failure = addTransaction(debt(extra))
-    await expect(failure).rejects.toThrow(IntegrityError)
-    await expect(failure).rejects.toThrow(reason)
-    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  ])(
+    'is refused with %s, when it is added and when it is changed',
+    async (_name, extra, reason) => {
+      const failure = addTransaction(debt(extra))
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow(reason)
+      expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
 
-    if (!('direction' in extra)) {
-      const row = await addTransaction(debt())
-      await expect(changeTransaction(row.id, extra)).rejects.toThrow(reason)
-      expect(await stored(row.id)).toEqual(row)
-      expect(await peopleOf(row.id)).toEqual(['ali'])
-    }
-  })
+      if (!('direction' in extra)) {
+        const row = await addTransaction(debt())
+        await expect(changeTransaction(row.id, extra)).rejects.toThrow(reason)
+        expect(await stored(row.id)).toEqual(row)
+        expect(await peopleOf(row.id)).toEqual(['ali'])
+      }
+    },
+  )
 
   it('is the only one with a direction', async () => {
     const reason = 'Only a debt transaction has a direction.'

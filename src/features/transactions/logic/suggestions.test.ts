@@ -80,6 +80,16 @@ describe('suggestions for a name', () => {
     expect(offered('corr')).toEqual([])
   })
 
+  it('offers Debt only where it can be typed, and never Correction', () => {
+    const quickLine = {
+      ...lists,
+      categories: [{ name: 'Taxi' }, { name: 'Debt' }, { name: 'Correction' }],
+      offersDebt: true,
+    }
+    expect(suggestionsFor('category', '', quickLine)).toEqual([{ name: 'Taxi' }, { name: 'Debt' }])
+    expect(suggestionsFor('category', 'deb', quickLine)).toEqual([{ name: 'Debt' }])
+  })
+
   it('lists every category or wallet right after the marker, up to six', () => {
     expect(names('category', '')).toEqual(['Taxi', 'Fruits', 'Fruits & veggies'])
     const many = Array.from({ length: 9 }, (_, index) => ({ name: `Item ${index}` }))
