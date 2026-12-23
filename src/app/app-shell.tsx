@@ -11,6 +11,7 @@ import {
 } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
 import { useCategoryCommands } from '@/features/categories'
+import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { UpdatePrompt } from '@/features/pwa'
@@ -51,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useCommands(commands)
   usePaneCommands()
   useWalletCommands()
+  useDebtsCommands()
   useCategoryCommands()
   useItemCommands()
   useListsCommands()

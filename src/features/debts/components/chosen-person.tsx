@@ -1,9 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
+import { useEffect } from 'react'
 import { debtTransactionsQuery } from '@/db/debts'
 import { useLiveQuery } from '@/db/use-live-query'
+import { walletsQuery } from '@/db/wallets'
 import { Button } from '@/shared/ui/button'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
+import { useOpenForm } from '../stores/open-form'
+import { settleWithUndo } from '../utils/settle-with-undo'
 import { PersonDebts } from './person-debts'
 
 interface ChosenPersonProps {
@@ -14,6 +18,8 @@ interface ChosenPersonProps {
 /** Give it a new `key` for each person. */
 export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
   const transactions = useLiveQuery(debtTransactionsQuery(person.id))
+  const wallets = useLiveQuery(walletsQuery)
+  useEffect(() => () => useOpenForm.setState({ open: undefined }), [])
 
   return (
     <>
@@ -27,6 +33,8 @@ export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
       <PersonDebts
         person={person}
         transactions={transactions ?? []}
+        wallets={wallets ?? []}
+        onSettle={(balance, draft) => settleWithUndo(person, balance, draft)}
         onOpenInPeople={onOpenInPeople}
       />
     </>
