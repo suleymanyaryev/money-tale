@@ -1,4 +1,13 @@
-import { List, ListTree, Package, Settings, Tags, Wallet, type LucideIcon } from 'lucide-react'
+import {
+  HandCoins,
+  List,
+  ListTree,
+  Package,
+  Settings,
+  Tags,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import type { Shortcut } from '@/shared/commands/shortcut'
 import type { FileRouteTypes } from '@/routeTree.gen'
 
@@ -15,6 +24,7 @@ export interface Section {
 export const sections: Section[] = [
   { to: '/', title: 'Transactions', icon: List, shortcut: 'prefix t' },
   { to: '/wallets', title: 'Wallets', icon: Wallet, shortcut: 'prefix w' },
+  { to: '/debts', title: 'Debts', icon: HandCoins, shortcut: 'prefix b' },
   { to: '/categories', title: 'Categories', icon: Tags, shortcut: 'prefix c' },
   { to: '/items', title: 'Items', icon: Package, shortcut: 'prefix i' },
   { to: '/lists', title: 'Lists', icon: ListTree, shortcut: 'prefix l', exact: false },

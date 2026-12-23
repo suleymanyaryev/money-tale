@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             key={to}
             to={to}
             activeOptions={{ exact: exact ?? true }}
-            className="grid h-13 content-center justify-items-center gap-1 text-xs aria-[current=page]:font-bold aria-[current=page]:shadow-[inset_0_3px_var(--color-action)]"
+            className="grid h-13 content-center justify-items-center gap-1 px-0.5 text-[10px] sm:text-xs aria-[current=page]:font-bold aria-[current=page]:shadow-[inset_0_3px_var(--color-action)]"
           >
             <Icon size={18} aria-hidden />
             {title}
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => openPalette(true)}
-          className="grid h-13 content-center justify-items-center gap-1 text-xs"
+          className="grid h-13 content-center justify-items-center gap-1 px-0.5 text-[10px] sm:text-xs"
         >
           <Search size={18} aria-hidden />
           Commands
