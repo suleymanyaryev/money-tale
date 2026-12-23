@@ -23,6 +23,7 @@ import { moveToPane } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { UndoMessage } from '@/shared/undo/undo-message'
+import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -120,30 +121,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <UpdatePrompt />
       </div>
 
-      <nav
-        aria-label="Main"
-        className="grid auto-cols-[minmax(auto,1fr)] grid-flow-col border-t border-edge pb-[env(safe-area-inset-bottom)] lg:hidden"
-      >
-        {sections.map(({ to, title, icon: Icon, exact }) => (
-          <Link
-            key={to}
-            to={to}
-            activeOptions={{ exact: exact ?? true }}
-            className="grid h-13 content-center justify-items-center gap-1 px-0.5 text-[10px] sm:text-xs aria-[current=page]:font-bold aria-[current=page]:shadow-[inset_0_3px_var(--color-action)]"
-          >
-            <Icon size={18} aria-hidden />
-            {title}
-          </Link>
-        ))}
-        <button
-          type="button"
-          onClick={() => openPalette(true)}
-          className="grid h-13 content-center justify-items-center gap-1 px-0.5 text-[10px] sm:text-xs"
-        >
-          <Search size={18} aria-hidden />
-          Commands
-        </button>
-      </nav>
+      <div className="lg:hidden">
+        <PhoneNav />
+      </div>
 
       <ThemeError />
       <CommandPalette />
