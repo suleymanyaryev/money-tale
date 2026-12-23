@@ -1,5 +1,5 @@
-import { addFilters, type FilterLists } from '../logic/filters'
-import { readSearchLine } from '../logic/search-line'
+import { addFilters, type Filter, type FilterLists } from '../logic/filters'
+import { readSearchLine, withoutText } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
 import { useFilters } from './use-filters'
 import { useMatches } from './use-matches'
@@ -21,9 +21,10 @@ export function useSearch(names: {
   const draft = useSearchLine((state) => state.draft)
   // Text applies while it is typed.
   const { text } = readSearchLine(draft, lists, false)
-  const { matches, isSettled } = useMatches(
-    text ? addFilters(filters, [{ field: 'text', value: text }]) : filters,
-  )
+  const applied: Filter[] = text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
+  const { matches, isSettled } = useMatches(applied)
+  /** For the form, which has the typed text among its filters. */
+  const editApplied = (next: Filter[]) => edit(next, withoutText(draft, lists))
 
-  return { lists, filters, edit, matches, isSettled }
+  return { lists, filters, edit, applied, editApplied, matches, isSettled }
 }

@@ -8,12 +8,16 @@ import { periodText, readPeriod } from './period'
 type LimitReading = { value: string } | { reason: string }
 
 /** An amount stays as typed. It is read again in the currency of each wallet. */
-export function readLimit(field: LimitField, typed: string): LimitReading {
+export function readLimit(
+  field: LimitField,
+  typed: string,
+  /** Stands before the examples in a reason. The form has none. */
+  marker = limitMarkers[field],
+): LimitReading {
   if (field === 'period') {
     const read = readPeriod(typed)
     return read.ok ? { value: periodText(read.period) } : read
   }
-  const marker = limitMarkers[field]
   if (field === 'from' || field === 'to') {
     const isReal = isRealDay(typed) || !periodProblem(typed, typed)
     return isReal

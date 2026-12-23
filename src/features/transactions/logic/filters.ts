@@ -13,6 +13,10 @@ export const toFinishFilter: Filter = { field: 'finish', value: 'yes' }
 /** What the filters of each field can name. */
 export type FilterLists = Record<NamedField, { id: string; name: string }[]>
 
+/** Two categories may share a name, which is offered once. */
+export const namesOf = (list: { name: string }[]) =>
+  [...new Set(list.map(({ name }) => name))].map((name) => ({ name }))
+
 /** How each name is marked, in the search line and on a chip. */
 export const filterMarkers: { field: NamedField; marker: string }[] = [
   { field: 'category', marker: '/' },
