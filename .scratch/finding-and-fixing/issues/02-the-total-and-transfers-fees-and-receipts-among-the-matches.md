@@ -6,7 +6,7 @@ Spec: `../spec.md` (The list while a search is on: transfer, fee, receipt; The t
 
 **Blocked by:** 01 (Find by the search line)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The total is one pure function over all matches, also those not drawn, and changes with the filters
 - [x] With no wallet or several filtered: main currency at each row's stored rate, transfer halves and debt transactions left out. With exactly one: its currency, everything by its sign. A refund lowers Out
