@@ -5,6 +5,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useChosenPerson } from './stores/chosen-person'
+import { openForgive } from './utils/open-forgive'
 import { openSettle } from './utils/open-settle'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
@@ -24,6 +25,14 @@ export function useDebtsCommands() {
         shortcutPage: '/debts',
         usable: first !== undefined && wallets !== undefined,
         run: () => first && wallets && openSettle(first.personId, first, wallets),
+      },
+      {
+        id: 'forgive-debt',
+        title: 'Forgive the rest',
+        shortcut: 'prefix f',
+        shortcutPage: '/debts',
+        usable: first !== undefined && wallets !== undefined,
+        run: () => first && wallets && openForgive(first.personId, first.currency, wallets),
       },
     ]
   }, [onDebtsPage, chosen, balances, wallets])

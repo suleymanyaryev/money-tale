@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useRef } from 'react'
+import type { StoredCategory } from '@/features/categories'
 import type { DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import type { DebtTransaction } from '../logic/debt-history'
@@ -8,13 +9,16 @@ import type { SettleDraft } from '../logic/settle-form'
 import { useOpenForm } from '../stores/open-form'
 import { BalanceLine } from './balance-line'
 import { DebtTable } from './debt-table'
+import type { ForgiveValues } from './forgive-form'
 
 interface PersonDebtsProps {
   person: PersonWithDebts
   /** In date and entering order. */
   transactions: DebtTransaction[]
   wallets: DebtWallet[]
+  categories: StoredCategory[]
   onSettle: (balance: Balance, draft: SettleDraft) => Promise<void>
+  onForgive: (balance: Balance, values: ForgiveValues) => Promise<void>
   onOpenInPeople: () => void
 }
 
@@ -22,7 +26,9 @@ export function PersonDebts({
   person,
   transactions,
   wallets,
+  categories,
   onSettle,
+  onForgive,
   onOpenInPeople,
 }: PersonDebtsProps) {
   const { name, balances } = person
@@ -32,6 +38,12 @@ export function PersonDebts({
       .filter((currency) => balances.every((balance) => balance.currency !== currency)),
   )
   const headingRef = useRef<HTMLHeadingElement>(null)
+
+  const closeForm = () => {
+    useOpenForm.setState({ open: undefined })
+    // The buttons of the balance go away once nothing is left.
+    headingRef.current?.focus()
+  }
 
   return (
     <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
@@ -58,12 +70,15 @@ export function PersonDebts({
               person={person}
               balance={balance}
               wallets={wallets}
+              categories={categories}
               hasKeys={index === 0}
               onSettle={async (draft) => {
                 await onSettle(balance, draft)
-                useOpenForm.setState({ open: undefined })
-                // The Settle button goes away once nothing is left.
-                headingRef.current?.focus()
+                closeForm()
+              }}
+              onForgive={async (values) => {
+                await onForgive(balance, values)
+                closeForm()
               }}
             />
           ))}

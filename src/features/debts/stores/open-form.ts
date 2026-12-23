@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { CurrencyCode } from '@/shared/money/currencies'
 
 interface OpenForm {
-  form: 'settle'
+  form: 'settle' | 'forgive'
   personId: string
   currency: CurrencyCode
 }

@@ -2,15 +2,17 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { categoriesQuery } from '@/db/categories'
 import type { TransactionDraft } from '@/db/transactions'
 import { walletsQuery } from '@/db/wallets'
 import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { calendarDate } from '@/shared/date/calendar-date'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
-import { useUndoStore } from '@/shared/undo/undo-store'
+import { runAction, useUndoStore } from '@/shared/undo/undo-store'
 import { useDebtsCommands } from '../commands'
 import { useChosenPerson } from '../stores/chosen-person'
+import { useOpenForm } from '../stores/open-form'
 import { DebtsPage } from './debts-page'
 
 // The live queries need the real database, which cannot start under test.
@@ -20,9 +22,12 @@ const stored = vi.hoisted(() => ({
   people: [] as { id: string; name: string }[],
   history: new Map<string, unknown[]>(),
   wallets: [] as { id: string; name: string; currency: string; archived: number }[],
+  categories: [] as unknown[],
 }))
 const addTransaction = vi.hoisted(() => vi.fn<(draft: TransactionDraft) => Promise<unknown>>())
 const deleteTransaction = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const forgive = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<unknown>>())
+const undoForgive = vi.hoisted(() => vi.fn<(forgiven: unknown) => Promise<void>>())
 const debtBalancesQuery = vi.hoisted(() => ({}))
 const peopleQuery = vi.hoisted(() => ({}))
 vi.mock('@/db/database', async () => {
@@ -40,12 +45,17 @@ vi.mock('@/db/use-live-query', () => ({
     if (query === walletsQuery) {
       return stored.wallets
     }
+    if (query === categoriesQuery) {
+      return stored.categories
+    }
     return query === debtBalancesQuery ? stored.balances : stored.rates
   },
 }))
 vi.mock('@/db/debts', () => ({
   debtBalancesQuery,
   debtTransactionsQuery: (historyOf: string) => ({ historyOf }),
+  forgive,
+  undoForgive,
 }))
 vi.mock('@/db/people', () => ({ peopleQuery }))
 vi.mock('@/db/transactions', async (original) => ({
@@ -76,6 +86,16 @@ const guests = [
 ]
 const merdan = { personId: 'merdan', name: 'Merdan', currency: 'USD', debt: -10_000 }
 
+const category = (id: string, name: string, extra = {}) => ({
+  id,
+  name,
+  kind: 'expense',
+  parent_id: null,
+  icon: 'tag',
+  color: 'green',
+  archived: 0,
+  ...extra,
+})
 const openInPeople = vi.fn()
 const page = () => <DebtsPage onOpenInPeople={openInPeople} />
 
@@ -107,6 +127,17 @@ beforeEach(() => {
     { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
     { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
   ]
+  stored.categories = [
+    category('family', 'Family'),
+    category('gifts', 'Gifts', { parent_id: 'family', color: null }),
+    category('gone', 'Gone', { archived: 1 }),
+    category('commission', 'Commission'),
+    category('debt', 'Debt', { kind: null }),
+    category('correction', 'Correction', { kind: null }),
+    category('presents', 'Presents', { kind: 'income' }),
+  ]
+  forgive.mockReset().mockResolvedValue({ debt: { amount: 30_000 }, counted: { amount: -30_000 } })
+  undoForgive.mockReset().mockResolvedValue()
   openInPeople.mockReset()
   addTransaction.mockReset().mockResolvedValue({ id: 'repayment' })
   deleteTransaction.mockReset().mockResolvedValue({})
@@ -119,7 +150,9 @@ afterEach(cleanup)
 const rows = () => screen.queryAllByRole('button').filter((row) => row.hasAttribute('aria-pressed'))
 const pane = () => screen.getByRole('region', { name: 'Person' })
 const total = (name: string) => screen.getByText(name).nextElementSibling?.textContent
-const hasFocus = (element: HTMLElement) => element.matches(':focus')
+// happy-dom's `:focus` does not match a select, so the document is asked instead.
+// eslint-disable-next-line testing-library/no-node-access
+const hasFocus = (element: HTMLElement) => document.activeElement === element
 
 describe('the list', () => {
   it('shows nothing until the database has answered', () => {
@@ -367,8 +400,8 @@ describe('settling a debt', () => {
     useChosenPerson.setState({ chosen: 'guests' })
     render(page())
     const lines = within(screen.getByRole('list', { name: 'Balances' })).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent.trim())).toEqual([
-      'You owe Guests 20.00 USD Settle',
+    expect(lines.map((line) => line.textContent.replaceAll(/\s+/g, ' ').trim())).toEqual([
+      'You owe Guests 20.00 USD Settle Forgive the rest',
       'Nothing owed in TMT',
     ])
   })
@@ -496,3 +529,206 @@ describe('settling a debt', () => {
     expect(settleCommand()?.usable).toBe(true)
   })
 })
+
+const forgiveButtons = () => screen.getAllByRole('button', { name: 'Forgive the rest' })
+const forgiveForm = () => screen.queryByRole('form', { name: /^Forgive the rest/ })
+const forgiveField = (name: string) =>
+  within(forgiveForm()!).getByLabelText<HTMLSelectElement>(name)
+const optionsOf = (name: string) => [...forgiveField(name).options].map(({ text }) => text)
+const forgiveKey = '{Control>}b{/Control}f'
+
+describe('forgiving the rest', () => {
+  it('opens under the balance it closes, with the keyboard in the category', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'guests' })
+    render(page())
+    expect(forgiveForm()).toBeNull()
+
+    await user.click(forgiveButtons()[1]!)
+    expect(within(screen.getAllByRole('listitem').at(-1)!).getByRole('form')).toBe(forgiveForm())
+    expect(forgiveForm()!.textContent).toContain('Forgive the rest: 20.00 USD')
+    expect(hasFocus(forgiveField('Category'))).toBe(true)
+
+    await user.click(forgiveButtons()[0]!)
+    expect(screen.getAllByRole('form')).toHaveLength(1)
+    expect(forgiveForm()!.textContent).toContain('Forgive the rest: 50.00 TMT')
+    expect(hasFocus(forgiveField('Category'))).toBe(true)
+  })
+
+  it('offers expense categories and the active wallets of the currency when the person owes', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    expect(optionsOf('Category')).toEqual([
+      'Choose an expense category',
+      'Commission',
+      'Family',
+      'Family / Gifts',
+    ])
+    expect(optionsOf('Wallet')).toEqual(['Cash', 'Card'])
+    expect(forgiveField('Wallet').value).toBe('cash')
+    expect(forgiveField('Note').value).toBe('Forgiven')
+  })
+
+  it('offers income categories when the user owes', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'merdan' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    expect(optionsOf('Category')).toEqual(['Choose an income category', 'Presents'])
+    expect(optionsOf('Wallet')).toEqual(['Dollars'])
+  })
+
+  it('saves with Enter, dated today, and one undo removes both', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(<WithPaneKeys />)
+    await user.keyboard(forgiveKey)
+    await user.selectOptions(forgiveField('Category'), 'gifts')
+    await user.keyboard('{Enter}')
+
+    expect(forgive.mock.calls).toEqual([
+      [
+        {
+          personId: 'ali',
+          currency: 'TMT',
+          walletId: 'cash',
+          categoryId: 'gifts',
+          date: calendarDate(new Date()),
+          note: 'Forgiven',
+        },
+      ],
+    ])
+    expect(forgiveForm()).toBeNull()
+    expect(hasFocus(screen.getByRole('heading', { name: 'Ali' }))).toBe(true)
+
+    expect(message()?.text).toBe('Forgave Ali 300.00 TMT. Counted as an expense.')
+    await act(() => runAction(message()!.action!))
+    expect(undoForgive).toHaveBeenCalledWith({
+      debt: { amount: 30_000 },
+      counted: { amount: -30_000 },
+    })
+  })
+
+  it('says that the person forgave the user', async () => {
+    forgive.mockResolvedValue({ debt: { amount: -10_000 }, counted: { amount: 10_000 } })
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'merdan' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.selectOptions(forgiveField('Category'), 'presents')
+    await user.clear(forgiveField('Note'))
+    await user.type(forgiveField('Note'), 'thanks{Enter}')
+    expect(forgive.mock.calls[0]![0]).toMatchObject({ note: 'thanks', walletId: 'dollars' })
+    expect(message()?.text).toBe('Merdan forgave you 100.00 USD. Counted as income.')
+  })
+
+  it('asks for the category and saves nothing without one', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('alert').textContent).toBe('Choose a category.')
+    expect(forgive).not.toHaveBeenCalled()
+  })
+
+  it('keeps the form and gives the reason when it is refused', async () => {
+    forgive.mockRejectedValueOnce(new IntegrityError('No USD rate on 23 Dec'))
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.selectOptions(forgiveField('Category'), 'gifts')
+    await user.click(screen.getByRole('button', { name: 'Forgive' }))
+    expect(screen.getByRole('alert').textContent).toBe('No USD rate on 23 Dec')
+    expect(forgiveField('Category').value).toBe('gifts')
+  })
+
+  it('cancels with Esc and gives the keyboard back to its button', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.keyboard('{Escape}')
+    expect(forgiveForm()).toBeNull()
+    expect(hasFocus(forgiveButtons()[0]!)).toBe(true)
+    expect(forgive).not.toHaveBeenCalled()
+  })
+
+  it('opens by its key on the first balance', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'guests' })
+    render(<WithPaneKeys />)
+    await user.keyboard(forgiveKey)
+    expect(forgiveForm()!.textContent).toContain('Forgive the rest: 50.00 TMT')
+    expect(hasFocus(forgiveField('Category'))).toBe(true)
+  })
+
+  it('does not open without an active wallet of the currency, and says why', async () => {
+    stored.wallets = stored.wallets.filter(({ id }) => id === 'old' || id === 'dollars')
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(<WithPaneKeys />)
+    const reason = 'No active wallet in TMT. Forgiving this debt needs one.'
+
+    await user.click(forgiveButtons()[0]!)
+    expect(forgiveForm()).toBeNull()
+    expect(message()?.text).toBe(reason)
+
+    useUndoStore.setState({ message: undefined })
+    await user.keyboard(forgiveKey)
+    expect(forgiveForm()).toBeNull()
+    expect(message()?.text).toBe(reason)
+  })
+
+  it('is closed again after another person was chosen', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.click(screen.getByRole('button', { name: /^Merdan/ }))
+    await user.click(screen.getByRole('button', { name: /^Ali/ }))
+    expect(forgiveForm()).toBeNull()
+  })
+
+  it('takes the place of the Settle form, so that one form is open', async () => {
+    const user = await openSettle('ali')
+    await user.keyboard(forgiveKey)
+    expect(screen.getAllByRole('form')).toEqual([forgiveForm()])
+    await pressSettleKey(user)
+    expect(forgiveForm()).toBeNull()
+    expect(settleForm()).toBeTruthy()
+  })
+
+  it('has no button at a balance of zero', () => {
+    useChosenPerson.setState({ chosen: 'oraz' })
+    render(page())
+    expect(screen.queryByRole('button', { name: 'Forgive the rest' })).toBeNull()
+  })
+})
+
+it.each(['settle', 'forgive'] as const)(
+  'saves the %s form in the first wallet when the wallets load after it was asked for',
+  async (form) => {
+    const { wallets } = stored
+    stored.wallets = []
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    const { rerender } = render(page())
+    act(() => useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' } }))
+    stored.wallets = wallets
+    // The compiler skips the pane unless its person is a new object.
+    stored.balances = [ali]
+    rerender(page())
+    if (form === 'forgive') {
+      await user.selectOptions(forgiveField('Category'), 'gifts')
+    }
+    await user.click(
+      screen.getByRole('button', { name: form === 'forgive' ? 'Forgive' : 'Record' }),
+    )
+    const save = form === 'forgive' ? forgive : addTransaction
+    expect(save.mock.calls[0]![0]).toMatchObject({ walletId: 'cash' })
+  },
+)

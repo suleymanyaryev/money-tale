@@ -673,31 +673,33 @@ export interface DeletedTransaction {
   receipt: RemovedReceipt | undefined
 }
 
-export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
-  return powerSync.writeTransaction(async (tx) => {
-    const row = await readTransaction(tx, id)
-    if (row.transfer_id) {
-      throw new IntegrityError('A part of a transfer cannot be deleted alone.')
-    }
-    const deleted = {
-      row,
-      personLinks: await tx.getAll<Database['transaction_people']>(
-        'SELECT * FROM transaction_people WHERE transaction_id = ?',
-        [id],
-      ),
-      tagLinks: await tx.getAll<Database['transaction_tags']>(
-        'SELECT * FROM transaction_tags WHERE transaction_id = ?',
-        [id],
-      ),
-    }
-    await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
-    await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
-    await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return {
-      ...deleted,
-      receipt: row.receipt_id ? await removeIfEmpty(tx, row.receipt_id) : undefined,
-    }
-  })
+export const deleteTransaction = (id: string) =>
+  powerSync.writeTransaction((tx) => removeTransaction(tx, id))
+
+/** Deletes inside a write that does more. */
+export async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
+  const row = await readTransaction(tx, id)
+  if (row.transfer_id) {
+    throw new IntegrityError('A part of a transfer cannot be deleted alone.')
+  }
+  const deleted = {
+    row,
+    personLinks: await tx.getAll<Database['transaction_people']>(
+      'SELECT * FROM transaction_people WHERE transaction_id = ?',
+      [id],
+    ),
+    tagLinks: await tx.getAll<Database['transaction_tags']>(
+      'SELECT * FROM transaction_tags WHERE transaction_id = ?',
+      [id],
+    ),
+  }
+  await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
+  await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
+  await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
+  return {
+    ...deleted,
+    receipt: row.receipt_id ? await removeIfEmpty(tx, row.receipt_id) : undefined,
+  }
 }
 
 /**
@@ -765,7 +767,7 @@ function assertNotCorrection(categoryId: string | null) {
   }
 }
 
-async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
+export async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
@@ -805,7 +807,7 @@ async function isRefund(tx: WriteTx, { amount, category_id }: Database['transact
   return amount > 0 && category?.kind === 'expense'
 }
 
-/** A row with only what a transfer or a correction has. */
+/** A row with only what a transfer, a correction or a forgiven debt has. */
 export const newRow = async (
   tx: WriteTx,
   {
