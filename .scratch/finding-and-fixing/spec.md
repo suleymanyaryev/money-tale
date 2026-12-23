@@ -143,6 +143,7 @@ No new table, column or migration. The released list in the schema test does not
 | period | `period:2026-10` `period:2026-06..2026-11` |
 | to finish | a lone `?` |
 
+- A chip of a category that shares its name with another says what tells it apart, in the words of the change form: `/Other (expense)`, `/Other (Food, expense)`. Typing `/other` adds a filter for each of them.
 - A complete filter becomes a chip at the space after it, or when its suggestion is taken. Bare text applies while it is typed, as one more text value, and becomes a chip on Enter.
 - **Keys in the line:**
 
@@ -163,6 +164,7 @@ No new table, column or migration. The released list in the schema test does not
 
 - A form in the right pane, over the same filters, with a field for each. A name field holds chips and an input with suggestions: typing narrows them, ↓ shows all. Chips have the keys above.
 - It says once how filters combine. There is no search button: every change applies at once.
+- A smallest amount above the largest, or a first date after the last, is refused like a value that cannot be read: the one typed last is no filter, and the reason shows on Enter or when its field is left. Two such filters typed in the line, as in `>100 <50`, are accepted.
 - Enter with nothing to take, "Go to the matches" and Esc close it and go to the list. "Clear all" removes every filter.
 - **The right pane shows one thing at a time:** the form while it is open; otherwise the change form while anything is selected; otherwise the details of the chosen transaction; otherwise the add pane. Enter on a row and selecting a row close the form. Moving through the list does not.
 
@@ -176,7 +178,7 @@ No new table, column or migration. The released list in the schema test does not
 - **A fee** that matches stands in its transfer's row when that matches too, otherwise as a row of its own. Enter on it opens the transfer's details.
 - **Esc in the list** clears the selection when there is one, otherwise the search.
 - **Drawing.** Only the first matches are drawn; more come on scrolling and when the keys reach the last one. Count, sums and "select all" cover every match.
-- **A line that stops matching** leaves the list at once. Its details stay open. Down then goes to the row that came after it, Up to the one before it.
+- **A line that stops matching** leaves the list at once. Its details stay open. Down then goes to the row that came after it, Up to the one before it. When the keyboard comes back to the list it is on the row that came after, and `x` and `prefix d` take that row.
 
 ### The total
 
@@ -192,6 +194,7 @@ No new table, column or migration. The released list in the schema test does not
 
 - The selection is interface state: the ids of the selected rows. It works in a month and in a search. Checkboxes show on the rows once anything is selected.
 - `x` toggles the current row; on a receipt's row, all its listed lines. Shift with ↑ or ↓ adds the row it leaves and the row it reaches. `prefix a` selects every match, or every row of the month shown.
+- Cmd or Ctrl and a click toggles a row. Shift and a click adds the rows from the last one that was clicked, toggled or current to the clicked one, both included, and selects no text of the page.
 - A transfer's row stands for the whole transfer.
 - A change of the filters, wallet or month clears the selection. A row that leaves the list leaves the selection.
 
@@ -234,7 +237,7 @@ No new table, column or migration. The released list in the schema test does not
 | `prefix q` | any page | "to finish" list |
 | `prefix a` | Transactions | select all matches |
 | `prefix e` | Transactions | into the change form |
-| `prefix d` | Transactions | deletes the selection when there is one, otherwise as today |
+| `prefix d` | Transactions | deletes the selection when there is one; otherwise in the list the row with the keyboard, in the details the open transaction. The keyboard goes to the row after it, else the one before |
 | `x`, Shift+↑/↓, Esc | list | select, extend, step back |
 
 - All commands are in the palette. `prefix e` exists on Lists already and stays there; each works on its own page.
