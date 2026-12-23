@@ -15,7 +15,7 @@ export function shiftDay(date: string, days: number) {
 export const dayHeading = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
-const isRealDay = (date: string) => calendarDate(dateOf(date)) === date
+export const isRealDay = (date: string) => calendarDate(dateOf(date)) === date
 
 /** `YYYY-MM-DD`, or `MM-DD` as the latest such day not after today. Undefined when it is no day. */
 export function readDay(typed: string, today: string) {

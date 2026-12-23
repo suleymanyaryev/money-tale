@@ -1,11 +1,14 @@
 import { oneWord } from '@/shared/names/one-word'
 import {
   filterMarkers,
+  isLimit,
+  limitMarkers,
   toFinishFilter,
   type Filter,
   type FilterLists,
   type NamedField,
 } from './filters'
+import { readAmountRange, readLimit } from './limits'
 
 export interface SearchLineReading {
   filters: Filter[]
@@ -71,6 +74,17 @@ function readWord(word: string, lists: FilterLists): ReadWord {
   const typed = typedName(word)
   if (typed) {
     return readName(typed, lists)
+  }
+  const limit = Object.keys(limitMarkers)
+    .filter(isLimit)
+    .find((field) => word.startsWith(limitMarkers[field]))
+  if (limit) {
+    const read = readLimit(limit, word.slice(limitMarkers[limit].length))
+    return 'value' in read ? { filters: [{ field: limit, value: read.value }] } : read
+  }
+  const range = readAmountRange(word)
+  if (range) {
+    return range
   }
   const unknownField = /^[a-z]+:/i.exec(word)?.[0]
   return unknownField ? { reason: `“${unknownField}” is not a filter.` } : 'text'

@@ -59,6 +59,8 @@ type Query = () => unknown[]
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const useLiveQuery = (query: Query | undefined) => {
+    // The compiler would keep the answer of a query after the stored rows change.
+    'use no memo'
     useSyncExternalStore(changed.subscribe, () => changed.state.version)
     return query?.()
   }
@@ -77,6 +79,9 @@ vi.mock('@/db/find', () => ({
       filters.every(({ field, value }) => {
         if (field === 'text') {
           return row.note.toLowerCase().includes(value.toLowerCase())
+        }
+        if (field === 'from') {
+          return row.date >= value
         }
         return field === 'finish'
           ? row.toFinish
@@ -387,6 +392,27 @@ describe('a name', () => {
     await user.keyboard('$old{Enter}')
     expect(chipTexts()).toEqual(['/Gym', '$Old card'])
     expect(listed()).toEqual(['gym'])
+  })
+})
+
+describe('a date limit', () => {
+  it('becomes a chip, and a new one takes its place in the URL too', async () => {
+    const { user, router } = await search('from:2026-03 ')
+    expect(chipTexts()).toEqual(['from:2026-03'])
+    expect(listed()).toEqual(['now', 'airport', 'station'])
+    await user.keyboard('/taxi from:2026-10-05{Enter}')
+    expect(chipTexts()).toEqual(['from:2026-10-05', '/Taxi'])
+    expect(listed()).toEqual(['now', 'airport'])
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ from: ['2026-10-05'], category: ['taxi'] }),
+    )
+  })
+
+  it('that is impossible stays with its reason', async () => {
+    await search('from:2026-02-30{Enter}')
+    expect(screen.getByText(/^Type a real day or month/)).toBeTruthy()
+    expect(line().value).toBe('from:2026-02-30')
+    expect(hasFocus(line())).toBe(true)
   })
 })
 
