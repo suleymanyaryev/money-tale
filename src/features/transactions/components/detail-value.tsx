@@ -1,3 +1,5 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
+import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
@@ -23,7 +25,13 @@ export function DetailValue({ field, row, text, look, currency }: DetailValuePro
     return markText(field, row)
   }
   if (field === 'amount') {
-    return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
+    return (
+      <span className="tabular-nums">
+        {row.categoryId === debtCategory.id
+          ? signedAmount(row.amount, currency)
+          : formatAmount(Math.abs(row.amount), currency)}
+      </span>
+    )
   }
   if (field === 'before discount' && row.priceBeforeDiscount !== null) {
     return (

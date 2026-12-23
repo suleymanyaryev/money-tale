@@ -12,6 +12,7 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
+import { signedAmountText } from './signed-amount'
 
 export const detailFields = [
   'item',
@@ -37,6 +38,16 @@ export const detailFields = [
   'receipt',
 ] as const
 export type DetailField = (typeof detailFields)[number]
+
+export const debtFields = [
+  'people',
+  'amount',
+  'wallet',
+  'date',
+  'original amount',
+  'tags',
+  'note',
+] satisfies DetailField[]
 
 const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
@@ -234,11 +245,10 @@ export function asQuickLine(
   const date = `date:${row.date}`
   const note = row.note && `; ${row.note}`
   if (row.categoryId === debtCategory.id) {
-    const sign = row.amount > 0 ? '+' : '-'
     return [
       `/${debtCategory.name}`,
       peopleText(row.personIds, people),
-      `${sign}${editableAmount(Math.abs(row.amount), wallet.currency)}`,
+      signedAmountText(row.amount, wallet.currency),
       `$${oneWord(wallet.name)}`,
       originalAmountWord(row),
       tagsText(row.tagIds, tags),

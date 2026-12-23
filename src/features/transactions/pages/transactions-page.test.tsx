@@ -541,13 +541,18 @@ beforeEach(() => {
           return row
         }
         // The sign is the database's work and is tested there. Here it only has to be plausible.
-        const { categoryId, refund: wasRefund } = { ...row, ...change } as {
+        const {
+          categoryId,
+          refund: wasRefund,
+          direction,
+        } = { ...row, ...change } as {
           categoryId?: string
           refund?: number | boolean
+          direction?: 'in' | 'out'
         }
         const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
         const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
-        const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
+        const signOfCategory = categoryId === 'salary' || refund || direction === 'in' ? 1 : -1
         const sign = isCorrection ? Math.sign(row.amount) : signOfCategory
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
@@ -4450,22 +4455,6 @@ describe('a debt transaction', () => {
     await user.click(screen.getByRole('button', { name: /To Ali/ }))
     expect(await offeredFor(user, 'open receipt')).toEqual([])
   })
-
-  it('keeps its category in the grid and the details, which say why', async () => {
-    stored.rows = [
-      entry('lent', '2026-12-18', 'cash', -500, { categoryId: 'debt', personIds: '["ali"]' }),
-    ]
-    changeTransaction.mockRejectedValue(new IntegrityError('A debt transaction stays in Debt.'))
-    const user = userEvent.setup()
-    render(<TransactionsPage />)
-    await choose(user, /To Ali/)
-    await user.click(valueOf('Category'))
-    await user.keyboard('{Enter}')
-    await user.clear(screen.getByLabelText('Edit category'))
-    await user.keyboard('taxi{Enter}')
-    expect(changeTransaction).toHaveBeenCalledWith('lent', { categoryId: 'taxi' })
-    expect(fieldRow('Category').textContent).toContain('A debt transaction stays in Debt.')
-  })
 })
 
 const pane = () => screen.getByRole('region', { name: 'Transaction' })
@@ -5137,6 +5126,128 @@ async function edit(user: ReturnType<typeof userEvent.setup>, name: string) {
   }
   await user.keyboard('{Enter}')
 }
+
+/** Opens the debt transaction in the list with the keyboard. */
+async function openedDebt() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  await choose(user, /To Ali/)
+  await user.keyboard('{Enter}')
+  return user
+}
+
+describe('the details of a debt transaction', () => {
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+    stored.rows = [
+      entry('lent', '2026-12-18', 'cash', -50_000, {
+        categoryId: 'debt',
+        personIds: '["ali"]',
+        note: 'for the car',
+      }),
+    ]
+  })
+
+  it('are a field for every fact it has, and no others', async () => {
+    await openedDebt()
+
+    expect(within(pane()).getByRole('heading', { name: 'Debt' })).toBeTruthy()
+    expect(
+      within(fields())
+        .getAllByRole('rowheader')
+        .map(({ textContent: name }) => [name, text(name), storedOf(name)]),
+    ).toEqual([
+      ['Person', '@Ali', '1 linked'],
+      ['Amount', '−500.00 TMT', '−500.00 TMT, money out'],
+      ['Wallet', 'Cash', 'TMT'],
+      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/), '2026-12-18'],
+      ['Original amount', 'none', 'none'],
+      ['Tags', 'none', 'none'],
+      ['Note', 'for the car', 'kept as typed, 11 characters'],
+    ])
+    expect(current()).toBe(valueOf('Person'))
+    expect(
+      within(pane()).getByText('/Debt @Ali -500.00 $Cash date:2026-12-18 ; for the car'),
+    ).toBeTruthy()
+  })
+
+  it('take an amount only with its sign, which says which way the money moved', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Amount')
+    expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '-500.00')
+    await user.keyboard('200{Enter}')
+    expect(text('Amount')).toBe('200 · Add a sign: -500 is money out, +500 is money in.')
+    expect(storedOf('Amount')).toBe('not kept')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    // The edit starts again from what was refused.
+    await user.keyboard('{Enter}{Home}+{Enter}')
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('lent', {
+      amount: 20_000,
+      direction: 'in',
+    })
+    expect(text('Amount')).toBe('+200.00 TMT')
+    expect(storedOf('Amount')).toBe('+200.00 TMT, money in')
+  })
+
+  it('take exactly one person', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Person')
+    await user.clear(screen.getByLabelText('Edit person'))
+    await user.keyboard('{Enter}')
+    expect(text('Person')).toContain('A debt transaction has exactly one person.')
+    await user.keyboard('{Enter}@ali @wife{Enter}')
+    expect(text('Person')).toBe('@ali @Wife · A debt transaction has exactly one person.')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit person'))
+    await user.keyboard('@wife{Enter}')
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('lent', { personIds: ['wife'] })
+    expect(text('Person')).toBe('@Wife')
+  })
+
+  it('change the other fields by keyboard as on any row, without the direction', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Wallet')
+    // Tab keeps the value and goes on.
+    await user.keyboard('card{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { walletId: 'card' })
+    expect(current()).toBe(valueOf('Date'))
+    await user.keyboard('{Enter}12-17{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { date: '2026-12-17' })
+    await user.keyboard('{Enter}25 usd{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', {
+      originalAmount: 2500,
+      originalCurrency: 'USD',
+    })
+    await user.keyboard('{Enter}#gift{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { tagIds: ['gift'] })
+    await user.keyboard('{Enter}for the house{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { note: 'for the house' })
+  })
+
+  it('are never those of an ordinary transaction, which is refused Debt as its category', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}debt{Enter}')
+
+    expect(text('Category')).toBe(
+      'debt · For a debt, type /debt, a person and a signed amount in the quick line.',
+    )
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+})
 
 const fieldTitles = () =>
   within(fields())
