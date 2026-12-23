@@ -6,7 +6,7 @@ Spec: `../spec.md` (Selecting; The advanced search: the right pane; Database fun
 
 **Blocked by:** 02 (The total, and transfers, fees and receipts among the matches)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `x` toggles a row, and on a receipt's row all its listed lines; Shift with ↑ or ↓ extends; `prefix a` selects every match, also those not drawn, or every row of the month shown
 - [x] Checkboxes show once anything is selected; Shift or Cmd with a click selects too
