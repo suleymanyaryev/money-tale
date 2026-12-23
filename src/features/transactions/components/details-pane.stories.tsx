@@ -10,6 +10,7 @@ import { products, rates, units } from './story-fixtures'
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+  ['correction', { name: 'Correction', icon: 'coins', color: 'slate' }],
 ])
 const row: ListedTransaction = {
   id: 'a',
@@ -72,6 +73,7 @@ const meta = preview.meta({
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
       { id: 'salary', name: 'Salary', kind: 'income', archived: 0 },
+      { id: 'correction', name: 'Correction', kind: null, archived: 0 },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
@@ -193,6 +195,15 @@ export const ARefund = meta.story({
     await expect(
       canvas.getByText('Ride 20.00 !refund /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
+  },
+})
+
+export const ACorrection = meta.story({
+  args: { row: { ...row, categoryId: 'correction', itemId: null, note: '' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Correction' })).toBeVisible()
+    await expect(canvas.queryByRole('rowheader', { name: 'Refund' })).toBeNull()
+    await expect(canvas.queryByText('As a quick line')).toBeNull()
   },
 })
 
