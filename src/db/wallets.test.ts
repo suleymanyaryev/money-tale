@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
+import { deleteTransaction, restoreTransaction } from './transactions'
 import {
   archiveWallet,
+  countWallet,
   deleteWallet,
   moveWallet,
   restoreWallet,
@@ -425,5 +427,98 @@ describe('currencies in use', () => {
     await saveWallet(wallet('Dollars', { currency: 'USD' }))
     await tx.execute("UPDATE wallets SET archived = 1 WHERE name = 'Dollars'")
     expect(await usedCurrencies()).toEqual(['TMT', 'USD'])
+  })
+})
+
+describe('counting a wallet', () => {
+  const date = '2026-12-23'
+
+  beforeEach(async () => {
+    await tx.execute("INSERT INTO data_settings (id, value) VALUES ('main_currency', 'TMT')")
+    await tx.execute(
+      "INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES ('correction', 'Correction', NULL, NULL, 'coins', 'slate', 0, 'now', 'now')",
+    )
+  })
+
+  const balances = async () => {
+    const rows = await readWallets()
+    return rows.map(({ balance }) => balance)
+  }
+  const transactions = () => tx.getAll<Record<string, unknown>>('SELECT * FROM transactions')
+
+  it.each([
+    ['less', 40_000, -1250],
+    ['more', 42_000, 750],
+    ['less than nothing', -500, -41_750],
+  ])('records the difference when the wallet holds %s', async (_, counted, difference) => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 41_500 }))
+    await saveWallet(wallet('Card', { openingBalance: 300 }))
+    await addTransaction(cash, -250)
+
+    const correction = await countWallet({ walletId: cash, counted, date })
+
+    expect(await transactions()).toContainEqual(correction)
+    expect(correction).toMatchObject({
+      date,
+      wallet_id: cash,
+      amount: difference,
+      rate: 1,
+      category_id: 'correction',
+      to_finish: 0,
+      note: '',
+    })
+    expect(await balances()).toEqual([counted, 300])
+  })
+
+  it('records nothing when the two agree, so nothing when it is counted again', async () => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 41_250 }))
+    expect(await countWallet({ walletId: cash, counted: 41_250, date })).toBeUndefined()
+    expect(await transactions()).toEqual([])
+
+    await countWallet({ walletId: cash, counted: 40_000, date })
+    expect(await countWallet({ walletId: cash, counted: 40_000, date })).toBeUndefined()
+    expect(await transactions()).toHaveLength(1)
+  })
+
+  it('stores the rate valid on the date, and is refused without one', async () => {
+    const dollars = await saveWallet(wallet('Dollars', { currency: 'USD' }))
+    const count = countWallet({ walletId: dollars, counted: 500, date })
+    await expect(count).rejects.toThrow(IntegrityError)
+    await expect(count).rejects.toThrow('No USD rate on 23 Dec')
+    expect(await transactions()).toEqual([])
+
+    for (const [rate, start] of [
+      [19.5, '2026-12-20'],
+      [20, '2026-12-24'],
+    ]) {
+      await tx.execute(
+        "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, 'USD', ?, ?, 'now', 'now')",
+        [crypto.randomUUID(), rate, start],
+      )
+    }
+    expect(await countWallet({ walletId: dollars, counted: 500, date })).toMatchObject({
+      amount: 500,
+      rate: 19.5,
+    })
+  })
+
+  it('is refused for an archived wallet', async () => {
+    const cash = await saveWallet(wallet('Cash'))
+    await archiveWallet(cash)
+    const count = countWallet({ walletId: cash, counted: 500, date })
+    await expect(count).rejects.toThrow(IntegrityError)
+    await expect(count).rejects.toThrow('“Cash” is archived. Bring it back to use it.')
+    expect(await transactions()).toEqual([])
+  })
+
+  it('goes back to the old balance when the correction is deleted, which can be undone', async () => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 1000 }))
+    const correction = await countWallet({ walletId: cash, counted: 1500, date })
+
+    const deleted = await deleteTransaction(correction!.id)
+    expect(await balances()).toEqual([1000])
+    await restoreTransaction(deleted)
+    expect(await balances()).toEqual([1500])
+    expect(await transactions()).toEqual([correction])
   })
 })

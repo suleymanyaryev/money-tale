@@ -101,18 +101,23 @@ export const transactionsByIdsQuery = (ids: string[]) =>
     .select(tagIdsColumn)
     .where('id', 'in', ids)
 
-/** The transactions that are the newest by `created_at` of their item or product to have the value. */
+/**
+ * The transactions that are the newest by `created_at` of their item or product to have the value.
+ * A correction is no use of its item: a new line is never proposed its category.
+ */
 const newestWith = (value: 'category_id' | 'unit_id', of: 'item_id' | 'product_id') =>
   db
     .selectFrom('transactions as t')
     .where(`t.${of}`, 'is not', null)
     .where(`t.${value}`, 'is not', null)
+    .where('t.category_id', 'is not', correctionCategory.id)
     .where('t.created_at', '=', (eb) =>
       eb
         .selectFrom('transactions as newer')
         .select((inner) => inner.fn.max('newer.created_at').as('latest'))
         .whereRef(`newer.${of}`, '=', `t.${of}`)
-        .where(`newer.${value}`, 'is not', null),
+        .where(`newer.${value}`, 'is not', null)
+        .where('newer.category_id', 'is not', correctionCategory.id),
     )
 
 export const lastCategoryOfItemsQuery = newestWith('category_id', 'item_id')
@@ -215,6 +220,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     draft,
     wallet.currency,
   )
+  assertNotCorrection(draft.categoryId)
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
   const sign = signOf(category, draft.refund)
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
@@ -312,10 +318,17 @@ export async function updateTransaction(
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
+  if (categoryId !== old.category_id) {
+    if (old.category_id === correctionCategory.id) {
+      throw new IntegrityError('The category of a correction cannot be changed yet.')
+    }
+    assertNotCorrection(categoryId)
+  }
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
-  const sign = signOf(category, changes.refund ?? (await isRefund(tx, old)))
+  const signOfCategory = signOf(category, changes.refund ?? (await isRefund(tx, old)))
+  const sign = categoryId === correctionCategory.id ? Math.sign(old.amount) : signOfCategory
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -667,15 +680,19 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
   return wallet
 }
 
+/** For a category that is given. A row that is a correction already may be changed and restored. */
+function assertNotCorrection(categoryId: string | null) {
+  if (categoryId === correctionCategory.id) {
+    throw new IntegrityError('Correction is only made by counting a wallet.')
+  }
+}
+
 async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
   if (id === debtCategory.id) {
     throw new IntegrityError('Debt is only for money that you and a person owe each other.')
-  }
-  if (id === correctionCategory.id) {
-    throw new IntegrityError('Correction is only made by counting a wallet.')
   }
   await assertExists(tx, 'categories', id, 'The category')
   const category = (await tx.getOptional<Database['categories']>(
@@ -700,6 +717,55 @@ async function isRefund(tx: WriteTx, { amount, category_id }: Database['transact
   const category = category_id ? await readCategory(tx, category_id, false) : undefined
   return amount > 0 && category?.kind === 'expense'
 }
+
+/** A row with only what a transfer or a correction has. */
+export const newRow = async (
+  tx: WriteTx,
+  {
+    transferId,
+    date,
+    wallet,
+    amount,
+    categoryId,
+    note,
+    at,
+  }: {
+    transferId: string | null
+    date: string
+    wallet: Database['wallets']
+    amount: number
+    categoryId: string
+    note: string
+    at: string
+  },
+): Promise<Database['transactions']> => ({
+  id: crypto.randomUUID(),
+  date,
+  wallet_id: wallet.id,
+  amount,
+  rate: await rateOn(tx, wallet.currency, date),
+  category_id: categoryId,
+  item_id: null,
+  product_id: null,
+  note,
+  to_finish: 0,
+  created_at: at,
+  updated_at: at,
+  event_id: null,
+  shop_id: null,
+  receipt_id: null,
+  position: null,
+  price_before_discount: null,
+  quantity: null,
+  unit_id: null,
+  size_quantity: null,
+  size_unit_id: null,
+  period_start: null,
+  period_end: null,
+  original_amount: null,
+  original_currency: null,
+  transfer_id: transferId,
+})
 
 export async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(

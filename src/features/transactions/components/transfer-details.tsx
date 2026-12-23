@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
-import { signedAmount, unsignedAmount } from '../logic/amount-text'
+import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
 import { detailDate } from '../logic/details'
 import type { RateList } from '../logic/list-rate'
 import type { MarkerNames } from '../logic/marker-text'

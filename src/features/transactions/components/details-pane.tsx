@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
-import { signedAmount } from '../logic/amount-text'
+import { signedAmount } from '@/shared/money/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
