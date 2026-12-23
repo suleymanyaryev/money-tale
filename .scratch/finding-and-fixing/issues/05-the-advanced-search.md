@@ -6,7 +6,7 @@ Spec: `../spec.md` (The advanced search; Keys and commands; user stories 24 to 2
 
 **Blocked by:** 03 (Filter by dates, amount and period), 04 (Work through the "to finish" list)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every filter of the spec has a field, and the form and the line always show the same filters
 - [x] A name field takes several values with suggestions; ↓ shows all; its chips have the keys of the line's chips
