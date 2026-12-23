@@ -1,9 +1,9 @@
-import { powerSync } from './database'
+import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
 import { appSchema } from './schema'
 import { quickLineTextKey, rememberedWalletKey } from './setting-keys'
-import { saveSetting, settingQuery, writeSetting } from './settings'
+import { metaQuery, saveSetting, settingQuery, writeSetting } from './settings'
 
 /** Device settings and the facts about this database stay here. A later table is backed up by default. */
 const deviceTables = new Set(['settings', 'app_meta'])
@@ -108,6 +108,14 @@ export function restoreBackup({ databaseVersion, createdAt, tables }: Restored, 
 export const lastBackupQuery = settingQuery(lastBackupKey)
 export const reminderDaysQuery = settingQuery(reminderDaysKey)
 export const saveReminderDays = (days: string) => saveSetting(reminderDaysKey, days)
+
+/** In one row, so that the reminder is never worked out from some of it. */
+export const reminderQuery = db.selectNoFrom([
+  lastBackupQuery.as('lastBackupAt'),
+  reminderDaysQuery.as('days'),
+  settingQuery(changedKey).as('changed'),
+  metaQuery('created_at').as('createdAt'),
+])
 
 export async function readLastBackup() {
   const row = await powerSync.getOptional<{ value: string }>(

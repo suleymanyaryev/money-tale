@@ -7,6 +7,7 @@ import {
   takeBackupData,
   readLastBackup,
   reminderDaysQuery,
+  reminderQuery,
   restoreBackup,
   saveLastBackup,
   saveReminderDays,
@@ -112,6 +113,28 @@ describe('readLastBackup', () => {
     await saveLastBackup('2026-12-20T18:04:11.482Z')
 
     expect(await readLastBackup()).toBe('2026-12-20T18:04:11.482Z')
+  })
+})
+
+describe('reminderQuery', () => {
+  it('gives what the reminder is worked out from in one row, so none is read before another', async () => {
+    await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
+    expect(await read(reminderQuery)).toEqual([
+      { days: null, changed: null, lastBackupAt: null, createdAt: 'first day' },
+    ])
+
+    await saveReminderDays('off')
+    await saveSetting('changed_since_backup', '1')
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+
+    expect(await read(reminderQuery)).toEqual([
+      {
+        days: 'off',
+        changed: '1',
+        lastBackupAt: '2026-12-20T18:04:11.482Z',
+        createdAt: 'first day',
+      },
+    ])
   })
 })
 
