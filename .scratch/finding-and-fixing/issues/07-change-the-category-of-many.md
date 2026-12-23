@@ -6,7 +6,7 @@ Spec: `../spec.md` (The change form; Database functions: Change many, What refus
 
 **Blocked by:** 06 (Select many and delete them)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Fifty selected transactions get a category in one action and one undo
 - [x] The change is one write under the rules of changing one transaction; a category of the other kind flips the sign
