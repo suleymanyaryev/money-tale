@@ -1,9 +1,16 @@
-import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kysely'
+import {
+  sql,
+  type Expression,
+  type ExpressionBuilder,
+  type InferResult,
+  type SqlBool,
+} from 'kysely'
 import { currencies } from '@/shared/money/currencies'
 import { parseAmount } from '@/shared/money/money'
-import { db } from './database'
+import { db, powerSync } from './database'
+import { personLinks, tagLinks } from './links'
 import type { Database } from './schema'
-import { refundSql } from './transactions'
+import { linkedColumn, refundSql } from './transactions'
 
 /**
  * A name is held by its id, an amount as typed, a date as a day or a month, and a period as
@@ -146,3 +153,54 @@ export const findQuery = (filters: Filter[]) =>
     })
     .orderBy('date', 'desc')
     .orderBy('created_at')
+
+/** One row for each match, with names in place of ids, in the order of the list. */
+const csvRowsQuery = (filters: Filter[]) =>
+  db
+    .selectFrom('transactions')
+    .innerJoin('wallets as wallet', 'wallet.id', 'transactions.wallet_id')
+    .leftJoin('categories as category', 'category.id', 'transactions.category_id')
+    .leftJoin('categories as parent', 'parent.id', 'category.parent_id')
+    .leftJoin('items as item', 'item.id', 'transactions.item_id')
+    .leftJoin('products as product', 'product.id', 'transactions.product_id')
+    .leftJoin('units as unit', 'unit.id', 'transactions.unit_id')
+    .leftJoin('units as size_unit', 'size_unit.id', 'transactions.size_unit_id')
+    .leftJoin('events as event', 'event.id', 'transactions.event_id')
+    .leftJoin('shops as shop', 'shop.id', 'transactions.shop_id')
+    .select([
+      'transactions.date',
+      'wallet.name as wallet',
+      'transactions.amount',
+      'wallet.currency',
+      'category.name as category',
+      'parent.name as parentCategory',
+      'item.name as item',
+      'product.name as product',
+      'transactions.quantity',
+      'unit.name as unit',
+      'transactions.size_quantity as size',
+      'size_unit.name as sizeUnit',
+      'event.name as event',
+      'shop.name as shop',
+      'transactions.note',
+      'transactions.to_finish as toFinish',
+      'transactions.period_start as periodStart',
+      'transactions.period_end as periodEnd',
+      'transactions.original_amount as originalAmount',
+      'transactions.original_currency as originalCurrency',
+      'transactions.rate',
+      'transactions.receipt_id as receiptId',
+      'transactions.transfer_id as transferId',
+    ])
+    .select(linkedColumn(personLinks, 'name', 'people'))
+    .select(linkedColumn(tagLinks, 'name', 'tags'))
+    // The filters name their columns without a table, so they stay in a query of their own.
+    .where('transactions.id', 'in', findQuery(filters).clearSelect().clearOrderBy().select('id'))
+    .orderBy('transactions.date', 'desc')
+    .orderBy('transactions.created_at')
+
+export function readCsvRows(filters: Filter[]) {
+  const query = csvRowsQuery(filters)
+  const { sql: text, parameters } = query.compile()
+  return powerSync.getAll<InferResult<typeof query>[number]>(text, [...parameters])
+}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { findQuery, type Filter } from './find'
+import { findQuery, readCsvRows, type Filter } from './find'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 import {
@@ -396,5 +396,94 @@ describe('the order', () => {
     const { sql, parameters } = listedByIdsQuery([old, second, first]).compile()
     const rows = await tx.getAll<{ id: string }>(sql, [...parameters])
     expect(rows.map(({ id }) => id)).toEqual([first, second, old])
+  })
+})
+
+describe('the rows of the CSV file', () => {
+  const rowsOf = (...filters: Filter[]) => readCsvRows(filters)
+  const everything: Filter = { field: 'from', value: '2026-01' }
+
+  it('has a name for every id, the parent category, and the people and tags of a row', async () => {
+    await insert('units', { id: 'pack', name: 'pack' })
+    await insert('units', { id: 'kg', name: 'kg' })
+    await add({
+      walletId: 'card',
+      categoryId: 'cafe',
+      itemId: 'powder',
+      productId: 'persil',
+      quantity: 2000,
+      unitId: 'pack',
+      sizeQuantity: 3000,
+      sizeUnitId: 'kg',
+      personIds: ['wife', 'father'],
+      tagIds: ['home-ag', 'gift'],
+      eventId: 'ramadan',
+      shopId: 'bazaar',
+      note: 'for the house',
+      toFinish: true,
+      originalAmount: 500,
+      originalCurrency: 'USD',
+    })
+    expect(await rowsOf(everything)).toEqual([
+      {
+        date: '2026-12-18',
+        wallet: 'card',
+        amount: -1500,
+        currency: 'TMT',
+        category: 'cafe',
+        parentCategory: 'food',
+        item: 'Washing powder',
+        product: 'Persil Ýumşak 3kg',
+        quantity: 2000,
+        unit: 'pack',
+        size: 3000,
+        sizeUnit: 'kg',
+        people: '["Father","Wife"]',
+        tags: '["gift","home-ag"]',
+        event: 'ramadan',
+        shop: 'bazaar',
+        note: 'for the house',
+        toFinish: 1,
+        periodStart: null,
+        periodEnd: null,
+        originalAmount: -500,
+        originalCurrency: 'USD',
+        rate: 1,
+        receiptId: null,
+        transferId: null,
+      },
+    ])
+  })
+
+  it('has both halves of a transfer and its fee, which share the transfer id', async () => {
+    await addTransfer({
+      date: '2026-12-18',
+      fromWalletId: 'card',
+      toWalletId: 'cash',
+      amountOut: 100_000,
+      fee: 1000,
+      tagIds: [],
+      note: '',
+    })
+    const rows = await rowsOf(everything)
+    expect(rows.map(({ wallet, amount, category }) => [wallet, amount, category])).toEqual(
+      expect.arrayContaining([
+        ['card', -100_000, 'transfer'],
+        ['cash', 100_000, 'transfer'],
+        ['card', -1000, 'commission'],
+      ]),
+    )
+    expect(rows).toHaveLength(3)
+    expect(new Set(rows.map(({ transferId }) => transferId)).size).toBe(1)
+    expect(rows[0]!.transferId).toBeTruthy()
+  })
+
+  it('has every match of the filters in the order of the list, and nothing with no filter', async () => {
+    await add({ date: '2026-12-01', note: 'first' })
+    await add({ date: '2026-12-18', note: 'last' })
+    await add({ date: '2025-12-31', note: 'before' })
+    const found = await rowsOf(everything)
+    expect(found.map(({ note }) => note)).toEqual(['last', 'first'])
+    expect(await rowsOf()).toEqual([])
   })
 })

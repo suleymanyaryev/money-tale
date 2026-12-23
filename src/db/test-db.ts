@@ -110,6 +110,7 @@ export function databaseMock() {
     powerSync: {
       writeTransaction,
       getOptional: <T>(sql: string, params?: unknown[]) => latest!.getOptional<T>(sql, params),
+      getAll: <T>(sql: string, params?: unknown[]) => latest!.getAll<T>(sql, params),
     },
     // Compiles queries as the app does, without running them.
     db: new Kysely<Database>({
