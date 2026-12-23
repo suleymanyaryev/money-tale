@@ -697,7 +697,7 @@ export async function removeUnchanged(tx: WriteTx, added: Database['transactions
 }
 
 /** Deletes inside a write that does more. */
-async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
+export async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
   const row = await readTransaction(tx, id)
   if (row.transfer_id) {
     throw new IntegrityError('A part of a transfer cannot be deleted alone.')
@@ -726,47 +726,49 @@ async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransa
  * Puts the row and its links back as they were, unless something they point at has gone or been
  * archived since. Returns whether its receipt is open now, or nothing for a line in no receipt.
  */
-export function restoreTransaction(deleted: DeletedTransaction) {
-  return powerSync.writeTransaction(async (tx) => {
-    const { product_id: productId } = deleted.row
-    const product = productId ? await readProduct(tx, productId) : undefined
-    // The product may be under another item since.
-    const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
-    await readWallet(tx, row.wallet_id)
-    if (row.category_id) {
-      await readCategory(tx, row.category_id)
-    }
-    if (row.item_id) {
-      await assertExists(tx, 'items', row.item_id, 'The item')
-    }
-    await assertAllExist(
-      tx,
-      personLinks,
-      deleted.personLinks.map((link) => link.person_id),
-    )
-    if (row.event_id) {
-      await assertExists(tx, 'events', row.event_id, 'The event')
-    }
-    if (row.shop_id) {
-      await assertExists(tx, 'shops', row.shop_id, 'The shop')
-    }
-    await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
-    await assertAllExist(
-      tx,
-      tagLinks,
-      deleted.tagLinks.map((link) => link.tag_id),
-    )
-    const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
-    const isOpen = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
-    await insertRow(tx, row)
-    for (const link of deleted.personLinks) {
-      await insertLink(tx, personLinks, link)
-    }
-    for (const link of deleted.tagLinks) {
-      await insertLink(tx, tagLinks, link)
-    }
-    return isOpen
-  })
+export const restoreTransaction = (deleted: DeletedTransaction) =>
+  powerSync.writeTransaction((tx) => putTransactionBack(tx, deleted))
+
+/** Restores inside a write that does more. */
+export async function putTransactionBack(tx: WriteTx, deleted: DeletedTransaction) {
+  const { product_id: productId } = deleted.row
+  const product = productId ? await readProduct(tx, productId) : undefined
+  // The product may be under another item since.
+  const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
+  await readWallet(tx, row.wallet_id)
+  if (row.category_id) {
+    await readCategory(tx, row.category_id)
+  }
+  if (row.item_id) {
+    await assertExists(tx, 'items', row.item_id, 'The item')
+  }
+  await assertAllExist(
+    tx,
+    personLinks,
+    deleted.personLinks.map((link) => link.person_id),
+  )
+  if (row.event_id) {
+    await assertExists(tx, 'events', row.event_id, 'The event')
+  }
+  if (row.shop_id) {
+    await assertExists(tx, 'shops', row.shop_id, 'The shop')
+  }
+  await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
+  await assertAllExist(
+    tx,
+    tagLinks,
+    deleted.tagLinks.map((link) => link.tag_id),
+  )
+  const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
+  const isOpen = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
+  await insertRow(tx, row)
+  for (const link of deleted.personLinks) {
+    await insertLink(tx, personLinks, link)
+  }
+  for (const link of deleted.tagLinks) {
+    await insertLink(tx, tagLinks, link)
+  }
+  return isOpen
 }
 
 export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
