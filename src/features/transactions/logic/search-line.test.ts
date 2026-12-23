@@ -40,6 +40,35 @@ describe('names', () => {
   })
 })
 
+describe('dates, amounts and a period', () => {
+  it.each([
+    ['from:2026-10', [{ field: 'from', value: '2026-10' }]],
+    ['from:2028-02-29', [{ field: 'from', value: '2028-02-29' }]],
+    ['to:2026-10-15', [{ field: 'to', value: '2026-10-15' }]],
+    ['>50', [{ field: 'min', value: '50' }]],
+    ['<99.95', [{ field: 'max', value: '99.95' }]],
+    ['>12,5', [{ field: 'min', value: '12,5' }]],
+    [
+      '50..100',
+      [
+        { field: 'min', value: '50' },
+        { field: 'max', value: '100' },
+      ],
+    ],
+    [
+      '9.50..10',
+      [
+        { field: 'min', value: '9.50' },
+        { field: 'max', value: '10' },
+      ],
+    ],
+    ['period:2026-10', [{ field: 'period', value: '2026-10' }]],
+    ['period:2026-06..2026-11', [{ field: 'period', value: '2026-06..2026-11' }]],
+  ])('reads %s', (typed, filters) => {
+    expect(read(typed)).toEqual({ filters, text: '', unreadable: [], left: '' })
+  })
+})
+
 describe('text', () => {
   it('is every bare word, around the filters', () => {
     expect(read('washing /taxi powder #home-ag')).toEqual({
@@ -54,7 +83,7 @@ describe('text', () => {
   })
 
   it('may hold a marker inside a word, a number and a time', () => {
-    expect(read('half/price 50 12:30').text).toBe('half/price 50 12:30')
+    expect(read('half/price 50 12:30 wait..').text).toBe('half/price 50 12:30 wait..')
   })
 })
 
@@ -65,6 +94,28 @@ describe('a word that cannot be read', () => {
     ['shop:', 'Type a shop name after shop:.'],
     ['^', 'Type an event name after ^.'],
     ['itme:potato', '“itme:” is not a filter.'],
+    ['from:', 'Type a real day or month, such as from:2026-10-15 or from:2026-10.'],
+    ['from:2026-02-29', 'Type a real day or month, such as from:2026-10-15 or from:2026-10.'],
+    ['to:2026-13', 'Type a real day or month, such as to:2026-10-15 or to:2026-10.'],
+    ['to:yesterday', 'Type a real day or month, such as to:2026-10-15 or to:2026-10.'],
+    ['>', 'Type an amount without a sign, such as >50.'],
+    ['>=50', 'Type an amount without a sign, such as >50.'],
+    ['<-50', 'Type an amount without a sign, such as <50.'],
+    ['<1.234', 'Use at most 2 decimals.'],
+    ['50..', 'Type two amounts without a sign, such as 50..100.'],
+    ['..100', 'Type two amounts without a sign, such as 50..100.'],
+    ['50..1oo', 'Type two amounts without a sign, such as 50..100.'],
+    ['50..1.234', 'Use at most 2 decimals.'],
+    ['100..50', 'Type the smaller amount first, such as 50..100.'],
+    ['period:', 'Type months, such as 2026-10 or 2026-06..2026-11.'],
+    [
+      'period:2026-13',
+      'There is no month 2026-13. Type months, such as 2026-10 or 2026-06..2026-11.',
+    ],
+    [
+      'period:2026-11..2026-06',
+      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
+    ],
   ])('keeps %s with its reason', (word, reason) => {
     expect(read(`half ${word} /taxi`)).toEqual({
       filters: [{ field: 'category', value: 'taxi' }],
