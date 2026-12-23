@@ -22,6 +22,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
+import { noteRowsEntered } from './entering-visit'
 import { afterHeaderChanges, trackHeaderChange } from './header-changes'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
@@ -300,6 +301,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
       sizeUnitId: filled.sizeUnitId,
     }),
   })
+  noteRowsEntered()
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
 }

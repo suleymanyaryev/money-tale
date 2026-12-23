@@ -8150,4 +8150,93 @@ describe('the backup offer on leaving the entering place', () => {
     await waitFor(() => expect(saveLastBackup).toHaveBeenCalled())
     expect(downloadFile).toHaveBeenCalledOnce()
   })
+
+  /** A batch with one saved taxi, and nothing entered in this visit. */
+  async function visitWithARow() {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    useBatch.setState({ ids: ['a'] })
+    const user = userEvent.setup()
+    const view = render(<WithCommands />)
+    await prefix(user, '2')
+    return { user, ...view }
+  }
+
+  it('comes after a cell of a saved row is changed', async () => {
+    const { user, unmount } = await visitWithARow()
+
+    await user.keyboard('{Enter}potato{Enter}')
+    expect(changeTransaction).toHaveBeenCalled()
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('does not come when a cell is left as it was', async () => {
+    const { user, unmount } = await visitWithARow()
+
+    await user.keyboard('{Enter}{Enter}')
+    unmount()
+
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('does not come when the change of a cell is refused', async () => {
+    changeTransaction.mockRejectedValue(new IntegrityError('Not this one.'))
+    const { user, unmount } = await visitWithARow()
+
+    await user.keyboard('{Enter}potato{Enter}')
+    await waitFor(() => expect(screen.getByText(/Not this one/)).toBeTruthy())
+    unmount()
+
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('comes when the add pane is closed before the change of a cell is stored', async () => {
+    let store: () => void = () => {}
+    changeTransaction.mockImplementation(
+      () => new Promise<void>((resolve) => (store = resolve)),
+    )
+    const { user } = await visitWithARow()
+
+    await user.keyboard('{Enter}potato{Enter}')
+    await closeAddPane(user)
+    act(() => store())
+
+    await waitFor(() => expect(offer()).toBeTruthy())
+  })
+
+  it('does not come after an edit in the details pane', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    const { unmount } = render(<TransactionsPage />)
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    act(() => within(screen.getByRole('grid', { name: 'Fields' })).getAllByRole('gridcell')[4]!.focus())
+
+    await user.keyboard('{Enter}{Control>}a{/Control}25{Enter}')
+    expect(changeTransaction).toHaveBeenCalled()
+    unmount()
+
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('counts an empty row once it is saved, and not before', async () => {
+    useBatch.setState({
+      ids: ['e'],
+      empty: { e: { ...twoPacks, amount: null, categoryId: null, note: '' } },
+    })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    act(() => within(grid()).getAllByRole('gridcell')[1]!.focus())
+    await user.keyboard('{Enter}{Control>}a{/Control}3 pack{Enter}')
+    await closeAddPane(user)
+    expect(readLastBackup).not.toHaveBeenCalled()
+
+    act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+    await user.keyboard('l{Enter}3{Enter}')
+    expect(addTransaction).toHaveBeenCalled()
+    await closeAddPane(user)
+
+    await waitFor(() => expect(offer()).toBeTruthy())
+  })
 })
