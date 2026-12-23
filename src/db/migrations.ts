@@ -83,12 +83,17 @@ async function setMeta(tx: WriteTx, key: string, value: string) {
     : tx.execute('INSERT INTO app_meta (id, value) VALUES (?, ?)', [key, value]))
 }
 
-/** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
-export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
+/** The number of the last migration that ran, or 0 in a new database. */
+export async function readVersion(tx: WriteTx) {
   const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
     'schema_version',
   ])
-  const current = row ? Number(row.value) : 0
+  return row ? Number(row.value) : 0
+}
+
+/** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
+export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
+  const current = await readVersion(tx)
   const latest = list.at(-1)?.version ?? 0
   if (current > latest) {
     throw new DatabaseTooNewError()
