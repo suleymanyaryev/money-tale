@@ -22,7 +22,6 @@ interface DebtFormProps<Values extends FieldValues, Draft> {
   children: ReactNode
 }
 
-/** What Settle and Forgive share around their fields. */
 export function DebtForm<Values extends FieldValues, Draft>({
   form: { handleSubmit, setError, setFocus },
   title,

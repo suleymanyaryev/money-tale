@@ -4,7 +4,6 @@ import type { Piece, TypingName } from './read-pieces'
 const allowed = new Set(['person', 'category', 'original amount'])
 const suggested = new Set<TypingName['list']>(['category', 'person', 'wallet', 'tag'])
 
-/** The pieces of a line in the category Debt, with each one it never has marked. */
 export function readDebt(
   text: string,
   { pieces, typing }: { pieces: Piece[]; typing: TypingName | undefined },

@@ -676,7 +676,6 @@ export interface DeletedTransaction {
 export const deleteTransaction = (id: string) =>
   powerSync.writeTransaction((tx) => removeTransaction(tx, id))
 
-/** For the undo of adding `added`. */
 export const undoAdd = (added: Database['transactions']) =>
   powerSync.writeTransaction((tx) => removeUnchanged(tx, added))
 

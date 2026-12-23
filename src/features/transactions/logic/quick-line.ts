@@ -375,7 +375,7 @@ export function readQuickLine({
   return { pieces, typing, fields, draft, warnings }
 }
 
-/** A second piece of a kind that a line has once is unreadable. `arrow` is where `>` stands. */
+/** `arrow` is where `>` stands. */
 function refuseRepeats(pieces: Piece[], arrow: number | undefined) {
   const labelOf = ({ kind, start }: Piece) => {
     if (arrow === undefined || kind !== 'wallet') {
