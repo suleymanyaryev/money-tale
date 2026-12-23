@@ -26,6 +26,10 @@ vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
 }))
+vi.mock('@/db/debts', () => ({
+  debtBalancesQuery: {},
+  debtTransactionsQuery: () => ({ latestOf: '' }),
+}))
 vi.mock('@/db/people', () => ({
   peopleUsesQuery: {},
   latestTransactionsOfPersonQuery: (latestOf: string) => ({ latestOf }),

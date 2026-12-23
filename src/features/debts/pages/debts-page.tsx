@@ -1,5 +1,5 @@
-import { ArrowLeft } from 'lucide-react'
 import { debtBalancesQuery } from '@/db/debts'
+import { peopleQuery } from '@/db/people'
 import { ratesValidOnQuery } from '@/db/rates'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
@@ -9,27 +9,35 @@ import { cn } from '@/shared/lib/cn'
 import { focusChosenRow } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
-import { Button } from '@/shared/ui/button'
 import { ChosenPerson } from '../components/chosen-person'
 import { DebtsOverview } from '../components/debts-overview'
 import { peopleWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
 
-export function DebtsPage() {
+interface DebtsPageProps {
+  /** The route gives it, because the People tab already imports this feature. */
+  onOpenInPeople: (personId: string) => void
+}
+
+export function DebtsPage({ onOpenInPeople }: DebtsPageProps) {
   const balances = useLiveQuery(debtBalancesQuery)
+  const everyone = useLiveQuery(peopleQuery)
   const today = useToday()
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const chosenId = useChosenPerson((state) => state.chosen)
-  if (!balances || !rates || !main) {
+  if (!balances || !everyone || !rates || !main) {
     return null
   }
 
   const people = peopleWithDebts(balances)
-  const person = people.find(({ id }) => id === chosenId)
+  const listed = people.find(({ id }) => id === chosenId)
+  const unlisted = everyone.find(({ id }) => id === chosenId)
+  // The People tab also opens a person whose balances are all zero.
+  const person = listed ?? (unlisted && { ...unlisted, balances: [] })
 
   return (
-    <Panes entry={1}>
+    <Panes entry={person && !listed ? 2 : 1}>
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
@@ -57,16 +65,11 @@ export function DebtsPage() {
             )}
           >
             {person ? (
-              <>
-                <Button
-                  data-phone-back
-                  className="mb-4 lg:hidden"
-                  onClick={() => useChosenPerson.setState({ chosen: undefined })}
-                >
-                  <ArrowLeft size={14} aria-hidden /> Debts
-                </Button>
-                <ChosenPerson key={person.id} person={person} />
-              </>
+              <ChosenPerson
+                key={person.id}
+                person={person}
+                onOpenInPeople={() => onOpenInPeople(person.id)}
+              />
             ) : (
               'Choose a person.'
             )}

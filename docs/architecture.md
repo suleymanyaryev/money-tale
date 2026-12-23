@@ -30,10 +30,10 @@ A feature is one folder in `src/features`. Today there are ten, and they are sma
 | `settings` | The settings page, which mounts sections from other features |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
-| `debts` | The Debts page: the totals, the people with a balance, and the chosen person in the pane |
+| `debts` | The Debts page: the totals, the people with a balance, and the chosen person in the pane with the balances and the history |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group |
 | `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
-| `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
+| `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, a person's debts, latest transactions), Merge and Delete, and the list commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
@@ -93,7 +93,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
-- `shared/date`: today's calendar date on the device (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
+- `shared/date`: today's calendar date on the device and how a date is written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch

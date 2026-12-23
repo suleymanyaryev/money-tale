@@ -1,6 +1,7 @@
+import { dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
-import { dayText, type LatestTransaction } from '../logic/entries'
+import type { LatestTransaction } from '../logic/entries'
 
 interface LatestTransactionsProps {
   transactions: LatestTransaction[]

@@ -1,3 +1,4 @@
+import { dayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 
 export interface Entry {
@@ -47,14 +48,6 @@ export function whyNotDelete({ uses, productUses = 0, inHeader }: Entry) {
   }
   return inHeader ? 'Cannot be deleted while it is in the header of a receipt.' : undefined
 }
-
-export const dayText = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 

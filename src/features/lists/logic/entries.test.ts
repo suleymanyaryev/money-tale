@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  dayText,
-  eventTimeline,
-  mergeChoices,
-  sortEntries,
-  type Entry,
-  whyNotDelete,
-} from './entries'
+import { eventTimeline, mergeChoices, sortEntries, type Entry, whyNotDelete } from './entries'
 
 const entry = (id: string, name: string): Entry => ({ id, name, uses: 0, inHeader: 0 })
 
@@ -59,13 +52,6 @@ describe('why an entry cannot be deleted', () => {
     expect(why(2, 1)).toBe('Cannot be deleted while it has transactions.')
     expect(why(1, 1)).toBe('Cannot be deleted while a product uses it.')
     expect(why(0, 0)).toBeUndefined()
-  })
-})
-
-describe('writing a day', () => {
-  it('names the month and keeps the day whatever the time zone', () => {
-    expect(dayText('2026-12-05')).toBe('5 Dec 2026')
-    expect(dayText('2026-01-31')).toBe('31 Jan 2026')
   })
 })
 
