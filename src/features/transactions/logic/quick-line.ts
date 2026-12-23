@@ -3,7 +3,7 @@ import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { Quantity, QuantityOrNone } from '@/shared/quantity/quantity'
 import { takePercentOff } from './percent-off'
-import { debtTyping, missingOnDebt, readDebtPieces } from './read-debt'
+import { missingOnDebt, readDebt } from './read-debt'
 import {
   first,
   readNumber,
@@ -225,47 +225,21 @@ export function readQuickLine({
       'wallet',
     )
   const toCurrency = wallets.find((wallet) => wallet.id === toWallet?.id)?.currency
-  const labelOf = ({ kind, start }: Piece) => {
-    if (!arrow || kind !== 'wallet') {
-      return oneOf[kind]
-    }
-    return start < arrow.start ? 'wallet before >' : 'wallet after >'
-  }
-  const earlier = new Map<string, Piece>()
-  const once = slots
-    .flatMap((slot) =>
-      'text' in slot
-        ? [
-            readNumber(slot, {
-              currency,
-              toCurrency,
-              mainCurrency,
-              quantity: typedQuantity,
-              onTransfer: arrow !== undefined,
-              onDebt,
-            }),
-          ]
-        : slot,
-    )
-    .map((piece): Piece => {
-      const label = labelOf(piece)
-      if (!label) {
-        return piece
-      }
-      const before = earlier.get(label)
-      if (before) {
-        return repeats(before, piece)
-          ? piece
-          : {
-              kind: 'unreadable',
-              start: piece.start,
-              end: piece.end,
-              reason: `A line has one ${label}.`,
-            }
-      }
-      earlier.set(label, piece)
-      return piece
-    })
+  const all = slots.flatMap((slot) =>
+    'text' in slot
+      ? [
+          readNumber(slot, {
+            currency,
+            toCurrency,
+            mainCurrency,
+            quantity: typedQuantity,
+            onTransfer: arrow !== undefined,
+            onDebt,
+          }),
+        ]
+      : slot,
+  )
+  const once = refuseRepeats(all, arrow?.start)
 
   if (arrow) {
     return readTransfer({
@@ -283,8 +257,8 @@ export function readQuickLine({
     })
   }
 
-  const single = onDebt ? readDebtPieces(text, once, receipt !== undefined) : once
-  const typing = onDebt ? debtTyping(typedLast) : typedLast
+  const typed = { pieces: once, typing: typedLast }
+  const { pieces: single, typing } = onDebt ? readDebt(text, typed, receipt !== undefined) : typed
   const amount = first(single, 'amount')
   const discount = readDiscount(first(single, 'discount'), amount?.minor)
   const productId = first(single, 'product')?.id
@@ -366,16 +340,10 @@ export function readQuickLine({
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
-  const cannotSave = problem?.reason ?? archivedReason(fields.walletId, topWallet)
-  if (cannotSave) {
+  const cannotSave =
+    problem?.reason ?? archivedReason(fields.walletId, topWallet) ?? missingOn(fields)
+  if (cannotSave || fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave, warnings }
-  }
-  if (fields.amount === undefined) {
-    return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
-  }
-  const missing = onDebt ? missingOnDebt(fields.direction, fields.personIds) : undefined
-  if (missing) {
-    return { pieces, typing, fields, cannotSave: missing, warnings }
   }
   const draft: TransactionLine = {
     kind: 'transaction',
@@ -405,6 +373,39 @@ export function readQuickLine({
     periodEnd: fields.periodEnd,
   }
   return { pieces, typing, fields, draft, warnings }
+}
+
+/** A second piece of a kind that a line has once is unreadable. `arrow` is where `>` stands. */
+function refuseRepeats(pieces: Piece[], arrow: number | undefined) {
+  const labelOf = ({ kind, start }: Piece) => {
+    if (arrow === undefined || kind !== 'wallet') {
+      return oneOf[kind]
+    }
+    return start < arrow ? 'wallet before >' : 'wallet after >'
+  }
+  const earlier = new Map<string, Piece>()
+  return pieces.map((piece): Piece => {
+    const label = labelOf(piece)
+    if (!label) {
+      return piece
+    }
+    const before = earlier.get(label)
+    if (before) {
+      const { start, end } = piece
+      return repeats(before, piece)
+        ? piece
+        : { kind: 'unreadable', start, end, reason: `A line has one ${label}.` }
+    }
+    earlier.set(label, piece)
+    return piece
+  })
+}
+
+function missingOn({ amount, categoryId, direction, personIds }: ReadFields) {
+  if (amount === undefined) {
+    return 'Add an amount'
+  }
+  return categoryId === debtCategory.id ? missingOnDebt(direction, personIds) : undefined
 }
 
 export function readCategory(

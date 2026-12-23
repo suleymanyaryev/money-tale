@@ -275,6 +275,9 @@ describe('a transaction in a built-in category', () => {
   })
 })
 
+const debt = (extra = {}) =>
+  draft({ categoryId: 'debt', direction: 'out', personIds: ['ali'], ...extra })
+
 describe('a debt transaction', () => {
   beforeEach(async () => {
     await insertCategory('debt', null)
@@ -283,8 +286,6 @@ describe('a debt transaction', () => {
     await insertUsdRate(19.5, '2026-12-01')
   })
 
-  const debt = (extra = {}) =>
-    draft({ categoryId: 'debt', direction: 'out', personIds: ['ali'], ...extra })
   const balanceOfWallet = async () => {
     const rows = await compiled(walletsQuery)
     return rows.find(({ id }) => id === seed.tmtWallet)!.balance
@@ -315,7 +316,6 @@ describe('a debt transaction', () => {
   })
 
   it.each([
-    ['no direction', { direction: undefined }, 'either money in or money out'],
     ['no person', { personIds: [] }, 'exactly one person'],
     ['two people', { personIds: ['ali', 'wife'] }, 'exactly one person'],
     ['an item', { itemId: 'potato' }, 'no item'],
@@ -336,14 +336,19 @@ describe('a debt transaction', () => {
       await expect(failure).rejects.toThrow(reason)
       expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
 
-      if (!('direction' in extra)) {
-        const row = await addTransaction(debt())
-        await expect(changeTransaction(row.id, extra)).rejects.toThrow(reason)
-        expect(await stored(row.id)).toEqual(row)
-        expect(await peopleOf(row.id)).toEqual(['ali'])
-      }
+      const row = await addTransaction(debt())
+      await expect(changeTransaction(row.id, extra)).rejects.toThrow(reason)
+      expect(await stored(row.id)).toEqual(row)
+      expect(await peopleOf(row.id)).toEqual(['ali'])
     },
   )
+
+  it('is refused with no direction', async () => {
+    const failure = addTransaction(debt({ direction: undefined }))
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('either money in or money out')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
 
   it('is the only one with a direction', async () => {
     const reason = 'Only a debt transaction has a direction.'

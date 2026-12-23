@@ -4403,7 +4403,8 @@ describe('a debt transaction', () => {
   ])('is not saved from %s, with the reason', async (text, reason) => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
-    await user.type(quickLine(), `${text}{Enter}`)
+    await user.type(quickLine(), text)
+    await user.keyboard('{Enter}')
 
     expect(statusText()).toBe(reason)
     expect(addTransaction).not.toHaveBeenCalled()

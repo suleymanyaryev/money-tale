@@ -208,12 +208,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   if (!draft.amount) {
     throw new IntegrityError('A transaction needs an amount')
   }
-  if (draft.categoryId === debtCategory.id) {
-    if (place) {
-      throw new IntegrityError(debtOnReceipt)
-    }
-    assertHeldByDebt(draft)
-  }
+  assertHeldByCategory(draft.categoryId, draft, place)
   const beforeDiscount = draft.priceBeforeDiscount ?? null
   assertAboveAmount(beforeDiscount, draft.amount)
 
@@ -320,24 +315,14 @@ export async function updateTransaction(
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
-  const isDebt = old.category_id === debtCategory.id
-  if (isDebt) {
-    if (categoryId !== old.category_id) {
-      throw new IntegrityError('A debt transaction stays in Debt. Delete it and type a new line.')
-    }
-    assertHeldByDebt(changes)
-  } else if (categoryId === debtCategory.id) {
-    throw new IntegrityError(
-      'Debt is only for money that you and a person owe each other. Type it in the quick line, such as /debt @ali -500.',
-    )
-  }
+  assertDebtStays(old.category_id, categoryId)
+  assertHeldByCategory(categoryId, changes)
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
-  const oldDirection = old.amount > 0 ? 'in' : 'out'
   const sign = signOf(category, {
     refund: changes.refund ?? (await isRefund(tx, old)),
-    direction: changes.direction ?? (isDebt ? oldDirection : undefined),
+    direction: changes.direction ?? debtDirection(old),
   })
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
@@ -481,7 +466,17 @@ const neverOnDebt = [
 ] as const
 
 /** For a whole draft or only a change, as the stored row keeps these rules already. */
-function assertHeldByDebt(draft: Partial<TransactionDraft>) {
+function assertHeldByCategory(
+  categoryId: string | null,
+  draft: Partial<TransactionDraft>,
+  place?: Place,
+) {
+  if (categoryId !== debtCategory.id) {
+    return
+  }
+  if (place) {
+    throw new IntegrityError(debtOnReceipt)
+  }
   const found = neverOnDebt.find(([field]) => draft[field])
   if (found) {
     throw new IntegrityError(`A debt transaction has no ${found[1]}.`)
@@ -489,6 +484,28 @@ function assertHeldByDebt(draft: Partial<TransactionDraft>) {
   if (draft.personIds && new Set(draft.personIds).size !== 1) {
     throw new IntegrityError('A debt transaction has exactly one person.')
   }
+}
+
+function assertDebtStays(oldId: string | null, categoryId: string | null) {
+  if (oldId === categoryId) {
+    return
+  }
+  if (oldId === debtCategory.id) {
+    throw new IntegrityError('A debt transaction stays in Debt. Delete it and type a new line.')
+  }
+  if (categoryId === debtCategory.id) {
+    throw new IntegrityError(
+      'Debt is only for money that you and a person owe each other. Type it in the quick line, such as /debt @ali -500.',
+    )
+  }
+}
+
+/** Missing for any other row, whose category gives its sign. */
+function debtDirection({ category_id, amount }: Database['transactions']) {
+  if (category_id !== debtCategory.id) {
+    return
+  }
+  return amount > 0 ? 'in' : 'out'
 }
 
 function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {

@@ -34,11 +34,9 @@ const read = (text: string, receipt?: ReceiptValues) =>
   })
 
 const unreadable = (text: string, receipt?: ReceiptValues) =>
-  read(text, receipt).pieces.flatMap((piece) =>
-    piece.kind === 'unreadable'
-      ? [{ word: text.slice(piece.start, piece.end), reason: piece.reason }]
-      : [],
-  )
+  read(text, receipt)
+    .pieces.filter((piece) => piece.kind === 'unreadable')
+    .map(({ start, end, reason }) => ({ word: text.slice(start, end), reason }))
 
 describe('a debt line', () => {
   it('reads minus as money out to the person, and plus as money in from them', () => {
