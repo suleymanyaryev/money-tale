@@ -17,6 +17,11 @@ const meta = preview.meta({
       },
       { id: 't2', date: '2026-12-15', amount: 20_000, currency: 'TMT', note: '' },
     ],
+    wallets: [
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
+      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
+    ],
+    onSettle: fn(),
     onOpenInPeople: fn(),
   },
   parameters: { layout: 'padded' },
@@ -46,6 +51,16 @@ export const TwoCurrenciesAndACrossing = meta.story({
       },
       { id: 't3', date: '2026-12-09', amount: 50_000, currency: 'TMT', note: '' },
       { id: 't4', date: '2026-12-15', amount: -25_000, currency: 'TMT', note: 'the rest in cash' },
+    ],
+  },
+})
+
+export const OneCurrencySettled = meta.story({
+  args: {
+    transactions: [
+      { id: 't1', date: '2026-11-20', amount: 1000, currency: 'USD', note: '' },
+      { id: 't2', date: '2026-12-01', amount: -30_000, currency: 'TMT', note: '' },
+      { id: 't3', date: '2026-12-02', amount: -1000, currency: 'USD', note: '' },
     ],
   },
 })

@@ -17,6 +17,7 @@ import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
 vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
+vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {} }))
