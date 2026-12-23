@@ -6,7 +6,7 @@ Spec: `../spec.md` (Testing Decisions: Speed; Database functions: Find; user sto
 
 **Blocked by:** 02 (The total, and transfers, fees and receipts among the matches), 03 (Filter by dates, amount and period), 04 (Work through the "to finish" list)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A repeatable run fills the built app with 20,000 transactions that have names, notes, tags, people, receipts and transfers; it is not part of `pnpm check`, and no test-only code ships in the app
 - [x] In Chrome, list and total show within 200 ms of the last key for: text, one name, several filters together, and a search that matches nearly everything
