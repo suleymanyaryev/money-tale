@@ -14,6 +14,7 @@ import type { QuickLineReading } from '../logic/quick-line'
 import type { TransferFields } from '../logic/read-transfer'
 import { ReadsAsBox } from './reads-as-box'
 import type { ReadsAsField } from './reads-as-row'
+import { isDebt } from '../logic/is-debt'
 
 interface ReadsAsProps {
   text: string
@@ -288,7 +289,7 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
   if (!fields) {
     return null
   }
-  if (fields.categoryId === debtCategory.id) {
+  if (isDebt(fields)) {
     return (
       <ReadsAsBox text={text} reading={reading} rows={debtRows(fields, wallets, names, rates)} />
     )

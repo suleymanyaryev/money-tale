@@ -1,4 +1,4 @@
-import { debtCategory, transferCategory } from '@/shared/category/built-in-categories'
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -10,6 +10,7 @@ import { DebtRow } from './debt-row'
 import { ReceiptRow } from './receipt-row'
 import { TransactionRow } from './transaction-row'
 import { TransferRow } from './transfer-row'
+import { isDebt } from '../logic/is-debt'
 
 interface DayCardProps {
   card: DayCardData
@@ -62,7 +63,7 @@ export function DayCard({
       walletName: showWallet ? wallet.name : undefined,
       ...stateOf(row.id),
     }
-    return row.categoryId === debtCategory.id ? (
+    return isDebt(row) ? (
       <DebtRow key={row.id} {...props} />
     ) : (
       <TransactionRow

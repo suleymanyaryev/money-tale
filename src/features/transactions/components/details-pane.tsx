@@ -1,4 +1,4 @@
-import { correctionCategory, debtCategory } from '@/shared/category/built-in-categories'
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -28,6 +28,7 @@ import { editCell, editStart, switchMark } from '../utils/edit-cell'
 import { continueReceipt } from '../utils/receipt-actions'
 import { DetailsFrame } from './details-frame'
 import { DetailsRow } from './details-row'
+import { isDebt } from '../logic/is-debt'
 
 interface DetailsPaneProps {
   row: ListedTransaction
@@ -58,7 +59,7 @@ export function DetailsPane({
 }: DetailsPaneProps) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
-  const isDebt = row.categoryId === debtCategory.id
+  const onDebt = isDebt(row)
   const ordinaryFields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
@@ -67,9 +68,9 @@ export function DetailsPane({
       (field !== 'refund' || category?.kind === 'expense') &&
       (field !== 'rate' || wallet.currency !== rates.main),
   )
-  const fields = isDebt ? debtDetailFields : ordinaryFields
+  const fields = onDebt ? debtDetailFields : ordinaryFields
   const { current, focusRef, onKeyDown, endEdit } = useDetailsFields<DetailField>(
-    isDebt ? debtDetailFields : detailFields,
+    onDebt ? debtDetailFields : detailFields,
     fields,
   )
   const productName = names.products.find(({ id }) => id === row.productId)?.name
@@ -110,10 +111,10 @@ export function DetailsPane({
 
   return (
     <DetailsFrame
-      title={isDebt ? 'Debt' : 'Transaction'}
+      title={onDebt ? 'Debt' : 'Transaction'}
       about={`${detailDate(row.date)} · ${wallet.name}`}
       amount={
-        <span className={cn(!isDebt && (row.amount > 0 ? 'text-good' : 'text-danger'))}>
+        <span className={cn(!onDebt && (row.amount > 0 ? 'text-good' : 'text-danger'))}>
           {signedAmount(row.amount, wallet.currency)}
         </span>
       }

@@ -1,4 +1,3 @@
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
@@ -29,6 +28,7 @@ import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
+import { isDebt } from './is-debt'
 
 export const gridFields = [
   'item',
@@ -283,11 +283,11 @@ export function readCell(
   }
 }
 
-function readAmount(typed: string, currency: CurrencyCode, { categoryId }: RowValues): CellReading {
+function readAmount(typed: string, currency: CurrencyCode, row: RowValues): CellReading {
   if (!typed) {
     return { ok: false, reason: 'A saved amount cannot be cleared.' }
   }
-  const read = categoryId === debtCategory.id ? readSignedAmount : sumAmount
+  const read = isDebt(row) ? readSignedAmount : sumAmount
   const amount = read(typed, currency)
   if (!amount.ok) {
     return amount
@@ -362,9 +362,9 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
   return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
 }
 
-function readPeople(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
+function readPeople(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const reading = readMarkerField('people', typed, lists)
-  if (!reading.ok || categoryId !== debtCategory.id) {
+  if (!reading.ok || !isDebt(row)) {
     return reading
   }
   return reading.change.personIds?.length === 1
@@ -439,8 +439,8 @@ function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
   return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
-function readMore(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
-  if (categoryId === debtCategory.id) {
+function readMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
+  if (isDebt(row)) {
     return readDebtMore(typed, lists)
   }
   const read = lists.onReceipt ? readMoreOnReceipt : readMoreWords
@@ -583,7 +583,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       if (row.amount === null) {
         return ''
       }
-      return row.categoryId === debtCategory.id
+      return isDebt(row)
         ? editableSignedAmount(row.amount, lists.currency)
         : editableAmount(Math.abs(row.amount), lists.currency)
     }
@@ -633,7 +633,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      return row.categoryId === debtCategory.id ? debtMoreText(row, lists) : moreText(row, lists)
+      return isDebt(row) ? debtMoreText(row, lists) : moreText(row, lists)
     }
   }
 }

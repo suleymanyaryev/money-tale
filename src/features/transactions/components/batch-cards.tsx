@@ -1,5 +1,4 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
@@ -8,6 +7,7 @@ import type { GridRow } from '../logic/cell-value'
 import { dayHeading, shiftDay } from '../logic/days'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
 import { dateFieldId } from '../utils/grid-selection'
+import { isDebt } from '../logic/is-debt'
 
 interface BatchCardsProps {
   /** Every wallet, archived ones too, because a batch row may sit in one. */
@@ -28,7 +28,7 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
     if (row.transfer) {
       return row.transfer.fee ?? []
     }
-    if (row.categoryId === debtCategory.id) {
+    if (isDebt(row)) {
       return []
     }
     return row.amount! < 0 || row.refund ? row : []
