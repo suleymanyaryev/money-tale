@@ -146,11 +146,9 @@ async function writeMany(tx: WriteTx, ids: string[], change: ManyChange) {
     try {
       const transfer = transfers.get(unitId)
       if (transfer) {
-        const isChanged = await changeGivenTransfer(reads, transfer, change)
-        changedIds.push(...(isChanged ? transfer.map(({ row }) => row.id) : []))
+        changedIds.push(...(await changeGivenTransfer(reads, transfer, change)))
       } else {
-        const single = await changedSingle(reads, stored.get(unitId), change)
-        singles.push(...(single ? [single] : []))
+        singles.push(...(await changedSingle(reads, stored.get(unitId), change)))
       }
     } catch (error) {
       if (!(error instanceof IntegrityError)) {
@@ -173,30 +171,25 @@ async function writeMany(tx: WriteTx, ids: string[], change: ManyChange) {
 
 /** The given ids by what they change: a transaction, or a transfer that a half was given of. */
 function givenUnits(ids: string[], stored: Map<string, StoredTransaction>) {
-  const rowOf = (id: string) => stored.get(id)?.row
-  const transferIds = new Set(
-    ids
-      .map(rowOf)
-      .filter((row) => row && isHalf(row))
-      .map((row) => row?.transfer_id),
-  )
+  const rows = ids.map((id) => stored.get(id)?.row)
+  const transferIds = new Set(rows.map((row) => (row && isHalf(row) ? row.transfer_id : undefined)))
   // A fee found alone stays on its own, and refuses.
   return Map.groupBy(ids, (id) => {
-    const transferId = rowOf(id)?.transfer_id
+    const transferId = stored.get(id)?.row.transfer_id
     return transferId && transferIds.has(transferId) ? transferId : id
   })
 }
 
-/** Writes it at once, as what refuses later takes the whole write back. False when it has the value already. */
+/** Writes it at once, as what refuses later takes the whole write back. Gives the changed ids. */
 async function changeGivenTransfer(tx: WriteTx, parts: StoredTransaction[], change: ManyChange) {
   const halves = parts.filter(({ row }) => isHalf(row))
   if (halves.every((half) => holds(half, change))) {
-    return false
+    return []
   }
   assertHeldByTransfer(change)
   const half = halves[0]!
   await updateTransfer(tx, half.row.transfer_id!, draftOf(half, change))
-  return true
+  return parts.map(({ row }) => row.id)
 }
 
 interface ChangedSingle {
@@ -204,17 +197,17 @@ interface ChangedSingle {
   draft: Partial<TransactionDraft>
 }
 
-/** Checked by every rule but not written. Missing when it has the value already. */
+/** Checked by every rule but not written. None when it has the value already. */
 async function changedSingle(
   tx: WriteTx,
   old: StoredTransaction | undefined,
   change: ManyChange,
-): Promise<ChangedSingle | undefined> {
+): Promise<ChangedSingle[]> {
   if (!old) {
     throw new IntegrityError('The transaction no longer exists.')
   }
   if (holds(old, change)) {
-    return
+    return []
   }
   if (old.row.transfer_id) {
     throw new IntegrityError('A fee follows its transfer.')
@@ -224,7 +217,7 @@ async function changedSingle(
     await assertSameCurrency(tx, old.row.wallet_id, change.walletId)
   }
   const draft = draftOf(old, change)
-  return { row: await changedTransaction(tx, old.row, draft), draft }
+  return [{ row: await changedTransaction(tx, old.row, draft), draft }]
 }
 
 async function writeSingle(tx: WriteTx, { row, draft }: ChangedSingle) {
