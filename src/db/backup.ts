@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import type { Backup, BackupData } from '@/shared/backup/backup'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
@@ -68,12 +69,11 @@ export function watchForChanges() {
   )
 }
 
-/** An app with its categories and units and nothing of the user's. */
+// The user's own rows. An app with none is empty, though it has its categories and units.
+const userRows = 'SELECT 1 FROM wallets UNION ALL SELECT 1 FROM transactions'
+
 export async function holdsNoData() {
-  const row = await powerSync.getOptional(
-    'SELECT 1 FROM wallets UNION ALL SELECT 1 FROM transactions LIMIT 1',
-  )
-  return row === null
+  return (await powerSync.getOptional(`${userRows} LIMIT 1`)) === null
 }
 
 /** Each may name rows that the restore removes. */
@@ -112,6 +112,7 @@ export const reminderQuery = db.selectNoFrom([
   reminderDaysQuery.as('days'),
   settingQuery(changedKey).as('changed'),
   metaQuery('created_at').as('createdAt'),
+  sql<number>`EXISTS (${sql.raw(userRows)})`.as('holdsData'),
 ])
 
 export const readLastBackup = () => readSetting(powerSync, lastBackupKey)

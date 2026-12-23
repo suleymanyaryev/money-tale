@@ -22,7 +22,7 @@ describe('the offer on leaving the entering place', () => {
 const at = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString()
 
 describe('the reminder', () => {
-  const stored = { days: null, changed: '1', lastBackupAt: at(1), createdAt: at(1) }
+  const stored = { days: null, changed: '1', lastBackupAt: at(1), createdAt: at(1), holdsData: 1 }
 
   it('is due when something changed and the last backup is older than 7 days', () => {
     expect(isReminderDue(stored, '2026-12-09')).toBe(true)
@@ -52,6 +52,10 @@ describe('the reminder', () => {
       expect(isReminderDue({ ...stored, changed }, '2027-12-09')).toBe(false)
     },
   )
+
+  it('is never due while the app holds no data, however old it is', () => {
+    expect(isReminderDue({ ...stored, holdsData: 0, lastBackupAt: null }, '2027-12-09')).toBe(false)
+  })
 
   it('counts from the day the data began when there is no backup yet', () => {
     const never = { ...stored, lastBackupAt: null, createdAt: at(10) }

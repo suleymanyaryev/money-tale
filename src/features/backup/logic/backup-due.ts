@@ -23,12 +23,18 @@ interface Stored {
   changed: string | null
   lastBackupAt: string | null
   createdAt: string | null
+  /** 0 while there is no wallet and no transaction, and so nothing to back up. */
+  holdsData: number
 }
 
-export function isReminderDue({ days, changed, lastBackupAt, createdAt }: Stored, today: string) {
+export function isReminderDue(
+  { days, changed, lastBackupAt, createdAt, holdsData }: Stored,
+  today: string,
+) {
   const reminderDays = readReminderDays(days)
   const since = lastBackupAt ?? createdAt
   return (
+    holdsData === 1 &&
     reminderDays !== 'off' &&
     changed === '1' &&
     since !== null &&

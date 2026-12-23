@@ -133,7 +133,7 @@ describe('reminderQuery', () => {
   it('gives what the reminder is worked out from in one row, so none is read before another', async () => {
     await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
     expect(await read(reminderQuery)).toEqual([
-      { days: null, changed: null, lastBackupAt: null, createdAt: 'first day' },
+      { days: null, changed: null, lastBackupAt: null, createdAt: 'first day', holdsData: 0 },
     ])
 
     await saveReminderDays('off')
@@ -146,8 +146,21 @@ describe('reminderQuery', () => {
         changed: '1',
         lastBackupAt: '2026-12-20T18:04:11.482Z',
         createdAt: 'first day',
+        holdsData: 0,
       },
     ])
+  })
+
+  it.each([
+    ['a wallet', () => saveWallet(cash)],
+    [
+      'a transaction and no wallet',
+      () => tx.execute("INSERT INTO transactions (id, amount) VALUES ('lone', -100)"),
+    ],
+  ])('says that the app holds data with %s, as the safety copy does', async (_, enter) => {
+    await enter()
+    expect(await read(reminderQuery)).toMatchObject([{ holdsData: 1 }])
+    expect(await holdsNoData()).toBe(false)
   })
 })
 
