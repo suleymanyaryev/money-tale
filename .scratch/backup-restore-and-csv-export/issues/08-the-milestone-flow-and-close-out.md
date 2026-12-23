@@ -40,3 +40,16 @@ Code:
 - **17 done.**
 
 Found and left, from an earlier milestone: deleting a wallet that has no transactions while an unsaved batch row names it makes the batch grid crash.
+
+### The hands-on test and its fixes
+
+2026-12-24, the built app tried by hand in a browser. The user approved the fixes; each has a test that failed before it.
+
+1. **Crash, older than this milestone and left by the review above.** Deleting a wallet that a row not saved yet names made the whole app fail. The row now stays with what was typed, its wallet cell empty, for another wallet to be chosen. Deleting a category, item, product, unit, person, event, tag or shop that such a row names does not crash: its cell shows nothing and the database refuses to save the row until another one is chosen or the row is deleted.
+2. **Older.** A long wallet name widened the list through the select of the wallet shown, under the pane at laptop width and past the window on a phone.
+3. The reminder days are saved on leaving the field or on Enter, not while typing.
+4. An empty app shows no reminder.
+5. A restore is followed by "Backup restored".
+6. The first start screen has "Restore a backup".
+7. The backup offer takes no key, so prefix u no longer downloads a backup.
+

@@ -147,6 +147,9 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   expect(safetyCopy.name).toBe(`money-tale-${today}-before-restore.json`)
   expect(notes(safetyCopy)).toEqual(['ride home', 'ride to the airport'])
   await expect(summary).toBeHidden()
+  // The message outlives the page, which starts over, and offers no Undo of the delete before.
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeHidden()
 
   await prefix(page, 't')
   await expectFirstState(page)
@@ -170,11 +173,10 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   )
   await context.close()
 
-  // The same file on the phone, which is empty, so nothing is saved first.
+  // The same file on the phone, at its first start. It is empty, so nothing is saved first, and the
+  // main currency comes with the file.
   await phone.goto(phoneUrl)
-  await continueWithTmt(phone)
-  const tabs = phone.getByRole('navigation', { name: 'Main' })
-  await tabs.getByRole('link', { name: 'Settings' }).click()
+  await expect(phone.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
   await choose(phone, backup.path, () =>
     phone.getByRole('button', { name: 'Restore a backup' }).click(),
   )
@@ -182,7 +184,8 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   await expect(dialog(phone)).not.toContainText('safety copy')
   await dialog(phone).getByRole('button', { name: 'Restore' }).click()
   await expect(dialog(phone)).toBeHidden()
-  await tabs.getByRole('link', { name: 'Transactions' }).click()
+  await expect(phone.getByText('Backup restored.')).toBeVisible()
+  const tabs = phone.getByRole('navigation', { name: 'Main' })
   await expect(rows(phone, /ride to the airport/)).toContainText('−60.00 TMT')
   await expect(rows(phone, /dinner/)).toContainText('−80.00 TMT')
   await tabs.getByRole('link', { name: 'Wallets' }).click()

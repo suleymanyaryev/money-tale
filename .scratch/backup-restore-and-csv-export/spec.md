@@ -34,7 +34,7 @@ The app lives at one permanent hosted address. I install it from there on the la
 
 ### Restoring
 
-10. As the user, I want to choose a backup file in Settings or from the command palette, so that I can bring my data back.
+10. As the user, I want to choose a backup file in Settings, from the command palette or on the first start screen, so that I can bring my data back.
 11. As the user, I want to see the file's date, its number of transactions, its wallets with their balances and the date of its last transaction before anything changes, so that I know I picked the right file.
 12. As the user, I want to confirm before anything is replaced, and to be able to cancel with nothing changed.
 13. As the user, I want the app to download a safety copy of my current data just before replacing it, so that a wrong restore can be taken back.
@@ -48,16 +48,16 @@ The app lives at one permanent hosted address. I install it from there on the la
 21. As the user, I want a file that is not a Money Tale backup refused the same way.
 22. As the user, I want a restore that fails midway to leave my current data as it was.
 23. As the user, I want to do the whole restore by keyboard.
-24. As the user, I want the app to show the restored data at once, without a reload.
+24. As the user, I want the app to show the restored data at once, without a reload, and to say "Backup restored".
 
 ### The reminder and the offer
 
 25. As the user, I want a quiet line on every page when my last backup is older than my set number of days and something has changed since, so that I do not forget.
-26. As the user, I want no reminder when nothing has changed since the last backup, however old it is.
+26. As the user, I want no reminder when nothing has changed since the last backup, however old it is, and none while the app is empty.
 27. As the user, I want the reminder to go away as soon as I back up.
 28. As the user, I want to set the number of days, 7 by default, or turn the reminder off.
 29. As the user, I want "Back up now" offered when I leave the entering place after adding or changing rows, if my last backup is older than a day.
-30. As the user, I want that offer never to block me or ask twice for the same visit.
+30. As the user, I want that offer never to block me, take the Undo key, or ask twice for the same visit.
 31. As the user, I want no reminder right after a restore, so that the phone does not nag about a copy it just received.
 32. As the user, I want the reminder to count from the day the data began when I have never backed up.
 
@@ -116,8 +116,9 @@ The summary is worked out from the file alone: the time it was made, the number 
 - `settings` rows are kept, with these changes in the same write (settled): "changed since the last backup" off, the time of the last backup set to the time the file was made, and the add pane's remembered wallet, the unsent quick-line text and the open receipt cleared, because they may point at rows that are gone. So a restore also closes the open receipt, which the user accepted on 2026-12-23. The theme, the reminder days and the add pane's date stay.
 - The fact "stored on this device since" stays the device's own.
 - Every other open tab reloads once the restore is written, since its batch, fields and lists are of the data before, and a wallet that is gone crashes it.
-- The Undo message is cleared, since what it would undo is gone. Stores that hold a chosen row are left alone, as pages already cope with a chosen row that was deleted.
+- The message "Backup restored" takes the place of an Undo message, since what that would undo is gone. It stays while the page starts over. Stores that hold a chosen row are left alone, as pages already cope with a chosen row that was deleted.
 - There is no undo of a restore. The safety copy is the way back.
+- The first start screen has "Restore a backup" too, with the same dialog and refusals. The app is empty there, so there is no safety copy, and the main currency comes with the file.
 
 ### Device settings
 
@@ -129,17 +130,17 @@ Three keys in `settings`, as `docs/planning/data-model.md` already lists: backup
 
 Pure rules, with the clock passed in:
 
-- The reminder is due when the reminder is not off, something changed since the last backup, and the last backup is older than the set days. With no backup yet, the day the database was created stands in for the last backup.
+- The reminder is due when the reminder is not off, something changed since the last backup, and the last backup is older than the set days. With no backup yet, the day the database was created stands in for the last backup. It is never due while the app is empty, as for the safety copy.
 - The offer is due when rows were added or changed in the add pane during this visit and the last backup is older than a day, or there is none.
 
 Where they show (settled):
 
 - The reminder is a quiet line in the app shell on every page, at laptop and phone width: how old the last backup is and a "Back up now" button. It has no dismiss button and goes away after a backup. It is a strip over the page, the same at laptop and phone width (chosen by the user on 2026-12-23).
-- Leaving the entering place is closing the add pane or going to another page. Only rows added or changed in the add pane count; edits in the details pane do not. The offer uses the app's one message bar with "Back up now" as its action, so it takes the place of a still-showing Undo message. It shows once per visit.
+- Leaving the entering place is closing the add pane or going to another page. Only rows added or changed in the add pane count; edits in the details pane do not. The offer uses the app's one message bar with "Back up now" as its action, so it takes the place of a still-showing Undo message. Its button has no key: the Undo key (prefix u) is not the offer's. It shows once per visit.
 
 ### Settings page
 
-A new "Backup" group, mounted from the new feature as the currency sections are: the time of the last backup (or "never"), "Back up now", "Restore a backup", and the reminder days with an "off" choice. The summary and the refusal show in a dialog over the page.
+A new "Backup" group, mounted from the new feature as the currency sections are: the time of the last backup (or "never"), "Back up now", "Restore a backup", and the reminder days with an "off" choice. The days are saved on leaving the field or on Enter, a whole number of at most four digits, and anything else goes back to the saved number. The summary and the refusal show in a dialog over the page.
 
 ### CSV (settled)
 
@@ -156,7 +157,7 @@ A new "Backup" group, mounted from the new feature as the currency sections are:
 
 ### Where the code goes
 
-- A new feature `backup`: the Settings group, the restore dialog, the reminder line, the rules (reading a file, the summary, when the reminder and the offer are due), and the helpers that download a file and read a chosen one. The app shell mounts the reminder, and the settings feature mounts the group.
+- A new feature `backup`: the Settings group, the restore dialog, the reminder line, the rules (reading a file, the summary, when the reminder and the offer are due), and the helpers that download a file and read a chosen one. The app shell mounts the reminder, the settings feature mounts the group, and the currencies feature mounts "Restore a backup" on the first start screen.
 - One new file in the database layer for reading every table, replacing everything and the three settings.
 - The CSV button, its query and its text belong to the `transactions` feature and the database layer's finding code. The transactions feature calls the backup feature for the offer.
 - `docs/architecture.md` gets the new feature in its table. `GLOSSARY.md` gets **Backup** and **Safety copy**.
@@ -189,7 +190,7 @@ The seams are the existing ones, agreed with the user. No new seam.
    - a write to a backed-up table turns the flag on; a backup turns it off
    - the CSV query: names for every id, parent category, people and tags of a row, both halves of a transfer and its fee
 3. **Rendered components, with the database functions replaced.** Prior art: the Settings page test and the Transactions page test. The Backup group; the dialog with a summary, with each refusal, cancel and confirm by keyboard; the reminder line shown and hidden; the offer after leaving the add pane with and without added rows; the CSV button only while a search is on.
-4. **One end-to-end test, offline.** Prior art: the milestone 4 to 10 flows. Enter a few transactions, back up and read the downloaded file, change and delete something, restore the file, see the summary, get the safety copy, and find the first state back after a reload. Then export a search as CSV and read the file. A second, short run at phone width restores the same file.
+4. **One end-to-end test, offline.** Prior art: the milestone 4 to 10 flows. Enter a few transactions, back up and read the downloaded file, change and delete something, restore the file, see the summary, get the safety copy, and find the first state back after a reload. Then export a search as CSV and read the file. A second, short run at phone width restores the same file from the first start screen.
 
 Stories: the restore dialog (summary, each refusal), the reminder line.
 

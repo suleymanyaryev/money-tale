@@ -4,7 +4,7 @@ import { DueBackupReminder } from './due-backup-reminder'
 
 // The database cannot start under test.
 const stored = vi.hoisted(() => ({
-  reminder: undefined as Record<string, string | null> | undefined,
+  reminder: undefined as Record<string, string | number | null> | undefined,
 }))
 const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
@@ -19,7 +19,7 @@ vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 /** The local time on the device, as it is stored. */
 const at = (day: number) => new Date(2026, 11, day, 12).toISOString()
 
-const due = { days: null, changed: '1', lastBackupAt: at(1), createdAt: at(1) }
+const due = { days: null, changed: '1', lastBackupAt: at(1), createdAt: at(1), holdsData: 1 }
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -54,6 +54,7 @@ it.each([
   ['the database has not answered', undefined],
   ['it is off', { ...due, days: 'off' }],
   ['nothing changed', { ...due, changed: '0' }],
+  ['the app holds no data', { ...due, holdsData: 0 }],
   ['the last backup is recent enough', { ...due, lastBackupAt: at(13) }],
 ])('shows nothing when %s', (_, reminder) => {
   stored.reminder = reminder

@@ -1,7 +1,7 @@
 import { holdsNoData, restoreBackup } from '@/db/backup'
 import type { Backup } from '@/shared/backup/backup'
 import { attempt } from '@/shared/undo/undo-actions'
-import { useUndoStore } from '@/shared/undo/undo-store'
+import { showMessage } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
 import { downloadBackup } from './back-up-now'
@@ -28,8 +28,8 @@ export async function confirmRestore(backup: Backup, onRestored: () => void) {
     }
     await restoreBackup(backup)
     restores.postMessage(null)
-    // What it would undo is gone.
-    useUndoStore.setState({ message: undefined })
+    // It takes the place of an Undo too, as what that would undo is gone.
+    showMessage('Backup restored.')
     onRestored()
   })
   useRestore.setState({ waiting: undefined, restoring: false })
