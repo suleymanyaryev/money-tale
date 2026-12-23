@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { addFilters, type Filter, type LimitField } from '../logic/filters'
-import { readLimit } from '../logic/limits'
+import { orderProblem, readLimit } from '../logic/limits'
 import { FormRow } from './form-row'
 import { LimitInput } from './limit-input'
 
@@ -12,6 +12,18 @@ interface LimitFilterProps {
   edit: (filters: Filter[]) => void
 }
 
+const readText = (field: LimitField, text: string) =>
+  text.trim() ? readLimit(field, text.trim(), '') : undefined
+
+function valuesOf(texts: { field: LimitField; text: string }[]) {
+  const values: Partial<Record<LimitField, string>> = {}
+  for (const { field, text } of texts) {
+    const read = readText(field, text)
+    values[field] = read && 'value' in read ? read.value : undefined
+  }
+  return values
+}
+
 export function LimitFilter({ title, fields, filters, edit }: LimitFilterProps) {
   const reasonId = useId()
   // The text as typed, with the value it was read as. It gives way when the filter is changed elsewhere.
@@ -21,24 +33,49 @@ export function LimitFilter({ title, fields, filters, edit }: LimitFilterProps) 
   // A value is not refused while it is still being typed.
   const [refused, setRefused] = useState<LimitField>()
 
-  const inputs = fields.map(({ field, ...input }) => {
+  const texts = fields.map(({ field }) => {
     const value = filters.find((filter) => filter.field === field)?.value
     const last = typed[field]
-    const text = last && last.value === value ? last.text : (value ?? '')
-    const read = text.trim() ? readLimit(field, text.trim(), '') : undefined
-    return { ...input, field, text, reason: read && 'reason' in read ? read.reason : undefined }
+    return { field, value, text: last && last.value === value ? last.text : (value ?? '') }
+  })
+  const disorder = orderProblem(valuesOf(texts))
+  const inputs = texts.map(({ field, value, text }, at) => {
+    const read = readText(field, text)
+    const input = { ...fields[at]!, text }
+    if (read && 'reason' in read) {
+      return { ...input, reason: read.reason }
+    }
+    if (value !== undefined || !read) {
+      return { ...input, reason: undefined }
+    }
+    // It was held back for the other limit, which may have been changed elsewhere since.
+    return { ...input, text: disorder ? text : '', reason: disorder }
   })
   const reason = inputs.find(({ field }) => field === refused)?.reason
 
   function type(field: LimitField, text: string) {
-    const read = text.trim() ? readLimit(field, text.trim(), '') : undefined
-    const value = read && 'value' in read ? read.value : undefined
-    setTyped({ ...typed, [field]: { text, value } })
+    const next = inputs.map((input) => (input.field === field ? { field, text } : input))
+    const values = valuesOf(next)
+    if (orderProblem(values)) {
+      // Like a value that cannot be read, it is no filter. The other one stays.
+      values[field] = undefined
+    }
+    setTyped(
+      Object.fromEntries(
+        next.map((one) => [one.field, { text: one.text, value: values[one.field] }]),
+      ),
+    )
     setRefused(undefined)
     edit(
-      value === undefined
-        ? filters.filter((filter) => filter.field !== field)
-        : addFilters(filters, [{ field, value }]),
+      addFilters(
+        filters.filter((filter) =>
+          next.every((one) => one.field !== filter.field || values[one.field]),
+        ),
+        next.flatMap((one) => {
+          const value = values[one.field]
+          return value ? { field: one.field, value } : []
+        }),
+      ),
     )
   }
 

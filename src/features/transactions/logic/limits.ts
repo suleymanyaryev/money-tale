@@ -46,7 +46,7 @@ export function readAmountRange(
     return most
   }
   return least.minor > most.minor
-    ? { reason: 'Type the smaller amount first, such as 50..100.' }
+    ? { reason: `${smallerFirst}, such as 50..100.` }
     : {
         filters: [
           { field: 'min', value: min },
@@ -55,10 +55,30 @@ export function readAmountRange(
       }
 }
 
+/** Why nothing can be within both limits. Undefined when something can, or when one is missing. */
+export function orderProblem({
+  min = '',
+  max = '',
+  from,
+  to,
+}: Partial<Record<LimitField, string>>) {
+  const least = readUnsigned(min)
+  const most = readUnsigned(max)
+  if (least.ok && most.ok && least.minor > most.minor) {
+    return `${smallerFirst}.`
+  }
+  // A month alone is from its first day, or to its last.
+  return from && to && `${from}-01`.slice(0, 10) > `${to}-31`.slice(0, 10)
+    ? 'Type the earlier date first.'
+    : undefined
+}
+
+const smallerFirst = 'Type the smaller amount first'
+
 // The line names no wallet, so an amount may have as many decimals as any currency has.
 const finest = currencies.toSorted((a, b) => b.decimals - a.decimals)[0]!.code
 
-const readUnsigned = (typed: string, help: string) =>
+const readUnsigned = (typed: string, help = '') =>
   /^\d+(?:[.,]\d+)?$/.test(typed)
     ? parseAmount(typed, finest)
     : { ok: false as const, reason: help }
