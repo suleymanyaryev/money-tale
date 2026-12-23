@@ -1,10 +1,9 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
-import { categoryByName, transferHelp } from './category-by-name'
+import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import type { Discount } from './discount-spread'
 import { typedRateText, type RateList } from './list-rate'
@@ -208,8 +207,9 @@ export function readCell(
         lists.categories.filter(({ archived }) => !archived),
         typed,
       )
-      if (category?.id === transferCategory.id) {
-        return { ok: false, reason: transferHelp }
+      const refusal = category && untypedCategories[category.id]
+      if (refusal) {
+        return { ok: false, reason: refusal }
       }
       return !typed || category
         ? { ok: true, change: { categoryId: category?.id ?? null } }

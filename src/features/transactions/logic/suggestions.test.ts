@@ -60,16 +60,24 @@ describe('suggestions for a name', () => {
     expect(names('wallet', 'bank')).toEqual([])
   })
 
-  it('offers the built-in Commission, and never Transfer', () => {
+  it('offers the built-in Commission, and no other built-in one', () => {
     const builtIn = {
       ...lists,
-      categories: [{ name: 'Transport' }, { name: 'Transfer' }, { name: 'Commission' }],
+      categories: [
+        { name: 'Transport' },
+        { name: 'Transfer' },
+        { name: 'Commission' },
+        { name: 'Debt' },
+        { name: 'Correction' },
+      ],
     }
     const offered = (text: string) =>
       suggestionsFor('category', text, builtIn).map(({ name }) => name)
     expect(offered('')).toEqual(['Transport', 'Commission'])
     expect(offered('trans')).toEqual(['Transport'])
     expect(offered('com')).toEqual(['Commission'])
+    expect(offered('debt')).toEqual([])
+    expect(offered('corr')).toEqual([])
   })
 
   it('lists every category or wallet right after the marker, up to six', () => {

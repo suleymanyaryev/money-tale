@@ -88,7 +88,7 @@ export const detailDate = (date: string) =>
 interface StoredContext {
   currency: CurrencyCode
   mainCurrency: CurrencyCode
-  /** Missing when the transaction has no category, null for the built-in Transfer. */
+  /** Missing when the transaction has no category, null for the built-in Transfer, Debt and Correction. */
   categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined

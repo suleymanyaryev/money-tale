@@ -120,6 +120,8 @@ const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
     ...ofUser,
     { id: 'transfer', name: 'Transfer', kind: null },
     { id: 'commission', name: 'Commission', kind: 'expense' },
+    { id: 'debt', name: 'Debt', kind: null },
+    { id: 'correction', name: 'Correction', kind: null },
   ])
 
 const unreadable = (text: string) =>
@@ -286,6 +288,15 @@ describe('reading a category', () => {
       end: 9,
       reason: 'For a transfer, type $from > $to amount in the quick line.',
     })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it.each([
+    ['/debt 5', 'Debt', 'Debt transactions cannot be entered yet.'],
+    ['/CORRECTION 5', 'Correction', 'For a correction, count the wallet on the Wallets page.'],
+  ])('refuses %j, also when the user has a category named %s', (text, name, reason) => {
+    const reading = readWithBuiltIn(text, [{ id: 'mine', name, kind: 'expense' }])
+    expect(reading.pieces[0]).toMatchObject({ kind: 'unreadable', start: 0, reason })
     expect(reading.draft).toBeUndefined()
   })
 

@@ -42,59 +42,73 @@ describe('the built-in measures', () => {
 
 const builtIn = (tx: ReturnType<typeof testDb>) =>
   tx.getAll(
-    "SELECT id, name, kind, parent_id, icon, color, archived FROM categories WHERE id IN ('transfer', 'commission') ORDER BY id DESC",
+    "SELECT id, name, kind, parent_id, icon, color, archived FROM categories WHERE id IN ('transfer', 'commission', 'debt', 'correction') ORDER BY id",
   )
-const twoCategories = [
-  {
-    id: 'transfer',
-    name: 'Transfer',
-    kind: null,
-    parent_id: null,
-    icon: 'repeat',
-    color: 'slate',
-    archived: 0,
-  },
-  {
-    id: 'commission',
-    name: 'Commission',
-    kind: 'expense',
-    parent_id: null,
-    icon: 'percent',
-    color: 'slate',
-    archived: 0,
-  },
-]
+const fixed = { parent_id: null, archived: 0 }
+const commission = {
+  ...fixed,
+  id: 'commission',
+  name: 'Commission',
+  kind: 'expense',
+  icon: 'percent',
+  color: 'slate',
+}
+const correction = {
+  ...fixed,
+  id: 'correction',
+  name: 'Correction',
+  kind: null,
+  icon: 'coins',
+  color: 'slate',
+}
+const debt = { ...fixed, id: 'debt', name: 'Debt', kind: null, icon: 'handshake', color: 'indigo' }
+const transfer = {
+  ...fixed,
+  id: 'transfer',
+  name: 'Transfer',
+  kind: null,
+  icon: 'repeat',
+  color: 'slate',
+}
 
 describe('the built-in categories', () => {
   it('are in a new database, with fixed ids', async () => {
     const tx = testDb()
     await runMigrations(tx)
-    expect(await builtIn(tx)).toEqual(twoCategories)
+    expect(await builtIn(tx)).toEqual([commission, correction, debt, transfer])
   })
 
-  it('come to a database at the version before, and leave what it had as it was', async () => {
-    const tx = testDb()
-    await runMigrations(
-      tx,
-      migrations.filter(({ version }) => version <= 3),
-    )
-    await tx.execute(
-      "INSERT INTO categories (id, name, kind, archived) VALUES ('mine', 'Commission', 'expense', 0)",
-    )
-    await tx.execute(
-      "INSERT INTO transactions (id, amount, category_id, note) VALUES ('old', -100, 'mine', 'before')",
-    )
-    const transactions = await tx.getAll('SELECT * FROM transactions')
-    const categories = await tx.getAll('SELECT * FROM categories')
-    expect(await builtIn(tx)).toEqual([])
+  it.each([
+    { version: 3, name: 'Commission', had: [] },
+    { version: 4, name: 'Debt', had: [commission, transfer] },
+    { version: 4, name: 'correction', had: [commission, transfer] },
+  ])(
+    'come to a database at version $version, and leave its own $name and transactions as they were',
+    async ({ version, name, had }) => {
+      const tx = testDb()
+      await runMigrations(
+        tx,
+        migrations.filter((migration) => migration.version <= version),
+      )
+      await tx.execute(
+        "INSERT INTO categories (id, name, kind, archived) VALUES ('mine', ?, 'expense', 0)",
+        [name],
+      )
+      await tx.execute(
+        "INSERT INTO transactions (id, amount, category_id, note) VALUES ('old', -100, 'mine', 'before')",
+      )
+      const transactions = await tx.getAll('SELECT * FROM transactions')
+      const categories = await tx.getAll('SELECT * FROM categories')
+      expect(await builtIn(tx)).toEqual(had)
 
-    await runMigrations(tx)
-    expect(await builtIn(tx)).toEqual(twoCategories)
-    expect(await tx.getAll('SELECT * FROM transactions')).toEqual(transactions)
-    expect(
-      await tx.getAll("SELECT * FROM categories WHERE id NOT IN ('transfer', 'commission')"),
-    ).toEqual(categories)
-  })
+      await runMigrations(tx)
+      expect(await builtIn(tx)).toEqual([commission, correction, debt, transfer])
+      expect(await tx.getAll('SELECT * FROM transactions')).toEqual(transactions)
+      expect(await tx.getAll('SELECT * FROM categories')).toEqual(
+        expect.arrayContaining(categories),
+      )
+    },
+  )
 })
 
 describe('runMigrations', () => {
