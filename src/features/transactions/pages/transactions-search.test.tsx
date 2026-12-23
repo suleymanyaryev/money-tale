@@ -39,6 +39,8 @@ const stored = vi.hoisted(() => ({
   tags: [] as object[],
   /** The database has not answered the last query yet. */
   late: false,
+  /** The rows to draw have not been read yet, though it is known which they are. */
+  unread: false,
   changeTransfer: vi.fn(),
   deleteMany: vi.fn(),
   restoreMany: vi.fn(),
@@ -64,7 +66,7 @@ const changed = vi.hoisted(() => {
 })
 
 /** A query is a function here, and its answer is what it returns. */
-type Query = () => unknown[]
+type Query = () => unknown[] | undefined
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const useLiveQuery = (query: Query | undefined) => {
@@ -107,7 +109,8 @@ vi.mock('@/db/transactions', () => ({
     stored.rows.filter(
       (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
     ),
-  listedByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
+  listedByIdsQuery: (ids: string[]) => () =>
+    stored.unread ? undefined : stored.rows.filter(({ id }) => ids.includes(id)),
   transactionsByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
   lastCategoryOfItemsQuery: none,
   lastCategoryOfProductsQuery: none,
@@ -251,6 +254,7 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
+  stored.unread = false
   stored.changeTransfer.mockReset()
   stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
   stored.deleteMany.mockReset()
@@ -1754,7 +1758,10 @@ describe('changing the category of the selection', () => {
     expect(hasFocus(list())).toBe(true)
     const { message } = useUndoStore.getState()
     expect(message?.text).toBe('Category changed on 3 transactions.')
+    stored.unread = true
     await act(() => message!.action!())
+    stored.unread = false
+    act(() => changed.tell())
     expect(selected()).toEqual(['a', 'b', 'c'])
   })
 

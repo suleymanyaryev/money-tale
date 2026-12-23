@@ -5,13 +5,18 @@ import { leaveList } from '../utils/select-rows'
 
 /**
  * The selected ones of the rows. `key` changes when the list becomes another one, with other
- * filters or another month or wallet, which clears the selection.
+ * filters or another month or wallet, which clears the selection. `rows` is undefined until they are read.
  */
-export function useSelected<Row extends { id: string }>(rows: Row[], key: string) {
+export function useSelected<Row extends { id: string }>(rows: Row[] | undefined, key: string) {
   const ids = new Set(useSelection((state) => state.ids))
   const listedRef = useRef(new Set<string>())
   useEffect(() => leaveList, [key])
   useEffect(() => {
+    // No handler of the parent changes it: the answer of the database does.
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler
+    if (!rows) {
+      return
+    }
     const before = listedRef.current
     listedRef.current = new Set(rows.map(({ id }) => id))
     const { ids: selected } = useSelection.getState()
@@ -20,5 +25,5 @@ export function useSelected<Row extends { id: string }>(rows: Row[], key: string
       useSelection.setState({ ids: left })
     }
   }, [rows])
-  return ids.size > 0 ? rows.filter(({ id }) => ids.has(id)) : []
+  return rows && ids.size > 0 ? rows.filter(({ id }) => ids.has(id)) : []
 }
