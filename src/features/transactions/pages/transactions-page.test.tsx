@@ -247,12 +247,12 @@ vi.mock('@/db/rates', () => ({
   ratesQuery: queries.listedRates,
 }))
 const readLastBackup = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>())
-const readBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
+const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
 vi.mock('@/db/backup', () => ({
   lastBackupQuery: {},
   readLastBackup,
-  readBackupData,
+  takeBackupData,
   saveLastBackup,
 }))
 const downloadFile = vi.hoisted(() => vi.fn())
@@ -741,7 +741,7 @@ beforeEach(() => {
       return Promise.resolve()
     })
   readLastBackup.mockReset().mockResolvedValue(undefined)
-  readBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
+  takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
   saveLastBackup.mockReset().mockResolvedValue()
   downloadFile.mockReset()
   useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false })

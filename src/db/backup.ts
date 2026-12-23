@@ -19,23 +19,48 @@ export const backupColumns: Record<string, Record<string, string>> = Object.from
 
 export const latestVersion = migrations.at(-1)!.version
 
-/** One read transaction, so the backup is one moment of the data. */
-export function readBackupData() {
-  return powerSync.readTransaction(async (tx) => {
+const lastBackupKey = 'last_backup_at'
+const changedKey = 'changed_since_backup'
+
+/**
+ * Reads everything for a file and notes that nothing changed since. One write does both, so the file
+ * is one moment of the data, and a change that the file lacks is noted again after it.
+ */
+export function takeBackupData() {
+  return powerSync.writeTransaction(async (tx) => {
     const tables: Record<string, Record<string, unknown>[]> = {}
     for (const { viewName } of backupTables) {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
+    await writeSetting(tx, changedKey, '0')
     return { databaseVersion: await readVersion(tx), tables }
   })
 }
 
-const lastBackupKey = 'last_backup_at'
-const changedKey = 'changed_since_backup'
+export const saveLastBackup = (madeAt: string) => saveSetting(lastBackupKey, madeAt)
 
-export async function saveLastBackup(madeAt: string) {
-  await saveSetting(lastBackupKey, madeAt)
-  await saveSetting(changedKey, '0')
+/**
+ * A write to a table that a backup holds is a change since the last backup. `app_meta` is written
+ * only by a restore and by the start of the app, and neither is a change of the user's.
+ */
+export function watchForChanges() {
+  return powerSync.onChangeWithCallback(
+    {
+      onChange: async ({ changedTables }) => {
+        if (changedTables.every((name) => !name.endsWith('local_app_meta'))) {
+          await saveSetting(changedKey, '1')
+        }
+      },
+    },
+    {
+      // PowerSync matches the stored names, not the view names.
+      tables: appSchema.tables
+        .filter(({ viewName }) => viewName !== 'settings')
+        .map(({ name }) => name),
+      // It reports the writes of 30 ms as one by default, and one of them may be a restore.
+      throttleMs: 0,
+    },
+  )
 }
 
 /** An app with its categories and units and nothing of the user's. */

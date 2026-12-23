@@ -51,9 +51,12 @@ describe('the reminder', () => {
     expect(isReminderDue({ ...stored, days: 'off' }, '2027-12-09')).toBe(false)
   })
 
-  it.each([null, '0'])('is not due when nothing changed (%s), however old the backup', (changed) => {
-    expect(isReminderDue({ ...stored, changed }, '2027-12-09')).toBe(false)
-  })
+  it.each([null, '0'])(
+    'is not due when nothing changed (%s), however old the backup',
+    (changed) => {
+      expect(isReminderDue({ ...stored, changed }, '2027-12-09')).toBe(false)
+    },
+  )
 
   it('counts from the day the data began when there is no backup yet', () => {
     const never = { ...stored, lastBackupAt: null, createdAt: at(10) }

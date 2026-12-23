@@ -5,12 +5,12 @@ import { BackupSettings } from './backup-settings'
 
 // The database cannot start under test.
 const stored = vi.hoisted(() => ({ lastBackup: [] as { value: string }[] }))
-const readBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
+const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
 const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: string) => void>())
 
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.lastBackup }))
-vi.mock('@/db/backup', () => ({ lastBackupQuery: {}, readBackupData, saveLastBackup }))
+vi.mock('@/db/backup', () => ({ lastBackupQuery: {}, takeBackupData, saveLastBackup }))
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('../utils/choose-backup', () => ({ chooseBackup }))
@@ -21,7 +21,7 @@ const evening = new Date(2026, 11, 20, 18, 4)
 beforeEach(() => {
   vi.setSystemTime(evening)
   stored.lastBackup = []
-  readBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables })
+  takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables })
   saveLastBackup.mockReset().mockResolvedValue()
   downloadFile.mockReset()
   useUndoStore.setState({ message: undefined })
@@ -69,7 +69,7 @@ describe('the Backup group of Settings', () => {
 
   it('says so when the data cannot be read, and counts no backup', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    readBackupData.mockRejectedValue(new Error('locked'))
+    takeBackupData.mockRejectedValue(new Error('locked'))
     render(<BackupSettings />)
     backUp()
 
