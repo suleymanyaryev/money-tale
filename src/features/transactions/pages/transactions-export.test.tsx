@@ -1,5 +1,5 @@
 import { hasFocus, line, open, search, setUpPage, stored, tearDownPage } from './search-page-setup'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCommandStore } from '@/shared/commands/commands'
 
@@ -64,6 +64,17 @@ describe('the CSV file of the matches', () => {
     const { user } = await search('airport')
     await user.click(await screen.findByRole('button', { name: 'CSV' }))
     expect(hasFocus(line())).toBe(true)
+  })
+
+  it('has Add beside it, which keeps the cursor in the search line until its click', async () => {
+    await search('airport')
+    const add = await screen.findByRole('button', { name: 'Add' })
+
+    // False is the press not moving the keyboard.
+    expect(fireEvent.mouseDown(add)).toBe(false)
+
+    add.focus()
+    expect(fireEvent.mouseDown(add)).toBe(true)
   })
 
   it('is downloaded by the command of the palette', async () => {

@@ -7,7 +7,18 @@ import { openAdd } from '../utils/open-add'
 export function AddButton() {
   const armed = useCommandStore((state) => state.armed)
   return (
-    <Button primary className="ml-auto" onClick={openAdd}>
+    <Button
+      primary
+      className="ml-auto"
+      // Leaving the search line takes its hint away, which would move this button mid-click. Any
+      // other field has to lose the keyboard here, so that it keeps what was typed.
+      onMouseDown={(event) => {
+        if (document.activeElement?.closest('search')) {
+          event.preventDefault()
+        }
+      }}
+      onClick={openAdd}
+    >
       <Plus size={14} aria-hidden /> Add {armed && <Kbd shortcut="prefix n" />}
     </Button>
   )
