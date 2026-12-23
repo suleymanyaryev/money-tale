@@ -20,32 +20,46 @@ export const debtMoreText = (row: GridRow, { batchDate, folded }: Lists) =>
     .filter(Boolean)
     .join(' ')
 
-/** A missing `orig:` removes the original amount, and a missing date keeps the day. */
-export function readDebtMore(typed: string, { currency, today, folded }: Lists): CellReading {
-  // The note runs to the end, as in the quick line, so its words are not read.
-  const words = folded ? typed.split(';', 1)[0]! : typed
-  const change: CellChange = { originalAmount: null, originalCurrency: null }
-  for (const word of words.split(/\s+/).filter(Boolean)) {
-    if (word.startsWith('orig:') && change.originalAmount === null) {
-      const original = readOriginalAmount(word.slice('orig:'.length), currency)
-      if (!original.ok) {
-        return original
-      }
-      change.originalAmount = original.minor
-      change.originalCurrency = original.currency
-    } else if (word.startsWith('date:') && change.date === undefined) {
-      const date = readDay(word.slice('date:'.length), today)
-      if (!date) {
-        return { ok: false, reason: dayHelp }
-      }
-      change.date = date
-    } else {
-      return {
-        ok: false,
-        reason: folded ? 'Only orig:, date: and ; go in More.' : 'Only orig: and date: go in More.',
-      }
-    }
+/** A word of a kind that `earlier` already has is refused. */
+function readWord(
+  word: string,
+  earlier: CellChange,
+  { currency, today, folded }: Lists,
+): CellReading {
+  if (word.startsWith('orig:') && !earlier.originalAmount) {
+    const original = readOriginalAmount(word.slice('orig:'.length), currency)
+    return original.ok
+      ? {
+          ok: true,
+          change: { originalAmount: original.minor, originalCurrency: original.currency },
+        }
+      : original
   }
-  const note = typed.slice(words.length + 1).trim()
-  return { ok: true, change: { ...change, ...(folded && { note }) } }
+  if (word.startsWith('date:') && !earlier.date) {
+    const date = readDay(word.slice('date:'.length), today)
+    return date ? { ok: true, change: { date } } : { ok: false, reason: dayHelp }
+  }
+  return {
+    ok: false,
+    reason: folded ? 'Only orig:, date: and ; go in More.' : 'Only orig: and date: go in More.',
+  }
+}
+
+/** A missing `orig:` removes the original amount, and a missing date keeps the day. */
+export function readDebtMore(typed: string, lists: Lists): CellReading {
+  // The note runs to the end, as in the quick line, so its words are not read.
+  const beforeNote = lists.folded ? typed.split(';', 1)[0]! : typed
+  const change: CellChange = { originalAmount: null, originalCurrency: null }
+  const words = beforeNote.split(/\s+/).filter(Boolean)
+  for (const word of words) {
+    const reading = readWord(word, change, lists)
+    if (!reading.ok) {
+      return reading
+    }
+    Object.assign(change, reading.change)
+  }
+  if (lists.folded) {
+    change.note = typed.slice(beforeNote.length + 1).trim()
+  }
+  return { ok: true, change }
 }

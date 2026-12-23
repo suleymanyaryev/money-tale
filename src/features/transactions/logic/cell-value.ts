@@ -275,9 +275,7 @@ export function readCell(
       return { ok: true, change: { note: typed } }
     }
     case 'more': {
-      return row.categoryId === debtCategory.id
-        ? readDebtMore(typed, lists)
-        : readMore(typed, lists)
+      return readMore(typed, lists, row)
     }
   }
 }
@@ -438,7 +436,10 @@ function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
   return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
-function readMore(typed: string, lists: NamedLists): CellReading {
+function readMore(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
+  if (categoryId === debtCategory.id) {
+    return readDebtMore(typed, lists)
+  }
   const read = lists.onReceipt ? readMoreOnReceipt : readMoreWords
   if (!lists.folded) {
     return read(typed, lists)
