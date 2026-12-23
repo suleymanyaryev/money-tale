@@ -36,8 +36,8 @@ export function TransferRow({
   }
   const isPlain = bothHalves && sides.length === 1
   const oneSide = isOut ? `To ${to}` : `From ${from}`
-  // Only the from wallet's half stands beside a fee, so the fee is in the currency of `own`.
-  const feeText = fee && `fee ${unsignedAmount(fee.amount, own.currency)}`
+  // A search may find the half that came in with the fee, which is of the from wallet.
+  const feeText = fee && `fee ${unsignedAmount(fee.amount, wallets.get(fee.walletId)!.currency)}`
   const details = rowDetails(half, { categoryName: undefined, walletName: undefined, ...names })
   return (
     <ListRow id={half.id} {...state}>

@@ -3,7 +3,7 @@ import { findQuery } from '@/db/find'
 import { listedByIdsQuery } from '@/db/transactions'
 import { useLiveAnswer } from '@/db/use-live-query'
 import { drawnMatches } from '../logic/drawn-matches'
-import type { Filter } from '../logic/filters'
+import { filteredWallet, type Filter } from '../logic/filters'
 import { withLinkIds } from './use-transactions'
 
 /** More than fills the list, so the end of it is reached by scrolling. */
@@ -15,27 +15,39 @@ const step = 60
  */
 export function useMatches(filters: Filter[]) {
   const key = JSON.stringify(filters)
-  const [asked, setAsked] = useState({ key, count: step })
-  const count = asked.key === key ? asked.count : step
+  const start = { key, count: step, unfolded: {} as Record<string, boolean> }
+  const [shown, setShown] = useState(start)
+  // Every search starts from the top, with its receipts unfolded.
+  if (shown.key !== key) {
+    setShown(start)
+  }
   const found = useLiveAnswer(filters.length > 0 ? findQuery(filters) : undefined)
-  const drawn = drawnMatches(found.rows ?? [], count)
+  const drawn = drawnMatches(found.rows ?? [], shown.count)
   const read = useLiveAnswer(
     drawn.length > 0 ? listedByIdsQuery(drawn.map(({ id }) => id)) : undefined,
   )
   const rows = found.rows?.length === 0 ? [] : read.rows
   const isSearching = filters.length > 0
+  const onlyWallet = filteredWallet(filters)
   return {
     isSettled: !isSearching || (found.isCurrent && (drawn.length === 0 || read.isCurrent)),
     matches:
       isSearching && rows && found.rows
         ? {
             key,
-            /** The drawn ones. Those of `found.rows` are all, with less of each. */
+            /** All, with what the total needs of each. */
+            found: found.rows,
+            /** The drawn ones, whole. */
             rows: rows.map((row) => withLinkIds(row)),
-            /** A search is over all wallets. */
-            walletId: undefined,
+            // Until the answer comes, the rows are of the filters before, and may be of several wallets.
+            walletId: [...found.rows, ...rows].every(({ walletId }) => walletId === onlyWallet)
+              ? onlyWallet
+              : undefined,
+            unfolded: shown.unfolded,
+            foldReceipt: (id: string, unfolded: boolean) =>
+              setShown((state) => ({ ...state, unfolded: { ...state.unfolded, [id]: unfolded } })),
             hasMore: drawn.length < found.rows.length,
-            drawMore: () => setAsked({ key, count: drawn.length + step }),
+            drawMore: () => setShown((state) => ({ ...state, count: drawn.length + step })),
           }
         : undefined,
   }

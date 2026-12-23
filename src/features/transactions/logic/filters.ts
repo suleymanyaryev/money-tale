@@ -37,6 +37,12 @@ export const knownFilters = (filters: Filter[], lists: FilterLists) =>
     ({ field, value }) => field === 'text' || lists[field].some(({ id }) => id === value),
   )
 
+/** The wallet all matches are of, when exactly one is filtered. */
+export function filteredWallet(filters: Filter[]) {
+  const wallets = filters.filter(({ field }) => field === 'wallet')
+  return wallets.length === 1 ? wallets[0]?.value : undefined
+}
+
 export function filterText({ field, value }: Filter, lists: FilterLists) {
   if (field === 'text') {
     return `“${value}”`

@@ -1,6 +1,7 @@
 import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kysely'
 import { db } from './database'
 import type { Database } from './schema'
+import { refundSql } from './transactions'
 
 /** A name is held by its id. */
 export interface Filter {
@@ -73,7 +74,16 @@ function lowerFor(word: string) {
 export const findQuery = (filters: Filter[]) =>
   db
     .selectFrom('transactions')
-    .select(['id', 'date'])
+    .select([
+      'id',
+      'date',
+      'wallet_id as walletId',
+      'amount',
+      'rate',
+      'category_id as categoryId',
+      'transfer_id as transferId',
+      sql.raw<number>(refundSql('transactions')).as('refund'),
+    ])
     .where((eb) => {
       const fields = [...new Set(filters.map(({ field }) => field))]
       return fields.length === 0

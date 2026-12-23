@@ -7,6 +7,8 @@ export interface Folding {
   openId: string | undefined
   /** What the user chose, by receipt id. */
   unfolded: Record<string, boolean>
+  /** In a search, whose receipts show the lines that match. */
+  startUnfolded: boolean
 }
 
 export interface ReceiptEntry {
@@ -34,7 +36,7 @@ export type DayEntry = ReceiptEntry | TransferEntry | { kind: 'transaction'; row
 /** Takes the rows of one day in entering order, so a receipt or a transfer is where its earliest row is. */
 export function dayEntries(
   rows: MonthTransaction[],
-  { openId, unfolded, inMain }: Folding & { inMain: boolean },
+  { openId, unfolded, startUnfolded, inMain }: Folding & { inMain: boolean },
 ): DayEntry[] {
   const entries: DayEntry[] = []
   const receipts = new Map<string, ReceiptEntry>()
@@ -68,7 +70,7 @@ export function dayEntries(
         lines: [],
         total: 0,
         open,
-        unfolded: unfolded[row.receiptId] ?? open,
+        unfolded: unfolded[row.receiptId] ?? (startUnfolded || open),
       }
       receipts.set(row.receiptId, receipt)
       entries.push(receipt)
@@ -84,6 +86,19 @@ export function dayEntries(
 
 export const transactionStop = (id: string) => `transaction-${id}`
 export const receiptStop = (id: string) => `receipt-row-${id}`
+
+/** The id of the row that stands for a transaction: a transfer has one row for all of its own. */
+export function listedId(entries: DayEntry[], id: string) {
+  for (const entry of entries) {
+    if (
+      entry.kind === 'transfer' &&
+      [entry.half.id, entry.half.otherId, entry.fee?.id].includes(id)
+    ) {
+      return entry.half.id
+    }
+  }
+  return id
+}
 
 /** The element ids of the rows that the keyboard stops on, from top to bottom. */
 export const listStops = (entries: DayEntry[]) =>

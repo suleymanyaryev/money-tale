@@ -35,6 +35,7 @@ const stored = vi.hoisted(() => ({
   tags: [] as object[],
   /** The database has not answered the last query yet. */
   late: false,
+  changeTransfer: vi.fn(),
 }))
 const changed = vi.hoisted(() => {
   const listeners = new Set<() => void>()
@@ -70,16 +71,18 @@ vi.mock('@/db/use-live-query', async () => {
     }),
   }
 })
+const isMatch =
+  (row: Row) =>
+  ({ field, value }: { field: string; value: string }) =>
+    field === 'text'
+      ? row.note.toLowerCase().includes(value.toLowerCase())
+      : [row.walletId, row.categoryId, ...(JSON.parse(row.tagIds) as string[])].includes(value)
 // How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
 vi.mock('@/db/find', () => ({
-  findQuery: (filters: { field: string; value: string }[]) => () =>
-    stored.rows.filter((row) =>
-      filters.every(({ field, value }) =>
-        field === 'text'
-          ? row.note.toLowerCase().includes(value.toLowerCase())
-          : [row.walletId, row.categoryId, ...(JSON.parse(row.tagIds) as string[])].includes(value),
-      ),
-    ),
+  findQuery: (filters: { field: string; value: string }[]) => () => {
+    const fields = Object.values(Object.groupBy(filters, ({ field }) => field))
+    return stored.rows.filter((row) => fields.every((anyOf) => anyOf!.some(isMatch(row))))
+  },
 }))
 const none = vi.hoisted(() => () => [])
 vi.mock('@/db/transactions', () => ({
@@ -104,10 +107,15 @@ vi.mock('@/db/transactions', () => ({
 }))
 vi.mock('@/db/transfers', () => ({
   transactionsWithTransferPartsQuery: (ids: string[]) => () =>
-    stored.rows.filter(({ id }) => ids.includes(id)),
+    stored.rows.filter(
+      ({ id, transferId }) =>
+        ids.includes(id) ||
+        (transferId &&
+          stored.rows.some((part) => part.transferId === transferId && ids.includes(part.id))),
+    ),
   transferIdOf: vi.fn(),
   addTransfer: vi.fn(),
-  changeTransfer: vi.fn(),
+  changeTransfer: stored.changeTransfer,
   deleteTransfer: vi.fn(),
   restoreTransfer: vi.fn(),
 }))
@@ -140,6 +148,8 @@ vi.mock('@/db/categories', () => ({
       ['taxi', 'Taxi', 0],
       ['old-gym', 'Gym', 1],
       ['correction', 'Correction', 0],
+      ['transfer', 'Transfer', 0],
+      ['commission', 'Commission', 0],
     ].map(([id, name, archived]) => ({
       id,
       name,
@@ -153,6 +163,7 @@ vi.mock('@/db/categories', () => ({
 vi.mock('@/db/wallets', () => ({
   walletsQuery: () => [
     { id: 'cash', name: 'Cash', currency: 'TMT', balance: 100_000, archived: 0 },
+    { id: 'usd', name: 'Dollars', currency: 'USD', balance: 0, archived: 0 },
     { id: 'old-card', name: 'Old card', currency: 'TMT', balance: 0, archived: 1 },
   ],
 }))
@@ -216,6 +227,8 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
+  stored.changeTransfer.mockReset()
+  stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
   stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
   stored.rows = [
     row('now', '2026-12-17', 'this month'),
@@ -378,7 +391,7 @@ describe('a name', () => {
     const { user } = await search('/')
     const offered = within(screen.getByRole('listbox', { name: 'Suggestions' }))
     const names = offered.getAllByRole('option').map(({ textContent }) => textContent)
-    expect(names).toEqual(['Taxi', 'Gym', 'Correction'])
+    expect(names).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission'])
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{Enter}')
     expect(chipTexts()).toEqual(['/Gym'])
     await user.keyboard('$old{Enter}')
@@ -571,6 +584,188 @@ describe('the list of a search', () => {
     expect(listed()).toHaveLength(120)
     await user.keyboard('{ArrowDown}')
     expect(focused()).toBe('transaction-t60')
+  })
+})
+
+const total = () => {
+  const card = within(screen.getByRole('region', { name: 'Total of the matches' }))
+  return {
+    count: screen.getByText(/^\d+ match(es)?$/).textContent,
+    sums: card.getAllByRole('definition').map(({ textContent }) => textContent),
+    net: card.getByText(/^Net/).textContent,
+  }
+}
+
+const transferPart = (id: string, extra: Partial<Row>) =>
+  row(id, '2026-11-02', '', { transferId: 't1', ...extra })
+
+/** 100 dollars exchanged for 1950 manat, with a fee of one dollar. */
+const exchange = () => [
+  transferPart('out', {
+    walletId: 'usd',
+    categoryId: 'transfer',
+    amount: -10_000,
+    rate: 19.5,
+    otherId: 'into',
+    otherWalletId: 'cash',
+    otherAmount: 195_000,
+  }),
+  transferPart('into', {
+    categoryId: 'transfer',
+    amount: 195_000,
+    otherId: 'out',
+    otherWalletId: 'usd',
+    otherAmount: -10_000,
+  }),
+  transferPart('fee', { walletId: 'usd', categoryId: 'commission', amount: -100, rate: 19.5 }),
+]
+
+describe('the total', () => {
+  it('is of all matches, also those not drawn, and changes with the filters', async () => {
+    stored.rows = Array.from({ length: 130 }, (_, at) => {
+      const date = new Date(Date.UTC(2026, 11, 18 - at)).toISOString().slice(0, 10)
+      return row(`t${at}`, date, at < 2 ? 'ride home' : 'ride')
+    })
+    const { user } = await search('ride')
+    expect(listed()).toHaveLength(60)
+    expect(total()).toEqual({
+      count: '130 matches',
+      sums: ['0.00', '−1,300.00', '−1,300.00'],
+      net: 'Net, TMT',
+    })
+    await user.keyboard(' home')
+    expect(total()).toMatchObject({ count: '2 matches', sums: ['0.00', '−20.00', '−20.00'] })
+  })
+
+  it('is in the currency of the one wallet, and in the main one for several', async () => {
+    stored.rows = exchange()
+    const { user } = await search('$dollars ')
+    expect(total()).toEqual({
+      count: '1 match',
+      sums: ['0.00', '−101.00', '−101.00'],
+      net: 'Net, USD',
+    })
+    await user.keyboard('$cash ')
+    expect(total()).toEqual({
+      count: '1 match',
+      sums: ['0.00', '−19.50', '−19.50'],
+      net: 'Net, TMT',
+    })
+  })
+})
+
+const details = () => within(screen.getByRole('region', { name: 'Transaction' }))
+/** The first row of a transaction. */
+const theRow = () =>
+  within(list())
+    .getAllByRole('button')
+    .find(({ id }) => transactionId.test(id))!
+
+describe('a transfer among the matches', () => {
+  beforeEach(() => {
+    stored.rows = exchange()
+  })
+
+  it('is one row, and with one wallet it is the half of that wallet', async () => {
+    const { user } = await search('/transfer ')
+    expect(listed()).toEqual(['out'])
+    expect(theRow().textContent).toContain('Dollars → Cash')
+    await user.keyboard('$cash ')
+    expect(listed()).toEqual(['into'])
+    expect(theRow().textContent).toContain('From Dollars')
+    expect(theRow().textContent).toContain('+1,950.00 TMT')
+    expect(theRow().textContent).not.toContain('USD')
+  })
+
+  it('has the fee in its own currency beside the half that came in', async () => {
+    stored.rows = exchange().map((part) => (part.id === 'out' ? part : { ...part, note: 'bank' }))
+    await search('bank')
+    expect(listed()).toEqual(['into'])
+    expect(theRow().textContent).toContain('fee 1.00 USD')
+  })
+
+  it('is changed whole when it is found through one wallet', async () => {
+    const { user } = await search('$cash {Enter}')
+    await user.keyboard('{Enter}')
+    act(() => useDetails.setState({ field: 'note' }))
+    await user.keyboard('{Enter}rent{Enter}')
+    expect(stored.changeTransfer).toHaveBeenCalledWith('t1', { note: 'rent' })
+  })
+
+  it('has its fee as a row of its own when only that matches, and Enter opens the transfer', async () => {
+    const { user } = await search('/commission {Enter}')
+    expect(listed()).toEqual(['fee'])
+    expect(theRow().textContent).toContain('−1.00 USD')
+    await user.keyboard('{Enter}')
+    expect(details().getByRole('heading', { name: 'Transfer' })).toBeTruthy()
+    expect(details().getByText('Amount in')).toBeTruthy()
+  })
+
+  it('keeps its details open when the fee they were opened from is removed', async () => {
+    stored.changeTransfer.mockImplementation(() => {
+      stored.rows = stored.rows.filter(({ id }) => id !== 'fee')
+      changed.tell()
+      return Promise.resolve({ out: exchange()[0], into: exchange()[1] })
+    })
+    const { user } = await search('/commission {Enter}')
+    await user.keyboard('{Enter}')
+    act(() => useDetails.setState({ field: 'fee' }))
+    await user.keyboard('{Enter}')
+    await user.clear(details().getByRole('textbox'))
+    await user.keyboard('{Enter}')
+    expect(listed()).toEqual([])
+    expect(screen.getByRole('region', { name: 'Transaction' })).toBeTruthy()
+  })
+
+  it('marks its row in the month after it was opened from its fee', async () => {
+    useList.setState({ month: '2026-11' })
+    const { user } = await search('/commission {Enter}')
+    await user.keyboard('{Enter}')
+    await user.click(chips()[0]!)
+    expect(listed()).toEqual(['out'])
+    expect(theRow().getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+const receiptLine = (id: string, position: number, note: string) =>
+  row(id, '2026-11-02', note, { receiptId: 'r1', position })
+const receipt = () => within(list()).getByRole('button', { name: /lines?/ })
+
+describe('a receipt among the matches', () => {
+  beforeEach(() => {
+    stored.rows = [
+      receiptLine('tea', 1, 'tea'),
+      receiptLine('milk', 2, 'milk'),
+      receiptLine('green', 3, 'green tea'),
+    ]
+  })
+
+  it('shows only its matching lines, unfolded, with the day’s total of them', async () => {
+    await search('tea')
+    expect(listed()).toEqual(['tea', 'green'])
+    expect(receipt().textContent).toContain('2 lines')
+    expect(receipt().textContent).toContain('−20.00 TMT')
+    const day = screen.getByRole('region', { name: 'Monday 2 November 2026' })
+    expect(within(day).getAllByText('−20.00 TMT')).toHaveLength(2)
+  })
+
+  it('can be folded, which the month and the next search do not take over', async () => {
+    useList.setState({ month: '2026-11', unfolded: { r1: false } })
+    const { user } = await search('tea')
+    expect(listed()).toEqual(['tea', 'green'])
+    await user.click(receipt())
+    expect(listed()).toEqual([])
+    expect(hasFocus(receipt())).toBe(true)
+    await user.click(receipt())
+    expect(listed()).toEqual(['tea', 'green'])
+    await user.click(receipt())
+
+    await comeBack(user, '{Escape}')
+    expect(listed()).toEqual([])
+    await user.click(receipt())
+    expect(listed()).toEqual(['tea', 'milk', 'green'])
+    await comeBack(user, 'tea')
+    expect(listed()).toEqual(['tea', 'green'])
   })
 })
 

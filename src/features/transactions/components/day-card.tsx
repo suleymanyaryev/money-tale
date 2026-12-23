@@ -30,6 +30,7 @@ interface DayCardProps {
   tabbableStop: string | undefined
   /** The day the add pane enters lines on. */
   adding: boolean
+  onFold: (receiptId: string, unfolded: boolean) => void
 }
 
 export function DayCard({
@@ -45,6 +46,7 @@ export function DayCard({
   gridRowId,
   tabbableStop,
   adding,
+  onFold,
 }: DayCardProps) {
   const stateOf = (id: string) => ({
     chosen: id === chosenId,
@@ -121,6 +123,7 @@ export function DayCard({
               shops={names.shops}
               currency={currency}
               tabbable={receiptStop(entry.id) === tabbableStop}
+              onFold={onFold}
             >
               {entry.lines.map((row) => transactionRow(row))}
             </ReceiptRow>

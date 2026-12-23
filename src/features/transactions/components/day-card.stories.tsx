@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test'
+import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MonthTransaction } from '../logic/day-cards'
@@ -87,7 +87,13 @@ const card = (rows: MonthTransaction[], total: number, folding = {}) => ({
   monthYear: 'December 2026',
   total,
   rows,
-  entries: dayEntries(rows, { openId: undefined, unfolded: {}, inMain: true, ...folding }),
+  entries: dayEntries(rows, {
+    openId: undefined,
+    unfolded: {},
+    startUnfolded: false,
+    inMain: true,
+    ...folding,
+  }),
 })
 
 const meta = preview.meta({
@@ -105,6 +111,7 @@ const meta = preview.meta({
     gridRowId: undefined,
     tabbableStop: 'transaction-a',
     adding: false,
+    onFold: fn(),
   },
   decorators: [(Story) => <div className="w-96 bg-sunk p-3.5">{Story()}</div>],
 })
