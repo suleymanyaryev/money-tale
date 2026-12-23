@@ -1,0 +1,38 @@
+version: 2
+
+updates:
+  # The "npm" ecosystem also covers pnpm (it reads pnpm-lock.yaml).
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    # Compromised or broken releases are usually pulled within days.
+    # Security updates ignore this delay.
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 10
+
+    groups:
+      # Packages that must move together.
+      react:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+      powersync:
+        patterns: ['@powersync/*']
+      tanstack-router:
+        patterns: ['@tanstack/react-router', '@tanstack/router-plugin']
+      tailwind:
+        patterns: ['tailwindcss', '@tailwindcss/*']
+      storybook:
+        patterns: ['storybook', '@storybook/*', 'eslint-plugin-storybook']
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+      playwright:
+        patterns: ['playwright', '@playwright/test']
+      workbox:
+        patterns: ['workbox-*']
+
+    ignore:
+      # Minor and patch updates only: majors are planned by hand.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

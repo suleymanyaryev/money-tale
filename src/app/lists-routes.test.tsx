@@ -22,6 +22,10 @@ vi.mock('@/routes/__root', async () => {
   }
   return { Route: createRootRoute({ component: Root }) }
 })
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
@@ -34,6 +38,7 @@ vi.mock('@/db/database', async () => {
 vi.mock('@/db/people', () => ({
   peopleUsesQuery: {},
   latestTransactionsOfPersonQuery: (latestOf: string) => ({ latestOf }),
+  addPerson: vi.fn(),
   savePerson: vi.fn(),
   mergePerson: vi.fn(),
   deletePerson: vi.fn(),
@@ -42,6 +47,7 @@ vi.mock('@/db/people', () => ({
 vi.mock('@/db/events', () => ({
   eventsUsesQuery: {},
   latestTransactionsOfEventQuery: (latestOf: string) => ({ latestOf }),
+  addEvent: vi.fn(),
   saveEvent: vi.fn(),
   mergeEvent: vi.fn(),
   deleteEvent: vi.fn(),
@@ -50,6 +56,7 @@ vi.mock('@/db/events', () => ({
 vi.mock('@/db/tags', () => ({
   tagsUsesQuery: {},
   latestTransactionsOfTagQuery: (latestOf: string) => ({ latestOf }),
+  addTag: vi.fn(),
   saveTag: vi.fn(),
   mergeTag: vi.fn(),
   deleteTag: vi.fn(),
@@ -58,6 +65,7 @@ vi.mock('@/db/tags', () => ({
 vi.mock('@/db/shops', () => ({
   shopsUsesQuery: {},
   latestTransactionsOfShopQuery: (latestOf: string) => ({ latestOf }),
+  addShop: vi.fn(),
   saveShop: vi.fn(),
   mergeShop: vi.fn(),
   deleteShop: vi.fn(),
@@ -66,6 +74,7 @@ vi.mock('@/db/shops', () => ({
 vi.mock('@/db/units', () => ({
   unitsUsesQuery: {},
   latestTransactionsOfUnitQuery: (latestOf: string) => ({ latestOf }),
+  addUnit: vi.fn(),
   saveUnit: vi.fn(),
   mergeUnit: vi.fn(),
   deleteUnit: vi.fn(),

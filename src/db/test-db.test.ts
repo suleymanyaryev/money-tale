@@ -20,10 +20,14 @@ describe('testDb', () => {
   it('rejects a bad statement instead of throwing at the call', async () => {
     const tx = testDb()
     let pending: Promise<unknown> | undefined
-    expect(() => (pending = tx.execute('INSERT INTO nowhere VALUES (1)'))).not.toThrow()
+    expect(() => {
+      pending = tx.execute('INSERT INTO nowhere VALUES (1)')
+    }).not.toThrow()
     await expect(pending).rejects.toThrow('no such table')
     let lookup: Promise<unknown> | undefined
-    expect(() => (lookup = tx.getOptional('SELECT * FROM nowhere'))).not.toThrow()
+    expect(() => {
+      lookup = tx.getOptional('SELECT * FROM nowhere')
+    }).not.toThrow()
     await expect(lookup).rejects.toThrow('no such table')
   })
 
