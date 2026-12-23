@@ -4364,14 +4364,21 @@ describe('deleting from the list', () => {
     expect(useBatch.getState().ids).toHaveLength(2)
   })
 
-  it('does nothing with prefix d when no transaction is chosen', async () => {
+  it('has prefix d delete the row with the keyboard when no transaction is chosen', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
 
+    await prefix(user, 'd')
+    expect(deleteTransaction).not.toHaveBeenCalled()
+
     await prefix(user, '1')
+    const id = screen
+      .getAllByRole('button')
+      .find((button) => button.matches(':focus'))!
+      .id.replace('transaction-', '')
     await prefix(user, 'd')
 
-    expect(deleteTransaction).not.toHaveBeenCalled()
+    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith(id)
   })
 })
 

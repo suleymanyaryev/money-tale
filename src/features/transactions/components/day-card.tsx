@@ -30,7 +30,7 @@ interface DayCardProps {
   tabbableStop: string | undefined
   /** The ids of the selected transactions. */
   selection: Set<string>
-  onSelect: (stop: string) => void
+  onSelect: (stop: string, isRange: boolean) => void
   /** The day the add pane enters lines on. */
   adding: boolean
   onFold: (receiptId: string, unfolded: boolean) => void
@@ -60,7 +60,7 @@ export function DayCard({
     inGrid: id === gridRowId,
     tabbable: transactionStop(id) === tabbableStop,
     selected: isSelecting ? selection.has(id) : undefined,
-    onSelect: () => onSelect(transactionStop(id)),
+    onSelect: (isRange: boolean) => onSelect(transactionStop(id), isRange),
   })
 
   function selectedOf(lines: ListedTransaction[]) {
@@ -137,7 +137,7 @@ export function DayCard({
               currency={currency}
               tabbable={receiptStop(entry.id) === tabbableStop}
               selected={isSelecting ? selectedOf(entry.lines) : undefined}
-              onSelect={() => onSelect(receiptStop(entry.id))}
+              onSelect={(isRange) => onSelect(receiptStop(entry.id), isRange)}
               onFold={onFold}
             >
               {entry.lines.map((row) => transactionRow(row))}

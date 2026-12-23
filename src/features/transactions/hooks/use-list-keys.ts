@@ -6,7 +6,7 @@ import { shiftMonth } from '../logic/months'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { enterDetails } from '../utils/details-selection'
-import { focusList } from '../utils/focus-list'
+import { followCurrentRow } from '../utils/focus-list'
 import {
   dropSelection,
   enterSelection,
@@ -53,11 +53,14 @@ export function useListKeys({
   useSearchToList(isSettled)
 
   useEffect(() => {
-    // The row with the keyboard has left the list.
-    if (document.activeElement === document.body && usePaneStore.getState().activeNumber === 1) {
-      focusList()
+    if (usePaneStore.getState().activeNumber === 1) {
+      followCurrentRow()
     }
   }, [order])
+
+  const chosenHasLeft = current.rowId !== undefined && !isListed
+  // For the commands, which the app shell mounts.
+  useEffect(() => useList.setState({ chosenHasLeft }), [chosenHasLeft])
 
   function moveBy(step: 1 | -1, focused: string) {
     const stop = stepFrom(step, focused)

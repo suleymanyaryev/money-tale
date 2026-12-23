@@ -12,13 +12,13 @@ const remembered = vi.hoisted(() => ({
 }))
 const stepDate = vi.hoisted(() => vi.fn())
 const stepReceiptDate = vi.hoisted(() => vi.fn())
-const deleteChosen = vi.hoisted(() => vi.fn())
+const deleteCurrent = vi.hoisted(() => vi.fn())
 const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
 vi.mock('./utils/edit-cell', () => ({ stepReceiptDate }))
-vi.mock('./utils/delete-transaction', () => ({ deleteChosen, deleteSelectedRow }))
+vi.mock('./utils/delete-transaction', () => ({ deleteCurrent, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 const open = vi.hoisted(() => ({
   rows: [] as { date: string; personIds: string; tagIds: string }[],
@@ -66,7 +66,7 @@ beforeEach(() => {
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
   stepReceiptDate.mockReset()
-  deleteChosen.mockReset()
+  deleteCurrent.mockReset()
   deleteSelectedRow.mockReset()
   enterDetails.mockReset()
   startReceipt.mockReset()
@@ -80,7 +80,13 @@ beforeEach(() => {
     { id: 'old', archived: 1 },
     { id: 'cash', archived: 0 },
   ]
-  useList.setState({ month: undefined, chosen: undefined, receiptRow: undefined })
+  useList.setState({
+    month: undefined,
+    chosen: undefined,
+    chosenHasLeft: false,
+    focusedRow: undefined,
+    receiptRow: undefined,
+  })
   useGrid.setState({ selected: undefined })
   usePaneStore.setState({ activeNumber: 1 })
 })
@@ -163,7 +169,7 @@ describe('the list commands', () => {
 
     useList.setState({ chosen: 'a' })
     command('Transaction: delete').run()
-    expect(deleteChosen).toHaveBeenCalledWith('a')
+    expect(deleteCurrent).toHaveBeenCalledWith('a')
     command('Transaction: open the details').run()
     expect(enterDetails).toHaveBeenCalledWith('a')
   })
@@ -183,6 +189,24 @@ describe('prefix d', () => {
       expect(deleting().map(({ title }) => title)).toEqual(['Transaction: delete'])
       cleanup()
     }
+  })
+
+  it.each([
+    [1, 'b', 'the row with the keyboard in the list'],
+    [2, 'a', 'the open transaction in its details'],
+  ])('in pane %s deletes %s, %s', (pane, id) => {
+    useList.setState({ chosen: 'a', chosenHasLeft: true, focusedRow: 'b' })
+    usePaneStore.setState({ activeNumber: pane })
+    command('Transaction: delete').run()
+    expect(deleteCurrent).toHaveBeenCalledExactlyOnceWith(id)
+    command('Transaction: open the details').run()
+    expect(enterDetails).toHaveBeenCalledExactlyOnceWith(id)
+  })
+
+  it('is not there in the list for a chosen transaction that has left it, with no row having the keyboard', () => {
+    useList.setState({ chosen: 'a', chosenHasLeft: true })
+    renderHook(() => useTransactionsCommands())
+    expect(deleting()).toEqual([])
   })
 
   it('deletes the selected row while the batch grid is active', () => {

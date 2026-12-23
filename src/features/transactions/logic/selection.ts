@@ -25,6 +25,13 @@ export function toggled(selected: string[], ids: string[]) {
 
 export const extended = (selected: string[], ids: string[]) => [...new Set([...selected, ...ids])]
 
+/** Both included. */
+export function stopsBetween(stops: string[], one: string, other: string) {
+  const from = stops.indexOf(one)
+  const to = stops.indexOf(other)
+  return stops.slice(Math.min(from, to), Math.max(from, to) + 1)
+}
+
 /** A row that leaves the list leaves the selection, and one that is awaited joins it when it is listed. */
 export function selectedOf(
   listed: Set<string>,

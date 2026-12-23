@@ -31,10 +31,11 @@ import {
   summary,
   tearDownPage,
 } from './search-page-setup'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useList } from '../stores/list'
+import { useSelection } from '../stores/selection'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -222,6 +223,102 @@ describe('selecting', () => {
     expect(summary().count).toBe('2 selected')
     change('b', { date: '2026-12-17' })
     expect(selected()).toEqual(['a', 'c'])
+  })
+})
+
+async function clickWith(user: User, key: 'Shift' | 'Meta' | 'Control', target: HTMLElement) {
+  await user.keyboard(`{${key}>}`)
+  await user.click(target)
+  await user.keyboard(`{/${key}}`)
+}
+
+const checkbox = (id: string) =>
+  within(list())
+    .getAllByRole('checkbox')
+    .find((box) => box.getAttribute('aria-labelledby') === `transaction-${id}`)!
+
+describe('Shift and a click', () => {
+  beforeEach(() => {
+    stored.rows = ['a', 'b', 'c', 'd', 'e'].map((id, at) =>
+      row(id, `2026-12-${18 - at}`, `ride ${id}`),
+    )
+  })
+
+  it('selects from the row that was clicked, both included, down and up', async () => {
+    const { user } = await open()
+    await user.click(ride('b'))
+    await clickWith(user, 'Shift', ride('d'))
+    expect(selected()).toEqual(['b', 'c', 'd'])
+    expect(focused()).toBe('transaction-d')
+    await user.keyboard('{Escape}')
+    await clickWith(user, 'Shift', ride('b'))
+    expect(selected()).toEqual(['b', 'c', 'd'])
+  })
+
+  it('adds to the selection, from the row that was toggled last', async () => {
+    const { user } = await open()
+    await clickWith(user, 'Meta', ride('a'))
+    await clickWith(user, 'Control', ride('c'))
+    expect(selected()).toEqual(['a', 'c'])
+    await clickWith(user, 'Shift', ride('d'))
+    expect(selected()).toEqual(['a', 'c', 'd'])
+  })
+
+  it('goes from a checkbox, and to one', async () => {
+    const { user } = await open()
+    await clickWith(user, 'Meta', ride('a'))
+    await user.click(checkbox('c'))
+    await clickWith(user, 'Shift', ride('e'))
+    expect(selected()).toEqual(['a', 'c', 'd', 'e'])
+    await user.keyboard('{Escape}{ArrowUp}{ArrowUp}{ArrowUp}x')
+    await clickWith(user, 'Shift', checkbox('d'))
+    expect(selected()).toEqual(['b', 'c', 'd'])
+  })
+
+  it('goes from the row that the arrows came to', async () => {
+    const { user } = await open()
+    await user.click(ride('a'))
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    await clickWith(user, 'Shift', ride('d'))
+    expect(selected()).toEqual(['c', 'd'])
+  })
+
+  it('selects only the clicked row when none was clicked, toggled or current', async () => {
+    const { user } = await open()
+    await clickWith(user, 'Shift', ride('c'))
+    expect(selected()).toEqual(['c'])
+  })
+
+  it('goes from the row that took the place of one that an edit took out', async () => {
+    const { user } = await open()
+    await user.click(ride('b'))
+    await user.keyboard('{Enter}')
+    change('b', { date: '2026-10-01' })
+    await clickWith(user, 'Shift', ride('d'))
+    expect(selected()).toEqual(['c', 'd'])
+  })
+
+  it('takes whole transfers and the listed lines of a receipt, which it does not fold', async () => {
+    stored.rows = [
+      row('a', '2026-11-03', 'ride a'),
+      receiptLine('tea', 1, 'tea'),
+      receiptLine('milk', 2, 'milk'),
+      ...exchange().map((part) => ({ ...part, date: '2026-11-01' })),
+    ]
+    useList.setState({ month: '2026-11' })
+    const { user } = await open()
+    await user.click(ride('a'))
+    await clickWith(user, 'Shift', receipt())
+    expect(listed()).toEqual(['a', 'out'])
+    expect(summary().count).toBe('3 selected')
+    await clickWith(user, 'Shift', within(list()).getByRole('button', { name: /Dollars → Cash/ }))
+    expect(useSelection.getState().ids).toEqual(['a', 'tea', 'milk', 'out', 'into', 'fee'])
+  })
+
+  it('selects no text of the page', async () => {
+    await open()
+    expect(fireEvent.mouseDown(ride('a'), { shiftKey: true })).toBe(false)
+    expect(fireEvent.mouseDown(ride('a'))).toBe(true)
   })
 })
 

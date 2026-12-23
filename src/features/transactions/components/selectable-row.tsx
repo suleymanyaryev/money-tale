@@ -6,7 +6,8 @@ interface SelectableRowProps {
   stop: string
   /** Undefined while nothing is selected, and then there is no checkbox. */
   checked: boolean | 'some' | undefined
-  onSelect: () => void
+  /** A range goes to this row from the last one. */
+  onSelect: (isRange: boolean) => void
   children: ReactNode
   below?: ReactNode
 }
@@ -15,6 +16,12 @@ export function SelectableRow({ stop, checked, onSelect, children, below }: Sele
   return (
     <li>
       <div
+        onMouseDown={(event) => {
+          // Otherwise the browser selects the text from the last click to this one.
+          if (event.shiftKey) {
+            event.preventDefault()
+          }
+        }}
         className={cn(
           checked !== undefined && 'grid grid-cols-[auto_minmax(0,1fr)]',
           checked === true && 'bg-notice-soft',
@@ -32,7 +39,7 @@ export function SelectableRow({ stop, checked, onSelect, children, below }: Sele
                   box.indeterminate = checked === 'some'
                 }
               }}
-              onChange={onSelect}
+              onChange={({ nativeEvent }) => onSelect((nativeEvent as MouseEvent).shiftKey)}
               className="size-4 accent-accent"
             />
           </label>

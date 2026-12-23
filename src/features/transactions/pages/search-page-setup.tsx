@@ -306,6 +306,8 @@ export function setUpPage() {
     walletId: undefined,
     month: undefined,
     chosen: undefined,
+    chosenHasLeft: false,
+    focusedRow: undefined,
     receiptRow: undefined,
     unfolded: {},
     paneOpen: false,
@@ -319,7 +321,13 @@ export function setUpPage() {
     focus: false,
     toList: false,
   })
-  useSelection.setState({ ids: [], awaited: [], allAsked: false, changeAsked: false })
+  useSelection.setState({
+    ids: [],
+    awaited: [],
+    lastStop: undefined,
+    allAsked: false,
+    changeAsked: false,
+  })
   useUndoStore.setState({ message: undefined })
   usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
 }
