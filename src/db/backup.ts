@@ -19,13 +19,13 @@ export const backupColumns: Record<string, Record<string, string>> = Object.from
 
 export const latestVersion = migrations.at(-1)!.version
 
-const lastBackupKey = 'last_backup_at'
-const changedKey = 'changed_since_backup'
-const reminderDaysKey = 'backup_reminder_days'
+const lastBackupKey = 'last-backup-at'
+const changedKey = 'changed-since-backup'
+const reminderDaysKey = 'backup-reminder-days'
 
 /**
- * Reads everything for a file and notes that nothing changed since. One write does both, so the file
- * is one moment of the data, and a change that the file lacks is noted again after it.
+ * One write reads the tables and turns the flag off, so the file is one moment of the data, and a
+ * change that the file lacks is noted again after it.
  */
 export function takeBackupData() {
   return powerSync.writeTransaction(async (tx) => {
@@ -85,7 +85,7 @@ interface Restored {
   tables: Record<string, Record<string, unknown>[]>
 }
 
-/** Replaces the data with a checked backup, in one write, so a failure changes nothing. */
+// One write, so a failure changes nothing.
 export function restoreBackup({ databaseVersion, createdAt, tables }: Restored, list = migrations) {
   return powerSync.writeTransaction(async (tx) => {
     for (const { viewName, columns } of backupTables) {

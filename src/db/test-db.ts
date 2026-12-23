@@ -55,7 +55,7 @@ function createTables(sqlite: DatabaseSync) {
   }
 }
 
-/** Notes the stored tables that are written to, by triggers, which a rollback undoes too. */
+// Triggers, because a rollback undoes what they noted too.
 function noteChanges(sqlite: DatabaseSync) {
   sqlite.exec('CREATE TEMP TABLE changed (name TEXT)')
   for (const { name } of appSchema.tables) {

@@ -8079,7 +8079,6 @@ const offer = () => screen.queryByRole('button', { name: /^Back up now/ })
 const closeAddPane = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Back to the list' }))
 
-/** A batch with one saved taxi, and nothing entered in this visit. */
 async function visitWithARow() {
   stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
   useBatch.setState({ ids: ['a'] })
@@ -8089,7 +8088,6 @@ async function visitWithARow() {
   return { user, ...view }
 }
 
-/** An open receipt with one line, and nothing entered in this visit. */
 function visitOnAReceipt() {
   const open = receiptOf('r')
   stored.openReceipt = open

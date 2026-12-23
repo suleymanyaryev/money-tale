@@ -69,7 +69,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** Chooses a file in the picker, as the user does. */
 function choose(text: string) {
   chooseBackup()
   const picker = pickers.at(-1)!

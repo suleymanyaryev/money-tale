@@ -83,7 +83,6 @@ export async function setMeta(tx: WriteTx, key: string, value: string) {
     : tx.execute('INSERT INTO app_meta (id, value) VALUES (?, ?)', [key, value]))
 }
 
-/** The number of the last migration that ran, or 0 in a new database. */
 export async function readVersion(tx: WriteTx) {
   const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
     'schema_version',
