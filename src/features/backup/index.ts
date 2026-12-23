@@ -1,5 +1,6 @@
 export { useBackupCommands } from './commands'
 export { BackupSettings } from './components/backup-settings'
 export { DueBackupReminder } from './components/due-backup-reminder'
+export { FirstStartRestore } from './components/first-start-restore'
 export { RestoreBackup } from './components/restore-backup'
 export { offerBackup } from './utils/offer-backup'

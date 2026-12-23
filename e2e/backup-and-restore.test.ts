@@ -173,11 +173,10 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   )
   await context.close()
 
-  // The same file on the phone, which is empty, so nothing is saved first.
+  // The same file on the phone, at its first start. It is empty, so nothing is saved first, and the
+  // main currency comes with the file.
   await phone.goto(phoneUrl)
-  await continueWithTmt(phone)
-  const tabs = phone.getByRole('navigation', { name: 'Main' })
-  await tabs.getByRole('link', { name: 'Settings' }).click()
+  await expect(phone.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
   await choose(phone, backup.path, () =>
     phone.getByRole('button', { name: 'Restore a backup' }).click(),
   )
@@ -185,7 +184,8 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   await expect(dialog(phone)).not.toContainText('safety copy')
   await dialog(phone).getByRole('button', { name: 'Restore' }).click()
   await expect(dialog(phone)).toBeHidden()
-  await tabs.getByRole('link', { name: 'Transactions' }).click()
+  await expect(phone.getByText('Backup restored.')).toBeVisible()
+  const tabs = phone.getByRole('navigation', { name: 'Main' })
   await expect(rows(phone, /ride to the airport/)).toContainText('−60.00 TMT')
   await expect(rows(phone, /dinner/)).toContainText('−80.00 TMT')
   await tabs.getByRole('link', { name: 'Wallets' }).click()
