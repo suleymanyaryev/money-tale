@@ -7,7 +7,9 @@ const items =
   'Potato,Tomato,Onion,Carrot,Apple,Banana,Bread,Milk,Cheese,Butter,Eggs,Chicken,Beef,Fish,Rice,Pasta,Flour,Sugar,Salt,Tea,Coffee,Juice,Water,Chocolate,Cookies,Ice cream,Yoghurt,Honey,Nuts,Soap,Shampoo,Washing powder,Toothpaste,Napkins,Sponge,Bulb,Battery,Notebook,Pen,Socks'
 const kinds = 'Fresh,Large,Small,Local,Imported'
 const notes =
-  'for the weekend,paid by card,was cheaper before,Для дома и сада,Для детей,Дорога домой,birthday present,shared with the neighbours,Öý üçin,ask about the discount,Купили на рынке,second time this week'
+  'for the weekend,paid by card,was cheaper before,Для дома и сада,Для детей,Дорога домой,birthday present,shared with the neighbours,Öý üçin,ask about the discount,Купили на рынке,second time this week'.split(
+    ',',
+  )
 
 /** The same numbers in every run. */
 function randomFrom(seed: number) {
@@ -133,7 +135,7 @@ export function fillDatabase(file: string, today: string) {
         category_id: isUnfinished && chance(0.5) ? null : category_id,
         item_id: product?.item_id ?? null,
         product_id: product && chance(0.5) ? product.id : null,
-        note: chance(0.5) ? pick(notes.split(',')) : '',
+        note: chance(0.5) ? pick(notes) : '',
         to_finish: isUnfinished ? 1 : 0,
         event_id: chance(0.05) ? pick(events) : null,
         ...(product && { quantity: 1000 * (1 + below(5)), unit_id: 'kg' }),
