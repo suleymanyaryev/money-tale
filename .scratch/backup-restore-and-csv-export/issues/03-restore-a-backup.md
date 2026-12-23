@@ -6,7 +6,7 @@ Spec: `../spec.md` (Reading and checking a file; Restoring; Commands; Further No
 
 **Blocked by:** 01 (the dialog), 02 (the file and the safety copy)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A pure function, built test-first, turns the file's text into a checked backup with its summary, or a refusal: not JSON or no marker; a damaged shape (no `tables`, a table that is no list of rows, a row without an id, a value of the wrong type); a higher database version, an unknown table or an unknown column, with "update the app first"
 - [x] A table or column that the app knows and the file lacks is read as no rows or an empty value
