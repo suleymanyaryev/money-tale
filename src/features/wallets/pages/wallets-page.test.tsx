@@ -15,6 +15,7 @@ import { WalletsPage } from './wallets-page'
 const stored = vi.hoisted(() => ({
   wallets: undefined as unknown[] | undefined,
   rates: [] as { currency: string; rate: number }[],
+  debts: [] as unknown[],
 }))
 const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
@@ -29,9 +30,16 @@ const countWallet = vi.hoisted(() =>
 const deleteTransaction = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
 
 const walletsQuery = vi.hoisted(() => ({}))
+const debtBalancesQuery = vi.hoisted(() => ({}))
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: unknown) => (query === walletsQuery ? stored.wallets : stored.rates),
+  useLiveQuery: (query: unknown) => {
+    if (query === debtBalancesQuery) {
+      return stored.debts
+    }
+    return query === walletsQuery ? stored.wallets : stored.rates
+  },
 }))
+vi.mock('@/db/debts', () => ({ debtBalancesQuery }))
 vi.mock('@/db/transactions', () => ({ deleteTransaction }))
 vi.mock('@/db/wallets', () => ({
   countWallet,
@@ -65,6 +73,7 @@ const wallet = (id: string, name: string, currency: string, balance: number) => 
 beforeEach(() => {
   stored.wallets = []
   stored.rates = []
+  stored.debts = []
   saveWallet.mockReset().mockResolvedValue('saved-id')
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
@@ -184,6 +193,38 @@ describe('the list', () => {
     await user.click(screen.getByRole('button', { name: /Cash/ }))
     await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
     expect(useChosenWallet.getState().chosen).toBe('1')
+  })
+})
+
+const debts = () => screen.queryByRole('link', { name: /Owed to you/ })
+
+describe('the totals of the debts', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000)]
+  })
+
+  it('are not there when nobody owes anything', () => {
+    render(<WalletsPage />)
+    expect(debts()).toBeNull()
+  })
+
+  it('are one link to the Debts page, and no part of the total of the wallets', () => {
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.debts = [
+      { currency: 'TMT', debt: 35_000 },
+      { currency: 'USD', debt: -12_000 },
+    ]
+    render(<WalletsPage />)
+    expect(debts()?.textContent).toBe('Owed to you350.00 TMTOwed by you2,340.00 TMT')
+    expect(debts()?.getAttribute('href')).toBe('/debts')
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+  })
+
+  it('name a currency with no rate', () => {
+    stored.debts = [{ currency: 'USD', debt: -12_000 }]
+    render(<WalletsPage />)
+    expect(debts()?.textContent).toBe('Owed to you0.00 TMTOwed by you0.00 TMT')
+    expect(screen.getByText('USD not included, no rate.')).toBeTruthy()
   })
 })
 
