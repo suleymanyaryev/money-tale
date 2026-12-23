@@ -156,6 +156,8 @@ function Behind({ open }: { open: boolean }) {
 }
 
 it('lets no shortcut act behind it, and lets them act again once it is gone', async () => {
+  // The store is one for all test files that Bun runs together.
+  useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   const user = userEvent.setup()
   const { rerender } = render(<Behind open />)
   await waitFor(() => expect(focused('Cancel')).toBe(true))
