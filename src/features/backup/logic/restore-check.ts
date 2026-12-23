@@ -1,3 +1,4 @@
+import type { Backup } from '@/shared/backup/backup'
 import { currencies, mainCurrencyKey, type CurrencyCode } from '@/shared/money/currencies'
 
 interface BackupSummary {
@@ -11,19 +12,20 @@ interface BackupSummary {
 
 type Refusal = 'not-backup' | 'damaged' | 'newer'
 
-export type RestoreCheck = { ok: true; summary: BackupSummary } | { ok: false; refusal: Refusal }
-
-type Row = Record<string, unknown>
-
-/** What a good file holds. It may lack a table or a column of the app's. */
-export interface Backup {
-  databaseVersion: number
-  createdAt: string
-  tables: Record<string, Row[]>
+interface Passed {
+  ok: true
+  summary: BackupSummary
 }
 
-export type CheckedBackup =
-  { ok: true; summary: BackupSummary; backup: Backup } | { ok: false; refusal: Refusal }
+interface Refused {
+  ok: false
+  refusal: Refusal
+}
+
+export type RestoreCheck = Passed | Refused
+export type CheckedBackup = (Passed & { backup: Backup }) | Refused
+
+type Row = Record<string, unknown>
 
 /** What the app can take in: its database version, and the type of every column of its tables. */
 interface App {

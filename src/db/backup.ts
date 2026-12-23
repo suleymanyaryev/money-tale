@@ -1,3 +1,4 @@
+import type { Backup, BackupData } from '@/shared/backup/backup'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
@@ -29,7 +30,7 @@ const reminderDaysKey = 'backup-reminder-days'
  */
 export function takeBackupData() {
   return powerSync.writeTransaction(async (tx) => {
-    const tables: Record<string, Record<string, unknown>[]> = {}
+    const tables: BackupData['tables'] = {}
     for (const { viewName } of backupTables) {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
@@ -78,15 +79,8 @@ export async function holdsNoData() {
 /** Each may name rows that the restore removes. */
 const forgotten = [rememberedWalletKey, quickLineTextKey, openKey]
 
-/** A table that the backup lacks gets no rows, and a column that a row lacks stays empty. */
-interface Restored {
-  databaseVersion: number
-  createdAt: string
-  tables: Record<string, Record<string, unknown>[]>
-}
-
 // One write, so a failure changes nothing.
-export function restoreBackup({ databaseVersion, createdAt, tables }: Restored, list = migrations) {
+export function restoreBackup({ databaseVersion, createdAt, tables }: Backup, list = migrations) {
   return powerSync.writeTransaction(async (tx) => {
     for (const { viewName, columns } of backupTables) {
       await tx.execute(`DELETE FROM ${viewName}`)

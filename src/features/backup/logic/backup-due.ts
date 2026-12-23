@@ -2,12 +2,16 @@ import { calendarDate } from '@/shared/date/calendar-date'
 
 const aDay = 24 * 60 * 60 * 1000
 
-export const isOfferDue = (rowsEntered: boolean, lastBackupAt: string | undefined, now: Date) =>
-  rowsEntered && (lastBackupAt === undefined || now.getTime() - Date.parse(lastBackupAt) > aDay)
+export const isOfferDue = (lastBackupAt: string | undefined, now: Date) =>
+  lastBackupAt === undefined || now.getTime() - Date.parse(lastBackupAt) > aDay
+
+export const defaultReminderDays = 7
+
+export const isReminderDays = (text: string) => /^[1-9]\d*$/.test(text)
 
 /** As stored: a number of days or `off`, and nothing until it is set. */
 export const readReminderDays = (stored: string | null | undefined) =>
-  stored === 'off' ? 'off' : Number(stored ?? 7)
+  stored === 'off' ? 'off' : Number(stored ?? defaultReminderDays)
 
 /** Calendar days on this device, so that a backup of last evening is a day old today. */
 export const daysSince = (moment: string, today: string) =>

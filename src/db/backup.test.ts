@@ -102,11 +102,11 @@ describe('the change since the last backup, around a backup', () => {
   it('is told of by the reading that turns it off, and can be noted again', async () => {
     await noteChange()
 
-    expect((await takeBackupData()).wasChanged).toBe(true)
-    expect((await takeBackupData()).wasChanged).toBe(false)
+    expect(await takeBackupData()).toHaveProperty('wasChanged', true)
+    expect(await takeBackupData()).toHaveProperty('wasChanged', false)
 
     await noteChange()
-    expect((await takeBackupData()).wasChanged).toBe(true)
+    expect(await takeBackupData()).toHaveProperty('wasChanged', true)
   })
 })
 

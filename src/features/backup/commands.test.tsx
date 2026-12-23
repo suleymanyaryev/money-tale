@@ -23,9 +23,10 @@ it.each([
   expect(does).toHaveBeenCalled()
 })
 
+const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
+
 it('leaves "Back up now" to the message while the message offers it', () => {
   renderHook(() => useBackupCommands())
-  const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
   act(() => showMessage('No backup in the last day.', backUpNow, 'Back up now'))
   expect(titles()).toEqual(['Restore a backup'])

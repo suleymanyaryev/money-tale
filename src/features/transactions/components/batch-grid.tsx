@@ -18,9 +18,7 @@ import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
-import { editCell, editStart } from '../utils/edit-cell'
-import { editTransfer, transferEditStart } from '../utils/edit-transfer'
-import { noteRowsEntered } from '../utils/entering-visit'
+import { gridEditStart, keepGridCell } from '../utils/grid-cell-edit'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { BatchHead } from './batch-head'
@@ -150,25 +148,8 @@ export function BatchGrid({
     if (action.kind === 'select') {
       selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
-      const field = gridFields[selected.col]!
-      const start = row.transfer
-        ? transferEditStart(row.transfer, transferCells[field]!, listsFor(row))
-        : editStart(row, field, listsFor(row))
+      const start = gridEditStart(row, gridFields[selected.col]!, listsFor(row))
       useGrid.setState({ editing: action.text ?? start })
-    }
-  }
-
-  async function keepEdit(row: GridRow, field: GridField, end: CellEnd) {
-    const lists = listsFor(row)
-    const start = row.transfer
-      ? transferEditStart(row.transfer, transferCells[field]!, lists)
-      : editStart(row, field, lists)
-    const change = await (row.transfer
-      ? editTransfer(row.transfer, transferCells[field]!, end, lists)
-      : editCell(row, field, end, lists))
-    // An empty row counts when it is saved.
-    if (change && row.saved && end.text !== start) {
-      noteRowsEntered()
     }
   }
 
@@ -181,13 +162,13 @@ export function BatchGrid({
     if (!key) {
       leftRef.current = true
       useGrid.setState({ editing: undefined })
-      await keepEdit(row, field, end)
+      await keepGridCell(row, field, end, listsFor(row))
       return
     }
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, size)
     if (action?.kind === 'keep') {
       selectCell(rows[action.to.row]!.id, action.to.col)
-      await keepEdit(row, field, end)
+      await keepGridCell(row, field, end, listsFor(row))
     } else {
       useGrid.setState({ editing: undefined })
     }

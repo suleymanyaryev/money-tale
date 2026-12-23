@@ -1,7 +1,4 @@
-interface BackupData {
-  databaseVersion: number
-  tables: Record<string, Record<string, unknown>[]>
-}
+import type { BackupData } from '@/shared/backup/backup'
 
 export function backupText(
   { databaseVersion, tables }: BackupData,

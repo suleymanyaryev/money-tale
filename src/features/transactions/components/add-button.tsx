@@ -13,7 +13,8 @@ export function AddButton() {
       // Leaving the search line takes its hint away, which would move this button mid-click. Any
       // other field has to lose the keyboard here, so that it keeps what was typed.
       onMouseDown={(event) => {
-        if (document.activeElement?.closest('search')) {
+        const focused = document.activeElement
+        if (focused?.closest('search')) {
           event.preventDefault()
         }
       }}

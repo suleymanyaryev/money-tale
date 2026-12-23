@@ -1,8 +1,8 @@
 import { holdsNoData, restoreBackup } from '@/db/backup'
+import type { Backup } from '@/shared/backup/backup'
 import { attempt } from '@/shared/undo/undo-actions'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
-import type { Backup } from '../logic/restore-check'
 import { useRestore } from '../stores/restore'
 import { downloadBackup } from './back-up-now'
 

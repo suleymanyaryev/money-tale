@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { reminderDaysQuery, saveReminderDays } from '@/db/backup'
 import { useLiveQuery } from '@/db/use-live-query'
-import { readReminderDays } from '../logic/backup-due'
+import { defaultReminderDays, isReminderDays, readReminderDays } from '../logic/backup-due'
 
 export function ReminderDays() {
   const rows = useLiveQuery(reminderDaysQuery)
@@ -15,7 +15,7 @@ export function ReminderDays() {
 
   function type(text: string) {
     setTyped(text)
-    if (/^[1-9]\d*$/.test(text)) {
+    if (isReminderDays(text)) {
       void saveReminderDays(text)
     }
   }
@@ -44,7 +44,7 @@ export function ReminderDays() {
           checked={off}
           onChange={() => {
             setTyped(undefined)
-            void saveReminderDays(off ? '7' : 'off')
+            void saveReminderDays(off ? String(defaultReminderDays) : 'off')
           }}
         />
         Off

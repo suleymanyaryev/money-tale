@@ -8097,6 +8097,11 @@ function visitOnAReceipt() {
   return { user, ...render(<WithCommands />) }
 }
 
+async function takeOutLine(user: ReturnType<typeof userEvent.setup>) {
+  render(<CommandPalette />)
+  await run(user, 'out of the receipt')
+}
+
 describe('the backup offer on leaving the entering place', () => {
   it('comes when the add pane is closed after a line was entered', async () => {
     const user = userEvent.setup()
@@ -8315,11 +8320,6 @@ describe('the backup offer on leaving the entering place', () => {
 
     await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
   })
-
-  const takeOutLine = async (user: ReturnType<typeof userEvent.setup>) => {
-    render(<CommandPalette />)
-    await run(user, 'out of the receipt')
-  }
 
   it('comes after a line is taken out of the receipt in the grid', async () => {
     const { user, unmount } = visitOnAReceipt()
