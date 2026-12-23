@@ -60,6 +60,8 @@ type Query = () => unknown[]
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const useLiveQuery = (query: Query | undefined) => {
+    // The compiler would keep the answer, not knowing that it changes with the version.
+    'use no memo'
     useSyncExternalStore(changed.subscribe, () => changed.state.version)
     return query?.()
   }
@@ -738,7 +740,7 @@ describe('a transfer among the matches', () => {
     await user.keyboard('{Enter}')
     await user.clear(details().getByRole('textbox'))
     await user.keyboard('{Enter}')
-    expect(listed()).toEqual([])
+    await waitFor(() => expect(listed()).toEqual([]))
     expect(screen.getByRole('region', { name: 'Transaction' })).toBeTruthy()
   })
 
