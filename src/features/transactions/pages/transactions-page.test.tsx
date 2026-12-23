@@ -8318,6 +8318,37 @@ describe('the backup offer on leaving the entering place', () => {
     await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
   })
 
+  const takeOutLine = async (user: ReturnType<typeof userEvent.setup>) => {
+    render(<CommandPalette />)
+    await run(user, 'out of the receipt')
+  }
+
+  it('comes after a line is taken out of the receipt in the grid', async () => {
+    const { user, unmount } = visitOnAReceipt()
+
+    await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
+    await takeOutLine(user)
+    expect(receipts.takeOutOfReceipt).toHaveBeenCalledWith('a')
+    act(() => useUndoStore.setState({ message: undefined }))
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('does not come after a line is taken out from the list', async () => {
+    const { user, unmount } = visitOnAReceipt()
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await takeOutLine(user)
+    expect(receipts.takeOutOfReceipt).toHaveBeenCalledWith('a')
+    act(() => useUndoStore.setState({ message: undefined }))
+    unmount()
+    // Leaving is noticed a moment later.
+    await act(() => Promise.resolve())
+
+    expect(readLastBackup).not.toHaveBeenCalled()
+  })
+
   it('comes after a discount is spread over the lines', async () => {
     const { user, unmount } = visitOnAReceipt()
     receipts.discountReceipt.mockResolvedValue({

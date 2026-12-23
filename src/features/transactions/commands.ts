@@ -214,7 +214,8 @@ export function useTransactionsCommands() {
               title: 'Transaction: take out of the receipt',
               run: () => {
                 goToList()
-                void takeOut(inReceiptId)
+                // With no current transaction, the line is the one selected in the grid.
+                void takeOut(inReceiptId, currentId === undefined)
               },
             },
           ]
