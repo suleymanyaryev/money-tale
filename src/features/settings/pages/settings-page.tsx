@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
+import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
@@ -60,6 +61,8 @@ export function SettingsPage() {
                 ))}
               </div>
             </fieldset>
+
+            <BackupSettings />
 
             <SettingGroup title="Your data">
               <SettingRow name="Stored on this device since">

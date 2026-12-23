@@ -8,6 +8,7 @@ import { SettingsPage } from './settings-page'
 // The page reads the database and the other features, which cannot start under test.
 vi.mock('@/db/settings', () => ({ metaQuery: () => ({}) }))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => [] }))
+vi.mock('@/features/backup', () => ({ BackupSettings: () => null }))
 vi.mock('@/features/currencies', () => ({
   MainCurrencySettings: () => <button type="button">Main currency</button>,
   RatesSettings: () => null,
