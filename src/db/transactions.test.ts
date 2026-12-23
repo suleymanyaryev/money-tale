@@ -396,6 +396,59 @@ describe('a debt transaction', () => {
   })
 })
 
+const insertCorrection = async (amount: number, itemId: string | null = null) => {
+  const { id } = await addTransaction(draft({ itemId }))
+  await tx.execute(
+    "UPDATE transactions SET category_id = 'correction', amount = ?, created_at = ? WHERE id = ?",
+    [amount, '2099-01-01T00:00:00.000Z', id],
+  )
+  return id
+}
+
+describe('a correction', () => {
+  beforeEach(() => insertCategory('correction', null))
+
+  it.each([
+    [1250, 900],
+    [-1250, -900],
+  ])('of %i keeps its sign when it is changed', async (amount, changed) => {
+    const id = await insertCorrection(amount)
+    await changeTransaction(id, { note: 'wrong count' })
+    expect(await stored(id)).toMatchObject({ amount, note: 'wrong count' })
+
+    await changeTransaction(id, { amount: 900, categoryId: 'correction' })
+    expect(await stored(id)).toMatchObject({ amount: changed, category_id: 'correction' })
+  })
+
+  it.each([[seed.expense], [seed.income], [null]])(
+    'cannot change its category to %s yet',
+    async (categoryId) => {
+      const id = await insertCorrection(1250)
+      const change = changeTransaction(id, { categoryId })
+      await expect(change).rejects.toThrow(IntegrityError)
+      await expect(change).rejects.toThrow('The category of a correction cannot be changed yet.')
+      expect(await stored(id)).toMatchObject({ amount: 1250, category_id: 'correction' })
+    },
+  )
+
+  it('cannot be a refund', async () => {
+    const id = await insertCorrection(1250)
+    await expect(changeTransaction(id, { refund: true })).rejects.toThrow(
+      'A refund needs an expense category.',
+    )
+  })
+
+  it('never counts as the last use of its item', async () => {
+    await insertItem('potato')
+    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
+    await insertCorrection(-1250, 'potato')
+
+    expect(await compiled(lastCategoryOfItemsQuery)).toEqual([
+      { itemId: 'potato', categoryId: seed.expense },
+    ])
+  })
+})
+
 describe('adding a transaction with people', () => {
   beforeEach(async () => {
     await insertPerson('wife')

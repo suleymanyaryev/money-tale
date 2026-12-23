@@ -7,7 +7,6 @@ import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkWalletForm, type WalletDraft, type WalletValues } from '../logic/wallet-form'
-import { Amount } from './amount'
 import { WalletActionBar } from './wallet-action-bar'
 
 export interface WalletFormProps {
@@ -73,18 +72,10 @@ export function WalletForm({
 
   return (
     <form
-      className="grid max-w-md gap-5"
+      className="grid gap-5"
       onChange={() => clearErrors(['name', 'balance'])}
       onSubmit={(event) => void submit(event)}
     >
-      <div>
-        <h2 className="text-lg font-bold">{wallet?.name ?? 'New wallet'}</h2>
-        {wallet && (
-          <p className="mt-1 text-3xl font-bold">
-            <Amount minor={wallet.balance} currency={wallet.currency} />
-          </p>
-        )}
-      </div>
       <TextField
         label="Name"
         autoFocus={!wallet}

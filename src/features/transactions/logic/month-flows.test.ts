@@ -58,6 +58,14 @@ describe('month flows', () => {
     expect(monthFlows([out, fee], false)).toEqual({ inflow: 0, outflow: -10_500, net: -10_500 })
   })
 
+  it('counts a correction by its sign, for all wallets and for one', () => {
+    const missing = row(-1250, 2, 'correction')
+    const found = row(700, 2, 'correction')
+
+    expect(monthFlows([missing, found], true)).toEqual({ inflow: 1400, outflow: -2500, net: -1100 })
+    expect(monthFlows([missing, found], false)).toEqual({ inflow: 700, outflow: -1250, net: -550 })
+  })
+
   it('is zero for no rows', () => {
     expect(monthFlows([], true)).toEqual({ inflow: 0, outflow: 0, net: 0 })
   })

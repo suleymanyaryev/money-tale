@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { signedAmount } from '../logic/amount-text'
+import { signedAmount } from '@/shared/money/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
 import type { MarkerNames } from '../logic/marker-text'

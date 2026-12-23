@@ -1,5 +1,5 @@
-import type { CurrencyCode } from '@/shared/money/currencies'
-import { parseAmount, type ParsedAmount } from '@/shared/money/money'
+import type { CurrencyCode } from './currencies'
+import { parseAmount, type ParsedAmount } from './money'
 
 /** Each part is parsed on its own and the minor units are added, so no decimal number is summed. */
 export function sumAmount(text: string, currency: CurrencyCode): ParsedAmount {

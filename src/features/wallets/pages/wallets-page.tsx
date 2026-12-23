@@ -20,7 +20,13 @@ import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
 import { walletsTotal } from '../logic/wallet-total'
 import { useChosenWallet } from '../stores/chosen-wallet'
-import { archiveWithUndo, bringBack, deleteWithUndo, move } from '../utils/wallet-actions'
+import {
+  archiveWithUndo,
+  bringBack,
+  countWithUndo,
+  deleteWithUndo,
+  move,
+} from '../utils/wallet-actions'
 
 export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
@@ -105,6 +111,7 @@ export function WalletsPage() {
                   canMoveDown={place !== -1 && place < shown.length - 1}
                   onMove={(direction) => void move(wallet!.id, direction)}
                   onArchive={() => void archiveWithUndo(wallet!.id)}
+                  onCount={(counted) => countWithUndo(wallet!, counted)}
                   onBringBack={() => void bringBack(wallet!.id)}
                   onDelete={() => void deleteWithUndo(wallet!.id)}
                   onSave={async (draft) => {

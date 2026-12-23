@@ -9,7 +9,7 @@ import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
 import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
-import { sumAmount } from './sum-amount'
+import { sumAmount } from '@/shared/money/sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
   ? { kind: Kind; start: number; end: number; id: string }

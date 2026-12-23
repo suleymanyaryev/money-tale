@@ -22,7 +22,7 @@ import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from
 import type { LastUsed } from './quick-line'
 import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { takenText, type CreatableList, type ListName } from './suggestions'
-import { sumAmount } from './sum-amount'
+import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
 

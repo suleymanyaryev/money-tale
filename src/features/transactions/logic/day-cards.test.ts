@@ -129,6 +129,14 @@ describe('day cards', () => {
     expect(dayCards([out, fee], '2026-12-20', false, folding)[0]?.total).toBe(-52_500)
   })
 
+  it('counts a correction by its sign, with all wallets and with one', () => {
+    const missing = { ...row('a', '2026-12-18', -1250, 2), categoryId: 'correction' }
+    const found = { ...row('b', '2026-12-18', 700, 2), categoryId: 'correction' }
+
+    expect(dayCards([missing, found], '2026-12-20', true, folding)[0]?.total).toBe(-1100)
+    expect(dayCards([missing, found], '2026-12-20', false, folding)[0]?.total).toBe(-550)
+  })
+
   it('gives no cards for no rows', () => {
     expect(dayCards([], '2026-12-20', true, folding)).toEqual([])
   })
