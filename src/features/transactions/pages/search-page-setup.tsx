@@ -51,6 +51,7 @@ const stored = vi.hoisted(() => ({
   changeMany: vi.fn(),
   undoChangeMany: vi.fn(),
   moreCategories: [] as object[],
+  readCsvRows: vi.fn(),
 }))
 
 const changed = vi.hoisted(() => {
@@ -107,6 +108,7 @@ const isMatch =
 
 // How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
 vi.mock('@/db/find', () => ({
+  readCsvRows: stored.readCsvRows,
   findQuery: (filters: { field: string; value: string }[]) => () => {
     if (stored.unfound) {
       return undefined
@@ -296,6 +298,8 @@ export function setUpPage() {
   stored.changeTransfer.mockReset()
   stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
   stored.deleteMany.mockReset()
+  stored.readCsvRows.mockReset()
+  stored.readCsvRows.mockResolvedValue([])
   stored.moreCategories = []
   stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
   stored.rows = [
@@ -319,7 +323,7 @@ export function setUpPage() {
   useSearchLine.setState({
     draft: '',
     pending: undefined,
-    isOn: false,
+    applied: [],
     focus: false,
     toList: false,
   })

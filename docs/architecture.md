@@ -29,7 +29,7 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
 | `backup` | The backup file and "Back up now": the Backup group of Settings, the backup command, and the offer of a backup |
-| `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
+| `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
 | `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group |
@@ -80,7 +80,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
 
-`find.ts` finds the transactions of a search by its filters. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
+`find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
 
 `backup.ts` reads every table that a backup holds, which it takes from the schema, and keeps the settings about the last backup.
 

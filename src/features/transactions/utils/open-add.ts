@@ -7,7 +7,7 @@ export function showAddPane() {
   // The pane shows the selection as long as there is one.
   dropSelection()
   // The list goes to the month of what is added, except behind a search, where it waits as it was.
-  const { isOn } = useSearchLine.getState()
+  const isOn = useSearchLine.getState().applied.length > 0
   useList.setState({
     chosen: undefined,
     ...(!isOn && { month: undefined }),
