@@ -35,6 +35,7 @@ const rows = vi.hoisted(() => ({
   stored: [] as { id: string; receiptId: string | null; transferId?: string }[],
 }))
 vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
+vi.mock('@/db/find', () => ({}))
 vi.mock('@/db/many-transactions', () => ({}))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
