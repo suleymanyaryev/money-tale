@@ -39,6 +39,16 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
+export const debtFields = [
+  'people',
+  'amount',
+  'wallet',
+  'date',
+  'original amount',
+  'tags',
+  'note',
+] satisfies DetailField[]
+
 const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 

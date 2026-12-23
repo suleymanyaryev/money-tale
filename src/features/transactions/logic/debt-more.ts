@@ -11,7 +11,6 @@ interface Lists {
   folded?: boolean
 }
 
-/** What the More cell of a debt transaction holds. */
 export const debtMoreText = (row: GridRow, { batchDate, folded }: Lists) =>
   [
     originalAmountWord(row),
