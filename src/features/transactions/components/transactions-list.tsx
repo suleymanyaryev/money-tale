@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { moveToPane, usePaneStore } from '@/shared/panes/pane-moves'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
@@ -19,7 +19,12 @@ import { chooseTransaction } from '../utils/choose-transaction'
 import { enterDetails } from '../utils/details-selection'
 import { focusList } from '../utils/focus-list'
 import { foldReceipt } from '../utils/fold-receipt'
-import { dropSelection, extendSelection, toggleSelected } from '../utils/select-rows'
+import {
+  dropSelection,
+  enterSelection,
+  extendSelection,
+  toggleSelected,
+} from '../utils/select-rows'
 import { DayCard } from './day-card'
 import { FlowCard } from './flow-card'
 import { ListHeader } from './list-header'
@@ -188,7 +193,7 @@ export function TransactionsList({
     }
     if (onRow(event.target) && matchesShortcut(event, 'enter')) {
       if (selection.size > 0) {
-        moveToPane(2)
+        enterSelection()
       } else {
         enterDetails(event.target.id.slice(transactionStop('').length))
       }

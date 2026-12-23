@@ -12,6 +12,8 @@ export const useList = create<{
   receiptRow: string | undefined
   /** The receipts the user folded or unfolded, by id. The open one starts unfolded, others folded. */
   unfolded: Record<string, boolean>
+  /** The advanced search is open, in the place of the details and the add pane. */
+  searchFormOpen: boolean
   /** Phone width: the pane is open over the list. */
   paneOpen: boolean
 }>(() => ({
@@ -20,5 +22,6 @@ export const useList = create<{
   chosen: undefined,
   receiptRow: undefined,
   unfolded: {},
+  searchFormOpen: false,
   paneOpen: false,
 }))

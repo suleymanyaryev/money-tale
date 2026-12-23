@@ -1,7 +1,7 @@
 import type { DetailField } from '../logic/details'
 import type { TransferField } from '../logic/transfer-details'
 import { useDetails } from '../stores/details'
-import { chooseTransaction } from './choose-transaction'
+import { openTransaction } from './choose-transaction'
 
 export function selectField(field: DetailField | TransferField) {
   useDetails.setState({ field, editing: undefined, focus: true })
@@ -13,6 +13,6 @@ export function focusDetails(pane: HTMLElement) {
 }
 
 export function enterDetails(id: string) {
-  chooseTransaction(id)
+  openTransaction(id)
   useDetails.setState({ focus: true })
 }

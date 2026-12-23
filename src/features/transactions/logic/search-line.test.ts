@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FilterLists } from './filters'
-import { readSearchLine } from './search-line'
+import { readSearchLine, withoutText } from './search-line'
 
 const lists: FilterLists = {
   category: [
@@ -188,4 +188,9 @@ describe('while typing', () => {
   it('leaves nothing of a line that was one filter', () => {
     expect(read('/taxi ', false).left).toBe('')
   })
+})
+
+it('leaves the words that are no text yet, when a form takes the text over', () => {
+  expect(withoutText('half /taxi price itme:', lists)).toBe('/taxi itme:')
+  expect(withoutText('half price ', lists)).toBe('')
 })

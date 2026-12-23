@@ -6363,6 +6363,8 @@ describe('Tab in a pane', () => {
     await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('textbox', { name: 'Search' }))).toBe(true)
     await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Advanced search' }))).toBe(true)
+    await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('button', { name: 'Add' }))).toBe(true)
@@ -6375,7 +6377,7 @@ describe('Tab in a pane', () => {
     expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
     await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
     expect(hasFocus(wallets())).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{/Shift}')
     expect(focusedButton()).toBe('transaction-a')
   })
 
@@ -6458,7 +6460,7 @@ describe('Tab in a pane', () => {
     act(() => showMessage('Deleted', () => Promise.resolve()))
     await prefix(user, '1')
 
-    await user.keyboard('{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
   })

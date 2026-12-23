@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
@@ -7,14 +7,16 @@ import { Kbd } from '@/shared/ui/kbd'
 import {
   addFilters,
   filterText,
+  namesOf,
   removeFilter,
   type Filter,
   type FilterLists,
 } from '../logic/filters'
 import { readSearchLine, withName } from '../logic/search-line'
+import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { focusLastChip } from '../utils/chip-keys'
-import { leaveSearch } from '../utils/open-search'
+import { closeAdvancedSearch, leaveSearch, openAdvancedSearch } from '../utils/open-search'
 import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
@@ -24,16 +26,13 @@ interface SearchLineProps {
   edit: (filters: Filter[], draft?: string) => void
 }
 
-/** Two categories may share a name, which is offered once. */
-const namesOf = (list: { name: string }[]) =>
-  [...new Set(list.map(({ name }) => name))].map((name) => ({ name }))
-
 export function SearchLine({ filters, lists, edit }: SearchLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // The filters typed since the keyboard came here, which Shift+Enter keeps alone.
   const typedRef = useRef<Filter[]>([])
   const draft = useSearchLine((state) => state.draft)
   const focus = useSearchLine((state) => state.focus)
+  const formOpen = useList((state) => state.searchFormOpen)
   const armed = useCommandStore((state) => state.armed)
   // Where the arrows put the choice among the suggestions, until the text changes.
   const [moved, setMoved] = useState<number>()
@@ -150,13 +149,22 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           onChange={(event) => type(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={() => useSearchLine.setState({ focus: false })}
-          className="min-h-11 w-full rounded-ui border border-field bg-surface pr-3 pl-8.5 aria-invalid:border-danger lg:min-h-9"
+          className="min-h-11 w-full rounded-ui border border-field bg-surface pr-12 pl-8.5 aria-invalid:border-danger lg:min-h-9 lg:pr-10"
         />
         {armed && (
-          <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 bg-surface">
+          <span className="pointer-events-none absolute top-1/2 right-11 -translate-y-1/2 bg-surface">
             <Kbd shortcut="prefix /" />
           </span>
         )}
+        <button
+          type="button"
+          aria-label="Advanced search"
+          aria-expanded={formOpen}
+          onClick={formOpen ? closeAdvancedSearch : openAdvancedSearch}
+          className="absolute inset-y-px right-px grid w-11 place-content-center rounded-r-ui border-l border-edge text-muted hover:bg-tint aria-expanded:bg-tint aria-expanded:text-anchor lg:w-9"
+        >
+          <SlidersHorizontal size={15} aria-hidden />
+        </button>
         {suggestions.length > 0 && (
           <SuggestionPopover
             suggestions={suggestions}

@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { transactionStop } from '../logic/day-entries'
-import { chooseTransaction } from '../utils/choose-transaction'
+import { openTransaction } from '../utils/choose-transaction'
 import { isSelectClick } from '../logic/selection'
 import { SelectableRow } from './selectable-row'
 
@@ -34,7 +34,7 @@ export function ListRow({
   children,
 }: ListRowProps) {
   function onClick(event: MouseEvent) {
-    chooseTransaction(id)
+    openTransaction(id)
     if (isSelectClick(event)) {
       onSelect()
     }

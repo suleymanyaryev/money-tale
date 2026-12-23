@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useSelection } from '../stores/selection'
 import { focusList } from '../utils/focus-list'
+import { selectIds } from '../utils/select-rows'
 
 /** Selects all once the list has the rows it is of. Used where the list is drawn. */
 export function useSelectAll(rows: { id: string }[], isSettled: boolean) {
@@ -12,7 +13,8 @@ export function useSelectAll(rows: { id: string }[], isSettled: boolean) {
     if (!allAsked || !isSettled) {
       return
     }
-    useSelection.setState({ ids: rows.map(({ id }) => id), allAsked: false })
+    useSelection.setState({ allAsked: false })
+    selectIds(rows.map(({ id }) => id))
     if (usePaneStore.getState().activeNumber === 1) {
       focusList()
     }
