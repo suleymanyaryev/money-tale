@@ -9,7 +9,8 @@ interface DetailsFrameProps {
   children: ReactNode
   onKeyDown: (event: KeyboardEvent) => void
   action?: ReactNode
-  quickLine: string
+  /** Missing when no line can be typed for it. */
+  quickLine: string | undefined
 }
 
 export function DetailsFrame({
@@ -53,12 +54,14 @@ export function DetailsFrame({
 
       {action}
 
-      <div className="mt-4 max-w-[720px]">
-        <p className="mb-1 text-xs text-muted">As a quick line</p>
-        <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
-          {quickLine}
-        </code>
-      </div>
+      {quickLine !== undefined && (
+        <div className="mt-4 max-w-[720px]">
+          <p className="mb-1 text-xs text-muted">As a quick line</p>
+          <code className="block rounded-ui border border-edge bg-sunk px-3 py-2 font-mono text-[13px] break-words">
+            {quickLine}
+          </code>
+        </div>
+      )}
 
       <p className="mt-4 text-xs text-muted">
         <Kbd shortcut="j" /> <Kbd shortcut="k" /> field · Enter edits · Tab keeps and goes on ·{' '}

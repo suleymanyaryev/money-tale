@@ -300,16 +300,93 @@ describe('a correction', () => {
     expect(await stored(id)).toMatchObject({ amount: changed, category_id: 'correction' })
   })
 
-  it.each([[seed.expense], [seed.income], [null]])(
-    'cannot change its category to %s yet',
-    async (categoryId) => {
-      const id = await insertCorrection(1250)
-      const change = changeTransaction(id, { categoryId })
-      await expect(change).rejects.toThrow(IntegrityError)
-      await expect(change).rejects.toThrow('The category of a correction cannot be changed yet.')
-      expect(await stored(id)).toMatchObject({ amount: 1250, category_id: 'correction' })
+  const cashBalance = async () => {
+    const wallets = await compiled(walletsQuery)
+    return wallets.find(({ id }) => id === seed.tmtWallet)!.balance
+  }
+
+  it.each([
+    ['a minus one to an expense category', -1250, seed.expense, 0],
+    ['a minus one to Commission', -1250, 'commission', 0],
+    ['a plus one to an income category', 1250, seed.income, 0],
+    ['a plus one to an expense category, as a refund', 1250, seed.expense, 1],
+  ])(
+    'moves %s with its amount and the balance unchanged',
+    async (_name, amount, categoryId, refund) => {
+      await insertCategory('commission', 'expense')
+      const id = await insertCorrection(amount)
+      expect(await cashBalance()).toBe(amount)
+
+      await changeTransaction(id, { categoryId })
+
+      expect(await compiled(transactionsByIdsQuery([id]))).toMatchObject([
+        { amount, categoryId, refund, toFinish: 0 },
+      ])
+      expect(await cashBalance()).toBe(amount)
     },
   )
+
+  it.each([
+    ['income for a minus one', -1250, seed.income, 'needs an expense category'],
+    ['Debt', 1250, 'debt', 'Debt is only for'],
+    ['Transfer', -1250, 'transfer', 'Transfer is only for'],
+    ['no category', -1250, null, 'A correction needs an expense or income category'],
+  ])('is refused %s', async (_name, amount, categoryId, reason) => {
+    await insertCategory('debt', null)
+    await insertCategory('transfer', null)
+    const id = await insertCorrection(amount)
+
+    const change = changeTransaction(id, { categoryId })
+    await expect(change).rejects.toThrow(IntegrityError)
+    await expect(change).rejects.toThrow(reason)
+    expect(await stored(id)).toMatchObject({ amount, category_id: 'correction', to_finish: 0 })
+  })
+
+  it('is an ordinary transaction once it has a category', async () => {
+    await insertItem('taxi ride')
+    await insertPerson('wife')
+    await insertShop()
+    const id = await insertCorrection(-1250)
+    await changeTransaction(id, { categoryId: seed.expense })
+
+    await changeTransaction(id, {
+      itemId: 'taxi ride',
+      personIds: ['wife'],
+      shopId: 'ak-gaya',
+      categoryId: seed.income,
+    })
+
+    expect(await stored(id)).toMatchObject({
+      amount: 1250,
+      item_id: 'taxi ride',
+      shop_id: 'ak-gaya',
+      category_id: seed.income,
+    })
+    expect(await peopleOf(id)).toEqual(['wife'])
+    await expect(changeTransaction(id, { categoryId: 'correction' })).rejects.toThrow(
+      'Correction is only made by counting a wallet.',
+    )
+  })
+
+  it('changes its date, wallet and tags with the sign kept', async () => {
+    await insertUsdRate(19.5, '2026-12-01')
+    await insertTag('home')
+    const id = await insertCorrection(1250)
+
+    await changeTransaction(id, {
+      date: '2026-12-10',
+      walletId: seed.usdWallet,
+      tagIds: ['home'],
+    })
+
+    expect(await stored(id)).toMatchObject({
+      amount: 1250,
+      date: '2026-12-10',
+      wallet_id: seed.usdWallet,
+      category_id: 'correction',
+    })
+    expect(await tagsOf(id)).toEqual(['home'])
+  })
 
   it('cannot be a refund', async () => {
     const id = await insertCorrection(1250)

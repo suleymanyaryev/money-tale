@@ -4,6 +4,7 @@ import { openReceiptQuery } from '@/db/receipts'
 import { transactionsByIdsQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
@@ -52,7 +53,13 @@ export function useTransactionsCommands() {
   const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
   const inReceiptId = target?.receiptId ? target.id : undefined
   const addableId =
-    onReceipt && target && !target.receiptId && !target.transferId ? target.id : undefined
+    onReceipt &&
+    target &&
+    !target.receiptId &&
+    !target.transferId &&
+    target.categoryId !== correctionCategory.id
+      ? target.id
+      : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
