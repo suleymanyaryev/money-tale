@@ -6,7 +6,7 @@ Spec: `../spec.md` (The backup file; Device settings; Settings page; Commands; W
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The file is indented JSON with the Money Tale marker, the database version, the app version, the time it was made, and `tables` with every row as stored
 - [x] It holds every released table except `settings` and `app_meta`. The list comes from the schema, and a test against the released list of the schema test fails when a table is left out
