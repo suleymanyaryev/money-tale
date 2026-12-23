@@ -43,7 +43,7 @@ import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
-import { startList } from '../utils/open-search'
+import { leaveSearch, startList } from '../utils/open-search'
 
 export function TransactionsPage() {
   const today = useToday()
@@ -178,7 +178,10 @@ export function TransactionsPage() {
               matches={matches}
               isSettled={isSettled}
               selection={new Set(selected.map(({ id }) => id))}
-              onClearSearch={() => void edit([])}
+              onClearSearch={() => {
+                void edit([])
+                leaveSearch()
+              }}
               today={today}
               wallets={active}
               allWallets={walletsById}
