@@ -1,8 +1,8 @@
-import { isBuiltInCategory } from '@/shared/category/built-in-categories'
 import { untypedCategories } from './category-by-name'
 import { isRealDay } from './days'
 import type { FilterLists, NamedField } from './filters'
 import { readPeriod } from './period'
+import { toldApart, type PlacedCategory } from './told-apart'
 
 /** What can be changed for many, in the order it is offered. */
 export type ManyField =
@@ -165,39 +165,22 @@ interface Archivable {
   name: string
   archived: number
 }
-interface Category extends Archivable {
-  kind: 'expense' | 'income' | null
-  parent_id: string | null
-}
 
 export interface ManyLists extends FilterLists {
-  category: Category[]
+  category: (PlacedCategory & Archivable)[]
   wallet: Archivable[]
 }
 
-/** A category that shares its name with another says what tells them apart. Other names are unique. */
+/** Other names than those of categories are unique. */
 export function pickableNames(list: NamedField, lists: ManyLists): { id: string; name: string }[] {
   if (list === 'category') {
     const pickable = lists.category.filter(
       ({ id, archived }) => !archived && untypedCategories[id] === undefined,
     )
-    const named = Map.groupBy(pickable, ({ name }) => name.toLowerCase())
-    return pickable.map((category) => {
-      const { id, name } = category
-      const isShared = named.get(name.toLowerCase())!.length > 1
-      return { id, name: isShared ? `${name} (${placeOf(category, lists.category)})` : name }
-    })
+    return toldApart(pickable, lists.category)
   }
   const names = list === 'wallet' ? lists.wallet.filter(({ archived }) => !archived) : lists[list]
   return names.map(({ id, name }) => ({ id, name }))
-}
-
-function placeOf({ id, kind, parent_id: parentId }: Category, categories: Category[]) {
-  if (isBuiltInCategory(id)) {
-    return 'built in'
-  }
-  const parent = categories.find((category) => category.id === parentId)
-  return parent ? `${parent.name}, ${kind}` : kind
 }
 
 /** What is in the value field. */
