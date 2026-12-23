@@ -11,7 +11,7 @@ const ageText = (days: number) =>
 
 export function BackupReminder({ days, onBackUp }: BackupReminderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
       <p className="text-muted">{days === null ? 'No backup yet' : ageText(days)}</p>
       <Button onClick={onBackUp}>Back up now</Button>
     </div>
