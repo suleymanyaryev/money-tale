@@ -28,14 +28,14 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
-| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, the offer of a backup, and the reminder line with its days |
+| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, and "Restore a backup" for the first start screen |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
 | `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
 | `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group |
 | `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
 | `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, a person's debts, latest transactions), Merge and Delete, and the list commands |
-| `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
+| `currencies` | The first start question, which mounts the restore of the `backup` feature, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
 
