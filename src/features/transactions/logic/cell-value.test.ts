@@ -154,12 +154,16 @@ describe('reading a cell', () => {
     expect(readCell('amount', '20+15,5', lists)).toEqual({ ok: true, change: { amount: 3550 } })
   })
 
+  const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
   it.each([
     ['', 'A saved amount cannot be cleared.'],
     ['0', 'Type an amount above zero.'],
     ['-5', 'Type an amount above zero.'],
     ['abc', 'Type a number, such as 1840.50.'],
     ['1.234', 'Use at most 2 decimals.'],
+    ['+12.50', oddSum],
+    ['20+', oddSum],
+    ['-20+30', oddSum],
   ])('refuses the amount "%s"', (text, reason) => {
     expect(readCell('amount', text, lists)).toEqual({ ok: false, reason })
   })
