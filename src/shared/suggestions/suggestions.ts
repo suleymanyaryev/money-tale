@@ -22,11 +22,13 @@ export function rank(name: string, typed: string) {
   return lower.startsWith(wanted) ? 1 : 2
 }
 
-export const matching = <T extends { name: string }>(list: T[], typed: string) =>
+export const allMatching = <T extends { name: string }>(list: T[], typed: string) =>
   list
     .filter(({ name }) => name.toLowerCase().includes(typed.trim().toLowerCase()))
     .toSorted((a, b) => rank(a.name, typed) - rank(b.name, typed))
-    .slice(0, shown)
+
+export const matching = <T extends { name: string }>(list: T[], typed: string) =>
+  allMatching(list, typed).slice(0, shown)
 
 /**
  * What Enter would take: the best match for the typed text, in whichever group it is. `moved` is
