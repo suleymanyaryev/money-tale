@@ -8,11 +8,11 @@ Spec: `../spec.md` (The change form; Database functions: What refuses; user stor
 
 **Status:** ready-for-agent
 
-- [ ] Each field can be changed for many, with suggestions for names and one undo
-- [ ] Item, event, shop, period and note can be emptied; a new note takes the place of the old ones
-- [ ] Adding or removing a tag or a person leaves the others on each line
-- [ ] Every row of the spec's refusal table refuses with a reason a user understands, such as an item on a transfer, a date on a receipt line, or a wallet of another currency
-- [ ] The mark cannot be cleared on a line with no category
-- [ ] A transfer takes a date, a tag and a note once, on both halves, also when both halves were given; the fee follows the date
-- [ ] A date with no rate for the wallet's currency refuses
-- [ ] Database tests cover each field and each cell of the refusal table
+- [x] Each field can be changed for many, with suggestions for names and one undo
+- [x] Item, event, shop, period and note can be emptied; a new note takes the place of the old ones
+- [x] Adding or removing a tag or a person leaves the others on each line
+- [x] Every row of the spec's refusal table refuses with a reason a user understands, such as an item on a transfer, a date on a receipt line, or a wallet of another currency
+- [x] The mark cannot be cleared on a line with no category
+- [x] A transfer takes a date, a tag and a note once, on both halves, also when both halves were given; the fee follows the date
+- [x] A date with no rate for the wallet's currency refuses
+- [x] Database tests cover each field and each cell of the refusal table

@@ -1,4 +1,4 @@
-import { expect, mocked } from 'storybook/test'
+import { expect, mocked, within } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { changeMany } from '@/db/many-transactions'
 import { ChangeForm } from './change-form'
@@ -10,12 +10,20 @@ const meta = preview.meta({
   component: ChangeForm,
   args: {
     rows: [single('taxi'), single('tea'), single('lent'), single('lent-more'), part('out')],
-    categories: [
-      { id: 'taxi', name: 'Taxi', archived: 0 },
-      { id: 'food', name: 'Food & beverage', archived: 0 },
-      { id: 'gym', name: 'Gym', archived: 1 },
-      { id: 'transfer', name: 'Transfer', archived: 0 },
-    ],
+    lists: {
+      category: [
+        { id: 'taxi', name: 'Taxi', archived: 0 },
+        { id: 'food', name: 'Food & beverage', archived: 0 },
+        { id: 'gym', name: 'Gym', archived: 1 },
+        { id: 'transfer', name: 'Transfer', archived: 0 },
+      ],
+      wallet: [{ id: 'cash', name: 'Cash', archived: 0 }],
+      item: [{ id: 'tea', name: 'Tea' }],
+      person: [{ id: 'son', name: 'Son' }],
+      tag: [{ id: 'home-ag', name: 'home-ag' }],
+      event: [{ id: 'trip', name: 'Trip' }],
+      shop: [{ id: 'bazaar', name: 'Bazaar' }],
+    },
   },
   decorators: [(Story) => <div className="w-96 bg-page p-5">{Story()}</div>],
 })
@@ -29,7 +37,7 @@ export const Empty = meta.story({
 export const WithSuggestions = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Category' }), '{ArrowDown}')
-    await expect(canvas.getAllByRole('option')).toHaveLength(2)
+    await expect(within(canvas.getByRole('listbox')).getAllByRole('option')).toHaveLength(2)
   },
 })
 
@@ -65,5 +73,36 @@ export const Refused = meta.story({
     await expect(await canvas.findByRole('alert')).toHaveTextContent('3 of 5 cannot take this')
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
     await expect(canvas.getByRole('button', { name: 'Deselect those' })).toBeVisible()
+  },
+})
+
+export const CanBeEmptied = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Item')
+    await expect(canvas.getByRole('textbox', { name: 'Item' })).toHaveValue('')
+    await expect(canvas.getByRole('button', { name: 'Empty the item' })).toBeEnabled()
+  },
+})
+
+export const ADate = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Date')
+    await expect(canvas.getByLabelText('Date')).toBeVisible()
+  },
+})
+
+export const UnreadablePeriod = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Period')
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Period' }), '2026-13{Enter}')
+    await expect(canvas.getByText(/There is no month 2026-13/)).toBeVisible()
+  },
+})
+
+export const TheMark = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'To finish')
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'To finish' }), 'Yes')
+    await expect(canvas.getByRole('button', { name: 'Change 5' })).toBeEnabled()
   },
 })

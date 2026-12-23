@@ -20,7 +20,7 @@ interface SelectionPaneProps {
   walletId: string | undefined
   wallets: Map<string, { currency: CurrencyCode }>
   mainCurrency: CurrencyCode
-  categories: ComponentProps<typeof ChangeForm>['categories']
+  lists: ComponentProps<typeof ChangeForm>['lists']
 }
 
 function onKeyDown(event: KeyboardEvent) {
@@ -37,7 +37,7 @@ export function SelectionPane({
   walletId,
   wallets,
   mainCurrency,
-  categories,
+  lists,
 }: SelectionPaneProps) {
   const paneOpen = useList((state) => state.paneOpen)
   const { count, net } = matchesTotal(rows, !walletId)
@@ -66,7 +66,7 @@ export function SelectionPane({
             {signedAmount(net, currency)}
           </span>
         </div>
-        <ChangeForm rows={rows} categories={categories} />
+        <ChangeForm rows={rows} lists={lists} />
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void deleteSelection()}>Delete</Button>
           <Button onClick={leaveSelection}>Clear selection</Button>

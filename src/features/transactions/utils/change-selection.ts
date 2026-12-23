@@ -1,13 +1,19 @@
 import { changeMany, undoChangeMany, type ManyChange, type Refusal } from '@/db/many-transactions'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
+import type { ChangeTexts } from '../logic/many-fields'
+import { matchCount } from '../logic/matches-total'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusList } from './focus-list'
 import { selectIds } from './select-rows'
 
 /** Returns who refused. Nothing is changed then, and the keyboard stays where it is. */
-export async function changeSelection(ids: string[], change: ManyChange) {
+export async function changeSelection(
+  ids: string[],
+  change: ManyChange,
+  { done, already }: ChangeTexts,
+) {
   const { listNumber } = useSelection.getState()
   let refusals: Refusal[] = []
   await attempt('Could not change the transactions', async () => {
@@ -21,11 +27,12 @@ export async function changeSelection(ids: string[], change: ManyChange) {
     focusList()
     const { changed } = result
     if (changed.length === 0) {
-      showMessage('They have this category already.')
+      showMessage(already)
       return
     }
-    const noun = changed.length === 1 ? 'transaction' : 'transactions'
-    showMessage(`Category changed on ${changed.length.toLocaleString('en-US')} ${noun}.`, () =>
+    const count = matchCount(changed.map(({ after }) => ({ transferId: after.row.transfer_id })))
+    const noun = count === 1 ? 'transaction' : 'transactions'
+    showMessage(`${done} ${count.toLocaleString('en-US')} ${noun}.`, () =>
       undo(async () => {
         await undoChangeMany(changed)
         // In another list these rows may not show, and what does not show is never selected.
