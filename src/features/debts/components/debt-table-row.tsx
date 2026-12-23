@@ -10,17 +10,20 @@ export function DebtTableRow({
   line: HistoryLine
 }) {
   return (
-    <tr className="border-b border-edge last:border-0">
-      <td className="px-2 py-1.5 whitespace-nowrap text-muted">{dayText(date)}</td>
-      <td className="min-w-32 px-2 py-1.5">{words}</td>
-      <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
+    <tr className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-edge px-3 py-2 last:border-0 @xl:table-row">
+      <td className="whitespace-nowrap text-muted @xl:px-2 @xl:py-1.5">{dayText(date)}</td>
+      <td className="col-span-2 row-start-2 @xl:min-w-24 @xl:px-2 @xl:py-1.5">{words}</td>
+      <td className="text-right whitespace-nowrap tabular-nums @xl:px-2 @xl:py-1.5">
         {signedAmount(amount, currency)}
       </td>
-      <td className="min-w-28 px-2 py-1.5 wrap-anywhere text-muted">{note}</td>
-      <td
-        className={cn('min-w-28 px-2 py-1.5 text-right tabular-nums', after < 0 && 'text-danger')}
-      >
-        {balanceWords({ currency, debt: after })}
+      <td className="col-span-2 wrap-anywhere text-muted empty:hidden @xl:min-w-20 @xl:px-2 @xl:py-1.5 @xl:empty:table-cell">
+        {note}
+      </td>
+      <td className="col-span-2 flex flex-wrap justify-between gap-x-3 @xl:table-cell @xl:px-2 @xl:py-1.5 @xl:text-right @xl:whitespace-nowrap">
+        <span className="text-muted @xl:hidden">Balance after </span>
+        <span className={cn('tabular-nums', after < 0 && 'text-danger')}>
+          {balanceWords({ currency, debt: after })}
+        </span>
       </td>
     </tr>
   )

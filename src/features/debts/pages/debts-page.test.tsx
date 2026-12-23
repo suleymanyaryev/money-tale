@@ -224,8 +224,8 @@ describe('the chosen person', () => {
     const table = within(screen.getByRole('table', { name: 'Debt transactions' }))
     expect(table.getAllByRole('row').map((row) => row.textContent)).toEqual([
       'DateWhatAmountNoteBalance after',
-      '15 Dec 2026got back 200.00 TMT+200.00 TMTowes you 300.00 TMT',
-      '1 Dec 2026lent 500.00 TMT−500.00 TMTfor the carowes you 500.00 TMT',
+      '15 Dec 2026got back 200.00 TMT+200.00 TMTBalance after owes you 300.00 TMT',
+      '1 Dec 2026lent 500.00 TMT−500.00 TMTfor the carBalance after owes you 500.00 TMT',
     ])
     expect(table.queryByRole('link')).toBeNull()
     expect(table.queryByRole('button')).toBeNull()
@@ -386,7 +386,7 @@ describe('settling a debt', () => {
     expect(pane().textContent).toContain('Nothing owed')
     expect(settleButtons()).toEqual([])
     expect(within(screen.getByRole('table')).getAllByRole('row')[1]?.textContent).toBe(
-      '23 Dec 2026got back 300.00 TMT+300.00 TMTnothing owed',
+      '23 Dec 2026got back 300.00 TMT+300.00 TMTBalance after nothing owed',
     )
   })
 
