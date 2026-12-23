@@ -10,8 +10,8 @@ Spec: `../spec.md` (Hosting; Testing Decisions, "Hands-on"; user stories 44 to 4
 
 **Status:** ready-for-human
 
-- [ ] A walkthrough takes the user through the Pages project: its name, the repo, production branch `main`, build command `pnpm build`, output folder `dist`, and the Node version of `mise.toml`
-- [ ] No workflow file is added to the repo
+- [x] A walkthrough takes the user through the Pages project: its name, the repo, production branch `main`, build command `pnpm build`, output folder `dist`, and the Node version of `mise.toml`
+- [x] No workflow file is added to the repo
 - [ ] The first build passes on the host, and a deep link such as `/settings` opens after a reload
 - [ ] **By the user:** the app is installed from the address on the laptop
 - [ ] **By the user:** with the network off, the installed app opens and a transaction can be entered

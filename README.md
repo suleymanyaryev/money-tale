@@ -25,9 +25,11 @@ pnpm storybook           # the components, in light and dark
 
 ## Host it
 
-`dist/` is a static site. `public/_headers` and `public/_redirects` work on Cloudflare Pages and Netlify. On other hosts, send unknown paths to `index.html` and do not cache `sw.js`.
+The host is Cloudflare Pages. Its Git integration builds and publishes every push to `main`: build command `pnpm build`, output folder `dist`, and the variables `NODE_VERSION` and `BUN_VERSION`. Pages does not read `mise.toml`, so change the variables in the dashboard when the versions there change.
 
-Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use.
+Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use. Branch previews have their own addresses and so their own, separate data.
+
+`dist/` is a static site. `public/_headers` works on Cloudflare Pages and Netlify. `public/_redirects` is for Netlify: Pages ignores its rule, with a warning in the build log, and sends unknown paths to `index.html` by itself as long as the build has no `404.html`. On other hosts, send unknown paths to `index.html` and do not cache `sw.js`.
 
 ## Where things are
 
