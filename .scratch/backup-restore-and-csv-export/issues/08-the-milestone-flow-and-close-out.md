@@ -17,3 +17,7 @@ Spec: `../spec.md` (Testing Decisions, 4 and "Hands-on"; Further Notes). Milesto
 - [ ] `pnpm check` passes
 - [ ] **By the user:** the evening with 4 long receipts is entered by hand in the hosted app, and its time is written into the milestone file
 - [ ] The boxes of the milestone file are ticked, each only when it is true
+
+## Comments
+
+- 2026-12-23, timed in the built app in Chrome with the 20,000 transactions of `pnpm speed` (a file of 21.9 MB), median of 7 runs: "Back up now" to the download 0.41 s (worst 0.43 s); choosing that file to its summary 0.12 s (worst 0.13 s); "Restore" to the dialog closing, with the safety copy, 1.80 s (worst 1.84 s). Ticket 03 had measured 0.4 s and 1.3 s. Nothing was tuned.
