@@ -5,7 +5,8 @@ import { defaultReminderDays, isReminderDays, readReminderDays } from '../logic/
 
 export function ReminderDays() {
   const rows = useLiveQuery(reminderDaysQuery)
-  // Kept while the field is edited, so that it can be empty on the way to another number.
+  // What is typed is saved once the field is left or on Enter, as a number on the way to another one
+  // may be valid too. Anything else gives way to the saved number.
   const [typed, setTyped] = useState<string>()
   if (!rows) {
     return null
@@ -13,11 +14,11 @@ export function ReminderDays() {
   const days = readReminderDays(rows[0]?.value)
   const off = days === 'off'
 
-  function type(text: string) {
-    setTyped(text)
-    if (isReminderDays(text)) {
-      void saveReminderDays(text)
+  function keep() {
+    if (typed !== undefined && isReminderDays(typed)) {
+      void saveReminderDays(typed)
     }
+    setTyped(undefined)
   }
 
   return (
@@ -30,8 +31,9 @@ export function ReminderDays() {
           autoComplete="off"
           disabled={off}
           value={off ? '' : (typed ?? String(days))}
-          onChange={(event) => type(event.target.value)}
-          onBlur={() => setTyped(undefined)}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={keep}
+          onKeyDown={(event) => event.key === 'Enter' && keep()}
           className="min-h-11 w-20 rounded-ui border border-field bg-surface px-3 disabled:opacity-50 lg:min-h-9"
         />
         days

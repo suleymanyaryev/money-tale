@@ -7,7 +7,8 @@ export const isOfferDue = (lastBackupAt: string | undefined, now: Date) =>
 
 export const defaultReminderDays = 7
 
-export const isReminderDays = (text: string) => /^[1-9]\d*$/.test(text)
+/** Four digits at most, which is past any use. */
+export const isReminderDays = (text: string) => /^[1-9]\d{0,3}$/.test(text)
 
 /** As stored: a number of days or `off`, and nothing until it is set. */
 export const readReminderDays = (stored: string | null | undefined) =>

@@ -123,20 +123,28 @@ describe('the reminder days', () => {
     expect(offBox().checked).toBe(false)
   })
 
-  it('are saved as another number is typed', () => {
+  it.each([
+    ['the field is left', (field: HTMLElement) => fireEvent.blur(field)],
+    ['Enter is pressed', (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Enter' })],
+  ])('are saved once %s, and not while being typed', (_, finish) => {
     stored.days = [{ value: '14' }]
     render(<BackupSettings />)
     expect(daysField().value).toBe('14')
 
+    fireEvent.change(daysField(), { target: { value: '3' } })
     fireEvent.change(daysField(), { target: { value: '30' } })
+    expect(saveReminderDays).not.toHaveBeenCalled()
+    expect(daysField().value).toBe('30')
+    finish(daysField())
 
     expect(saveReminderDays.mock.calls).toEqual([['30']])
-    expect(daysField().value).toBe('30')
   })
 
-  it.each(['', '0', '-3', '1.5', 'week'])(
+  // What is typed on the way, such as the 3 before 30 is cleared or the 1 of 1.5, is never saved.
+  it.each(['', '0', '-3', '1.5', 'week', '10000', '9'.repeat(400)])(
     'are not saved as %j, and the field takes the saved number back on leaving',
     (typed) => {
+      stored.days = [{ value: '30' }]
       render(<BackupSettings />)
 
       fireEvent.change(daysField(), { target: { value: typed } })
@@ -144,7 +152,7 @@ describe('the reminder days', () => {
       fireEvent.blur(daysField())
 
       expect(saveReminderDays).not.toHaveBeenCalled()
-      expect(daysField().value).toBe('7')
+      expect(daysField().value).toBe('30')
     },
   )
 
