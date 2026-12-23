@@ -264,6 +264,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
   const row = await afterHeaderChanges(shown)
   const walletId = change.walletId ?? row.walletId
   const wallet = lists.wallets.find(({ id }) => id === walletId)
+  // None when the wallet of the row was deleted since, so what was typed for its currency goes too.
+  const currencyBefore = lists.wallets.find(({ id }) => id === row.walletId)?.currency
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
@@ -271,7 +273,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
     ...(change.rate && { walletId: row.walletId }),
-    ...(wallet && wallet.currency !== lists.currency && { rate: null }),
+    ...(wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))

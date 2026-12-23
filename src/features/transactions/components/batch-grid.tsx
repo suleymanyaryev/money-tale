@@ -121,7 +121,9 @@ export function BatchGrid({
 
   function listsFor(row: GridRow) {
     return {
-      currency: wallets.find(({ id }) => id === row.walletId)!.currency,
+      // A row that is not saved may name a wallet that was deleted since. Until another is chosen
+      // it is read in the main currency.
+      currency: wallets.find(({ id }) => id === row.walletId)?.currency ?? rates.main,
       rates,
       today,
       batchDate: date,

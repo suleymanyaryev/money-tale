@@ -15,6 +15,7 @@ import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
 import type { OpenReceipt } from '../logic/slip'
+import { gridFields, type GridField } from '../logic/cell-value'
 import { useBatch } from '../stores/batch'
 import { forgetBatch } from '../utils/batch-actions'
 import { useDetails } from '../stores/details'
@@ -3329,6 +3330,8 @@ const grid = () => screen.getByRole('grid', { name: 'Batch' })
 const colorOf = (cellName: string) =>
   within(grid()).getByRole('gridcell', { name: cellName }).className
 const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
+const cellOf = (field: GridField) =>
+  grid().querySelector<HTMLElement>(`[data-col="${gridFields.indexOf(field)}"]`)!
 const selectedRow = () =>
   within(grid())
     .getAllByRole('row')
@@ -3709,6 +3712,45 @@ describe('the batch grid', () => {
     // The saved row takes the place of the empty one, and its cell keeps the keyboard.
     expect(selectedCell().matches(':focus')).toBe(true)
     expect(selectedRow().textContent).toContain('5.00')
+  })
+
+  it('keeps a row that is not saved when its wallet is deleted, for another one to be chosen', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}llllll{ArrowRight}{Enter}card{Enter}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}lunch{Enter}')
+    // Deleted on the Wallets page.
+    unmount()
+    stored.wallets = [wallet('cash', 'Cash', 100_000)]
+
+    render(<WithCommands />)
+
+    expect(within(grid()).getByText('not saved')).toBeTruthy()
+    expect(within(grid()).getByTitle('lunch')).toBeTruthy()
+    await user.click(cellOf('wallet'))
+    await user.keyboard('{Enter}cash{Enter}')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}5{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ walletId: 'cash', amount: 500, note: 'lunch' }),
+    )
+  })
+
+  it('drops the rate typed for a wallet that is deleted, once a wallet of another currency is chosen', async () => {
+    stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    const user = userEvent.setup()
+    const { unmount } = render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}llllll{ArrowRight}{Enter}dollars{Enter}')
+    await user.keyboard('lllll{Enter}rate:19.5{Enter}')
+    unmount()
+    stored.wallets = stored.wallets.slice(0, 2)
+
+    render(<WithCommands />)
+    await user.click(cellOf('wallet'))
+    await user.keyboard('{Enter}cash{Enter}{ArrowLeft}{ArrowLeft}5{Enter}')
+
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ walletId: 'cash', rate: null }),
+    )
   })
 
   it('deletes the selected row at once with prefix d and brings it back with prefix u, in the grid and the list', async () => {
