@@ -119,6 +119,7 @@ export function QuickLine({
   const lists = {
     items,
     categories,
+    offersDebt: !receipt,
     wallets: wallets.filter(({ archived }) => !archived),
     ...names,
   }
@@ -324,7 +325,7 @@ export function QuickLine({
           ))}
         </ul>
       )}
-      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-2">
           <div className="relative grid">
             {newProduct !== undefined && (

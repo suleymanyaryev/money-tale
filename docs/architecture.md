@@ -14,14 +14,14 @@ From top to bottom:
 
 A file imports only from its own layer or a lower one. `shared` imports nothing above it. `db` imports only `shared`. `features` import no `app`, `routes` or `main.tsx`.
 
-- `src/routes` holds thin files. A route mounts a page from a feature and nothing else.
+- `src/routes` holds thin files. A route mounts a page from a feature, checks the page's search params when it has any, and does nothing else.
 - `src/app` holds the app shell, the section list and the database gate: the code that wraps every page.
 - `src/db` holds the schema, migrations and all SQL, one file per entity.
 - `src/shared` holds code that knows nothing about any feature.
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are eight, and they are small. Each later milestone adds its own.
+A feature is one folder in `src/features`. Today there are ten, and they are small. Each later milestone adds its own.
 
 | Feature | Holds |
 |---|---|
@@ -29,10 +29,11 @@ A feature is one folder in `src/features`. Today there are eight, and they are s
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
-| `wallets` | The Wallets page: list, total, form, moving, archiving and deleting, and the wallet commands |
-| `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group with Transfer and Commission |
+| `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
+| `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
+| `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group |
 | `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
-| `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, latest transactions), Merge and Delete, and the list commands |
+| `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, a person's debts, latest transactions), Merge and Delete, and the list commands |
 | `currencies` | The first start question, the main currency in Settings, and the rate cards in Settings |
 
 Every feature uses the same folders. A folder exists only when it has a file.
@@ -92,7 +93,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
-- `shared/date`: today's calendar date on the device (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
+- `shared/date`: today's calendar date on the device and how a date is written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
@@ -103,41 +104,51 @@ Put code in `shared` when two or more features need it and it knows nothing abou
 
 ## Worked example: the `wallets` feature
 
-Milestone 2 added wallets. The files are:
+Milestone 2 added wallets, and milestone 9 the count and the totals of the debts. The files are:
 
 ```
 src/
   db/
-    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, archiveWallet, deleteWallet
+    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, countWallet, archiveWallet, deleteWallet
   shared/
     money/
       currencies.ts             the seven currencies
       money.ts                  pure maths on whole minor units: parse, format, convert
       money.test.ts
+      sum-amount.ts             reads a typed sum, such as 300+80+20
+      amount-text.ts            an amount with its sign and its currency, for reading
   features/
     wallets/
-      index.ts                  exports WalletsPage, useWalletCommands
-      commands.ts               new wallet, move, archive, delete: the wallet commands
+      index.ts                  exports WalletsPage, useWalletCommands, and the totals and MissingRates for other pages
+      commands.ts               new wallet, count, move, archive, delete: the wallet commands
       pages/
         wallets-page.tsx        the list in pane 1 and the form in pane 2, mounted by routes/wallets.tsx
       components/
         no-wallets.tsx          the empty state
         missing-rates.tsx       the message about currencies left out of the total
+        debt-totals-link.tsx    what is owed to you and by you, linking to the Debts page
+        debt-totals-link.stories.tsx
         archived-wallets.tsx    the folded list of archived wallets
         wallet-list.tsx         the list, its arrow keys, and Enter into the form
         wallet-row.tsx          one wallet in the list
         amount.tsx              an amount in its currency
         wallet-pane.tsx         the archived view, or the form
+        wallet-count.tsx        the Count button, or the count form while it is open
+        count-form.tsx          the form of the counted amount, with the live difference
         wallet-form.tsx         the form of one wallet, with its state
         wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
-        wallet-actions.ts       move, archive, bring back and delete, reporting in the Undo message
+        wallet-actions.ts       count, move, archive, bring back and delete, reporting in the Undo message
         focus-wallet.ts         puts the keyboard on a wallet's row
+        request-count.ts        asks for the count form
       stores/
         chosen-wallet.ts        which wallet is chosen
+        count-request.ts        raised each time Count is asked for
       logic/
         wallet-form.ts          checks the typed form: a draft or a reason
+        read-count.ts           reads the counted amount: it and its difference, or a reason
+        debt-totals.ts          the two totals of the debts and the currencies left out
         wallet-total.ts         the total, each wallet's value and the currencies left out
 ```
 

@@ -134,17 +134,19 @@ test('works by keyboard alone', async ({ page, app }) => {
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
 })
 
-test('fits a phone', async ({ page, app }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
+test('fits a narrow phone', async ({ page, app }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   await start(page, app.url)
   await openSettings(page, app.url)
+  expect(await overflow()).toBe(0)
   await page.getByRole('link', { name: 'Transactions' }).click()
   await expect(page.getByText('No transactions this month.')).toBeVisible()
-  await page.getByRole('link', { name: 'Settings' }).click()
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(overflow).toBe(0)
+  expect(await overflow()).toBe(0)
+  await page.getByRole('link', { name: 'Debts' }).click()
+  await expect(page.getByRole('heading', { name: 'Debts' })).toBeVisible()
+  expect(await overflow()).toBe(0)
 })
 
 test('explains the problem in a private Safari window', async ({ browser, browserName, app }) => {

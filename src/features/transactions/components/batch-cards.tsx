@@ -7,6 +7,7 @@ import type { GridRow } from '../logic/cell-value'
 import { dayHeading, shiftDay } from '../logic/days'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
 import { dateFieldId } from '../utils/grid-selection'
+import { isDebt } from '../logic/is-debt'
 
 interface BatchCardsProps {
   /** Every wallet, archived ones too, because a batch row may sit in one. */
@@ -22,10 +23,13 @@ const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
   useTakeFocus('cards', dateFieldId)
   const wallet = wallets.find(({ id }) => id === walletId)!
-  // Of a transfer only the fee has left the wallets, as in the totals of the list.
+  // As in the totals of the list, a debt is no spending, and of a transfer only the fee is.
   const outRows = rows.flatMap((row) => {
     if (row.transfer) {
       return row.transfer.fee ?? []
+    }
+    if (isDebt(row)) {
+      return []
     }
     return row.amount! < 0 || row.refund ? row : []
   })

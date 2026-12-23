@@ -110,6 +110,15 @@ describe('day cards', () => {
     expect(dayCards([taxi, out], '2026-12-20', false, folding)[0]?.total).toBe(-52_100)
   })
 
+  it('leaves debt transactions out of the total of all wallets, and counts them in one wallet', () => {
+    const lent = { ...row('lent', '2026-12-18', -50_000), categoryId: 'debt' }
+    const back = { ...row('back', '2026-12-18', 20_000), categoryId: 'debt' }
+    const taxi = row('taxi', '2026-12-18', -100)
+
+    expect(dayCards([taxi, lent, back], '2026-12-20', true, folding)[0]?.total).toBe(-100)
+    expect(dayCards([taxi, lent, back], '2026-12-20', false, folding)[0]?.total).toBe(-30_100)
+  })
+
   it('counts the fee of a transfer in the total, with all wallets and with one', () => {
     const half = { transferId: 't1', categoryId: 'transfer' }
     const out = { ...row('out', '2026-12-18', -52_000), ...half }
@@ -118,6 +127,14 @@ describe('day cards', () => {
 
     expect(dayCards([out, into, fee], '2026-12-20', true, folding)[0]?.total).toBe(-500)
     expect(dayCards([out, fee], '2026-12-20', false, folding)[0]?.total).toBe(-52_500)
+  })
+
+  it('counts a correction by its sign, with all wallets and with one', () => {
+    const missing = { ...row('a', '2026-12-18', -1250, 2), categoryId: 'correction' }
+    const found = { ...row('b', '2026-12-18', 700, 2), categoryId: 'correction' }
+
+    expect(dayCards([missing, found], '2026-12-20', true, folding)[0]?.total).toBe(-1100)
+    expect(dayCards([missing, found], '2026-12-20', false, folding)[0]?.total).toBe(-550)
   })
 
   it('gives no cards for no rows', () => {

@@ -3,6 +3,7 @@ import { formatAmount } from '@/shared/money/money'
 import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { CategoryLook } from '../logic/category-looks'
 import type { GridField, GridRow } from '../logic/cell-value'
+import { shownAmount } from '../logic/shown-amount'
 import { CategoryLabel } from './category-label'
 
 interface CellContentProps {
@@ -38,8 +39,8 @@ export function CellContent({
   if (field === 'category' && look) {
     return <CategoryLabel look={look} size={24} />
   }
-  if (field === 'amount') {
-    return row.amount === null ? '' : formatAmount(Math.abs(row.amount), currency)
+  if (field === 'amount' && row.amount !== null) {
+    return shownAmount({ ...row, amount: row.amount }, currency, 'cell')
   }
   if (field === 'per unit' && row.amount !== null && row.quantity !== null) {
     return formatAmount(pricePerUnit(Math.abs(row.amount), row.quantity), currency)

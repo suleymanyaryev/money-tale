@@ -7,6 +7,9 @@ import { defineConfig } from 'vitest/config'
 const storyProject = (theme: 'light' | 'dark') => ({
   extends: './.storybook/vite.config.ts',
   plugins: [storybookTest({ configDir: fileURLToPath(new URL('.storybook', import.meta.url)) })],
+  // Vite looks for dependencies only when it has no cache. A story that is the first to use one
+  // makes it reload in the middle of a run with an older cache, and tests fail.
+  optimizeDeps: { force: true },
   test: {
     name: `stories-${theme}`,
     env: { STORYBOOK_THEME: theme },

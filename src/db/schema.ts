@@ -43,7 +43,7 @@ export const appSchema = new Schema({
     updated_at: column.text,
   }),
   /**
-   * `kind` is expense or income, and empty for the built-in Transfer. `parent_id` is empty on a top-level category. `color` is filled
+   * `kind` is expense or income, and empty for the built-in Transfer, Debt and Correction. `parent_id` is empty on a top-level category. `color` is filled
    * on top-level categories only; a child is shown in its parent's colour.
    */
   local_categories: local('categories', {
@@ -232,7 +232,7 @@ export interface Database {
   categories: {
     id: string
     name: string
-    /** Null only for the built-in Transfer. */
+    /** Null only for the built-in Transfer, Debt and Correction. */
     kind: 'expense' | 'income' | null
     parent_id: string | null
     icon: CategoryIconName

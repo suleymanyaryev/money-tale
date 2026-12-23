@@ -1,5 +1,5 @@
 import { oneWord } from '@/shared/names/one-word'
-import type { GridColumn, GridField, GridRow } from './cell-value'
+import type { GridField } from './cell-value'
 import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
@@ -22,9 +22,6 @@ export const transferCells: Partial<Record<GridField, TransferCell>> = {
   note: 'note',
   more: 'more',
 }
-
-export const editableColumns = (row: GridRow, columns: GridColumn[]) =>
-  row.transfer ? columns.filter(({ field }) => transferCells[field]) : columns
 
 type TextLists = Parameters<typeof transferText>[2] & { batchDate?: string; folded?: boolean }
 
@@ -98,6 +95,7 @@ function findInMore(
           mainCurrency: rates.main,
           quantity: undefined,
           onTransfer: true,
+          onDebt: false,
         })
       : slot,
   )

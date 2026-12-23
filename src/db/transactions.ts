@@ -1,7 +1,12 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
+import {
+  correctionCategory,
+  debtCategory,
+  transferCategory,
+} from '@/shared/category/built-in-categories'
 import { sql } from 'kysely'
 import { periodProblem } from '@/shared/date/period'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { mainRateReason } from '@/shared/money/rate'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
@@ -97,18 +102,23 @@ export const transactionsByIdsQuery = (ids: string[]) =>
     .select(tagIdsColumn)
     .where('id', 'in', ids)
 
-/** The transactions that are the newest by `created_at` of their item or product to have the value. */
+/**
+ * The transactions that are the newest by `created_at` of their item or product to have the value.
+ * A correction is no use of its item: a new line is never proposed its category.
+ */
 const newestWith = (value: 'category_id' | 'unit_id', of: 'item_id' | 'product_id') =>
   db
     .selectFrom('transactions as t')
     .where(`t.${of}`, 'is not', null)
     .where(`t.${value}`, 'is not', null)
+    .where('t.category_id', 'is not', correctionCategory.id)
     .where('t.created_at', '=', (eb) =>
       eb
         .selectFrom('transactions as newer')
         .select((inner) => inner.fn.max('newer.created_at').as('latest'))
         .whereRef(`newer.${of}`, '=', `t.${of}`)
-        .where(`newer.${value}`, 'is not', null),
+        .where(`newer.${value}`, 'is not', null)
+        .where('newer.category_id', 'is not', correctionCategory.id),
     )
 
 export const lastCategoryOfItemsQuery = newestWith('category_id', 'item_id')
@@ -152,8 +162,10 @@ export const purchasesQuery = (itemId: string, productId: string | null) =>
 export interface TransactionDraft {
   date: string
   walletId: string
-  /** Whole minor units, unsigned. Adding gives it the sign of the category, or of a refund. */
+  /** Whole minor units, unsigned. Adding gives it the sign of the category, a refund or the direction. */
   amount: number
+  /** Only of a debt transaction, which needs it: Debt is neither an expense nor an income category. */
+  direction?: MoneyDirection
   categoryId: string | null
   /** A product brings its own item, whatever is given here. */
   itemId: string | null
@@ -202,6 +214,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   if (!draft.amount) {
     throw new IntegrityError('A transaction needs an amount')
   }
+  assertHeldByCategory(draft.categoryId, draft, place)
   const beforeDiscount = draft.priceBeforeDiscount ?? null
   assertAboveAmount(beforeDiscount, draft.amount)
 
@@ -211,8 +224,9 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     draft,
     wallet.currency,
   )
+  assertNotCorrection(draft.categoryId)
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
-  const sign = signOf(category, draft.refund)
+  const sign = signOf(category, draft)
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
   const itemId = product?.item_id ?? draft.itemId
   if (itemId) {
@@ -308,10 +322,14 @@ export async function updateTransaction(
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
-  const category = categoryId
-    ? await readCategory(tx, categoryId, categoryId !== old.category_id)
-    : undefined
-  const sign = signOf(category, changes.refund ?? (await isRefund(tx, old)))
+  const category = await changedCategory(tx, old, categoryId)
+  assertHeldByCategory(categoryId, changes)
+  const signOfCategory = signOf(category, {
+    refund: changes.refund ?? (await isRefund(tx, old)),
+    direction: changes.direction ?? debtDirection(old),
+  })
+  // Also when it leaves Correction, so that the wallet's balance does not move.
+  const sign = old.category_id === correctionCategory.id ? Math.sign(old.amount) : signOfCategory
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -399,6 +417,24 @@ export async function updateTransaction(
   return row
 }
 
+async function changedCategory(tx: WriteTx, old: Database['transactions'], id: string | null) {
+  if (id === old.category_id) {
+    return id ? readCategory(tx, id, false) : undefined
+  }
+  assertDebtStays(old.category_id, id)
+  assertNotCorrection(id)
+  const category = id ? await readCategory(tx, id) : undefined
+  if (old.category_id === correctionCategory.id) {
+    if (!category) {
+      throw new IntegrityError('A correction needs an expense or income category.')
+    }
+    if (old.amount < 0 && category.kind === 'income') {
+      throw new IntegrityError('This correction is money out, so it needs an expense category.')
+    }
+  }
+  return category
+}
+
 /** A product brings its item, and goes when the item changes to one it is not of. */
 async function changedItem(
   tx: WriteTx,
@@ -432,6 +468,66 @@ export async function readTransaction(tx: WriteTx, id: string) {
     'SELECT * FROM transactions WHERE id = ?',
     [id],
   ))!
+}
+
+export const debtOnReceipt = 'A receipt holds only what was bought, not a debt transaction.'
+
+const neverOnDebt = [
+  ['itemId', 'item'],
+  ['productId', 'product'],
+  ['quantity', 'quantity'],
+  ['unitId', 'unit'],
+  ['sizeQuantity', 'size'],
+  ['sizeUnitId', 'size'],
+  ['eventId', 'event'],
+  ['shopId', 'shop'],
+  ['priceBeforeDiscount', 'price before discount'],
+  ['periodStart', 'period'],
+  ['periodEnd', 'period'],
+  ['refund', 'refund mark'],
+  ['toFinish', '“to finish” mark'],
+  ['rate', 'rate of its own'],
+] as const
+
+/** For a whole draft or only a change, as the stored row keeps these rules already. */
+function assertHeldByCategory(
+  categoryId: string | null,
+  draft: Partial<TransactionDraft>,
+  place?: Place,
+) {
+  if (categoryId !== debtCategory.id) {
+    return
+  }
+  if (place) {
+    throw new IntegrityError(debtOnReceipt)
+  }
+  const found = neverOnDebt.find(([field]) => draft[field])
+  if (found) {
+    throw new IntegrityError(`A debt transaction has no ${found[1]}.`)
+  }
+  if (draft.personIds && new Set(draft.personIds).size !== 1) {
+    throw new IntegrityError('A debt transaction has exactly one person.')
+  }
+}
+
+/** For a category that changes. */
+function assertDebtStays(oldId: string | null, categoryId: string | null) {
+  if (oldId === debtCategory.id) {
+    throw new IntegrityError('A debt transaction stays in Debt. Delete it and type a new line.')
+  }
+  if (categoryId === debtCategory.id) {
+    throw new IntegrityError(
+      'Debt is only for money that you and a person owe each other. Type it in the quick line, such as /debt @ali -500.',
+    )
+  }
+}
+
+/** Missing for any other row, whose category gives its sign. */
+function debtDirection({ category_id, amount }: Database['transactions']) {
+  if (category_id !== debtCategory.id) {
+    return
+  }
+  return amount > 0 ? 'in' : 'out'
 }
 
 function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
@@ -578,31 +674,46 @@ export interface DeletedTransaction {
   receipt: RemovedReceipt | undefined
 }
 
-export async function deleteTransaction(id: string): Promise<DeletedTransaction> {
-  return powerSync.writeTransaction(async (tx) => {
-    const row = await readTransaction(tx, id)
-    if (row.transfer_id) {
-      throw new IntegrityError('A part of a transfer cannot be deleted alone.')
+export const deleteTransaction = (id: string) =>
+  powerSync.writeTransaction((tx) => removeTransaction(tx, id))
+
+export const undoAdd = (added: Database['transactions']) =>
+  powerSync.writeTransaction((tx) => removeUnchanged(tx, added))
+
+export async function removeUnchanged(tx: WriteTx, added: Database['transactions']) {
+  const now = await readTransaction(tx, added.id)
+  for (const column of Object.keys(added) as (keyof typeof added)[]) {
+    if (now[column] !== added[column]) {
+      throw new IntegrityError('The transaction has changed since.')
     }
-    const deleted = {
-      row,
-      personLinks: await tx.getAll<Database['transaction_people']>(
-        'SELECT * FROM transaction_people WHERE transaction_id = ?',
-        [id],
-      ),
-      tagLinks: await tx.getAll<Database['transaction_tags']>(
-        'SELECT * FROM transaction_tags WHERE transaction_id = ?',
-        [id],
-      ),
-    }
-    await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
-    await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
-    await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
-    return {
-      ...deleted,
-      receipt: row.receipt_id ? await removeIfEmpty(tx, row.receipt_id) : undefined,
-    }
-  })
+  }
+  await removeTransaction(tx, added.id)
+}
+
+/** Deletes inside a write that does more. */
+async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
+  const row = await readTransaction(tx, id)
+  if (row.transfer_id) {
+    throw new IntegrityError('A part of a transfer cannot be deleted alone.')
+  }
+  const deleted = {
+    row,
+    personLinks: await tx.getAll<Database['transaction_people']>(
+      'SELECT * FROM transaction_people WHERE transaction_id = ?',
+      [id],
+    ),
+    tagLinks: await tx.getAll<Database['transaction_tags']>(
+      'SELECT * FROM transaction_tags WHERE transaction_id = ?',
+      [id],
+    ),
+  }
+  await tx.execute('DELETE FROM transaction_people WHERE transaction_id = ?', [id])
+  await tx.execute('DELETE FROM transaction_tags WHERE transaction_id = ?', [id])
+  await tx.execute('DELETE FROM transactions WHERE id = ?', [id])
+  return {
+    ...deleted,
+    receipt: row.receipt_id ? await removeIfEmpty(tx, row.receipt_id) : undefined,
+  }
 }
 
 /**
@@ -663,7 +774,14 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
   return wallet
 }
 
-async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
+/** For a category that is given. A row that is a correction already may be changed and restored. */
+function assertNotCorrection(categoryId: string | null) {
+  if (categoryId === correctionCategory.id) {
+    throw new IntegrityError('Correction is only made by counting a wallet.')
+  }
+}
+
+export async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
@@ -678,8 +796,20 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   return category
 }
 
-/** Plus for an income category or a refund, minus for an expense category or none. */
-function signOf(category: Database['categories'] | undefined, refund = false) {
+/** Plus for an income category or a refund, minus for an expense category or none. A debt says it itself. */
+function signOf(
+  category: Database['categories'] | undefined,
+  { refund = false, direction }: Pick<TransactionDraft, 'refund' | 'direction'>,
+) {
+  if (category?.id === debtCategory.id) {
+    if (!direction) {
+      throw new IntegrityError('A debt transaction is either money in or money out.')
+    }
+    return direction === 'in' ? 1 : -1
+  }
+  if (direction) {
+    throw new IntegrityError('Only a debt transaction has a direction.')
+  }
   if (refund && category?.kind !== 'expense') {
     throw new IntegrityError('A refund needs an expense category.')
   }
@@ -690,6 +820,55 @@ async function isRefund(tx: WriteTx, { amount, category_id }: Database['transact
   const category = category_id ? await readCategory(tx, category_id, false) : undefined
   return amount > 0 && category?.kind === 'expense'
 }
+
+/** A row with only what a transfer, a correction or a forgiven debt has. */
+export const newRow = async (
+  tx: WriteTx,
+  {
+    transferId,
+    date,
+    wallet,
+    amount,
+    categoryId,
+    note,
+    at,
+  }: {
+    transferId: string | null
+    date: string
+    wallet: Database['wallets']
+    amount: number
+    categoryId: string
+    note: string
+    at: string
+  },
+): Promise<Database['transactions']> => ({
+  id: crypto.randomUUID(),
+  date,
+  wallet_id: wallet.id,
+  amount,
+  rate: await rateOn(tx, wallet.currency, date),
+  category_id: categoryId,
+  item_id: null,
+  product_id: null,
+  note,
+  to_finish: 0,
+  created_at: at,
+  updated_at: at,
+  event_id: null,
+  shop_id: null,
+  receipt_id: null,
+  position: null,
+  price_before_discount: null,
+  quantity: null,
+  unit_id: null,
+  size_quantity: null,
+  size_unit_id: null,
+  period_start: null,
+  period_end: null,
+  original_amount: null,
+  original_currency: null,
+  transfer_id: transferId,
+})
 
 export async function insertRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(

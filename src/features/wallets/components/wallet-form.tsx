@@ -7,12 +7,11 @@ import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkWalletForm, type WalletDraft, type WalletValues } from '../logic/wallet-form'
-import { Amount } from './amount'
 import { WalletActionBar } from './wallet-action-bar'
 
 export interface WalletFormProps {
   /** Missing for a new wallet. */
-  wallet?: { name: string; currency: CurrencyCode; balance: number }
+  wallet?: { name: string; currency: CurrencyCode; openingBalance: number }
   mainCurrency: CurrencyCode
   canMoveUp?: boolean
   canMoveDown?: boolean
@@ -35,7 +34,7 @@ export function WalletForm({
   const stored: WalletValues = {
     name: wallet?.name ?? '',
     currency: wallet?.currency ?? mainCurrency,
-    balance: wallet ? editableAmount(wallet.balance, wallet.currency) : '',
+    balance: wallet ? editableAmount(wallet.openingBalance, wallet.currency) : '',
   }
   const {
     register,
@@ -46,7 +45,6 @@ export function WalletForm({
     formState: { errors },
   } = useForm<WalletValues, unknown, WalletDraft>({
     // A field the user has not touched follows the stored wallet, which another tab may change.
-    // The balance is the opening balance until transactions exist.
     values: stored,
     resetOptions: { keepDirtyValues: true, keepErrors: true },
     resolver: checkResolver(checkWalletForm),
@@ -73,18 +71,10 @@ export function WalletForm({
 
   return (
     <form
-      className="grid max-w-md gap-5"
+      className="grid gap-5"
       onChange={() => clearErrors(['name', 'balance'])}
       onSubmit={(event) => void submit(event)}
     >
-      <div>
-        <h2 className="text-lg font-bold">{wallet?.name ?? 'New wallet'}</h2>
-        {wallet && (
-          <p className="mt-1 text-3xl font-bold">
-            <Amount minor={wallet.balance} currency={wallet.currency} />
-          </p>
-        )}
-      </div>
       <TextField
         label="Name"
         autoFocus={!wallet}

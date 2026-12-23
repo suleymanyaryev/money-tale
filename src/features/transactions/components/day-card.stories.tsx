@@ -8,7 +8,9 @@ import { DayCard } from './day-card'
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+  ['debt', { name: 'Debt', icon: 'handshake', color: 'indigo' }],
   ['transfer', { name: 'Transfer', icon: 'repeat', color: 'slate' }],
+  ['correction', { name: 'Correction', icon: 'coins', color: 'slate' }],
 ])
 const itemNames = new Map([
   ['potato', 'Potato'],
@@ -17,6 +19,7 @@ const itemNames = new Map([
 const people = [
   { id: 'wife', name: 'Wife' },
   { id: 'son', name: 'Son' },
+  { id: 'ali', name: 'Ali' },
 ]
 const tags = [
   { id: 'home-ag', name: 'home-ag' },
@@ -303,6 +306,26 @@ export const ATransfer = meta.story({
   },
 })
 
+const lent = row('b', {
+  categoryId: 'debt',
+  personIds: ['ali'],
+  amount: -50_000,
+  tagIds: ['gift'],
+  note: 'for the car',
+})
+const gotBack = row('c', { categoryId: 'debt', personIds: ['ali'], amount: 20_000 })
+
+export const DebtTransactions = meta.story({
+  args: { card: card([row('a', { note: 'airport' }), lent, gotBack], -2000) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('To Ali')).toBeVisible()
+    await expect(canvas.getByText('#gift · for the car · Cash')).toBeVisible()
+    await expect(canvas.getByText('−500.00 TMT')).not.toHaveClass('text-danger')
+    await expect(canvas.getByText('From Ali')).toBeVisible()
+    await expect(canvas.getByText('+200.00 TMT')).not.toHaveClass('text-good')
+  },
+})
+
 const exchanged = { ...transferHalf, tagIds: [], note: '' }
 const dollarsOut = row('b', {
   ...exchanged,
@@ -363,6 +386,26 @@ export const TheOtherWalletsHalf = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('From Cash')).toBeVisible()
     await expect(canvas.getByText('+520.00 TMT')).toBeVisible()
+  },
+})
+
+export const ACorrectionEachWay = meta.story({
+  args: {
+    card: card(
+      [
+        row('a', { categoryId: 'correction', amount: -1250 }),
+        row('b', { categoryId: 'correction', amount: 700, walletId: 'home' }),
+      ],
+      -550,
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: /Correction\s*Cash\s*−12\.50 TMT/ }),
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole('button', { name: /Correction\s*Home Balance\s*\+7\.00 TMT/ }),
+    ).toBeVisible()
   },
 })
 

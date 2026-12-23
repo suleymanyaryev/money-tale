@@ -702,6 +702,7 @@ describe.each(['out', 'into', 'fee'] as const)(
         date: '2026-12-19',
         walletId: 'cash',
         amount: 700,
+        direction: 'in',
         categoryId: 'taxi',
         itemId: 'potato',
         productId: 'chips',

@@ -219,6 +219,58 @@ export const ARefusedMoreOfATransfer = meta.story({
   },
 })
 
+const lent = row('lent', {
+  itemId: null,
+  categoryId: 'debt',
+  amount: -50_000,
+  personIds: ['wife'],
+  note: 'for the car',
+})
+const gotBack = row('back', {
+  itemId: null,
+  categoryId: 'debt',
+  amount: 195_000,
+  personIds: ['my-son'],
+  tagIds: ['home-ag'],
+  note: '',
+  date: '2026-12-17',
+  originalAmount: 10_000,
+  originalCurrency: 'USD',
+})
+
+export const DebtTransactions = meta.story({
+  args: { rows: [lent, gotBack, row('a', { ...packs, amount: -30_000 })] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('gridcell', { name: 'Debt' })).toHaveLength(2)
+    await expect(canvas.getByRole('gridcell', { name: '−500.00' })).toBeVisible()
+    await expect(canvas.getByText('+1,950.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('orig:100.00usd date:2026-12-17')).toBeVisible()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
+export const ARefusedDebtAmountWithNoSign = meta.story({
+  args: { rows: [row('a', {}), lent] },
+  beforeEach: () => {
+    useGrid.setState({
+      selected: { rowId: 'lent', col: gridFields.indexOf('amount') },
+      rejected: {
+        'lent:amount': {
+          text: '500',
+          reason: 'Add a sign: -500 is money out, +500 is money in.',
+        },
+      },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Not kept. Add a sign: -500 is money out, +500 is money in.'),
+    ).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '500' })).toBeInvalid()
+    await neverSideways(canvas.getByRole('grid'))
+  },
+})
+
 export const ARowNotSavedYet = meta.story({
   args: {
     rows: [

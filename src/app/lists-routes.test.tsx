@@ -30,6 +30,11 @@ vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
 }))
+// The debts of a person load more database modules, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/people', () => ({
   peopleUsesQuery: {},
   latestTransactionsOfPersonQuery: (latestOf: string) => ({ latestOf }),
@@ -100,6 +105,12 @@ it('draws the title and the tab row above the People list, with the tab current'
   const tab = screen.getByRole('link', { name: 'People' })
   expect(tab.getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('button', { name: /@Wife/ })).toBeTruthy()
+})
+
+it('opens a person by the URL', async () => {
+  await open('/lists/people?person=wife')
+  expect(await screen.findByRole('heading', { name: 'Wife' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page')
 })
 
 it('opens the People tab from its link', async () => {

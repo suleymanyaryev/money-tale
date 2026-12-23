@@ -1,7 +1,7 @@
 import { isBuiltInCategory } from '@/shared/category/built-in-categories'
 import type { CategoryRow } from './category-tree'
 
-/** As stored: only the built-in Transfer has no kind. */
+/** As stored: only the built-in Transfer, Debt and Correction have no kind. */
 export type StoredCategory = Omit<CategoryRow, 'kind'> & { kind: CategoryRow['kind'] | null }
 
 /** The ones the user manages. */

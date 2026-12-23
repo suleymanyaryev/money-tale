@@ -1,3 +1,4 @@
+import type { MoneyDirection } from '@/shared/money/direction'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -227,6 +228,8 @@ vi.mock('@/db/shops', () => ({ shopsQuery: queries.shops, addShop }))
 const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
+// The Wallets page loads with the wallets feature.
+vi.mock('@/db/debts', () => ({}))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 const saveRate = vi.hoisted(() => vi.fn())
 vi.mock('@/db/rates', () => ({
@@ -265,6 +268,7 @@ function saved(
   id: string,
   input: {
     amount: number
+    direction?: MoneyDirection
     categoryId: string | null
     itemId?: string | null
     productId?: string | null
@@ -287,7 +291,8 @@ function saved(
     walletId: string
   },
 ) {
-  const sign = input.categoryId === 'salary' || input.refund ? 1 : -1
+  const isIn = input.categoryId === 'salary' || input.refund || input.direction === 'in'
+  const sign = isIn ? 1 : -1
   return {
     id,
     date: input.date,
@@ -537,11 +542,21 @@ beforeEach(() => {
           return row
         }
         // The sign is the database's work and is tested there. Here it only has to be plausible.
-        const { categoryId, refund } = { ...row, ...change } as {
+        const {
+          categoryId,
+          refund: wasRefund,
+          direction,
+        } = { ...row, ...change } as {
           categoryId?: string
           refund?: number | boolean
+          direction?: MoneyDirection
         }
-        const sign = categoryId === 'salary' || refund ? 1 : -1
+        const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
+        const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
+        const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
+        const keptSign =
+          isCorrection || categoryId === 'debt' ? Math.sign(row.amount) : signOfCategory
+        const sign = direction ? { in: 1, out: -1 }[direction] : keptSign
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
         const toFinish = typeof change.toFinish === 'boolean' && {
@@ -4349,6 +4364,102 @@ describe('deleting from the list', () => {
   })
 })
 
+describe('a debt transaction', () => {
+  const today = 'Today 18 December 2026'
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('is read, saved with Enter and shown in the day card, and joins no total', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/de')
+    expect(offeredNames()).toEqual(['Debt'])
+    await user.type(quickLine(), 'bt @ali -500')
+    expect(box().getByText('Money out to Ali').nextSibling?.textContent).toBe('500.00 TMTtyped')
+    await user.keyboard('{Enter}')
+
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        categoryId: 'debt',
+        direction: 'out',
+        amount: 50_000,
+        personIds: ['ali'],
+      }),
+    )
+    expect(quickLine()).toHaveProperty('value', '')
+    const row = rowOf(today, /To Ali/)
+    expect(within(row).getByText('−500.00 TMT').className).not.toMatch(/text-(good|danger)/)
+    expect(within(grid()).getByText('@Ali')).toBeTruthy()
+    // The taxi and the day's total.
+    expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
+    expect(screen.getByText('2', { selector: 'b' }).parentElement?.textContent).toContain(
+      '20.00 TMT out',
+    )
+
+    await user.selectOptions(wallets(), 'cash')
+    expect(within(day(today)).getByText('−520.00 TMT')).toBeTruthy()
+  })
+
+  it.each([
+    ['/debt @ali 500', 'Nothing saved. Add a sign: -500 is money out, +500 is money in'],
+    ['/debt @ali @wife -500', 'Nothing saved. A debt transaction has one person'],
+  ])('is not saved from %s, with the reason', async (text, reason) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), text)
+    await user.keyboard('{Enter}')
+
+    expect(statusText()).toBe(reason)
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(textarea().value).toBe(text)
+  })
+
+  it('is made with a new person by “Create …”, and from one of several pasted lines', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/debt @Guwanch{Tab}')
+    expect(addPerson).toHaveBeenCalledWith('Guwanch')
+    await user.keyboard('+300{Enter}')
+    expect(rowOf(today, /From Guwanch/)).toBeTruthy()
+
+    await user.click(quickLine())
+    await user.paste(joined('/taxi 5', '/debt @ali +200', '/debt @ali 7'))
+    expect(rowOf(today, /From Ali/).textContent).toContain('+200.00 TMT')
+    expect(textarea().value).toBe('/debt @ali 7')
+  })
+
+  it('is refused and not offered while a receipt is open, nor can one be added to it', async () => {
+    stored.receipts = { r1: receiptOf('r1') }
+    stored.openReceipt = stored.receipts.r1
+    stored.rows = [
+      lineOf('milk', 'r1', 1),
+      entry('lent', '2026-12-17', 'cash', -500, { categoryId: 'debt', personIds: '["ali"]' }),
+    ]
+    const user = startWithPalette()
+    await user.type(quickLine(), '/')
+    expect(offeredNames()).not.toContain('Debt')
+    await user.type(quickLine(), 'debt @ali -500{Enter}')
+    expect(
+      screen.getByText(
+        'Nothing saved. A receipt holds only what was bought. Close it to type a debt.',
+      ),
+    ).toBeTruthy()
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /To Ali/ }))
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+  })
+})
+
 const pane = () => screen.getByRole('region', { name: 'Transaction' })
 const fields = () => within(pane()).getByRole('grid', { name: 'Fields' })
 const fieldRow = (name: string) =>
@@ -5019,6 +5130,220 @@ async function edit(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.keyboard('{Enter}')
 }
 
+/** Opens the debt transaction in the list with the keyboard. */
+async function openedDebt() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  await choose(user, /To Ali/)
+  await user.keyboard('{Enter}')
+  return user
+}
+
+describe('the details of a debt transaction', () => {
+  beforeEach(() => {
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+    stored.rows = [
+      entry('lent', '2026-12-18', 'cash', -50_000, {
+        categoryId: 'debt',
+        personIds: '["ali"]',
+        note: 'for the car',
+      }),
+    ]
+  })
+
+  it('are a field for every fact it has, and no others', async () => {
+    await openedDebt()
+
+    expect(within(pane()).getByRole('heading', { name: 'Debt' })).toBeTruthy()
+    expect(
+      within(fields())
+        .getAllByRole('rowheader')
+        .map(({ textContent: name }) => [name, text(name), storedOf(name)]),
+    ).toEqual([
+      ['Person', '@Ali', '1 linked'],
+      ['Amount', '−500.00 TMT', '−500.00 TMT, money out'],
+      ['Wallet', 'Cash', 'TMT'],
+      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/), '2026-12-18'],
+      ['Original amount', 'none', 'none'],
+      ['Tags', 'none', 'none'],
+      ['Note', 'for the car', 'kept as typed, 11 characters'],
+    ])
+    expect(current()).toBe(valueOf('Person'))
+    expect(
+      within(pane()).getByText('/Debt @Ali -500.00 $Cash date:2026-12-18 ; for the car'),
+    ).toBeTruthy()
+  })
+
+  it('take an amount only with its sign, which says which way the money moved', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Amount')
+    expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '-500.00')
+    await user.keyboard('200{Enter}')
+    expect(text('Amount')).toBe('200 · Add a sign: -500 is money out, +500 is money in.')
+    expect(storedOf('Amount')).toBe('not kept')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    // The edit starts again from what was refused.
+    await user.keyboard('{Enter}{Home}+{Enter}')
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('lent', {
+      amount: 20_000,
+      direction: 'in',
+    })
+    expect(text('Amount')).toBe('+200.00 TMT')
+    expect(storedOf('Amount')).toBe('+200.00 TMT, money in')
+  })
+
+  it('take exactly one person', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Person')
+    await user.clear(screen.getByLabelText('Edit person'))
+    await user.keyboard('{Enter}')
+    expect(text('Person')).toContain('A debt transaction has exactly one person.')
+    await user.keyboard('{Enter}@ali @wife{Enter}')
+    expect(text('Person')).toBe('@ali @Wife · A debt transaction has exactly one person.')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit person'))
+    await user.keyboard('@wife{Enter}')
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('lent', { personIds: ['wife'] })
+    expect(text('Person')).toBe('@Wife')
+  })
+
+  it('change the other fields by keyboard as on any row, without the direction', async () => {
+    const user = await openedDebt()
+
+    await edit(user, 'Wallet')
+    // Tab keeps the value and goes on.
+    await user.keyboard('card{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { walletId: 'card' })
+    expect(current()).toBe(valueOf('Date'))
+    await user.keyboard('{Enter}12-17{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { date: '2026-12-17' })
+    await user.keyboard('{Enter}25 usd{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', {
+      originalAmount: 2500,
+      originalCurrency: 'USD',
+    })
+    await user.keyboard('{Enter}#gift{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { tagIds: ['gift'] })
+    await user.keyboard('{Enter}for the house{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('lent', { note: 'for the house' })
+  })
+
+  it('are never those of an ordinary transaction, which is refused Debt as its category', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}debt{Enter}')
+
+    expect(text('Category')).toBe(
+      'debt · For a debt, type /debt, a person and a signed amount in the quick line.',
+    )
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+})
+
+const fieldTitles = () =>
+  within(fields())
+    .getAllByRole('rowheader')
+    .map((header) => header.textContent)
+
+describe('the details of a correction', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('cash', 'Cash', 100_000)]
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('salary', 'Salary', { kind: 'income' }),
+      category('correction', 'Correction', { kind: null }),
+    ]
+    stored.rows = [
+      entry('missing', '2026-12-18', 'cash', -1250, { categoryId: 'correction' }),
+      entry('found', '2026-12-17', 'cash', 700, { categoryId: 'correction' }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  })
+
+  it('are the ordinary ones, with no Refund row and no quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+
+    expect(valueOf('Category').textContent).toBe('Correction')
+    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(fieldTitles()).toEqual([
+      'Item',
+      'Category',
+      'Amount',
+      'Quantity',
+      'Before discount',
+      'Period',
+      'Original amount',
+      'Wallet',
+      'People',
+      'Tags',
+      'Event',
+      'Shop',
+      'Date',
+      'Note',
+      'To finish',
+      'Receipt',
+    ])
+    expect(within(pane()).queryByText('As a quick line')).toBeNull()
+  })
+
+  it('keep a refused category in the row, and take another one with the amount unchanged', async () => {
+    const reason = 'This correction is money out, so it needs an expense category.'
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+
+    changeTransaction.mockRejectedValueOnce(new IntegrityError(reason))
+    await user.keyboard('{Enter}j{Enter}Salary{Enter}')
+    expect(valueOf('Category').textContent).toBe(`Salary · ${reason}`)
+
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('Taxi{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('missing', { categoryId: 'taxi' })
+    expect(valueOf('Category').textContent).toBe('Taxi')
+    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(fieldTitles()).toContain('Refund')
+    expect(within(pane()).getByText('12.50 /Taxi $Cash date:2026-12-18')).toBeTruthy()
+  })
+
+  it('show found money given an expense category as a refund', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/, 'Yesterday 17 December 2026')
+    await user.keyboard('{Enter}j{Enter}Taxi{Enter}')
+
+    expect(storedOf('Amount')).toBe('+7.00 TMT, money in')
+    expect(valueOf('Refund').textContent).toBe('yes')
+  })
+
+  it('take an amount without a sign', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+    expect(valueOf('Amount').textContent).toBe('12.50')
+    await user.keyboard('{Enter}jj{Enter}9{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('missing', { amount: 900 })
+    expect(storedOf('Amount')).toBe('−9.00 TMT, money out')
+  })
+})
+
 describe('the details of a transfer', () => {
   const today = 'Today 18 December 2026'
   beforeEach(() => {
@@ -5461,6 +5786,144 @@ describe('a transfer in the batch grid', () => {
     await user.keyboard('{Enter}> $card{Enter}')
     expect(screen.getByText(/^Not kept\. Only \?, date:/)).toBeTruthy()
     expect(addTransfer).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a debt transaction in the batch grid', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+  })
+
+  it('is a row in the same columns, with empty cells for what it never has', async () => {
+    await entered('/debt @ali +200 $card #gift orig:10usd date:12-17')
+
+    expect(gridTexts()).toEqual([
+      [
+        ...Array.from({ length: 6 }, () => ''),
+        '+200.00',
+        'Debt',
+        'Card',
+        '@Ali',
+        '#gift',
+        '',
+        '',
+        'orig:10.00usd date:2026-12-17',
+      ],
+    ])
+    expect(within(grid()).getByText('+200.00 TMT').className).not.toContain('text-good')
+  })
+
+  it('has the keys pass over what cannot be edited, sideways and up and down', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500 #gift orig:10usd', '/taxi 7')
+    await prefix(user, '2')
+    await user.keyboard('j')
+    expect(selectedRow().textContent).toContain('−7.00')
+
+    await user.keyboard('klllllj')
+    const walked = [selectedCell().textContent]
+    for (let step = 0; step < 6; step++) {
+      await user.keyboard('l')
+      walked.push(selectedCell().textContent)
+    }
+    const cells = ['−500.00', 'Cash', '@Ali', '#gift', '', 'orig:10.00usd', 'orig:10.00usd']
+    expect(walked).toEqual(cells)
+  })
+
+  it('is where Tab enters the grid when it is the first row', async () => {
+    const user = await entered('/debt @ali -500')
+    await prefix(user, '2')
+    expect(selectedCell().textContent).toBe('−500.00')
+  })
+
+  it('is fixed cell by cell, and never loses its sign or its person', async () => {
+    const user = await entered('/debt @ali -500')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}600{Enter}')
+    expect(
+      screen.getByText('Not kept. Add a sign: -500 is money out, +500 is money in.'),
+    ).toBeTruthy()
+    expect(selectedCell().textContent).toBe('600')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('+600{Enter}')
+    expect(screen.queryByText(/^Not kept/)).toBeNull()
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 60_000, direction: 'in' })
+    expect(selectedCell().textContent).toBe('+600.00')
+
+    await user.keyboard('ll{Enter}{Control>}a{/Control}@ali @wife {Enter}')
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    await user.keyboard('{Backspace}{Enter}')
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    expect(changeTransaction).toHaveBeenCalledOnce()
+    await user.keyboard('{Enter}@wife {Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { personIds: ['wife'] })
+
+    await user.keyboard('{Enter}#gift {Tab}{Enter}for the car{Tab}{Enter}shop:Ak_gaya {Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { note: 'for the car' })
+    expect(screen.getByText('Not kept. Only orig: and date: go in More.')).toBeTruthy()
+    await user.keyboard('{Backspace}orig:5usd date:12-17{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      originalAmount: 500,
+      originalCurrency: 'USD',
+      date: '2026-12-17',
+    })
+    expect(gridTexts()[0]).toEqual([
+      ...Array.from({ length: 6 }, () => ''),
+      '+600.00',
+      'Debt',
+      'Cash',
+      '@Wife',
+      '#gift',
+      '',
+      'for the car',
+      'orig:5.00usd date:2026-12-17',
+    ])
+  })
+
+  it('is not repeated, and no other row becomes one', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500')
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(gridTexts()).toHaveLength(2)
+
+    await user.keyboard('{Alt>}r{/Alt}')
+    await waitFor(() => expect(gridTexts()).toHaveLength(3))
+    await user.keyboard('{Escape}')
+    const reason =
+      'Not kept. For a debt, type /debt, a person and a signed amount in the quick line.'
+    for (const row of [1, 3]) {
+      const cells = within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')
+      const cell = cells[columnAt('Category')]!
+      await user.click(cell)
+      await user.keyboard('{Backspace}Debt')
+      expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+      await user.keyboard('{Enter}')
+      // Enter moved to the row below.
+      await user.click(cell)
+      expect(cell.textContent).toBe('Debt')
+      expect(screen.getByText(reason)).toBeTruthy()
+    }
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('is deleted from the grid, and undo puts it back in its place', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500', '/taxi 7')
+    const before = gridTexts()
+    await prefix(user, '2')
+    await user.keyboard('lllllj')
+
+    await prefix(user, 'd')
+    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith('t2')
+    expect(gridTexts()).toEqual([before[0], before[2]])
+
+    await prefix(user, 'u')
+    expect(gridTexts()).toEqual(before)
   })
 })
 
@@ -6998,6 +7461,13 @@ describe('moving a line out of and into a receipt', () => {
     expect(await offeredFor(user, 'out of the receipt')).toEqual([])
     expect(await offeredFor(user, 'open receipt')).toEqual([putIn])
     await prefix(user, 'r')
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+  })
+
+  it('is not offered for a correction', async () => {
+    stored.rows = [entry('missing', '2026-12-17', 'cash', -500, { categoryId: 'correction' })]
+    const user = startWithPalette()
     await user.click(screen.getByRole('button', { name: /5.00/ }))
     expect(await offeredFor(user, 'open receipt')).toEqual([])
   })

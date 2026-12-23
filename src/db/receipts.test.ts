@@ -183,11 +183,12 @@ describe('the open receipt', () => {
     ])
   })
 
-  it('refuses a line in the Transfer category and stores nothing', async () => {
+  it.each([
+    ['transfer', 'Transfer is only for'],
+    ['correction', 'Correction is only made by counting a wallet.'],
+  ])('refuses a line in the category %s and stores nothing', async (categoryId, reason) => {
     await startReceipt(header)
-    await expect(addReceiptLine(line({ categoryId: 'transfer' }))).rejects.toThrow(
-      /Transfer is only for/,
-    )
+    await expect(addReceiptLine(line({ categoryId }))).rejects.toThrow(reason)
     expect(await stored()).toEqual([])
     expect(await receipts()).toEqual([])
   })
@@ -1156,6 +1157,18 @@ describe('adding a transaction to the open receipt', () => {
     expect(await everything()).toEqual(before)
   })
 
+  it('is refused for a correction', async () => {
+    const { id } = await single()
+    await tx.execute("UPDATE transactions SET category_id = 'correction' WHERE id = ?", [id])
+    await startReceipt(header)
+    const before = await everything()
+
+    await expect(addToReceipt(id)).rejects.toThrow(
+      'A receipt holds only what was bought, not a correction.',
+    )
+    expect(await everything()).toEqual(before)
+  })
+
   it('is refused for one already in a receipt, with none open, and for a day with no rate', async () => {
     const { id } = await single()
     await expect(addToReceipt(id)).rejects.toThrow('No receipt is open')
@@ -1165,6 +1178,19 @@ describe('adding a transaction to the open receipt', () => {
     await startReceipt(header)
     await addToReceipt(id)
     await expect(addToReceipt(id)).rejects.toThrow('This transaction is already in a receipt.')
+  })
+
+  it('is refused for a debt transaction, which cannot be typed as a line either', async () => {
+    await tx.execute("INSERT INTO people (id, name) VALUES ('ali', 'Ali')")
+    await tx.execute("INSERT INTO categories (id, name, archived) VALUES ('debt', 'Debt', 0)")
+    const debt = { categoryId: 'debt', direction: 'out' as const, personIds: ['ali'] }
+    const lent = await addTransaction(line({ walletId: 'cash', shopId: null, ...debt }))
+    await startReceipt(header)
+
+    const reason = 'A receipt holds only what was bought, not a debt transaction.'
+    await expect(addToReceipt(lent.id)).rejects.toThrow(reason)
+    await expect(addReceiptLine(line(debt))).rejects.toThrow(reason)
+    expect(await receipts()).toEqual([])
   })
 
   it('is not undone when the line has changed or gone since, or its old shop has', async () => {

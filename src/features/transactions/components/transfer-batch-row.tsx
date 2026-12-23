@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import { rejectionKey, type GridRow } from '../logic/cell-value'
 import { storedLook } from '../logic/column-looks'
-import { signedAmount } from '../logic/amount-text'
+import { signedAmount } from '@/shared/money/amount-text'
 import { transferCells, transferCellText } from '../logic/transfer-cells'
 import { walletsOf, type Transfer } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
@@ -69,8 +69,7 @@ export function TransferBatchRow({
             text={transferCellText(transfer, cell, lists)}
             look={undefined}
             currency={from.currency}
-            // As on a receipt, so More suggests no shop, and no event in a folded grid.
-            lists={{ ...editorLists, onReceipt: true, folded: false }}
+            lists={{ ...editorLists, noNamesInMore: true }}
             proposal={undefined}
             onEnd={(end, key) => onEnd(field, end, key)}
             focusRef={focusRef}

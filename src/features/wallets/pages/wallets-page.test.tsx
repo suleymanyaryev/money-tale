@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { calendarDate } from '@/shared/date/calendar-date'
 import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
@@ -14,6 +15,7 @@ import { WalletsPage } from './wallets-page'
 const stored = vi.hoisted(() => ({
   wallets: undefined as unknown[] | undefined,
   rates: [] as { currency: string; rate: number }[],
+  debts: [] as unknown[],
 }))
 const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
@@ -22,11 +24,25 @@ const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
 const restoreWallet = vi.hoisted(() => vi.fn<(row: unknown) => Promise<void>>())
 
+const countWallet = vi.hoisted(() =>
+  vi.fn<(count: unknown) => Promise<{ id: string; amount: number } | undefined>>(),
+)
+const undoAdd = vi.hoisted(() => vi.fn<(added: unknown) => Promise<void>>())
+
 const walletsQuery = vi.hoisted(() => ({}))
+const debtBalancesQuery = vi.hoisted(() => ({}))
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: unknown) => (query === walletsQuery ? stored.wallets : stored.rates),
+  useLiveQuery: (query: unknown) => {
+    if (query === debtBalancesQuery) {
+      return stored.debts
+    }
+    return query === walletsQuery ? stored.wallets : stored.rates
+  },
 }))
+vi.mock('@/db/debts', () => ({ debtBalancesQuery }))
+vi.mock('@/db/transactions', () => ({ undoAdd }))
 vi.mock('@/db/wallets', () => ({
+  countWallet,
   saveWallet,
   moveWallet,
   archiveWallet,
@@ -46,10 +62,17 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 
-const wallet = (id: string, name: string, currency: string, balance: number) => ({
+const wallet = (
+  id: string,
+  name: string,
+  currency: string,
+  balance: number,
+  openingBalance = balance,
+) => ({
   id,
   name,
   currency,
+  openingBalance,
   balance,
   archived: 0,
 })
@@ -57,12 +80,15 @@ const wallet = (id: string, name: string, currency: string, balance: number) => 
 beforeEach(() => {
   stored.wallets = []
   stored.rates = []
+  stored.debts = []
   saveWallet.mockReset().mockResolvedValue('saved-id')
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
   unarchiveWallet.mockReset().mockResolvedValue()
   deleteWallet.mockReset().mockResolvedValue({ id: '2', name: 'Card' })
   restoreWallet.mockReset().mockResolvedValue()
+  countWallet.mockReset().mockResolvedValue({ id: 'correction-1', amount: -1250 })
+  undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
   useChosenWallet.setState({ chosen: undefined })
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -177,6 +203,38 @@ describe('the list', () => {
   })
 })
 
+const debts = () => screen.queryByRole('link', { name: /Owed to you/ })
+
+describe('the totals of the debts', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 1000)]
+  })
+
+  it('are not there when nobody owes anything', () => {
+    render(<WalletsPage />)
+    expect(debts()).toBeNull()
+  })
+
+  it('are one link to the Debts page, and no part of the total of the wallets', () => {
+    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.debts = [
+      { currency: 'TMT', debt: 35_000 },
+      { currency: 'USD', debt: -12_000 },
+    ]
+    render(<WalletsPage />)
+    expect(debts()?.textContent).toBe('Owed to you350.00 TMTOwed by you2,340.00 TMT')
+    expect(debts()?.getAttribute('href')).toBe('/debts')
+    expect(screen.getByLabelText('Total').textContent).toBe('10.00 TMT')
+  })
+
+  it('name a currency with no rate', () => {
+    stored.debts = [{ currency: 'USD', debt: -12_000 }]
+    render(<WalletsPage />)
+    expect(debts()?.textContent).toBe('Owed to you0.00 TMTOwed by you0.00 TMT')
+    expect(screen.getByText('USD not included, no rate.')).toBeTruthy()
+  })
+})
+
 async function openNewForm() {
   const user = userEvent.setup()
   render(<WalletsPage />)
@@ -250,8 +308,8 @@ describe('the form for a new wallet', () => {
 })
 
 describe('the form for an existing wallet', () => {
-  it('shows its values and balance, and saves a correction to the same wallet', async () => {
-    stored.wallets = [wallet('1', 'Cash', 'USD', -184_050)]
+  it('shows its values, and saves a changed opening balance to the same wallet', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'USD', 500, -184_050)]
     const user = userEvent.setup()
     render(<WalletsPage />)
     await user.click(screen.getByRole('button', { name: /Cash/ }))
@@ -269,6 +327,33 @@ describe('the form for an existing wallet', () => {
       name: 'Cash',
       currency: 'USD',
       openingBalance: 2000,
+    })
+  })
+
+  it('shows the balance beside the name, and saves the opening balance it had', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 7500, 10_000)]
+    saveWallet.mockResolvedValue('1')
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByText('75.00 TMT')).toBeTruthy()
+    expect(pane.getByLabelText<HTMLInputElement>('Opening balance').value).toBe('100.00')
+
+    await user.click(pane.getByRole('button', { name: 'Save' }))
+    expect(saveWallet).toHaveBeenLastCalledWith({
+      id: '1',
+      name: 'Cash',
+      currency: 'TMT',
+      openingBalance: 10_000,
+    })
+    await user.type(pane.getByLabelText('Name'), 's{Enter}')
+    expect(saveWallet).toHaveBeenLastCalledWith({
+      id: '1',
+      name: 'Cashs',
+      currency: 'TMT',
+      openingBalance: 10_000,
     })
   })
 
@@ -629,5 +714,111 @@ describe('panes', () => {
     await user.keyboard('{Control>}b{/Control}')
     expect(screen.getByRole('button', { name: /New/ }).textContent).toContain('Ctrl+B N')
     act(() => useCommandStore.setState({ armed: false }))
+  })
+})
+
+const openCount = async () => {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  await user.keyboard('{Enter}')
+  await prefix(user, 'm')
+  return user
+}
+const countedField = () => screen.getByLabelText<HTMLInputElement>('Really in it')
+const difference = () => within(screen.getByRole('form', { name: 'Count' })).getByRole('status')
+const countButton = () => screen.getByRole('button', { name: /^Count/ })
+
+describe('counting a wallet', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      wallet('1', 'Cash', 'TMT', 41_250),
+      wallet('2', 'Card', 'TMT', 0),
+      { ...wallet('3', 'Old', 'TMT', 0), archived: 1 },
+    ]
+  })
+
+  it('records what is typed by keyboard, dated today, with an undo that deletes it', async () => {
+    const user = await openCount()
+    expect(hasFocus(countedField())).toBe(true)
+    expect(difference().textContent).toBe('—')
+
+    await user.keyboard('300+80+20')
+    expect(difference().textContent).toBe('−12.50 TMT')
+    await user.keyboard('{Enter}')
+
+    expect(countWallet.mock.calls).toEqual([
+      [{ walletId: '1', counted: 40_000, date: calendarDate(new Date()) }],
+    ])
+    expect(saveWallet).not.toHaveBeenCalled()
+    expect(useUndoStore.getState().message?.text).toBe('Correction of −12.50 TMT recorded')
+    expect(hasFocus(countButton())).toBe(true)
+
+    await useUndoStore.getState().message?.action?.()
+    expect(undoAdd).toHaveBeenCalledWith({ id: 'correction-1', amount: -1250 })
+  })
+
+  it('says that the wallet agrees, with nothing to undo', async () => {
+    countWallet.mockResolvedValueOnce(undefined)
+    const user = await openCount()
+    await user.keyboard('412.50')
+    expect(difference().textContent).toBe('Agrees')
+    await user.keyboard('{Enter}')
+    expect(useUndoStore.getState().message).toEqual({
+      text: 'Cash agrees. Nothing recorded.',
+      action: undefined,
+    })
+  })
+
+  it.each(['12abc', '1.234'])('keeps %s with the reason, and records nothing', async (text) => {
+    const user = await openCount()
+    await user.keyboard(text + '{Enter}')
+    expect(countedField().value).toBe(text)
+    expect(countedField().getAttribute('aria-invalid')).toBe('true')
+    expect(difference().textContent).toMatch(/^(Type a number|Use at most 2 decimals)/)
+    expect(countWallet).not.toHaveBeenCalled()
+  })
+
+  it('does not take an empty field as an empty wallet', async () => {
+    const user = await openCount()
+    await user.keyboard('{Enter}')
+    expect(countWallet).not.toHaveBeenCalled()
+  })
+
+  it('closes on Esc, with the keyboard back on Count', async () => {
+    const user = await openCount()
+    await user.keyboard('400{Escape}')
+    expect(screen.queryByRole('form', { name: 'Count' })).toBeNull()
+    expect(hasFocus(countButton())).toBe(true)
+    expect(countWallet).not.toHaveBeenCalled()
+
+    await user.click(countButton())
+    expect(countedField().value).toBe('')
+  })
+
+  it('keeps what was typed when it is refused, with the reason', async () => {
+    countWallet.mockRejectedValueOnce(new IntegrityError('No USD rate on 23 Dec'))
+    const user = await openCount()
+    await user.keyboard('400{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('No USD rate on 23 Dec')
+    expect(countedField().value).toBe('400')
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Count' })).toBeNull())
+  })
+
+  it('does not stay open for the next wallet', async () => {
+    const user = await openCount()
+    await user.click(screen.getByRole('button', { name: /Card/ }))
+    expect(screen.queryByRole('form', { name: 'Count' })).toBeNull()
+    expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
+  it('is not there for an archived or a new wallet', () => {
+    useChosenWallet.setState({ chosen: '3' })
+    render(<WithCommands />)
+    expect(screen.queryByRole('button', { name: /^Count/ })).toBeNull()
+    act(() => useChosenWallet.setState({ chosen: 'new' }))
+    expect(screen.queryByRole('button', { name: /^Count/ })).toBeNull()
   })
 })

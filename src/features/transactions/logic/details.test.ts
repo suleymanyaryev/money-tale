@@ -212,6 +212,7 @@ describe('as a quick line', () => {
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
       { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' as const },
+      { id: 'debt', name: 'Debt', kind: null },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT' as const },
@@ -259,6 +260,39 @@ describe('as a quick line', () => {
 
   it('is written in the shorthand', () => {
     expect(readBack({}).text).toBe('Potato 20.00 /Taxi $Cash date:2026-12-18 ; airport')
+  })
+
+  it.each([
+    [
+      { amount: -195_000, originalAmount: -10_000, originalCurrency: 'USD' as const },
+      '/Debt @My_wife -1950.00 $Cash orig:100.00usd #home-ag date:2026-12-18 ; the car',
+      { amount: 195_000, direction: 'out', originalAmount: 10_000, originalCurrency: 'USD' },
+    ],
+    [
+      { amount: 20_050 },
+      '/Debt @My_wife +200.50 $Cash #home-ag date:2026-12-18 ; the car',
+      { amount: 20_050, direction: 'in', originalAmount: null, originalCurrency: null },
+    ],
+  ])('writes a debt transaction with its sign, and reads it back: %j', (changes, line, amounts) => {
+    const { text, reading } = readBack({
+      categoryId: 'debt',
+      itemId: null,
+      personIds: ['my-wife'],
+      tagIds: ['home-ag'],
+      note: 'the car',
+      ...changes,
+    })
+    expect(text).toBe(line)
+    expect(reading.draft).toMatchObject({
+      ...amounts,
+      categoryId: 'debt',
+      walletId: 'cash',
+      personIds: ['my-wife'],
+      tagIds: ['home-ag'],
+      date: '2026-12-18',
+      note: 'the car',
+      toFinish: false,
+    })
   })
 
   it('reads back to the same fields', () => {

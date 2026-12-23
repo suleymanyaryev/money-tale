@@ -1,7 +1,10 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import type { Quantity, QuantityOrNone } from '@/shared/quantity/quantity'
 import { takePercentOff } from './percent-off'
+import { missingOnDebt, readDebt } from './read-debt'
 import {
   first,
   readNumber,
@@ -22,6 +25,8 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   walletId: string
   /** Unsigned minor units of the wallet's currency. */
   amount: number
+  /** Only of a debt transaction. */
+  direction?: MoneyDirection
   categoryId: string | null
   itemId: string | null
   productId: string | null
@@ -49,6 +54,8 @@ interface ReadFields extends QuantityOrNone, PeriodOrNone {
   currency: CurrencyCode
   /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
+  /** From the sign of the amount on a debt line. */
+  direction?: MoneyDirection
   /** Minor units, when a price per unit is typed. */
   pricePerUnit?: number
   priceBeforeDiscount: number | null
@@ -187,7 +194,7 @@ export function readQuickLine({
     return { pieces: [], cannotSave: 'Choose a wallet', warnings: [] }
   }
 
-  const { slots, typing } = readSlots(
+  const { slots, typing: typedLast } = readSlots(
     text,
     wordsOf(text),
     {
@@ -211,6 +218,7 @@ export function readQuickLine({
   const currency =
     wallets.find((wallet) => wallet.id === typedWallet?.id)?.currency ?? topWallet.currency
   const arrow = first(named, 'arrow')
+  const onDebt = first(named, 'category')?.id === debtCategory.id
   const toWallet =
     arrow &&
     first(
@@ -218,55 +226,30 @@ export function readQuickLine({
       'wallet',
     )
   const toCurrency = wallets.find((wallet) => wallet.id === toWallet?.id)?.currency
-  const labelOf = ({ kind, start }: Piece) => {
-    if (!arrow || kind !== 'wallet') {
-      return oneOf[kind]
-    }
-    return start < arrow.start ? 'wallet before >' : 'wallet after >'
-  }
-  const earlier = new Map<string, Piece>()
-  const single = slots
-    .flatMap((slot) =>
-      'text' in slot
-        ? [
-            readNumber(slot, {
-              currency,
-              toCurrency,
-              mainCurrency,
-              quantity: typedQuantity,
-              onTransfer: arrow !== undefined,
-            }),
-          ]
-        : slot,
-    )
-    .map((piece): Piece => {
-      const label = labelOf(piece)
-      if (!label) {
-        return piece
-      }
-      const before = earlier.get(label)
-      if (before) {
-        return repeats(before, piece)
-          ? piece
-          : {
-              kind: 'unreadable',
-              start: piece.start,
-              end: piece.end,
-              reason: `A line has one ${label}.`,
-            }
-      }
-      earlier.set(label, piece)
-      return piece
-    })
+  const all = slots.flatMap((slot) =>
+    'text' in slot
+      ? [
+          readNumber(slot, {
+            currency,
+            toCurrency,
+            mainCurrency,
+            quantity: typedQuantity,
+            onTransfer: arrow !== undefined,
+            onDebt,
+          }),
+        ]
+      : slot,
+  )
+  const once = refuseRepeats(all, arrow?.start)
 
   if (arrow) {
     return readTransfer({
       text,
-      pieces: single,
-      typing,
+      pieces: once,
+      typing: typedLast,
       arrow: arrow.start,
       nouns: oneOf,
-      tags: keepOnce(text, single, 'tag'),
+      tags: keepOnce(text, once, 'tag'),
       currency,
       toCurrency,
       mainCurrency,
@@ -275,6 +258,8 @@ export function readQuickLine({
     })
   }
 
+  const typed = { pieces: once, typing: typedLast }
+  const { pieces: single, typing } = onDebt ? readDebt(text, typed, receipt !== undefined) : typed
   const amount = first(single, 'amount')
   const discount = readDiscount(first(single, 'discount'), amount?.minor)
   const productId = first(single, 'product')?.id
@@ -324,6 +309,7 @@ export function readQuickLine({
   const fields: ReadFields = {
     currency,
     amount: discount.paid ?? amount?.minor,
+    direction: amount?.direction,
     pricePerUnit: amount?.pricePerUnit,
     priceBeforeDiscount: discount.before ?? null,
     percentOff: discount.percentOff,
@@ -355,18 +341,17 @@ export function readQuickLine({
   }
 
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
-  const cannotSave = problem?.reason ?? archivedReason(fields.walletId, topWallet)
-  if (cannotSave) {
+  const cannotSave =
+    problem?.reason ?? archivedReason(fields.walletId, topWallet) ?? missingOn(fields)
+  if (cannotSave || fields.amount === undefined) {
     return { pieces, typing, fields, cannotSave, warnings }
-  }
-  if (fields.amount === undefined) {
-    return { pieces, typing, fields, cannotSave: 'Add an amount', warnings }
   }
   const draft: TransactionLine = {
     kind: 'transaction',
     date: fields.date,
     walletId: fields.walletId,
     amount: fields.amount,
+    direction: fields.direction,
     categoryId: fields.categoryId,
     itemId: fields.itemId,
     productId: fields.productId,
@@ -389,6 +374,39 @@ export function readQuickLine({
     periodEnd: fields.periodEnd,
   }
   return { pieces, typing, fields, draft, warnings }
+}
+
+/** `arrow` is where `>` stands. */
+function refuseRepeats(pieces: Piece[], arrow: number | undefined) {
+  const labelOf = ({ kind, start }: Piece) => {
+    if (arrow === undefined || kind !== 'wallet') {
+      return oneOf[kind]
+    }
+    return start < arrow ? 'wallet before >' : 'wallet after >'
+  }
+  const earlier = new Map<string, Piece>()
+  return pieces.map((piece): Piece => {
+    const label = labelOf(piece)
+    if (!label) {
+      return piece
+    }
+    const before = earlier.get(label)
+    if (before) {
+      const { start, end } = piece
+      return repeats(before, piece)
+        ? piece
+        : { kind: 'unreadable', start, end, reason: `A line has one ${label}.` }
+    }
+    earlier.set(label, piece)
+    return piece
+  })
+}
+
+function missingOn({ amount, categoryId, direction, personIds }: ReadFields) {
+  if (amount === undefined) {
+    return 'Add an amount'
+  }
+  return categoryId === debtCategory.id ? missingOnDebt(direction, personIds) : undefined
 }
 
 export function readCategory(

@@ -7,6 +7,7 @@ import type { Database } from './schema'
 import {
   insertLink,
   insertRow,
+  newRow,
   personIdsColumn,
   rateOn,
   readWallet,
@@ -258,54 +259,6 @@ async function changeRow(
   )
   return row
 }
-
-const newRow = async (
-  tx: WriteTx,
-  {
-    transferId,
-    date,
-    wallet,
-    amount,
-    categoryId,
-    note,
-    at,
-  }: {
-    transferId: string
-    date: string
-    wallet: Database['wallets']
-    amount: number
-    categoryId: string
-    note: string
-    at: string
-  },
-): Promise<Database['transactions']> => ({
-  id: crypto.randomUUID(),
-  date,
-  wallet_id: wallet.id,
-  amount,
-  rate: await rateOn(tx, wallet.currency, date),
-  category_id: categoryId,
-  item_id: null,
-  product_id: null,
-  note,
-  to_finish: 0,
-  created_at: at,
-  updated_at: at,
-  event_id: null,
-  shop_id: null,
-  receipt_id: null,
-  position: null,
-  price_before_discount: null,
-  quantity: null,
-  unit_id: null,
-  size_quantity: null,
-  size_unit_id: null,
-  period_start: null,
-  period_end: null,
-  original_amount: null,
-  original_currency: null,
-  transfer_id: transferId,
-})
 
 interface DeletedTransfer {
   rows: Database['transactions'][]

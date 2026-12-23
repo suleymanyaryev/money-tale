@@ -68,14 +68,14 @@ export function ListHeader({
             aria-pressed={tab.month === month}
             onClick={() => useList.setState({ month: tab.month })}
             className={cn(
-              'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap hover:bg-tint',
+              'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap hover:bg-tint max-sm:px-2',
               'aria-pressed:border-field aria-pressed:bg-surface aria-pressed:font-semibold',
             )}
           >
             {tab.title}
           </button>
         ))}
-        <span className="ml-auto flex gap-1 text-muted">
+        <span className="ml-auto flex gap-1 text-muted max-sm:hidden">
           <Kbd shortcut="[" />
           <Kbd shortcut="]" />
         </span>

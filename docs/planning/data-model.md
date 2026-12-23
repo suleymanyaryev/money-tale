@@ -164,7 +164,7 @@ What a row may hold, by kind (kept by `src/db`):
 | Ordinary | a category the user manages, or Commission picked by hand | `transfer_id` |
 | Transfer half | category Transfer and a `transfer_id` | item, product, quantity, shop, event, people, discount, original amount, period, receipt, "to finish" mark |
 | Fee | category Commission and a `transfer_id` | the same as a transfer half, and no tags or note |
-| Debt transaction | category Debt and exactly one person | item, product, quantity, shop, event, discount, period, receipt |
+| Debt transaction | category Debt and exactly one person | item, product, quantity, shop, event, discount, period, receipt, refund mark, "to finish" mark, typed rate |
 | Correction | category Correction | receipt, `transfer_id` |
 
 ## Receipts

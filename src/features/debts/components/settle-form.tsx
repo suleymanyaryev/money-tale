@@ -1,0 +1,84 @@
+import { useForm } from 'react-hook-form'
+import { useToday } from '@/shared/date/use-today'
+import { checkResolver } from '@/shared/form/check-resolver'
+import { editableAmount } from '@/shared/money/money'
+import { Select } from '@/shared/ui/select'
+import { TextField } from '@/shared/ui/text-field'
+import type { Balance } from '../logic/balance-words'
+import { checkSettleForm, type SettleDraft, type SettleValues } from '../logic/settle-form'
+import { DebtForm } from './debt-form'
+
+interface SettleFormProps {
+  name: string
+  balance: Balance
+  /** The active wallets of the currency of the balance. */
+  wallets: { id: string; name: string }[]
+  onSettle: (draft: SettleDraft) => Promise<void>
+  onCancel: () => void
+}
+
+export function SettleForm({
+  name,
+  balance: { currency, debt },
+  wallets,
+  onSettle,
+  onCancel,
+}: SettleFormProps) {
+  const today = useToday()
+  const proposed: SettleValues = {
+    walletId: wallets[0]?.id ?? '',
+    amount: editableAmount(Math.abs(debt), currency),
+    date: today,
+    note: '',
+  }
+  const form = useForm<SettleValues, unknown, SettleDraft>({
+    // An amount the user has not touched stays what is left, which another tab may change.
+    values: proposed,
+    resetOptions: { keepDirtyValues: true, keepErrors: true },
+    resolver: checkResolver((values: SettleValues) => checkSettleForm(values, currency)),
+    reValidateMode: 'onSubmit',
+  })
+  const {
+    register,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = form
+
+  return (
+    <DebtForm
+      form={form}
+      title={debt > 0 ? `${name} pays you back` : `You pay ${name} back`}
+      submitLabel="Record"
+      startField="amount"
+      problem={errors.root?.message}
+      saving={isSubmitting}
+      failure="The repayment could not be recorded."
+      onSave={onSettle}
+      onCancel={onCancel}
+    >
+      <div onChange={() => clearErrors()} className="grid items-start gap-3 sm:grid-cols-2">
+        {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
+        <Select
+          label={debt > 0 ? 'Into wallet' : 'From wallet'}
+          defaultValue={proposed.walletId}
+          {...register('walletId')}
+        >
+          {wallets.map((wallet) => (
+            <option key={wallet.id} value={wallet.id}>
+              {wallet.name}
+            </option>
+          ))}
+        </Select>
+        <TextField
+          label={`Amount, ${currency}`}
+          autoComplete="off"
+          inputMode="decimal"
+          error={errors.amount?.message}
+          {...register('amount')}
+        />
+        <TextField label="Date" type="date" {...register('date')} />
+        <TextField label="Note" autoComplete="off" {...register('note')} />
+      </div>
+    </DebtForm>
+  )
+}

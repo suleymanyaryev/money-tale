@@ -51,6 +51,21 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 5,
+    up: async (tx) => {
+      const now = new Date().toISOString()
+      for (const [id, name, icon, color] of [
+        ['debt', 'Debt', 'handshake', 'indigo'],
+        ['correction', 'Correction', 'coins', 'slate'],
+      ]) {
+        await tx.execute(
+          'INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, 0, ?, ?)',
+          [id, name, icon, color, now, now],
+        )
+      }
+    },
+  },
 ]
 
 export class DatabaseTooNewError extends Error {

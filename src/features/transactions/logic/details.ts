@@ -1,8 +1,9 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
-import { signedAmount } from './amount-text'
+import { signedAmount } from '@/shared/money/amount-text'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
@@ -11,6 +12,8 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
+import { editableSignedAmount } from './signed-amount'
+import { isDebt } from './is-debt'
 
 export const detailFields = [
   'item',
@@ -36,6 +39,16 @@ export const detailFields = [
   'receipt',
 ] as const
 export type DetailField = (typeof detailFields)[number]
+
+export const debtDetailFields = [
+  'people',
+  'amount',
+  'wallet',
+  'date',
+  'original amount',
+  'tags',
+  'note',
+] satisfies DetailField[]
 
 const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
@@ -88,7 +101,7 @@ export const detailDate = (date: string) =>
 interface StoredContext {
   currency: CurrencyCode
   mainCurrency: CurrencyCode
-  /** Missing when the transaction has no category, null for the built-in Transfer. */
+  /** Missing when the transaction has no category, null for the built-in Transfer, Debt and Correction. */
   categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
   productName: string | undefined
@@ -229,6 +242,23 @@ export function asQuickLine(
   { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
+  // The whole date, because a short one reads as the latest such day, which may be another year.
+  const date = `date:${row.date}`
+  const note = row.note && `; ${row.note}`
+  if (isDebt(row)) {
+    return [
+      `/${debtCategory.name}`,
+      peopleText(row.personIds, people),
+      editableSignedAmount(row.amount, wallet.currency),
+      `$${oneWord(wallet.name)}`,
+      originalAmountWord(row),
+      tagsText(row.tagIds, tags),
+      date,
+      note,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
   const category = categories.find(({ id }) => id === row.categoryId)
   const product = products.find(({ id }) => id === row.productId)
   return [
@@ -247,10 +277,9 @@ export function asQuickLine(
     tagsText(row.tagIds, tags),
     eventText(row.eventId, events),
     shopText(row.shopId, shops),
-    // The whole date, because a short one reads as the latest such day, which may be another year.
-    `date:${row.date}`,
+    date,
     row.toFinish === 1 && '?',
-    row.note && `; ${row.note}`,
+    note,
   ]
     .filter(Boolean)
     .join(' ')

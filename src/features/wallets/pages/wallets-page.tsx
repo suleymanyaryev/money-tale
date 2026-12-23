@@ -1,4 +1,5 @@
 import { ArrowLeft, Plus } from 'lucide-react'
+import { debtBalancesQuery } from '@/db/debts'
 import { ratesValidOnQuery } from '@/db/rates'
 import { saveWallet, walletsQuery } from '@/db/wallets'
 import { useLiveQuery } from '@/db/use-live-query'
@@ -14,22 +15,31 @@ import { Kbd } from '@/shared/ui/kbd'
 import { useCommandStore } from '@/shared/commands/commands'
 import { Amount } from '../components/amount'
 import { ArchivedWallets } from '../components/archived-wallets'
+import { DebtTotalsLink } from '../components/debt-totals-link'
 import { MissingRates } from '../components/missing-rates'
 import { NoWallets } from '../components/no-wallets'
 import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
+import { debtTotals } from '../logic/debt-totals'
 import { walletsTotal } from '../logic/wallet-total'
 import { useChosenWallet } from '../stores/chosen-wallet'
-import { archiveWithUndo, bringBack, deleteWithUndo, move } from '../utils/wallet-actions'
+import {
+  archiveWithUndo,
+  bringBack,
+  countWithUndo,
+  deleteWithUndo,
+  move,
+} from '../utils/wallet-actions'
 
 export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
+  const debts = useLiveQuery(debtBalancesQuery)
   const today = useToday()
   const rates = useLiveQuery(ratesValidOnQuery(today))
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
   const armed = useCommandStore((state) => state.armed)
-  if (!wallets || !rates || !main) {
+  if (!wallets || !debts || !rates || !main) {
     return null
   }
 
@@ -64,6 +74,12 @@ export function WalletsPage() {
               <Amount minor={total} currency={main.code} />
             </p>
             {missing.length > 0 && <MissingRates currencies={missing} />}
+            {debts.length > 0 && (
+              <DebtTotalsLink
+                totals={debtTotals(debts, rates, main.code)}
+                mainCurrency={main.code}
+              />
+            )}
             {shown.length === 0 ? (
               <NoWallets />
             ) : (
@@ -105,6 +121,7 @@ export function WalletsPage() {
                   canMoveDown={place !== -1 && place < shown.length - 1}
                   onMove={(direction) => void move(wallet!.id, direction)}
                   onArchive={() => void archiveWithUndo(wallet!.id)}
+                  onCount={(counted) => countWithUndo(wallet!, counted)}
                   onBringBack={() => void bringBack(wallet!.id)}
                   onDelete={() => void deleteWithUndo(wallet!.id)}
                   onSave={async (draft) => {

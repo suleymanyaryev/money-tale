@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
@@ -14,6 +15,8 @@ import { PeoplePage } from './people-page'
 const stored = vi.hoisted(() => ({
   people: undefined as unknown[] | undefined,
   latest: new Map<string, unknown[]>(),
+  balances: [] as unknown[],
+  debts: new Map<string, unknown[]>(),
 }))
 // A tab page loads the database modules of every list, which need a database to load.
 vi.mock('@/db/database', async () => {
@@ -21,8 +24,25 @@ vi.mock('@/db/database', async () => {
   return databaseMock()
 })
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: { latestOf?: string }) =>
-    query.latestOf === undefined ? stored.people : (stored.latest.get(query.latestOf) ?? []),
+  useLiveQuery: (query: { latestOf?: string; debtsOf?: string }) => {
+    if (query === debtBalancesQuery) {
+      return stored.balances
+    }
+    if (query.debtsOf !== undefined) {
+      return stored.debts.get(query.debtsOf) ?? []
+    }
+    return query.latestOf === undefined ? stored.people : (stored.latest.get(query.latestOf) ?? [])
+  },
+}))
+const debtBalancesQuery = vi.hoisted(() => ({}))
+vi.mock('@/db/debts', () => ({
+  debtBalancesQuery,
+  debtTransactionsQuery: (debtsOf: string) => ({ debtsOf }),
+}))
+const search = vi.hoisted((): { person?: string } => ({}))
+vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => search,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }))
 const savePerson = vi.hoisted(() => vi.fn())
 const mergePerson = vi.hoisted(() => vi.fn())
@@ -60,6 +80,9 @@ beforeEach(() => {
       ],
     ],
   ])
+  delete search.person
+  stored.balances = []
+  stored.debts = new Map()
   useChosenEntry.setState({ chosen: undefined })
   useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
@@ -132,6 +155,40 @@ it('leaves nothing chosen when the page goes, as when the tab changes', async ()
   await choose(user, '@Wife')
   unmount()
   expect(useChosenEntry.getState().chosen).toBeUndefined()
+})
+
+it('starts with the person of the URL, also in strict mode, until another is chosen', async () => {
+  search.person = 'wife'
+  const user = userEvent.setup()
+  render(<PeoplePage />, { wrapper: StrictMode })
+  expect(within(pane()).getByRole('heading', { name: 'Wife' })).toBeTruthy()
+  await choose(user, '@Mom')
+  expect(within(pane()).getByRole('heading', { name: 'Mom' })).toBeTruthy()
+})
+
+const debtLink = () => within(pane()).queryByRole('link')
+
+describe('the debts of a person', () => {
+  it('are not mentioned for a person with no debt transaction', () => {
+    useChosenEntry.setState({ chosen: 'wife' })
+    render(<PeoplePage />)
+    expect(debtLink()).toBeNull()
+    expect(within(pane()).queryByText('Nothing owed')).toBeNull()
+  })
+
+  it('are a line per balance that links to the Debts page', () => {
+    stored.debts = new Map([['wife', [{ id: 't1' }, { id: 't2' }]]])
+    stored.balances = [
+      { personId: 'wife', name: 'Wife', currency: 'TMT', debt: 5000 },
+      { personId: 'son', name: 'My son', currency: 'TMT', debt: 700 },
+      { personId: 'wife', name: 'Wife', currency: 'USD', debt: -2000 },
+    ]
+    useChosenEntry.setState({ chosen: 'wife' })
+    render(<PeoplePage />)
+
+    expect(debtLink()?.textContent).toBe('owes you 50.00 TMTyou owe 20.00 USD')
+    expect(debtLink()?.getAttribute('href')).toBe('/debts')
+  })
 })
 
 describe('the latest transactions', () => {

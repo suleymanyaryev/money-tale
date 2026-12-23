@@ -120,6 +120,8 @@ const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
     ...ofUser,
     { id: 'transfer', name: 'Transfer', kind: null },
     { id: 'commission', name: 'Commission', kind: 'expense' },
+    { id: 'debt', name: 'Debt', kind: null },
+    { id: 'correction', name: 'Correction', kind: null },
   ])
 
 const unreadable = (text: string) =>
@@ -196,6 +198,23 @@ describe('reading an amount', () => {
       expect(reading.draft).toBeUndefined()
       expect(reading.cannotSave).toBe('Add an amount')
     }
+  })
+
+  it.each([
+    ['0', '0'],
+    ['/taxi 0.00', '0.00'],
+    ['/taxi 0+0', '0+0'],
+    ['potato x2 *0', '*0'],
+    ['$cash > $dollars 0 = 5', '0'],
+  ])('refuses a zero amount: %s', (text, word) => {
+    const reason = 'Type an amount above zero.'
+    const start = text.indexOf(word)
+    expect(unreadable(text)).toEqual([
+      { kind: 'unreadable', start, end: start + word.length, reason },
+    ])
+    expect(read(text).cannotSave).toBe(reason)
+    expect(read(text).draft).toBeUndefined()
+    expect(read(text).transferDraft).toBeUndefined()
   })
 
   it('cannot save without a wallet', () => {
@@ -287,6 +306,26 @@ describe('reading a category', () => {
       reason: 'For a transfer, type $from > $to amount in the quick line.',
     })
     expect(reading.draft).toBeUndefined()
+  })
+
+  it.each([
+    ['/correction 5', []],
+    ['/CORRECTION 5', [{ id: 'mine', name: 'Correction', kind: 'expense' as const }]],
+  ])('refuses %j, also when the user has a category of that name', (text, ofUser) => {
+    const reading = readWithBuiltIn(text, ofUser)
+    expect(reading.pieces[0]).toMatchObject({
+      kind: 'unreadable',
+      start: 0,
+      reason: 'For a correction, count the wallet on the Wallets page.',
+    })
+    expect(reading.draft).toBeUndefined()
+  })
+
+  it('takes the built-in Debt before one the user made earlier', () => {
+    const { draft } = readWithBuiltIn('/debt @wife -5', [
+      { id: 'mine', name: 'Debt', kind: 'expense' },
+    ])
+    expect(draft).toMatchObject({ categoryId: 'debt' })
   })
 
   it('refuses an empty name after /', () => {
@@ -1887,11 +1926,12 @@ const readSingleExample = (text: string) =>
       { id: 'pharmacy', name: 'Pharmacy', kind: 'expense' },
       { id: 'gifts', name: 'Gifts', kind: 'expense' },
       { id: 'barbershop', name: 'Barbershop', kind: 'expense' },
+      { id: 'debt', name: 'Debt', kind: null },
     ],
     wallets: [...wallets, { id: 'usd', name: 'USD', currency: 'USD' }],
     items,
     products,
-    people: ['father', 'ykjam', 'sisters'].map((name) => ({ id: name, name })),
+    people: ['father', 'ykjam', 'sisters', 'ali'].map((name) => ({ id: name, name })),
     tags,
     events: [{ id: 'birthday', name: 'Wife birthday' }],
     shops,
@@ -1964,6 +2004,10 @@ describe('the example single lines of the feature scope', () => {
       },
     ],
     ['/barbershop 40 ?', { categoryId: 'barbershop', amount: 4000, toFinish: true }],
+    [
+      '/debt @ali -500',
+      { categoryId: 'debt', direction: 'out', amount: 50_000, personIds: ['ali'] },
+    ],
   ])('reads %s', (text, fields) => {
     expect(readSingleExample(text).draft).toEqual({ ...blank, ...fields })
   })

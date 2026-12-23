@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { enterRow } from '@/shared/panes/list-panes'
+import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { focusWallet } from '../utils/focus-wallet'
 import { WalletRow, type PricedWallet } from './wallet-row'
@@ -21,16 +21,12 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
       )
       return
     }
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     // Alt + arrows move the wallet, a command of its own.
-    if (!step || event.altKey) {
-      return
-    }
-    event.preventDefault()
-    const next = wallets[index + step]
+    const next = event.altKey ? undefined : arrowRow(event, wallets, index)
     if (!next) {
       return
     }
+
     useChosenWallet.setState({ chosen: next.id })
     focusWallet(next.id)
   }

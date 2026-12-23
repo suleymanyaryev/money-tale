@@ -1,7 +1,8 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
+import { builtInCategories, debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
+import { untypedCategories } from './category-by-name'
 import type { LastUsed } from './quick-line'
 import type { Product } from './read-pieces'
 
@@ -9,6 +10,8 @@ interface Lists {
   items: { name: string }[]
   /** The active ones. */
   categories: { name: string }[]
+  /** Set where a debt can be typed: in a quick line with no receipt open. */
+  offersDebt?: boolean
   /** The active ones. */
   wallets: { name: string }[]
   people: { name: string }[]
@@ -23,6 +26,10 @@ export type CreatableList = Exclude<NonNullable<Suggestion['create']>, 'product'
 export type ListName = CreatableList | 'category' | 'wallet'
 
 const creatable = new Set<ListName>(['item', 'person', 'tag', 'event', 'shop', 'unit'])
+
+const untypedNames = new Set(
+  builtInCategories.filter(({ id }) => untypedCategories[id]).map(({ name }) => name.toLowerCase()),
+)
 
 const isCreatable = (list: ListName): list is CreatableList => creatable.has(list)
 
@@ -41,7 +48,9 @@ export function suggestionsFor(
     item: lists.items,
     // By name, as one the user gave this name earlier cannot be typed either.
     category: lists.categories.filter(
-      ({ name }) => name.toLowerCase() !== transferCategory.name.toLowerCase(),
+      ({ name }) =>
+        !untypedNames.has(name.toLowerCase()) ||
+        (lists.offersDebt && name.toLowerCase() === debtCategory.name.toLowerCase()),
     ),
     wallet: lists.wallets,
     person: lists.people,

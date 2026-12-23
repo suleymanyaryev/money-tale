@@ -694,6 +694,8 @@ describe('the built-in categories', () => {
       ...stored.categories!,
       top('transfer', 'Transfer', 'slate', { kind: null, icon: 'repeat' }),
       top('commission', 'Commission', 'slate', { icon: 'percent' }),
+      top('debt', 'Debt', 'indigo', { kind: null, icon: 'handshake' }),
+      top('correction', 'Correction', 'slate', { kind: null, icon: 'coins' }),
     ]
   })
 
@@ -706,6 +708,8 @@ describe('the built-in categories', () => {
     expect(shown).toEqual([
       'TransferMade by the app when you move money between wallets.',
       'CommissionThe fee of a transfer, or picked by you for a fee paid elsewhere.',
+      'DebtMoney you lend to a person or borrow from one, typed with /debt.',
+      'CorrectionMade by the app when you count a wallet and the amounts differ.',
     ])
     expect(within(builtIn()).queryByRole('button')).toBeNull()
     expect(rows()).toEqual(['Food', 'Apples', 'Bread', 'Home'])
@@ -715,7 +719,7 @@ describe('the built-in categories', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Income' }))
     expect(rows()).toEqual(['Income', 'Salary'])
-    expect(within(builtIn()).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(builtIn()).getAllByRole('listitem')).toHaveLength(4)
   })
 
   it('are never offered as a parent or as a side of a merge', async () => {

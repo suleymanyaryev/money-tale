@@ -4,6 +4,7 @@ import type { CellChange, GridRow } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import type { OriginalAmount } from './original-amount'
 import { transferOf, type Transfer } from './transfer-details'
+import { isDebt } from './is-debt'
 
 /**
  * A row made with "Empty row" or "Repeat the last row" and kept on the screen only, until it has an amount.
@@ -172,6 +173,9 @@ export function followHeader<T extends LineValues>(
     ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds ?? [], tagIds) }),
   }
 }
+
+/** A transfer and a debt transaction are typed whole. */
+export const isRepeatable = (row: GridRow) => !row.transfer && !isDebt(row)
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
   itemId: row.itemId,

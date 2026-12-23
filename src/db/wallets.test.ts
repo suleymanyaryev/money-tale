@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
+import { changeTransaction, deleteTransaction, restoreTransaction, undoAdd } from './transactions'
 import {
   archiveWallet,
+  countWallet,
   deleteWallet,
   moveWallet,
   restoreWallet,
@@ -22,9 +24,13 @@ let tx: WriteTx
 
 async function readWallets() {
   const { sql, parameters } = walletsQuery.compile()
-  return tx.getAll<{ name: string; currency: string; balance: number; archived: number }>(sql, [
-    ...parameters,
-  ])
+  return tx.getAll<{
+    name: string
+    currency: string
+    openingBalance: number
+    balance: number
+    archived: number
+  }>(sql, [...parameters])
 }
 
 const names = async () => {
@@ -59,7 +65,7 @@ describe('wallets', () => {
     expect(await readWallets()).toEqual([])
   })
 
-  it('shows a saved wallet with its balance, which is the opening balance for now', async () => {
+  it('shows a saved wallet with its balance, which is the opening balance before any transaction', async () => {
     await saveWallet(wallet('Cash', { currency: 'USD', openingBalance: 150_025 }))
     expect(await readWallets()).toEqual([
       expect.objectContaining({ name: 'Cash', currency: 'USD', balance: 150_025, archived: 0 }),
@@ -76,6 +82,23 @@ describe('wallets', () => {
     expect(await readWallets()).toEqual([
       expect.objectContaining({ name: 'Cash', balance: 8200 }),
       expect.objectContaining({ name: 'Card', balance: -300 }),
+    ])
+  })
+
+  it('moves the balance by as much as the opening balance changes, and not when saved as it is', async () => {
+    const id = await saveWallet(wallet('Cash', { openingBalance: 10_000 }))
+    await addTransaction(id, -2500)
+    const [before] = await readWallets()
+    expect(before).toMatchObject({ openingBalance: 10_000, balance: 7500 })
+
+    await saveWallet(wallet('Purse', { id, openingBalance: before!.openingBalance }))
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ name: 'Purse', openingBalance: 10_000, balance: 7500 }),
+    ])
+
+    await saveWallet(wallet('Purse', { id, openingBalance: 10_400 }))
+    expect(await readWallets()).toEqual([
+      expect.objectContaining({ openingBalance: 10_400, balance: 7900 }),
     ])
   })
 
@@ -425,5 +448,113 @@ describe('currencies in use', () => {
     await saveWallet(wallet('Dollars', { currency: 'USD' }))
     await tx.execute("UPDATE wallets SET archived = 1 WHERE name = 'Dollars'")
     expect(await usedCurrencies()).toEqual(['TMT', 'USD'])
+  })
+})
+
+const balances = async () => {
+  const rows = await readWallets()
+  return rows.map(({ balance }) => balance)
+}
+const transactions = () => tx.getAll<Record<string, unknown>>('SELECT * FROM transactions')
+
+describe('counting a wallet', () => {
+  const date = '2026-12-23'
+
+  beforeEach(async () => {
+    await tx.execute("INSERT INTO data_settings (id, value) VALUES ('main_currency', 'TMT')")
+    await tx.execute(
+      "INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES ('correction', 'Correction', NULL, NULL, 'coins', 'slate', 0, 'now', 'now')",
+    )
+  })
+
+  it.each([
+    ['less', 40_000, -1250],
+    ['more', 42_000, 750],
+    ['less than nothing', -500, -41_750],
+  ])('records the difference when the wallet holds %s', async (_, counted, difference) => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 41_500 }))
+    await saveWallet(wallet('Card', { openingBalance: 300 }))
+    await addTransaction(cash, -250)
+
+    const correction = await countWallet({ walletId: cash, counted, date })
+
+    expect(await transactions()).toContainEqual(correction)
+    expect(correction).toMatchObject({
+      date,
+      wallet_id: cash,
+      amount: difference,
+      rate: 1,
+      category_id: 'correction',
+      to_finish: 0,
+      note: '',
+    })
+    expect(await balances()).toEqual([counted, 300])
+  })
+
+  it('records nothing when the two agree, so nothing when it is counted again', async () => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 41_250 }))
+    expect(await countWallet({ walletId: cash, counted: 41_250, date })).toBeUndefined()
+    expect(await transactions()).toEqual([])
+
+    await countWallet({ walletId: cash, counted: 40_000, date })
+    expect(await countWallet({ walletId: cash, counted: 40_000, date })).toBeUndefined()
+    expect(await transactions()).toHaveLength(1)
+  })
+
+  it('stores the rate valid on the date, and is refused without one', async () => {
+    const dollars = await saveWallet(wallet('Dollars', { currency: 'USD' }))
+    const count = countWallet({ walletId: dollars, counted: 500, date })
+    await expect(count).rejects.toThrow(IntegrityError)
+    await expect(count).rejects.toThrow('No USD rate on 23 Dec')
+    expect(await transactions()).toEqual([])
+
+    for (const [rate, start] of [
+      [19.5, '2026-12-20'],
+      [20, '2026-12-24'],
+    ]) {
+      await tx.execute(
+        "INSERT INTO rates (id, currency, rate, start_date, created_at, updated_at) VALUES (?, 'USD', ?, ?, 'now', 'now')",
+        [crypto.randomUUID(), rate, start],
+      )
+    }
+    expect(await countWallet({ walletId: dollars, counted: 500, date })).toMatchObject({
+      amount: 500,
+      rate: 19.5,
+    })
+  })
+
+  it('is refused for an archived wallet', async () => {
+    const cash = await saveWallet(wallet('Cash'))
+    await archiveWallet(cash)
+    const count = countWallet({ walletId: cash, counted: 500, date })
+    await expect(count).rejects.toThrow(IntegrityError)
+    await expect(count).rejects.toThrow('“Cash” is archived. Bring it back to use it.')
+    expect(await transactions()).toEqual([])
+  })
+
+  it('goes back to the old balance when the correction is deleted, which can be undone', async () => {
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 1000 }))
+    const correction = await countWallet({ walletId: cash, counted: 1500, date })
+
+    const deleted = await deleteTransaction(correction!.id)
+    expect(await balances()).toEqual([1000])
+    await restoreTransaction(deleted)
+    expect(await balances()).toEqual([1500])
+    expect(await transactions()).toEqual([correction])
+  })
+  it('has an undo, which is refused once the correction got its category', async () => {
+    await tx.execute(
+      "INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES ('taxi', 'Taxi', 'expense', NULL, 'car', 'blue', 0, 'now', 'now')",
+    )
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 1000 }))
+    const count = async () => (await countWallet({ walletId: cash, counted: 400, date }))!
+
+    await undoAdd(await count())
+    expect(await balances()).toEqual([1000])
+
+    const correction = await count()
+    await changeTransaction(correction.id, { categoryId: 'taxi' })
+    await expect(undoAdd(correction)).rejects.toThrow('The transaction has changed since.')
+    expect(await balances()).toEqual([400])
   })
 })

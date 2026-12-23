@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
 import { transferRate, type TransferRate } from './transfer-rate'
+import { meantAs } from './meant-as'
 import type { Piece, TypingName } from './read-pieces'
 
 export interface TransferLine {
@@ -63,22 +64,6 @@ interface TransferReading {
   cannotSave?: string
   warnings: string[]
 }
-
-/** How a word that could not be read shows what it was meant as. The last one is for a bare name. */
-const neverHas: [RegExp, string][] = [
-  [/^@/, 'person'],
-  [/^\^/, 'event'],
-  [/^shop:/, 'shop'],
-  [/^\//, 'category'],
-  [/^x\d/i, 'quantity'],
-  [/^\*/, 'price per unit'],
-  [/^(?:was:|-.*%$)/, 'discount'],
-  [/^orig:/, 'original amount'],
-  [/^period:/, 'period'],
-  [/^!/, '!refund mark'],
-  [/^\?/, '? mark'],
-  [/^(?!\w+:|[$>=;#]|[\d.,+]+$)/, 'item'],
-]
 
 export const oneCurrencyReason = (currency: CurrencyCode) =>
   `Both wallets are in ${currency}, so what leaves is what arrives.`
@@ -159,9 +144,10 @@ export function readTransfer({
     }
     // An amount may be worked out from a price per unit.
     if (piece.kind === 'unreadable' || piece.kind === 'amount') {
-      const word = text.slice(piece.start, piece.end)
-      const meant = neverHas.find(([looks]) => looks.test(word))?.[1]
-      return meant && `A transfer has no ${meant}.`
+      const meant = meantAs(text.slice(piece.start, piece.end))
+      return meant && meant !== 'rate' && meant !== 'fee'
+        ? `A transfer has no ${meant}.`
+        : undefined
     }
     return allowed.has(piece.kind)
       ? undefined

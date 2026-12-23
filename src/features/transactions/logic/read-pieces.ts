@@ -1,15 +1,17 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
-import { categoryByName, transferHelp } from './category-by-name'
+import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
 import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
-import { sumAmount } from './sum-amount'
+import { readSignedAmount } from './signed-amount'
+import { sumAmount } from '@/shared/money/sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
   ? { kind: Kind; start: number; end: number; id: string }
@@ -20,7 +22,15 @@ export type Piece =
   /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
   | Marked<'dropped person' | 'dropped tag'>
   /** `minor` is worked out from the quantity when a price per unit is typed. */
-  | { kind: 'amount'; start: number; end: number; minor: number; pricePerUnit?: number }
+  | {
+      kind: 'amount'
+      start: number
+      end: number
+      minor: number
+      pricePerUnit?: number
+      /** From the sign, which only a debt line has. */
+      direction?: MoneyDirection
+    }
   | ({ kind: 'quantity'; start: number; end: number } & Quantity)
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
@@ -71,11 +81,13 @@ export interface Product extends UnitAndSize {
 }
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
+/** With whatever is added to it, so that a sum after a sign is refused as one word. */
+const signedWord = /^[+\-−]\d[\d.,+\-−]*$/
 const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
-const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
+const percentOf = (word: string) => (/^[-−]/.test(word) ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>='
-const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
+export const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 export const namedMarkers = [
   { kind: 'category', prefix: '/', list: 'categories' },
@@ -127,6 +139,7 @@ export function readSlots(
       i += name.length
     } else if (
       amountWord.test(word.text) ||
+      signedWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
       word.text.startsWith('orig:') ||
@@ -248,21 +261,25 @@ function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer:
     : unreadable('A fee must be above zero.')
 }
 
-export function readNumber(
+interface OfLine {
+  currency: CurrencyCode
+  toCurrency: CurrencyCode | undefined
+  mainCurrency: CurrencyCode
+  quantity: number | undefined
+  onTransfer: boolean
+  onDebt: boolean
+}
+
+export function readNumber(word: Word, line: OfLine): Piece {
+  const piece = readAnyNumber(word, line)
+  return piece.kind === 'amount' && piece.minor === 0
+    ? unread([word], 'Type an amount above zero.')
+    : piece
+}
+
+function readAnyNumber(
   word: Word,
-  {
-    currency,
-    toCurrency = currency,
-    mainCurrency,
-    quantity,
-    onTransfer,
-  }: {
-    currency: CurrencyCode
-    toCurrency: CurrencyCode | undefined
-    mainCurrency: CurrencyCode
-    quantity: number | undefined
-    onTransfer: boolean
-  },
+  { currency, toCurrency = currency, mainCurrency, quantity, onTransfer, onDebt }: OfLine,
 ): Piece {
   const { start, end } = word
 
@@ -294,10 +311,24 @@ export function readNumber(
   if (percent) {
     return { kind: 'discount', start, end, percent }
   }
+  if (signedWord.test(word.text)) {
+    return readSigned(word, currency, onDebt)
+  }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
     ? { kind: 'amount', start, end, minor: parsed.minor }
     : { kind: 'unreadable', start, end, reason: parsed.reason }
+}
+
+function readSigned({ text, start, end }: Word, currency: CurrencyCode, onDebt: boolean): Piece {
+  const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
+  if (!onDebt) {
+    return unreadable('A sign is typed only with /debt, such as /debt @ali -500.')
+  }
+  const amount = readSignedAmount(text, currency)
+  return amount.ok
+    ? { kind: 'amount', start, end, minor: amount.minor, direction: amount.direction }
+    : unreadable(amount.reason)
 }
 
 function readRatePiece(
@@ -369,6 +400,7 @@ const readRefund = (word: Word): Piece =>
 const endsName = (word: string) =>
   word === '?' ||
   amountWord.test(word) ||
+  signedWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
   percentOf(word) !== undefined ||
@@ -565,8 +597,10 @@ function readName(
     kind === 'category'
       ? categoryByName(list, name)
       : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  if (kind === 'category' && found?.id === transferCategory.id) {
-    return { pieces: [unread([marker], transferHelp), ...(rest?.pieces ?? [])], typing }
+  const refusal =
+    kind === 'category' && found && found.id !== debtCategory.id && untypedCategories[found.id]
+  if (refusal) {
+    return { pieces: [unread([marker], refusal), ...(rest?.pieces ?? [])], typing }
   }
   const unknown = {
     category: `No category “${name}”. Categories are added on the Categories page.`,

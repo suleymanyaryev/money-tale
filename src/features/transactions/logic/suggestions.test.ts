@@ -60,16 +60,34 @@ describe('suggestions for a name', () => {
     expect(names('wallet', 'bank')).toEqual([])
   })
 
-  it('offers the built-in Commission, and never Transfer', () => {
+  it('offers the built-in Commission, and no other built-in one', () => {
     const builtIn = {
       ...lists,
-      categories: [{ name: 'Transport' }, { name: 'Transfer' }, { name: 'Commission' }],
+      categories: [
+        { name: 'Transport' },
+        { name: 'Transfer' },
+        { name: 'Commission' },
+        { name: 'Debt' },
+        { name: 'Correction' },
+      ],
     }
     const offered = (text: string) =>
       suggestionsFor('category', text, builtIn).map(({ name }) => name)
     expect(offered('')).toEqual(['Transport', 'Commission'])
     expect(offered('trans')).toEqual(['Transport'])
     expect(offered('com')).toEqual(['Commission'])
+    expect(offered('debt')).toEqual([])
+    expect(offered('corr')).toEqual([])
+  })
+
+  it('offers Debt only where it can be typed, and never Correction', () => {
+    const quickLine = {
+      ...lists,
+      categories: [{ name: 'Taxi' }, { name: 'Debt' }, { name: 'Correction' }],
+      offersDebt: true,
+    }
+    expect(suggestionsFor('category', '', quickLine)).toEqual([{ name: 'Taxi' }, { name: 'Debt' }])
+    expect(suggestionsFor('category', 'deb', quickLine)).toEqual([{ name: 'Debt' }])
   })
 
   it('lists every category or wallet right after the marker, up to six', () => {

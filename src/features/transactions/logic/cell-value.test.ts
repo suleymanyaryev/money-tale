@@ -81,13 +81,15 @@ describe('reading a cell', () => {
     expect(readCell('wallet', 'card', lists)).toEqual({ ok: true, change: { walletId: 'card' } })
   })
 
-  it('reads the built-in Commission before one of the user, and never Transfer', () => {
+  it('reads the built-in Commission before one of the user, and never another built-in one', () => {
     const builtIn = {
       ...lists,
       categories: [
         { id: 'mine', name: 'Commission' },
         { id: 'commission', name: 'Commission' },
         { id: 'transfer', name: 'Transfer' },
+        { id: 'debt', name: 'Debt' },
+        { id: 'correction', name: 'Correction' },
       ],
     }
     expect(readCell('category', 'commission', builtIn)).toEqual({
@@ -97,6 +99,14 @@ describe('reading a cell', () => {
     expect(readCell('category', 'transfer', builtIn)).toEqual({
       ok: false,
       reason: 'For a transfer, type $from > $to amount in the quick line.',
+    })
+    expect(readCell('category', 'debt', builtIn)).toEqual({
+      ok: false,
+      reason: 'For a debt, type /debt, a person and a signed amount in the quick line.',
+    })
+    expect(readCell('category', 'correction', builtIn)).toEqual({
+      ok: false,
+      reason: 'For a correction, count the wallet on the Wallets page.',
     })
   })
 
@@ -144,12 +154,16 @@ describe('reading a cell', () => {
     expect(readCell('amount', '20+15,5', lists)).toEqual({ ok: true, change: { amount: 3550 } })
   })
 
+  const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
   it.each([
     ['', 'A saved amount cannot be cleared.'],
     ['0', 'Type an amount above zero.'],
     ['-5', 'Type an amount above zero.'],
     ['abc', 'Type a number, such as 1840.50.'],
     ['1.234', 'Use at most 2 decimals.'],
+    ['+12.50', oddSum],
+    ['20+', oddSum],
+    ['-20+30', oddSum],
   ])('refuses the amount "%s"', (text, reason) => {
     expect(readCell('amount', text, lists)).toEqual({ ok: false, reason })
   })
@@ -1351,5 +1365,54 @@ describe('the quantity cells', () => {
     ['per unit', '9'],
   ] as const)('suggests nothing in %s for "%s"', (field, text) => {
     expect(typedName(field, text, withUnits)).toBeUndefined()
+  })
+})
+
+describe('the cells of a debt transaction', () => {
+  const lent = { ...baseRow, categoryId: 'debt', amount: -50_000, personIds: ['wife'] }
+
+  it('hold the amount with its sign', () => {
+    expect(cellText(lent, 'amount', lists)).toBe('-500.00')
+    expect(cellText({ ...lent, amount: 50_000 }, 'amount', lists)).toBe('+500.00')
+  })
+
+  it.each([
+    ['-700', { amount: 70_000, direction: 'out' }],
+    ['−700', { amount: 70_000, direction: 'out' }],
+    ['+200.50', { amount: 20_050, direction: 'in' }],
+  ])('read the sign of %s as the direction', (text, change) => {
+    expect(readCell('amount', text, lists, lent)).toEqual({ ok: true, change })
+  })
+
+  it.each([
+    ['500', 'Add a sign: -500 is money out, +500 is money in.'],
+    ['', 'A saved amount cannot be cleared.'],
+    ['-0', 'Type an amount above zero.'],
+    ['-200+300', 'A debt transaction takes one amount after its sign, not a sum.'],
+    ['+300−200', 'A debt transaction takes one amount after its sign, not a sum.'],
+    ['-five', 'Type a number, such as 1840.50.'],
+    ['-1.234', 'Use at most 2 decimals.'],
+  ])('refuse the amount “%s”', (text, reason) => {
+    expect(readCell('amount', text, lists, lent)).toEqual({ ok: false, reason })
+  })
+
+  it('suggest no shop and no event in More', () => {
+    const folded = { ...lists, folded: true }
+    expect(typedName('more', '^ram', { ...folded, noNamesInMore: true })).toBeUndefined()
+    expect(typedName('more', 'shop:ak', { ...folded, noNamesInMore: true })).toBeUndefined()
+  })
+
+  it('hold exactly one person', () => {
+    expect(readCell('people', '@my_wife', lists, lent)).toEqual({
+      ok: true,
+      change: { personIds: ['my-wife'] },
+    })
+    const reason = 'A debt transaction has exactly one person.'
+    expect(readCell('people', '', lists, lent)).toEqual({ ok: false, reason })
+    expect(readCell('people', '@wife @my_wife', lists, lent)).toEqual({ ok: false, reason })
+    expect(readCell('people', '#gift', lists, lent)).toEqual({
+      ok: false,
+      reason: 'Only @ people go here.',
+    })
   })
 })

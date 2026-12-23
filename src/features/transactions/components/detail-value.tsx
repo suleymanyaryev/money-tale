@@ -5,6 +5,7 @@ import type { ListedTransaction } from '../logic/day-cards'
 import { detailDate, isMark, markText, type DetailField } from '../logic/details'
 import { shownOriginalAmount } from '../logic/original-amount'
 import { periodForReading } from '../logic/period'
+import { shownAmount } from '../logic/shown-amount'
 import { CategoryLabel } from './category-label'
 
 interface DetailValueProps {
@@ -23,7 +24,7 @@ export function DetailValue({ field, row, text, look, currency }: DetailValuePro
     return markText(field, row)
   }
   if (field === 'amount') {
-    return <span className="tabular-nums">{formatAmount(Math.abs(row.amount), currency)}</span>
+    return <span className="tabular-nums">{shownAmount(row, currency, 'details')}</span>
   }
   if (field === 'before discount' && row.priceBeforeDiscount !== null) {
     return (

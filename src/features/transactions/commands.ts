@@ -4,6 +4,7 @@ import { openReceiptQuery } from '@/db/receipts'
 import { transactionsByIdsQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
@@ -11,6 +12,7 @@ import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
 import { enteringWalletId } from './logic/entering-wallet'
+import { isRepeatable } from './logic/grid-rows'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
@@ -24,6 +26,7 @@ import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
+import { isDebt } from './logic/is-debt'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -51,8 +54,13 @@ export function useTransactionsCommands() {
   // An id and not the row, which is new on every render and would offer the commands without end.
   const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
   const inReceiptId = target?.receiptId ? target.id : undefined
-  const addableId =
-    onReceipt && target && !target.receiptId && !target.transferId ? target.id : undefined
+  const isAddable =
+    target &&
+    !target.receiptId &&
+    !target.transferId &&
+    !isDebt(target) &&
+    target.categoryId !== correctionCategory.id
+  const addableId = onReceipt && isAddable ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
     const goToList = () => void navigate({ to: '/' })
@@ -103,7 +111,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: (lastRow && !lastRow.transfer) || switching,
+        usable: (lastRow && isRepeatable(lastRow)) || switching,
         run: () => {
           void navigate({ to: '/' })
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))

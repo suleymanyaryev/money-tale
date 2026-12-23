@@ -21,6 +21,7 @@ import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { DetailValue } from './detail-value'
 import { FieldRow } from './field-row'
+import { isDebt } from '../logic/is-debt'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
@@ -88,6 +89,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
+  const isOnePerson = field === 'people' && isDebt(row)
   const onlyShown = isShownOnly(field)
   const editable = !onlyShown && !isMark(field)
   function text() {
@@ -104,7 +106,7 @@ export function DetailsRow({
   return (
     <FieldRow
       field={field}
-      title={titles[field]}
+      title={isOnePerson ? 'Person' : titles[field]}
       current={current}
       rejection={rejection}
       focusRef={focusRef}
@@ -114,6 +116,7 @@ export function DetailsRow({
         editable && (
           <CellEditor
             field={field}
+            name={isOnePerson ? 'person' : field}
             initial={editing}
             lists={editorLists}
             onEnd={(end, key) => onEnd(field, end, key)}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
@@ -14,6 +15,8 @@ interface EntryPaneProps {
   entries: Entry[]
   /** Such as "person". */
   noun: string
+  /** Where a person's debts are. Only a person has it. */
+  debts?: ReactNode
   latest: LatestTransaction[]
   check: (values: EntryValues) => EntryFormResult
   onSave: (draft: EntryDraft) => Promise<void>
@@ -29,6 +32,7 @@ export function EntryPane({
   entry,
   entries,
   noun,
+  debts,
   latest,
   check,
   onSave,
@@ -80,6 +84,7 @@ export function EntryPane({
         onSubmit={(event) => void submit(event)}
       >
         <h2 className="text-lg font-bold">{entry.name}</h2>
+        {debts}
         <TextField
           label="Name"
           autoComplete="off"

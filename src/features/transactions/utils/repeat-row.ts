@@ -1,13 +1,13 @@
 import { gridFields, type GridRow } from '../logic/cell-value'
-import { repeated } from '../logic/grid-rows'
+import { isRepeatable, repeated } from '../logic/grid-rows'
 import { useGrid } from '../stores/grid'
 import { addUnsaved } from './batch-actions'
 import { afterHeaderChanges } from './header-changes'
 import { finishEdit } from './keep-edited-field'
 
-/** Nothing for a transfer, which is typed whole. A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
+/** Nothing for a row that is typed whole. A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
 export async function repeatRow(row: GridRow, onReceipt: boolean) {
-  if (row.transfer) {
+  if (!isRepeatable(row)) {
     return
   }
   const edit = finishEdit()

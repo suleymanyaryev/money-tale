@@ -13,18 +13,18 @@ export const New = meta.story()
 
 export const Existing = meta.story({
   args: {
-    wallet: { name: 'Home Balance', currency: 'USD', balance: 650_000 },
+    wallet: { name: 'Home Balance', currency: 'USD', openingBalance: 500_000, balance: 650_000 },
     canMoveUp: true,
     canMoveDown: true,
   },
 })
 
 export const Overdrawn = meta.story({
-  args: { wallet: { name: 'Card', currency: 'TMT', balance: -184_050 } },
+  args: { wallet: { name: 'Card', currency: 'TMT', openingBalance: 0, balance: -184_050 } },
 })
 
 export const RefusedAmount = meta.story({
-  args: { wallet: { name: 'Cash', currency: 'TMT', balance: 0 } },
+  args: { wallet: { name: 'Cash', currency: 'TMT', openingBalance: 0, balance: 0 } },
   play: async ({ canvas, userEvent }) => {
     const balance = canvas.getByLabelText('Opening balance')
     await userEvent.clear(balance)
@@ -51,12 +51,14 @@ export const UsedName = meta.story({
 })
 
 export const Archived = meta.story({
-  args: { wallet: { name: 'Old card', currency: 'USD', balance: 0, archived: 1 } },
+  args: {
+    wallet: { name: 'Old card', currency: 'USD', openingBalance: 0, balance: 0, archived: 1 },
+  },
 })
 
 export const CannotBeChanged = meta.story({
   args: {
-    wallet: { name: 'Cash', currency: 'TMT', balance: 0 },
+    wallet: { name: 'Cash', currency: 'TMT', openingBalance: 0, balance: 0 },
     onSave: () =>
       Promise.reject(
         new IntegrityError('An archived wallet cannot be changed. Bring it back first.'),
@@ -66,5 +68,38 @@ export const CannotBeChanged = meta.story({
     await userEvent.type(canvas.getByLabelText('Name'), '2{Enter}')
     await expect(await canvas.findByRole('alert')).toHaveTextContent('Bring it back first.')
     await expect(canvas.queryByText('Another wallet already has this name.')).toBeNull()
+  },
+})
+
+const counted = {
+  wallet: { name: 'Cash', currency: 'TMT' as const, openingBalance: 50_000, balance: 41_250 },
+  canMoveDown: true,
+  onCount: fn(async () => {}),
+}
+
+export const CountWithADifference = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('300+80+20')
+    await expect(canvas.getByRole('status')).toHaveTextContent('−12.50 TMT')
+  },
+})
+
+export const CountAgreeing = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('412.50')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Agrees')
+  },
+})
+
+export const CountRefused = meta.story({
+  args: counted,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
+    await userEvent.keyboard('300+x')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Type a number')
   },
 })

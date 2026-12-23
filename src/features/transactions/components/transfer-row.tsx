@@ -1,6 +1,6 @@
 import type { CategoryLook } from '../logic/category-looks'
 import type { MonthTransaction } from '../logic/day-cards'
-import { signedAmount, unsignedAmount } from '../logic/amount-text'
+import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
 import type { MarkerNames } from '../logic/marker-text'
 import { rowDetails } from '../logic/row-details'
 import type { Wallet } from '../logic/wallet'

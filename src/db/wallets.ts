@@ -1,3 +1,4 @@
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
 import { isInHeader, type HeaderUse } from './header-uses'
@@ -5,6 +6,7 @@ import { assertExists, assertUnique } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
+import { insertRow, newRow, readWallet } from './transactions'
 
 /** The balance is the opening balance plus the wallet's transactions, worked out here, never stored. */
 export const walletsQuery = db
@@ -13,6 +15,7 @@ export const walletsQuery = db
     'id',
     'name',
     'currency',
+    'opening_balance as openingBalance',
     eb(
       'opening_balance',
       '+',
@@ -128,15 +131,49 @@ async function assertNotArchived(tx: WriteTx, id: string) {
   }
 }
 
+async function readBalance(tx: WriteTx, id: string) {
+  const row = await tx.getOptional<{ balance: number }>(
+    'SELECT opening_balance + COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = wallets.id), 0) AS balance FROM wallets WHERE id = ?',
+    [id],
+  )
+  return row!.balance
+}
+
+export async function countWallet({
+  walletId,
+  counted,
+  date,
+}: {
+  walletId: string
+  /** Whole minor units, below zero for a wallet that owes. */
+  counted: number
+  date: string
+}) {
+  return powerSync.writeTransaction(async (tx) => {
+    const wallet = await readWallet(tx, walletId)
+    const amount = counted - (await readBalance(tx, walletId))
+    if (amount === 0) {
+      return
+    }
+    const row = await newRow(tx, {
+      transferId: null,
+      date,
+      wallet,
+      amount,
+      categoryId: correctionCategory.id,
+      note: '',
+      at: new Date().toISOString(),
+    })
+    await insertRow(tx, row)
+    return row
+  })
+}
+
 /** The wallet keeps its place, so it returns there when brought back. */
 export async function archiveWallet(id: string) {
   await powerSync.writeTransaction(async (tx) => {
     await assertExists(tx, 'wallets', id)
-    const row = await tx.getOptional<{ balance: number }>(
-      'SELECT opening_balance + COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = wallets.id), 0) AS balance FROM wallets WHERE id = ?',
-      [id],
-    )
-    if (row!.balance !== 0) {
+    if ((await readBalance(tx, id)) !== 0) {
       throw new IntegrityError(
         'A wallet with money in it cannot be archived. Its balance must be zero.',
       )
