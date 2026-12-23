@@ -709,19 +709,26 @@ describe('forgiving the rest', () => {
   })
 })
 
-it.each([
-  ['settle', 'Into wallet'],
-  ['forgive', 'Wallet'],
-] as const)(
-  'opens the %s form with the first wallet when the wallets load after it was asked for',
-  (form, label) => {
+it.each(['settle', 'forgive'] as const)(
+  'saves the %s form in the first wallet when the wallets load after it was asked for',
+  async (form) => {
     const { wallets } = stored
     stored.wallets = []
+    const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'ali' })
     const { rerender } = render(page())
     act(() => useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' } }))
     stored.wallets = wallets
+    // The compiler skips the pane unless its person is a new object.
+    stored.balances = [ali]
     rerender(page())
-    expect(screen.getByLabelText<HTMLSelectElement>(label).value).toBe('cash')
+    if (form === 'forgive') {
+      await user.selectOptions(forgiveField('Category'), 'gifts')
+    }
+    await user.click(
+      screen.getByRole('button', { name: form === 'forgive' ? 'Forgive' : 'Record' }),
+    )
+    const save = form === 'forgive' ? forgive : addTransaction
+    expect(save.mock.calls[0]![0]).toMatchObject({ walletId: 'cash' })
   },
 )
