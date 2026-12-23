@@ -47,7 +47,13 @@ export function useMatches(filters: Filter[]) {
             foldReceipt: (id: string, unfolded: boolean) =>
               setShown((state) => ({ ...state, unfolded: { ...state.unfolded, [id]: unfolded } })),
             hasMore: drawn.length < found.rows.length,
-            drawMore: () => setShown((state) => ({ ...state, count: drawn.length + step })),
+            // It is asked for on and on until more rows show, and each answer takes a moment, so it
+            // counts from the rows that show. Otherwise it would end in drawing every match.
+            drawMore: () =>
+              setShown((state) => ({
+                ...state,
+                count: Math.min(rows.length, drawn.length) + step,
+              })),
           }
         : undefined,
   }
