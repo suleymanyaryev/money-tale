@@ -6,17 +6,17 @@ Spec: `../spec.md` (Database functions: transactions, "Changing a correction" an
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A correction opens in the ordinary details, with Correction in its Category row and no Refund row
-- [ ] A minus correction given an expense category (one the user manages, or Commission) becomes an ordinary expense with the same amount
-- [ ] A minus correction is refused an income category, with the reason staying in the row
-- [ ] A plus correction given an income category becomes an ordinary income with the same amount
-- [ ] A plus correction given an expense category becomes a **Refund** with the same amount
-- [ ] Debt, Transfer and no category are refused for a correction, each with a reason
-- [ ] After the change the row is an ordinary one: an item, people, a shop and the other fields can be added, and its rows in the details are the ordinary ones
-- [ ] While it is still a correction, its amount (typed without a sign), date, wallet, tags and note change and the sign is kept
-- [ ] An ordinary transaction is refused Correction as its new category
-- [ ] A correction is refused as a receipt line
-- [ ] The wallet's balance is the same before and after each accepted category change
-- [ ] The done-when line "a minus correction can move only to an expense category, and its amount keeps its sign" is proven in the transactions database tests
+- [x] A correction opens in the ordinary details, with Correction in its Category row and no Refund row
+- [x] A minus correction given an expense category (one the user manages, or Commission) becomes an ordinary expense with the same amount
+- [x] A minus correction is refused an income category, with the reason staying in the row
+- [x] A plus correction given an income category becomes an ordinary income with the same amount
+- [x] A plus correction given an expense category becomes a **Refund** with the same amount
+- [x] Debt, Transfer and no category are refused for a correction, each with a reason
+- [x] After the change the row is an ordinary one: an item, people, a shop and the other fields can be added, and its rows in the details are the ordinary ones
+- [x] While it is still a correction, its amount (typed without a sign), date, wallet, tags and note change and the sign is kept
+- [x] An ordinary transaction is refused Correction as its new category
+- [x] A correction is refused as a receipt line
+- [x] The wallet's balance is the same before and after each accepted category change
+- [x] The done-when line "a minus correction can move only to an expense category, and its amount keeps its sign" is proven in the transactions database tests
