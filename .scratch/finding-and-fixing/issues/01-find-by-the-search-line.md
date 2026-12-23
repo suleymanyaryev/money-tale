@@ -6,7 +6,7 @@ Spec: `../spec.md` (Filters; The search line; The list while a search is on; Dat
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Filters for text, category, item, person, tag, event, shop and wallet work alone and together: values of one field match any, different fields match all, a parent includes its children
 - [x] Text finds notes, item names and product names, ignoring letter case in Turkmen and Russian
