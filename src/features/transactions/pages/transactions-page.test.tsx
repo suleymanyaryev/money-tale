@@ -8226,7 +8226,11 @@ describe('the backup offer on leaving the entering place', () => {
     act(() => showMessage('Deleted.', () => Promise.resolve()))
 
     await closeAddPane(user)
-    await user.click(await screen.findByRole('button', { name: /^Back up now/ }))
+    // With no key on it, as the key is Undo's.
+    const button = await screen.findByRole('button', { name: 'Back up now' })
+    await prefix(user, 'u')
+    expect(saveLastBackup).not.toHaveBeenCalled()
+    await user.click(button)
 
     expect(screen.queryByText('Deleted.')).toBeNull()
     await waitFor(() => expect(saveLastBackup).toHaveBeenCalled())

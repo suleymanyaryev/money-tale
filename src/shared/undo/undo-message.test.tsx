@@ -188,6 +188,33 @@ describe('undoing with a key', () => {
   })
 })
 
+describe('a message that takes no key', () => {
+  it('leaves prefix u to Undo, and keeps its button and its command', async () => {
+    const backUp = vi.fn(done)
+    render(<WithListener />)
+    act(() => showMessage('No backup.', backUp, 'Back up now', { noKey: true }))
+    const commands = () => usableCommands(useCommandStore.getState().groups)
+
+    // Its name is all it shows, with no key.
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeTruthy()
+    press('b', { ctrlKey: true })
+    press('u')
+    await flush()
+    expect(backUp).not.toHaveBeenCalled()
+    // The keyboard list of Settings has Undo throughout.
+    expect(allCommands(useCommandStore.getState().groups)).toContainEqual(
+      expect.objectContaining({ title: 'Undo', shortcut: 'prefix u' }),
+    )
+    expect(commands().map(({ title }) => title)).toEqual(['Back up now'])
+    expect(commands()[0]!.shortcut).toBeUndefined()
+
+    act(() => commands()[0]!.run())
+    await flush()
+    expect(backUp).toHaveBeenCalledOnce()
+    expect(status().textContent).toBe('')
+  })
+})
+
 describe('the place of the message', () => {
   it('is the element a page gives, and goes back to where it is when the page lets go', () => {
     const place = document.createElement('div')
