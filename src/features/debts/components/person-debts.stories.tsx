@@ -111,7 +111,20 @@ export const HistoryInAWideWindow = meta.story({
     const frame = table.parentElement!
     await expect(frame.scrollWidth).toBe(frame.clientWidth)
     await expect(canvas.getByRole('columnheader', { name: 'Balance after' })).toBeVisible()
-    const balance = canvas.getByText('you owe 40.00 TMT')
-    await expect(balance.getClientRects()).toHaveLength(1)
+    const [short, long] = ['you owe 40.00 TMT', 'owes you 1,234,567.89 TMT'].map((text) =>
+      canvas.getByText(text),
+    )
+    await expect(long!.clientHeight).toBe(short!.clientHeight)
+  },
+})
+
+export const HistoryInASmallWindow = meta.story({
+  args: longHistory,
+  decorators: [(Story) => <div className="w-153">{Story()}</div>],
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole('table', { name: 'Debt transactions' })
+    const frame = table.parentElement!
+    await expect(frame.scrollWidth).toBe(frame.clientWidth)
+    await expect(canvas.getByRole('columnheader', { name: 'Balance after' })).toBeVisible()
   },
 })

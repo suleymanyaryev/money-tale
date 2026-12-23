@@ -19,9 +19,14 @@ export function DebtTableRow({
       <td className="col-span-2 wrap-anywhere text-muted empty:hidden @xl:min-w-20 @xl:px-2 @xl:py-1.5 @xl:empty:table-cell">
         {note}
       </td>
-      <td className="col-span-2 flex flex-wrap justify-between gap-x-3 @xl:table-cell @xl:px-2 @xl:py-1.5 @xl:text-right @xl:whitespace-nowrap">
+      <td className="col-span-2 flex flex-wrap justify-between gap-x-3 @xl:table-cell @xl:px-2 @xl:py-1.5 @xl:min-w-45 @xl:text-right">
         <span className="text-muted @xl:hidden">Balance after </span>
-        <span className={cn('tabular-nums', after < 0 && 'text-danger')}>
+        <span
+          className={cn(
+            'ml-auto inline-block text-balance tabular-nums @2xl:text-nowrap',
+            after < 0 && 'text-danger',
+          )}
+        >
           {balanceWords({ currency, debt: after })}
         </span>
       </td>
