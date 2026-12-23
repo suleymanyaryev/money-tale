@@ -155,10 +155,19 @@ test('shows one pane at a time on a phone, without scrolling sideways', async ({
   await page.getByRole('button', { name: 'Wallets' }).click()
   await expect(page.getByLabel('Name')).toBeHidden()
   await expect(page.getByRole('button', { name: /A wallet/ })).toContainText('1,234,567.89 TMT')
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(overflow).toBe(0)
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await overflow()).toBe(0)
+
+  // The select of the list's header offers the long name too.
+  await page.getByRole('link', { name: 'Transactions' }).click()
+  await expect(page.getByLabel('Wallet shown')).toContainText('A wallet')
+  expect(await overflow()).toBe(0)
+  // At laptop width the list has a column of its own, which the pane beside it would cover.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const column = await page.getByRole('region', { name: 'Add', exact: true }).boundingBox()
+  const add = await page.getByLabel('Wallet shown').boundingBox()
+  expect(add!.x + add!.width).toBeLessThan(column!.x)
 })
 
 test('archives, brings back, deletes and undoes by keyboard, and keeps it after a restart', async ({

@@ -27,7 +27,8 @@ export function ListHeader({
   month,
 }: ListHeaderProps) {
   return (
-    <header className="grid gap-2.5">
+    // The column must not take its width from the wallet select, which wants room for the longest name.
+    <header className="grid grid-cols-1 gap-2.5">
       <div className="flex items-center gap-2">
         <select
           aria-label="Wallet shown"
