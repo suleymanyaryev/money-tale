@@ -372,6 +372,15 @@ describe('a debt transaction', () => {
     expect(await stored(id)).toMatchObject({ amount: -700, original_amount: -100 })
   })
 
+  it('takes the rate of the list for a new date', async () => {
+    await insertUsdRate(20, '2026-12-10')
+    const { id } = await addTransaction(debt({ walletId: seed.usdWallet, date: '2026-12-15' }))
+    expect(await stored(id)).toMatchObject({ rate: 20 })
+
+    await changeTransaction(id, { date: '2026-12-05' })
+    expect(await stored(id)).toMatchObject({ rate: 19.5, date: '2026-12-05' })
+  })
+
   it('never leaves Debt, and an ordinary transaction never enters it', async () => {
     const lent = await addTransaction(debt())
     for (const categoryId of [seed.expense, null]) {

@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CategoryLook } from '../logic/category-looks'
 import {
   cellText,
@@ -88,6 +89,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
+  const isOnePerson = field === 'people' && row.categoryId === debtCategory.id
   const onlyShown = isShownOnly(field)
   const editable = !onlyShown && !isMark(field)
   function text() {
@@ -104,7 +106,7 @@ export function DetailsRow({
   return (
     <FieldRow
       field={field}
-      title={titles[field]}
+      title={isOnePerson ? 'Person' : titles[field]}
       current={current}
       rejection={rejection}
       focusRef={focusRef}
@@ -114,6 +116,7 @@ export function DetailsRow({
         editable && (
           <CellEditor
             field={field}
+            name={isOnePerson ? 'person' : field}
             initial={editing}
             lists={editorLists}
             onEnd={(end, key) => onEnd(field, end, key)}

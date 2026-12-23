@@ -1,3 +1,5 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
+import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
@@ -8,10 +10,12 @@ import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
+  debtFields,
   detailDate,
   detailFields,
   impliedRateText,
   pricePerUnitText,
+  type DetailField,
 } from '../logic/details'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
@@ -54,7 +58,8 @@ export function DetailsPane({
 }: DetailsPaneProps) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
-  const fields = detailFields.filter(
+  const isDebt = row.categoryId === debtCategory.id
+  const ordinaryFields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
       (field !== 'price per unit' || row.quantity !== null) &&
@@ -62,7 +67,11 @@ export function DetailsPane({
       (field !== 'refund' || category?.kind === 'expense') &&
       (field !== 'rate' || wallet.currency !== rates.main),
   )
-  const { current, focusRef, onKeyDown, endEdit } = useDetailsFields(detailFields, fields)
+  const fields = isDebt ? debtFields : ordinaryFields
+  const { current, focusRef, onKeyDown, endEdit } = useDetailsFields<DetailField>(
+    isDebt ? debtFields : detailFields,
+    fields,
+  )
   const productName = names.products.find(({ id }) => id === row.productId)?.name
   const saved = savedRow(row)
   const lists = {
@@ -101,10 +110,10 @@ export function DetailsPane({
 
   return (
     <DetailsFrame
-      title="Transaction"
+      title={isDebt ? 'Debt' : 'Transaction'}
       about={`${detailDate(row.date)} · ${wallet.name}`}
       amount={
-        <span className={row.amount > 0 ? 'text-good' : 'text-danger'}>
+        <span className={cn(!isDebt && (row.amount > 0 ? 'text-good' : 'text-danger'))}>
           {signedAmount(row.amount, wallet.currency)}
         </span>
       }

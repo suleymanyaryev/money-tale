@@ -10,6 +10,7 @@ import { products, rates, units } from './story-fixtures'
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
+  ['debt', { name: 'Debt', icon: 'handshake', color: 'indigo' }],
 ])
 const row: ListedTransaction = {
   id: 'a',
@@ -72,6 +73,7 @@ const meta = preview.meta({
     categories: [
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
       { id: 'salary', name: 'Salary', kind: 'income', archived: 0 },
+      { id: 'debt', name: 'Debt', kind: null, archived: 0 },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
@@ -193,6 +195,44 @@ export const ARefund = meta.story({
     await expect(
       canvas.getByText('Ride 20.00 !refund /Taxi $Cash date:2026-12-18 ; airport'),
     ).toBeVisible()
+  },
+})
+
+const debt: ListedTransaction = {
+  ...row,
+  categoryId: 'debt',
+  itemId: null,
+  personIds: ['wife'],
+  amount: -50_000,
+  note: 'for the car',
+}
+
+export const ADebtTransaction = meta.story({
+  args: { row: debt },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Debt' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '−500.00 TMT' })).toBeVisible()
+    await expect(canvas.getByText('−500.00 TMT, money out')).toBeVisible()
+    await expect(canvas.queryByRole('rowheader', { name: 'Category' })).toBeNull()
+    await expect(
+      canvas.getByText('/Debt @Wife -500.00 $Cash date:2026-12-18 ; for the car'),
+    ).toBeVisible()
+  },
+})
+
+export const ADebtAmountWithNoSign = meta.story({
+  args: { row: { ...debt, amount: 50_000 } },
+  beforeEach: () => {
+    useDetails.setState({ field: 'amount', editing: undefined })
+    useGrid.setState({
+      rejected: {
+        'a:amount': { text: '200', reason: 'Add a sign: -500 is money out, +500 is money in.' },
+      },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^200 · Add a sign/)).toBeVisible()
+    await expect(canvas.getByText('not kept')).toBeVisible()
   },
 })
 
