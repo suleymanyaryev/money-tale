@@ -14,9 +14,11 @@ export function DueBackupReminder() {
   }
   const { lastBackupAt } = stored
   return (
-    <BackupReminder
-      days={lastBackupAt === null ? null : daysSince(lastBackupAt, today)}
-      onBackUp={() => void backUpNow()}
-    />
+    <div className="border-b border-edge bg-tint">
+      <BackupReminder
+        days={lastBackupAt === null ? null : daysSince(lastBackupAt, today)}
+        onBackUp={() => void backUpNow()}
+      />
+    </div>
   )
 }

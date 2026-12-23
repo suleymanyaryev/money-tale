@@ -57,8 +57,9 @@ it.each([
   ['the last backup is recent enough', { ...due, lastBackupAt: at(13) }],
 ])('shows nothing when %s', (_, reminder) => {
   stored.reminder = reminder
-  const { container } = render(<DueBackupReminder />)
-  expect(container.textContent).toBe('')
+  const { baseElement } = render(<DueBackupReminder />)
+  // Not even an empty strip with its border.
+  expect(baseElement.outerHTML).toBe('<body><div></div></body>')
 })
 
 it('comes when the day turns while the app stays open', () => {
