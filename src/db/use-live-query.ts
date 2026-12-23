@@ -2,13 +2,21 @@ import type { Compilable } from 'kysely'
 import { useEffect, useState } from 'react'
 import { powerSync } from './database'
 
-/** Runs a query again whenever its tables change, in this tab or another. Undefined until the first result. */
-export function useLiveQuery<T>(query: Compilable<T>): T[] | undefined {
-  const { sql, parameters } = query.compile()
-  const params = JSON.stringify(parameters)
+/** Runs a query again whenever its tables change, in this tab or another. Undefined until the first result, and without a query. */
+export function useLiveQuery<T>(query: Compilable<T> | undefined): T[] | undefined {
+  const compiled = query?.compile()
+  const sql = compiled?.sql
+  const params = JSON.stringify(compiled?.parameters ?? [])
   const [rows, setRows] = useState<T[]>()
+  // The next query must not start with the rows of the last one.
+  if (sql === undefined && rows !== undefined) {
+    setRows(undefined)
+  }
 
   useEffect(() => {
+    if (sql === undefined) {
+      return
+    }
     const stop = new AbortController()
     powerSync.watch(
       sql,

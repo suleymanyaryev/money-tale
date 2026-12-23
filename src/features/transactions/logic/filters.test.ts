@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { filterParams, readFilters } from './filter-params'
+import {
+  addFilters,
+  filterText,
+  knownFilters,
+  removeFilter,
+  type Filter,
+  type FilterLists,
+} from './filters'
+
+const lists: FilterLists = {
+  category: [{ id: 'c1', name: 'Taxi' }],
+  person: [{ id: 'p1', name: 'My son' }],
+  tag: [{ id: 't1', name: 'home-ag' }],
+  event: [{ id: 'e1', name: 'Ramadan 2026' }],
+  wallet: [{ id: 'w1', name: 'Cash' }],
+  item: [{ id: 'i1', name: 'Potato' }],
+  shop: [{ id: 's1', name: 'Ak gaya' }],
+}
+const text = (value: string): Filter => ({ field: 'text', value })
+const taxi: Filter = { field: 'category', value: 'c1' }
+
+describe('editing filters', () => {
+  it('adds to them, and holds the same value once', () => {
+    expect(addFilters([text('door')], [taxi, text('door'), text('half')])).toEqual([
+      text('door'),
+      taxi,
+      text('half'),
+    ])
+  })
+
+  it('removes one value of a field', () => {
+    expect(removeFilter([text('door'), text('half'), taxi], text('half'))).toEqual([
+      text('door'),
+      taxi,
+    ])
+  })
+
+  it('drops a filter whose id no longer exists', () => {
+    expect(knownFilters([taxi, { field: 'category', value: 'gone' }, text('gone')], lists)).toEqual(
+      [taxi, text('gone')],
+    )
+  })
+})
+
+it.each<[Filter, string]>([
+  [text('at the door'), '“at the door”'],
+  [taxi, '/Taxi'],
+  [{ field: 'person', value: 'p1' }, '@My son'],
+  [{ field: 'tag', value: 't1' }, '#home-ag'],
+  [{ field: 'event', value: 'e1' }, '^Ramadan 2026'],
+  [{ field: 'wallet', value: 'w1' }, '$Cash'],
+  [{ field: 'item', value: 'i1' }, 'item:Potato'],
+  [{ field: 'shop', value: 's1' }, 'shop:Ak gaya'],
+])('writes %j as %s', (filter, written) => {
+  expect(filterText(filter, lists)).toBe(written)
+})
+
+describe('filters in the URL', () => {
+  it('come back as they were', () => {
+    const filters = [text('door'), taxi, { field: 'category', value: 'c2' } as const, text('50')]
+    const params = filterParams(filters)
+    expect(params).toEqual({ text: ['door', '50'], category: ['c1', 'c2'] })
+    expect(readFilters(params)).toEqual([
+      text('door'),
+      text('50'),
+      taxi,
+      { field: 'category', value: 'c2' },
+    ])
+  })
+
+  it('may be written by hand with one value', () => {
+    expect(readFilters({ category: 'c1', text: 50 })).toEqual([taxi, text('50')])
+  })
+
+  it('leaves out what cannot be read', () => {
+    expect(
+      readFilters({ person: { id: 'p1' }, tag: [null, '', 't1'], text: '  ', toString: 'x' }),
+    ).toEqual([{ field: 'tag', value: 't1' }])
+  })
+})
