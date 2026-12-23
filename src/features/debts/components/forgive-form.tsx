@@ -2,18 +2,14 @@ import { useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { categoryChoices, type StoredCategory } from '@/features/categories'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { checkResolver } from '@/shared/form/check-resolver'
 import { unsignedAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import type { Balance } from '../logic/balance-words'
+import { checkForgiveForm, type ForgiveValues } from '../logic/forgive-form'
 import { useOpenForm } from '../stores/open-form'
-
-export interface ForgiveValues {
-  categoryId: string
-  walletId: string
-  note: string
-}
 
 interface ForgiveFormProps {
   balance: Balance
@@ -40,7 +36,11 @@ export function ForgiveForm({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<ForgiveValues>({ defaultValues, reValidateMode: 'onSubmit' })
+  } = useForm<ForgiveValues, unknown, ForgiveValues>({
+    defaultValues,
+    resolver: checkResolver(checkForgiveForm),
+    reValidateMode: 'onSubmit',
+  })
 
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
   // The form's own `setFocus` waits for a timer, which could take the focus back after Esc.
@@ -59,9 +59,7 @@ export function ForgiveForm({
     }
   })
 
-  const { ref: registerCategory, ...category } = register('categoryId', {
-    required: 'Choose a category.',
-  })
+  const { ref: registerCategory, ...category } = register('categoryId')
   const title = `Forgive the rest: ${unsignedAmount(debt, currency)}`
   const problem = errors.categoryId ?? errors.root
   return (

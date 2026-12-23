@@ -8,11 +8,12 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { activeWalletsOf, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
+import type { ForgiveValues } from '../logic/forgive-form'
 import type { SettleDraft } from '../logic/settle-form'
 import { useOpenForm } from '../stores/open-form'
 import { openForgive } from '../utils/open-forgive'
 import { openSettle } from '../utils/open-settle'
-import { ForgiveForm, type ForgiveValues } from './forgive-form'
+import { ForgiveForm } from './forgive-form'
 import { SettleForm } from './settle-form'
 
 interface BalanceLineProps {

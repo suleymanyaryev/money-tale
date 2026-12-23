@@ -4,12 +4,12 @@ import type { StoredCategory } from '@/features/categories'
 import type { DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import type { DebtTransaction } from '../logic/debt-history'
+import type { ForgiveValues } from '../logic/forgive-form'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import type { SettleDraft } from '../logic/settle-form'
 import { useOpenForm } from '../stores/open-form'
 import { BalanceLine } from './balance-line'
 import { DebtTable } from './debt-table'
-import type { ForgiveValues } from './forgive-form'
 
 interface PersonDebtsProps {
   person: PersonWithDebts

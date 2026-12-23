@@ -619,7 +619,7 @@ describe('forgiving the rest', () => {
     await user.click(forgiveButtons()[0]!)
     await user.selectOptions(forgiveField('Category'), 'presents')
     await user.clear(forgiveField('Note'))
-    await user.type(forgiveField('Note'), 'thanks{Enter}')
+    await user.type(forgiveField('Note'), ' thanks {Enter}')
     expect(forgive.mock.calls[0]![0]).toMatchObject({ note: 'thanks', walletId: 'dollars' })
     expect(message()?.text).toBe('Merdan forgave you 100.00 USD. Counted as income.')
   })
