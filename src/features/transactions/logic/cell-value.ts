@@ -1,10 +1,12 @@
 import type { PeriodOrNone } from '@/shared/date/period'
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
+import { debtCellText, readDebtCell } from './debt-cells'
 import type { Discount } from './discount-spread'
 import { typedRateText, type RateList } from './list-rate'
 import { readMarkerCell } from './marker-cell'
@@ -20,7 +22,7 @@ import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
-import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import { dayHelp, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
@@ -154,6 +156,8 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   itemId?: string | null
   productId?: string | null
   amount?: number
+  /** Only of a debt transaction, whose amount is typed with its sign. */
+  direction?: 'in' | 'out'
   categoryId?: string | null
   walletId?: string
   personIds?: string[]
@@ -195,6 +199,10 @@ export function readCell(
   const named = (list: { id: string; name: string; archived?: number }[]) =>
     list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
 
+  const ofDebt = row.categoryId === debtCategory.id ? readDebtCell(field, typed, lists) : undefined
+  if (ofDebt) {
+    return ofDebt
+  }
   if (isQuantityField(field)) {
     return readQuantityField(field, typed, lists, row)
   }
@@ -442,9 +450,7 @@ function onlyInMore({ onReceipt, folded }: NamedLists) {
 
 function readMoreDate(typed: string, today: string): CellReading {
   const date = readDay(typed, today)
-  return date
-    ? { ok: true, change: { date } }
-    : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+  return date ? { ok: true, change: { date } } : { ok: false, reason: dayHelp }
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -545,6 +551,10 @@ export function typedName(
 
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
+  const ofDebt = row.categoryId === debtCategory.id ? debtCellText(row, field, lists) : undefined
+  if (ofDebt !== undefined) {
+    return ofDebt
+  }
   if (isQuantityField(field)) {
     return quantityFieldText(field, row, lists.units, lists.currency)
   }

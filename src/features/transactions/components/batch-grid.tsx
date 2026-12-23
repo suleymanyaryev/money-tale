@@ -12,7 +12,8 @@ import {
   type GridRow,
 } from '../logic/cell-value'
 import { gridKey } from '../logic/grid-keys'
-import { editableColumns, transferCells } from '../logic/transfer-cells'
+import { editableColumns } from '../logic/editable-columns'
+import { transferCells } from '../logic/transfer-cells'
 import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
