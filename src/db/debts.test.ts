@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { debtBalancesQuery } from './debts'
+import { debtBalancesQuery, debtTransactionsQuery } from './debts'
 import type { WriteTx } from './migrations'
-import { mergePerson, restorePerson } from './people'
+import { deletePerson, mergePerson, restorePerson } from './people'
 import { testDb } from './test-db'
 import { addTransaction } from './transactions'
 
@@ -46,15 +46,16 @@ const empty = { itemId: null, eventId: null, shopId: null, tagIds: [], note: '',
 const enter = (
   direction: 'in' | 'out',
   amount: number,
-  { person = 'ali', wallet = 'TMT', original = {} } = {},
+  { person = 'ali', wallet = 'TMT', original = {}, date = '2026-12-18', note = '' } = {},
 ) =>
   addTransaction({
-    date: '2026-12-18',
+    date,
     walletId: wallet,
     amount,
     direction,
     categoryId: 'debt',
     ...empty,
+    note,
     personIds: [person],
     ...original,
   })
@@ -151,4 +152,62 @@ describe('the balances of debts', () => {
     expect(await balances()).toEqual(before)
     expect(before).toEqual(['ali 50000 TMT', 'guests -20000 TMT'])
   })
+})
+
+const transactions = () => {
+  const { sql, parameters } = debtTransactionsQuery('ali').compile()
+  return tx.getAll<Record<string, unknown>>(sql, [...parameters])
+}
+
+describe('the debt transactions of a person', () => {
+  it('gives all of them by date, and those of one day in the order they were entered', async () => {
+    await enter('out', 300)
+    await enter('in', 100)
+    await enter('out', 200, { date: '2026-12-05' })
+    // The entering order is the time of the entry, which two fast ones can share.
+    await tx.execute(
+      "UPDATE transactions SET created_at = CASE amount WHEN -300 THEN '1' WHEN 100 THEN '2' ELSE '3' END",
+    )
+    const rows = await transactions()
+    expect(rows.map(({ date, amount }) => [date, amount])).toEqual([
+      ['2026-12-05', -200],
+      ['2026-12-18', -300],
+      ['2026-12-18', 100],
+    ])
+  })
+
+  it('has the counted amount and currency, the wallet and the note', async () => {
+    const original = { originalAmount: 10_000, originalCurrency: 'USD' } as const
+    await enter('in', 195_000, { original, note: 'for the car' })
+    expect(await transactions()).toEqual([
+      {
+        id: expect.any(String) as string,
+        date: '2026-12-18',
+        createdAt: expect.any(String) as string,
+        amount: 10_000,
+        currency: 'USD',
+        wallet: 'TMT',
+        note: 'for the car',
+      },
+    ])
+  })
+
+  it('leaves out other people and other categories', async () => {
+    await enter('out', 700, { person: 'guests' })
+    await addTransaction({
+      date: '2026-12-18',
+      walletId: 'TMT',
+      amount: 900,
+      categoryId: 'gifts',
+      ...empty,
+      personIds: ['ali'],
+    })
+    expect(await transactions()).toEqual([])
+  })
+})
+
+it('refuses to delete a person with debt transactions, also at a balance of zero', async () => {
+  await enter('out', 500)
+  await enter('in', 500)
+  await expect(deletePerson('ali')).rejects.toThrow('has transactions')
 })

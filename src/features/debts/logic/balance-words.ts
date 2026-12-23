@@ -1,5 +1,5 @@
+import { unsignedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 
 export interface Balance {
   currency: CurrencyCode
@@ -7,5 +7,9 @@ export interface Balance {
   debt: number
 }
 
-export const balanceWords = ({ currency, debt }: Balance) =>
-  `${debt > 0 ? 'owes you' : 'you owe'} ${formatAmount(Math.abs(debt), currency)} ${currency}`
+export function balanceWords({ currency, debt }: Balance) {
+  if (debt === 0) {
+    return 'nothing owed'
+  }
+  return `${debt > 0 ? 'owes you' : 'you owe'} ${unsignedAmount(debt, currency)}`
+}

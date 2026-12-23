@@ -4,3 +4,11 @@ export function calendarDate(moment: Date) {
   const day = String(moment.getDate()).padStart(2, '0')
   return `${moment.getFullYear()}-${month}-${day}`
 }
+
+export const dayText = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
