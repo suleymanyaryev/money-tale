@@ -8,6 +8,7 @@ import { rates } from './story-fixtures'
 const categories = [
   { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
   { id: 'salary', name: 'Salary', kind: 'income' as const },
+  { id: 'debt', name: 'Debt', kind: null },
 ]
 const items = [
   { id: 'potato', name: 'Potato' },
@@ -181,6 +182,41 @@ export const ATransfer = meta.story({
     ])
     await expect(canvas.getByText('520.00 TMT')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ADebt = meta.story({
+  args: args('/debt @wife -500 #home-ag ; for the car'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Category',
+      'Person',
+      'Money out to Wife',
+      'Wallet',
+      'Tags',
+      'Date',
+      'Note',
+    ])
+    await expect(canvas.getByText('500.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const ADebtWithAnOriginalAmount = meta.story({
+  args: args('/debt @wife +1950 orig:100usd'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Money in from Wife')).toBeVisible()
+    await expect(canvas.getByText('1,950.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('100.00 USD')).toBeVisible()
+  },
+})
+
+export const ADebtWithNoSignAndTwoPeople = meta.story({
+  args: args('/debt @wife @my_son 500'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('needs a sign, + or -')).toBeVisible()
+    await expect(canvas.getByText('only one')).toBeVisible()
+    await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
   },
 })
 

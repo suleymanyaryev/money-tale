@@ -98,6 +98,7 @@ function findInMore(
           mainCurrency: rates.main,
           quantity: undefined,
           onTransfer: true,
+          onDebt: false,
         })
       : slot,
   )

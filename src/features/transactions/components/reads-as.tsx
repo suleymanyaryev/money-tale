@@ -1,3 +1,4 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
@@ -152,11 +153,17 @@ function exchangeRows({
 }
 
 /** Every half stores the rate of its wallet's currency, also when the two amounts give their own. */
-const missingRateRows = (
+const transferRateRows = (
   { fromWalletId, currency, toCurrency, date }: TransferFields,
   rates: RateList,
+) => missingRateRows([fromWalletId && currency, toCurrency], date, rates)
+
+const missingRateRows = (
+  currencies: (CurrencyCode | '' | undefined)[],
+  date: string,
+  rates: RateList,
 ): ReadsAsField[] =>
-  [...new Set([fromWalletId && currency, toCurrency])]
+  [...new Set(currencies)]
     .filter((of) => of && listRate(rates, of, date) === undefined)
     .map((of) => ({ field: `${of} rate`, value: 'none for this day', source: '', warn: true }))
 
@@ -190,10 +197,72 @@ function transferRows(
     side('To', toWalletId),
     transferAmount(exchange.length > 0 ? 'Amount out' : 'Amount', amountOut, currency, 'typed'),
     ...exchange,
-    ...missingRateRows(fields, rates),
+    ...transferRateRows(fields, rates),
     fee === undefined
       ? { field: 'Fee', value: '—', source: '', muted: true }
       : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
+    {
+      field: 'Tags',
+      value: tagsText(tagIds, tags) || '—',
+      source: tagIds.length > 0 ? 'typed' : '',
+      muted: tagIds.length === 0,
+    },
+    { field: 'Date', value: dayHeading(date), source: sources[dateSource] },
+    { field: 'Note', value: note || '—', source: note ? 'typed' : '', muted: !note },
+  ]
+}
+
+const directionTexts = {
+  out: { field: 'Money out', side: 'to' },
+  in: { field: 'Money in', side: 'from' },
+}
+
+function debtAmountRow(
+  { amount, currency, direction }: NonNullable<QuickLineReading['fields']>,
+  personName: string | undefined,
+): ReadsAsField {
+  if (amount === undefined) {
+    return { field: 'Amount', value: 'needed', source: '', warn: true }
+  }
+  const value = `${formatAmount(amount, currency)} ${currency}`
+  if (!direction) {
+    return { field: 'Amount', value, source: 'needs a sign, + or -', warn: true }
+  }
+  const { field, side } = directionTexts[direction]
+  return {
+    field: personName ? `${field} ${side} ${personName}` : field,
+    value,
+    source: 'typed',
+  }
+}
+
+function debtRows(
+  fields: NonNullable<QuickLineReading['fields']>,
+  wallets: ReadsAsProps['wallets'],
+  { people, tags }: MarkerNames,
+  rates: RateList,
+): ReadsAsField[] {
+  const { personIds, walletId, walletSource, tagIds, currency, date, dateSource, note } = fields
+  const [person, second] = personIds.map((wanted) => people.find(({ id }) => id === wanted)?.name)
+  const personSource = person ? 'typed' : ''
+  return [
+    { field: 'Category', value: debtCategory.name, source: 'typed' },
+    {
+      field: 'Person',
+      value: peopleText(personIds, people) || 'needed',
+      source: second ? 'only one' : personSource,
+      warn: !person || second !== undefined,
+    },
+    debtAmountRow(fields, second ? undefined : person),
+    {
+      field: 'Wallet',
+      value: wallets.find(({ id }) => id === walletId)?.name ?? '—',
+      source: walletSource === 'typed' ? 'typed, this line' : sources[walletSource],
+    },
+    ...missingRateRows([currency], date, rates),
+    ...(fields.originalAmount === null
+      ? []
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
     {
       field: 'Tags',
       value: tagsText(tagIds, tags) || '—',
@@ -218,6 +287,11 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
   }
   if (!fields) {
     return null
+  }
+  if (fields.categoryId === debtCategory.id) {
+    return (
+      <ReadsAsBox text={text} reading={reading} rows={debtRows(fields, wallets, names, rates)} />
+    )
   }
   const typed = text.trim() !== ''
   const item = items.find(({ id }) => id === fields.itemId)

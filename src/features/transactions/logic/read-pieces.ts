@@ -1,3 +1,4 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
@@ -19,7 +20,15 @@ export type Piece =
   /** What the receipt has and this line does not, typed as `@-name` or `#-name`. */
   | Marked<'dropped person' | 'dropped tag'>
   /** `minor` is worked out from the quantity when a price per unit is typed. */
-  | { kind: 'amount'; start: number; end: number; minor: number; pricePerUnit?: number }
+  | {
+      kind: 'amount'
+      start: number
+      end: number
+      minor: number
+      pricePerUnit?: number
+      /** From the sign, which only a debt line has. */
+      direction?: 'in' | 'out'
+    }
   | ({ kind: 'quantity'; start: number; end: number } & Quantity)
   /** The price typed with `was:`, or the percent typed with `-10%`. */
   | { kind: 'discount'; start: number; end: number; was: number; percent?: undefined }
@@ -70,6 +79,8 @@ export interface Product extends UnitAndSize {
 }
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
+/** With whatever is added to it, so that a sum after a sign is refused as one word. */
+const signedWord = /^[+-]\d[\d.,+-]*$/
 const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
 const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
@@ -126,6 +137,7 @@ export function readSlots(
       i += name.length
     } else if (
       amountWord.test(word.text) ||
+      signedWord.test(word.text) ||
       percentOf(word.text) ||
       word.text.startsWith('was:') ||
       word.text.startsWith('orig:') ||
@@ -255,12 +267,14 @@ export function readNumber(
     mainCurrency,
     quantity,
     onTransfer,
+    onDebt,
   }: {
     currency: CurrencyCode
     toCurrency: CurrencyCode | undefined
     mainCurrency: CurrencyCode
     quantity: number | undefined
     onTransfer: boolean
+    onDebt: boolean
   },
 ): Piece {
   const { start, end } = word
@@ -293,10 +307,29 @@ export function readNumber(
   if (percent) {
     return { kind: 'discount', start, end, percent }
   }
+  if (signedWord.test(word.text)) {
+    return readSigned(word, currency, onDebt)
+  }
   const parsed = sumAmount(word.text, currency)
   return parsed.ok
     ? { kind: 'amount', start, end, minor: parsed.minor }
     : { kind: 'unreadable', start, end, reason: parsed.reason }
+}
+
+function readSigned({ text, start, end }: Word, currency: CurrencyCode, onDebt: boolean): Piece {
+  const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
+  if (!onDebt) {
+    return unreadable('A sign is typed only with /debt, such as /debt @ali -500.')
+  }
+  const typed = text.slice(1)
+  if (/[+-]/.test(typed)) {
+    return unreadable('A debt transaction takes one amount after its sign, not a sum.')
+  }
+  const amount = parseAmount(typed, currency)
+  const direction = text.startsWith('+') ? 'in' : 'out'
+  return amount.ok
+    ? { kind: 'amount', start, end, minor: amount.minor, direction }
+    : unreadable(amount.reason)
 }
 
 function readRatePiece(
@@ -368,6 +401,7 @@ const readRefund = (word: Word): Piece =>
 const endsName = (word: string) =>
   word === '?' ||
   amountWord.test(word) ||
+  signedWord.test(word) ||
   markers.includes(word[0]!) ||
   quantityWord.test(word) ||
   percentOf(word) !== undefined ||
@@ -564,7 +598,8 @@ function readName(
     kind === 'category'
       ? categoryByName(list, name)
       : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  const refusal = kind === 'category' && found && untypedCategories[found.id]
+  const refusal =
+    kind === 'category' && found && found.id !== debtCategory.id && untypedCategories[found.id]
   if (refusal) {
     return { pieces: [unread([marker], refusal), ...(rest?.pieces ?? [])], typing }
   }

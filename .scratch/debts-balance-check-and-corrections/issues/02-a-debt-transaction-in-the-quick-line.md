@@ -6,23 +6,23 @@ Spec: `../spec.md` (What a row may hold: Debt transaction; Database functions: t
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The draft of a transaction gains a direction, money in or money out: required with the category `debt`, refused with any other; the amount stays unsigned in the draft and the direction gives its sign
-- [ ] The database layer refuses a debt transaction without exactly one person, and with an item, product, quantity, shop, event, price before discount, period, refund mark, "to finish" mark, typed rate or receipt
-- [ ] The original amount of a debt transaction carries the sign of its amount
-- [ ] The reader, test-first: `/debt`, one `@` person and an amount with `+` or `-` glued in front, with optional `$` wallet, `orig:`, `date:`, `#` tags and a last `;` note, in any order
-- [ ] No sign, no person and more than one person are each "cannot save" with their reason, as a missing amount is
-- [ ] Bare text, a quantity, `*`, `shop:`, `^`, `was:`, a percent, `!refund`, `period:`, `rate:`, `fee:`, `?` and a sum after the sign are each unreadable on a debt line, marking their own piece with a reason
-- [ ] A signed amount on a line that is no debt is unreadable, with a hint that a sign is typed only with `/debt`; `-10%` keeps its meaning
-- [ ] `/debt` while a receipt is open is unreadable with the reason; adding a debt transaction to a receipt is refused by the database layer
-- [ ] The category suggestions offer Debt, except while a receipt is open; a new person can be created from the line by "Create …"
-- [ ] "Reads as" shows Category, Person, "Money out to Ali" or "Money in from Ali" with the amount, Wallet, Original amount, Tags, Date and Note
-- [ ] Enter saves the line and clears it; a debt line among several pasted lines becomes one debt transaction
-- [ ] The day card shows the row with the Debt icon, "To Ali" or "From Ali", tags, note and the signed amount with no income or expense colour
-- [ ] With all wallets shown, debt transactions are left out of the day total and of inflow, outflow and net; with one wallet shown they count by their sign
-- [ ] The wallet's balance changes by the signed amount; delete and undo work as for any row
-- [ ] A saved debt transaction is written back as a quick line with its sign and reads again to the same fields
-- [ ] Every example single line of the feature scope reads as written
-- [ ] Until tickets 03 and 04, the row in the grid and the details show the debt transaction without letting a change break its rules (a refused change says why)
-- [ ] Stories: the day card with a debt transaction each way; "Reads as" with a debt line and with one holding an original amount
+- [x] The draft of a transaction gains a direction, money in or money out: required with the category `debt`, refused with any other; the amount stays unsigned in the draft and the direction gives its sign
+- [x] The database layer refuses a debt transaction without exactly one person, and with an item, product, quantity, shop, event, price before discount, period, refund mark, "to finish" mark, typed rate or receipt
+- [x] The original amount of a debt transaction carries the sign of its amount
+- [x] The reader, test-first: `/debt`, one `@` person and an amount with `+` or `-` glued in front, with optional `$` wallet, `orig:`, `date:`, `#` tags and a last `;` note, in any order
+- [x] No sign, no person and more than one person are each "cannot save" with their reason, as a missing amount is
+- [x] Bare text, a quantity, `*`, `shop:`, `^`, `was:`, a percent, `!refund`, `period:`, `rate:`, `fee:`, `?` and a sum after the sign are each unreadable on a debt line, marking their own piece with a reason
+- [x] A signed amount on a line that is no debt is unreadable, with a hint that a sign is typed only with `/debt`; `-10%` keeps its meaning
+- [x] `/debt` while a receipt is open is unreadable with the reason; adding a debt transaction to a receipt is refused by the database layer
+- [x] The category suggestions offer Debt, except while a receipt is open; a new person can be created from the line by "Create …"
+- [x] "Reads as" shows Category, Person, "Money out to Ali" or "Money in from Ali" with the amount, Wallet, Original amount, Tags, Date and Note
+- [x] Enter saves the line and clears it; a debt line among several pasted lines becomes one debt transaction
+- [x] The day card shows the row with the Debt icon, "To Ali" or "From Ali", tags, note and the signed amount with no income or expense colour
+- [x] With all wallets shown, debt transactions are left out of the day total and of inflow, outflow and net; with one wallet shown they count by their sign
+- [x] The wallet's balance changes by the signed amount; delete and undo work as for any row
+- [x] A saved debt transaction is written back as a quick line with its sign and reads again to the same fields
+- [x] Every example single line of the feature scope reads as written
+- [x] Until tickets 03 and 04, the row in the grid and the details show the debt transaction without letting a change break its rules (a refused change says why)
+- [x] Stories: the day card with a debt transaction each way; "Reads as" with a debt line and with one holding an original amount

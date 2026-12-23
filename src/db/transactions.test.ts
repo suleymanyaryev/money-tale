@@ -261,7 +261,6 @@ describe('a transaction in a built-in category', () => {
 
   it.each([
     ['transfer', 'Transfer is only for a transfer between two wallets.'],
-    ['debt', 'Debt is only for money that you and a person owe each other.'],
     ['correction', 'Correction is only made by counting a wallet.'],
   ])('is refused in %s, when it is added and when it is changed', async (categoryId, reason) => {
     const row = await addTransaction(draft())
@@ -273,6 +272,127 @@ describe('a transaction in a built-in category', () => {
     expect(await tx.getAll('SELECT id, category_id FROM transactions')).toEqual([
       { id: row.id, category_id: seed.expense },
     ])
+  })
+})
+
+const debt = (extra = {}) =>
+  draft({ categoryId: 'debt', direction: 'out', personIds: ['ali'], ...extra })
+
+describe('a debt transaction', () => {
+  beforeEach(async () => {
+    await insertCategory('debt', null)
+    await insertPerson('ali')
+    await insertPerson('wife')
+    await insertUsdRate(19.5, '2026-12-01')
+  })
+
+  const balanceOfWallet = async () => {
+    const rows = await compiled(walletsQuery)
+    return rows.find(({ id }) => id === seed.tmtWallet)!.balance
+  }
+
+  it('takes its sign from the direction and changes the balance of its wallet', async () => {
+    const lent = await addTransaction(debt({ amount: 50_000 }))
+    expect(await stored(lent.id)).toMatchObject({
+      amount: -50_000,
+      category_id: 'debt',
+      to_finish: 0,
+    })
+    expect(await peopleOf(lent.id)).toEqual(['ali'])
+    expect(await balanceOfWallet()).toBe(-50_000)
+
+    const back = await addTransaction(debt({ amount: 20_000, direction: 'in' }))
+    expect(await stored(back.id)).toMatchObject({ amount: 20_000 })
+    expect(await balanceOfWallet()).toBe(-30_000)
+  })
+
+  it('gives its original amount the same sign', async () => {
+    const original = { originalAmount: 10_000, originalCurrency: 'USD' }
+    const out = await addTransaction(debt(original))
+    const back = await addTransaction(debt({ ...original, direction: 'in' }))
+
+    expect(await stored(out.id)).toMatchObject({ original_amount: -10_000 })
+    expect(await stored(back.id)).toMatchObject({ original_amount: 10_000 })
+  })
+
+  it.each([
+    ['no person', { personIds: [] }, 'exactly one person'],
+    ['two people', { personIds: ['ali', 'wife'] }, 'exactly one person'],
+    ['an item', { itemId: 'potato' }, 'no item'],
+    ['a product', { productId: 'persil' }, 'no product'],
+    ['a quantity', { quantity: 1000 }, 'no quantity'],
+    ['a shop', { shopId: 'ak-gaya' }, 'no shop'],
+    ['an event', { eventId: 'ramadan' }, 'no event'],
+    ['a price before discount', { priceBeforeDiscount: 9000 }, 'no price before discount'],
+    ['a period', { periodStart: '2026-11', periodEnd: '2026-11' }, 'no period'],
+    ['a refund mark', { refund: true }, 'no refund mark'],
+    ['a "to finish" mark', { toFinish: true }, 'no “to finish” mark'],
+    ['a typed rate', { walletId: seed.usdWallet, rate: 20 }, 'no rate of its own'],
+  ])(
+    'is refused with %s, when it is added and when it is changed',
+    async (_name, extra, reason) => {
+      const failure = addTransaction(debt(extra))
+      await expect(failure).rejects.toThrow(IntegrityError)
+      await expect(failure).rejects.toThrow(reason)
+      expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+
+      const row = await addTransaction(debt())
+      await expect(changeTransaction(row.id, extra)).rejects.toThrow(reason)
+      expect(await stored(row.id)).toEqual(row)
+      expect(await peopleOf(row.id)).toEqual(['ali'])
+    },
+  )
+
+  it('is refused with no direction', async () => {
+    const failure = addTransaction(debt({ direction: undefined }))
+    await expect(failure).rejects.toThrow(IntegrityError)
+    await expect(failure).rejects.toThrow('either money in or money out')
+    expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
+  })
+
+  it('is the only one with a direction', async () => {
+    const reason = 'Only a debt transaction has a direction.'
+    await expect(addTransaction(draft({ direction: 'in' }))).rejects.toThrow(reason)
+    await expect(addTransaction(draft({ categoryId: null, direction: 'in' }))).rejects.toThrow(
+      reason,
+    )
+    const row = await addTransaction(draft())
+    await expect(changeTransaction(row.id, { direction: 'in' })).rejects.toThrow(reason)
+  })
+
+  it('keeps its sign through a change, unless the direction is given', async () => {
+    const { id } = await addTransaction(
+      debt({ direction: 'in', originalAmount: 100, originalCurrency: 'USD' }),
+    )
+    await changeTransaction(id, { note: 'the car', amount: 700, personIds: ['wife'] })
+    expect(await stored(id)).toMatchObject({ amount: 700, original_amount: 100, note: 'the car' })
+    expect(await peopleOf(id)).toEqual(['wife'])
+
+    await changeTransaction(id, { direction: 'out' })
+    expect(await stored(id)).toMatchObject({ amount: -700, original_amount: -100 })
+  })
+
+  it('never leaves Debt, and an ordinary transaction never enters it', async () => {
+    const lent = await addTransaction(debt())
+    for (const categoryId of [seed.expense, null]) {
+      await expect(changeTransaction(lent.id, { categoryId })).rejects.toThrow(
+        'A debt transaction stays in Debt.',
+      )
+    }
+    const taxi = await addTransaction(draft({ personIds: ['ali'] }))
+    await expect(
+      changeTransaction(taxi.id, { categoryId: 'debt', direction: 'out' }),
+    ).rejects.toThrow('Debt is only for money that you and a person owe each other.')
+  })
+
+  it('is deleted and restored as any other', async () => {
+    const lent = await addTransaction(debt())
+    const deleted = await deleteTransaction(lent.id)
+    expect(await balanceOfWallet()).toBe(0)
+
+    await restoreTransaction(deleted)
+    expect(await stored(lent.id)).toEqual(lent)
+    expect(await peopleOf(lent.id)).toEqual(['ali'])
   })
 })
 

@@ -265,6 +265,7 @@ function saved(
   id: string,
   input: {
     amount: number
+    direction?: 'in' | 'out'
     categoryId: string | null
     itemId?: string | null
     productId?: string | null
@@ -287,7 +288,8 @@ function saved(
     walletId: string
   },
 ) {
-  const sign = input.categoryId === 'salary' || input.refund ? 1 : -1
+  const isIn = input.categoryId === 'salary' || input.refund || input.direction === 'in'
+  const sign = isIn ? 1 : -1
   return {
     id,
     date: input.date,
@@ -4346,6 +4348,118 @@ describe('deleting from the list', () => {
     await prefix(user, 'd')
 
     expect(deleteTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('a debt transaction', () => {
+  const today = 'Today 18 December 2026'
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+  })
+
+  it('is read, saved with Enter and shown in the day card, and joins no total', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/de')
+    expect(offeredNames()).toEqual(['Debt'])
+    await user.type(quickLine(), 'bt @ali -500')
+    expect(box().getByText('Money out to Ali').nextSibling?.textContent).toBe('500.00 TMTtyped')
+    await user.keyboard('{Enter}')
+
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        categoryId: 'debt',
+        direction: 'out',
+        amount: 50_000,
+        personIds: ['ali'],
+      }),
+    )
+    expect(quickLine()).toHaveProperty('value', '')
+    const row = rowOf(today, /To Ali/)
+    expect(within(row).getByText('−500.00 TMT').className).not.toMatch(/text-(good|danger)/)
+    expect(within(grid()).getByText('@Ali')).toBeTruthy()
+    // The taxi and the day's total.
+    expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
+    expect(screen.getByText('2', { selector: 'b' }).parentElement?.textContent).toContain(
+      '20.00 TMT out',
+    )
+
+    await user.selectOptions(wallets(), 'cash')
+    expect(within(day(today)).getByText('−520.00 TMT')).toBeTruthy()
+  })
+
+  it.each([
+    ['/debt @ali 500', 'Nothing saved. Add a sign: -500 is money out, +500 is money in'],
+    ['/debt @ali @wife -500', 'Nothing saved. A debt transaction has one person'],
+  ])('is not saved from %s, with the reason', async (text, reason) => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), text)
+    await user.keyboard('{Enter}')
+
+    expect(statusText()).toBe(reason)
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(textarea().value).toBe(text)
+  })
+
+  it('is made with a new person by “Create …”, and from one of several pasted lines', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/debt @Guwanch{Tab}')
+    expect(addPerson).toHaveBeenCalledWith('Guwanch')
+    await user.keyboard('+300{Enter}')
+    expect(rowOf(today, /From Guwanch/)).toBeTruthy()
+
+    await user.click(quickLine())
+    await user.paste(joined('/taxi 5', '/debt @ali +200', '/debt @ali 7'))
+    expect(rowOf(today, /From Ali/).textContent).toContain('+200.00 TMT')
+    expect(textarea().value).toBe('/debt @ali 7')
+  })
+
+  it('is refused and not offered while a receipt is open, nor can one be added to it', async () => {
+    stored.receipts = { r1: receiptOf('r1') }
+    stored.openReceipt = stored.receipts.r1
+    stored.rows = [
+      lineOf('milk', 'r1', 1),
+      entry('lent', '2026-12-17', 'cash', -500, { categoryId: 'debt', personIds: '["ali"]' }),
+    ]
+    const user = startWithPalette()
+    await user.type(quickLine(), '/')
+    expect(offeredNames()).not.toContain('Debt')
+    await user.type(quickLine(), 'debt @ali -500{Enter}')
+    expect(
+      screen.getByText(
+        'Nothing saved. A receipt holds only what was bought. Close it to type a debt.',
+      ),
+    ).toBeTruthy()
+    expect(receipts.addReceiptLine).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /To Ali/ }))
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+  })
+
+  it('keeps its category in the grid and the details, which say why', async () => {
+    stored.rows = [
+      entry('lent', '2026-12-18', 'cash', -500, { categoryId: 'debt', personIds: '["ali"]' }),
+    ]
+    changeTransaction.mockRejectedValue(new IntegrityError('A debt transaction stays in Debt.'))
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /To Ali/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('taxi{Enter}')
+    expect(changeTransaction).toHaveBeenCalledWith('lent', { categoryId: 'taxi' })
+    expect(fieldRow('Category').textContent).toContain('A debt transaction stays in Debt.')
   })
 })
 
