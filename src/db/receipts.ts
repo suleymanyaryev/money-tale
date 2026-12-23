@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { debtCategory } from '@/shared/category/built-in-categories'
+import { correctionCategory, debtCategory } from '@/shared/category/built-in-categories'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
@@ -292,6 +292,9 @@ export const addToReceipt = (id: string): Promise<AddedIn> =>
     }
     if (before.category_id === debtCategory.id) {
       throw new IntegrityError(debtOnReceipt)
+    }
+    if (before.category_id === correctionCategory.id) {
+      throw new IntegrityError('A receipt holds only what was bought, not a correction.')
     }
     assertInNoReceipt(before)
     const { place, date, shopId } = await placeAtEnd(tx)

@@ -11,6 +11,7 @@ const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
   ['debt', { name: 'Debt', icon: 'handshake', color: 'indigo' }],
+  ['correction', { name: 'Correction', icon: 'coins', color: 'slate' }],
 ])
 const row: ListedTransaction = {
   id: 'a',
@@ -74,6 +75,7 @@ const meta = preview.meta({
       { id: 'taxi', name: 'Taxi', kind: 'expense', archived: 0 },
       { id: 'salary', name: 'Salary', kind: 'income', archived: 0 },
       { id: 'debt', name: 'Debt', kind: null, archived: 0 },
+      { id: 'correction', name: 'Correction', kind: null, archived: 0 },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
@@ -233,6 +235,15 @@ export const ADebtAmountWithNoSign = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/^200 · Add a sign/)).toBeVisible()
     await expect(canvas.getByText('not kept')).toBeVisible()
+  },
+})
+
+export const ACorrection = meta.story({
+  args: { row: { ...row, categoryId: 'correction', itemId: null, note: '' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: 'Correction' })).toBeVisible()
+    await expect(canvas.queryByRole('rowheader', { name: 'Refund' })).toBeNull()
+    await expect(canvas.queryByText('As a quick line')).toBeNull()
   },
 })
 

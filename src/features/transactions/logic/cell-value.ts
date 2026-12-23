@@ -233,9 +233,7 @@ export function readCell(
       }
     }
     case 'amount': {
-      return row.categoryId === debtCategory.id
-        ? readDebtAmount(typed, lists.currency)
-        : readAmount(typed, lists.currency)
+      return readAmount(typed, lists.currency, row)
     }
     case 'shop name': {
       const shop = named(lists.shops)
@@ -244,12 +242,7 @@ export function readCell(
         : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
     }
     case 'people': {
-      const reading = readMarkerField(field, typed, lists)
-      return reading.ok &&
-        row.categoryId === debtCategory.id &&
-        reading.change.personIds?.length !== 1
-        ? { ok: false, reason: 'A debt transaction has exactly one person.' }
-        : reading
+      return readPeople(typed, lists, row)
     }
     case 'tags':
     case 'event':
@@ -286,29 +279,18 @@ export function readCell(
   }
 }
 
-function readAmount(typed: string, currency: CurrencyCode): CellReading {
+function readAmount(typed: string, currency: CurrencyCode, { categoryId }: RowValues): CellReading {
   if (!typed) {
     return { ok: false, reason: 'A saved amount cannot be cleared.' }
   }
-  const amount = sumAmount(typed, currency)
+  const read = categoryId === debtCategory.id ? readSignedAmount : sumAmount
+  const amount = read(typed, currency)
   if (!amount.ok) {
     return amount
   }
-  return amount.minor > 0
-    ? { ok: true, change: { amount: amount.minor } }
-    : { ok: false, reason: 'Type an amount above zero.' }
-}
-
-function readDebtAmount(typed: string, currency: CurrencyCode): CellReading {
-  if (!typed) {
-    return { ok: false, reason: 'A saved amount cannot be cleared.' }
-  }
-  const amount = readSignedAmount(typed, currency)
-  if (!amount.ok) {
-    return amount
-  }
-  return amount.minor > 0
-    ? { ok: true, change: { amount: amount.minor, direction: amount.direction } }
+  const { ok, minor, ...direction } = amount
+  return minor > 0
+    ? { ok, change: { amount: minor, ...direction } }
     : { ok: false, reason: 'Type an amount above zero.' }
 }
 
@@ -374,6 +356,16 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
   }
   const total = parseAmount(typed, currency)
   return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
+}
+
+function readPeople(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
+  const reading = readMarkerField('people', typed, lists)
+  if (!reading.ok || categoryId !== debtCategory.id) {
+    return reading
+  }
+  return reading.change.personIds?.length === 1
+    ? reading
+    : { ok: false, reason: 'A debt transaction has exactly one person.' }
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
