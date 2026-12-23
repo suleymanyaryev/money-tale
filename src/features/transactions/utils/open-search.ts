@@ -1,7 +1,9 @@
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { focusList, focusListBox } from './focus-list'
+import { keepEditedField } from './keep-edited-field'
 
 export function openSearch() {
   useList.setState({ paneOpen: false })
@@ -13,6 +15,20 @@ export function openSearch() {
 export function leaveSearch() {
   focusListBox()
   useSearchLine.setState({ toList: true })
+}
+
+export function openAdvancedSearch() {
+  keepEditedField()
+  if (useList.getState().searchFormOpen) {
+    moveToPane(2)
+  }
+  useSearchLine.setState({ focus: false, toList: false })
+  useList.setState({ searchFormOpen: true, paneOpen: true })
+}
+
+export function closeAdvancedSearch() {
+  useList.setState({ searchFormOpen: false, paneOpen: false })
+  leaveSearch()
 }
 
 /** With the keyboard on the first match, whatever was chosen before. */

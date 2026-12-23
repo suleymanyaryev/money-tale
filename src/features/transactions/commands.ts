@@ -27,7 +27,7 @@ import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
-import { openSearch, openToFinish } from './utils/open-search'
+import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
 import { isDebt } from './logic/is-debt'
@@ -52,10 +52,13 @@ export function useTransactionsCommands() {
   const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
+  const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const activePane = usePaneStore((state) => state.activeNumber)
-  // The add pane and the details are both pane 2; the details show while a transaction is chosen.
-  const inGrid = activePane === 2 && !chosenId
+  // The form, the details and the add pane are all pane 2. The form covers the others, and the
+  // details show while a transaction is chosen.
+  const inForm = activePane === 2 && searchFormOpen
+  const inGrid = activePane === 2 && !searchFormOpen && !chosenId
   const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
@@ -106,6 +109,15 @@ export function useTransactionsCommands() {
         run: () => {
           goToList()
           openSearch()
+        },
+      },
+      {
+        id: 'advanced-search',
+        title: 'Advanced search',
+        shortcut: 'prefix \\',
+        run: () => {
+          goToList()
+          openAdvancedSearch()
         },
       },
       {
@@ -246,7 +258,7 @@ export function useTransactionsCommands() {
         title: 'Transaction: delete',
         shortcut: 'prefix d',
         shortcutPage: '/',
-        usable: chosenId !== undefined && activePane !== 3,
+        usable: chosenId !== undefined && activePane !== 3 && !inForm,
         run: () => deleteChosen(chosenId!),
       },
       {
@@ -266,6 +278,7 @@ export function useTransactionsCommands() {
     date,
     dateMonth,
     gridRowId,
+    inForm,
     inGrid,
     inReceiptId,
     lastRow,

@@ -9,3 +9,9 @@ export function chooseTransaction(id: string) {
   const rowId = CSS.escape(transactionStop(id))
   document.querySelector<HTMLElement>(`#${rowId}`)?.focus()
 }
+
+/** Shows its details, also when the advanced search has their place. */
+export function openTransaction(id: string) {
+  useList.setState({ searchFormOpen: false })
+  chooseTransaction(id)
+}
