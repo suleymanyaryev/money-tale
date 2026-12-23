@@ -28,7 +28,7 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
-| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, and the two commands |
+| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, and the offer of a backup |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
 | `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
