@@ -1,10 +1,11 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount } from '@/shared/money/money'
 
-type Reading = { ok: true; minor: number; direction: 'in' | 'out' } | { ok: false; reason: string }
+type SignedAmount =
+  { ok: true; minor: number; direction: 'in' | 'out' } | { ok: false; reason: string }
 
-/** The amount of a debt transaction, whose direction is typed as a sign. */
-export function readSignedAmount(typed: string, currency: CurrencyCode): Reading {
+/** The amount of a debt transaction, whose sign says which way the money moved. */
+export function readSignedAmount(typed: string, currency: CurrencyCode): SignedAmount {
   if (!/^[+-]/.test(typed)) {
     return { ok: false, reason: 'Add a sign: -500 is money out, +500 is money in.' }
   }
@@ -16,11 +17,8 @@ export function readSignedAmount(typed: string, currency: CurrencyCode): Reading
     }
   }
   const amount = parseAmount(unsigned, currency)
-  return amount.ok
-    ? { ok: true, minor: amount.minor, direction: typed.startsWith('+') ? 'in' : 'out' }
-    : amount
+  return amount.ok ? { ...amount, direction: typed.startsWith('+') ? 'in' : 'out' } : amount
 }
 
-/** For a text field: what `readSignedAmount` reads back to the same amount. */
-export const editableSigned = (minor: number, currency: CurrencyCode) =>
+export const signedAmountText = (minor: number, currency: CurrencyCode) =>
   `${minor > 0 ? '+' : ''}${editableAmount(minor, currency)}`

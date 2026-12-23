@@ -88,10 +88,13 @@ describe('the amount of a debt row', () => {
 describe('the person of a debt row', () => {
   it('is another one, and only one', () => {
     expect(read('people', '@my_wife')).toEqual({ ok: true, change: { personIds: ['my-wife'] } })
-    expect(read('people', '')).toEqual({ ok: false, reason: 'Add a person, such as @ali.' })
+    expect(read('people', '')).toEqual({
+      ok: false,
+      reason: 'A debt transaction has exactly one person.',
+    })
     expect(read('people', '@ali @my_wife')).toEqual({
       ok: false,
-      reason: 'A debt transaction has one person.',
+      reason: 'A debt transaction has exactly one person.',
     })
   })
 

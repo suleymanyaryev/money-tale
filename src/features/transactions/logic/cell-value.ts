@@ -1,12 +1,12 @@
-import type { PeriodOrNone } from '@/shared/date/period'
 import { debtCategory } from '@/shared/category/built-in-categories'
+import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
-import { debtCellText, readDebtCell } from './debt-cells'
+import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
 import { typedRateText, type RateList } from './list-rate'
 import { readMarkerCell } from './marker-cell'
@@ -23,6 +23,7 @@ import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
 import { dayHelp, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import { readSignedAmount, signedAmountText } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
@@ -156,7 +157,7 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   itemId?: string | null
   productId?: string | null
   amount?: number
-  /** Only of a debt transaction, whose amount is typed with its sign. */
+  /** From the sign of the amount, which only a debt transaction has. */
   direction?: 'in' | 'out'
   categoryId?: string | null
   walletId?: string
@@ -199,10 +200,6 @@ export function readCell(
   const named = (list: { id: string; name: string; archived?: number }[]) =>
     list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
 
-  const ofDebt = row.categoryId === debtCategory.id ? readDebtCell(field, typed, lists) : undefined
-  if (ofDebt) {
-    return ofDebt
-  }
   if (isQuantityField(field)) {
     return readQuantityField(field, typed, lists, row)
   }
@@ -237,7 +234,9 @@ export function readCell(
       }
     }
     case 'amount': {
-      return readAmount(typed, lists.currency)
+      return row.categoryId === debtCategory.id
+        ? readDebtAmount(typed, lists.currency)
+        : readAmount(typed, lists.currency)
     }
     case 'shop name': {
       const shop = named(lists.shops)
@@ -245,7 +244,14 @@ export function readCell(
         ? { ok: true, change: { shopId: shop?.id ?? null } }
         : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
     }
-    case 'people':
+    case 'people': {
+      const reading = readMarkerField(field, typed, lists)
+      return reading.ok &&
+        row.categoryId === debtCategory.id &&
+        reading.change.personIds?.length !== 1
+        ? { ok: false, reason: 'A debt transaction has exactly one person.' }
+        : reading
+    }
     case 'tags':
     case 'event':
     case 'shop': {
@@ -276,7 +282,9 @@ export function readCell(
       return { ok: true, change: { note: typed } }
     }
     case 'more': {
-      return readMore(typed, lists)
+      return row.categoryId === debtCategory.id
+        ? readDebtMore(typed, lists)
+        : readMore(typed, lists)
     }
   }
 }
@@ -291,6 +299,19 @@ function readAmount(typed: string, currency: CurrencyCode): CellReading {
   }
   return amount.minor > 0
     ? { ok: true, change: { amount: amount.minor } }
+    : { ok: false, reason: 'Type an amount above zero.' }
+}
+
+function readDebtAmount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: false, reason: 'A saved amount cannot be cleared.' }
+  }
+  const amount = readSignedAmount(typed, currency)
+  if (!amount.ok) {
+    return amount
+  }
+  return amount.minor > 0
+    ? { ok: true, change: { amount: amount.minor, direction: amount.direction } }
     : { ok: false, reason: 'Type an amount above zero.' }
 }
 
@@ -551,10 +572,6 @@ export function typedName(
 
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
-  const ofDebt = row.categoryId === debtCategory.id ? debtCellText(row, field, lists) : undefined
-  if (ofDebt !== undefined) {
-    return ofDebt
-  }
   if (isQuantityField(field)) {
     return quantityFieldText(field, row, lists.units, lists.currency)
   }
@@ -564,7 +581,12 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return (product ?? lists.items.find(({ id }) => id === row.itemId))?.name ?? ''
     }
     case 'amount': {
-      return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
+      if (row.amount === null) {
+        return ''
+      }
+      return row.categoryId === debtCategory.id
+        ? signedAmountText(row.amount, lists.currency)
+        : editableAmount(Math.abs(row.amount), lists.currency)
     }
     case 'category': {
       return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''
@@ -612,7 +634,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      return moreText(row, lists)
+      return row.categoryId === debtCategory.id ? debtMoreText(row, lists) : moreText(row, lists)
     }
   }
 }

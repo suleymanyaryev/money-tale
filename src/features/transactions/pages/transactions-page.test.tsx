@@ -539,13 +539,16 @@ beforeEach(() => {
           return row
         }
         // The sign is the database's work and is tested there. Here it only has to be plausible.
-        const { categoryId, refund } = { ...row, ...change } as {
+        const { categoryId, refund: wasRefund } = { ...row, ...change } as {
           categoryId?: string
           refund?: number | boolean
         }
-        const ofDebt = { in: 1, out: -1 }[change.direction as string] ?? Math.sign(row.amount)
-        const ofCategory = categoryId === 'salary' || refund ? 1 : -1
-        const sign = categoryId === 'debt' ? ofDebt : ofCategory
+        const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
+        const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
+        const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
+        const typedSign = change.direction && (change.direction === 'in' ? 1 : -1)
+        const keepsSign = isCorrection || categoryId === 'debt'
+        const sign = typedSign ?? (keepsSign ? Math.sign(row.amount) : signOfCategory)
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
         const toFinish = typeof change.toFinish === 'boolean' && {
@@ -5135,6 +5138,98 @@ async function edit(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.keyboard('{Enter}')
 }
 
+const fieldTitles = () =>
+  within(fields())
+    .getAllByRole('rowheader')
+    .map((header) => header.textContent)
+
+describe('the details of a correction', () => {
+  beforeEach(() => {
+    stored.wallets = [wallet('cash', 'Cash', 100_000)]
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('salary', 'Salary', { kind: 'income' }),
+      category('correction', 'Correction', { kind: null }),
+    ]
+    stored.rows = [
+      entry('missing', '2026-12-18', 'cash', -1250, { categoryId: 'correction' }),
+      entry('found', '2026-12-17', 'cash', 700, { categoryId: 'correction' }),
+    ]
+    Element.prototype.scrollIntoView = vi.fn()
+    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  })
+
+  it('are the ordinary ones, with no Refund row and no quick line', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+
+    expect(valueOf('Category').textContent).toBe('Correction')
+    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(fieldTitles()).toEqual([
+      'Item',
+      'Category',
+      'Amount',
+      'Quantity',
+      'Before discount',
+      'Period',
+      'Original amount',
+      'Wallet',
+      'People',
+      'Tags',
+      'Event',
+      'Shop',
+      'Date',
+      'Note',
+      'To finish',
+      'Receipt',
+    ])
+    expect(within(pane()).queryByText('As a quick line')).toBeNull()
+  })
+
+  it('keep a refused category in the row, and take another one with the amount unchanged', async () => {
+    const reason = 'This correction is money out, so it needs an expense category.'
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+
+    changeTransaction.mockRejectedValueOnce(new IntegrityError(reason))
+    await user.keyboard('{Enter}j{Enter}Salary{Enter}')
+    expect(valueOf('Category').textContent).toBe(`Salary · ${reason}`)
+
+    await user.keyboard('{Enter}')
+    await user.clear(screen.getByLabelText('Edit category'))
+    await user.keyboard('Taxi{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('missing', { categoryId: 'taxi' })
+    expect(valueOf('Category').textContent).toBe('Taxi')
+    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(fieldTitles()).toContain('Refund')
+    expect(within(pane()).getByText('12.50 /Taxi $Cash date:2026-12-18')).toBeTruthy()
+  })
+
+  it('show found money given an expense category as a refund', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/, 'Yesterday 17 December 2026')
+    await user.keyboard('{Enter}j{Enter}Taxi{Enter}')
+
+    expect(storedOf('Amount')).toBe('+7.00 TMT, money in')
+    expect(valueOf('Refund').textContent).toBe('yes')
+  })
+
+  it('take an amount without a sign', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Correction/)
+    expect(valueOf('Amount').textContent).toBe('12.50')
+    await user.keyboard('{Enter}jj{Enter}9{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('missing', { amount: 900 })
+    expect(storedOf('Amount')).toBe('−9.00 TMT, money out')
+  })
+})
+
 describe('the details of a transfer', () => {
   const today = 'Today 18 December 2026'
   beforeEach(() => {
@@ -5649,9 +5744,9 @@ describe('a debt transaction in the batch grid', () => {
     expect(selectedCell().textContent).toBe('+600.00')
 
     await user.keyboard('ll{Enter}{Control>}a{/Control}@ali @wife {Enter}')
-    expect(screen.getByText('Not kept. A debt transaction has one person.')).toBeTruthy()
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
     await user.keyboard('{Backspace}{Enter}')
-    expect(screen.getByText('Not kept. Add a person, such as @ali.')).toBeTruthy()
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
     expect(changeTransaction).toHaveBeenCalledOnce()
     await user.keyboard('{Enter}@wife {Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { personIds: ['wife'] })
@@ -7252,6 +7347,13 @@ describe('moving a line out of and into a receipt', () => {
     expect(await offeredFor(user, 'out of the receipt')).toEqual([])
     expect(await offeredFor(user, 'open receipt')).toEqual([putIn])
     await prefix(user, 'r')
+    await user.click(screen.getByRole('button', { name: /5.00/ }))
+    expect(await offeredFor(user, 'open receipt')).toEqual([])
+  })
+
+  it('is not offered for a correction', async () => {
+    stored.rows = [entry('missing', '2026-12-17', 'cash', -500, { categoryId: 'correction' })]
+    const user = startWithPalette()
     await user.click(screen.getByRole('button', { name: /5.00/ }))
     expect(await offeredFor(user, 'open receipt')).toEqual([])
   })

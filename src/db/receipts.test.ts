@@ -183,11 +183,12 @@ describe('the open receipt', () => {
     ])
   })
 
-  it('refuses a line in the Transfer category and stores nothing', async () => {
+  it.each([
+    ['transfer', 'Transfer is only for'],
+    ['correction', 'Correction is only made by counting a wallet.'],
+  ])('refuses a line in the category %s and stores nothing', async (categoryId, reason) => {
     await startReceipt(header)
-    await expect(addReceiptLine(line({ categoryId: 'transfer' }))).rejects.toThrow(
-      /Transfer is only for/,
-    )
+    await expect(addReceiptLine(line({ categoryId }))).rejects.toThrow(reason)
     expect(await stored()).toEqual([])
     expect(await receipts()).toEqual([])
   })
@@ -1153,6 +1154,18 @@ describe('adding a transaction to the open receipt', () => {
     const { id } = await single()
     const before = await everything()
     await undoAddToReceipt(await addToReceipt(id))
+    expect(await everything()).toEqual(before)
+  })
+
+  it('is refused for a correction', async () => {
+    const { id } = await single()
+    await tx.execute("UPDATE transactions SET category_id = 'correction' WHERE id = ?", [id])
+    await startReceipt(header)
+    const before = await everything()
+
+    await expect(addToReceipt(id)).rejects.toThrow(
+      'A receipt holds only what was bought, not a correction.',
+    )
     expect(await everything()).toEqual(before)
   })
 
