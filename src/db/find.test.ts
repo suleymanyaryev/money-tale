@@ -159,6 +159,92 @@ describe('text', () => {
   })
 })
 
+describe('dates', () => {
+  it.each<[string, Filter[], string[]]>([
+    ['from a day', [{ field: 'from', value: '2026-10-15' }], ['2026-11-01', '2026-10-15']],
+    [
+      'from a month, which means its first day',
+      [{ field: 'from', value: '2026-10' }],
+      ['2026-11-01', '2026-10-15', '2026-10-01'],
+    ],
+    [
+      'to a day',
+      [{ field: 'to', value: '2026-10-01' }],
+      ['2026-10-01', '2026-09-30', '2026-02-28'],
+    ],
+    [
+      'to a month, which means its last day',
+      [{ field: 'to', value: '2026-09' }],
+      ['2026-09-30', '2026-02-28'],
+    ],
+    ['to a short month', [{ field: 'to', value: '2026-02' }], ['2026-02-28']],
+    [
+      'between two, both included',
+      [
+        { field: 'from', value: '2026-09-30' },
+        { field: 'to', value: '2026-10-01' },
+      ],
+      ['2026-10-01', '2026-09-30'],
+    ],
+  ])('finds %s', async (_, filters, days) => {
+    const idOf = new Map<string, string>()
+    for (const date of ['2026-02-28', '2026-09-30', '2026-10-01', '2026-10-15', '2026-11-01']) {
+      idOf.set(date, await add({ date }))
+    }
+    expect(await find(...filters)).toEqual(days.map((day) => idOf.get(day)))
+  })
+})
+
+describe('amounts', () => {
+  it('are inclusive, and compared without the sign', async () => {
+    await insert('categories', { id: 'salary', name: 'salary', kind: 'income', archived: 0 })
+    const below = await add({ date: '2026-12-05', amount: 4999 })
+    const spent = await add({ date: '2026-12-04', amount: 5000 })
+    const earned = await add({ date: '2026-12-03', amount: 7550, categoryId: 'salary' })
+    const above = await add({ date: '2026-12-02', amount: 7551 })
+    expect(await find({ field: 'min', value: '50' })).toEqual([spent, earned, above])
+    expect(await find({ field: 'max', value: '75.5' })).toEqual([below, spent, earned])
+    expect(await find({ field: 'max', value: '75,50' })).toEqual([below, spent, earned])
+    expect(await find({ field: 'min', value: '50' }, { field: 'max', value: '75.50' })).toEqual([
+      spent,
+      earned,
+    ])
+  })
+
+  it('are in the currency of the own wallet of each transaction', async () => {
+    await insert('wallets', { id: 'usd', name: 'usd', currency: 'USD', archived: 0 })
+    const manat = await add({ date: '2026-12-02', amount: 5000 })
+    const dollars = await add({ date: '2026-12-01', walletId: 'usd', amount: 5000, rate: 19.5 })
+    await add({ walletId: 'usd', amount: 4999, rate: 19.5 })
+    expect(await find({ field: 'min', value: '50' })).toEqual([manat, dollars])
+  })
+})
+
+describe('a period', () => {
+  it.each([
+    ['2026-10', ['one month', 'around']],
+    ['2026-09', ['around']],
+    ['2026-06', ['around', 'ends in June']],
+    ['2026-10..2026-12', ['one month', 'around']],
+    ['2026-01..2026-06', ['around', 'ends in June']],
+    ['2025-01..2027-12', ['one month', 'around', 'ends in June']],
+    ['2026-12', []],
+    ['2025-10', []],
+  ])('of %s finds what shares a month with it', async (value, notes) => {
+    const noteOf = new Map<string, string>()
+    for (const [note, date, periodStart, periodEnd] of [
+      ['one month', '2026-12-04', '2026-10', '2026-10'],
+      ['around', '2026-12-03', '2026-06', '2026-11'],
+      ['ends in June', '2026-12-02', '2026-02', '2026-06'],
+      ['none', '2026-10-01', null, null],
+    ] as const) {
+      noteOf.set(await add({ note, date, periodStart, periodEnd }), note)
+    }
+    const found = await find({ field: 'period', value })
+    expect(found.map((id) => noteOf.get(id))).toEqual(notes)
+  })
+})
+
 describe('filters together', () => {
   it('matches any value of one field', async () => {
     const taxi = await add({ date: '2026-12-02' })
@@ -186,10 +272,17 @@ describe('filters together', () => {
       eventId: 'ramadan',
       shopId: 'bazaar',
       note: 'evening',
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
     }
     const id = await add(all)
     await add({ ...all, shopId: 'ak-gaya' })
     await add({ ...all, personIds: [] })
+    await add({ ...all, amount: 1501 })
+    await add({ ...all, amount: 1499 })
+    await add({ ...all, date: '2026-12-17' })
+    await add({ ...all, date: '2026-12-19' })
+    await add({ ...all, periodStart: '2026-11', periodEnd: '2026-11' })
     expect(
       await find(
         text('evening'),
@@ -201,6 +294,11 @@ describe('filters together', () => {
         { field: 'tag', value: 'gift' },
         { field: 'event', value: 'ramadan' },
         { field: 'shop', value: 'bazaar' },
+        { field: 'from', value: '2026-12-18' },
+        { field: 'to', value: '2026-12-18' },
+        { field: 'min', value: '15' },
+        { field: 'max', value: '15' },
+        { field: 'period', value: '2026-10' },
       ),
     ).toEqual([id])
   })

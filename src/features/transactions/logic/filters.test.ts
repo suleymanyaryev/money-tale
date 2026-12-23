@@ -30,6 +30,25 @@ describe('editing filters', () => {
     ])
   })
 
+  it('puts a new date limit, amount limit or period in the place of the old one', () => {
+    const old: Filter[] = [
+      { field: 'from', value: '2026-01' },
+      { field: 'to', value: '2026-02' },
+      { field: 'min', value: '50' },
+      { field: 'max', value: '100' },
+      { field: 'period', value: '2026-10' },
+      taxi,
+    ]
+    const added: Filter[] = [
+      { field: 'period', value: '2026-11' },
+      { field: 'max', value: '90' },
+      { field: 'min', value: '60' },
+      { field: 'to', value: '2026-04' },
+      { field: 'from', value: '2026-03' },
+    ]
+    expect(addFilters(old, added)).toEqual([...added.toReversed(), taxi])
+  })
+
   it('removes one value of a field', () => {
     expect(removeFilter([text('door'), text('half'), taxi], text('half'))).toEqual([
       text('door'),
@@ -53,6 +72,11 @@ it.each<[Filter, string]>([
   [{ field: 'wallet', value: 'w1' }, '$Cash'],
   [{ field: 'item', value: 'i1' }, 'item:Potato'],
   [{ field: 'shop', value: 's1' }, 'shop:Ak gaya'],
+  [{ field: 'from', value: '2026-10' }, 'from:2026-10'],
+  [{ field: 'to', value: '2026-10-15' }, 'to:2026-10-15'],
+  [{ field: 'min', value: '50' }, '>50'],
+  [{ field: 'max', value: '99.95' }, '<99.95'],
+  [{ field: 'period', value: '2026-06..2026-11' }, 'period:2026-06..2026-11'],
 ])('writes %j as %s', (filter, written) => {
   expect(filterText(filter, lists)).toBe(written)
 })
@@ -72,6 +96,34 @@ describe('filters in the URL', () => {
 
   it('may be written by hand with one value', () => {
     expect(readFilters({ category: 'c1', text: 50 })).toEqual([taxi, text('50')])
+  })
+
+  it('hold dates, amounts and a period', () => {
+    const filters: Filter[] = [
+      { field: 'from', value: '2026-10' },
+      { field: 'to', value: '2026-10-15' },
+      { field: 'min', value: '50' },
+      { field: 'max', value: '99.95' },
+      { field: 'period', value: '2026-06..2026-11' },
+    ]
+    expect(readFilters(filterParams(filters))).toEqual(filters)
+    expect(knownFilters(filters, lists)).toEqual(filters)
+  })
+
+  it('hold one limit of a kind, the last one', () => {
+    expect(readFilters({ min: [50, 60] })).toEqual([{ field: 'min', value: '60' }])
+  })
+
+  it('leave out an impossible date, amount and period', () => {
+    expect(
+      readFilters({
+        from: '2026-02-30',
+        to: 2026,
+        min: -5,
+        max: 'many',
+        period: '2026-11..2026-06',
+      }),
+    ).toEqual([])
   })
 
   it('leaves out what cannot be read', () => {

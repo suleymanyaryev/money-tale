@@ -145,7 +145,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="search"
-          placeholder={filters.length > 0 ? 'Add a filter' : 'potato /food #home-ag'}
+          placeholder={filters.length > 0 ? 'Add a filter' : 'potato /food #home-ag >50'}
           value={draft}
           onChange={(event) => type(event.target.value)}
           onKeyDown={onKeyDown}
