@@ -1,7 +1,7 @@
 import { addFilters, filterMarkers, type Filter } from './filters'
 
 /** The filters as the search params of the Transactions page. */
-export type FilterParams = Partial<Record<Filter['field'], string[]>>
+type FilterParams = Partial<Record<Filter['field'], string[]>>
 
 const fields = new Set<string>(['text', ...filterMarkers.map(({ field }) => field)])
 const isField = (name: string): name is Filter['field'] => fields.has(name)

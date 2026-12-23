@@ -97,6 +97,7 @@ vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   return {
+    useLiveAnswer: () => ({ rows: undefined, isCurrent: true }),
     useLiveQuery: (query: object | undefined) => {
       useSyncExternalStore(live.subscribe, () => live.state.version)
       if (!query) {

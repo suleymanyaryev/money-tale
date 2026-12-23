@@ -14,7 +14,7 @@ import {
 import { readSearchLine, withName } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
 import { focusLastChip } from '../utils/chip-keys'
-import { focusList } from '../utils/focus-list'
+import { leaveSearch } from '../utils/open-search'
 import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
@@ -75,7 +75,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
       return
     }
     edit(replaces && typed.length > 0 ? typed : addFilters(filters, typed))
-    focusList()
+    leaveSearch()
   }
 
   /** True when the suggestions used the key. */
@@ -111,7 +111,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     } else if (draft && event.key === 'Escape') {
       type('')
     } else if (event.key === 'Escape' || event.key === 'ArrowDown') {
-      focusList()
+      leaveSearch()
     } else if (!draft && filters.length > 0 && /^(Backspace|ArrowLeft)$/.test(event.key)) {
       focusLastChip(event.currentTarget)
     } else {

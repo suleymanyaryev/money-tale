@@ -30,7 +30,12 @@ interface Row {
   [column: string]: unknown
 }
 
-const stored = vi.hoisted(() => ({ rows: [] as Row[], tags: [] as object[] }))
+const stored = vi.hoisted(() => ({
+  rows: [] as Row[],
+  tags: [] as object[],
+  /** The database has not answered the last query yet. */
+  late: false,
+}))
 const changed = vi.hoisted(() => {
   const listeners = new Set<() => void>()
   const state = { version: 0 }
@@ -53,11 +58,16 @@ const changed = vi.hoisted(() => {
 type Query = () => unknown[]
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
+  const useLiveQuery = (query: Query | undefined) => {
+    useSyncExternalStore(changed.subscribe, () => changed.state.version)
+    return query?.()
+  }
   return {
-    useLiveQuery: (query: Query | undefined) => {
-      useSyncExternalStore(changed.subscribe, () => changed.state.version)
-      return query?.()
-    },
+    useLiveQuery,
+    useLiveAnswer: (query: Query | undefined) => ({
+      rows: useLiveQuery(query),
+      isCurrent: !stored.late,
+    }),
   }
 })
 // How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
@@ -205,6 +215,7 @@ class NoObserver {
 beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
+  stored.late = false
   stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
   stored.rows = [
     row('now', '2026-12-17', 'this month'),
@@ -221,7 +232,7 @@ beforeEach(() => {
     paneOpen: false,
   })
   useDetails.setState({ field: 'item', editing: undefined, focus: false })
-  useSearchLine.setState({ draft: '', pending: undefined, focus: false })
+  useSearchLine.setState({ draft: '', pending: undefined, focus: false, toList: false })
   usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
 })
 afterEach(cleanup)
@@ -391,6 +402,12 @@ describe('Shift+Enter', () => {
     expect(focused()).toBe('transaction-airport')
   })
 
+  it('puts the keyboard on a match when nothing matched before', async () => {
+    const { user } = await search('zebra{Enter}')
+    await comeBack(user, 'station{Shift>}{Enter}{/Shift}')
+    expect(focused()).toBe('transaction-station')
+  })
+
   it('leaves out a filter that was typed and removed again', async () => {
     const { user } = await search('/taxi {Backspace}{Backspace}gym{Shift>}{Enter}{/Shift}')
     expect(chipTexts()).toEqual(['“gym”'])
@@ -421,6 +438,18 @@ describe('a word that cannot be read', () => {
 })
 
 describe('leaving the line', () => {
+  it('waits for the answer, so a second Enter never opens a row that does not match', async () => {
+    const { user } = await open()
+    stored.late = true
+    await comeBack(user, 'station{Enter}{Enter}')
+    expect(hasFocus(list())).toBe(true)
+    expect(useList.getState().chosen).toBeUndefined()
+
+    stored.late = false
+    act(() => changed.tell())
+    expect(focused()).toBe('transaction-station')
+  })
+
   it('goes to the list with Down', async () => {
     await search('airport{ArrowDown}')
     expect(focused()).toBe('transaction-airport')

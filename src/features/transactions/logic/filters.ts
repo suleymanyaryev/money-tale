@@ -20,7 +20,7 @@ export const filterMarkers: { field: NamedField; marker: string }[] = [
   { field: 'shop', marker: 'shop:' },
 ]
 
-export const isSameFilter = (a: Filter, b: Filter) => a.field === b.field && a.value === b.value
+const isSameFilter = (a: Filter, b: Filter) => a.field === b.field && a.value === b.value
 
 /** The same value is held once. */
 export const addFilters = (filters: Filter[], added: Filter[]) => {

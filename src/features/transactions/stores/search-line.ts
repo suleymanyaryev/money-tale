@@ -9,4 +9,6 @@ export const useSearchLine = create<{
   pending: Filter[] | undefined
   /** The line is to hold the cursor. */
   focus: boolean
-}>(() => ({ draft: '', pending: undefined, focus: false }))
+  /** The keyboard left the line for the list, which takes it once it has the matches. */
+  toList: boolean
+}>(() => ({ draft: '', pending: undefined, focus: false, toList: false }))

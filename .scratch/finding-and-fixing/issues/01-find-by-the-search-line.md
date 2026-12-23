@@ -8,15 +8,15 @@ Spec: `../spec.md` (Filters; The search line; The list while a search is on; Dat
 
 **Status:** ready-for-agent
 
-- [ ] Filters for text, category, item, person, tag, event, shop and wallet work alone and together: values of one field match any, different fields match all, a parent includes its children
-- [ ] Text finds notes, item names and product names, ignoring letter case in Turkmen and Russian
-- [ ] Suggestions offer built-in and archived categories and archived wallets
-- [ ] The reader is a pure function, built test-first; a word it cannot read stays in the line with its reason, and Enter does not leave the line
-- [ ] Enter adds, Shift+Enter keeps only what was typed since the keyboard came to the line, and typed text becomes a chip; every key in the two key lists of the spec works, on the line and on a chip
-- [ ] The search covers all wallets and dates; the wallet picker, balance, month tabs and month flow are hidden, and clearing the search brings back the month and wallet shown before
-- [ ] Only the first matches are drawn, and more come on scrolling and when the keys reach the last one
-- [ ] Filters are in the URL: reload and Back keep them, the page's own commands keep them, and an unreadable value or an id that no longer exists is dropped
-- [ ] Enter on a match opens its details, and editing works as before
-- [ ] `prefix /` works from any page and in the Russian layout; the existing shortcut tests pass unchanged
-- [ ] The search line is readable at phone width
-- [ ] Stories: the search line empty, with chips, with suggestions, with an unreadable word, with a focused chip
+- [x] Filters for text, category, item, person, tag, event, shop and wallet work alone and together: values of one field match any, different fields match all, a parent includes its children
+- [x] Text finds notes, item names and product names, ignoring letter case in Turkmen and Russian
+- [x] Suggestions offer built-in and archived categories and archived wallets
+- [x] The reader is a pure function, built test-first; a word it cannot read stays in the line with its reason, and Enter does not leave the line
+- [x] Enter adds, Shift+Enter keeps only what was typed since the keyboard came to the line, and typed text becomes a chip; every key in the two key lists of the spec works, on the line and on a chip
+- [x] The search covers all wallets and dates; the wallet picker, balance, month tabs and month flow are hidden, and clearing the search brings back the month and wallet shown before
+- [x] Only the first matches are drawn, and more come on scrolling and when the keys reach the last one
+- [x] Filters are in the URL: reload and Back keep them, the page's own commands keep them, and an unreadable value or an id that no longer exists is dropped
+- [x] Enter on a match opens its details, and editing works as before
+- [x] `prefix /` works from any page and in the Russian layout; the existing shortcut tests pass unchanged
+- [x] The search line is readable at phone width
+- [x] Stories: the search line empty, with chips, with suggestions, with an unreadable word, with a focused chip
