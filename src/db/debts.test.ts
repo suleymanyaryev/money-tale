@@ -3,7 +3,7 @@ import { debtBalancesQuery, debtTransactionsQuery, forgive, undoForgive } from '
 import type { WriteTx } from './migrations'
 import { deletePerson, mergePerson, restorePerson } from './people'
 import { testDb } from './test-db'
-import { addTransaction, deleteTransaction } from './transactions'
+import { addTransaction, changeTransaction, deleteTransaction, undoAdd } from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -351,5 +351,31 @@ describe('forgiving the rest', () => {
     const forgiven = await forgive(draft)
     await deleteTransaction(forgiven.counted.id)
     await expect(undoForgive(forgiven)).rejects.toThrow('no longer exists')
+  })
+  it.each(['debt', 'counted'] as const)(
+    'refuses the undo once the %s transaction was changed, and removes neither',
+    async (changed) => {
+      await enter('out', 500)
+      const forgiven = await forgive(draft)
+      await changeTransaction(forgiven[changed].id, { note: 'at the party' })
+      await expect(undoForgive(forgiven)).rejects.toThrow('The transaction has changed since.')
+      expect(await stored()).toHaveLength(2)
+    },
+  )
+})
+
+describe('undoing a repayment', () => {
+  it('removes it with its person', async () => {
+    await enter('out', 500)
+    await undoAdd(await enter('in', 200, { wallet: 'USD' }))
+    expect(await balances()).toEqual(['ali 500 TMT'])
+    expect(await tx.getAll('SELECT id FROM transaction_people')).toHaveLength(1)
+  })
+
+  it('is refused once it was changed', async () => {
+    const repayment = await enter('in', 500)
+    await changeTransaction(repayment.id, { amount: 300 })
+    await expect(undoAdd(repayment)).rejects.toThrow('The transaction has changed since.')
+    expect(await balances()).toEqual(['ali -300 TMT'])
   })
 })

@@ -25,7 +25,7 @@ const stored = vi.hoisted(() => ({
   categories: [] as unknown[],
 }))
 const addTransaction = vi.hoisted(() => vi.fn<(draft: TransactionDraft) => Promise<unknown>>())
-const deleteTransaction = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const undoAdd = vi.hoisted(() => vi.fn<(added: unknown) => Promise<void>>())
 const forgive = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<unknown>>())
 const undoForgive = vi.hoisted(() => vi.fn<(forgiven: unknown) => Promise<void>>())
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -61,7 +61,7 @@ vi.mock('@/db/people', () => ({ peopleQuery }))
 vi.mock('@/db/transactions', async (original) => ({
   ...(await original<object>()),
   addTransaction,
-  deleteTransaction,
+  undoAdd,
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, onClick, children }: { to: string; onClick?: () => void; children: ReactNode }) => (
@@ -140,7 +140,7 @@ beforeEach(() => {
   undoForgive.mockReset().mockResolvedValue()
   openInPeople.mockReset()
   addTransaction.mockReset().mockResolvedValue({ id: 'repayment' })
-  deleteTransaction.mockReset().mockResolvedValue({})
+  undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
   stored.rates = [{ currency: 'USD', rate: 19.5 }]
   useChosenPerson.setState({ chosen: undefined })
@@ -366,7 +366,15 @@ describe('settling a debt', () => {
     expect(message()?.text).toBe('Got back 300.00 TMT from Ali.')
 
     await message()?.action?.()
-    expect(deleteTransaction.mock.calls).toEqual([['repayment']])
+    expect(undoAdd.mock.calls).toEqual([[{ id: 'repayment' }]])
+  })
+
+  it('says why the undo of a repayment that was changed since is refused', async () => {
+    undoAdd.mockRejectedValueOnce(new IntegrityError('The transaction has changed since.'))
+    const user = await openSettle('ali')
+    await user.keyboard('{Enter}')
+    await message()?.action?.()
+    expect(message()?.text).toBe('Not undone. The transaction has changed since.')
   })
 
   it('stays on the person, who has the new line and owes nothing, and keeps the keyboard', async () => {

@@ -676,6 +676,20 @@ export interface DeletedTransaction {
 export const deleteTransaction = (id: string) =>
   powerSync.writeTransaction((tx) => removeTransaction(tx, id))
 
+/** For the undo of adding `added`. */
+export const undoAdd = (added: Database['transactions']) =>
+  powerSync.writeTransaction((tx) => removeUnchanged(tx, added))
+
+export async function removeUnchanged(tx: WriteTx, added: Database['transactions']) {
+  const now = await readTransaction(tx, added.id)
+  for (const column of Object.keys(added) as (keyof typeof added)[]) {
+    if (now[column] !== added[column]) {
+      throw new IntegrityError('The transaction has changed since.')
+    }
+  }
+  await removeTransaction(tx, added.id)
+}
+
 /** Deletes inside a write that does more. */
 export async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
   const row = await readTransaction(tx, id)

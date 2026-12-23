@@ -9,7 +9,7 @@ import {
   newRow,
   readCategory,
   readWallet,
-  removeTransaction,
+  removeUnchanged,
 } from './transactions'
 import { personLinks } from './links'
 
@@ -117,6 +117,6 @@ export const forgive = ({ personId, currency, walletId, categoryId, date, note }
 
 export const undoForgive = ({ debt, counted }: Awaited<ReturnType<typeof forgive>>) =>
   powerSync.writeTransaction(async (tx) => {
-    await removeTransaction(tx, debt.id)
-    await removeTransaction(tx, counted.id)
+    await removeUnchanged(tx, debt)
+    await removeUnchanged(tx, counted)
   })

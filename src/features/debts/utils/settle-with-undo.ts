@@ -1,4 +1,4 @@
-import { addTransaction, deleteTransaction } from '@/db/transactions'
+import { addTransaction, undoAdd } from '@/db/transactions'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { unsignedAmount } from '@/shared/money/amount-text'
 import { undo } from '@/shared/undo/undo-actions'
@@ -12,7 +12,7 @@ export async function settleWithUndo(
   { currency, debt }: Balance,
   draft: SettleDraft,
 ) {
-  const { id } = await addTransaction({
+  const repayment = await addTransaction({
     ...draft,
     direction: debt > 0 ? 'in' : 'out',
     categoryId: debtCategory.id,
@@ -26,9 +26,6 @@ export async function settleWithUndo(
   const paid = unsignedAmount(draft.amount, currency)
   showMessage(
     debt > 0 ? `Got back ${paid} from ${person.name}.` : `Paid back ${paid} to ${person.name}.`,
-    () =>
-      undo(async () => {
-        await deleteTransaction(id)
-      }),
+    () => undo(() => undoAdd(repayment)),
   )
 }
