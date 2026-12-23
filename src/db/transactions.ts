@@ -156,8 +156,10 @@ export const purchasesQuery = (itemId: string, productId: string | null) =>
 export interface TransactionDraft {
   date: string
   walletId: string
-  /** Whole minor units, unsigned. Adding gives it the sign of the category, or of a refund. */
+  /** Whole minor units, unsigned. Adding gives it the sign of the category, a refund or the direction. */
   amount: number
+  /** Only of a debt transaction, which needs it: Debt is neither an expense nor an income category. */
+  direction?: 'in' | 'out'
   categoryId: string | null
   /** A product brings its own item, whatever is given here. */
   itemId: string | null
@@ -206,6 +208,12 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
   if (!draft.amount) {
     throw new IntegrityError('A transaction needs an amount')
   }
+  if (draft.categoryId === debtCategory.id) {
+    if (place) {
+      throw new IntegrityError(debtOnReceipt)
+    }
+    assertHeldByDebt(draft)
+  }
   const beforeDiscount = draft.priceBeforeDiscount ?? null
   assertAboveAmount(beforeDiscount, draft.amount)
 
@@ -216,7 +224,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     wallet.currency,
   )
   const category = draft.categoryId ? await readCategory(tx, draft.categoryId) : undefined
-  const sign = signOf(category, draft.refund)
+  const sign = signOf(category, draft)
   const product = draft.productId ? await readProduct(tx, draft.productId) : undefined
   const itemId = product?.item_id ?? draft.itemId
   if (itemId) {
@@ -312,10 +320,25 @@ export async function updateTransaction(
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
+  const isDebt = old.category_id === debtCategory.id
+  if (isDebt) {
+    if (categoryId !== old.category_id) {
+      throw new IntegrityError('A debt transaction stays in Debt. Delete it and type a new line.')
+    }
+    assertHeldByDebt(changes)
+  } else if (categoryId === debtCategory.id) {
+    throw new IntegrityError(
+      'Debt is only for money that you and a person owe each other. Type it in the quick line, such as /debt @ali -500.',
+    )
+  }
   const category = categoryId
     ? await readCategory(tx, categoryId, categoryId !== old.category_id)
     : undefined
-  const sign = signOf(category, changes.refund ?? (await isRefund(tx, old)))
+  const oldDirection = old.amount > 0 ? 'in' : 'out'
+  const sign = signOf(category, {
+    refund: changes.refund ?? (await isRefund(tx, old)),
+    direction: changes.direction ?? (isDebt ? oldDirection : undefined),
+  })
   const { itemId, productId } = await changedItem(tx, old, changes)
   if (itemId && itemId !== old.item_id) {
     await assertExists(tx, 'items', itemId, 'The item')
@@ -436,6 +459,36 @@ export async function readTransaction(tx: WriteTx, id: string) {
     'SELECT * FROM transactions WHERE id = ?',
     [id],
   ))!
+}
+
+export const debtOnReceipt = 'A receipt holds only what was bought, not a debt transaction.'
+
+const neverOnDebt = [
+  ['itemId', 'item'],
+  ['productId', 'product'],
+  ['quantity', 'quantity'],
+  ['unitId', 'unit'],
+  ['sizeQuantity', 'size'],
+  ['sizeUnitId', 'size'],
+  ['eventId', 'event'],
+  ['shopId', 'shop'],
+  ['priceBeforeDiscount', 'price before discount'],
+  ['periodStart', 'period'],
+  ['periodEnd', 'period'],
+  ['refund', 'refund mark'],
+  ['toFinish', '“to finish” mark'],
+  ['rate', 'rate of its own'],
+] as const
+
+/** For a whole draft or only a change, as the stored row keeps these rules already. */
+function assertHeldByDebt(draft: Partial<TransactionDraft>) {
+  const found = neverOnDebt.find(([field]) => draft[field])
+  if (found) {
+    throw new IntegrityError(`A debt transaction has no ${found[1]}.`)
+  }
+  if (draft.personIds && new Set(draft.personIds).size !== 1) {
+    throw new IntegrityError('A debt transaction has exactly one person.')
+  }
 }
 
 function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
@@ -671,9 +724,6 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   if (id === transferCategory.id) {
     throw new IntegrityError('Transfer is only for a transfer between two wallets.')
   }
-  if (id === debtCategory.id) {
-    throw new IntegrityError('Debt is only for money that you and a person owe each other.')
-  }
   if (id === correctionCategory.id) {
     throw new IntegrityError('Correction is only made by counting a wallet.')
   }
@@ -688,8 +738,20 @@ async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   return category
 }
 
-/** Plus for an income category or a refund, minus for an expense category or none. */
-function signOf(category: Database['categories'] | undefined, refund = false) {
+/** Plus for an income category or a refund, minus for an expense category or none. A debt says it itself. */
+function signOf(
+  category: Database['categories'] | undefined,
+  { refund = false, direction }: Pick<TransactionDraft, 'refund' | 'direction'>,
+) {
+  if (category?.id === debtCategory.id) {
+    if (!direction) {
+      throw new IntegrityError('A debt transaction is either money in or money out.')
+    }
+    return direction === 'in' ? 1 : -1
+  }
+  if (direction) {
+    throw new IntegrityError('Only a debt transaction has a direction.')
+  }
   if (refund && category?.kind !== 'expense') {
     throw new IntegrityError('A refund needs an expense category.')
   }

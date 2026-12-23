@@ -1,4 +1,5 @@
 import { sql } from 'kysely'
+import { debtCategory } from '@/shared/category/built-in-categories'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
@@ -24,6 +25,7 @@ import {
 } from './receipt-rows'
 import type { Database } from './schema'
 import {
+  debtOnReceipt,
   insertTransaction,
   personIdsColumn,
   readTransaction,
@@ -287,6 +289,9 @@ export const addToReceipt = (id: string): Promise<AddedIn> =>
     const before = await readTransaction(tx, id)
     if (before.transfer_id) {
       throw new IntegrityError('A receipt holds only what was bought, not a transfer or its fee.')
+    }
+    if (before.category_id === debtCategory.id) {
+      throw new IntegrityError(debtOnReceipt)
     }
     assertInNoReceipt(before)
     const { place, date, shopId } = await placeAtEnd(tx)

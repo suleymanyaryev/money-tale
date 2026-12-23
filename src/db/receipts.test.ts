@@ -1167,6 +1167,19 @@ describe('adding a transaction to the open receipt', () => {
     await expect(addToReceipt(id)).rejects.toThrow('This transaction is already in a receipt.')
   })
 
+  it('is refused for a debt transaction, which cannot be typed as a line either', async () => {
+    await tx.execute("INSERT INTO people (id, name) VALUES ('ali', 'Ali')")
+    await tx.execute("INSERT INTO categories (id, name, archived) VALUES ('debt', 'Debt', 0)")
+    const debt = { categoryId: 'debt', direction: 'out' as const, personIds: ['ali'] }
+    const lent = await addTransaction(line({ walletId: 'cash', ...debt }))
+    await startReceipt(header)
+
+    const reason = 'A receipt holds only what was bought, not a debt transaction.'
+    await expect(addToReceipt(lent.id)).rejects.toThrow(reason)
+    await expect(addReceiptLine(line(debt))).rejects.toThrow(reason)
+    expect(await receipts()).toEqual([])
+  })
+
   it('is not undone when the line has changed or gone since, or its old shop has', async () => {
     await startReceipt(header)
     const { id } = await single()
