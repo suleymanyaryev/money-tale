@@ -21,6 +21,7 @@ export const latestVersion = migrations.at(-1)!.version
 
 const lastBackupKey = 'last_backup_at'
 const changedKey = 'changed_since_backup'
+const reminderDaysKey = 'backup_reminder_days'
 
 /**
  * Reads everything for a file and notes that nothing changed since. One write does both, so the file
@@ -105,6 +106,8 @@ export function restoreBackup({ databaseVersion, createdAt, tables }: Restored, 
 }
 
 export const lastBackupQuery = settingQuery(lastBackupKey)
+export const reminderDaysQuery = settingQuery(reminderDaysKey)
+export const saveReminderDays = (days: string) => saveSetting(reminderDaysKey, days)
 
 export async function readLastBackup() {
   const row = await powerSync.getOptional<{ value: string }>(

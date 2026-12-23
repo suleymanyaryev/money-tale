@@ -6,8 +6,10 @@ import {
   lastBackupQuery,
   takeBackupData,
   readLastBackup,
+  reminderDaysQuery,
   restoreBackup,
   saveLastBackup,
+  saveReminderDays,
   watchForChanges,
 } from './backup'
 import { powerSync } from './database'
@@ -368,7 +370,7 @@ describe('restoreBackup', () => {
     await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
     await saveSetting('theme', 'dark')
     await saveSetting('add-pane-date', '2026-12-01')
-    await saveSetting('backup_reminder_days', '14')
+    await saveReminderDays('14')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
     await saveSetting('changed_since_backup', '1')
 
@@ -376,7 +378,7 @@ describe('restoreBackup', () => {
 
     expect(await setting('theme')).toBe('dark')
     expect(await setting('add-pane-date')).toBe('2026-12-01')
-    expect(await setting('backup_reminder_days')).toBe('14')
+    expect(await read(reminderDaysQuery)).toEqual([{ value: '14' }])
     expect(await setting('last_backup_at')).toBe('2026-12-13T08:00:00.000Z')
     expect(await setting('changed_since_backup')).toBe('0')
     expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])

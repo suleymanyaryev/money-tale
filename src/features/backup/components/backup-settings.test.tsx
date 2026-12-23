@@ -4,13 +4,25 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { BackupSettings } from './backup-settings'
 
 // The database cannot start under test.
-const stored = vi.hoisted(() => ({ lastBackup: [] as { value: string }[] }))
+const stored = vi.hoisted(() => ({
+  lastBackup: [] as { value: string }[],
+  days: [] as { value: string }[],
+}))
+const saveReminderDays = vi.hoisted(() => vi.fn<(days: string) => Promise<void>>())
 const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
 const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: string) => void>())
 
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.lastBackup }))
-vi.mock('@/db/backup', () => ({ lastBackupQuery: {}, takeBackupData, saveLastBackup }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: (query: keyof typeof stored) => stored[query],
+}))
+vi.mock('@/db/backup', () => ({
+  lastBackupQuery: 'lastBackup',
+  reminderDaysQuery: 'days',
+  saveReminderDays,
+  takeBackupData,
+  saveLastBackup,
+}))
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('../utils/choose-backup', () => ({ chooseBackup }))
@@ -21,6 +33,8 @@ const evening = new Date(2026, 11, 20, 18, 4)
 beforeEach(() => {
   vi.setSystemTime(evening)
   stored.lastBackup = []
+  stored.days = []
+  saveReminderDays.mockReset().mockResolvedValue()
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables })
   saveLastBackup.mockReset().mockResolvedValue()
   downloadFile.mockReset()
@@ -76,5 +90,58 @@ describe('the Backup group of Settings', () => {
     await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
     expect(downloadFile).not.toHaveBeenCalled()
     expect(saveLastBackup).not.toHaveBeenCalled()
+  })
+})
+
+const daysField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Reminder days' })
+const offBox = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Reminder off' })
+
+describe('the reminder days', () => {
+  it('are 7 until they are set', () => {
+    render(<BackupSettings />)
+    expect(daysField().value).toBe('7')
+    expect(offBox().checked).toBe(false)
+  })
+
+  it('are saved as another number is typed', () => {
+    stored.days = [{ value: '14' }]
+    render(<BackupSettings />)
+    expect(daysField().value).toBe('14')
+
+    fireEvent.change(daysField(), { target: { value: '30' } })
+
+    expect(saveReminderDays.mock.calls).toEqual([['30']])
+    expect(daysField().value).toBe('30')
+  })
+
+  it.each(['', '0', '-3', '1.5', 'week'])(
+    'are not saved as %j, and the field takes the saved number back on leaving',
+    (typed) => {
+      render(<BackupSettings />)
+
+      fireEvent.change(daysField(), { target: { value: typed } })
+      expect(daysField().value).toBe(typed)
+      fireEvent.blur(daysField())
+
+      expect(saveReminderDays).not.toHaveBeenCalled()
+      expect(daysField().value).toBe('7')
+    },
+  )
+
+  it('are turned off with one click', () => {
+    render(<BackupSettings />)
+    fireEvent.click(offBox())
+    expect(saveReminderDays.mock.calls).toEqual([['off']])
+  })
+
+  it('come back as 7 when turned on again', () => {
+    stored.days = [{ value: 'off' }]
+    render(<BackupSettings />)
+    expect(offBox().checked).toBe(true)
+    expect([daysField().value, daysField().disabled]).toEqual(['', true])
+
+    fireEvent.click(offBox())
+
+    expect(saveReminderDays.mock.calls).toEqual([['7']])
   })
 })
