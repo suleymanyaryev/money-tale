@@ -82,7 +82,7 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 
 `find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
 
-`backup.ts` reads and replaces every table that a backup holds, which it takes from the schema, keeps the settings about the last backup, and watches those tables for changes since it. The database gate starts the watching. `setting-keys.ts` names the device settings that a restore forgets and a feature writes.
+`backup.ts` reads and replaces every table that a backup holds, which it takes from the schema, keeps the three device settings of backups and the reminder, and watches those tables for changes since it. The database gate starts the watching. `setting-keys.ts` names the device settings that a restore forgets and a feature writes.
 
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 

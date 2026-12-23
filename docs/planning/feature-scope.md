@@ -556,11 +556,11 @@ Rules:
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
 - Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
 - A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
-- Restore brings back the data settings and leaves the device settings as they are.
+- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet last worked on and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off.
 - When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced.
 - The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
-- The CSV has one row per transaction, with names instead of ids. It cannot be restored from.
+- The CSV has one row per transaction, with names instead of ids. Only a receipt and a transfer keep their id, so that their rows can be put together. It cannot be restored from.
 - There is no "delete everything" button.
 
 ## Receipt scanning
