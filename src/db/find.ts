@@ -1,16 +1,34 @@
 import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kysely'
+import { currencies } from '@/shared/money/currencies'
+import { parseAmount } from '@/shared/money/money'
 import { db } from './database'
 import type { Database } from './schema'
 
-/** A name is held by its id. */
+/**
+ * A name is held by its id, an amount as typed, a date as a day or a month, and a period as
+ * `2026-10` or `2026-06..2026-11`.
+ */
 export interface Filter {
-  field: 'text' | 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
+  field:
+    | 'text'
+    | 'category'
+    | 'item'
+    | 'person'
+    | 'tag'
+    | 'event'
+    | 'shop'
+    | 'wallet'
+    | 'from'
+    | 'to'
+    | 'min'
+    | 'max'
+    | 'period'
   value: string
 }
 
 type Builder = ExpressionBuilder<Database, 'transactions'>
 
-/** When a transaction matches any of the values of one field. */
+/** When a transaction matches any of the values of one field. A limit has one value. */
 const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Expression<SqlBool>> =
   {
     text: (eb, values) => eb.or(values.map((value) => hasEveryWord(value))),
@@ -31,7 +49,34 @@ const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Exp
     event: (eb, ids) => eb('event_id', 'in', ids),
     shop: (eb, ids) => eb('shop_id', 'in', ids),
     wallet: (eb, ids) => eb('wallet_id', 'in', ids),
+    // Dates compare as text: a month sorts before its first day, and no day sorts after its 31st.
+    from: (eb, [date]) => eb('date', '>=', date!),
+    to: (eb, [date]) => eb('date', '<=', date!.length === 7 ? `${date}-31` : date!),
+    min: (eb, [amount]) => amountIs(eb, '>=', amount!),
+    max: (eb, [amount]) => amountIs(eb, '<=', amount!),
+    period: (eb, [period]) => {
+      const [first, last = first] = period!.split('..') as [string, string?]
+      return eb.and([eb('period_start', '<=', last), eb('period_end', '>=', first)])
+    },
   }
+
+/** Without the sign, and read in the currency of the transaction's own wallet. */
+const amountIs = (eb: Builder, comparison: '>=' | '<=', typed: string) =>
+  eb.or(
+    currencies.flatMap(({ code }) => {
+      const read = parseAmount(typed, code)
+      return read.ok
+        ? eb.and([
+            eb(
+              'wallet_id',
+              'in',
+              db.selectFrom('wallets').select('id').where('currency', '=', code),
+            ),
+            eb(eb.fn<number>('abs', ['amount']), comparison, read.minor),
+          ])
+        : []
+    }),
+  )
 
 const withChildren = (table: 'categories' | 'items', ids: string[]) =>
   db

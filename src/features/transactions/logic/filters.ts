@@ -1,8 +1,10 @@
 export type NamedField = 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
+/** Each holds one value. */
+export type LimitField = 'from' | 'to' | 'min' | 'max' | 'period'
 
 export interface Filter {
-  field: 'text' | NamedField
-  /** The typed text, or the id of what is named. */
+  field: 'text' | NamedField | LimitField
+  /** As typed, or the id of what is named. */
   value: string
 }
 
@@ -20,12 +22,29 @@ export const filterMarkers: { field: NamedField; marker: string }[] = [
   { field: 'shop', marker: 'shop:' },
 ]
 
+/** How each limit starts, in the search line and on a chip. */
+export const limitMarkers: Record<LimitField, string> = {
+  from: 'from:',
+  to: 'to:',
+  min: '>',
+  max: '<',
+  period: 'period:',
+}
+
+export const isLimit = (field: string): field is LimitField => Object.hasOwn(limitMarkers, field)
+
 const isSameFilter = (a: Filter, b: Filter) => a.field === b.field && a.value === b.value
 
-/** The same value is held once. */
-export const addFilters = (filters: Filter[], added: Filter[]) => {
-  const all = [...filters, ...added]
-  return all.filter((filter, at) => all.findIndex((one) => isSameFilter(one, filter)) === at)
+/** The same value is held once, and a new limit takes the place of the old one. */
+export function addFilters(filters: Filter[], added: Filter[]) {
+  const all = [...filters]
+  for (const filter of added) {
+    const at = all.findIndex((one) =>
+      isLimit(filter.field) ? one.field === filter.field : isSameFilter(one, filter),
+    )
+    all[at === -1 ? all.length : at] = filter
+  }
+  return all
 }
 
 export const removeFilter = (filters: Filter[], removed: Filter) =>
@@ -34,12 +53,16 @@ export const removeFilter = (filters: Filter[], removed: Filter) =>
 /** Without those whose name was deleted or merged away. */
 export const knownFilters = (filters: Filter[], lists: FilterLists) =>
   filters.filter(
-    ({ field, value }) => field === 'text' || lists[field].some(({ id }) => id === value),
+    ({ field, value }) =>
+      field === 'text' || isLimit(field) || lists[field].some(({ id }) => id === value),
   )
 
 export function filterText({ field, value }: Filter, lists: FilterLists) {
   if (field === 'text') {
     return `“${value}”`
+  }
+  if (isLimit(field)) {
+    return `${limitMarkers[field]}${value}`
   }
   const { marker } = filterMarkers.find((one) => one.field === field)!
   return `${marker}${lists[field].find(({ id }) => id === value)?.name}`
