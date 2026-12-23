@@ -1,39 +1,40 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { Refusal } from '@/db/many-transactions'
-import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
-import { allMatching, highlighted, suggestionKey } from '@/shared/suggestions/suggestions'
+import { useEffect, useRef, useState } from 'react'
+import type { ManyChange, Refusal } from '@/db/many-transactions'
 import { Button } from '@/shared/ui/button'
+import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
-import { categoryByName, untypedCategories } from '../logic/category-by-name'
-import { namesOf } from '../logic/filters'
+import {
+  manyFields,
+  pickableNames,
+  readManyChange,
+  type ManyField,
+  type ManyLists,
+} from '../logic/many-fields'
 import { matchCount } from '../logic/matches-total'
 import { useSelection } from '../stores/selection'
 import { changeSelection } from '../utils/change-selection'
 import { deselect } from '../utils/select-rows'
+import { ManyName } from './many-name'
 import { RefusedChange } from './refused-change'
 
 interface ChangeFormProps {
   /** The selected ones. */
   rows: { id: string; transferId: string | null }[]
-  categories: { id: string; name: string; archived: number }[]
+  lists: ManyLists
 }
 
-/** Gives all selected transactions one category. */
-export function ChangeForm({ rows, categories }: ChangeFormProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
+/** Gives all selected transactions one value. */
+export function ChangeForm({ rows, lists }: ChangeFormProps) {
+  const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const [field, setField] = useState<ManyField>('category')
   const [text, setText] = useState('')
-  const [open, setOpen] = useState(false)
-  const [moved, setMoved] = useState<number>()
+  // A period is not refused while it is still being typed.
+  const [isLeft, setIsLeft] = useState(false)
   const [refusals, setRefusals] = useState<Refusal[]>([])
   const [isBusy, setIsBusy] = useState(false)
   const changeAsked = useSelection((state) => state.changeAsked)
-  const pickable = categories.filter(
-    ({ id, archived }) => !archived && untypedCategories[id] === undefined,
-  )
-  const picked = categoryByName(pickable, text.trim())
-  const suggestions = open ? allMatching(namesOf(pickable), text) : []
-  const highlight = highlighted(suggestions, moved, text)
-  const isUnknown = text.trim() !== '' && !picked && suggestions.length === 0
+  const { label, named, empty, ...texts } = manyFields[field]
+  const read = readManyChange(field, text, lists)
   const refusedNow = refusals.filter((refusal) => rows.some(({ id }) => id === refusal.id))
 
   useEffect(() => {
@@ -41,47 +42,28 @@ export function ChangeForm({ rows, categories }: ChangeFormProps) {
     if (!changeAsked) {
       return
     }
-    inputRef.current!.focus()
+    valueRef.current!.focus()
     useSelection.setState({ changeAsked: false })
   }, [changeAsked])
 
-  function write(next: string, isOpen: boolean) {
+  function write(next: string) {
     setText(next)
-    setOpen(isOpen)
-    setMoved(undefined)
+    setIsLeft(false)
     setRefusals([])
   }
 
-  function onKeyDown(event: KeyboardEvent) {
-    const suggested = suggestionKey(event.key, suggestions, highlight)
-    const best = highlight === undefined ? undefined : suggestions[highlight]
-    if (suggested?.kind === 'move') {
-      setMoved(suggested.to)
-    } else if (suggested) {
-      write(suggested.suggestion.name, false)
-    } else if (best && event.key === 'Enter') {
-      write(best.name, false)
-    } else if (event.key === 'ArrowDown') {
-      setOpen(true)
-    } else if (open && event.key === 'Escape') {
-      setOpen(false)
-    } else {
-      return
-    }
-    event.preventDefault()
-  }
-
-  async function change(categoryId: string) {
+  async function change(value: ManyChange, messages: typeof texts) {
     setIsBusy(true)
     const refused = await changeSelection(
       rows.map(({ id }) => id),
-      { categoryId },
+      value,
+      messages,
     )
     setIsBusy(false)
     if (refused.length > 0) {
       setRefusals(refused)
     } else {
-      write('', false)
+      write('')
     }
   }
 
@@ -89,46 +71,81 @@ export function ChangeForm({ rows, categories }: ChangeFormProps) {
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        if (picked) {
-          void change(picked.id)
+        if (read?.change) {
+          void change(read.change, texts)
+        } else {
+          setIsLeft(true)
         }
       }}
-      className="grid max-w-[420px] justify-items-start gap-2"
+      className="grid max-w-[420px] gap-2"
     >
-      <div className="relative w-full">
-        <TextField
-          ref={inputRef}
-          label="Category"
-          error={isUnknown ? `No category “${text.trim()}”.` : undefined}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          value={text}
-          onChange={(event) => write(event.target.value, true)}
-          // A phone has no ↓.
-          onClick={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-          onBlur={() => setOpen(false)}
+      <Select
+        label="Field"
+        value={field}
+        onChange={(event) => {
+          setField(event.target.value as ManyField)
+          write('')
+        }}
+      >
+        {Object.entries(manyFields).map(([key, offered]) => (
+          <option key={key} value={key}>
+            {offered.label}
+          </option>
+        ))}
+      </Select>
+      {named && (
+        <ManyName
+          key={field}
+          ref={valueRef}
+          label={label}
+          noun={named.list}
+          names={pickableNames(named.list, lists)}
+          text={text}
+          onText={write}
         />
-        {suggestions.length > 0 && (
-          <SuggestionPopover
-            suggestions={suggestions}
-            highlight={highlight}
-            onPick={({ name }) => write(name, false)}
-            className="absolute inset-x-0 top-full mt-1"
-            keys="↑ ↓ choose · Enter or Tab takes · Esc closes"
-          />
+      )}
+      {field === 'finish' && (
+        <Select
+          ref={valueRef}
+          label={label}
+          value={text}
+          onChange={(event) => write(event.target.value)}
+        >
+          <option value="">Choose</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </Select>
+      )}
+      {!named && field !== 'finish' && (
+        <TextField
+          key={field}
+          ref={valueRef}
+          label={label}
+          type={field === 'date' ? 'date' : 'text'}
+          placeholder={field === 'period' ? '2026-06..2026-11' : undefined}
+          autoComplete="off"
+          error={isLeft ? read?.reason : undefined}
+          value={text}
+          onChange={(event) => write(event.target.value)}
+          onBlur={() => setIsLeft(true)}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button primary type="submit" disabled={!read || isBusy}>
+          Change {matchCount(rows).toLocaleString('en-US')}
+        </Button>
+        {empty && (
+          <Button disabled={isBusy} onClick={() => void change(empty.change, empty)}>
+            {empty.label}
+          </Button>
         )}
       </div>
-      <Button primary type="submit" disabled={!picked || isBusy}>
-        Change {matchCount(rows).toLocaleString('en-US')}
-      </Button>
       {refusedNow.length > 0 && (
         <RefusedChange
           rows={rows}
           refusals={refusedNow}
           onDeselect={() => {
-            inputRef.current!.focus()
+            valueRef.current!.focus()
             deselect(refusedNow.map(({ id }) => id))
           }}
         />
