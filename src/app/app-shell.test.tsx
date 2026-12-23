@@ -19,6 +19,7 @@ import { AppShell } from './app-shell'
 // Stands for the dialog, at the moment it has restored a file.
 vi.mock('@/features/backup', () => ({
   useBackupCommands: () => {},
+  DueBackupReminder: () => <p>The reminder</p>,
   RestoreBackup: ({ onRestored }: { onRestored: () => void }) => (
     <button type="button" onClick={onRestored}>
       Restored
@@ -129,6 +130,18 @@ it('marks Transactions current while it has filters in its URL', async () => {
   await open('/?category=["taxi"]')
   expect(current()).toEqual([expect.stringContaining('Transactions'), 'Transactions'])
 })
+
+it.each(['/', '/items', '/wallets', '/debts', '/lists/people'])(
+  'has the reminder line over the page, outside it, on %s',
+  async (path) => {
+    await open(path)
+    const line = await screen.findByText('The reminder')
+    const page = screen.getByRole('main')
+
+    expect(page.contains(line)).toBe(false)
+    expect(line.compareDocumentPosition(page)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  },
+)
 
 const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main' })[0]!)
 

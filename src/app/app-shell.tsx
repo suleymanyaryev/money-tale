@@ -10,7 +10,7 @@ import {
   type Command,
 } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
-import { RestoreBackup, useBackupCommands } from '@/features/backup'
+import { DueBackupReminder, RestoreBackup, useBackupCommands } from '@/features/backup'
 import { useCategoryCommands } from '@/features/categories'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
@@ -120,9 +120,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main key={restores} className="min-h-0 min-w-0">
-        {children}
-      </main>
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <DueBackupReminder />
+        <main key={restores} className="min-h-0 flex-1">
+          {children}
+        </main>
+      </div>
       {/*
         The bottom messages stack, so none covers another. Undo comes first in the page, so it is
         the next Tab stop after the page, and shows lowest.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readBackupData } from './backup'
+import { takeBackupData } from './backup'
 import { runMigrations } from './migrations'
 import { appSchema } from './schema'
 import { testDb } from './test-db'
@@ -294,7 +294,7 @@ describe('released schema', () => {
 describe('a backup', () => {
   it('holds every released table except the device settings and the facts about this database', async () => {
     await runMigrations(testDb())
-    const { tables } = await readBackupData()
+    const { tables } = await takeBackupData()
     const views = Object.values(released).map(({ view }) => view)
     expect(Object.keys(tables)).toEqual(
       expect.arrayContaining(views.filter((view) => view !== 'settings' && view !== 'app_meta')),

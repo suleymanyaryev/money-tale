@@ -8,9 +8,15 @@ Spec: `../spec.md` (Device settings; The reminder and the offer; Settings page; 
 
 **Status:** ready-for-agent
 
-- [ ] A change to any backed-up table turns "changed since the last backup" on, from one place in the database layer and not from each write function
-- [ ] A backup turns it off. A restore leaves it off: its own write does not turn it back on. Both are tested on real SQLite
-- [ ] A pure rule, with the clock passed in, says whether the reminder is due: not when off, not when nothing changed, not when the last backup is recent enough, and counted from the day the database was created when there is no backup yet
-- [ ] The reminder line shows in the app shell at the place chosen in ticket 01, at laptop and phone width, and "Back up now" on it makes the backup and removes the line
-- [ ] The Backup group of Settings sets the days, with an "off" choice, 7 when never set
-- [ ] The reminder days stay on the device and are not in a backup
+- [x] A change to any backed-up table turns "changed since the last backup" on, from one place in the database layer and not from each write function
+- [x] A backup turns it off. A restore leaves it off: its own write does not turn it back on. Both are tested on real SQLite
+- [x] A pure rule, with the clock passed in, says whether the reminder is due: not when off, not when nothing changed, not when the last backup is recent enough, and counted from the day the database was created when there is no backup yet
+- [x] The reminder line shows in the app shell at the place chosen in ticket 01, at laptop and phone width, and "Back up now" on it makes the backup and removes the line
+- [x] The Backup group of Settings sets the days, with an "off" choice, 7 when never set
+- [x] The reminder days stay on the device and are not in a backup
+
+## Comments
+
+- The line is `DueBackupReminder`, a strip over the page that the app shell mounts above `main`. Tab never leaves a pane, so from inside a page the keyboard backs up with "Back up now" in the command palette.
+- The watcher leaves the flag alone for a report that includes `app_meta`, and waits no time, so that separate writes are reported apart. A change can still go unnoted when it lands in the few milliseconds after a restore or in the same report (a hidden tab is slower), or when the tab closes before the flag is written and no other tab is open.
+- "Back up now" turns the flag off in the same write that reads the data, not after the download, so a change made in between is still noted.

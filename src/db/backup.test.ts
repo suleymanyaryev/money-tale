@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import {
+  backupColumns,
   holdsNoData,
   lastBackupQuery,
-  readBackupData,
+  takeBackupData,
   readLastBackup,
+  reminderDaysQuery,
+  reminderQuery,
   restoreBackup,
   saveLastBackup,
+  saveReminderDays,
+  watchForChanges,
 } from './backup'
+import { powerSync } from './database'
 import { setMainCurrency } from './data-settings'
 import { debtBalancesQuery } from './debts'
 import { addItem } from './items'
@@ -45,12 +51,12 @@ async function read(query: { compile(): { sql: string; parameters: readonly unkn
 
 const cash = { name: 'Cash', currency: 'TMT' as const, openingBalance: 150_025 }
 
-describe('readBackupData', () => {
+describe('takeBackupData', () => {
   it('holds every row as stored, with money in minor units and empty values kept', async () => {
     await setMainCurrency('TMT')
     const id = await saveWallet(cash)
 
-    const { tables } = await readBackupData()
+    const { tables } = await takeBackupData()
 
     expect(tables.wallets).toEqual([
       {
@@ -74,7 +80,7 @@ describe('readBackupData', () => {
   it('holds no device setting and nothing about this database but its version', async () => {
     await saveSetting('theme', 'dark')
 
-    const { databaseVersion, tables } = await readBackupData()
+    const { databaseVersion, tables } = await takeBackupData()
 
     expect(databaseVersion).toBe(migrations.at(-1)!.version)
     expect(Object.keys(tables)).not.toContain('settings')
@@ -83,7 +89,7 @@ describe('readBackupData', () => {
   })
 
   it('is one moment of the data, without a write that arrives while the tables are read', async () => {
-    const reading = readBackupData()
+    const reading = takeBackupData()
     const writing = saveWallet(cash)
     const [{ tables }] = await Promise.all([reading, writing])
 
@@ -92,14 +98,11 @@ describe('readBackupData', () => {
 })
 
 describe('saveLastBackup', () => {
-  it('keeps the time of the last backup, and that nothing changed since', async () => {
-    await saveSetting('changed_since_backup', '1')
-
+  it('keeps the time of the last backup', async () => {
     await saveLastBackup('2026-12-13T08:00:00.000Z')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
 
     expect(await read(lastBackupQuery)).toEqual([{ value: '2026-12-20T18:04:11.482Z' }])
-    expect(await read(settingQuery('changed_since_backup'))).toEqual([{ value: '0' }])
   })
 })
 
@@ -110,6 +113,28 @@ describe('readLastBackup', () => {
     await saveLastBackup('2026-12-20T18:04:11.482Z')
 
     expect(await readLastBackup()).toBe('2026-12-20T18:04:11.482Z')
+  })
+})
+
+describe('reminderQuery', () => {
+  it('gives what the reminder is worked out from in one row, so none is read before another', async () => {
+    await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
+    expect(await read(reminderQuery)).toEqual([
+      { days: null, changed: null, lastBackupAt: null, createdAt: 'first day' },
+    ])
+
+    await saveReminderDays('off')
+    await saveSetting('changed_since_backup', '1')
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+
+    expect(await read(reminderQuery)).toEqual([
+      {
+        days: 'off',
+        changed: '1',
+        lastBackupAt: '2026-12-20T18:04:11.482Z',
+        createdAt: 'first day',
+      },
+    ])
   })
 })
 
@@ -214,14 +239,14 @@ async function enterData() {
 
 /** The file as the app would read it back, taken from the data now in the database. */
 async function backUp(createdAt = '2026-12-20T18:04:11.482Z') {
-  const data = await readBackupData()
+  const data = await takeBackupData()
   const text = JSON.stringify({ ...data, createdAt })
   return JSON.parse(text) as typeof data & { createdAt: string }
 }
 
 /** Every backed-up table, in an order that does not depend on how the rows got there. */
 async function everyRow() {
-  const { tables } = await readBackupData()
+  const { tables } = await takeBackupData()
   return Object.fromEntries(
     Object.entries(tables).map(([name, rows]) => [
       name,
@@ -368,7 +393,7 @@ describe('restoreBackup', () => {
     await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
     await saveSetting('theme', 'dark')
     await saveSetting('add-pane-date', '2026-12-01')
-    await saveSetting('backup_reminder_days', '14')
+    await saveReminderDays('14')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
     await saveSetting('changed_since_backup', '1')
 
@@ -376,7 +401,7 @@ describe('restoreBackup', () => {
 
     expect(await setting('theme')).toBe('dark')
     expect(await setting('add-pane-date')).toBe('2026-12-01')
-    expect(await setting('backup_reminder_days')).toBe('14')
+    expect(await read(reminderDaysQuery)).toEqual([{ value: '14' }])
     expect(await setting('last_backup_at')).toBe('2026-12-13T08:00:00.000Z')
     expect(await setting('changed_since_backup')).toBe('0')
     expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])
@@ -419,5 +444,75 @@ describe('holdsNoData', () => {
   it('is not so with a transaction and no wallet', async () => {
     await tx.execute("INSERT INTO transactions (id, amount) VALUES ('lone', -100)")
     expect(await holdsNoData()).toBe(false)
+  })
+})
+
+/** After the writes that are waiting, the watcher's own among them. */
+const settled = () => powerSync.writeTransaction(async () => {})
+
+const changed = async () => {
+  await settled()
+  return setting('changed_since_backup')
+}
+
+const write = (sql: string) => powerSync.writeTransaction((write) => write.execute(sql))
+
+describe('watchForChanges', () => {
+  beforeEach(() => {
+    watchForChanges()
+  })
+
+  it.each(Object.keys(backupColumns))('notes a change to %s', async (table) => {
+    await write(`INSERT INTO ${table} (id) VALUES ('new')`)
+
+    expect(await changed()).toBe('1')
+  })
+
+  it('notes a change made with the functions of the app, a removed row too', async () => {
+    const id = await saveWallet(cash)
+    expect(await changed()).toBe('1')
+    await takeBackupData()
+    expect(await changed()).toBe('0')
+
+    await write(`DELETE FROM wallets WHERE id = '${id}'`)
+
+    expect(await changed()).toBe('1')
+  })
+
+  it('takes no note of a restore, though it writes every table', async () => {
+    await enterData()
+    const file = await backUp()
+    await saveSetting('changed_since_backup', '1')
+
+    await restoreBackup(file)
+
+    expect(await changed()).toBe('0')
+  })
+
+  it('takes no note of the data that the app starts with', async () => {
+    tx = testDb()
+    watchForChanges()
+
+    await powerSync.writeTransaction((write) => runMigrations(write))
+
+    expect(await changed()).toBeUndefined()
+  })
+
+  it('takes no note of a device setting', async () => {
+    await saveSetting('theme', 'dark')
+
+    expect(await changed()).toBeUndefined()
+  })
+})
+
+describe('a change made while a backup is taken', () => {
+  it('is still noted after the backup is saved, since it is not in the file', async () => {
+    watchForChanges()
+
+    const [{ tables }] = await Promise.all([takeBackupData(), saveWallet(cash)])
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+
+    expect(tables.wallets).toEqual([])
+    expect(await changed()).toBe('1')
   })
 })

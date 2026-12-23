@@ -93,9 +93,9 @@ The app lives at one permanent hosted address. I install it from there on the la
 - `tables` maps each table's name to its rows, and a row maps column names to values exactly as stored: money in minor units, quantities in thousandths, ids as they are.
 - It holds every released table except `settings` and `app_meta`: today the sixteen data tables and `data_settings`. The list is taken from the schema, not written a second time, so a later table is in the backup by default.
 - The database version travels in the top of the file, not as `app_meta` rows.
-- All tables are read in one read transaction, so the file is one moment of the data.
+- All tables are read in one write transaction that also turns "changed since the last backup" off, so the file is one moment of the data and a change that it lacks turns the flag on again.
 - The file name is `money-tale-<today>.json`. The safety copy is `money-tale-<today>-before-restore.json` (settled).
-- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup and turns "changed since the last backup" off.
+- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup. The flag is already off from reading the tables.
 
 ### Reading and checking a file
 
@@ -113,7 +113,7 @@ The summary is worked out from the file alone: the time it was made, the number 
 - The steps: choose a file, see the summary or the refusal, confirm, safety copy, replace.
 - The safety copy is an ordinary backup of the current data under the safety name. It is skipped when the app is empty, which means no wallets and no transactions. The app does not ask a second time after it (settled).
 - Replacing is one write transaction: delete every row of every table that a backup holds, insert the file's rows, set the database version to the file's, and run the app's migrations from there. A failure changes nothing. Running the migrations is what makes an older file restore.
-- `settings` rows are kept, with these changes in the same write (settled): "changed since the last backup" off, the time of the last backup set to the time the file was made, and the add pane's remembered wallet and the unsent quick-line text cleared, because they may point at rows that are gone. The theme, the reminder days and the add pane's date stay.
+- `settings` rows are kept, with these changes in the same write (settled): "changed since the last backup" off, the time of the last backup set to the time the file was made, and the add pane's remembered wallet, the unsent quick-line text and the open receipt cleared, because they may point at rows that are gone. So a restore also closes the open receipt, which the user accepted on 2026-12-23. The theme, the reminder days and the add pane's date stay.
 - The fact "stored on this device since" stays the device's own.
 - The Undo message is cleared, since what it would undo is gone. Stores that hold a chosen row are left alone, as pages already cope with a chosen row that was deleted.
 - There is no undo of a restore. The safety copy is the way back.
@@ -133,7 +133,7 @@ Pure rules, with the clock passed in:
 
 Where they show (settled):
 
-- The reminder is a quiet line in the app shell on every page, at laptop and phone width: how old the last backup is and a "Back up now" button. It has no dismiss button and goes away after a backup.
+- The reminder is a quiet line in the app shell on every page, at laptop and phone width: how old the last backup is and a "Back up now" button. It has no dismiss button and goes away after a backup. It is a strip over the page, the same at laptop and phone width (chosen by the user on 2026-12-23).
 - Leaving the entering place is closing the add pane or going to another page. Only rows added or changed in the add pane count; edits in the details pane do not. The offer uses the app's one message bar with "Back up now" as its action, so it takes the place of a still-showing Undo message. It shows once per visit.
 
 ### Settings page

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { lastBackupQuery, readBackupData } from '@/db/backup'
+import { lastBackupQuery, takeBackupData } from '@/db/backup'
 import { powerSync } from '@/db/database'
 import { runMigrations, type WriteTx } from '@/db/migrations'
 import { testDb } from '@/db/test-db'
@@ -48,7 +48,7 @@ beforeEach(async () => {
   vi.setSystemTime(evening)
   await newDatabase()
   await saveWallet({ name: 'From the file', currency: 'TMT', openingBalance: 500 })
-  file = backupText(await readBackupData(), { appVersion: '0.1.0', createdAt: weekAgo })
+  file = backupText(await takeBackupData(), { appVersion: '0.1.0', createdAt: weekAgo })
   await newDatabase()
 
   pickers = []

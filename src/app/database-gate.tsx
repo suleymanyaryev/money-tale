@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { watchForChanges } from '@/db/backup'
 import { openDatabase } from '@/db/database'
 import { Button } from '@/shared/ui/button'
 
@@ -10,10 +11,18 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    let stopWatching: (() => void) | undefined
     const slow = setTimeout(() => active && setState({ status: 'slow' }), 600)
     openDatabase()
       .then(
-        () => active && setState({ status: 'ready' }),
+        () => {
+          if (!active) {
+            return
+          }
+          // Started here, above every page, so that no change can come before it.
+          stopWatching = watchForChanges()
+          setState({ status: 'ready' })
+        },
         (error: unknown) => {
           console.error('Could not open the database', error)
           const message = error instanceof Error ? error.message : String(error)
@@ -26,6 +35,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     return () => {
       active = false
       clearTimeout(slow)
+      stopWatching?.()
     }
   }, [])
 

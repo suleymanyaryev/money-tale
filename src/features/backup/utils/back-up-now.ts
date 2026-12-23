@@ -1,4 +1,4 @@
-import { readBackupData, saveLastBackup } from '@/db/backup'
+import { takeBackupData, saveLastBackup } from '@/db/backup'
 import { calendarDate } from '@/shared/date/calendar-date'
 import { downloadFile } from '@/shared/download/download-file'
 import { attempt } from '@/shared/undo/undo-actions'
@@ -8,7 +8,7 @@ export const backUpNow = () => attempt('Could not back up', () => downloadBackup
 
 /** The app cannot know whether the file was kept, so starting the download counts as the backup. */
 export async function downloadBackup(fileName: (today: string) => string) {
-  const data = await readBackupData()
+  const data = await takeBackupData()
   const now = new Date()
   const createdAt = now.toISOString()
   downloadFile(

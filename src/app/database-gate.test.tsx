@@ -7,6 +7,8 @@ const opening = vi.hoisted(() => ({
   open: vi.fn<() => Promise<void>>(),
 }))
 vi.mock('@/db/database', () => ({ openDatabase: opening.open }))
+const watching = vi.hoisted(() => ({ stop: vi.fn<() => void>(), start: vi.fn() }))
+vi.mock('@/db/backup', () => ({ watchForChanges: watching.start }))
 
 let attempt: PromiseWithResolvers<void>
 
@@ -37,6 +39,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   attempt = Promise.withResolvers<void>()
   opening.open.mockReturnValue(attempt.promise)
+  watching.stop.mockReset()
+  watching.start.mockReset().mockReturnValue(watching.stop)
 })
 afterEach(() => {
   cleanup()
@@ -71,6 +75,19 @@ describe('DatabaseGate', () => {
     await opened()
     expect(screen.getByText('The app')).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('watches for changes from the moment the database is open, until it is removed', async () => {
+    const { unmount } = renderGate()
+    await wait(600)
+    expect(watching.start).not.toHaveBeenCalled()
+
+    await opened()
+    expect(watching.start).toHaveBeenCalledOnce()
+    expect(watching.stop).not.toHaveBeenCalled()
+
+    unmount()
+    expect(watching.stop).toHaveBeenCalledOnce()
   })
 
   it('opens the database only once', async () => {
