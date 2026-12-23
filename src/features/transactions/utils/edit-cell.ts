@@ -14,7 +14,7 @@ import {
 } from '../logic/cell-value'
 import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
-import { headerRowId } from '../logic/slip'
+import { changesLines, headerRowId } from '../logic/slip'
 import type { CreatableList } from '../logic/suggestions'
 import type { TransferField } from '../logic/transfer-details'
 import { useBatch } from '../stores/batch'
@@ -22,6 +22,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
 import { discountLines } from './discount-lines'
+import { noteRowsEntered } from './entering-visit'
 import { afterHeaderChanges, trackHeaderChange } from './header-changes'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
@@ -179,7 +180,9 @@ function forgetRefusedMore(rowId: string, field: KeptField) {
 
 async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   if (change.discount) {
-    return discountLines(change.discount, lists.currency)
+    await discountLines(change.discount, lists.currency)
+    noteRowsEntered()
+    return
   }
   // An emptied discount field only loses what it refused.
   if (change.discount === null) {
@@ -187,6 +190,9 @@ async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists
   }
   if (row.id === headerRowId) {
     await changeReceiptHeader(change)
+    if (changesLines(change)) {
+      noteRowsEntered()
+    }
     if (change.date) {
       useList.setState({ month: undefined })
     }
@@ -207,6 +213,7 @@ export async function stepReceiptDate(days: number) {
       () => date,
       async () => {
         await stepDate((from) => (date = shiftDay(from, days)))
+        noteRowsEntered()
         useList.setState({ month: undefined })
       },
     )
@@ -257,6 +264,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
   const row = await afterHeaderChanges(shown)
   const walletId = change.walletId ?? row.walletId
   const wallet = lists.wallets.find(({ id }) => id === walletId)
+  // None when the wallet of the row was deleted since, so what was typed for its currency goes too.
+  const currencyBefore = lists.wallets.find(({ id }) => id === row.walletId)?.currency
   const filled = {
     ...useBatch.getState().empty[row.id]!,
     ...change,
@@ -264,7 +273,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
     ...(change.rate && { walletId: row.walletId }),
-    ...(wallet && wallet.currency !== lists.currency && { rate: null }),
+    ...(wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {
     useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
@@ -300,6 +309,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
       sizeUnitId: filled.sizeUnitId,
     }),
   })
+  noteRowsEntered()
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
   useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
 }

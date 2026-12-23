@@ -12,3 +12,6 @@ export const dayText = (date: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
+
+export const dateTimeText = (moment: string) =>
+  new Date(moment).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

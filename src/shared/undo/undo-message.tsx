@@ -24,18 +24,18 @@ export function UndoMessage() {
 
   const action = message?.action
   const label = message?.label
-  const commands = useMemo<Command[]>(
-    () => [
-      {
-        id: 'undo',
-        title: label ?? 'Undo',
-        shortcut: 'prefix u',
-        usable: action !== undefined,
-        run: () => void runAction(action!),
-      },
-    ],
-    [action, label],
-  )
+  const noKey = message?.noKey
+  const commands = useMemo<Command[]>(() => {
+    const run = () => void runAction(action!)
+    const keyed: Command = {
+      id: 'undo',
+      title: (!noKey && label) || 'Undo',
+      shortcut: 'prefix u',
+      usable: !noKey && action !== undefined,
+      run,
+    }
+    return noKey ? [keyed, { id: 'message-action', title: label!, run }] : [keyed]
+  }, [action, label, noKey])
   useCommands(commands)
 
   const box = (
@@ -49,7 +49,7 @@ export function UndoMessage() {
           <p className="min-w-0 flex-1">{message.text}</p>
           {action && (
             <Button onClick={() => void runAction(action)}>
-              {label ?? 'Undo'} {label && <Kbd shortcut="prefix u" />}
+              {label ?? 'Undo'} {label && !noKey && <Kbd shortcut="prefix u" />}
             </Button>
           )}
         </div>

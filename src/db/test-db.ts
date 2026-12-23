@@ -55,21 +55,51 @@ function createTables(sqlite: DatabaseSync) {
   }
 }
 
+// Triggers, because a rollback undoes what they noted too.
+function noteChanges(sqlite: DatabaseSync) {
+  sqlite.exec('CREATE TEMP TABLE changed (name TEXT)')
+  for (const { name } of appSchema.tables) {
+    for (const event of ['INSERT', 'UPDATE', 'DELETE']) {
+      sqlite.exec(`
+        CREATE TEMP TRIGGER ${quote(`${name}_${event}_noted`)} AFTER ${event} ON ${quote(name)}
+        BEGIN INSERT INTO changed VALUES ('ps_data_local__${name}'); END
+      `)
+    }
+  }
+}
+
 /** A failing statement must reject the promise, as in the real database, not throw at the call. */
 const settle = <T>(run: () => T) => Promise.try(run)
 
-let latest: WriteTx | undefined
+let latest: ReturnType<typeof makeTx> | undefined
+let database: DatabaseSync
+let listeners: Set<(changed: string[]) => void>
 
 /**
  * In-memory SQLite with the tables of `appSchema`, for tests. The database code under test writes
  * to the last one made, see `databaseMock`.
  */
-export function testDb() {
+export function testDb(): WriteTx {
   const sqlite = new DatabaseSync(':memory:')
   createTables(sqlite)
-  const tx: WriteTx = {
+  noteChanges(sqlite)
+  database = sqlite
+  listeners = new Set()
+  latest = makeTx(sqlite)
+  return latest
+}
+
+function makeTx(sqlite: DatabaseSync) {
+  const tx: WriteTx & { executeBatch(sql: string, rows: unknown[][]): Promise<unknown> } = {
     execute: (sql, params = []) =>
       settle(() => sqlite.prepare(sql).run(...(params as SQLInputValue[]))),
+    executeBatch: (sql, rows) =>
+      settle(() => {
+        const statement = sqlite.prepare(sql)
+        for (const row of rows) {
+          statement.run(...(row as SQLInputValue[]))
+        }
+      }),
     getOptional: <T>(sql: string, params: unknown[] = []) =>
       settle(
         () => (sqlite.prepare(sql).get(...(params as SQLInputValue[])) as T | undefined) ?? null,
@@ -77,20 +107,21 @@ export function testDb() {
     getAll: <T>(sql: string, params: unknown[] = []) =>
       settle(() => sqlite.prepare(sql).all(...(params as SQLInputValue[])) as T[]),
   }
-  latest = tx
   return tx
 }
 
 let queue: Promise<unknown> = Promise.resolve()
 
 /** One at a time, and a failed one leaves nothing behind, as in the real database. */
-function writeTransaction<T>(work: (tx: WriteTx) => Promise<T>) {
+function writeTransaction<T>(work: (tx: ReturnType<typeof makeTx>) => Promise<T>) {
   const tx = latest!
   const run = queue.then(async () => {
     await tx.execute('BEGIN')
+    await tx.execute('DELETE FROM changed')
     try {
       const result = await work(tx)
       await tx.execute('COMMIT')
+      report()
       return result
     } catch (error) {
       await tx.execute('ROLLBACK')
@@ -99,6 +130,35 @@ function writeTransaction<T>(work: (tx: WriteTx) => Promise<T>) {
   })
   queue = run.catch(() => {})
   return run
+}
+
+function report() {
+  const rows = database.prepare('SELECT DISTINCT name FROM changed').all()
+  for (const listener of listeners) {
+    listener(rows.map((row) => row.name as string))
+  }
+}
+
+/**
+ * As PowerSync reports changes: after a write has committed, by the stored names of its tables, so
+ * a view name matches nothing. Only writes of a transaction are seen here, each on its own, while
+ * PowerSync may report several as one.
+ */
+function onChangeWithCallback(
+  handler: { onChange: (event: { changedTables: string[] }) => unknown },
+  { tables }: { tables: string[] },
+) {
+  const watched = new Set(tables.flatMap((table) => [table, `ps_data_local__${table}`]))
+  const listener = (changed: string[]) => {
+    const changedTables = changed.filter((name) => watched.has(name))
+    if (changedTables.length > 0) {
+      void handler.onChange({ changedTables })
+    }
+  }
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /**
@@ -110,6 +170,8 @@ export function databaseMock() {
     powerSync: {
       writeTransaction,
       getOptional: <T>(sql: string, params?: unknown[]) => latest!.getOptional<T>(sql, params),
+      getAll: <T>(sql: string, params?: unknown[]) => latest!.getAll<T>(sql, params),
+      onChangeWithCallback,
     },
     // Compiles queries as the app does, without running them.
     db: new Kysely<Database>({

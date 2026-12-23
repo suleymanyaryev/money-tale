@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FirstStartRestore } from '@/features/backup'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { useSaveMainCurrency } from '../hooks/use-save-main-currency'
@@ -33,6 +34,7 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
         <Button primary type="submit" disabled={saving} className="justify-center">
           Continue with {choice}
         </Button>
+        <FirstStartRestore />
       </form>
     </div>
   )

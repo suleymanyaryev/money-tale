@@ -1,14 +1,18 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef } from 'react'
 import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
+import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { dateTimeText } from '@/shared/date/calendar-date'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
+import { SettingGroup } from '@/shared/ui/setting-group'
+import { SettingRow } from '@/shared/ui/setting-row'
 
 const themeNames: Record<Theme, string> = { system: 'Follow system', light: 'Light', dark: 'Dark' }
 
@@ -58,74 +62,54 @@ export function SettingsPage() {
               </div>
             </fieldset>
 
-            <Group title="Your data">
-              <Row name="Stored on this device since">
-                {createdAt &&
-                  new Date(createdAt).toLocaleString('en-GB', {
-                    dateStyle: 'long',
-                    timeStyle: 'short',
-                  })}
-              </Row>
-              <Row name="Protected from automatic clearing">
+            <BackupSettings />
+
+            <SettingGroup title="Your data">
+              <SettingRow name="Stored on this device since">
+                {createdAt && dateTimeText(createdAt)}
+              </SettingRow>
+              <SettingRow name="Protected from automatic clearing">
                 <PersistedStatus persisted={persisted} />
-              </Row>
+              </SettingRow>
               {persisted === false && (
                 <p className="text-sm text-muted">
                   Browsers usually agree after you install Money Tale or use it regularly.
                 </p>
               )}
-            </Group>
+            </SettingGroup>
 
-            <Group title="App">
-              <Row name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</Row>
-              <Row name="Version">{__APP_VERSION__}</Row>
-            </Group>
+            <SettingGroup title="App">
+              <SettingRow name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</SettingRow>
+              <SettingRow name="Version">{__APP_VERSION__}</SettingRow>
+            </SettingGroup>
 
-            <Group title="Keyboard shortcuts">
+            <SettingGroup title="Keyboard shortcuts">
               <p className="text-sm text-muted">
                 <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits, the
                 navigation shows what each key does.
               </p>
-              <Row name="Open commands">
+              <SettingRow name="Open commands">
                 <Kbd shortcut="mod+k" />
-              </Row>
+              </SettingRow>
               {shortcuts.map(({ id, title, shortcut }) => (
-                <Row key={id} name={title}>
+                <SettingRow key={id} name={title}>
                   <Kbd shortcut={shortcut!} />
-                </Row>
+                </SettingRow>
               ))}
-              <Row name="Choose the wallet above, in the list">
+              <SettingRow name="Choose the wallet above, in the list">
                 <Kbd shortcut="arrowup" />
-              </Row>
-              <Row name="Choose the wallet below, in the list">
+              </SettingRow>
+              <SettingRow name="Choose the wallet below, in the list">
                 <Kbd shortcut="arrowdown" />
-              </Row>
-              <Row name="Save the form">
+              </SettingRow>
+              <SettingRow name="Save the form">
                 <Kbd shortcut="enter" />
-              </Row>
-            </Group>
+              </SettingRow>
+            </SettingGroup>
           </div>
         </section>
       </Pane>
     </Panes>
-  )
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-2 font-semibold">{title}</h2>
-      <div className="grid gap-2">{children}</div>
-    </section>
-  )
-}
-
-function Row({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="grid min-h-9 items-center gap-x-4 border-b border-edge pb-2 sm:grid-cols-[260px_minmax(0,1fr)]">
-      <span className="text-muted">{name}</span>
-      <span>{children}</span>
-    </div>
   )
 }
 

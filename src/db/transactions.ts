@@ -57,13 +57,17 @@ export const transactionColumns = [
  * JSON text, because a live query returns plain rows. Sorted by name: the link tables keep no
  * order, so this is the only order every screen can agree on.
  */
-const linkedIdsOf = <Alias extends string>({ table, column, parent }: Links, alias: Alias) =>
-  sql<string>`(SELECT json_group_array(link.${sql.ref(column)} ORDER BY named.name COLLATE NOCASE) FROM ${sql.table(table)} AS link JOIN ${sql.table(parent)} AS named ON named.id = link.${sql.ref(column)} WHERE link.transaction_id = transactions.id)`.as(
+export const linkedColumn = <Alias extends string>(
+  { table, column, parent }: Links,
+  of: 'id' | 'name',
+  alias: Alias,
+) =>
+  sql<string>`(SELECT json_group_array(named.${sql.ref(of)} ORDER BY named.name COLLATE NOCASE) FROM ${sql.table(table)} AS link JOIN ${sql.table(parent)} AS named ON named.id = link.${sql.ref(column)} WHERE link.transaction_id = transactions.id)`.as(
     alias,
   )
 
-export const personIdsColumn = linkedIdsOf(personLinks, 'personIds')
-export const tagIdsColumn = linkedIdsOf(tagLinks, 'tagIds')
+export const personIdsColumn = linkedColumn(personLinks, 'id', 'personIds')
+export const tagIdsColumn = linkedColumn(tagLinks, 'id', 'tagIds')
 
 /** Inside a day the rows keep the order they were entered in. */
 const listedTransactions = () =>

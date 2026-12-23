@@ -27,6 +27,8 @@ interface CommandState {
   setPaletteOpen: (open: boolean) => void
   /** True between the prefix and the key after it. */
   armed: boolean
+  /** True while a dialog waits for an answer. See useHoldShortcuts. */
+  held: boolean
 }
 
 export const useCommandStore = create<CommandState>((set) => ({
@@ -34,6 +36,7 @@ export const useCommandStore = create<CommandState>((set) => ({
   paletteOpen: false,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   armed: false,
+  held: false,
 }))
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
@@ -67,9 +70,19 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
+export function useHoldShortcuts() {
+  useEffect(() => {
+    useCommandStore.setState({ held: true })
+    return () => useCommandStore.setState({ held: false })
+  }, [])
+}
+
 /** Runs in the capture phase, so while armed no key reaches a pane or types a letter. */
 function handlePrefix(event: KeyboardEvent, openPath: string) {
-  const { groups, paletteOpen, setPaletteOpen, armed } = useCommandStore.getState()
+  const { groups, paletteOpen, setPaletteOpen, armed, held } = useCommandStore.getState()
+  if (held) {
+    return
+  }
   if (!armed) {
     if (!paletteOpen && !event.repeat && !event.isComposing && isPrefix(event)) {
       event.preventDefault()
@@ -102,10 +115,10 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
 }
 
 function handleShortcut(event: KeyboardEvent, openPath: string) {
-  if (event.defaultPrevented || event.isComposing || event.repeat) {
+  const { groups, paletteOpen, setPaletteOpen, held } = useCommandStore.getState()
+  if (held || event.defaultPrevented || event.isComposing || event.repeat) {
     return
   }
-  const { groups, paletteOpen, setPaletteOpen } = useCommandStore.getState()
 
   if (matchesShortcut(event, 'mod+k')) {
     event.preventDefault()

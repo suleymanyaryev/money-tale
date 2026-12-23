@@ -27,6 +27,7 @@ import { deleteSelection } from './utils/delete-selection'
 import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
+import { exportMatches } from './utils/export-matches'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
@@ -45,6 +46,7 @@ export function useTransactionsCommands() {
   const hasDraft = useSearchLine((state) => state.draft !== '')
   const toList = useSearchLine((state) => state.toList)
   const searching = onPage && (hasFilters || hasDraft)
+  const isSearchOn = useSearchLine((state) => state.applied.length > 0)
   const today = useToday()
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
@@ -144,6 +146,12 @@ export function useTransactionsCommands() {
         },
       },
       {
+        id: 'export-matches',
+        title: 'Export the matches as CSV',
+        usable: isSearchOn,
+        run: () => void exportMatches(),
+      },
+      {
         id: 'add-transactions',
         title: 'Add transactions',
         shortcut: 'prefix n',
@@ -206,7 +214,8 @@ export function useTransactionsCommands() {
               title: 'Transaction: take out of the receipt',
               run: () => {
                 goToList()
-                void takeOut(inReceiptId)
+                // With no current transaction, the line is the one selected in the grid.
+                void takeOut(inReceiptId, currentId === undefined)
               },
             },
           ]
@@ -321,6 +330,7 @@ export function useTransactionsCommands() {
     inForm,
     inGrid,
     inReceiptId,
+    isSearchOn,
     lastRow,
     navigate,
     onPage,

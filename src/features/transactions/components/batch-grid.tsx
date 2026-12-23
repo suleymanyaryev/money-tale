@@ -18,8 +18,7 @@ import type { RateList } from '../logic/list-rate'
 import type { LastUsed } from '../logic/quick-line'
 import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
-import { editCell, editStart } from '../utils/edit-cell'
-import { editTransfer, transferEditStart } from '../utils/edit-transfer'
+import { gridEditStart, keepGridCell } from '../utils/grid-cell-edit'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { BatchHead } from './batch-head'
@@ -122,7 +121,9 @@ export function BatchGrid({
 
   function listsFor(row: GridRow) {
     return {
-      currency: wallets.find(({ id }) => id === row.walletId)!.currency,
+      // A row that is not saved may name a wallet that was deleted since. Until another is chosen
+      // it is read in the main currency.
+      currency: wallets.find(({ id }) => id === row.walletId)?.currency ?? rates.main,
       rates,
       today,
       batchDate: date,
@@ -149,18 +150,10 @@ export function BatchGrid({
     if (action.kind === 'select') {
       selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
-      const field = gridFields[selected.col]!
-      const start = row.transfer
-        ? transferEditStart(row.transfer, transferCells[field]!, listsFor(row))
-        : editStart(row, field, listsFor(row))
+      const start = gridEditStart(row, gridFields[selected.col]!, listsFor(row))
       useGrid.setState({ editing: action.text ?? start })
     }
   }
-
-  const keepEdit = (row: GridRow, field: GridField, end: CellEnd) =>
-    row.transfer
-      ? editTransfer(row.transfer, transferCells[field]!, end, listsFor(row))
-      : editCell(row, field, end, listsFor(row))
 
   async function onEnd(
     row: GridRow,
@@ -171,13 +164,13 @@ export function BatchGrid({
     if (!key) {
       leftRef.current = true
       useGrid.setState({ editing: undefined })
-      await keepEdit(row, field, end)
+      await keepGridCell(row, field, end, listsFor(row))
       return
     }
     const action = gridKey({ row: selectedRow, col: selected!.col, editing: true }, key, size)
     if (action?.kind === 'keep') {
       selectCell(rows[action.to.row]!.id, action.to.col)
-      await keepEdit(row, field, end)
+      await keepGridCell(row, field, end, listsFor(row))
     } else {
       useGrid.setState({ editing: undefined })
     }

@@ -1,10 +1,9 @@
+import { quickLineTextKey, rememberedWalletKey } from '@/db/setting-keys'
 import { changeSetting, saveSetting } from '@/db/settings'
 import { shiftDay } from '../logic/days'
 import { useList } from '../stores/list'
 
 export const dateKey = 'add-pane-date'
-export const walletKey = 'add-pane-wallet'
-export const textKey = 'quick-line-text'
 
 // The list shows the month of the add pane's date, until the user browses to another one.
 export function setDate(date: string) {
@@ -18,5 +17,5 @@ export function stepDate(days: number, today: string) {
   return changeSetting(dateKey, (date = today) => shiftDay(date, days))
 }
 
-export const setWalletId = (walletId: string) => saveSetting(walletKey, walletId)
-export const setQuickLineText = (text: string) => saveSetting(textKey, text)
+export const setWalletId = (walletId: string) => saveSetting(rememberedWalletKey, walletId)
+export const setQuickLineText = (text: string) => saveSetting(quickLineTextKey, text)

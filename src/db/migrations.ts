@@ -76,19 +76,23 @@ export class DatabaseTooNewError extends Error {
 }
 
 /** PowerSync tables are views, which do not support upserts. */
-async function setMeta(tx: WriteTx, key: string, value: string) {
+export async function setMeta(tx: WriteTx, key: string, value: string) {
   const row = await tx.getOptional('SELECT id FROM app_meta WHERE id = ?', [key])
   await (row
     ? tx.execute('UPDATE app_meta SET value = ? WHERE id = ?', [value, key])
     : tx.execute('INSERT INTO app_meta (id, value) VALUES (?, ?)', [key, value]))
 }
 
-/** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
-export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
+export async function readVersion(tx: WriteTx) {
   const row = await tx.getOptional<{ value: string }>('SELECT value FROM app_meta WHERE id = ?', [
     'schema_version',
   ])
-  const current = row ? Number(row.value) : 0
+  return row ? Number(row.value) : 0
+}
+
+/** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
+export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
+  const current = await readVersion(tx)
   const latest = list.at(-1)?.version ?? 0
   if (current > latest) {
     throw new DatabaseTooNewError()

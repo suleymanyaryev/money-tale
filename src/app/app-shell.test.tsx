@@ -16,11 +16,22 @@ import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
+// Stands for the dialog, at the moment it has restored a file.
+vi.mock('@/features/backup', () => ({
+  useBackupCommands: () => {},
+  DueBackupReminder: () => <p>The reminder</p>,
+  RestoreBackup: ({ onRestored }: { onRestored: () => void }) => (
+    <button type="button" onClick={onRestored}>
+      Restored
+    </button>
+  ),
+}))
 vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
-vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {} }))
+const forgetBatch = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetBatch }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
 vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null }))
 vi.mock('@/features/theme', () => ({
@@ -62,7 +73,7 @@ const open = async (path: string) => {
   const router = createRouter({
     routeTree: root.addChildren([
       page('/', () => <PageWithPanes />),
-      page('/items'),
+      page('/items', () => <input aria-label="Typed" />),
       page('/wallets', () => <PageWithPanes entry={3} />),
       page('/debts'),
       page('/lists'),
@@ -119,6 +130,18 @@ it('marks Transactions current while it has filters in its URL', async () => {
   await open('/?category=["taxi"]')
   expect(current()).toEqual([expect.stringContaining('Transactions'), 'Transactions'])
 })
+
+it.each(['/', '/items', '/wallets', '/debts', '/lists/people'])(
+  'has the reminder line over the page, outside it, on %s',
+  async (path) => {
+    await open(path)
+    const line = await screen.findByText('The reminder')
+    const page = screen.getByRole('main')
+
+    expect(page.contains(line)).toBe(false)
+    expect(line.compareDocumentPosition(page)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  },
+)
 
 const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main' })[0]!)
 
@@ -226,4 +249,16 @@ it('leaves out the keys of other pages on a page with no actions', async () => {
   await user.keyboard('{Control>}b{/Control}')
   expect(within(strip()!).queryAllByRole('term')).toEqual([])
   expect(strip()!.textContent).toContain('No actions on this page')
+})
+
+it('starts the page over after a restore, and forgets the batch that was entered', async () => {
+  await open('/items')
+  const user = userEvent.setup()
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Typed' })
+  await user.type(field(), 'old data')
+
+  await user.click(screen.getByRole('button', { name: 'Restored' }))
+
+  expect(field().value).toBe('')
+  expect(forgetBatch).toHaveBeenCalledOnce()
 })

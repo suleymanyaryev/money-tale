@@ -119,6 +119,14 @@ _Avoid_: Preference, option.
 A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
 _Avoid_: Preference, local setting.
 
+**Backup**:
+One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
+_Avoid_: Export (the CSV of the matches is one), dump, snapshot
+
+**Safety copy**:
+The **Backup** of the current data that the app downloads just before it replaces that data, so that the replacing can be taken back.
+_Avoid_: Rollback file
+
 **Budget**:
 A planned amount of spending per month, for one category or for all spending. Not in version 1.
 _Avoid_: Limit, plan.

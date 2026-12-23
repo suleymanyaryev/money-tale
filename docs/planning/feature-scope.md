@@ -100,7 +100,7 @@ Rules:
 
 Stories:
 
-- I choose the **Main currency** when I first start the app.
+- I choose the **Main currency** when I first start the app, or bring it with a backup that I restore there.
 - I can keep my own **Rate** for each other currency, each with a start date.
 - I can pay from a wallet in another currency as one transaction in that wallet's currency.
 - I can record the amount a price was named in when it differs from what left the wallet (a gift paid as 900 TMT that was priced at $50).
@@ -543,7 +543,7 @@ Rules:
 Stories:
 
 - I can download all my data as one file.
-- I can restore a backup file, after seeing what is in it.
+- I can restore a backup file, after seeing what is in it, also in place of the first start question.
 - The app reminds me when my last backup is old and something has changed.
 - The app offers a backup when I leave the entering place after adding or changing rows.
 - I can export the transactions I searched for as a CSV file.
@@ -556,11 +556,12 @@ Rules:
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
 - Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
 - A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
-- Restore brings back the data settings and leaves the device settings as they are.
-- The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off.
-- When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced.
+- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet last worked on and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made. The app then says "Backup restored".
+- "Restore a backup" is also on the first start screen. After it the app opens with the file's data and main currency, without asking for a currency.
+- The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off. It never shows while the app is empty, which means no wallets and no transactions.
+- When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced, and it has no key, so that the Undo key is only ever Undo.
 - The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
-- The CSV has one row per transaction, with names instead of ids. It cannot be restored from.
+- The CSV has one row per transaction, with names instead of ids. Only a receipt and a transfer keep their id, so that their rows can be put together. It cannot be restored from.
 - There is no "delete everything" button.
 
 ## Receipt scanning

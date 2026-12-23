@@ -9,3 +9,6 @@ export const currencies = [
 ] as const
 
 export type CurrencyCode = (typeof currencies)[number]['code']
+
+/** The id of the main currency in `data_settings`, which a backup is checked for too. */
+export const mainCurrencyKey = 'main_currency'

@@ -6,6 +6,8 @@ interface Message {
   action?: () => Promise<void>
   /** What the button says, when it does something else than undo. */
   label?: string
+  /** The button has no key, so that nobody reaching for Undo takes it. */
+  noKey?: boolean
 }
 
 /** The one message on screen: the latest. Shown by UndoMessage. */
@@ -21,6 +23,10 @@ export const placeMessageHere = (element: HTMLElement | null) =>
 
 export const showMessage = (text: string, action?: () => Promise<void>, label?: string) =>
   useUndoStore.setState({ message: { text, action, label } })
+
+/** For what nobody asked for, so its button has no key. */
+export const showOffer = (text: string, action: () => Promise<void>, label: string) =>
+  useUndoStore.setState({ message: { text, action, label, noKey: true } })
 
 export async function runAction(action: () => Promise<void>) {
   useUndoStore.setState({ message: undefined })

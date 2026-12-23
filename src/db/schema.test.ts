@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { takeBackupData } from './backup'
+import { runMigrations } from './migrations'
 import { appSchema } from './schema'
+import { testDb } from './test-db'
+
+vi.mock('./database', async () => {
+  const { databaseMock } = await import('./test-db')
+  return databaseMock()
+})
 
 /**
  * Everything that has been released, which PowerSync must never lose.
@@ -280,6 +288,17 @@ describe('released schema', () => {
         'Column local_notes.size was INTEGER and is now REAL.',
       ])
     })
+  })
+})
+
+describe('a backup', () => {
+  it('holds every released table except the device settings and the facts about this database', async () => {
+    await runMigrations(testDb())
+    const { tables } = await takeBackupData()
+    const views = Object.values(released).map(({ view }) => view)
+    expect(Object.keys(tables)).toEqual(
+      expect.arrayContaining(views.filter((view) => view !== 'settings' && view !== 'app_meta')),
+    )
   })
 })
 
