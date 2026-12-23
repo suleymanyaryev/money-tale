@@ -6,7 +6,7 @@ Spec: `../spec.md` (The reminder and the offer; user stories 29, 30).
 
 **Blocked by:** 02 (the backup and the time of the last one)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A pure rule, with the clock passed in, says whether the offer is due: rows were added or changed in this visit, and the last backup is older than a day or missing
 - [x] Only rows added or changed in the add pane count. Edits in the details pane do not
