@@ -64,6 +64,6 @@ export const Refused = meta.story({
     await userEvent.type(canvas.getByRole('textbox', { name: 'Category' }), 'fo{Enter}{Enter}')
     await expect(await canvas.findByRole('alert')).toHaveTextContent('3 of 5 cannot take this')
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
-    await expect(canvas.getByRole('button', { name: 'Deselect those 3' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Deselect those' })).toBeVisible()
   },
 })

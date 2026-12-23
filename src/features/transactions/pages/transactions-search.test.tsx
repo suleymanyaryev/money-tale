@@ -1834,7 +1834,7 @@ describe('changing the category of the selection', () => {
       `1 × ${transfer}`,
       `1 × ${debt}`,
     ])
-    await user.click(button('Deselect those 2'))
+    await user.click(button('Deselect those'))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(hasFocus(category())).toBe(true)
     await user.keyboard('{Enter}')
@@ -1847,7 +1847,7 @@ describe('changing the category of the selection', () => {
       changed: [],
     })
     const user = await openChange('fo{Enter}{Enter}')
-    await user.click(button('Deselect those 3'))
+    await user.click(button('Deselect those'))
     expect(selected()).toBeUndefined()
     expect(useList.getState().paneOpen).toBe(false)
     expect(focused()).toBe('transaction-a')

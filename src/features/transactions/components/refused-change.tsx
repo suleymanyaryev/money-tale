@@ -33,7 +33,7 @@ export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps
         ))}
       </ul>
       <Button className="text-ink" onClick={onDeselect}>
-        Deselect those {count}
+        Deselect those
       </Button>
     </div>
   )
