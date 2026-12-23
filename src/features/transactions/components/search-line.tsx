@@ -77,7 +77,6 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     leaveSearch()
   }
 
-  /** True when the suggestions used the key. */
   function onSuggestionKey(event: KeyboardEvent) {
     const suggested = suggestionKey(event.key, suggestions, highlight)
     const chosen = highlight === undefined ? undefined : suggestions[highlight]

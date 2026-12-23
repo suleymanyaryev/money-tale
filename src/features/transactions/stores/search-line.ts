@@ -7,8 +7,10 @@ export const useSearchLine = create<{
   draft: string
   /** Edited filters, until the URL has them. The router takes a moment, and the list must not wait. */
   pending: Filter[] | undefined
+  /** The matches show in place of the month. */
+  isOn: boolean
   /** The line is to hold the cursor. */
   focus: boolean
   /** The keyboard left the line for the list, which takes it once it has the matches. */
   toList: boolean
-}>(() => ({ draft: '', pending: undefined, focus: false, toList: false }))
+}>(() => ({ draft: '', pending: undefined, isOn: false, focus: false, toList: false }))

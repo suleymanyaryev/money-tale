@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { addFilters, type Filter, type LimitField } from '../logic/filters'
 import { readLimit } from '../logic/limits'
 import { FormRow } from './form-row'
+import { LimitInput } from './limit-input'
 
 interface LimitFilterProps {
   title: string
@@ -47,25 +48,15 @@ export function LimitFilter({ title, fields, filters, edit }: LimitFilterProps) 
         {inputs.map(({ field, label, placeholder, text, reason: unread }, at) => (
           <div key={field} className="contents">
             {at > 0 && <span className="text-muted">to</span>}
-            <input
-              type="text"
-              aria-label={label}
-              aria-invalid={(unread && field === refused) || undefined}
-              aria-describedby={unread && field === refused ? reasonId : undefined}
-              inputMode={field === 'min' || field === 'max' ? 'decimal' : undefined}
-              autoComplete="off"
+            <LimitInput
+              isDecimal={field === 'min' || field === 'max'}
+              reasonId={unread && field === refused ? reasonId : undefined}
+              label={label}
               placeholder={placeholder}
-              value={text}
-              onChange={(event) => type(field, event.target.value)}
-              onKeyDown={(event) => {
-                if (!unread || event.key !== 'Enter') {
-                  return
-                }
-                event.preventDefault()
-                setRefused(field)
-              }}
-              onBlur={() => unread && setRefused(field)}
-              className="min-h-11 w-full min-w-0 flex-1 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-9"
+              text={text}
+              isUnread={unread !== undefined}
+              onType={(next) => type(field, next)}
+              onRefuse={() => setRefused(field)}
             />
           </div>
         ))}

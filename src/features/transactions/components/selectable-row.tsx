@@ -7,7 +7,6 @@ interface SelectableRowProps {
   /** Undefined while nothing is selected, and then there is no checkbox. */
   checked: boolean | 'some' | undefined
   onSelect: () => void
-  /** The row itself. */
   children: ReactNode
   below?: ReactNode
 }

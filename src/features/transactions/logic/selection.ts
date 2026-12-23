@@ -25,9 +25,19 @@ export function toggled(selected: string[], ids: string[]) {
 
 export const extended = (selected: string[], ids: string[]) => [...new Set([...selected, ...ids])]
 
-/** A row that leaves the list leaves the selection. One that was not listed yet stays in it. */
-export const leftOver = (selected: string[], before: Set<string>, now: Set<string>) =>
-  selected.filter((id) => now.has(id) || !before.has(id))
+/** A row that leaves the list leaves the selection, and one that is awaited joins it when it is listed. */
+export function selectedOf(
+  listed: Set<string>,
+  { ids, awaited }: { ids: string[]; awaited: string[] },
+) {
+  return {
+    ids: extended(
+      ids.filter((id) => listed.has(id)),
+      awaited.filter((id) => listed.has(id)),
+    ),
+    awaited: awaited.filter((id) => !listed.has(id)),
+  }
+}
 
 /** Shift or Cmd, or Ctrl where there is no Cmd. */
 export const isSelectClick = (event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) =>

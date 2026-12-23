@@ -1,11 +1,11 @@
 import { moveToPane } from '@/shared/panes/pane-moves'
-import { extended, toggled } from '../logic/selection'
+import { extended, selectedOf, toggled } from '../logic/selection'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusListBox } from './focus-list'
 
 export function selectIds(ids: string[]) {
-  useSelection.setState({ ids })
+  useSelection.setState({ ids, awaited: [] })
   // The form would cover what is selected.
   useList.setState({ searchFormOpen: false })
 }
@@ -16,11 +16,30 @@ export const toggleSelected = (ids: string[]) =>
 export const extendSelection = (ids: string[]) =>
   selectIds(extended(useSelection.getState().ids, ids))
 
-export const dropSelection = () => useSelection.setState({ ids: [] })
+export function selectOnlyListed(listed: string[]) {
+  const { ids, awaited } = useSelection.getState()
+  const next = selectedOf(new Set(listed), { ids, awaited })
+  if (next.ids.length !== ids.length || next.awaited.length !== awaited.length) {
+    useSelection.setState(next)
+  }
+}
+
+/** After an undo. Those that it put back may not be listed yet. The others are, or have left the list since. */
+export function bringSelectionBack(ids: string[], putBack: string[]) {
+  const back = new Set(putBack)
+  selectIds(ids.filter((id) => !back.has(id)))
+  useSelection.setState({ awaited: ids.filter((id) => back.has(id)) })
+}
+
+export const dropSelection = () => useSelection.setState({ ids: [], awaited: [] })
 
 /** For a list that gives its place to another. */
 export const leaveList = () =>
-  useSelection.setState(({ listNumber }) => ({ ids: [], listNumber: listNumber + 1 }))
+  useSelection.setState(({ listNumber }) => ({
+    ids: [],
+    awaited: [],
+    listNumber: listNumber + 1,
+  }))
 
 /** On a phone the pane that showed the selection is over the list. */
 export function leaveSelection() {
@@ -38,7 +57,6 @@ export function deselect(ids: string[]) {
   }
 }
 
-/** Puts the keyboard in the change form. */
 export function askForChange() {
   useList.setState({ searchFormOpen: false, paneOpen: true })
   useSelection.setState({ changeAsked: true })

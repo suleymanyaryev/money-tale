@@ -23,7 +23,7 @@ export function SuggestionGroup({ heading, suggestions, chosen, onPick }: Sugges
       )}
       {suggestions.map((suggestion) => (
         <SuggestionRow
-          key={`${suggestion.create} ${suggestion.name}`}
+          key={`${suggestion.create} ${suggestion.id} ${suggestion.name}`}
           suggestion={suggestion}
           chosen={suggestion === chosen}
           onPick={() => onPick(suggestion)}

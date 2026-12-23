@@ -31,7 +31,7 @@ export interface Filter {
 type Builder = ExpressionBuilder<Database, 'transactions'>
 
 /** When a transaction matches any of the values of one field. A limit has one value. */
-const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Expression<SqlBool>> =
+const matchesAny: Record<Filter['field'], (eb: Builder, values: string[]) => Expression<SqlBool>> =
   {
     text: (eb, values) => eb.or(values.map((value) => hasEveryWord(value))),
     category: (eb, ids) => eb('category_id', 'in', withChildren('categories', ids)),
@@ -137,7 +137,7 @@ export const findQuery = (filters: Filter[]) =>
         ? sql<SqlBool>`false`
         : eb.and(
             fields.map((field) =>
-              conditions[field](
+              matchesAny[field](
                 eb,
                 filters.filter((filter) => filter.field === field).map(({ value }) => value),
               ),

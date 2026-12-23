@@ -1,0 +1,500 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, vi } from 'vitest'
+import { deleteTransaction } from '@/db/transactions'
+import { CommandPalette } from '@/shared/commands/command-palette'
+import { useShortcutListener } from '@/shared/commands/commands'
+import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { useUndoStore } from '@/shared/undo/undo-store'
+import { useTransactionsCommands } from '../commands'
+import { readSearch } from '../logic/filter-params'
+import { useDetails } from '../stores/details'
+import { useList } from '../stores/list'
+import { useSearchLine } from '../stores/search-line'
+import { useSelection } from '../stores/selection'
+import { TransactionsPage } from './transactions-page'
+
+// A test file imports this first: what is imported before it does not get these mocks.
+export interface Row {
+  id: string
+  date: string
+  walletId: string
+  categoryId: string | null
+  note: string
+  tagIds: string
+  [column: string]: unknown
+}
+
+const stored = vi.hoisted(() => ({
+  rows: [] as Row[],
+  tags: [] as object[],
+  /** The database has not answered the last query yet. */
+  late: false,
+  /** The search has had no answer at all. */
+  unfound: false,
+  /** The rows to draw have not been read yet, though it is known which they are. */
+  unread: false,
+  /** Those read last, which stay until the next are. */
+  read: undefined as string[] | undefined,
+  changeTransfer: vi.fn(),
+  deleteMany: vi.fn(),
+  restoreMany: vi.fn(),
+  changeMany: vi.fn(),
+  undoChangeMany: vi.fn(),
+  moreCategories: [] as object[],
+}))
+
+const changed = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const state = { version: 0 }
+  return {
+    state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    tell: () => {
+      state.version++
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+  }
+})
+
+/** A query is a function here, and its answer is what it returns. */
+type Query = () => unknown[] | undefined
+
+vi.mock('@/db/use-live-query', async () => {
+  const { useSyncExternalStore } = await import('react')
+  const useLiveQuery = (query: Query | undefined) => {
+    // The compiler would keep the answer of a query after the stored rows change.
+    'use no memo'
+    useSyncExternalStore(changed.subscribe, () => changed.state.version)
+    return query?.()
+  }
+  return {
+    useLiveQuery,
+    useLiveAnswer: (query: Query | undefined) => ({
+      rows: useLiveQuery(query),
+      isCurrent: !stored.late,
+    }),
+  }
+})
+
+const isMatch =
+  (row: Row) =>
+  ({ field, value }: { field: string; value: string }) => {
+    if (field === 'from') {
+      return row.date >= value
+    }
+    if (field === 'finish') {
+      return row.toFinish === 1
+    }
+    return field === 'text'
+      ? row.note.toLowerCase().includes(value.toLowerCase())
+      : [row.walletId, row.categoryId, ...(JSON.parse(row.tagIds) as string[])].includes(value)
+  }
+
+// How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
+vi.mock('@/db/find', () => ({
+  findQuery: (filters: { field: string; value: string }[]) => () => {
+    if (stored.unfound) {
+      return undefined
+    }
+    const fields = Object.values(Object.groupBy(filters, ({ field }) => field))
+    const found = stored.rows.filter((row) => fields.every((anyOf) => anyOf!.some(isMatch(row))))
+    if (found.length === 0) {
+      // Nothing is read then, and the rows read last are forgotten.
+      stored.read = undefined
+    }
+    return found
+  },
+}))
+
+const none = vi.hoisted(() => () => [])
+
+vi.mock('@/db/transactions', () => ({
+  transactionsOfMonthQuery: (month: string, walletId?: string) => () =>
+    stored.rows.filter(
+      (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
+    ),
+  listedByIdsQuery: (ids: string[]) => () => {
+    if (!stored.unread) {
+      stored.read = ids
+    }
+    const { read } = stored
+    return read && stored.rows.filter(({ id }) => read.includes(id))
+  },
+  transactionsByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
+  lastCategoryOfItemsQuery: none,
+  lastCategoryOfProductsQuery: none,
+  lastUnitOfItemsQuery: none,
+  purchasesQuery: () => none,
+  addTransaction: vi.fn(),
+  changeTransaction: (id: string, change: Partial<Row>) => {
+    stored.rows = stored.rows.map((row) => (row.id === id ? { ...row, ...change } : row))
+    changed.tell()
+    return Promise.resolve({})
+  },
+  deleteTransaction: vi.fn(),
+  restoreTransaction: vi.fn(),
+}))
+
+vi.mock('@/db/transfers', () => ({
+  transactionsWithTransferPartsQuery: (ids: string[]) => () =>
+    stored.rows.filter(
+      ({ id, transferId }) =>
+        ids.includes(id) ||
+        (transferId &&
+          stored.rows.some((part) => part.transferId === transferId && ids.includes(part.id))),
+    ),
+  transferIdOf: vi.fn(),
+  addTransfer: vi.fn(),
+  changeTransfer: stored.changeTransfer,
+  deleteTransfer: vi.fn(),
+  restoreTransfer: vi.fn(),
+}))
+
+vi.mock('@/db/many-transactions', () => ({
+  deleteMany: stored.deleteMany,
+  restoreMany: stored.restoreMany,
+  changeMany: stored.changeMany,
+  undoChangeMany: stored.undoChangeMany,
+}))
+
+vi.mock('@/db/receipts', () => ({
+  openReceiptQuery: none,
+  receiptLinesQuery: () => none,
+  receiptsByIdsQuery: () => none,
+  linesOfReceiptsQuery: () => none,
+  startReceipt: vi.fn(),
+  closeReceipt: vi.fn(),
+  continueReceipt: vi.fn(),
+  changeReceiptHeader: vi.fn(),
+  stepReceiptDate: vi.fn(),
+  addReceiptLine: vi.fn(),
+  discountReceipt: vi.fn(),
+  undoDiscount: vi.fn(),
+  takeOutOfReceipt: vi.fn(),
+  undoTakeOut: vi.fn(),
+  addToReceipt: vi.fn(),
+  undoAddToReceipt: vi.fn(),
+}))
+
+vi.mock('@/db/settings', () => ({
+  settingQuery: () => none,
+  saveSetting: () => Promise.resolve(),
+  changeSetting: () => Promise.resolve(),
+}))
+
+vi.mock('@/db/categories', () => ({
+  categoriesQuery: () => [
+    ...[
+      ['taxi', 'Taxi', 0],
+      ['old-gym', 'Gym', 1],
+      ['correction', 'Correction', 0],
+      ['transfer', 'Transfer', 0],
+      ['commission', 'Commission', 0],
+      ['food', 'Food', 0],
+    ].map(([id, name, archived]) => ({
+      id,
+      name,
+      kind: 'expense',
+      parent_id: null,
+      icon: 'car',
+      color: 'blue',
+      archived,
+    })),
+    ...stored.moreCategories,
+  ],
+}))
+
+vi.mock('@/db/wallets', () => ({
+  walletsQuery: () => [
+    { id: 'cash', name: 'Cash', currency: 'TMT', balance: 100_000, archived: 0 },
+    { id: 'usd', name: 'Dollars', currency: 'USD', balance: 0, archived: 0 },
+    { id: 'old-card', name: 'Old card', currency: 'TMT', balance: 0, archived: 1 },
+  ],
+}))
+
+vi.mock('@/db/tags', () => ({ tagsQuery: () => stored.tags, addTag: vi.fn() }))
+vi.mock('@/db/items', () => ({ itemsQuery: none, addItem: vi.fn() }))
+vi.mock('@/db/products', () => ({ productsQuery: none, addProduct: vi.fn() }))
+vi.mock('@/db/people', () => ({ peopleQuery: none, addPerson: vi.fn() }))
+vi.mock('@/db/events', () => ({ eventsQuery: none, addEvent: vi.fn() }))
+vi.mock('@/db/shops', () => ({ shopsQuery: none, addShop: vi.fn() }))
+vi.mock('@/db/units', () => ({ unitsQuery: none, addUnit: vi.fn() }))
+vi.mock('@/db/rates', () => ({
+  ratesValidOnQuery: () => none,
+  ratesQuery: none,
+  saveRate: vi.fn(),
+}))
+
+vi.mock('@/db/debts', () => ({}))
+vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
+vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
+
+export const row = (id: string, date: string, note: string, extra: Partial<Row> = {}): Row => ({
+  id,
+  date,
+  note,
+  walletId: 'cash',
+  amount: -1000,
+  rate: 1,
+  categoryId: 'taxi',
+  itemId: null,
+  productId: null,
+  personIds: '[]',
+  tagIds: '[]',
+  eventId: null,
+  shopId: null,
+  toFinish: 0,
+  priceBeforeDiscount: null,
+  refund: 0,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
+  createdAt: id,
+  receiptId: null,
+  position: null,
+  transferId: null,
+  otherId: null,
+  otherWalletId: null,
+  otherAmount: null,
+  ...extra,
+})
+
+export class NoObserver {
+  observe() {}
+  disconnect() {}
+}
+
+export function setUpPage() {
+  vi.stubGlobal('IntersectionObserver', NoObserver)
+  Element.prototype.scrollIntoView = vi.fn()
+  stored.late = false
+  stored.unfound = false
+  stored.unread = false
+  stored.read = undefined
+  stored.changeTransfer.mockReset()
+  stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
+  stored.deleteMany.mockReset()
+  stored.moreCategories = []
+  stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
+  stored.rows = [
+    row('now', '2026-12-17', 'this month'),
+    row('airport', '2026-10-05', 'Airport', { tagIds: '["home-ag"]' }),
+    row('station', '2026-03-04', 'Station'),
+    row('gym', '2025-01-02', 'Airport gym', { categoryId: 'old-gym', walletId: 'old-card' }),
+  ]
+  useList.setState({
+    walletId: undefined,
+    month: undefined,
+    chosen: undefined,
+    receiptRow: undefined,
+    unfolded: {},
+    paneOpen: false,
+    searchFormOpen: false,
+  })
+  useDetails.setState({ field: 'item', editing: undefined, focus: false })
+  useSearchLine.setState({
+    draft: '',
+    pending: undefined,
+    isOn: false,
+    focus: false,
+    toList: false,
+  })
+  useSelection.setState({ ids: [], awaited: [], allAsked: false, changeAsked: false })
+  useUndoStore.setState({ message: undefined })
+  usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+}
+
+export function tearDownPage() {
+  cleanup()
+  vi.unstubAllGlobals()
+}
+
+export async function open(path = '/') {
+  const Root = () => {
+    useTransactionsCommands()
+    usePaneCommands()
+    useShortcutListener(router.state.location.pathname)
+    return (
+      <>
+        <Outlet />
+        <CommandPalette />
+      </>
+    )
+  }
+  const root = createRootRoute({ component: Root })
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: '/',
+        validateSearch: readSearch,
+        component: TransactionsPage,
+      }),
+      createRoute({ getParentRoute: () => root, path: '/wallets', component: () => 'Wallets' }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  })
+  render(<RouterProvider router={router} />)
+  await act(() => router.load())
+  return { user: userEvent.setup(), router }
+}
+
+export const prefix = '{Control>}b{/Control}'
+
+export const line = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' })
+
+export const hasFocus = (element: Element) => element.matches(':focus')
+
+export const chips = () => screen.queryAllByRole('button', { name: /^Remove / })
+
+export const chipTexts = () => chips().map(({ textContent }) => textContent)
+
+export const list = () => screen.getByRole('region', { name: 'Transactions' })
+
+export const transactionId = /^transaction-(.+)$/
+
+export const listed = () =>
+  within(list())
+    .queryAllByRole('button')
+    .flatMap(({ id }) => transactionId.exec(id)?.[1] ?? [])
+
+/** The transaction whose row has the keyboard. */
+export const focused = () =>
+  within(list())
+    .getAllByRole('button')
+    .find((button) => hasFocus(button))?.id
+
+/** With the filters that are there already, after the prefix. */
+export const comeBack = (user: ReturnType<typeof userEvent.setup>, typed: string) =>
+  user.keyboard(`${prefix}/${typed}`)
+
+/** Puts the keyboard in the line and types. */
+export async function search(typed: string, path?: string) {
+  const { user, router } = await open(path)
+  await user.keyboard(`${prefix}/${typed}`)
+  return { user, router }
+}
+
+const transferPart = (id: string, extra: Partial<Row>) =>
+  row(id, '2026-11-02', '', { transferId: 't1', ...extra })
+
+/** 100 dollars exchanged for 1950 manat, with a fee of one dollar. */
+export const exchange = () => [
+  transferPart('out', {
+    walletId: 'usd',
+    categoryId: 'transfer',
+    amount: -10_000,
+    rate: 19.5,
+    otherId: 'into',
+    otherWalletId: 'cash',
+    otherAmount: 195_000,
+  }),
+  transferPart('into', {
+    categoryId: 'transfer',
+    amount: 195_000,
+    otherId: 'out',
+    otherWalletId: 'usd',
+    otherAmount: -10_000,
+  }),
+  transferPart('fee', { walletId: 'usd', categoryId: 'commission', amount: -100, rate: 19.5 }),
+]
+
+export const receiptLine = (id: string, position: number, note: string) =>
+  row(id, '2026-11-02', note, { receiptId: 'r1', position })
+
+export const receipt = () => within(list()).getByRole('button', { name: /lines?/ })
+
+export const change = (id: string, changes: Partial<Row>) =>
+  act(() => {
+    stored.rows = stored.rows.map((one) => (one.id === id ? { ...one, ...changes } : one))
+    changed.tell()
+  })
+
+export const form = () => screen.queryByRole('region', { name: 'Advanced search' })
+
+export const field = (name: string) =>
+  within(form()!).getByRole<HTMLInputElement>('textbox', { name })
+
+/** In the suggestions of the field with the keyboard. */
+export const offered = () =>
+  within(form()!)
+    .queryAllByRole('option')
+    .map(({ textContent }) => textContent)
+
+/** The form, with the keyboard in one of its fields. */
+export async function openForm(name = 'Text', path?: string) {
+  const { user, router } = await open(path)
+  await user.keyboard(`${prefix}\\`)
+  await waitFor(() => expect(form()).toBeTruthy())
+  if (name !== 'Text') {
+    act(() => field(name).focus())
+  }
+  return { user, router }
+}
+
+export const shownDetails = () => screen.queryByRole('region', { name: 'Transaction' })
+
+/** The ids of the rows whose checkbox is checked, or nothing while no row has one. */
+export const selected = () => {
+  const boxes = within(list()).queryAllByRole<HTMLInputElement>('checkbox')
+  return boxes.length === 0
+    ? undefined
+    : boxes.flatMap((box) =>
+        box.checked ? (box.getAttribute('aria-labelledby') ?? '').replace('transaction-', '') : [],
+      )
+}
+
+export const selection = () => screen.getByRole('region', { name: 'Selection' })
+
+export const summary = () => ({
+  count: within(selection()).getByRole('heading').textContent,
+  sum: within(selection()).getByLabelText('Sum').textContent,
+})
+
+export const button = (name: string) => within(selection()).getByRole('button', { name })
+
+export const rightPane = () =>
+  ['Selection', 'Transaction', 'Add'].filter((name) =>
+    // The add pane is only hidden, by a class.
+    screen.queryByRole('region', { name })?.matches(':not(.hidden), .lg\\:block'),
+  )
+
+export const ride = (id: string) => screen.getByRole('button', { name: new RegExp(`ride ${id}`) })
+
+export const category = () =>
+  within(selection()).getByRole<HTMLInputElement>('textbox', { name: 'Category' })
+
+export const messageText = () => useUndoStore.getState().message?.text
+
+export const deletion = () => vi.mocked(deleteTransaction)
+
+export type User = ReturnType<typeof userEvent.setup>
+
+/** An answer of the database that the test gives when it wants. */
+export function held<T>() {
+  const { promise, resolve } = Promise.withResolvers<T>()
+  return { promise, answer: (value: T) => act(async () => resolve(await Promise.resolve(value))) }
+}
+
+// Vitest refuses to export a hoisted constant where it is made.
+export { changed, stored }

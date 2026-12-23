@@ -43,6 +43,7 @@ export function useTransactionsCommands() {
     select: (state) => Object.keys(state.location.search).length > 0,
   })
   const hasDraft = useSearchLine((state) => state.draft !== '')
+  const toList = useSearchLine((state) => state.toList)
   const searching = onPage && (hasFilters || hasDraft)
   const today = useToday()
   const remembered = useAddPaneSettings()
@@ -62,7 +63,11 @@ export function useTransactionsCommands() {
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
   const inForm = activePane === 2 && searchFormOpen
-  const inGrid = activePane === 2 && !searchFormOpen && !selecting && !chosenId
+  const inGrid = onPage && activePane === 2 && !searchFormOpen && !selecting && !chosenId
+  // The page shows what is chosen, but not while the list waits for the matches of a search, which
+  // may leave it out.
+  const canDeleteChosen =
+    onPage && chosenId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
   const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
@@ -272,7 +277,7 @@ export function useTransactionsCommands() {
         title: 'Transaction: delete',
         shortcut: 'prefix d',
         shortcutPage: '/',
-        usable: chosenId !== undefined && activePane !== 3 && !inForm && !selecting,
+        usable: canDeleteChosen,
         run: () => deleteChosen(chosenId!),
       },
       {
@@ -301,8 +306,8 @@ export function useTransactionsCommands() {
       },
     ]
   }, [
-    activePane,
     addableId,
+    canDeleteChosen,
     chosenId,
     continuable,
     date,

@@ -1,4 +1,6 @@
 export interface Suggestion {
+  /** Of what it names, for a list where two may have one name. */
+  id?: string
   name: string
   /** The list the name is made in, for "Create …". */
   create?: 'item' | 'product' | 'person' | 'tag' | 'event' | 'shop' | 'unit'

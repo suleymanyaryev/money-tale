@@ -328,13 +328,21 @@ export async function updateTransaction(
   if (changes.productId !== undefined || changes.unitId !== undefined) {
     await takeUsualUnit(tx, row)
   }
-  if (changes.personIds) {
-    await setLinks(tx, personLinks, id, changes.personIds)
-  }
-  if (changes.tagIds) {
-    await setLinks(tx, tagLinks, id, changes.tagIds)
-  }
+  await setGivenLinks(tx, id, changes)
   return row
+}
+
+export async function setGivenLinks(
+  tx: WriteTx,
+  id: string,
+  { personIds, tagIds }: Partial<TransactionDraft>,
+) {
+  if (personIds) {
+    await setLinks(tx, personLinks, id, personIds)
+  }
+  if (tagIds) {
+    await setLinks(tx, tagLinks, id, tagIds)
+  }
 }
 
 /** The row after a change, checked by every rule but not written. */
@@ -743,28 +751,16 @@ export const restoreTransaction = (deleted: DeletedTransaction) =>
 
 /** Restores inside a write that does more. */
 export async function putTransactionBack(tx: WriteTx, deleted: DeletedTransaction) {
-  const { product_id: productId } = deleted.row
-  const product = productId ? await readProduct(tx, productId) : undefined
-  // The product may be under another item since.
-  const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
-  await readWallet(tx, row.wallet_id)
-  if (row.category_id) {
-    await readCategory(tx, row.category_id)
+  await readWallet(tx, deleted.row.wallet_id)
+  if (deleted.row.category_id) {
+    await readCategory(tx, deleted.row.category_id)
   }
-  if (row.item_id) {
-    await assertExists(tx, 'items', row.item_id, 'The item')
-  }
+  const row = await withNamesThatExist(tx, deleted.row)
   await assertAllExist(
     tx,
     personLinks,
     deleted.personLinks.map((link) => link.person_id),
   )
-  if (row.event_id) {
-    await assertExists(tx, 'events', row.event_id, 'The event')
-  }
-  if (row.shop_id) {
-    await assertExists(tx, 'shops', row.shop_id, 'The shop')
-  }
   await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
   await assertAllExist(
     tx,
@@ -781,6 +777,23 @@ export async function putTransactionBack(tx: WriteTx, deleted: DeletedTransactio
     await insertLink(tx, tagLinks, link)
   }
   return isOpen
+}
+
+/** For an undo, which leaves its own rule for the wallet and the category to the caller. */
+export async function withNamesThatExist(tx: WriteTx, stored: Database['transactions']) {
+  const product = stored.product_id ? await readProduct(tx, stored.product_id) : undefined
+  // The product may be under another item since.
+  const row = { ...stored, item_id: product?.item_id ?? stored.item_id }
+  if (row.item_id) {
+    await assertExists(tx, 'items', row.item_id, 'The item')
+  }
+  if (row.event_id) {
+    await assertExists(tx, 'events', row.event_id, 'The event')
+  }
+  if (row.shop_id) {
+    await assertExists(tx, 'shops', row.shop_id, 'The shop')
+  }
+  return row
 }
 
 export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
