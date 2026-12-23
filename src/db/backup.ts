@@ -26,3 +26,11 @@ export async function saveLastBackup(madeAt: string) {
 }
 
 export const lastBackupQuery = settingQuery(lastBackupKey)
+
+export async function readLastBackup() {
+  const row = await powerSync.getOptional<{ value: string }>(
+    'SELECT value FROM settings WHERE id = ?',
+    [lastBackupKey],
+  )
+  return row?.value
+}

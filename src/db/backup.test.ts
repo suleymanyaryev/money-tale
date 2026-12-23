@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { lastBackupQuery, readBackupData, saveLastBackup } from './backup'
+import { lastBackupQuery, readBackupData, readLastBackup, saveLastBackup } from './backup'
 import { setMainCurrency } from './data-settings'
 import { migrations, runMigrations, type WriteTx } from './migrations'
 import { saveSetting, settingQuery } from './settings'
@@ -80,5 +80,15 @@ describe('saveLastBackup', () => {
 
     expect(await read(lastBackupQuery)).toEqual([{ value: '2026-12-20T18:04:11.482Z' }])
     expect(await read(settingQuery('changed_since_backup'))).toEqual([{ value: '0' }])
+  })
+})
+
+describe('readLastBackup', () => {
+  it('gives the time of the last backup, or nothing before the first', async () => {
+    expect(await readLastBackup()).toBeUndefined()
+
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+
+    expect(await readLastBackup()).toBe('2026-12-20T18:04:11.482Z')
   })
 })
