@@ -10,6 +10,7 @@ import {
   type Command,
 } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
+import { useBackupCommands } from '@/features/backup'
 import { useCategoryCommands } from '@/features/categories'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useItemCommands()
   useListsCommands()
   useTransactionsCommands()
+  useBackupCommands()
   useShortcutListener(openPath)
   useApplyTheme()
 

@@ -21,13 +21,14 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are ten, and they are small. Each later milestone adds its own.
+A feature is one folder in `src/features`. Today there are eleven, and they are small. Each later milestone adds its own.
 
 | Feature | Holds |
 |---|---|
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage |
 | `settings` | The settings page, which mounts sections from other features |
+| `backup` | The backup file and "Back up now": the Backup group of Settings, and the backup command |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
 | `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
@@ -81,6 +82,8 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 
 `find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
 
+`backup.ts` reads every table that a backup holds, which it takes from the schema, and keeps the settings about the last backup.
+
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 
 The SQL that moves a product to another item is in `items.ts`, not in `products.ts`: merging two items moves their products too, and `products.ts` already imports `items.ts`.
@@ -89,16 +92,16 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, selects, key labels, the logo, other primitives with their stories
+- `shared/ui`: buttons, text fields, selects, key labels, the logo, the groups and rows of Settings, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
-- `shared/date`: today's calendar date on the device and how a date is written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
+- `shared/date`: today's calendar date on the device and how a date and a time are written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
-- `shared/download`: hands a text to the browser as a file download
+- `shared/download`: saving a text as a file through the browser's download
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`

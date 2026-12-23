@@ -109,6 +109,8 @@ export function databaseMock() {
   return {
     powerSync: {
       writeTransaction,
+      // Queued like a write, so no write lands between its reads.
+      readTransaction: writeTransaction,
       getOptional: <T>(sql: string, params?: unknown[]) => latest!.getOptional<T>(sql, params),
       getAll: <T>(sql: string, params?: unknown[]) => latest!.getAll<T>(sql, params),
     },
