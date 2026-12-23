@@ -261,23 +261,25 @@ function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer:
     : unreadable('A fee must be above zero.')
 }
 
-export function readNumber(
+interface OfLine {
+  currency: CurrencyCode
+  toCurrency: CurrencyCode | undefined
+  mainCurrency: CurrencyCode
+  quantity: number | undefined
+  onTransfer: boolean
+  onDebt: boolean
+}
+
+export function readNumber(word: Word, line: OfLine): Piece {
+  const piece = readAnyNumber(word, line)
+  return piece.kind === 'amount' && piece.minor === 0
+    ? unread([word], 'Type an amount above zero.')
+    : piece
+}
+
+function readAnyNumber(
   word: Word,
-  {
-    currency,
-    toCurrency = currency,
-    mainCurrency,
-    quantity,
-    onTransfer,
-    onDebt,
-  }: {
-    currency: CurrencyCode
-    toCurrency: CurrencyCode | undefined
-    mainCurrency: CurrencyCode
-    quantity: number | undefined
-    onTransfer: boolean
-    onDebt: boolean
-  },
+  { currency, toCurrency = currency, mainCurrency, quantity, onTransfer, onDebt }: OfLine,
 ): Piece {
   const { start, end } = word
 

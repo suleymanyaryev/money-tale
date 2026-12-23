@@ -169,6 +169,13 @@ describe('a debt line', () => {
     ])
   })
 
+  it.each(['-0', '+0.00', '−0'])('refuses the amount %s', (word) => {
+    const reason = 'Type an amount above zero.'
+    expect(unreadable(`/debt @ali ${word}`)).toEqual([{ word, reason }])
+    expect(read(`/debt @ali ${word}`)).toMatchObject({ cannotSave: reason })
+    expect(read(`/debt @ali ${word}`).draft).toBeUndefined()
+  })
+
   it('keeps the reasons of a line for what it may have', () => {
     expect(unreadable('/debt @nobody -500')[0]!.reason).toContain('No person “nobody”.')
     expect(unreadable('/debt @ali -500 orig:5tmt')[0]!.reason).toContain('cannot be in TMT')
