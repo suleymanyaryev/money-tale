@@ -1,4 +1,7 @@
+import { Download } from 'lucide-react'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { Button } from '@/shared/ui/button'
+import { exportMatches } from '../utils/export-matches'
 import { AddButton } from './add-button'
 import { FlowCard } from './flow-card'
 
@@ -17,6 +20,9 @@ export function MatchesTotal({ count, ...flows }: MatchesTotalProps) {
         <p className="font-semibold tabular-nums">
           {count.toLocaleString('en-US')} {count === 1 ? 'match' : 'matches'}
         </p>
+        <Button onClick={() => void exportMatches()}>
+          <Download size={14} aria-hidden /> CSV
+        </Button>
         <AddButton />
       </div>
       <FlowCard title="Total of the matches" names={['In', 'Out']} {...flows} />
