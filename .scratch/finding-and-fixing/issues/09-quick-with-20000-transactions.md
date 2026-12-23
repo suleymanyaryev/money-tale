@@ -47,7 +47,7 @@ Run with `pnpm build && pnpm speed` (`e2e/twenty-thousand.speed.ts`, data in `e2
 
 The run before the fix stopped at the first note, which did not show within 5 seconds, so the rest has no number. The cause: while the end of the drawn matches was in sight, the list asked for more in every frame, each time counting from what it had asked for and not from what it showed. It could so draw all 4,014 matches at once. It now counts from the rows it shows.
 
-**Left as it is:** every row that was scrolled to stays drawn. Changing notes was measured with about 1,600 rows drawn. After scrolling to the very end of 4,014 matches, one changed note took 3.3 s to show (measured once). The query is not the cause: SQLite reads 4,000 such rows in 15 ms. Drawing only the rows in sight would solve it.
+**Left as it is:** every row that was scrolled to stays drawn. Changing notes was measured with about 1,600 rows drawn. After scrolling to the very end of 4,014 matches, one changed note took 3.3 s to show (measured once). The query is not the cause: SQLite reads 4,000 such rows in 15 ms. Drawing only the rows in sight would solve it. It is GitHub issue #34.
 
 ### A plain month against b57ef21 (before the milestone), in ms
 
