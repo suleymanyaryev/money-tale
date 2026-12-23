@@ -30,7 +30,7 @@ export function FieldRow({
   children,
 }: FieldRowProps) {
   const value = rejection ? (
-    <span className="block truncate">
+    <span className="block py-1 wrap-anywhere">
       {rejection.text} · {rejection.reason}
     </span>
   ) : (

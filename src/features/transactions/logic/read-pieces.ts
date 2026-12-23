@@ -82,10 +82,10 @@ export interface Product extends UnitAndSize {
 
 const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
 /** With whatever is added to it, so that a sum after a sign is refused as one word. */
-const signedWord = /^[+-]\d[\d.,+-]*$/
+const signedWord = /^[+\-−]\d[\d.,+\-−]*$/
 const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
-const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
+const percentOf = (word: string) => (/^[-−]/.test(word) ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>='
 export const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
@@ -261,23 +261,25 @@ function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer:
     : unreadable('A fee must be above zero.')
 }
 
-export function readNumber(
+interface OfLine {
+  currency: CurrencyCode
+  toCurrency: CurrencyCode | undefined
+  mainCurrency: CurrencyCode
+  quantity: number | undefined
+  onTransfer: boolean
+  onDebt: boolean
+}
+
+export function readNumber(word: Word, line: OfLine): Piece {
+  const piece = readAnyNumber(word, line)
+  return piece.kind === 'amount' && piece.minor === 0
+    ? unread([word], 'Type an amount above zero.')
+    : piece
+}
+
+function readAnyNumber(
   word: Word,
-  {
-    currency,
-    toCurrency = currency,
-    mainCurrency,
-    quantity,
-    onTransfer,
-    onDebt,
-  }: {
-    currency: CurrencyCode
-    toCurrency: CurrencyCode | undefined
-    mainCurrency: CurrencyCode
-    quantity: number | undefined
-    onTransfer: boolean
-    onDebt: boolean
-  },
+  { currency, toCurrency = currency, mainCurrency, quantity, onTransfer, onDebt }: OfLine,
 ): Piece {
   const { start, end } = word
 

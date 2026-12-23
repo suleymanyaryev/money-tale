@@ -7,11 +7,11 @@ type SignedAmount =
 
 /** The amount of a debt transaction, whose sign says which way the money moved. */
 export function readSignedAmount(typed: string, currency: CurrencyCode): SignedAmount {
-  if (!/^[+-]/.test(typed)) {
+  if (!/^[+\-−]/.test(typed)) {
     return { ok: false, reason: 'Add a sign: -500 is money out, +500 is money in.' }
   }
   const unsigned = typed.slice(1)
-  if (/[+-]/.test(unsigned)) {
+  if (/[+\-−]/.test(unsigned)) {
     return {
       ok: false,
       reason: 'A debt transaction takes one amount after its sign, not a sum.',

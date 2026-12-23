@@ -11,6 +11,7 @@ describe('reading a counted amount', () => {
     ['420.75', 42_075, 825],
     ['0', 0, -41_250],
     ['-5', -500, -41_750],
+    ['−5', -500, -41_750],
   ])('reads %j and its difference from the balance', (text, counted, difference) => {
     expect(read(text)).toEqual({ ok: true, counted, difference })
   })
@@ -27,6 +28,7 @@ describe('reading a counted amount', () => {
     ['300++20', oddSum],
     ['300+-20', oddSum],
     ['-300+20', oddSum],
+    ['300+−20', oddSum],
   ])('refuses %j', (text, reason) => {
     expect(read(text)).toEqual({ ok: false, reason })
   })

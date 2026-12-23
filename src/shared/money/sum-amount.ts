@@ -5,7 +5,7 @@ import { parseAmount, type ParsedAmount } from './money'
 export function sumAmount(text: string, currency: CurrencyCode): ParsedAmount {
   const parts = text.split('+')
   // An empty part would read as zero, so a typed sign such as +12.50 would be dropped unseen.
-  if (parts.length > 1 && parts.some((part) => !part.trim() || part.includes('-'))) {
+  if (parts.length > 1 && parts.some((part) => !part.trim() || /[-−]/.test(part))) {
     return {
       ok: false,
       reason: 'Type a number, such as 1840.50, or a sum, such as 300+80+20.',

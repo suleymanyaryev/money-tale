@@ -224,8 +224,8 @@ describe('the chosen person', () => {
     const table = within(screen.getByRole('table', { name: 'Debt transactions' }))
     expect(table.getAllByRole('row').map((row) => row.textContent)).toEqual([
       'DateWhatAmountNoteBalance after',
-      '15 Dec 2026got back 200.00 TMT+200.00 TMTowes you 300.00 TMT',
-      '1 Dec 2026lent 500.00 TMT−500.00 TMTfor the carowes you 500.00 TMT',
+      '15 Dec 2026got back 200.00 TMT+200.00 TMTBalance after owes you 300.00 TMT',
+      '1 Dec 2026lent 500.00 TMT−500.00 TMTfor the carBalance after owes you 500.00 TMT',
     ])
     expect(table.queryByRole('link')).toBeNull()
     expect(table.queryByRole('button')).toBeNull()
@@ -386,7 +386,7 @@ describe('settling a debt', () => {
     expect(pane().textContent).toContain('Nothing owed')
     expect(settleButtons()).toEqual([])
     expect(within(screen.getByRole('table')).getAllByRole('row')[1]?.textContent).toBe(
-      '23 Dec 2026got back 300.00 TMT+300.00 TMTnothing owed',
+      '23 Dec 2026got back 300.00 TMT+300.00 TMTBalance after nothing owed',
     )
   })
 
@@ -459,6 +459,17 @@ describe('settling a debt', () => {
     await user.keyboard('120.5{Enter}')
     expect(addTransaction.mock.calls[0]?.[0]).toMatchObject({ amount: 12_050, direction: 'in' })
     expect(message()?.text).toBe('Got back 120.50 TMT from Ali.')
+  })
+
+  it('says both parts of a repayment that crosses zero, as the history does', async () => {
+    const user = await openSettle('ali')
+    await user.keyboard('340{Enter}')
+    expect(message()?.text).toBe('Got back 300.00 TMT, borrowed 40.00 TMT from Ali.')
+
+    await user.click(screen.getByRole('button', { name: /Guests/ }))
+    await user.click(settleButtons()[1]!)
+    await user.keyboard('25{Enter}')
+    expect(message()?.text).toBe('Paid back 20.00 USD, lent 5.00 USD to Guests.')
   })
 
   it.each([

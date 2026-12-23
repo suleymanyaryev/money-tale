@@ -200,6 +200,23 @@ describe('reading an amount', () => {
     }
   })
 
+  it.each([
+    ['0', '0'],
+    ['/taxi 0.00', '0.00'],
+    ['/taxi 0+0', '0+0'],
+    ['potato x2 *0', '*0'],
+    ['$cash > $dollars 0 = 5', '0'],
+  ])('refuses a zero amount: %s', (text, word) => {
+    const reason = 'Type an amount above zero.'
+    const start = text.indexOf(word)
+    expect(unreadable(text)).toEqual([
+      { kind: 'unreadable', start, end: start + word.length, reason },
+    ])
+    expect(read(text).cannotSave).toBe(reason)
+    expect(read(text).draft).toBeUndefined()
+    expect(read(text).transferDraft).toBeUndefined()
+  })
+
   it('cannot save without a wallet', () => {
     expect(read('20', 'nowhere').cannotSave).toBe('Choose a wallet')
   })

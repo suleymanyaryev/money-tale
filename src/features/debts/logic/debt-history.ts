@@ -16,7 +16,7 @@ export interface HistoryLine extends DebtTransaction {
   after: number
 }
 
-function wordsOf(before: number, amount: number, currency: CurrencyCode) {
+export function debtWords(before: number, amount: number, currency: CurrencyCode) {
   const [opens, closes] = amount < 0 ? ['lent', 'paid back'] : ['borrowed', 'got back']
   // The balance and the amount have the same sign when the amount brings the balance to zero.
   const closed = before * amount > 0 ? Math.min(Math.abs(before), Math.abs(amount)) : 0
@@ -38,7 +38,7 @@ export function debtHistory(transactions: DebtTransaction[]): HistoryLine[] {
       const before = balances.get(currency) ?? 0
       const after = before - amount
       balances.set(currency, after)
-      return { ...transaction, words: wordsOf(before, amount, currency), after }
+      return { ...transaction, words: debtWords(before, amount, currency), after }
     })
     .toReversed()
 }

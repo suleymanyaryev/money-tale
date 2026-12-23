@@ -1378,6 +1378,7 @@ describe('the cells of a debt transaction', () => {
 
   it.each([
     ['-700', { amount: 70_000, direction: 'out' }],
+    ['−700', { amount: 70_000, direction: 'out' }],
     ['+200.50', { amount: 20_050, direction: 'in' }],
   ])('read the sign of %s as the direction', (text, change) => {
     expect(readCell('amount', text, lists, lent)).toEqual({ ok: true, change })
@@ -1388,6 +1389,7 @@ describe('the cells of a debt transaction', () => {
     ['', 'A saved amount cannot be cleared.'],
     ['-0', 'Type an amount above zero.'],
     ['-200+300', 'A debt transaction takes one amount after its sign, not a sum.'],
+    ['+300−200', 'A debt transaction takes one amount after its sign, not a sum.'],
     ['-five', 'Type a number, such as 1840.50.'],
     ['-1.234', 'Use at most 2 decimals.'],
   ])('refuse the amount “%s”', (text, reason) => {

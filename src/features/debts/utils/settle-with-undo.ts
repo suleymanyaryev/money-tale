@@ -1,9 +1,9 @@
 import { addTransaction, undoAdd } from '@/db/transactions'
 import { debtCategory } from '@/shared/category/built-in-categories'
-import { unsignedAmount } from '@/shared/money/amount-text'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { Balance } from '../logic/balance-words'
+import { debtWords } from '../logic/debt-history'
 import type { SettleDraft } from '../logic/settle-form'
 
 /** A refused repayment is thrown, for the form to show and keep what was typed. */
@@ -23,9 +23,9 @@ export async function settleWithUndo(
     tagIds: [],
     toFinish: false,
   })
-  const paid = unsignedAmount(draft.amount, currency)
-  showMessage(
-    debt > 0 ? `Got back ${paid} from ${person.name}.` : `Paid back ${paid} to ${person.name}.`,
-    () => undo(() => undoAdd(repayment)),
+  const words = debtWords(debt, debt > 0 ? draft.amount : -draft.amount, currency)
+  const side = debt > 0 ? 'from' : 'to'
+  showMessage(`${words[0]!.toUpperCase()}${words.slice(1)} ${side} ${person.name}.`, () =>
+    undo(() => undoAdd(repayment)),
   )
 }
