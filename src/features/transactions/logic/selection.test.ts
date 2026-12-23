@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MonthTransaction } from './day-cards'
 import { dayEntries } from './day-entries'
-import { extended, idsOfStop, selectedOf, toggled } from './selection'
+import { extended, idsOfStop, stopsBetween, selectedOf, toggled } from './selection'
 
 const row = (id: string, extra: Partial<MonthTransaction> = {}) =>
   ({
@@ -70,6 +70,13 @@ describe('toggling', () => {
 
 it('extends with what is not selected yet, and never deselects', () => {
   expect(extended(['a', 'b'], ['b', 'c'])).toEqual(['a', 'b', 'c'])
+})
+
+it('has the stops between two, both included, whichever is above', () => {
+  const stops = ['a', 'b', 'c', 'd']
+  expect(stopsBetween(stops, 'b', 'd')).toEqual(['b', 'c', 'd'])
+  expect(stopsBetween(stops, 'c', 'a')).toEqual(['a', 'b', 'c'])
+  expect(stopsBetween(stops, 'b', 'b')).toEqual(['b'])
 })
 
 describe('when the list changes', () => {

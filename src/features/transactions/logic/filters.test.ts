@@ -10,7 +10,7 @@ import {
 } from './filters'
 
 const lists: FilterLists = {
-  category: [{ id: 'c1', name: 'Taxi' }],
+  category: [{ id: 'c1', name: 'Taxi', kind: 'expense', parent_id: null }],
   person: [{ id: 'p1', name: 'My son' }],
   tag: [{ id: 't1', name: 'home-ag' }],
   event: [{ id: 'e1', name: 'Ramadan 2026' }],
@@ -84,6 +84,39 @@ it.each<[Filter, string]>([
   [{ field: 'period', value: '2026-06..2026-11' }, 'period:2026-06..2026-11'],
 ])('writes %j as %s', (filter, written) => {
   expect(filterText(filter, lists)).toBe(written)
+})
+
+const category = (id: string, name: string, extra: object = {}) => ({
+  id,
+  name,
+  kind: 'expense' as const,
+  parent_id: null,
+  ...extra,
+})
+
+it('tells categories that share a name apart, an archived one too', () => {
+  const shared: FilterLists = {
+    ...lists,
+    category: [
+      category('food', 'Food'),
+      category('other', 'Other'),
+      category('other-food', 'Other', { parent_id: 'food', archived: 1 }),
+      category('other-in', 'other', { kind: 'income' }),
+      category('debt', 'Debt', { kind: null }),
+      category('own-debt', 'Debt'),
+    ],
+  }
+  const texts = shared.category.map(({ id }) =>
+    filterText({ field: 'category', value: id }, shared),
+  )
+  expect(texts).toEqual([
+    '/Food',
+    '/Other (expense)',
+    '/Other (Food, expense)',
+    '/other (income)',
+    '/Debt (built in)',
+    '/Debt (expense)',
+  ])
 })
 
 describe('filters in the URL', () => {

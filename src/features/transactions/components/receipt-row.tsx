@@ -17,7 +17,7 @@ interface ReceiptRowProps {
   tabbable: boolean
   /** Of its listed lines. Undefined while nothing is selected. */
   selected: boolean | 'some' | undefined
-  onSelect: () => void
+  onSelect: (isRange: boolean) => void
   onFold: (id: string, unfolded: boolean) => void
   /** The rows of its lines. */
   children: ReactNode
@@ -59,7 +59,7 @@ export function ReceiptRow({
         onFocus={() => noteReceiptRow(id)}
         onClick={(event) => {
           if (isSelectClick(event)) {
-            onSelect()
+            onSelect(event.shiftKey)
           } else {
             onFold(id, !unfolded)
           }

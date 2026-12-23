@@ -84,7 +84,7 @@ export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearch
             field={field}
             label={label}
             filters={filters}
-            list={lists[field]}
+            lists={lists}
             edit={edit}
           />
         ))}

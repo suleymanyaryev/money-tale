@@ -220,6 +220,20 @@ describe('the fields of the advanced search', () => {
     expect(form()).toBeTruthy()
   })
 
+  it('tell categories of one name apart, as the line does, and take them all', async () => {
+    const other = { name: 'Other', kind: 'expense', icon: 'car', color: 'blue', archived: 0 }
+    stored.moreCategories = [
+      { ...other, id: 'other', parent_id: null },
+      { ...other, id: 'other-food', parent_id: 'food' },
+    ]
+    const { user } = await search('/taxi /other ')
+    expect(lineChips()).toEqual(['/Taxi', '/Other (expense)', '/Other (Food, expense)'])
+    await user.keyboard(`${prefix}\\`)
+    expect(formChips()).toEqual(['Taxi', 'Other (expense)', 'Other (Food, expense)'])
+    await user.click(screen.getAllByRole('button', { name: 'Remove Other (expense)' })[0]!)
+    expect(formChips()).toEqual(['Taxi', 'Other (Food, expense)'])
+  })
+
   it('have the keys of the chips of the line', async () => {
     const { user } = await openForm('Category')
     await user.keyboard('taxi{Enter}gym{Enter}corr{Enter}{Backspace}')
@@ -251,6 +265,56 @@ describe('the fields of the advanced search', () => {
       screen.getByText('Type a real day or month, such as 2026-10-15 or 2026-10.'),
     ).toBeTruthy()
     expect(hasFocus(field('Date from'))).toBe(true)
+  })
+
+  it.each([
+    ['Amount', '100', '50', '20', '>', '<', 'Type the smaller amount first.'],
+    ['Date', '2026-11', '2026-10', '2026-09', 'from:', 'to:', 'Type the earlier date first.'],
+  ])(
+    'refuse %s limits the wrong way round, once left or entered, until one is changed',
+    async (name, high, low, lower, from, to, reason) => {
+      const { user } = await openForm(`${name} from`)
+      await user.keyboard(high)
+      await user.tab()
+      await user.keyboard(low)
+      expect(lineChips()).toEqual([`${from}${high}`])
+      expect(screen.queryByText(reason)).toBeNull()
+      await user.keyboard('{Enter}')
+      expect(screen.getByText(reason)).toBeTruthy()
+      expect(hasFocus(field(`${name} to`))).toBe(true)
+      expect(field(`${name} to`).getAttribute('aria-invalid')).toBe('true')
+      expect(field(`${name} from`).getAttribute('aria-invalid')).toBeNull()
+
+      await user.clear(field(`${name} from`))
+      await user.type(field(`${name} from`), lower)
+      expect(screen.queryByText(reason)).toBeNull()
+      expect(new Set(lineChips())).toEqual(new Set([`${from}${lower}`, `${to}${low}`]))
+      expect(field(`${name} to`).value).toBe(low)
+
+      await user.clear(field(`${name} from`))
+      await user.type(field(`${name} from`), high)
+      await user.tab()
+      expect(screen.getByText(reason)).toBeTruthy()
+      expect(field(`${name} from`).getAttribute('aria-invalid')).toBe('true')
+    },
+  )
+
+  it('leave two limits of the line as they are, also the wrong way round', async () => {
+    const { user } = await search('>100 <50 ')
+    await user.keyboard(`${prefix}\\`)
+    act(() => field('Amount from').focus())
+    await user.keyboard('{Tab}{Tab}')
+    expect(lineChips()).toEqual(['>100', '<50'])
+    expect(screen.queryByText('Type the smaller amount first.')).toBeNull()
+  })
+
+  it('do not keep a refused limit once the other one is removed in the line', async () => {
+    const { user } = await openForm('Amount from')
+    await user.keyboard('100{Tab}50{Tab}')
+    await user.click(screen.getByRole('button', { name: 'Remove >100' }))
+    expect(field('Amount from').value).toBe('')
+    expect(field('Amount to').value).toBe('')
+    expect(screen.queryByText('Type the smaller amount first.')).toBeNull()
   })
 
   it('follow a limit that is changed in the line', async () => {

@@ -14,7 +14,7 @@ export interface ListRowState {
   tabbable: boolean
   /** Whether it is one of the selected. Undefined while none is, and then it has no checkbox. */
   selected: boolean | undefined
-  onSelect: () => void
+  onSelect: (isRange: boolean) => void
 }
 
 interface ListRowProps extends ListRowState {
@@ -34,10 +34,11 @@ export function ListRow({
   children,
 }: ListRowProps) {
   function onClick(event: MouseEvent) {
-    openTransaction(id)
+    // First, as a range starts at the row that is current until now.
     if (isSelectClick(event)) {
-      onSelect()
+      onSelect(event.shiftKey)
     }
+    openTransaction(id)
   }
 
   return (

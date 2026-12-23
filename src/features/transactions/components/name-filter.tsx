@@ -5,6 +5,7 @@ import {
   addFilters,
   namesOf,
   removeFilter,
+  valueName,
   type Filter,
   type FilterLists,
   type NamedField,
@@ -15,14 +16,14 @@ interface NameFilterProps {
   field: NamedField
   label: string
   filters: Filter[]
-  list: FilterLists[NamedField]
+  lists: FilterLists
   edit: (filters: Filter[]) => void
 }
 
-export function NameFilter({ field, label, filters, list, edit }: NameFilterProps) {
+export function NameFilter({ field, label, filters, lists, edit }: NameFilterProps) {
   const [text, setText] = useState('')
   const chosen = filters.filter((filter) => filter.field === field)
-  const left = list.filter(({ id }) => chosen.every(({ value }) => value !== id))
+  const left = lists[field].filter(({ id }) => chosen.every(({ value }) => value !== id))
   const { suggestions, highlight, open, openAnew, close, take, onKeyDown } = useNameField({
     names: namesOf(left),
     text,
@@ -46,7 +47,7 @@ export function NameFilter({ field, label, filters, list, edit }: NameFilterProp
       placeholder={chosen.length > 0 ? 'or …' : 'any'}
       chips={chosen.map((filter) => ({
         filter,
-        text: list.find(({ id }) => id === filter.value)!.name,
+        text: valueName(field, filter.value, lists)!,
       }))}
       onRemove={(filter) => edit(removeFilter(filters, filter))}
       reason={isUnknown ? `No ${other}${field} “${text.trim()}”.` : undefined}

@@ -1,3 +1,5 @@
+import { toldApart, type PlacedCategory } from './told-apart'
+
 export type NamedField = 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
 /** Each holds one value. */
 export type LimitField = 'from' | 'to' | 'min' | 'max' | 'period'
@@ -11,7 +13,9 @@ export interface Filter {
 export const toFinishFilter: Filter = { field: 'finish', value: 'yes' }
 
 /** What the filters of each field can name. */
-export type FilterLists = Record<NamedField, { id: string; name: string }[]>
+export type FilterLists = Record<NamedField, { id: string; name: string }[]> & {
+  category: PlacedCategory[]
+}
 
 /** Two categories may share a name, which is offered once. */
 export const namesOf = (list: { name: string }[]) =>
@@ -70,6 +74,12 @@ export function filteredWallet(filters: Filter[]) {
   return wallets.length === 1 ? wallets[0]?.value : undefined
 }
 
+/** The name of a filter's value. The word typed for it names every category that shares the name. */
+export function valueName(field: NamedField, id: string, lists: FilterLists) {
+  const names = field === 'category' ? toldApart(lists.category, lists.category) : lists[field]
+  return names.find((one) => one.id === id)?.name
+}
+
 export function filterText({ field, value }: Filter, lists: FilterLists) {
   if (field === 'text') {
     return `“${value}”`
@@ -81,5 +91,5 @@ export function filterText({ field, value }: Filter, lists: FilterLists) {
     return `${limitMarkers[field]}${value}`
   }
   const { marker } = filterMarkers.find((one) => one.field === field)!
-  return `${marker}${lists[field].find(({ id }) => id === value)?.name}`
+  return `${marker}${valueName(field, value, lists)}`
 }

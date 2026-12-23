@@ -452,6 +452,6 @@ export const Selected = meta.story({
     await expect(canvas.getByRole('checkbox', { name: /station/ })).not.toBeChecked()
     await expect(canvas.getByRole('checkbox', { name: /2 lines/ })).toBePartiallyChecked()
     await userEvent.click(canvas.getByRole('checkbox', { name: /station/ }))
-    await expect(args.onSelect).toHaveBeenCalledWith('transaction-b')
+    await expect(args.onSelect).toHaveBeenCalledWith('transaction-b', false)
   },
 })

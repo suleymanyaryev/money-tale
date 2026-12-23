@@ -9,7 +9,7 @@ import { useList } from '../stores/list'
 import { leaveBatch, returnToBatch } from './batch-actions'
 import { chooseTransaction } from './choose-transaction'
 import { setReceiptUnfolded } from './fold-receipt'
-import { focusListBox, listedIds } from './focus-list'
+import { focusListBox, listedIds, placeOfChosen, transactionOfRow } from './focus-list'
 import { leaveSelectedRow } from './grid-selection'
 import { unlessInProgress } from './in-progress'
 import { returnLine } from './receipt-actions'
@@ -73,18 +73,38 @@ async function deleteSaved(id: string) {
 
 // Both move the cursor off the row first, so the keys keep working once it is gone.
 
-export function deleteChosen(id: string) {
+/** The chosen transaction, or one whose row has the keyboard. */
+export function deleteCurrent(id: string) {
   const ids = listedIds()
-  if (ids.includes(id)) {
-    const after = neighbour(ids, id, 1)
-    const target = after === id ? neighbour(ids, id, -1)! : after!
-    if (target === id) {
-      focusListBox()
-    } else {
-      chooseTransaction(target)
-    }
+  const { ownRow, next } = placeOfChosen()
+  const rowId = ids.includes(id) ? id : ownRow
+  if (rowId) {
+    goToNeighbour(ids, rowId)
+  } else {
+    goToRow(next)
   }
   void deleteWithUndo(id)
+}
+
+function goToNeighbour(ids: string[], id: string) {
+  const after = neighbour(ids, id, 1)
+  const target = after === id ? neighbour(ids, id, -1)! : after!
+  if (target === id) {
+    focusListBox()
+  } else {
+    chooseTransaction(target)
+  }
+}
+
+function goToRow(row: HTMLElement | undefined) {
+  const id = row && transactionOfRow(row)
+  if (id) {
+    chooseTransaction(id)
+  } else if (row) {
+    row.focus()
+  } else {
+    focusListBox()
+  }
 }
 
 export function deleteSelectedRow() {

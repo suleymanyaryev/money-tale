@@ -7,14 +7,16 @@ import { listedId, listStops, receiptStop, transactionStop } from '../logic/day-
 import { matchesTotal } from '../logic/matches-total'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs } from '../logic/months'
-import { idsOfStop } from '../logic/selection'
+import { idsOfStop, stopsBetween } from '../logic/selection'
 import { useListKeys } from '../hooks/use-list-keys'
 import { useListScroll } from '../hooks/use-list-scroll'
 import { useSelectAll } from '../hooks/use-select-all'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
+import { useSelection } from '../stores/selection'
 import { setReceiptUnfolded } from '../utils/fold-receipt'
-import { toggleSelected } from '../utils/select-rows'
+import { noteFocus } from '../utils/focus-list'
+import { extendSelection, toggleSelected } from '../utils/select-rows'
 import { DayCard } from './day-card'
 import { FlowCard } from './flow-card'
 import { ListHeader } from './list-header'
@@ -115,6 +117,25 @@ export function TransactionsList({
     month,
     search: matches && { drawMore: matches.drawMore, clear: onClearSearch },
   })
+
+  function rangeStart() {
+    const { lastStop } = useSelection.getState()
+    if (lastStop && stops.includes(lastStop)) {
+      return lastStop
+    }
+    // The row that was last has left, and the one after it is where the keyboard comes to.
+    return chosen ? tabbableStop : undefined
+  }
+
+  function select(stop: string, isRange: boolean) {
+    if (isRange) {
+      extendSelection(stopsBetween(stops, rangeStart() ?? stop, stop).flatMap((one) => idsOf(one)))
+    } else {
+      toggleSelected(idsOf(stop))
+    }
+    useSelection.setState({ lastStop: stop })
+  }
+
   const boxRef = useListScroll({
     searchKey: matches?.key,
     month,
@@ -129,6 +150,7 @@ export function TransactionsList({
     <section
       aria-label="Transactions"
       tabIndex={-1}
+      onFocus={(event) => noteFocus(event.target)}
       onKeyDown={onKeyDown}
       className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 outline-none"
     >
@@ -182,7 +204,7 @@ export function TransactionsList({
             gridRowId={gridRowId}
             tabbableStop={tabbableStop}
             selection={selection}
-            onSelect={(stop) => toggleSelected(idsOf(stop))}
+            onSelect={select}
             adding={card.date === addingDate}
             onFold={matches?.setReceiptUnfolded ?? setReceiptUnfolded}
           />

@@ -89,3 +89,15 @@ Also found and fixed: the palette offered "Transaction: delete" and "Batch: dele
 Found and left: the quick line, a grid cell and a field of the details still take the first of two categories of one name. This is from an earlier milestone. It is GitHub issue #33.
 
 The times with 20,000 transactions are as in ticket 09: every median but opening the app is at most 125 ms. One of 15 runs of `>0.01` took 348 ms. Measured again on the merged code with 30 runs of each search: none of the 240 took over 200 ms, and the worst was 153 ms (`>0.01`), so that one run was not repeated.
+
+### Hands-on test
+
+A tester used the finished app by hand. Fixed after it, each with a test that failed before:
+
+- After a line left the list with its details open, `prefix d` in the list deleted that line and not the row with the keyboard. Now `prefix d`, `x` and the highlight agree, from the palette too. With nothing chosen, `prefix d` deletes the row with the keyboard, where it did nothing before.
+- Deleting such a line from its details sent the keyboard to the first row. It goes to the row after the line, else the one before.
+- The filter chips of categories that share a name are told apart, in the line and in the form.
+- The advanced search refuses an amount or date range the wrong way round.
+- Shift and a click selects the whole range, not only the clicked row.
+
+The layout of the selection on a phone is left. It gets a GitHub issue.

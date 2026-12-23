@@ -24,7 +24,7 @@ import { stepDate } from './utils/add-pane-settings'
 import { applyFilters } from './utils/apply-filters'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteSelection } from './utils/delete-selection'
-import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
+import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
 import { addIn, takeOut } from './utils/move-line'
@@ -56,6 +56,8 @@ export function useTransactionsCommands() {
   const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
+  const chosenHasLeft = useList((state) => state.chosenHasLeft)
+  const focusedRow = useList((state) => state.focusedRow)
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const selecting = useSelection((state) => state.ids.length > 0)
@@ -64,11 +66,14 @@ export function useTransactionsCommands() {
   // details show while a transaction is chosen.
   const inForm = activePane === 2 && searchFormOpen
   const inGrid = onPage && activePane === 2 && !searchFormOpen && !selecting && !chosenId
-  // The page shows what is chosen, but not while the list waits for the matches of a search, which
+  // In the list it is the row with the keyboard, which is another one once the chosen one has left.
+  const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
+  const currentId = onPage && activePane === 1 ? idInList : chosenId
+  // The page shows what is current, but not while the list waits for the matches of a search, which
   // may leave it out.
-  const canDeleteChosen =
-    onPage && chosenId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
-  const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
+  const canDeleteCurrent =
+    onPage && currentId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
+  const targetId = currentId ?? (inGrid ? gridRowId : undefined)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
   )
@@ -259,14 +264,14 @@ export function useTransactionsCommands() {
           askForAll()
         },
       },
-      ...(chosenId && !selecting
+      ...(currentId && !selecting
         ? [
             {
               id: 'open-details',
               title: 'Transaction: open the details',
               run: () => {
                 goToList()
-                enterDetails(chosenId)
+                enterDetails(currentId)
               },
             },
           ]
@@ -277,8 +282,8 @@ export function useTransactionsCommands() {
         title: 'Transaction: delete',
         shortcut: 'prefix d',
         shortcutPage: '/',
-        usable: canDeleteChosen,
-        run: () => deleteChosen(chosenId!),
+        usable: canDeleteCurrent,
+        run: () => deleteCurrent(currentId!),
       },
       {
         id: 'change-selection',
@@ -307,9 +312,9 @@ export function useTransactionsCommands() {
     ]
   }, [
     addableId,
-    canDeleteChosen,
-    chosenId,
+    canDeleteCurrent,
     continuable,
+    currentId,
     date,
     dateMonth,
     gridRowId,

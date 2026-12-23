@@ -62,6 +62,15 @@ async function switchMark(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard('{Enter}{Enter}')
 }
 
+function deleteForReal() {
+  deletion().mockReset()
+  deletion().mockImplementation((id) => {
+    stored.rows = stored.rows.filter((one) => one.id !== id)
+    changed.tell()
+    return Promise.resolve({ row: { id } } as never)
+  })
+}
+
 async function openSearchForm(user: User, typed: string) {
   await user.keyboard(`${prefix}\\`)
   await user.keyboard(typed)
@@ -727,6 +736,126 @@ describe('the "to finish" list', () => {
   })
 })
 
+describe('the row that prefix d deletes', () => {
+  beforeEach(() => {
+    stored.rows = ['a', 'b', 'c', 'd', 'e'].map((id, at) => marked(id, `2026-12-${18 - at}`))
+    deleteForReal()
+  })
+
+  /** The line b has left, its details are open, and c has the keyboard. */
+  async function finishLine(back = 'h') {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await user.keyboard('{ArrowDown}')
+    await switchMark(user)
+    await user.keyboard(back)
+    expect(focused()).toBe('transaction-c')
+    expect(details().getByText('about b')).toBeTruthy()
+    return user
+  }
+
+  it.each([
+    ['h', 'h'],
+    ['prefix 1', `${prefix}1`],
+  ])('is the one with the keyboard after a line left and %s', async (_name, back) => {
+    const user = await finishLine(back)
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+    expect(focused()).toBe('transaction-d')
+    expect(details().getByText('about d')).toBeTruthy()
+  })
+
+  it('is the same from the palette', async () => {
+    const user = await finishLine()
+    await user.keyboard('{Meta>}k{/Meta}Transaction: delete{Enter}')
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+    await waitFor(() => expect(focused()).toBe('transaction-d'))
+  })
+
+  it('is the row that x takes, and the selection goes first', async () => {
+    const user = await finishLine()
+    await user.keyboard('x')
+    expect(selected()).toEqual(['c'])
+    stored.deleteMany.mockResolvedValue({ transactions: [], transfers: [] })
+    await user.keyboard(`${prefix}d`)
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['c'])
+    expect(deletion()).not.toHaveBeenCalled()
+  })
+
+  it('is the one with the keyboard after any other edit took a row out of a month', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: /about b/ }))
+    change('b', { date: '2026-10-01' })
+    expect(focused()).toBe('transaction-c')
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+  })
+
+  it('is the one with the keyboard when nothing is chosen', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}1`)
+    expect(focused()).toBe('transaction-a')
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith('a')
+    expect(focused()).toBe('transaction-b')
+  })
+
+  it('is the one that came back, which has the keyboard again and is what x takes', async () => {
+    const user = await finishLine()
+    change('b', { toFinish: 1 })
+    expect(focused()).toBe('transaction-b')
+    await user.keyboard('xx')
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith('b')
+  })
+
+  it('is never one that left the list, wherever a click put the keyboard', async () => {
+    const user = await finishLine()
+    await user.click(screen.getByRole('region', { name: 'Total of the matches' }))
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['b', '{ArrowDown}', 'c'],
+    ['e', '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}', 'd'],
+  ])('is the open one in the details of %s, and the keyboard goes on', async (id, down, next) => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await user.keyboard(down)
+    await switchMark(user)
+    expect(listed()).not.toContain(id)
+    await user.keyboard(`${prefix}d`)
+    expect(deletion()).toHaveBeenCalledExactlyOnceWith(id)
+    expect(focused()).toBe(`transaction-${next}`)
+    expect(details().getByText(`about ${next}`)).toBeTruthy()
+  })
+
+  it('leaves the keyboard in the list when the last line is finished and deleted', async () => {
+    stored.rows = [marked('a', '2026-12-18')]
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await switchMark(user)
+    await user.keyboard(`${prefix}d`)
+    expect(hasFocus(list())).toBe(true)
+  })
+
+  it('goes on to the row of a receipt after a finished line', async () => {
+    stored.rows = [
+      marked('a', '2026-12-18'),
+      marked('b', '2026-12-17'),
+      { ...receiptLine('tea', 1, 'tea'), toFinish: 1 },
+      marked('z', '2026-10-01'),
+    ]
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await user.keyboard('{ArrowDown}')
+    await switchMark(user)
+    await user.keyboard(`${prefix}d`)
+    expect(hasFocus(receipt())).toBe(true)
+  })
+})
+
 describe('the URL', () => {
   it('has the filters, in place of the entry before', async () => {
     const { router } = await search('/taxi station{Enter}')
@@ -773,14 +902,7 @@ describe('the URL', () => {
 })
 
 describe('what prefix d deletes after the list has changed', () => {
-  beforeEach(() => {
-    deletion().mockReset()
-    deletion().mockImplementation((id) => {
-      stored.rows = stored.rows.filter((one) => one.id !== id)
-      changed.tell()
-      return Promise.resolve({ row: { id } } as never)
-    })
-  })
+  beforeEach(deleteForReal)
 
   it.each<[string, (user: User) => Promise<void>]>([
     ['the line', (user) => comeBack(user, 'airport{Enter}')],
@@ -805,11 +927,10 @@ describe('what prefix d deletes after the list has changed', () => {
     const { user } = await openChosen()
     await go(user)
     expect(listed()).not.toContain('now')
-    await user.keyboard(`${prefix}d`)
-    expect(deletion()).not.toHaveBeenCalled()
-    await user.keyboard('{Meta>}k{/Meta}Transaction: delete{Enter}{Escape}{Escape}')
-    expect(deletion()).not.toHaveBeenCalled()
     expect(shownDetails()).toBeNull()
+    await user.keyboard(`${prefix}d`)
+    await user.keyboard('{Meta>}k{/Meta}Transaction: delete{Enter}{Escape}{Escape}')
+    expect(deletion()).not.toHaveBeenCalledWith('now')
   })
 
   it('is not one that the filters in the URL leave out', async () => {
