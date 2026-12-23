@@ -86,7 +86,7 @@ const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
 const percentOf = (word: string) => (word.startsWith('-') ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>='
-const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
+export const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
 
 export const namedMarkers = [
   { kind: 'category', prefix: '/', list: 'categories' },

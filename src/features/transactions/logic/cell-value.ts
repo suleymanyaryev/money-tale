@@ -6,6 +6,7 @@ import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
+import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
 import { typedRateText, type RateList } from './list-rate'
 import { readMarkerCell } from './marker-cell'
@@ -21,7 +22,7 @@ import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
-import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import { dayHelp, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { readSignedAmount, signedAmountText } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
@@ -274,7 +275,7 @@ export function readCell(
       return { ok: true, change: { note: typed } }
     }
     case 'more': {
-      return readMore(typed, lists)
+      return readMore(typed, lists, row)
     }
   }
 }
@@ -435,7 +436,10 @@ function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
   return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
-function readMore(typed: string, lists: NamedLists): CellReading {
+function readMore(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
+  if (categoryId === debtCategory.id) {
+    return readDebtMore(typed, lists)
+  }
   const read = lists.onReceipt ? readMoreOnReceipt : readMoreWords
   if (!lists.folded) {
     return read(typed, lists)
@@ -460,9 +464,7 @@ function onlyInMore({ onReceipt, folded }: NamedLists) {
 
 function readMoreDate(typed: string, today: string): CellReading {
   const date = readDay(typed, today)
-  return date
-    ? { ok: true, change: { date } }
-    : { ok: false, reason: 'Type a real day, such as date:12-18 or date:2026-12-18.' }
+  return date ? { ok: true, change: { date } } : { ok: false, reason: dayHelp }
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -625,7 +627,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      return moreText(row, lists)
+      return row.categoryId === debtCategory.id ? debtMoreText(row, lists) : moreText(row, lists)
     }
   }
 }

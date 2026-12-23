@@ -82,7 +82,8 @@ function selectedKey(
         : { row, col: cols[cols.indexOf(col) + move.by] ?? col },
     }
   }
-  return /^\d$/.test(press.key)
+  // A sign starts the amount of a debt transaction.
+  return /^[\d+-]$/.test(press.key)
     ? { kind: 'edit', text: press.key }
     : edits.find(([key]) => matchesShortcut(press, key))?.[1]
 }

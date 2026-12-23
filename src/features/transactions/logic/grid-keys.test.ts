@@ -66,8 +66,10 @@ describe('a selected cell', () => {
     expect(gridKey(selected(0, 0), press('i'), size)).toEqual({ kind: 'edit' })
   })
 
-  it('clears the cell and starts a retype on a digit or Backspace', () => {
+  it('clears the cell and starts a retype on a digit, a sign or Backspace', () => {
     expect(gridKey(selected(0, 1), press('7'), size)).toEqual({ kind: 'edit', text: '7' })
+    expect(gridKey(selected(0, 1), press('-'), size)).toEqual({ kind: 'edit', text: '-' })
+    expect(gridKey(selected(0, 1), press('+'), size)).toEqual({ kind: 'edit', text: '+' })
     expect(gridKey(selected(0, 1), press('Backspace'), size)).toEqual({ kind: 'edit', text: '' })
   })
 

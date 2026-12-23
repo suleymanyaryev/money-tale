@@ -1,4 +1,6 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { signedNumber } from '@/shared/money/amount-text'
 import { formatAmount } from '@/shared/money/money'
 import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { CategoryLook } from '../logic/category-looks'
@@ -38,8 +40,10 @@ export function CellContent({
   if (field === 'category' && look) {
     return <CategoryLabel look={look} size={24} />
   }
-  if (field === 'amount') {
-    return row.amount === null ? '' : formatAmount(Math.abs(row.amount), currency)
+  if (field === 'amount' && row.amount !== null) {
+    return row.categoryId === debtCategory.id
+      ? signedNumber(row.amount, currency)
+      : formatAmount(Math.abs(row.amount), currency)
   }
   if (field === 'per unit' && row.amount !== null && row.quantity !== null) {
     return formatAmount(pricePerUnit(Math.abs(row.amount), row.quantity), currency)
