@@ -1,6 +1,6 @@
 # Debts, balance check and corrections
 
-Status: ready-for-agent
+Status: resolved
 
 Milestone: `docs/milestones/09-debts-balance-check-and-corrections.md`. Product rules: the sections "Debts", "Balance check and corrections", "Quick line" (with "Debt and transfer"), "The parts of a transaction" and "The entering place" of `docs/planning/feature-scope.md`. Tables: `docs/planning/data-model.md`, "Transactions" (with "What a row may hold, by kind") and "Categories". Decisions already made: `docs/adr/0004-the-amount-is-signed.md`. Words in **bold** are defined in `GLOSSARY.md`. Builds on `.scratch/transfers-and-money-details/spec.md`, `.scratch/people-events-tags-and-shops/spec.md` and `.scratch/wallets-currencies-and-rates/spec.md`.
 
