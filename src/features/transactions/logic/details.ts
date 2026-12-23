@@ -12,6 +12,7 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
+import { signedAmountText } from './signed-amount'
 
 export const detailFields = [
   'item',
@@ -234,11 +235,10 @@ export function asQuickLine(
   const date = `date:${row.date}`
   const note = row.note && `; ${row.note}`
   if (row.categoryId === debtCategory.id) {
-    const sign = row.amount > 0 ? '+' : '-'
     return [
       `/${debtCategory.name}`,
       peopleText(row.personIds, people),
-      `${sign}${editableAmount(Math.abs(row.amount), wallet.currency)}`,
+      signedAmountText(row.amount, wallet.currency),
       `$${oneWord(wallet.name)}`,
       originalAmountWord(row),
       tagsText(row.tagIds, tags),

@@ -1,3 +1,4 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
@@ -21,6 +22,7 @@ import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
 import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import { readSignedAmount, signedAmountText } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
@@ -154,6 +156,8 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   itemId?: string | null
   productId?: string | null
   amount?: number
+  /** From the sign of the amount, which only a debt transaction has. */
+  direction?: 'in' | 'out'
   categoryId?: string | null
   walletId?: string
   personIds?: string[]
@@ -229,7 +233,9 @@ export function readCell(
       }
     }
     case 'amount': {
-      return readAmount(typed, lists.currency)
+      return row.categoryId === debtCategory.id
+        ? readDebtAmount(typed, lists.currency)
+        : readAmount(typed, lists.currency)
     }
     case 'shop name': {
       const shop = named(lists.shops)
@@ -237,7 +243,14 @@ export function readCell(
         ? { ok: true, change: { shopId: shop?.id ?? null } }
         : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
     }
-    case 'people':
+    case 'people': {
+      const reading = readMarkerField(field, typed, lists)
+      return reading.ok &&
+        row.categoryId === debtCategory.id &&
+        reading.change.personIds?.length !== 1
+        ? { ok: false, reason: 'A debt transaction has exactly one person.' }
+        : reading
+    }
     case 'tags':
     case 'event':
     case 'shop': {
@@ -283,6 +296,19 @@ function readAmount(typed: string, currency: CurrencyCode): CellReading {
   }
   return amount.minor > 0
     ? { ok: true, change: { amount: amount.minor } }
+    : { ok: false, reason: 'Type an amount above zero.' }
+}
+
+function readDebtAmount(typed: string, currency: CurrencyCode): CellReading {
+  if (!typed) {
+    return { ok: false, reason: 'A saved amount cannot be cleared.' }
+  }
+  const amount = readSignedAmount(typed, currency)
+  if (!amount.ok) {
+    return amount
+  }
+  return amount.minor > 0
+    ? { ok: true, change: { amount: amount.minor, direction: amount.direction } }
     : { ok: false, reason: 'Type an amount above zero.' }
 }
 
@@ -554,7 +580,12 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return (product ?? lists.items.find(({ id }) => id === row.itemId))?.name ?? ''
     }
     case 'amount': {
-      return row.amount === null ? '' : editableAmount(Math.abs(row.amount), lists.currency)
+      if (row.amount === null) {
+        return ''
+      }
+      return row.categoryId === debtCategory.id
+        ? signedAmountText(row.amount, lists.currency)
+        : editableAmount(Math.abs(row.amount), lists.currency)
     }
     case 'category': {
       return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''

@@ -1363,3 +1363,44 @@ describe('the quantity cells', () => {
     expect(typedName(field, text, withUnits)).toBeUndefined()
   })
 })
+
+describe('the cells of a debt transaction', () => {
+  const lent = { ...baseRow, categoryId: 'debt', amount: -50_000, personIds: ['wife'] }
+
+  it('hold the amount with its sign', () => {
+    expect(cellText(lent, 'amount', lists)).toBe('-500.00')
+    expect(cellText({ ...lent, amount: 50_000 }, 'amount', lists)).toBe('+500.00')
+  })
+
+  it.each([
+    ['-700', { amount: 70_000, direction: 'out' }],
+    ['+200.50', { amount: 20_050, direction: 'in' }],
+  ])('read the sign of %s as the direction', (text, change) => {
+    expect(readCell('amount', text, lists, lent)).toEqual({ ok: true, change })
+  })
+
+  it.each([
+    ['500', 'Add a sign: -500 is money out, +500 is money in.'],
+    ['', 'A saved amount cannot be cleared.'],
+    ['-0', 'Type an amount above zero.'],
+    ['-200+300', 'A debt transaction takes one amount after its sign, not a sum.'],
+    ['-five', 'Type a number, such as 1840.50.'],
+    ['-1.234', 'Use at most 2 decimals.'],
+  ])('refuse the amount “%s”', (text, reason) => {
+    expect(readCell('amount', text, lists, lent)).toEqual({ ok: false, reason })
+  })
+
+  it('hold exactly one person', () => {
+    expect(readCell('people', '@my_wife', lists, lent)).toEqual({
+      ok: true,
+      change: { personIds: ['my-wife'] },
+    })
+    const reason = 'A debt transaction has exactly one person.'
+    expect(readCell('people', '', lists, lent)).toEqual({ ok: false, reason })
+    expect(readCell('people', '@wife @my_wife', lists, lent)).toEqual({ ok: false, reason })
+    expect(readCell('people', '#gift', lists, lent)).toEqual({
+      ok: false,
+      reason: 'Only @ people go here.',
+    })
+  })
+})
