@@ -8,10 +8,10 @@ Spec: `../spec.md` (Restoring; The reminder and the offer, "Where they show"; Se
 
 **Status:** ready-for-agent
 
-- [ ] The restore dialog is a component that takes a summary or a refusal: the time the file was made, the number of transactions, the wallets with their balances, the date of the last transaction, and Cancel and Restore
-- [ ] Its three refusals read plainly: not a Money Tale backup, damaged, and "update the app first"
-- [ ] The dialog is used by keyboard alone: it takes the keyboard when it opens, Esc cancels, and the keyboard returns to where it was
-- [ ] The reminder line is a component that takes the age of the last backup, with a "Back up now" button and no dismiss button
-- [ ] Stories: the dialog with a summary (few wallets, many wallets, no transactions) and with each refusal; the reminder line. All pass in light and dark and at phone width
+- [x] The restore dialog is a component that takes a summary or a refusal: the time the file was made, the number of transactions, the wallets with their balances, the date of the last transaction, and Cancel and Restore
+- [x] Its three refusals read plainly: not a Money Tale backup, damaged, and "update the app first"
+- [x] The dialog is used by keyboard alone: it takes the keyboard when it opens, Esc cancels, and the keyboard returns to where it was
+- [x] The reminder line is a component that takes the age of the last backup, with a "Back up now" button and no dismiss button
+- [x] Stories: the dialog with a summary (few wallets, many wallets, no transactions) and with each refusal; the reminder line. All pass in light and dark and at phone width
 - [ ] Screenshots of the running app with the reminder line in two or three places of the shell (for example the foot of the sidebar, a strip over the page, over the phone navigation), at laptop and phone width, are shown to the user
 - [ ] **By the user:** the look of the dialog is accepted and one place for the reminder is chosen. The choice is written under `## Comments` here and into the spec
