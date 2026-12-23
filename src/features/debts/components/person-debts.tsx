@@ -1,11 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { useRef } from 'react'
 import type { StoredCategory } from '@/features/categories'
-import type { CurrencyCode } from '@/shared/money/currencies'
 import type { DebtWallet } from '../logic/active-wallets'
+import type { Balance } from '../logic/balance-words'
 import type { DebtTransaction } from '../logic/debt-history'
 import type { PersonWithDebts } from '../logic/people-with-debts'
-import { closeBalanceForm } from '../utils/balance-form'
+import type { SettleDraft } from '../logic/settle-form'
+import { useOpenForm } from '../stores/open-form'
 import { BalanceLine } from './balance-line'
 import { DebtTable } from './debt-table'
 import type { ForgiveValues } from './forgive-form'
@@ -16,7 +17,8 @@ interface PersonDebtsProps {
   transactions: DebtTransaction[]
   wallets: DebtWallet[]
   categories: StoredCategory[]
-  onForgive: (currency: CurrencyCode, values: ForgiveValues) => Promise<void>
+  onSettle: (balance: Balance, draft: SettleDraft) => Promise<void>
+  onForgive: (balance: Balance, values: ForgiveValues) => Promise<void>
   onOpenInPeople: () => void
 }
 
@@ -25,11 +27,23 @@ export function PersonDebts({
   transactions,
   wallets,
   categories,
+  onSettle,
   onForgive,
   onOpenInPeople,
 }: PersonDebtsProps) {
   const { name, balances } = person
+  const settled = new Set(
+    transactions
+      .map(({ currency }) => currency)
+      .filter((currency) => balances.every((balance) => balance.currency !== currency)),
+  )
   const headingRef = useRef<HTMLHeadingElement>(null)
+
+  const closeForm = () => {
+    useOpenForm.setState({ open: undefined })
+    // The buttons of the balance go away once nothing is left.
+    headingRef.current?.focus()
+  }
 
   return (
     <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
@@ -58,13 +72,20 @@ export function PersonDebts({
               wallets={wallets}
               categories={categories}
               hasKeys={index === 0}
+              onSettle={async (draft) => {
+                await onSettle(balance, draft)
+                closeForm()
+              }}
               onForgive={async (values) => {
-                await onForgive(balance.currency, values)
-                closeBalanceForm()
-                // The line goes with its balance, and the keyboard would go with it.
-                headingRef.current?.focus()
+                await onForgive(balance, values)
+                closeForm()
               }}
             />
+          ))}
+          {[...settled].map((currency) => (
+            <li key={currency} className="text-muted">
+              Nothing owed in {currency}
+            </li>
           ))}
         </ul>
       )}

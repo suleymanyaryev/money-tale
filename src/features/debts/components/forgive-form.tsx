@@ -6,8 +6,8 @@ import { unsignedAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
-import { activeWallets, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
+import { useOpenForm } from '../stores/open-form'
 
 export interface ForgiveValues {
   categoryId: string
@@ -17,10 +17,9 @@ export interface ForgiveValues {
 
 interface ForgiveFormProps {
   balance: Balance
-  wallets: DebtWallet[]
+  /** The active wallets of the currency of the balance. */
+  wallets: { id: string; name: string }[]
   categories: StoredCategory[]
-  /** A new number puts the keyboard in the category again. */
-  focusRequest: number
   onForgive: (values: ForgiveValues) => Promise<void>
   onCancel: () => void
 }
@@ -29,13 +28,12 @@ export function ForgiveForm({
   balance: { currency, debt },
   wallets,
   categories,
-  focusRequest,
   onForgive,
   onCancel,
 }: ForgiveFormProps) {
   const kind = debt > 0 ? 'expense' : 'income'
-  const offered = activeWallets(wallets, currency)
-  const defaultValues = { categoryId: '', walletId: offered[0]?.id ?? '', note: 'Forgiven' }
+  const open = useOpenForm((state) => state.open)
+  const defaultValues = { categoryId: '', walletId: wallets[0]?.id ?? '', note: 'Forgiven' }
   const categoryRef = useRef<HTMLSelectElement>(null)
   const {
     register,
@@ -46,7 +44,7 @@ export function ForgiveForm({
 
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
   // The form's own `setFocus` waits for a timer, which could take the focus back after Esc.
-  useEffect(() => categoryRef.current?.focus(), [focusRequest])
+  useEffect(() => categoryRef.current?.focus(), [open])
 
   const submit = handleSubmit(async (values) => {
     try {
@@ -106,7 +104,7 @@ export function ForgiveForm({
           ))}
         </Select>
         <Select label="Wallet" defaultValue={defaultValues.walletId} {...register('walletId')}>
-          {offered.map(({ id, name }) => (
+          {wallets.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
@@ -124,7 +122,7 @@ export function ForgiveForm({
           Forgive
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
-        <span className="text-xs text-muted">Enter saves · Esc cancels</span>
+        <span className="text-xs text-muted">Enter saves, Esc cancels.</span>
       </div>
     </form>
   )

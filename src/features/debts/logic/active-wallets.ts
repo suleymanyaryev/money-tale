@@ -7,5 +7,5 @@ export interface DebtWallet {
   archived: number
 }
 
-export const activeWallets = (wallets: DebtWallet[], currency: CurrencyCode) =>
-  wallets.filter((wallet) => !wallet.archived && wallet.currency === currency)
+export const activeWalletsOf = (currency: CurrencyCode, wallets: DebtWallet[]) =>
+  wallets.filter((wallet) => wallet.currency === currency && !wallet.archived)

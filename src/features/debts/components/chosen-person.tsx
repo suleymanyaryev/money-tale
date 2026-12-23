@@ -7,8 +7,9 @@ import { walletsQuery } from '@/db/wallets'
 import { Button } from '@/shared/ui/button'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
-import { closeBalanceForm } from '../utils/balance-form'
+import { useOpenForm } from '../stores/open-form'
 import { forgiveWithUndo } from '../utils/forgive-with-undo'
+import { settleWithUndo } from '../utils/settle-with-undo'
 import { PersonDebts } from './person-debts'
 
 interface ChosenPersonProps {
@@ -21,7 +22,7 @@ export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
   const transactions = useLiveQuery(debtTransactionsQuery(person.id))
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
-  useEffect(() => closeBalanceForm, [])
+  useEffect(() => () => useOpenForm.setState({ open: undefined }), [])
 
   return (
     <>
@@ -37,7 +38,8 @@ export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
         transactions={transactions ?? []}
         wallets={wallets ?? []}
         categories={categories ?? []}
-        onForgive={(currency, values) =>
+        onSettle={(balance, draft) => settleWithUndo(person, balance, draft)}
+        onForgive={({ currency }, values) =>
           forgiveWithUndo(person.name, { personId: person.id, currency, ...values })
         }
         onOpenInPeople={onOpenInPeople}

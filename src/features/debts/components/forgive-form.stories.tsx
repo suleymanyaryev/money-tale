@@ -10,15 +10,14 @@ const meta = preview.meta({
   args: {
     balance: { currency: 'TMT', debt: 30_000 },
     wallets: [
-      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
-      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
+      { id: 'cash', name: 'Cash' },
+      { id: 'card', name: 'Card' },
     ],
     categories: [
       { ...category, id: 'family', name: 'Family', kind: 'expense' },
       { ...category, id: 'gifts', name: 'Gifts', kind: 'expense', parent_id: 'family' },
       { ...category, id: 'presents', name: 'Presents', kind: 'income' },
     ],
-    focusRequest: 1,
     onForgive: fn(async () => {}),
     onCancel: fn(),
   },
@@ -27,7 +26,12 @@ const meta = preview.meta({
 
 export const ThePersonOwes = meta.story()
 
-export const TheUserOwes = meta.story({ args: { balance: { currency: 'USD', debt: -10_000 } } })
+export const TheUserOwes = meta.story({
+  args: {
+    balance: { currency: 'USD', debt: -10_000 },
+    wallets: [{ id: 'dollars', name: 'Dollars' }],
+  },
+})
 
 export const NoCategoryChosen = meta.story({
   play: async ({ canvas, userEvent }) => {

@@ -2,8 +2,8 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { useDebtsCommands } from './commands'
-import { useBalanceForm } from './stores/balance-form'
 import { useChosenPerson } from './stores/chosen-person'
+import { useOpenForm } from './stores/open-form'
 
 const route = vi.hoisted(() => ({ pathname: '/debts' }))
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -29,7 +29,7 @@ vi.mock('@/db/wallets', () => ({ walletsQuery: {} }))
 beforeEach(() => {
   route.pathname = '/debts'
   useChosenPerson.setState({ chosen: undefined })
-  useBalanceForm.setState({ open: undefined })
+  useOpenForm.setState({ open: undefined })
 })
 afterEach(cleanup)
 
@@ -49,7 +49,7 @@ it('forgives the first balance of the chosen person on the f key', () => {
     usable: true,
   })
   command?.run()
-  expect(useBalanceForm.getState().open).toEqual({
+  expect(useOpenForm.getState().open).toEqual({
     form: 'forgive',
     personId: 'guests',
     currency: 'TMT',
