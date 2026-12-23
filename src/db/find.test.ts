@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { findQuery, type Filter } from './find'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { addTransaction, listedByIdsQuery, type TransactionDraft } from './transactions'
+import {
+  addTransaction,
+  changeTransaction,
+  listedByIdsQuery,
+  type TransactionDraft,
+} from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -93,6 +98,7 @@ describe('each filter alone', () => {
       { personIds: ['father'] },
     ],
     [{ field: 'tag', value: 'gift' }, { tagIds: ['home-ag', 'gift'] }, { tagIds: ['home-ag'] }],
+    [{ field: 'finish', value: 'yes' }, { toFinish: true }, { toFinish: false }],
     [{ field: 'text', value: 'door' }, { note: 'paid at the door' }, { note: 'paid' }],
   ])('finds by %j', async (filter, matching, other) => {
     const id = await add(matching)
@@ -113,6 +119,16 @@ describe('each filter alone', () => {
     await add({ categoryId: null })
     expect(await find({ field: 'category', value: 'food' })).toEqual([])
   })
+})
+
+it('finds a line to finish until its mark is cleared, also with a category', async () => {
+  const id = await add({ categoryId: null })
+  const toFinish: Filter = { field: 'finish', value: 'yes' }
+  expect(await find(toFinish)).toEqual([id])
+  await changeTransaction(id, { categoryId: 'taxi' })
+  expect(await find(toFinish)).toEqual([id])
+  await changeTransaction(id, { toFinish: false })
+  expect(await find(toFinish)).toEqual([])
 })
 
 describe('text', () => {
@@ -182,10 +198,12 @@ describe('filters together', () => {
       eventId: 'ramadan',
       shopId: 'bazaar',
       note: 'evening',
+      toFinish: true,
     }
     const id = await add(all)
     await add({ ...all, shopId: 'ak-gaya' })
     await add({ ...all, personIds: [] })
+    await add({ ...all, toFinish: false })
     expect(
       await find(
         text('evening'),
@@ -197,6 +215,7 @@ describe('filters together', () => {
         { field: 'tag', value: 'gift' },
         { field: 'event', value: 'ramadan' },
         { field: 'shop', value: 'bazaar' },
+        { field: 'finish', value: 'yes' },
       ),
     ).toEqual([id])
   })

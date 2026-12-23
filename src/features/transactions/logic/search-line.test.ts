@@ -40,6 +40,28 @@ describe('names', () => {
   })
 })
 
+describe('a lone ?', () => {
+  const toFinish = { field: 'finish', value: 'yes' }
+
+  it('is the filter "to finish", among other words', () => {
+    expect(read('door ? /taxi')).toEqual({
+      filters: [toFinish, { field: 'category', value: 'taxi' }],
+      text: 'door',
+      unreadable: [],
+      left: 'door',
+    })
+  })
+
+  it('is read at the space after it, and is no text before that', () => {
+    expect(read('?', false)).toEqual({ filters: [], text: '', unreadable: [], left: '?' })
+    expect(read('? ', false)).toMatchObject({ filters: [toFinish], left: '' })
+  })
+
+  it('is text inside a word', () => {
+    expect(read('why? ??')).toMatchObject({ filters: [], text: 'why? ??' })
+  })
+})
+
 describe('text', () => {
   it('is every bare word, around the filters', () => {
     expect(read('washing /taxi powder #home-ag')).toEqual({

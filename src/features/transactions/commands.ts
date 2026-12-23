@@ -13,19 +13,21 @@ import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
 import { enteringWalletId } from './logic/entering-wallet'
 import { isRepeatable } from './logic/grid-rows'
+import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
 import { useSearchLine } from './stores/search-line'
 import { stepDate } from './utils/add-pane-settings'
+import { applyFilters } from './utils/apply-filters'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
-import { openSearch } from './utils/open-search'
+import { openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
 import { isDebt } from './logic/is-debt'
@@ -104,6 +106,15 @@ export function useTransactionsCommands() {
         run: () => {
           goToList()
           openSearch()
+        },
+      },
+      {
+        id: 'to-finish',
+        title: 'Transactions to finish',
+        shortcut: 'prefix q',
+        run: () => {
+          openToFinish()
+          void applyFilters(navigate, [toFinishFilter], { draft: '', replace: onPage })
         },
       },
       {

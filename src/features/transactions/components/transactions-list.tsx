@@ -8,7 +8,8 @@ import type { DayCard as DayCardData } from '../logic/day-cards'
 import { listStops, receiptStop, transactionStop } from '../logic/day-entries'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
-import { neighbour } from '../logic/neighbour'
+import { usePlace } from '../hooks/use-place'
+import { useSearchToList } from '../hooks/use-search-to-list'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
@@ -24,6 +25,8 @@ interface TransactionsListProps {
   searchLine: ReactNode
   /** Set while a search is on. The cards are then of the matches, and not of the month. */
   matches: { key: string; hasMore: boolean; drawMore: () => void } | undefined
+  /** False while the cards are still those of the search before. */
+  isSettled: boolean
   onClearSearch: () => void
   today: string
   /** The wallets to choose from, active ones. */
@@ -56,6 +59,7 @@ const onReceiptRow = () =>
 export function TransactionsList({
   searchLine,
   matches,
+  isSettled,
   onClearSearch,
   today,
   wallets,
@@ -79,7 +83,8 @@ export function TransactionsList({
   // The list of a month goes to what is being added. That of a search stays where the user is.
   const addingDate = matches ? undefined : dateOfAdding
   const newId = matches ? undefined : listedId(newRowId)
-  const chosenId = listedId(useList((state) => state.chosen))
+  const chosen = useList((state) => state.chosen)
+  const chosenId = listedId(chosen)
   const receiptRow = useList((state) => state.receiptRow)
   const gridRowId = listedId(useGrid((state) => state.selected?.rowId))
   const boxRef = useRef<HTMLDivElement>(null)
@@ -87,11 +92,16 @@ export function TransactionsList({
   const stops = cards.flatMap(({ entries }) => listStops(entries))
   const chosenStop = chosenId && transactionStop(chosenId)
   const currentStop = receiptRow ? receiptStop(receiptRow) : chosenStop
-  const tabbableStop = currentStop && stops.includes(currentStop) ? currentStop : stops[0]
+  const { isListed, stepFrom } = usePlace(
+    { key: matches?.key ?? `${month} ${walletId}`, stops, isSettled },
+    { rowId: receiptRow ?? chosen, stop: currentStop },
+  )
+  const tabbableStop = isListed ? currentStop : stepFrom(1)
   const flows = monthFlows(rows, !walletId)
   const order = rows.map((row) => row.id).join(',')
   const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
   const searchKey = matches?.key
+  useSearchToList(isSettled)
 
   useEffect(() => {
     boxRef.current!.scrollTop = 0
@@ -126,7 +136,7 @@ export function TransactionsList({
   }, [gridRowId, gridRowShows])
 
   function moveBy(step: 1 | -1) {
-    const stop = neighbour(stops, currentStop, step)
+    const stop = stepFrom(step)
     if (stop === stops.at(-1)) {
       matches?.drawMore()
     }

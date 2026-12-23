@@ -1,5 +1,11 @@
 import { oneWord } from '@/shared/names/one-word'
-import { filterMarkers, type Filter, type FilterLists, type NamedField } from './filters'
+import {
+  filterMarkers,
+  toFinishFilter,
+  type Filter,
+  type FilterLists,
+  type NamedField,
+} from './filters'
 
 export interface SearchLineReading {
   filters: Filter[]
@@ -59,6 +65,9 @@ function typedName(word: string) {
 }
 
 function readWord(word: string, lists: FilterLists): ReadWord {
+  if (word === '?') {
+    return { filters: [toFinishFilter] }
+  }
   const typed = typedName(word)
   if (typed) {
     return readName(typed, lists)

@@ -20,6 +20,7 @@ const lists: FilterLists = {
 }
 const text = (value: string): Filter => ({ field: 'text', value })
 const taxi: Filter = { field: 'category', value: 'c1' }
+const toFinish: Filter = { field: 'finish', value: 'yes' }
 
 describe('editing filters', () => {
   it('adds to them, and holds the same value once', () => {
@@ -38,9 +39,12 @@ describe('editing filters', () => {
   })
 
   it('drops a filter whose id no longer exists', () => {
-    expect(knownFilters([taxi, { field: 'category', value: 'gone' }, text('gone')], lists)).toEqual(
-      [taxi, text('gone')],
-    )
+    const gone: Filter = { field: 'category', value: 'gone' }
+    expect(knownFilters([taxi, gone, text('gone'), toFinish], lists)).toEqual([
+      taxi,
+      text('gone'),
+      toFinish,
+    ])
   })
 })
 
@@ -53,6 +57,7 @@ it.each<[Filter, string]>([
   [{ field: 'wallet', value: 'w1' }, '$Cash'],
   [{ field: 'item', value: 'i1' }, 'item:Potato'],
   [{ field: 'shop', value: 's1' }, 'shop:Ak gaya'],
+  [toFinish, 'to finish'],
 ])('writes %j as %s', (filter, written) => {
   expect(filterText(filter, lists)).toBe(written)
 })
@@ -72,6 +77,11 @@ describe('filters in the URL', () => {
 
   it('may be written by hand with one value', () => {
     expect(readFilters({ category: 'c1', text: 50 })).toEqual([taxi, text('50')])
+  })
+
+  it('have "to finish" as yes, and nothing else', () => {
+    expect(filterParams([toFinish])).toEqual({ finish: ['yes'] })
+    expect(readFilters({ finish: ['no', 'yes', 1] })).toEqual([toFinish])
   })
 
   it('leaves out what cannot be read', () => {

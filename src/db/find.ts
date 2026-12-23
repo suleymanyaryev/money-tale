@@ -2,9 +2,9 @@ import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kyse
 import { db } from './database'
 import type { Database } from './schema'
 
-/** A name is held by its id. */
+/** A name is held by its id. "To finish" has the value 'yes'. */
 export interface Filter {
-  field: 'text' | 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
+  field: 'text' | 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet' | 'finish'
   value: string
 }
 
@@ -31,6 +31,7 @@ const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Exp
     event: (eb, ids) => eb('event_id', 'in', ids),
     shop: (eb, ids) => eb('shop_id', 'in', ids),
     wallet: (eb, ids) => eb('wallet_id', 'in', ids),
+    finish: (eb) => eb('to_finish', '=', 1),
   }
 
 const withChildren = (table: 'categories' | 'items', ids: string[]) =>
