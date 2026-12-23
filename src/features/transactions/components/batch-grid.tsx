@@ -167,7 +167,7 @@ export function BatchGrid({
       ? editTransfer(row.transfer, transferCells[field]!, end, lists)
       : editCell(row, field, end, lists))
     // An empty row counts when it is saved.
-    if (row.saved && change && end.text !== start) {
+    if (change && row.saved && end.text !== start) {
       noteRowsEntered()
     }
   }

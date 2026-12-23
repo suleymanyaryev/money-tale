@@ -8073,11 +8073,32 @@ describe('a step of the date before the screen shows the receipt opened or close
   })
 })
 
-describe('the backup offer on leaving the entering place', () => {
-  const offer = () => screen.queryByRole('button', { name: /^Back up now/ })
-  const closeAddPane = (user: ReturnType<typeof userEvent.setup>) =>
-    user.click(screen.getByRole('button', { name: 'Back to the list' }))
+const offer = () => screen.queryByRole('button', { name: /^Back up now/ })
 
+const closeAddPane = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Back to the list' }))
+
+/** A batch with one saved taxi, and nothing entered in this visit. */
+async function visitWithARow() {
+  stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+  useBatch.setState({ ids: ['a'] })
+  const user = userEvent.setup()
+  const view = render(<WithCommands />)
+  await prefix(user, '2')
+  return { user, ...view }
+}
+
+/** An open receipt with one line, and nothing entered in this visit. */
+function visitOnAReceipt() {
+  const open = receiptOf('r')
+  stored.openReceipt = open
+  stored.receipts = { r: open }
+  stored.rows = [lineOf('a', 'r', 1, { categoryId: 'taxi' })]
+  const user = userEvent.setup()
+  return { user, ...render(<WithCommands />) }
+}
+
+describe('the backup offer on leaving the entering place', () => {
   it('comes when the add pane is closed after a line was entered', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -8151,16 +8172,6 @@ describe('the backup offer on leaving the entering place', () => {
     expect(downloadFile).toHaveBeenCalledOnce()
   })
 
-  /** A batch with one saved taxi, and nothing entered in this visit. */
-  async function visitWithARow() {
-    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
-    useBatch.setState({ ids: ['a'] })
-    const user = userEvent.setup()
-    const view = render(<WithCommands />)
-    await prefix(user, '2')
-    return { user, ...view }
-  }
-
   it('comes after a cell of a saved row is changed', async () => {
     const { user, unmount } = await visitWithARow()
 
@@ -8185,22 +8196,20 @@ describe('the backup offer on leaving the entering place', () => {
     const { user, unmount } = await visitWithARow()
 
     await user.keyboard('{Enter}potato{Enter}')
-    await waitFor(() => expect(screen.getByText(/Not this one/)).toBeTruthy())
+    expect(await screen.findByText(/Not this one/)).toBeTruthy()
     unmount()
 
     expect(undoNow()).toBeUndefined()
   })
 
   it('comes when the add pane is closed before the change of a cell is stored', async () => {
-    let store: () => void = () => {}
-    changeTransaction.mockImplementation(
-      () => new Promise<void>((resolve) => (store = resolve)),
-    )
+    const storing = Promise.withResolvers<void>()
+    changeTransaction.mockReturnValue(storing.promise)
     const { user } = await visitWithARow()
 
     await user.keyboard('{Enter}potato{Enter}')
     await closeAddPane(user)
-    act(() => store())
+    act(() => storing.resolve())
 
     await waitFor(() => expect(offer()).toBeTruthy())
   })
@@ -8211,7 +8220,11 @@ describe('the backup offer on leaving the entering place', () => {
     const user = userEvent.setup()
     const { unmount } = render(<TransactionsPage />)
     await user.click(rowOf('Today 18 December 2026', /Taxi/))
-    act(() => within(screen.getByRole('grid', { name: 'Fields' })).getAllByRole('gridcell')[4]!.focus())
+    act(() =>
+      within(screen.getByRole('grid', { name: 'Fields' }))
+        .getAllByRole('gridcell')[4]!
+        .focus(),
+    )
 
     await user.keyboard('{Enter}{Control>}a{/Control}25{Enter}')
     expect(changeTransaction).toHaveBeenCalled()
@@ -8238,5 +8251,70 @@ describe('the backup offer on leaving the entering place', () => {
     await closeAddPane(user)
 
     await waitFor(() => expect(offer()).toBeTruthy())
+  })
+
+  it('comes after a transfer in the batch is changed', async () => {
+    stored.categories = [...stored.categories, category('transfer', 'Transfer', { kind: null })]
+    const user = userEvent.setup()
+    const { unmount } = render(<WithCommands />)
+    await user.type(quickLine(), '$cash > $card 520{Enter}')
+    await closeAddPane(user)
+    await waitFor(() => expect(offer()).toBeTruthy())
+    act(() => useUndoStore.setState({ message: undefined }))
+
+    await prefix(user, '2')
+    await user.keyboard('{Enter}530{Tab}')
+    expect(changeTransfer).toHaveBeenCalled()
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('comes after the header of a receipt is changed, as its lines take it', async () => {
+    const { user, unmount } = visitOnAReceipt()
+
+    act(() => screen.getByLabelText('Date').focus())
+    await user.keyboard('{Control>}a{/Control}12-10{Tab}')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalled()
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('does not come after the printed total, which changes no line', async () => {
+    const { user, unmount } = visitOnAReceipt()
+
+    act(() => screen.getByLabelText('Printed total').focus())
+    await user.keyboard('25{Tab}')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalled()
+    unmount()
+
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('comes after the date of a receipt is stepped by key', async () => {
+    const { user, unmount } = visitOnAReceipt()
+
+    await user.keyboard('{Alt>}[[{/Alt}')
+    await waitFor(() => expect(receipts.stepReceiptDate).toHaveBeenCalled())
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('comes after a discount is spread over the lines', async () => {
+    const { user, unmount } = visitOnAReceipt()
+    receipts.discountReceipt.mockResolvedValue({
+      before: [{ amount: -1000 }],
+      after: [{ amount: -900 }],
+    })
+
+    act(() => screen.getByLabelText('Discount').focus())
+    await user.keyboard('10%{Tab}')
+    await waitFor(() => expect(receipts.discountReceipt).toHaveBeenCalled())
+    act(() => useUndoStore.setState({ message: undefined }))
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
   })
 })

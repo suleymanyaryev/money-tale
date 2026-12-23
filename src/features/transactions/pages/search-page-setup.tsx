@@ -165,6 +165,8 @@ vi.mock('@/db/transfers', () => ({
   restoreTransfer: vi.fn(),
 }))
 
+// Leaving the page after a change reads the last backup for the offer.
+vi.mock('@/db/backup', () => ({ readLastBackup: () => Promise.resolve() }))
 vi.mock('@/db/many-transactions', () => ({
   deleteMany: stored.deleteMany,
   restoreMany: stored.restoreMany,

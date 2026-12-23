@@ -8,8 +8,9 @@ export async function leaveEnteringPlace() {
   // Tapping away from a cell stores it only now.
   await useGrid.getState().keeping?.change
   const { rowsEntered } = useBatch.getState()
-  if (rowsEntered) {
-    useBatch.setState({ rowsEntered: false })
-    void offerBackup(rowsEntered)
+  if (!rowsEntered) {
+    return
   }
+  useBatch.setState({ rowsEntered: false })
+  await offerBackup(rowsEntered)
 }
