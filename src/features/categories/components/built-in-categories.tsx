@@ -6,6 +6,8 @@ import type { StoredCategory } from '../logic/own-categories'
 const madeBy: Record<string, string> = {
   transfer: 'Made by the app when you move money between wallets.',
   commission: 'The fee of a transfer, or picked by you for a fee paid elsewhere.',
+  debt: 'Money you lend to a person or borrow from one, typed with /debt.',
+  correction: 'Made by the app when you count a wallet and the amounts differ.',
 }
 
 export function BuiltInCategories({ categories }: { categories: StoredCategory[] }) {

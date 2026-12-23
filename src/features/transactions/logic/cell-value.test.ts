@@ -81,13 +81,15 @@ describe('reading a cell', () => {
     expect(readCell('wallet', 'card', lists)).toEqual({ ok: true, change: { walletId: 'card' } })
   })
 
-  it('reads the built-in Commission before one of the user, and never Transfer', () => {
+  it('reads the built-in Commission before one of the user, and never another built-in one', () => {
     const builtIn = {
       ...lists,
       categories: [
         { id: 'mine', name: 'Commission' },
         { id: 'commission', name: 'Commission' },
         { id: 'transfer', name: 'Transfer' },
+        { id: 'debt', name: 'Debt' },
+        { id: 'correction', name: 'Correction' },
       ],
     }
     expect(readCell('category', 'commission', builtIn)).toEqual({
@@ -97,6 +99,14 @@ describe('reading a cell', () => {
     expect(readCell('category', 'transfer', builtIn)).toEqual({
       ok: false,
       reason: 'For a transfer, type $from > $to amount in the quick line.',
+    })
+    expect(readCell('category', 'debt', builtIn)).toEqual({
+      ok: false,
+      reason: 'Debt transactions cannot be entered yet.',
+    })
+    expect(readCell('category', 'correction', builtIn)).toEqual({
+      ok: false,
+      reason: 'For a correction, count the wallet on the Wallets page.',
     })
   })
 

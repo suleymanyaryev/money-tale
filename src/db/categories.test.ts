@@ -779,37 +779,41 @@ describe('undoing a delete or a merge', () => {
   })
 })
 
-const builtIn = () => tx.getAll("SELECT * FROM categories WHERE id IN ('transfer', 'commission')")
+const builtIn = () =>
+  tx.getAll("SELECT * FROM categories WHERE id IN ('transfer', 'commission', 'debt', 'correction')")
 
 describe('the built-in categories', () => {
   beforeEach(() => runMigrations(tx))
 
-  it.each(['transfer', 'commission'])('refuse every change of %s', async (id) => {
-    const before = await builtIn()
-    const pets = await add('Pets')
-    const bonus = await add('Bonus', { kind: 'income' })
-    const refused = [
-      () => saveCategory(draft('Renamed', { id })),
-      () => saveCategory(draft('Moved', { id, parentId: pets })),
-      () => saveCategory(draft('Turned', { id, kind: 'income' })),
-      () => saveCategory(draft('Child', { parentId: id })),
-      () => saveCategory(draft('Pets', { id: pets, parentId: id })),
-      () => mergeCategory(id, pets),
-      () => mergeCategory(pets, id),
-      () => mergeCategory(bonus, id),
-      () => archiveCategory(id),
-      () => deleteCategory(id),
-    ]
-    for (const change of refused) {
-      const attempt = change()
-      await expect(attempt).rejects.toThrow(IntegrityError)
-      await expect(attempt).rejects.toThrow(/is built in/)
-    }
-    expect(await builtIn()).toEqual(before)
-    expect(await read(pets)).toMatchObject({ name: 'Pets', parent_id: null })
-  })
+  it.each(['transfer', 'commission', 'debt', 'correction'])(
+    'refuse every change of %s',
+    async (id) => {
+      const before = await builtIn()
+      const pets = await add('Pets')
+      const bonus = await add('Bonus', { kind: 'income' })
+      const refused = [
+        () => saveCategory(draft('Renamed', { id })),
+        () => saveCategory(draft('Moved', { id, parentId: pets })),
+        () => saveCategory(draft('Turned', { id, kind: 'income' })),
+        () => saveCategory(draft('Child', { parentId: id })),
+        () => saveCategory(draft('Pets', { id: pets, parentId: id })),
+        () => mergeCategory(id, pets),
+        () => mergeCategory(pets, id),
+        () => mergeCategory(bonus, id),
+        () => archiveCategory(id),
+        () => deleteCategory(id),
+      ]
+      for (const change of refused) {
+        const attempt = change()
+        await expect(attempt).rejects.toThrow(IntegrityError)
+        await expect(attempt).rejects.toThrow(/is built in/)
+      }
+      expect(await builtIn()).toEqual(before)
+      expect(await read(pets)).toMatchObject({ name: 'Pets', parent_id: null })
+    },
+  )
 
-  it.each(['Transfer', 'transfer', ' COMMISSION '])(
+  it.each(['Transfer', 'transfer', ' COMMISSION ', 'Debt', 'debt', 'CORRECTION'])(
     'keep the name %j from a category of the user, wherever it is',
     async (name) => {
       const pets = await add('Pets')
@@ -826,14 +830,17 @@ describe('the built-in categories', () => {
     },
   )
 
-  it('leave a category that had such a name before them as it was, and free to change', async () => {
-    const pets = await add('Pets')
-    await tx.execute("UPDATE categories SET name = 'Commission' WHERE id = ?", [pets])
+  it.each(['Commission', 'Debt', 'Correction'])(
+    'leave a category that was named %s before them as it was, and free to change',
+    async (name) => {
+      const pets = await add('Pets')
+      await tx.execute('UPDATE categories SET name = ? WHERE id = ?', [name, pets])
 
-    await saveCategory(draft('Commission', { id: pets, icon: 'heart' }))
-    expect(await read(pets)).toMatchObject({ name: 'Commission', icon: 'heart' })
+      await saveCategory(draft(name, { id: pets, icon: 'heart' }))
+      expect(await read(pets)).toMatchObject({ name, icon: 'heart' })
 
-    await restoreCategory(await deleteCategory(pets))
-    expect(await read(pets)).toMatchObject({ name: 'Commission' })
-  })
+      await restoreCategory(await deleteCategory(pets))
+      expect(await read(pets)).toMatchObject({ name })
+    },
+  )
 })

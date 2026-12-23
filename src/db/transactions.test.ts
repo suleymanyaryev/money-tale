@@ -250,6 +250,8 @@ describe('a transaction in a built-in category', () => {
   beforeEach(async () => {
     await insertCategory('transfer', null)
     await insertCategory('commission', 'expense')
+    await insertCategory('debt', null)
+    await insertCategory('correction', null)
   })
 
   it('may be in Commission, as money out', async () => {
@@ -257,16 +259,20 @@ describe('a transaction in a built-in category', () => {
     expect(await stored(row.id)).toMatchObject({ amount: -1500, category_id: 'commission' })
   })
 
-  it('is refused in Transfer, when it is added and when it is changed', async () => {
-    const add = addTransaction(draft({ categoryId: 'transfer' }))
-    await expect(add).rejects.toThrow(IntegrityError)
-    await expect(add).rejects.toThrow(/Transfer is only for/)
-
+  it.each([
+    ['transfer', 'Transfer is only for a transfer between two wallets.'],
+    ['debt', 'Debt is only for money that you and a person owe each other.'],
+    ['correction', 'Correction is only made by counting a wallet.'],
+  ])('is refused in %s, when it is added and when it is changed', async (categoryId, reason) => {
     const row = await addTransaction(draft())
-    await expect(changeTransaction(row.id, { categoryId: 'transfer' })).rejects.toThrow(
-      /Transfer is only for/,
-    )
-    expect(await stored(row.id)).toMatchObject({ category_id: seed.expense })
+    const add = addTransaction(draft({ categoryId }))
+    await expect(add).rejects.toThrow(IntegrityError)
+    await expect(add).rejects.toThrow(reason)
+    await expect(changeTransaction(row.id, { categoryId })).rejects.toThrow(reason)
+
+    expect(await tx.getAll('SELECT id, category_id FROM transactions')).toEqual([
+      { id: row.id, category_id: seed.expense },
+    ])
   })
 })
 

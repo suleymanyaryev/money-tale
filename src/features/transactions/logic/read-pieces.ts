@@ -1,9 +1,8 @@
-import { transferCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
-import { categoryByName, transferHelp } from './category-by-name'
+import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
@@ -565,8 +564,9 @@ function readName(
     kind === 'category'
       ? categoryByName(list, name)
       : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  if (kind === 'category' && found?.id === transferCategory.id) {
-    return { pieces: [unread([marker], transferHelp), ...(rest?.pieces ?? [])], typing }
+  const refusal = kind === 'category' && found && untypedCategories[found.id]
+  if (refusal) {
+    return { pieces: [unread([marker], refusal), ...(rest?.pieces ?? [])], typing }
   }
   const unknown = {
     category: `No category “${name}”. Categories are added on the Categories page.`,
