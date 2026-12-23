@@ -6,6 +6,7 @@ import {
 import { sql } from 'kysely'
 import { periodProblem } from '@/shared/date/period'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { mainRateReason } from '@/shared/money/rate'
 import { readMainCurrency } from './data-settings'
 import { db, powerSync } from './database'
@@ -164,7 +165,7 @@ export interface TransactionDraft {
   /** Whole minor units, unsigned. Adding gives it the sign of the category, a refund or the direction. */
   amount: number
   /** Only of a debt transaction, which needs it: Debt is neither an expense nor an income category. */
-  direction?: 'in' | 'out'
+  direction?: MoneyDirection
   categoryId: string | null
   /** A product brings its own item, whatever is given here. */
   itemId: string | null

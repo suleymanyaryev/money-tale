@@ -1,6 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
@@ -158,7 +159,7 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   productId?: string | null
   amount?: number
   /** From the sign of the amount, which only a debt transaction has. */
-  direction?: 'in' | 'out'
+  direction?: MoneyDirection
   categoryId?: string | null
   walletId?: string
   personIds?: string[]

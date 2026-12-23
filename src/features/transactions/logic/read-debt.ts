@@ -1,3 +1,4 @@
+import type { MoneyDirection } from '@/shared/money/direction'
 import { meantAs } from './meant-as'
 import type { Piece, TypingName } from './read-pieces'
 
@@ -33,7 +34,7 @@ export function readDebt(
   }
 }
 
-export function missingOnDebt(direction: 'in' | 'out' | undefined, personIds: string[]) {
+export function missingOnDebt(direction: MoneyDirection | undefined, personIds: string[]) {
   if (!direction) {
     return 'Add a sign: -500 is money out, +500 is money in'
   }

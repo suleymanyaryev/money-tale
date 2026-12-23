@@ -1,3 +1,4 @@
+import type { MoneyDirection } from '@/shared/money/direction'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { debtBalancesQuery, debtTransactionsQuery, forgive, undoForgive } from './debts'
 import type { WriteTx } from './migrations'
@@ -44,7 +45,7 @@ beforeEach(async () => {
 const empty = { itemId: null, eventId: null, shopId: null, tagIds: [], note: '', toFinish: false }
 
 const enter = (
-  direction: 'in' | 'out',
+  direction: MoneyDirection,
   amount: number,
   { person = 'ali', wallet = 'TMT', original = {}, date = '2026-12-18', note = '' } = {},
 ) =>
