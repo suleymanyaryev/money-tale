@@ -36,7 +36,12 @@ export function usePlace(
 
   return {
     isListed,
-    stepFrom: (step: 1 | -1) =>
-      left ? neighbourOfGone(stops, left.stops, left.stop, step) : neighbour(stops, stop, step),
+    /** `focused` is where the keyboard is, which may be on a row though none is current. */
+    stepFrom: (step: 1 | -1, focused?: string) => {
+      if (left) {
+        return neighbourOfGone(stops, left.stops, left.stop, step)
+      }
+      return neighbour(stops, isListed ? stop : focused, step)
+    },
   }
 }

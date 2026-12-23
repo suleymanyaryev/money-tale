@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { pickableNames, readManyChange, type ManyField, type ManyLists } from './many-fields'
 
+const category = (id: string, name: string, extra: object = {}) => ({
+  id,
+  name,
+  kind: 'expense' as const,
+  parent_id: null,
+  archived: 0,
+  ...extra,
+})
+
 const lists: ManyLists = {
   category: [
-    { id: 'food', name: 'Food', archived: 0 },
-    { id: 'gym', name: 'Gym', archived: 1 },
-    { id: 'transfer', name: 'Transfer', archived: 0 },
-    { id: 'debt', name: 'Debt', archived: 0 },
-    { id: 'correction', name: 'Correction', archived: 0 },
+    category('food', 'Food'),
+    category('gym', 'Gym', { archived: 1 }),
+    category('transfer', 'Transfer'),
+    category('debt', 'Debt'),
+    category('correction', 'Correction'),
   ],
   wallet: [
     { id: 'cash', name: 'Cash', archived: 0 },
@@ -38,7 +47,7 @@ describe('reading the change of many', () => {
     ['add person', 'son', { addPersonId: 'son' }],
     ['remove person', 'son', { removePersonId: 'son' }],
   ])('reads %s from “%s”', (field, text, change) => {
-    expect(readManyChange(field, text, lists)).toEqual({ change })
+    expect(readManyChange(field, { text }, lists)).toEqual({ change })
   })
 
   it.each<[ManyField, string]>([
@@ -51,17 +60,57 @@ describe('reading the change of many', () => {
     ['finish', ''],
     ['period', ''],
   ])('has nothing to give for %s “%s”', (field, text) => {
-    expect(readManyChange(field, text, lists)).toBeUndefined()
+    expect(readManyChange(field, { text }, lists)).toBeUndefined()
   })
 
   it('says why a period cannot be read', () => {
-    expect(readManyChange('period', '2026-11..2026-06', lists)).toEqual({
+    expect(readManyChange('period', { text: '2026-11..2026-06' }, lists)).toEqual({
       reason: expect.stringContaining('The last month is before the first') as string,
     })
   })
 
   it('offers no archived name and no category that only the app gives', () => {
-    expect(pickableNames('category', lists)).toEqual([lists.category[0]])
-    expect(pickableNames('wallet', lists)).toEqual([lists.wallet[0]])
+    expect(pickableNames('category', lists)).toEqual([{ id: 'food', name: 'Food' }])
+    expect(pickableNames('wallet', lists)).toEqual([{ id: 'cash', name: 'Cash' }])
+  })
+})
+
+describe('categories of the same name', () => {
+  const others: ManyLists = {
+    ...lists,
+    category: [
+      category('food', 'Food'),
+      category('other-out', 'Other'),
+      category('other-in', 'other', { kind: 'income' }),
+      category('other-food', 'Other', { parent_id: 'food' }),
+      category('commission', 'Commission'),
+      category('own-commission', 'Commission'),
+      category('gym', 'Food', { archived: 1 }),
+    ],
+  }
+
+  it('say what tells them apart, and only they do', () => {
+    expect(pickableNames('category', others)).toEqual([
+      { id: 'food', name: 'Food' },
+      { id: 'other-out', name: 'Other (expense)' },
+      { id: 'other-in', name: 'other (income)' },
+      { id: 'other-food', name: 'Other (Food, expense)' },
+      { id: 'commission', name: 'Commission (built in)' },
+      { id: 'own-commission', name: 'Commission (expense)' },
+    ])
+  })
+
+  it('are never chosen by the bare name', () => {
+    expect(readManyChange('category', { text: 'Other' }, others)).toBeUndefined()
+    expect(readManyChange('category', { text: 'Commission' }, others)).toBeUndefined()
+  })
+
+  it('are read by the one that was picked, whatever its text', () => {
+    expect(
+      readManyChange('category', { text: 'other (income)', pickedId: 'other-in' }, others),
+    ).toEqual({ change: { categoryId: 'other-in' } })
+    expect(readManyChange('category', { text: 'Other', pickedId: 'other-food' }, others)).toEqual({
+      change: { categoryId: 'other-food' },
+    })
   })
 })

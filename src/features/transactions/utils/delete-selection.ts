@@ -9,6 +9,7 @@ import { leaveBatch, returnToBatch } from './batch-actions'
 import { chooseTransaction } from './choose-transaction'
 import { listedIds } from './focus-list'
 import { returnLine } from './receipt-actions'
+import { unlessInProgress } from './in-progress'
 import { leaveSelection } from './select-rows'
 
 /** The row that the current one gives its place to when the selected ones go. */
@@ -21,38 +22,45 @@ function rowAfter(ids: string[]) {
 
 export async function deleteSelection() {
   const { ids } = useSelection.getState()
+  await unlessInProgress(ids, () =>
+    attempt('Could not delete the transactions', () => deleteWithUndo(ids)),
+  )
+}
+
+async function deleteWithUndo(ids: string[]) {
+  const { listNumber } = useSelection.getState()
   const next = rowAfter(ids)
-  await attempt('Could not delete the transactions', async () => {
-    const deleted = await deleteMany(ids)
-    const { transactions, transfers } = deleted
-    const gone = new Set([
-      ...transactions.map(({ row }) => row.id),
-      ...transfers.flatMap(({ rows }) => rows.map(({ id }) => id)),
-    ])
-    const count = transactions.length + transfers.length
-    const places = useBatch
-      .getState()
-      .ids.flatMap((id, place) => (gone.has(id) ? { id, place } : []))
-    leaveBatch([...gone])
-    if (gone.has(useList.getState().chosen ?? '')) {
-      if (next) {
-        chooseTransaction(next)
-      } else {
-        useList.setState({ chosen: undefined })
-      }
+  const deleted = await deleteMany(ids)
+  const { transactions, transfers } = deleted
+  const gone = new Set([
+    ...transactions.map(({ row }) => row.id),
+    ...transfers.flatMap(({ rows }) => rows.map(({ id }) => id)),
+  ])
+  const count = transactions.length + transfers.length
+  const places = useBatch.getState().ids.flatMap((id, place) => (gone.has(id) ? { id, place } : []))
+  leaveBatch([...gone])
+  // The list may have become another one meanwhile, with a selection of its own.
+  const isSameList = useSelection.getState().listNumber === listNumber
+  if (gone.has(useList.getState().chosen ?? '')) {
+    if (next && isSameList) {
+      chooseTransaction(next)
+    } else {
+      useList.setState({ chosen: undefined })
     }
+  }
+  if (isSameList) {
     leaveSelection()
-    const openReceipt = transactions.find(({ receipt }) => receipt?.wasOpen)?.receipt
-    showMessage(count === 1 ? 'Transaction deleted.' : `${count} transactions deleted.`, () =>
-      undo(async () => {
-        await returnLine(
-          openReceipt,
-          async () => (await restoreMany(deleted)) === openReceipt?.row.id,
-        )
-        for (const { id, place } of places) {
-          returnToBatch(id, place)
-        }
-      }),
-    )
-  })
+  }
+  const openReceipt = transactions.find(({ receipt }) => receipt?.wasOpen)?.receipt
+  showMessage(count === 1 ? 'Transaction deleted.' : `${count} transactions deleted.`, () =>
+    undo(async () => {
+      await returnLine(
+        openReceipt,
+        async () => (await restoreMany(deleted)) === openReceipt?.row.id,
+      )
+      for (const { id, place } of places) {
+        returnToBatch(id, place)
+      }
+    }),
+  )
 }

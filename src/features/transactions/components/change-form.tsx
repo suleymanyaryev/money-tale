@@ -9,6 +9,7 @@ import {
   readManyChange,
   type ManyField,
   type ManyLists,
+  type TypedValue,
 } from '../logic/many-fields'
 import { matchCount } from '../logic/matches-total'
 import { useSelection } from '../stores/selection'
@@ -27,14 +28,14 @@ interface ChangeFormProps {
 export function ChangeForm({ rows, lists }: ChangeFormProps) {
   const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
   const [field, setField] = useState<ManyField>('category')
-  const [text, setText] = useState('')
+  const [value, setValue] = useState<TypedValue>({ text: '' })
   // A period is not refused while it is still being typed.
   const [isLeft, setIsLeft] = useState(false)
   const [refusals, setRefusals] = useState<Refusal[]>([])
   const [isBusy, setIsBusy] = useState(false)
   const changeAsked = useSelection((state) => state.changeAsked)
   const { label, named, empty, ...texts } = manyFields[field]
-  const read = readManyChange(field, text, lists)
+  const read = readManyChange(field, value, lists)
   const refusedNow = refusals.filter((refusal) => rows.some(({ id }) => id === refusal.id))
 
   useEffect(() => {
@@ -46,17 +47,17 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
     useSelection.setState({ changeAsked: false })
   }, [changeAsked])
 
-  function write(next: string) {
-    setText(next)
+  function write(text: string, pickedId?: string) {
+    setValue({ text, pickedId })
     setIsLeft(false)
     setRefusals([])
   }
 
-  async function change(value: ManyChange, messages: typeof texts) {
+  async function change(given: ManyChange, messages: typeof texts) {
     setIsBusy(true)
     const refused = await changeSelection(
       rows.map(({ id }) => id),
-      value,
+      given,
       messages,
     )
     setIsBusy(false)
@@ -100,7 +101,8 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           label={label}
           noun={named.list}
           names={pickableNames(named.list, lists)}
-          text={text}
+          text={value.text}
+          isRead={read !== undefined}
           onText={write}
         />
       )}
@@ -108,7 +110,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
         <Select
           ref={valueRef}
           label={label}
-          value={text}
+          value={value.text}
           onChange={(event) => write(event.target.value)}
         >
           <option value="">Choose</option>
@@ -125,7 +127,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           placeholder={field === 'period' ? '2026-06..2026-11' : undefined}
           autoComplete="off"
           error={isLeft ? read?.reason : undefined}
-          value={text}
+          value={value.text}
           onChange={(event) => write(event.target.value)}
           onBlur={() => setIsLeft(true)}
         />

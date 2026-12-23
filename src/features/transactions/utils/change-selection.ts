@@ -6,41 +6,45 @@ import { matchCount } from '../logic/matches-total'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusList } from './focus-list'
-import { selectIds } from './select-rows'
+import { unlessInProgress } from './in-progress'
+import { bringSelectionBack } from './select-rows'
 
 /** Returns who refused. Nothing is changed then, and the keyboard stays where it is. */
-export async function changeSelection(
-  ids: string[],
-  change: ManyChange,
-  { done, already }: ChangeTexts,
-) {
-  const { listNumber } = useSelection.getState()
+export async function changeSelection(ids: string[], change: ManyChange, texts: ChangeTexts) {
   let refusals: Refusal[] = []
-  await attempt('Could not change the transactions', async () => {
-    const result = await changeMany(ids, change)
-    refusals = result.refusals
-    if (refusals.length > 0) {
-      return
-    }
-    // On a phone the form is over the list.
-    useList.setState({ paneOpen: false })
-    focusList()
-    const { changed } = result
-    if (changed.length === 0) {
-      showMessage(already)
-      return
-    }
-    const count = matchCount(changed.map(({ after }) => ({ transferId: after.row.transfer_id })))
-    const noun = count === 1 ? 'transaction' : 'transactions'
-    showMessage(`${done} ${count.toLocaleString('en-US')} ${noun}.`, () =>
-      undo(async () => {
-        await undoChangeMany(changed)
-        // In another list these rows may not show, and what does not show is never selected.
-        if (useSelection.getState().listNumber === listNumber) {
-          selectIds(ids)
-        }
-      }),
-    )
-  })
+  await unlessInProgress(ids, () =>
+    attempt('Could not change the transactions', async () => {
+      refusals = await changeWithUndo(ids, change, texts)
+    }),
+  )
   return refusals
+}
+
+async function changeWithUndo(ids: string[], change: ManyChange, { done, already }: ChangeTexts) {
+  const { listNumber } = useSelection.getState()
+  const { refusals, changed } = await changeMany(ids, change)
+  if (refusals.length > 0) {
+    return refusals
+  }
+  // On a phone the form is over the list.
+  useList.setState({ paneOpen: false })
+  focusList()
+  if (changed.length === 0) {
+    showMessage(already)
+    return []
+  }
+  const count = matchCount(changed.map(({ after }) => ({ transferId: after.row.transfer_id })))
+  const noun = count === 1 ? 'transaction' : 'transactions'
+  showMessage(`${done} ${count.toLocaleString('en-US')} ${noun}.`, () =>
+    undo(async () => {
+      await undoChangeMany(changed)
+      if (useSelection.getState().listNumber === listNumber) {
+        bringSelectionBack(
+          ids,
+          changed.map(({ after }) => after.row.id),
+        )
+      }
+    }),
+  )
+  return []
 }

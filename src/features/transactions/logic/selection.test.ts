@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MonthTransaction } from './day-cards'
 import { dayEntries } from './day-entries'
-import { extended, idsOfStop, leftOver, toggled } from './selection'
+import { extended, idsOfStop, selectedOf, toggled } from './selection'
 
 const row = (id: string, extra: Partial<MonthTransaction> = {}) =>
   ({
@@ -73,11 +73,18 @@ it('extends with what is not selected yet, and never deselects', () => {
 })
 
 describe('when the list changes', () => {
-  it('drops a row that has left it', () => {
-    expect(leftOver(['a', 'b'], new Set(['a', 'b']), new Set(['b', 'c']))).toEqual(['b'])
+  it('drops a row that is not listed', () => {
+    expect(selectedOf(new Set(['b', 'c']), { ids: ['a', 'b'], awaited: [] })).toEqual({
+      ids: ['b'],
+      awaited: [],
+    })
   })
 
-  it('keeps one that is still to come, as after an undo', () => {
-    expect(leftOver(['a', 'back'], new Set(['a']), new Set(['a']))).toEqual(['a', 'back'])
+  it('takes an awaited row once it is listed', () => {
+    const before = { ids: ['a'], awaited: ['back', 'late'] }
+    expect(selectedOf(new Set(['a', 'back']), before)).toEqual({
+      ids: ['a', 'back'],
+      awaited: ['late'],
+    })
   })
 })

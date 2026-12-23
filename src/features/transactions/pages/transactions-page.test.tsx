@@ -96,67 +96,68 @@ interface RowQuery {
 vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
-  return {
-    useLiveAnswer: () => ({ rows: undefined, isCurrent: true }),
-    useLiveQuery: (query: object | undefined) => {
-      useSyncExternalStore(live.subscribe, () => live.state.version)
-      if (!query) {
-        return
-      }
-      if (query instanceof Object && 'setting' in query) {
-        const value = stored.settings[query.setting as string]
-        return value === undefined ? [] : [{ value }]
-      }
-      const name = Object.keys(queries).find(
-        (key) => queries[key as keyof typeof queries] === query,
+  const useLiveQuery = (query: object | undefined) => {
+    // The compiler would keep the answer of a query after the stored rows change.
+    'use no memo'
+    useSyncExternalStore(live.subscribe, () => live.state.version)
+    if (!query) {
+      return
+    }
+    if (query instanceof Object && 'setting' in query) {
+      const value = stored.settings[query.setting as string]
+      return value === undefined ? [] : [{ value }]
+    }
+    const name = Object.keys(queries).find((key) => queries[key as keyof typeof queries] === query)
+    if (name === 'openReceipt') {
+      const open = stored.openReceipt
+      // A live query returns the ids as JSON text.
+      return open
+        ? [
+            {
+              ...open,
+              personIds: JSON.stringify(open.personIds),
+              tagIds: JSON.stringify(open.tagIds),
+            },
+          ]
+        : []
+    }
+    if (name) {
+      return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
+    }
+    const { month, walletId, ids, partIds, receiptId, receiptIds, linesOf, purchasesOf } =
+      query as RowQuery
+    if (purchasesOf !== undefined) {
+      return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
+    }
+    if (partIds) {
+      const transferOf = (row: object) => 'transferId' in row && row.transferId
+      const transfers = stored.rows
+        ?.filter(({ id }) => partIds.includes(id))
+        .map((row) => transferOf(row))
+        .filter(Boolean)
+      return stored.rows?.filter(
+        (row) => partIds.includes(row.id) || transfers!.includes(transferOf(row)),
       )
-      if (name === 'openReceipt') {
-        const open = stored.openReceipt
-        // A live query returns the ids as JSON text.
-        return open
-          ? [
-              {
-                ...open,
-                personIds: JSON.stringify(open.personIds),
-                tagIds: JSON.stringify(open.tagIds),
-              },
-            ]
-          : []
-      }
-      if (name) {
-        return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
-      }
-      const { month, walletId, ids, partIds, receiptId, receiptIds, linesOf, purchasesOf } =
-        query as RowQuery
-      if (purchasesOf !== undefined) {
-        return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
-      }
-      if (partIds) {
-        const transferOf = (row: object) => 'transferId' in row && row.transferId
-        const transfers = stored.rows
-          ?.filter(({ id }) => partIds.includes(id))
-          .map((row) => transferOf(row))
-          .filter(Boolean)
-        return stored.rows?.filter(
-          (row) => partIds.includes(row.id) || transfers!.includes(transferOf(row)),
+    }
+    if (receiptIds) {
+      return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
+    }
+    if (linesOf) {
+      return stored.rows?.filter(
+        (row) => 'receiptId' in row && linesOf.includes(row.receiptId as string),
+      )
+    }
+    return receiptId === undefined
+      ? stored.rows?.filter((row) =>
+          ids
+            ? ids.includes(row.id)
+            : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
         )
-      }
-      if (receiptIds) {
-        return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
-      }
-      if (linesOf) {
-        return stored.rows?.filter(
-          (row) => 'receiptId' in row && linesOf.includes(row.receiptId as string),
-        )
-      }
-      return receiptId === undefined
-        ? stored.rows?.filter((row) =>
-            ids
-              ? ids.includes(row.id)
-              : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
-          )
-        : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId)
-    },
+      : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId)
+  }
+  return {
+    useLiveQuery,
+    useLiveAnswer: (query: object | undefined) => ({ rows: useLiveQuery(query), isCurrent: true }),
   }
 })
 const saveSetting = vi.hoisted(() => vi.fn())
@@ -250,7 +251,8 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
   useSearch: () => ({}),
-  useRouterState: () => false,
+  useRouterState: ({ select }: { select: (state: object) => unknown }) =>
+    select({ location: { pathname: '/', search: {} } }),
 }))
 
 const wallet = (id: string, name: string, balance: number, extra = {}) => ({
@@ -7274,7 +7276,7 @@ describe('a saved receipt', () => {
     render(<WithCommands />)
     expect(receiptRow().textContent).toMatch(/Ak gaya\s*2 lines\s*−20.00 TMT/)
     await prefix(user, '1')
-    await user.keyboard('jj')
+    await user.keyboard('j')
     expect(hasFocus(receiptRow())).toBe(true)
     expect(isUnfolded()).toBe('false')
     await user.keyboard('j')
@@ -7301,8 +7303,7 @@ describe('a saved receipt', () => {
   it('shows the add pane while its row has the keyboard, and is not deleted by prefix d', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
-    await prefix(user, '1')
-    await user.keyboard('j')
+    await user.click(rowOf(todayCard, /5.00/))
     expect(pane()).toBeTruthy()
     scrollIntoView.mockClear()
     await user.keyboard('j')
@@ -7421,7 +7422,7 @@ describe('a saved receipt', () => {
       </>,
     )
     await prefix(user, '1')
-    await user.keyboard('jj{Meta>}k{/Meta}')
+    await user.keyboard('j{Meta>}k{/Meta}')
     await user.keyboard('continue{Enter}')
     expect(receipts.continueReceipt).toHaveBeenCalledWith('r1')
     expect(receiptLines()).toHaveLength(2)

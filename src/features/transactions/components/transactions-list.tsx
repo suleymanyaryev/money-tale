@@ -164,8 +164,8 @@ export function TransactionsList({
     boxRef.current?.querySelector(`#${rowId}`)?.scrollIntoView({ block: 'nearest' })
   }, [gridRowId, gridRowShows])
 
-  function moveBy(step: 1 | -1) {
-    const stop = stepFrom(step)
+  function moveBy(step: 1 | -1, focused: string) {
+    const stop = stepFrom(step, focused)
     if (stop === stops.at(-1)) {
       matches?.drawMore()
     }
@@ -178,10 +178,11 @@ export function TransactionsList({
   }
 
   /** Selects the row it leaves and the one it reaches. */
-  function extendBy(step: 1 | -1) {
-    const left = isListed ? currentStop : undefined
-    const reached = moveBy(step)
-    extendSelection([left, reached].flatMap((stop) => (stop ? idsOf(stop) : [])))
+  function extendBy(step: 1 | -1, focused: string) {
+    const reached = moveBy(step, focused)
+    extendSelection(
+      [isListed ? currentStop : focused, reached].flatMap((stop) => (stop ? idsOf(stop) : [])),
+    )
   }
 
   /** Enter and the keys of the selection. Returns whether the key was one of them. */
@@ -213,7 +214,7 @@ export function TransactionsList({
     const previous = matchesShortcut(event, 'arrowup') || matchesShortcut(event, 'k')
     if (next || previous) {
       const step = next ? 1 : -1
-      ;(event.shiftKey ? extendBy : moveBy)(step)
+      ;(event.shiftKey ? extendBy : moveBy)(step, (event.target as HTMLElement).id)
     } else if (onRowKey(event)) {
       // It has done what the key is for.
     } else if (matches && matchesShortcut(event, 'escape')) {

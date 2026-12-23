@@ -53,13 +53,16 @@ vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.f
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))
 const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
 vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
+const page = vi.hoisted(() => ({ pathname: '/' }))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
-  useRouterState: () => false,
+  useRouterState: ({ select }: { select: (state: object) => unknown }) =>
+    select({ location: { pathname: page.pathname, search: {} } }),
 }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {
+  page.pathname = '/'
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
   stepReceiptDate.mockReset()
@@ -199,6 +202,19 @@ describe('prefix d', () => {
     cleanup()
 
     usePaneStore.setState({ activeNumber: 2 })
+    renderHook(() => useTransactionsCommands())
+    expect(deleting()).toEqual([])
+  })
+
+  it('is not offered on another page, whose palette would delete what does not show', () => {
+    page.pathname = '/wallets'
+    usePaneStore.setState({ activeNumber: 2 })
+    useGrid.setState({ selected: { rowId: 't1', col: 0 } })
+    renderHook(() => useTransactionsCommands())
+    expect(deleting()).toEqual([])
+    cleanup()
+
+    useList.setState({ chosen: 'a' })
     renderHook(() => useTransactionsCommands())
     expect(deleting()).toEqual([])
   })

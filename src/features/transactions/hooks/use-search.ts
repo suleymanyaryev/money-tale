@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { addFilters, type Filter, type FilterLists } from '../logic/filters'
 import { readSearchLine, withoutText } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
@@ -22,9 +23,14 @@ export function useSearch(names: {
   // Text applies while it is typed.
   const { text } = readSearchLine(draft, lists, false)
   const applied: Filter[] = text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
-  const { matches, isSettled } = useMatches(applied)
+  const matches = useMatches(applied)
+  const isOn = matches !== undefined
+  useEffect(() => {
+    useSearchLine.setState({ isOn })
+    return () => useSearchLine.setState({ isOn: false })
+  }, [isOn])
   /** For the form, which has the typed text among its filters. */
   const editApplied = (next: Filter[]) => edit(next, withoutText(draft, lists))
 
-  return { lists, filters, edit, applied, editApplied, matches, isSettled }
+  return { lists, filters, edit, applied, editApplied, matches }
 }

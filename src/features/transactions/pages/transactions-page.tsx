@@ -15,7 +15,7 @@ import {
 } from '@/db/transactions'
 import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
-import { useLiveQuery } from '@/db/use-live-query'
+import { useLiveAnswer, useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useMainCurrency } from '@/features/currencies'
 import { walletsTotal } from '@/features/wallets'
@@ -36,10 +36,11 @@ import { dayCards } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
 import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useForgetChosen } from '../hooks/use-forget-chosen'
 import { useReceipts } from '../hooks/use-receipts'
 import { useSearch } from '../hooks/use-search'
 import { useSelected } from '../hooks/use-selected'
-import { useTransactions } from '../hooks/use-transactions'
+import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
@@ -60,7 +61,7 @@ export function TransactionsPage() {
   const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
-  const listed = useLiveQuery(ratesQuery)
+  const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
   const openReceipt = useTransactions(openReceiptQuery)
@@ -78,10 +79,11 @@ export function TransactionsPage() {
   const newId = receipt ? newLineId : newSingleId
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
-  const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
+  const ofMonth = useLiveAnswer(transactionsOfMonthQuery(month, shownWallet?.id))
+  const rows = ofMonth.rows?.map((row) => withLinkIds(row))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
-  const { matches, isSettled, filters, lists, edit, applied, editApplied } = useSearch({
+  const { matches, filters, lists, edit, applied, editApplied } = useSearch({
     category: categories,
     item: items,
     person: people,
@@ -92,9 +94,15 @@ export function TransactionsPage() {
   })
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
-  const selected = useSelected(
-    matches ? matches.found : rows,
-    matches?.key ?? `${month} ${shownWallet?.id}`,
+  const listed = {
+    key: matches?.key ?? `${month} ${shownWallet?.id}`,
+    rows: matches ? matches.found : rows,
+    isSettled: matches?.isSettled ?? ofMonth.isCurrent,
+  }
+  const selected = useSelected(listed.rows, listed.key)
+  useForgetChosen(
+    chosenRows?.find(({ id }) => id === chosenId),
+    listed,
   )
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
@@ -114,7 +122,7 @@ export function TransactionsPage() {
     !lastProductCategoryRows ||
     !lastUnitRows ||
     !rates ||
-    !listed ||
+    !listedRates ||
     !main ||
     !rows ||
     !chosenRows ||
@@ -126,7 +134,7 @@ export function TransactionsPage() {
 
   const names = { people, tags, events, shops, units, products }
 
-  const rateList = { main: main.code, entries: listed }
+  const rateList = { main: main.code, entries: listedRates }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -176,7 +184,7 @@ export function TransactionsPage() {
                 />
               }
               matches={matches}
-              isSettled={isSettled}
+              isSettled={listed.isSettled}
               selection={new Set(selected.map(({ id }) => id))}
               onClearSearch={() => {
                 void edit([])
