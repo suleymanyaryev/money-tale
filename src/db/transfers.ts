@@ -124,37 +124,40 @@ export interface TransferChange extends Partial<Omit<TransferDraft, 'amountIn' |
 
 /** Changes every row that a value stands in, so the halves and the fee never drift apart. */
 export const changeTransfer = (transferId: string, changes: TransferChange) =>
-  powerSync.writeTransaction(async (tx) => {
-    assertNotEmptied(changes)
-    const old = await readTransfer(tx, transferId)
-    const fromWalletId = changes.fromWalletId ?? old.out.wallet_id
-    const toWalletId = changes.toWalletId ?? old.into.wallet_id
-    if (fromWalletId === toWalletId) {
-      throw new IntegrityError(sameWalletReason)
-    }
-    const from = await changedWallet(tx, old.out.wallet_id, fromWalletId)
-    const to = await changedWallet(tx, old.into.wallet_id, toWalletId)
-    await assertAllExist(tx, tagLinks, changes.tagIds)
+  powerSync.writeTransaction((tx) => updateTransfer(tx, transferId, changes))
 
-    const oneCurrency = from.currency === to.currency
-    const amountOut =
-      changes.amountOut ?? (oneCurrency && changes.amountIn ? changes.amountIn : -old.out.amount)
-    const amountIn = changes.amountIn ?? (oneCurrency ? amountOut : old.into.amount)
-    if (amountOut !== amountIn && oneCurrency) {
-      throw new IntegrityError(unequalReason(from.currency))
-    }
+/** Changes inside a write that does more. */
+export async function updateTransfer(tx: WriteTx, transferId: string, changes: TransferChange) {
+  assertNotEmptied(changes)
+  const old = await readTransfer(tx, transferId)
+  const fromWalletId = changes.fromWalletId ?? old.out.wallet_id
+  const toWalletId = changes.toWalletId ?? old.into.wallet_id
+  if (fromWalletId === toWalletId) {
+    throw new IntegrityError(sameWalletReason)
+  }
+  const from = await changedWallet(tx, old.out.wallet_id, fromWalletId)
+  const to = await changedWallet(tx, old.into.wallet_id, toWalletId)
+  await assertAllExist(tx, tagLinks, changes.tagIds)
 
-    const { date = old.out.date, note = old.out.note } = changes
-    const out = await changeRow(tx, old.out, { date, wallet: from, amount: -amountOut, note })
-    const into = await changeRow(tx, old.into, { date, wallet: to, amount: amountIn, note })
-    if (changes.tagIds) {
-      await setLinks(tx, tagLinks, out.id, changes.tagIds)
-      await setLinks(tx, tagLinks, into.id, changes.tagIds)
-    }
+  const oneCurrency = from.currency === to.currency
+  const amountOut =
+    changes.amountOut ?? (oneCurrency && changes.amountIn ? changes.amountIn : -old.out.amount)
+  const amountIn = changes.amountIn ?? (oneCurrency ? amountOut : old.into.amount)
+  if (amountOut !== amountIn && oneCurrency) {
+    throw new IntegrityError(unequalReason(from.currency))
+  }
 
-    const fee = await changeFee(tx, old, { fee: changes.fee, date, wallet: from })
-    return { out, into, fee }
-  })
+  const { date = old.out.date, note = old.out.note } = changes
+  const out = await changeRow(tx, old.out, { date, wallet: from, amount: -amountOut, note })
+  const into = await changeRow(tx, old.into, { date, wallet: to, amount: amountIn, note })
+  if (changes.tagIds) {
+    await setLinks(tx, tagLinks, out.id, changes.tagIds)
+    await setLinks(tx, tagLinks, into.id, changes.tagIds)
+  }
+
+  const fee = await changeFee(tx, old, { fee: changes.fee, date, wallet: from })
+  return { out, into, fee }
+}
 
 function assertNotEmptied(changes: TransferChange) {
   if (changes.date === '') {
