@@ -3,7 +3,7 @@ import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
 import { appSchema } from './schema'
 import { quickLineTextKey, rememberedWalletKey } from './setting-keys'
-import { metaQuery, saveSetting, settingQuery, writeSetting } from './settings'
+import { metaQuery, readSetting, saveSetting, settingQuery, writeSetting } from './settings'
 
 /** Device settings and the facts about this database stay here. A later table is backed up by default. */
 const deviceTables = new Set(['settings', 'app_meta'])
@@ -33,10 +33,13 @@ export function takeBackupData() {
     for (const { viewName } of backupTables) {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
+    const wasChanged = (await readSetting(tx, changedKey)) === '1'
     await writeSetting(tx, changedKey, '0')
-    return { databaseVersion: await readVersion(tx), tables }
+    return { databaseVersion: await readVersion(tx), tables, wasChanged }
   })
 }
+
+export const noteChange = () => saveSetting(changedKey, '1')
 
 export const saveLastBackup = (madeAt: string) => saveSetting(lastBackupKey, madeAt)
 
@@ -49,7 +52,7 @@ export function watchForChanges() {
     {
       onChange: async ({ changedTables }) => {
         if (changedTables.every((name) => !name.endsWith('local_app_meta'))) {
-          await saveSetting(changedKey, '1')
+          await noteChange()
         }
       },
     },
@@ -117,10 +120,4 @@ export const reminderQuery = db.selectNoFrom([
   metaQuery('created_at').as('createdAt'),
 ])
 
-export async function readLastBackup() {
-  const row = await powerSync.getOptional<{ value: string }>(
-    'SELECT value FROM settings WHERE id = ?',
-    [lastBackupKey],
-  )
-  return row?.value
-}
+export const readLastBackup = () => readSetting(powerSync, lastBackupKey)

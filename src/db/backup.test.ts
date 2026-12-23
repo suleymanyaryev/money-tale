@@ -5,6 +5,7 @@ import {
   holdsNoData,
   lastBackupQuery,
   takeBackupData,
+  noteChange,
   readLastBackup,
   reminderDaysQuery,
   reminderQuery,
@@ -94,6 +95,18 @@ describe('takeBackupData', () => {
     const [{ tables }] = await Promise.all([reading, writing])
 
     expect(tables.wallets).toEqual([])
+  })
+})
+
+describe('the change since the last backup, around a backup', () => {
+  it('is told of by the reading that turns it off, and can be noted again', async () => {
+    await noteChange()
+
+    expect((await takeBackupData()).wasChanged).toBe(true)
+    expect((await takeBackupData()).wasChanged).toBe(false)
+
+    await noteChange()
+    expect((await takeBackupData()).wasChanged).toBe(true)
   })
 })
 

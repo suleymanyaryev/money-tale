@@ -11,6 +11,7 @@ const stored = vi.hoisted(() => ({
 const saveReminderDays = vi.hoisted(() => vi.fn<(days: string) => Promise<void>>())
 const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
+const noteChange = vi.hoisted(() => vi.fn<() => Promise<void>>())
 const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: string) => void>())
 
 vi.mock('@/db/use-live-query', () => ({
@@ -22,6 +23,7 @@ vi.mock('@/db/backup', () => ({
   saveReminderDays,
   takeBackupData,
   saveLastBackup,
+  noteChange,
 }))
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
@@ -37,6 +39,7 @@ beforeEach(() => {
   saveReminderDays.mockReset().mockResolvedValue()
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables })
   saveLastBackup.mockReset().mockResolvedValue()
+  noteChange.mockReset().mockResolvedValue()
   downloadFile.mockReset()
   useUndoStore.setState({ message: undefined })
 })
@@ -89,6 +92,23 @@ describe('the Backup group of Settings', () => {
 
     await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
     expect(downloadFile).not.toHaveBeenCalled()
+    expect(saveLastBackup).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['still noted', true, 1],
+    ['not made up', false, 0],
+  ])('leaves a change %s when the download cannot start', async (_, wasChanged, noted) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    takeBackupData.mockResolvedValue({ databaseVersion: 5, tables, wasChanged })
+    downloadFile.mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
+    expect(noteChange).toHaveBeenCalledTimes(noted)
     expect(saveLastBackup).not.toHaveBeenCalled()
   })
 })

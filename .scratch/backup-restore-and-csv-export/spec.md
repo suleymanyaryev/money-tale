@@ -95,7 +95,7 @@ The app lives at one permanent hosted address. I install it from there on the la
 - The database version travels in the top of the file, not as `app_meta` rows.
 - All tables are read in one write transaction that also turns "changed since the last backup" off, so the file is one moment of the data and a change that it lacks turns the flag on again.
 - The file name is `money-tale-<today>.json`. The safety copy is `money-tale-<today>-before-restore.json` (settled).
-- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup. The flag is already off from reading the tables.
+- Downloading is a plain browser download. The app cannot know whether the user kept the file, so starting the download counts as the backup: it sets the time of the last backup. The flag is already off from reading the tables, and goes on again if the file cannot be made or its download cannot start.
 
 ### Reading and checking a file
 
