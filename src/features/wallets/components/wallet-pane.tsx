@@ -6,7 +6,7 @@ import { WalletForm, type WalletFormProps } from './wallet-form'
 
 interface WalletPaneProps extends WalletFormProps {
   /** Missing for a new wallet. */
-  wallet?: WalletFormProps['wallet'] & { archived?: number }
+  wallet?: WalletFormProps['wallet'] & { balance: number; archived?: number }
   onBringBack?: () => void
   onCount?: (counted: number) => Promise<void>
 }

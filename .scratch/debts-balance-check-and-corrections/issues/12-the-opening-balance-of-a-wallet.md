@@ -6,10 +6,10 @@ Spec: none of its sections. Found while building ticket 09.
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The "Opening balance" field shows the stored opening balance; the pane still shows the current balance beside the name
-- [ ] Saving the form with nothing edited, or with only the name edited, leaves the balance of a wallet with transactions as it is
-- [ ] Changing the opening balance moves the balance by the same difference
-- [ ] A new wallet, and a wallet with no transactions, work as before
-- [ ] A test on real SQLite, and a page test with a wallet whose balance differs from its opening balance
+- [x] The "Opening balance" field shows the stored opening balance; the pane still shows the current balance beside the name
+- [x] Saving the form with nothing edited, or with only the name edited, leaves the balance of a wallet with transactions as it is
+- [x] Changing the opening balance moves the balance by the same difference
+- [x] A new wallet, and a wallet with no transactions, work as before
+- [x] A test on real SQLite, and a page test with a wallet whose balance differs from its opening balance

@@ -62,10 +62,17 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 
-const wallet = (id: string, name: string, currency: string, balance: number) => ({
+const wallet = (
+  id: string,
+  name: string,
+  currency: string,
+  balance: number,
+  openingBalance = balance,
+) => ({
   id,
   name,
   currency,
+  openingBalance,
   balance,
   archived: 0,
 })
@@ -301,8 +308,8 @@ describe('the form for a new wallet', () => {
 })
 
 describe('the form for an existing wallet', () => {
-  it('shows its values and balance, and saves a correction to the same wallet', async () => {
-    stored.wallets = [wallet('1', 'Cash', 'USD', -184_050)]
+  it('shows its values, and saves a changed opening balance to the same wallet', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'USD', 500, -184_050)]
     const user = userEvent.setup()
     render(<WalletsPage />)
     await user.click(screen.getByRole('button', { name: /Cash/ }))
@@ -320,6 +327,33 @@ describe('the form for an existing wallet', () => {
       name: 'Cash',
       currency: 'USD',
       openingBalance: 2000,
+    })
+  })
+
+  it('shows the balance beside the name, and saves the opening balance it had', async () => {
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 7500, 10_000)]
+    saveWallet.mockResolvedValue('1')
+    const user = userEvent.setup()
+    render(<WalletsPage />)
+    await user.click(screen.getByRole('button', { name: /Cash/ }))
+
+    const pane = within(screen.getByRole('region', { name: 'Wallet' }))
+    expect(pane.getByText('75.00 TMT')).toBeTruthy()
+    expect(pane.getByLabelText<HTMLInputElement>('Opening balance').value).toBe('100.00')
+
+    await user.click(pane.getByRole('button', { name: 'Save' }))
+    expect(saveWallet).toHaveBeenLastCalledWith({
+      id: '1',
+      name: 'Cash',
+      currency: 'TMT',
+      openingBalance: 10_000,
+    })
+    await user.type(pane.getByLabelText('Name'), 's{Enter}')
+    expect(saveWallet).toHaveBeenLastCalledWith({
+      id: '1',
+      name: 'Cashs',
+      currency: 'TMT',
+      openingBalance: 10_000,
     })
   })
 

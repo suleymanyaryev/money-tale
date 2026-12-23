@@ -13,18 +13,18 @@ export const New = meta.story()
 
 export const Existing = meta.story({
   args: {
-    wallet: { name: 'Home Balance', currency: 'USD', balance: 650_000 },
+    wallet: { name: 'Home Balance', currency: 'USD', openingBalance: 500_000, balance: 650_000 },
     canMoveUp: true,
     canMoveDown: true,
   },
 })
 
 export const Overdrawn = meta.story({
-  args: { wallet: { name: 'Card', currency: 'TMT', balance: -184_050 } },
+  args: { wallet: { name: 'Card', currency: 'TMT', openingBalance: 0, balance: -184_050 } },
 })
 
 export const RefusedAmount = meta.story({
-  args: { wallet: { name: 'Cash', currency: 'TMT', balance: 0 } },
+  args: { wallet: { name: 'Cash', currency: 'TMT', openingBalance: 0, balance: 0 } },
   play: async ({ canvas, userEvent }) => {
     const balance = canvas.getByLabelText('Opening balance')
     await userEvent.clear(balance)
@@ -51,12 +51,14 @@ export const UsedName = meta.story({
 })
 
 export const Archived = meta.story({
-  args: { wallet: { name: 'Old card', currency: 'USD', balance: 0, archived: 1 } },
+  args: {
+    wallet: { name: 'Old card', currency: 'USD', openingBalance: 0, balance: 0, archived: 1 },
+  },
 })
 
 export const CannotBeChanged = meta.story({
   args: {
-    wallet: { name: 'Cash', currency: 'TMT', balance: 0 },
+    wallet: { name: 'Cash', currency: 'TMT', openingBalance: 0, balance: 0 },
     onSave: () =>
       Promise.reject(
         new IntegrityError('An archived wallet cannot be changed. Bring it back first.'),
@@ -70,7 +72,7 @@ export const CannotBeChanged = meta.story({
 })
 
 const counted = {
-  wallet: { name: 'Cash', currency: 'TMT' as const, balance: 41_250 },
+  wallet: { name: 'Cash', currency: 'TMT' as const, openingBalance: 50_000, balance: 41_250 },
   canMoveDown: true,
   onCount: fn(async () => {}),
 }

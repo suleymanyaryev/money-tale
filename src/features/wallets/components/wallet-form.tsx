@@ -11,7 +11,7 @@ import { WalletActionBar } from './wallet-action-bar'
 
 export interface WalletFormProps {
   /** Missing for a new wallet. */
-  wallet?: { name: string; currency: CurrencyCode; balance: number }
+  wallet?: { name: string; currency: CurrencyCode; openingBalance: number }
   mainCurrency: CurrencyCode
   canMoveUp?: boolean
   canMoveDown?: boolean
@@ -34,7 +34,7 @@ export function WalletForm({
   const stored: WalletValues = {
     name: wallet?.name ?? '',
     currency: wallet?.currency ?? mainCurrency,
-    balance: wallet ? editableAmount(wallet.balance, wallet.currency) : '',
+    balance: wallet ? editableAmount(wallet.openingBalance, wallet.currency) : '',
   }
   const {
     register,
@@ -45,7 +45,6 @@ export function WalletForm({
     formState: { errors },
   } = useForm<WalletValues, unknown, WalletDraft>({
     // A field the user has not touched follows the stored wallet, which another tab may change.
-    // The balance is the opening balance until transactions exist.
     values: stored,
     resetOptions: { keepDirtyValues: true, keepErrors: true },
     resolver: checkResolver(checkWalletForm),
