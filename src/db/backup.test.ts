@@ -1,10 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { lastBackupQuery, readBackupData, saveLastBackup } from './backup'
+import { debtCategory } from '@/shared/category/built-in-categories'
+import {
+  holdsNoData,
+  lastBackupQuery,
+  readBackupData,
+  restoreBackup,
+  saveLastBackup,
+} from './backup'
 import { setMainCurrency } from './data-settings'
-import { migrations, runMigrations, type WriteTx } from './migrations'
-import { saveSetting, settingQuery } from './settings'
+import { debtBalancesQuery } from './debts'
+import { addItem } from './items'
+import { migrations, runMigrations, type Migration, type WriteTx } from './migrations'
+import { addPerson } from './people'
+import { addProduct } from './products'
+import { saveRate } from './rates'
+import { addReceiptLine, startReceipt } from './receipts'
+import { metaQuery, saveSetting, settingQuery } from './settings'
+import { addShop } from './shops'
+import { addTag } from './tags'
 import { testDb } from './test-db'
-import { saveWallet } from './wallets'
+import { addTransaction, type TransactionDraft } from './transactions'
+import { addTransfer } from './transfers'
+import { addEvent } from './events'
+import { addUnit } from './units'
+import { saveWallet, walletsQuery } from './wallets'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -80,5 +99,307 @@ describe('saveLastBackup', () => {
 
     expect(await read(lastBackupQuery)).toEqual([{ value: '2026-12-20T18:04:11.482Z' }])
     expect(await read(settingQuery('changed_since_backup'))).toEqual([{ value: '0' }])
+  })
+})
+
+/** Some of everything: a row in every backed-up table. */
+async function enterData() {
+  await setMainCurrency('TMT')
+  await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-01-01' })
+  const nagt = await saveWallet({ name: 'Nagt pul', currency: 'TMT', openingBalance: 150_025 })
+  const dollars = await saveWallet({ name: 'Доллары', currency: 'USD', openingBalance: 40_000 })
+  const potato = await addItem('potato')
+  const powder = await addItem('powder')
+  const pack = await addUnit('pack')
+  const persil = await addProduct({
+    name: 'Persil 3kg',
+    itemId: powder.id,
+    unitId: pack.id,
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+  })
+  const wife = await addPerson('wife')
+  const merdan = await addPerson('Merdan')
+  const home = await addTag('home-ag')
+  const bazaar = await addShop('Teke bazary')
+  const ramadan = await addEvent('Ramadan 2026')
+
+  const line: TransactionDraft = {
+    date: '2026-12-10',
+    walletId: nagt,
+    amount: 1164,
+    categoryId: 'commission',
+    itemId: potato.id,
+    personIds: [wife.id],
+    eventId: ramadan.id,
+    shopId: bazaar.id,
+    tagIds: [home.id],
+    note: 'at the door, "paid"',
+    toFinish: true,
+    quantity: 1500,
+    unitId: 'kg',
+    periodStart: '2026-10',
+    periodEnd: '2026-12',
+  }
+  await addTransaction(line)
+  await addTransaction({
+    ...line,
+    amount: 9750,
+    walletId: nagt,
+    itemId: powder.id,
+    productId: persil.id,
+    quantity: 2000,
+    unitId: pack.id,
+    sizeQuantity: 3000,
+    sizeUnitId: 'kg',
+    priceBeforeDiscount: 10_000,
+    originalAmount: 500,
+    originalCurrency: 'USD',
+  })
+  await addTransfer({
+    date: '2026-12-11',
+    fromWalletId: dollars,
+    toWalletId: nagt,
+    amountOut: 10_000,
+    amountIn: 195_000,
+    fee: 150,
+    tagIds: [home.id],
+    note: '',
+  })
+  const debt: TransactionDraft = {
+    date: '2026-12-10',
+    walletId: nagt,
+    amount: 0,
+    categoryId: debtCategory.id,
+    itemId: null,
+    personIds: [],
+    eventId: null,
+    shopId: null,
+    tagIds: [],
+    note: 'lent',
+    toFinish: false,
+  }
+  await addTransaction({ ...debt, amount: 5000, direction: 'out', personIds: [merdan.id] })
+  await addTransaction({
+    ...debt,
+    amount: 1200,
+    direction: 'in',
+    walletId: dollars,
+    personIds: [wife.id],
+  })
+  await startReceipt({
+    date: '2026-12-12',
+    walletId: nagt,
+    shopId: bazaar.id,
+    eventId: ramadan.id,
+    personIds: [wife.id],
+    tagIds: [home.id],
+    note: 'weekly',
+    printedTotal: 3000,
+  })
+  await addReceiptLine({ ...line, date: '2026-12-12' })
+  await addReceiptLine({ ...line, date: '2026-12-12', amount: 1800 })
+}
+
+/** The file as the app would read it back, taken from the data now in the database. */
+async function backUp(createdAt = '2026-12-20T18:04:11.482Z') {
+  const data = await readBackupData()
+  return JSON.parse(JSON.stringify({ ...data, createdAt })) as typeof data & { createdAt: string }
+}
+
+/** Every backed-up table, in an order that does not depend on how the rows got there. */
+async function everyRow() {
+  const { tables } = await readBackupData()
+  return Object.fromEntries(
+    Object.entries(tables).map(([name, rows]) => [
+      name,
+      rows.toSorted((a, b) => String(a.id).localeCompare(String(b.id))),
+    ]),
+  )
+}
+
+async function newDatabase() {
+  tx = testDb()
+  await runMigrations(tx)
+}
+
+const version = async () => (await read(metaQuery('schema_version')))[0]
+const setting = async (key: string) =>
+  ((await read(settingQuery(key))) as { value: string }[])[0]?.value
+
+describe('restoreBackup', () => {
+  it('gives an empty app the same rows in every table, and the same balances and debts', async () => {
+    await enterData()
+    const file = await backUp()
+    const rows = await everyRow()
+    const balances = await read(walletsQuery)
+    const debts = await read(debtBalancesQuery)
+    for (const [name, table] of Object.entries(rows)) {
+      expect(table, name).not.toEqual([])
+    }
+    expect(debts).toHaveLength(2)
+
+    await newDatabase()
+    await restoreBackup(file)
+
+    expect(await everyRow()).toEqual(rows)
+    expect(await read(walletsQuery)).toEqual(balances)
+    expect(await read(debtBalancesQuery)).toEqual(debts)
+    expect(await version()).toEqual({ value: String(migrations.at(-1)!.version) })
+  })
+
+  it('leaves nothing of the data that was there', async () => {
+    await saveWallet(cash)
+    const file = await backUp()
+    const rows = await everyRow()
+
+    await newDatabase()
+    await enterData()
+    await restoreBackup(file)
+
+    expect(await everyRow()).toEqual(rows)
+  })
+
+  it('reads a table that the file lacks as no rows, and a column that it lacks as empty', async () => {
+    await enterData()
+
+    await restoreBackup({
+      databaseVersion: migrations.at(-1)!.version,
+      createdAt: '2026-12-20T18:04:11.482Z',
+      tables: { wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT' }] },
+    })
+
+    const { wallets, ...others } = await everyRow()
+    expect(wallets).toEqual([
+      {
+        id: 'cash',
+        name: 'Cash',
+        currency: 'TMT',
+        opening_balance: null,
+        position: null,
+        archived: null,
+        created_at: null,
+        updated_at: null,
+      },
+    ])
+    expect(Object.values(others).flat()).toEqual([])
+  })
+
+  const mark = (version: number): Migration => ({
+    version,
+    up: async (write) => {
+      await write.execute(`UPDATE wallets SET name = name || ' v${version}'`)
+    },
+  })
+  const last = migrations.at(-1)!.version
+  const later = [...migrations, mark(last + 1), mark(last + 2)]
+
+  it('runs the later migrations over a file of a lower version, and none it has had', async () => {
+    await saveWallet(cash)
+    const file = { ...(await backUp()), databaseVersion: last + 1 }
+
+    await newDatabase()
+    await restoreBackup(file, later)
+
+    expect(await read(walletsQuery)).toMatchObject([{ name: `Cash v${last + 2}` }])
+    expect(await version()).toEqual({ value: String(last + 2) })
+  })
+
+  const before = async () => ({
+    rows: await everyRow(),
+    version: await version(),
+    lastBackup: await setting('last_backup_at'),
+    wallet: await setting('add-pane-wallet'),
+  })
+
+  it.each([
+    [
+      'a row cannot be inserted',
+      (file: Awaited<ReturnType<typeof backUp>>) =>
+        restoreBackup({
+          ...file,
+          tables: { ...file.tables, receipt_tags: [{ id: 'twice' }, { id: 'twice' }] },
+        }),
+    ],
+    [
+      'a later migration fails',
+      (file: Awaited<ReturnType<typeof backUp>>) =>
+        restoreBackup(file, [
+          ...migrations,
+          mark(last + 1),
+          { version: last + 2, up: () => Promise.reject(new Error('broke')) },
+        ]),
+    ],
+  ])('leaves everything as it was when %s', async (_, restore) => {
+    await saveWallet(cash)
+    const file = await backUp()
+    await newDatabase()
+    await enterData()
+    await saveSetting('add-pane-wallet', 'cash')
+    const was = await before()
+
+    await expect(restore(file)).rejects.toThrow()
+
+    expect(await before()).toEqual(was)
+  })
+
+  it('keeps the settings of this device, and takes the time of the file for the last backup', async () => {
+    await saveWallet(cash)
+    const file = await backUp('2026-12-13T08:00:00.000Z')
+    await newDatabase()
+    await tx.execute("UPDATE app_meta SET value = 'first day' WHERE id = 'created_at'")
+    await saveSetting('theme', 'dark')
+    await saveSetting('add-pane-date', '2026-12-01')
+    await saveSetting('backup_reminder_days', '14')
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+    await saveSetting('changed_since_backup', '1')
+
+    await restoreBackup(file)
+
+    expect(await setting('theme')).toBe('dark')
+    expect(await setting('add-pane-date')).toBe('2026-12-01')
+    expect(await setting('backup_reminder_days')).toBe('14')
+    expect(await setting('last_backup_at')).toBe('2026-12-13T08:00:00.000Z')
+    expect(await setting('changed_since_backup')).toBe('0')
+    expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])
+  })
+
+  it('forgets what the add pane remembers of rows that may be gone', async () => {
+    const file = await backUp()
+    await enterData()
+    await saveSetting('add-pane-wallet', 'gone')
+    await saveSetting('quick-line-text', '$gone 20')
+    await startReceipt({
+      date: '2026-12-12',
+      walletId: 'gone',
+      shopId: null,
+      eventId: null,
+      personIds: [],
+      tagIds: [],
+      note: '',
+      printedTotal: null,
+    })
+
+    await restoreBackup(file)
+
+    expect(await setting('add-pane-wallet')).toBeUndefined()
+    expect(await setting('quick-line-text')).toBeUndefined()
+    expect(await setting('open-receipt')).toBeUndefined()
+  })
+})
+
+describe('holdsNoData', () => {
+  it('is so for a new database, with its categories and units', async () => {
+    expect(await holdsNoData()).toBe(true)
+  })
+
+  it('is not so once there is a wallet', async () => {
+    await saveWallet(cash)
+    expect(await holdsNoData()).toBe(false)
+  })
+
+  it('is not so with a transaction and no wallet', async () => {
+    await tx.execute("INSERT INTO transactions (id, amount) VALUES ('lone', -100)")
+    expect(await holdsNoData()).toBe(false)
   })
 })
