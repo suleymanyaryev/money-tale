@@ -43,7 +43,7 @@ export function useMatches(filters: Filter[]) {
           ? onlyWallet
           : undefined,
         unfolded: shown.unfolded,
-        foldReceipt: (id: string, unfolded: boolean) =>
+        setReceiptUnfolded: (id: string, unfolded: boolean) =>
           setShown((state) => ({ ...state, unfolded: { ...state.unfolded, [id]: unfolded } })),
         hasMore: drawn.length < (found.rows?.length ?? 0),
         // It is asked for on and on until more rows show, and each answer takes a moment, so it

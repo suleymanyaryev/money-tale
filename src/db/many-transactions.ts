@@ -5,7 +5,6 @@ import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
-import { readProduct } from './products'
 import type { Database } from './schema'
 import {
   assertAsReceiptSets,
@@ -15,7 +14,8 @@ import {
   readTransaction,
   readWallet,
   removeTransaction,
-  setLinks,
+  setGivenLinks,
+  withNamesThatExist,
   writeRow,
   type DeletedTransaction,
   type TransactionDraft,
@@ -82,10 +82,10 @@ const columns = {
   note: 'note',
   toFinish: 'to_finish',
 } as const
-type ManyField = keyof typeof columns
+type ColumnField = keyof typeof columns
 
 /** The one value that many get, or the one link that they get or lose. A period is both its months. */
-export interface ManyChange extends Partial<Pick<TransactionDraft, ManyField>> {
+export interface ManyChange extends Partial<Pick<TransactionDraft, ColumnField>> {
   addTagId?: string
   removeTagId?: string
   addPersonId?: string
@@ -162,7 +162,8 @@ async function writeMany(tx: WriteTx, ids: string[], change: ManyChange) {
   }
 
   for (const single of singles) {
-    await writeSingle(tx, single)
+    await writeRow(tx, single.row)
+    await setGivenLinks(tx, single.row.id, single.draft)
     changedIds.push(single.row.id)
   }
   const written = await readMany(tx, changedIds)
@@ -220,16 +221,6 @@ async function changedSingle(
   return [{ row: await changedTransaction(tx, old.row, draft), draft }]
 }
 
-async function writeSingle(tx: WriteTx, { row, draft }: ChangedSingle) {
-  await writeRow(tx, row)
-  if (draft.personIds) {
-    await setLinks(tx, personLinks, row.id, draft.personIds)
-  }
-  if (draft.tagIds) {
-    await setLinks(tx, tagLinks, row.id, draft.tagIds)
-  }
-}
-
 const isHalf = (row: Database['transactions']) => row.category_id === transferCategory.id
 
 const personIdsOf = (stored: StoredTransaction) => stored.personLinks.map(({ person_id: id }) => id)
@@ -247,7 +238,7 @@ function holds(
     (!addPersonId || personIds.includes(addPersonId)) &&
     (!removePersonId || !personIds.includes(removePersonId)) &&
     Object.entries(values).every(([field, value]) => {
-      const has = stored.row[columns[field as ManyField]]
+      const has = stored.row[columns[field as ColumnField]]
       return has === (typeof value === 'boolean' ? Number(value) : value)
     })
   )
@@ -324,22 +315,13 @@ export const undoChangeMany = (changed: ChangedMany) =>
     }
   })
 
+/** Unlike a deleted one, it may go back to a wallet or a category that was archived since. */
 async function rowToPutBack(tx: WriteTx, row: Database['transactions']) {
-  const product = row.product_id ? await readProduct(tx, row.product_id) : undefined
-  // The product may be under another item since.
-  const back = { ...row, item_id: product?.item_id ?? row.item_id }
-  for (const [table, id, noun] of [
-    ['wallets', back.wallet_id, 'The wallet'],
-    ['categories', back.category_id, 'The category'],
-    ['items', back.item_id, 'The item'],
-    ['events', back.event_id, 'The event'],
-    ['shops', back.shop_id, 'The shop'],
-  ] as const) {
-    if (id) {
-      await assertExists(tx, table, id, noun)
-    }
+  await assertExists(tx, 'wallets', row.wallet_id, 'The wallet')
+  if (row.category_id) {
+    await assertExists(tx, 'categories', row.category_id, 'The category')
   }
-  return back
+  return withNamesThatExist(tx, row)
 }
 
 /** With the ids they had, so a sync sees the same links again. */

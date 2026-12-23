@@ -19,12 +19,10 @@ import { ManyName } from './many-name'
 import { RefusedChange } from './refused-change'
 
 interface ChangeFormProps {
-  /** The selected ones. */
   rows: { id: string; transferId: string | null }[]
   lists: ManyLists
 }
 
-/** Gives all selected transactions one value. */
 export function ChangeForm({ rows, lists }: ChangeFormProps) {
   const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
   const [field, setField] = useState<ManyField>('category')

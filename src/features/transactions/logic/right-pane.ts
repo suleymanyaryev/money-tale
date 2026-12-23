@@ -15,7 +15,6 @@ export function rightPane(on: {
   return on.hasChosen ? 'details' : 'add'
 }
 
-/** The number of the pane the page starts in. */
 export const entryPane: Record<RightPane, number> = {
   'advanced search': 2,
   selection: 1,

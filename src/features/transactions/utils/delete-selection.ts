@@ -52,15 +52,17 @@ async function deleteWithUndo(ids: string[]) {
     leaveSelection()
   }
   const openReceipt = transactions.find(({ receipt }) => receipt?.wasOpen)?.receipt
-  showMessage(count === 1 ? 'Transaction deleted.' : `${count} transactions deleted.`, () =>
-    undo(async () => {
-      await returnLine(
-        openReceipt,
-        async () => (await restoreMany(deleted)) === openReceipt?.row.id,
-      )
-      for (const { id, place } of places) {
-        returnToBatch(id, place)
-      }
-    }),
+  showMessage(
+    count === 1 ? 'Transaction deleted.' : `${count.toLocaleString('en-US')} transactions deleted.`,
+    () =>
+      undo(async () => {
+        await returnLine(
+          openReceipt,
+          async () => (await restoreMany(deleted)) === openReceipt?.row.id,
+        )
+        for (const { id, place } of places) {
+          returnToBatch(id, place)
+        }
+      }),
   )
 }

@@ -17,7 +17,6 @@ export type FilterLists = Record<NamedField, { id: string; name: string }[]>
 export const namesOf = (list: { name: string }[]) =>
   [...new Set(list.map(({ name }) => name))].map((name) => ({ name }))
 
-/** How each name is marked, in the search line and on a chip. */
 export const filterMarkers: { field: NamedField; marker: string }[] = [
   { field: 'category', marker: '/' },
   { field: 'person', marker: '@' },
@@ -28,7 +27,6 @@ export const filterMarkers: { field: NamedField; marker: string }[] = [
   { field: 'shop', marker: 'shop:' },
 ]
 
-/** How each limit starts, in the search line and on a chip. */
 export const limitMarkers: Record<LimitField, string> = {
   from: 'from:',
   to: 'to:',

@@ -6,7 +6,7 @@ export function noteReceiptRow(id: string) {
   useDetails.setState({ editing: undefined, focus: false })
 }
 
-export function foldReceipt(id: string, unfolded: boolean) {
+export function setReceiptUnfolded(id: string, unfolded: boolean) {
   useList.setState((state) => ({ unfolded: { ...state.unfolded, [id]: unfolded } }))
 }
 

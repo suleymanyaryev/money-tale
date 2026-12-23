@@ -57,7 +57,6 @@ export function deselect(ids: string[]) {
   }
 }
 
-/** Puts the keyboard in the change form. */
 export function askForChange() {
   useList.setState({ searchFormOpen: false, paneOpen: true })
   useSelection.setState({ changeAsked: true })

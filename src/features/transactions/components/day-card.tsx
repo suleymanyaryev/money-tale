@@ -30,7 +30,6 @@ interface DayCardProps {
   tabbableStop: string | undefined
   /** The ids of the selected transactions. */
   selection: Set<string>
-  /** Selects or deselects the row at a stop. */
   onSelect: (stop: string) => void
   /** The day the add pane enters lines on. */
   adding: boolean

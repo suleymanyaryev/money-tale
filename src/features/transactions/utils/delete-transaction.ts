@@ -8,7 +8,7 @@ import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { leaveBatch, returnToBatch } from './batch-actions'
 import { chooseTransaction } from './choose-transaction'
-import { foldReceipt } from './fold-receipt'
+import { setReceiptUnfolded } from './fold-receipt'
 import { focusListBox, listedIds } from './focus-list'
 import { leaveSelectedRow } from './grid-selection'
 import { unlessInProgress } from './in-progress'
@@ -22,7 +22,7 @@ async function removeOrdinary(id: string) {
     restore: async () => {
       await returnLine(deleted.receipt, () => restoreTransaction(deleted))
       if (deleted.row.receipt_id) {
-        foldReceipt(deleted.row.receipt_id, true)
+        setReceiptUnfolded(deleted.row.receipt_id, true)
       }
     },
   }

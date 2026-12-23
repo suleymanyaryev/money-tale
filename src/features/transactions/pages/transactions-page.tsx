@@ -38,8 +38,8 @@ import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useForgetChosen } from '../hooks/use-forget-chosen'
 import { useReceipts } from '../hooks/use-receipts'
-import { useSearch } from '../hooks/use-search'
 import { useSelected } from '../hooks/use-selected'
+import { useTransactionSearch } from '../hooks/use-transaction-search'
 import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
@@ -83,15 +83,16 @@ export function TransactionsPage() {
   const rows = ofMonth.rows?.map((row) => withLinkIds(row))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
-  const { matches, filters, lists, edit, applied, editApplied } = useSearch({
-    category: categories,
-    item: items,
-    person: people,
-    tag: tags,
-    event: events,
-    shop: shops,
-    wallet: wallets,
-  })
+  const lists = {
+    category: categories ?? [],
+    item: items ?? [],
+    person: people ?? [],
+    tag: tags ?? [],
+    event: events ?? [],
+    shop: shops ?? [],
+    wallet: wallets ?? [],
+  }
+  const { matches, filters, edit, applied, editApplied } = useTransactionSearch(lists)
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
   const listed = {
@@ -263,7 +264,7 @@ export function TransactionsPage() {
             walletId={list.walletId}
             wallets={walletsById}
             mainCurrency={main.code}
-            lists={{ ...lists, category: categories, wallet: wallets }}
+            lists={lists}
           />
         )}
         {shows === 'details' && (

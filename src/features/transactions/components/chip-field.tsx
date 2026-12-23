@@ -10,11 +10,9 @@ interface ChipFieldProps extends ComponentProps<'input'> {
   onRemove: (filter: Filter) => void
   /** Why what is typed names nothing. */
   reason?: string
-  /** The suggestions. */
   children?: ReactNode
 }
 
-/** The values of one field as chips, with a text field for the next one. */
 export function ChipField({
   label,
   chips,

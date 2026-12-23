@@ -1,7 +1,6 @@
 import { addFilters, filterMarkers, isLimit, limitMarkers, type Filter } from './filters'
 import { readLimit } from './limits'
 
-/** The filters as the search params of the Transactions page. */
 type FilterParams = Partial<Record<Filter['field'], string[]>>
 
 const fields = new Set<string>([
@@ -33,7 +32,6 @@ export function readFilters(params: Record<string, unknown>): Filter[] {
   return addFilters([], read)
 }
 
-/** What the route keeps of the search params. */
 export const readSearch = (params: Record<string, unknown>) => filterParams(readFilters(params))
 
 export function filterParams(filters: Filter[]) {
