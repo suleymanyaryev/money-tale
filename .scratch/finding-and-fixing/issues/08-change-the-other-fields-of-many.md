@@ -6,7 +6,7 @@ Spec: `../spec.md` (The change form; Database functions: What refuses; user stor
 
 **Blocked by:** 07 (Change the category of many)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Each field can be changed for many, with suggestions for names and one undo
 - [x] Item, event, shop, period and note can be emptied; a new note takes the place of the old ones
