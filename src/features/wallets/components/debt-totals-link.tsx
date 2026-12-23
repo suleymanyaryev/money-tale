@@ -6,12 +6,12 @@ import { formatAmount } from '@/shared/money/money'
 import type { debtTotals } from '../logic/debt-totals'
 import { MissingRates } from './missing-rates'
 
-interface DebtsLinkProps {
+interface DebtTotalsLinkProps {
   totals: ReturnType<typeof debtTotals>
   mainCurrency: CurrencyCode
 }
 
-export function DebtsLink({ totals, mainCurrency }: DebtsLinkProps) {
+export function DebtTotalsLink({ totals, mainCurrency }: DebtTotalsLinkProps) {
   const { owedToYou, owedByYou, missing } = totals
   return (
     <>

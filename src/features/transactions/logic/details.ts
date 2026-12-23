@@ -12,7 +12,8 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
-import { signedAmountText } from './signed-amount'
+import { editableSignedAmount } from './signed-amount'
+import { isDebt } from './is-debt'
 
 export const detailFields = [
   'item',
@@ -39,7 +40,7 @@ export const detailFields = [
 ] as const
 export type DetailField = (typeof detailFields)[number]
 
-export const debtFields = [
+export const debtDetailFields = [
   'people',
   'amount',
   'wallet',
@@ -244,11 +245,11 @@ export function asQuickLine(
   // The whole date, because a short one reads as the latest such day, which may be another year.
   const date = `date:${row.date}`
   const note = row.note && `; ${row.note}`
-  if (row.categoryId === debtCategory.id) {
+  if (isDebt(row)) {
     return [
       `/${debtCategory.name}`,
       peopleText(row.personIds, people),
-      signedAmountText(row.amount, wallet.currency),
+      editableSignedAmount(row.amount, wallet.currency),
       `$${oneWord(wallet.name)}`,
       originalAmountWord(row),
       tagsText(row.tagIds, tags),

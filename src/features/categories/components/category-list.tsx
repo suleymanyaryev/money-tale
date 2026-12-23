@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { enterRow } from '@/shared/panes/list-panes'
+import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import type { TreeRow } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
 import { CategoryListItem } from './category-list-item'
@@ -16,15 +16,11 @@ export function CategoryList({ categories }: { categories: TreeRow[] }) {
       )
       return
     }
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-    if (!step) {
-      return
-    }
-    event.preventDefault()
-    const next = categories[index + step]
+    const next = arrowRow(event, categories, index)
     if (!next) {
       return
     }
+
     useChosenCategory.setState({ chosen: next.id })
     document.querySelector<HTMLElement>(`#category-${next.id}`)?.focus()
   }

@@ -9,8 +9,6 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
-import { ListTab } from '../components/list-tab'
-import { lists } from '../utils/lists'
 import { PeoplePage } from './people-page'
 
 // The live queries need the real database, which cannot start under test.
@@ -41,7 +39,9 @@ vi.mock('@/db/debts', () => ({
   debtBalancesQuery,
   debtTransactionsQuery: (debtsOf: string) => ({ debtsOf }),
 }))
+const search = vi.hoisted((): { person?: string } => ({}))
 vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => search,
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }))
 const savePerson = vi.hoisted(() => vi.fn())
@@ -80,6 +80,7 @@ beforeEach(() => {
       ],
     ],
   ])
+  delete search.person
   stored.balances = []
   stored.debts = new Map()
   useChosenEntry.setState({ chosen: undefined })
@@ -156,15 +157,13 @@ it('leaves nothing chosen when the page goes, as when the tab changes', async ()
   expect(useChosenEntry.getState().chosen).toBeUndefined()
 })
 
-it('keeps a person chosen on the Debts page while the list loads, also in strict mode', () => {
-  const people = stored.people
-  stored.people = undefined
-  useChosenEntry.setState({ chosen: 'wife' })
-  // A new object each time, or the compiled page would not draw its list again.
-  const { rerender } = render(<ListTab list={{ ...lists.people }} />, { wrapper: StrictMode })
-  stored.people = people
-  rerender(<ListTab list={{ ...lists.people }} />)
+it('starts with the person of the URL, also in strict mode, until another is chosen', async () => {
+  search.person = 'wife'
+  const user = userEvent.setup()
+  render(<PeoplePage />, { wrapper: StrictMode })
   expect(within(pane()).getByRole('heading', { name: 'Wife' })).toBeTruthy()
+  await choose(user, '@Mom')
+  expect(within(pane()).getByRole('heading', { name: 'Mom' })).toBeTruthy()
 })
 
 const debtLink = () => within(pane()).queryByRole('link')

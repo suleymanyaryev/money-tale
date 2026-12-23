@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CategoryLook } from '../logic/category-looks'
 import {
   cellText,
@@ -22,6 +21,7 @@ import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { DetailValue } from './detail-value'
 import { FieldRow } from './field-row'
+import { isDebt } from '../logic/is-debt'
 
 const titles: Record<DetailField, string> = {
   item: 'Item',
@@ -89,7 +89,7 @@ export function DetailsRow({
 }: DetailsRowProps) {
   const editing = useDetails((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const isOnePerson = field === 'people' && row.categoryId === debtCategory.id
+  const isOnePerson = field === 'people' && isDebt(row)
   const onlyShown = isShownOnly(field)
   const editable = !onlyShown && !isMark(field)
   function text() {

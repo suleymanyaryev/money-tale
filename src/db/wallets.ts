@@ -138,7 +138,6 @@ async function readBalance(tx: WriteTx, id: string) {
   return row!.balance
 }
 
-/** Returns the correction it recorded, or nothing when the balance is the counted amount already. */
 export async function countWallet({
   walletId,
   counted,

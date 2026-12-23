@@ -1,6 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import type { Quantity, QuantityOrNone } from '@/shared/quantity/quantity'
 import { takePercentOff } from './percent-off'
 import { missingOnDebt, readDebt } from './read-debt'
@@ -25,7 +26,7 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   /** Unsigned minor units of the wallet's currency. */
   amount: number
   /** Only of a debt transaction. */
-  direction?: 'in' | 'out'
+  direction?: MoneyDirection
   categoryId: string | null
   itemId: string | null
   productId: string | null
@@ -54,7 +55,7 @@ interface ReadFields extends QuantityOrNone, PeriodOrNone {
   /** Minor units of the currency, as paid. Missing until an amount is typed. */
   amount?: number
   /** From the sign of the amount on a debt line. */
-  direction?: 'in' | 'out'
+  direction?: MoneyDirection
   /** Minor units, when a price per unit is typed. */
   pricePerUnit?: number
   priceBeforeDiscount: number | null
@@ -375,7 +376,7 @@ export function readQuickLine({
   return { pieces, typing, fields, draft, warnings }
 }
 
-/** A second piece of a kind that a line has once is unreadable. `arrow` is where `>` stands. */
+/** `arrow` is where `>` stands. */
 function refuseRepeats(pieces: Piece[], arrow: number | undefined) {
   const labelOf = ({ kind, start }: Piece) => {
     if (arrow === undefined || kind !== 'wallet') {

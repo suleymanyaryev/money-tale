@@ -1,6 +1,6 @@
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
@@ -10,24 +10,21 @@ import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
 import { typedRateText, type RateList } from './list-rate'
 import { readMarkerCell } from './marker-cell'
+import { readMoreWords, readOriginal, readOriginalOrDate } from './more-words'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
-import {
-  originalAmountText,
-  originalAmountWord,
-  readOriginalAmount,
-  type OriginalAmount,
-} from './original-amount'
+import { originalAmountText, originalAmountWord, type OriginalAmount } from './original-amount'
 import { readPercent } from './percent-off'
 import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
 import type { LastUsed } from './quick-line'
-import { dayHelp, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
-import { readSignedAmount, signedAmountText } from './signed-amount'
+import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import { readSignedAmount, editableSignedAmount } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
+import { isDebt } from './is-debt'
 
 export const gridFields = [
   'item',
@@ -129,6 +126,8 @@ interface NamedLists {
   onReceipt?: boolean
   /** The More cell holds the event and the note too, as the grid has no room for their columns. */
   folded?: boolean
+  /** The row is a debt transaction or a transfer, which has no shop and no event. */
+  noNamesInMore?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -158,7 +157,7 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   productId?: string | null
   amount?: number
   /** From the sign of the amount, which only a debt transaction has. */
-  direction?: 'in' | 'out'
+  direction?: MoneyDirection
   categoryId?: string | null
   walletId?: string
   personIds?: string[]
@@ -280,11 +279,11 @@ export function readCell(
   }
 }
 
-function readAmount(typed: string, currency: CurrencyCode, { categoryId }: RowValues): CellReading {
+function readAmount(typed: string, currency: CurrencyCode, row: RowValues): CellReading {
   if (!typed) {
     return { ok: false, reason: 'A saved amount cannot be cleared.' }
   }
-  const read = categoryId === debtCategory.id ? readSignedAmount : sumAmount
+  const read = isDebt(row) ? readSignedAmount : sumAmount
   const amount = read(typed, currency)
   if (!amount.ok) {
     return amount
@@ -314,16 +313,6 @@ const noOriginal = { originalAmount: null, originalCurrency: null }
 
 const readOriginalField = (typed: string, walletCurrency: CurrencyCode): CellReading =>
   typed ? readOriginal(typed, walletCurrency) : { ok: true, change: noOriginal }
-
-function readOriginal(typed: string, walletCurrency: CurrencyCode): CellReading {
-  const original = readOriginalAmount(typed, walletCurrency)
-  return original.ok
-    ? {
-        ok: true,
-        change: { originalAmount: original.minor, originalCurrency: original.currency },
-      }
-    : original
-}
 
 const readTypedRate = (typed: string): CellReading =>
   typed ? rateChange(parseRate(typed)) : { ok: true, change: { rate: null } }
@@ -359,9 +348,9 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
   return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
 }
 
-function readPeople(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
+function readPeople(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const reading = readMarkerField('people', typed, lists)
-  if (!reading.ok || categoryId !== debtCategory.id) {
+  if (!reading.ok || !isDebt(row)) {
     return reading
   }
   return reading.change.personIds?.length === 1
@@ -380,8 +369,8 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
  * for, but a missing date keeps the day and a missing `rate:` puts back the rate of the list. A
  * folded grid adds `^`.
  */
-function readMoreWords(typed: string, lists: NamedLists): CellReading {
-  const change: CellChange = {
+function readOrdinaryMore(typed: string, lists: NamedLists): CellReading {
+  const cleared: CellChange = {
     toFinish: false,
     priceBeforeDiscount: null,
     ...noPeriod,
@@ -389,23 +378,16 @@ function readMoreWords(typed: string, lists: NamedLists): CellReading {
     refund: false,
     rate: null,
   }
-  const shopWords: string[] = []
-  const eventWords: string[] = []
   const words = typed.split(/\s+/).filter(Boolean)
-  for (const word of words) {
-    if (word.startsWith('shop:')) {
-      shopWords.push(word)
-      continue
-    }
-    if (lists.folded && word.startsWith('^')) {
-      eventWords.push(word)
-      continue
-    }
-    const reading = readMoreWord(word, change, lists)
-    if (!reading.ok) {
-      return reading
-    }
-    Object.assign(change, reading.change)
+  const shopWords = words.filter((word) => word.startsWith('shop:'))
+  const eventWords = lists.folded ? words.filter((word) => word.startsWith('^')) : []
+  const reading = readMoreWords(
+    words.filter((word) => !shopWords.includes(word) && !eventWords.includes(word)),
+    cleared,
+    (word, earlier) => readMoreWord(word, earlier, lists),
+  )
+  if (!reading.ok) {
+    return reading
   }
   const shop = readMarkerCell(shopWords.join(' '), 'shop', lists)
   const event = readMarkerCell(eventWords.join(' '), 'event', lists)
@@ -416,7 +398,7 @@ function readMoreWords(typed: string, lists: NamedLists): CellReading {
   return {
     ok: true,
     change: {
-      ...change,
+      ...reading.change,
       shopId: shop.ids[0] ?? null,
       ...(lists.folded && { eventId: event.ids[0] ?? null }),
     },
@@ -432,15 +414,19 @@ function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
   if (reason) {
     return { ok: false, reason }
   }
-  const reading = readMoreWords(typed, lists)
+  const reading = readOrdinaryMore(typed, lists)
   return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
-function readMore(typed: string, lists: NamedLists, { categoryId }: RowValues): CellReading {
-  if (categoryId === debtCategory.id) {
-    return readDebtMore(typed, lists)
+function readerOfMore(row: RowValues, { onReceipt }: NamedLists) {
+  if (isDebt(row)) {
+    return readDebtMore
   }
-  const read = lists.onReceipt ? readMoreOnReceipt : readMoreWords
+  return onReceipt ? readMoreOnReceipt : readOrdinaryMore
+}
+
+function readMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
+  const read = readerOfMore(row, lists)
   if (!lists.folded) {
     return read(typed, lists)
   }
@@ -462,18 +448,10 @@ function onlyInMore({ onReceipt, folded }: NamedLists) {
     : 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
 }
 
-function readMoreDate(typed: string, today: string): CellReading {
-  const date = readDay(typed, today)
-  return date ? { ok: true, change: { date } } : { ok: false, reason: dayHelp }
-}
-
 /** A word of a kind that `earlier` already has is refused. */
 function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): CellReading {
   if (word === '?' && !earlier.toFinish) {
     return { ok: true, change: { toFinish: true } }
-  }
-  if (word.startsWith('date:') && earlier.date === undefined) {
-    return readMoreDate(word.slice('date:'.length), lists.today)
   }
   if (word.startsWith('was:') && earlier.priceBeforeDiscount === null) {
     return beforeDiscountChange(readWas(word, lists.currency))
@@ -481,15 +459,13 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
   if (word.startsWith('period:') && earlier.periodStart === null) {
     return readTypedPeriod(word.slice('period:'.length))
   }
-  if (word.startsWith('orig:') && earlier.originalAmount === null) {
-    return readOriginal(word.slice('orig:'.length), lists.currency)
-  }
   if (word === '!refund' && !earlier.refund) {
     return { ok: true, change: { refund: true } }
   }
-  return word.startsWith('rate:') && earlier.rate === null
-    ? rateChange(readRate(word, lists.currency, lists.rates.main))
-    : { ok: false, reason: onlyInMore(lists) }
+  if (word.startsWith('rate:') && earlier.rate === null) {
+    return rateChange(readRate(word, lists.currency, lists.rates.main))
+  }
+  return readOriginalOrDate(word, earlier, lists) ?? { ok: false, reason: onlyInMore(lists) }
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -521,9 +497,12 @@ const changeOf = {
 
 function markersOf(
   field: CellField,
-  { onReceipt, folded }: Pick<NamedLists, 'onReceipt' | 'folded'>,
+  { onReceipt, folded, noNamesInMore }: Pick<NamedLists, 'onReceipt' | 'folded' | 'noNamesInMore'>,
 ): Marker[] {
   if (field === 'more') {
+    if (noNamesInMore) {
+      return []
+    }
     return [...(onReceipt ? [] : ['shop' as const]), ...(folded ? ['event' as const] : [])]
   }
   const marker = markerOfField[field]
@@ -577,8 +556,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       if (row.amount === null) {
         return ''
       }
-      return row.categoryId === debtCategory.id
-        ? signedAmountText(row.amount, lists.currency)
+      return isDebt(row)
+        ? editableSignedAmount(row.amount, lists.currency)
         : editableAmount(Math.abs(row.amount), lists.currency)
     }
     case 'category': {
@@ -627,7 +606,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return row.note
     }
     case 'more': {
-      return row.categoryId === debtCategory.id ? debtMoreText(row, lists) : moreText(row, lists)
+      return isDebt(row) ? debtMoreText(row, lists) : moreText(row, lists)
     }
   }
 }

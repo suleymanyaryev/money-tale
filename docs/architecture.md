@@ -14,7 +14,7 @@ From top to bottom:
 
 A file imports only from its own layer or a lower one. `shared` imports nothing above it. `db` imports only `shared`. `features` import no `app`, `routes` or `main.tsx`.
 
-- `src/routes` holds thin files. A route mounts a page from a feature and nothing else.
+- `src/routes` holds thin files. A route mounts a page from a feature, checks the page's search params when it has any, and does nothing else.
 - `src/app` holds the app shell, the section list and the database gate: the code that wraps every page.
 - `src/db` holds the schema, migrations and all SQL, one file per entity.
 - `src/shared` holds code that knows nothing about any feature.
@@ -104,41 +104,51 @@ Put code in `shared` when two or more features need it and it knows nothing abou
 
 ## Worked example: the `wallets` feature
 
-Milestone 2 added wallets. The files are:
+Milestone 2 added wallets, and milestone 9 the count and the totals of the debts. The files are:
 
 ```
 src/
   db/
-    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, archiveWallet, deleteWallet
+    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, countWallet, archiveWallet, deleteWallet
   shared/
     money/
       currencies.ts             the seven currencies
       money.ts                  pure maths on whole minor units: parse, format, convert
       money.test.ts
+      sum-amount.ts             reads a typed sum, such as 300+80+20
+      amount-text.ts            an amount with its sign and its currency, for reading
   features/
     wallets/
-      index.ts                  exports WalletsPage, useWalletCommands
-      commands.ts               new wallet, move, archive, delete: the wallet commands
+      index.ts                  exports WalletsPage, useWalletCommands, and the totals and MissingRates for other pages
+      commands.ts               new wallet, count, move, archive, delete: the wallet commands
       pages/
         wallets-page.tsx        the list in pane 1 and the form in pane 2, mounted by routes/wallets.tsx
       components/
         no-wallets.tsx          the empty state
         missing-rates.tsx       the message about currencies left out of the total
+        debt-totals-link.tsx    what is owed to you and by you, linking to the Debts page
+        debt-totals-link.stories.tsx
         archived-wallets.tsx    the folded list of archived wallets
         wallet-list.tsx         the list, its arrow keys, and Enter into the form
         wallet-row.tsx          one wallet in the list
         amount.tsx              an amount in its currency
         wallet-pane.tsx         the archived view, or the form
+        wallet-count.tsx        the Count button, or the count form while it is open
+        count-form.tsx          the form of the counted amount, with the live difference
         wallet-form.tsx         the form of one wallet, with its state
         wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
       utils/
-        wallet-actions.ts       move, archive, bring back and delete, reporting in the Undo message
+        wallet-actions.ts       count, move, archive, bring back and delete, reporting in the Undo message
         focus-wallet.ts         puts the keyboard on a wallet's row
+        request-count.ts        asks for the count form
       stores/
         chosen-wallet.ts        which wallet is chosen
+        count-request.ts        raised each time Count is asked for
       logic/
         wallet-form.ts          checks the typed form: a draft or a reason
+        read-count.ts           reads the counted amount: it and its difference, or a reason
+        debt-totals.ts          the two totals of the debts and the currencies left out
         wallet-total.ts         the total, each wallet's value and the currencies left out
 ```
 

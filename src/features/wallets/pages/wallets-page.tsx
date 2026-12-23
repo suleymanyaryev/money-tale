@@ -15,7 +15,7 @@ import { Kbd } from '@/shared/ui/kbd'
 import { useCommandStore } from '@/shared/commands/commands'
 import { Amount } from '../components/amount'
 import { ArchivedWallets } from '../components/archived-wallets'
-import { DebtsLink } from '../components/debts-link'
+import { DebtTotalsLink } from '../components/debt-totals-link'
 import { MissingRates } from '../components/missing-rates'
 import { NoWallets } from '../components/no-wallets'
 import { WalletList } from '../components/wallet-list'
@@ -75,7 +75,10 @@ export function WalletsPage() {
             </p>
             {missing.length > 0 && <MissingRates currencies={missing} />}
             {debts.length > 0 && (
-              <DebtsLink totals={debtTotals(debts, rates, main.code)} mainCurrency={main.code} />
+              <DebtTotalsLink
+                totals={debtTotals(debts, rates, main.code)}
+                mainCurrency={main.code}
+              />
             )}
             {shown.length === 0 ? (
               <NoWallets />

@@ -98,6 +98,12 @@ it('draws the title and the tab row above the People list, with the tab current'
   expect(screen.getByRole('button', { name: /@Wife/ })).toBeTruthy()
 })
 
+it('opens a person by the URL', async () => {
+  await open('/lists/people?person=wife')
+  expect(await screen.findByRole('heading', { name: 'Wife' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page')
+})
+
 it('opens the People tab from its link', async () => {
   const user = userEvent.setup()
   const router = await open('/lists/people')

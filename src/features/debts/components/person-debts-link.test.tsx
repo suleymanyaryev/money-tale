@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useChosenPerson } from '../stores/chosen-person'
-import { DebtsLink } from './debts-link'
+import { PersonDebtsLink } from './person-debts-link'
 
 // The live queries need the real database, which cannot start under test.
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -40,7 +40,7 @@ afterEach(cleanup)
 
 it('has a line per balance of the person and opens them on the Debts page', async () => {
   const user = userEvent.setup()
-  render(<DebtsLink personId="ali" />)
+  render(<PersonDebtsLink personId="ali" />)
   const link = screen.getByRole('link')
   expect(link.textContent).toBe('owes you 50.00 TMTyou owe 20.00 USD')
   expect(link.getAttribute('href')).toBe('/debts')
@@ -49,12 +49,12 @@ it('has a line per balance of the person and opens them on the Debts page', asyn
 })
 
 it('says that nothing is owed when every balance is zero', () => {
-  render(<DebtsLink personId="oraz" />)
+  render(<PersonDebtsLink personId="oraz" />)
   expect(screen.getByRole('link').textContent).toBe('Nothing owed')
 })
 
 it('is not there for a person with no debt transaction', () => {
   stored.transactions = []
-  render(<DebtsLink personId="wife" />)
+  render(<PersonDebtsLink personId="wife" />)
   expect(screen.queryByRole('link')).toBeNull()
 })

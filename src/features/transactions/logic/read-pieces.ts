@@ -1,5 +1,6 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { MoneyDirection } from '@/shared/money/direction'
 import { parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
@@ -28,7 +29,7 @@ export type Piece =
       minor: number
       pricePerUnit?: number
       /** From the sign, which only a debt line has. */
-      direction?: 'in' | 'out'
+      direction?: MoneyDirection
     }
   | ({ kind: 'quantity'; start: number; end: number } & Quantity)
   /** The price typed with `was:`, or the percent typed with `-10%`. */

@@ -1,5 +1,6 @@
-import { debtCategory, transferCategory } from '@/shared/category/built-in-categories'
+import { transferCategory } from '@/shared/category/built-in-categories'
 import { convertMinor } from '@/shared/money/money'
+import { isDebt } from './is-debt'
 
 /**
  * What the row adds to a total. With all wallets, that is the main currency at the row's stored rate,
@@ -12,6 +13,6 @@ export function rowValue(
   if (!inMain) {
     return row.amount
   }
-  const isNoFlow = row.categoryId === transferCategory.id || row.categoryId === debtCategory.id
+  const isNoFlow = row.categoryId === transferCategory.id || isDebt(row)
   return isNoFlow ? 0 : convertMinor(row.amount, row.rate)
 }

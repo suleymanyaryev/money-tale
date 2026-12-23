@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import type { QuickLineReading } from '../logic/quick-line'
-import { ReadsAsRow, type ReadsAsField } from './reads-as-row'
+import type { ReadsAsField } from '../logic/reads-as-rows'
+import { ReadsAsRow } from './reads-as-row'
 
 interface ReadsAsBoxProps {
   text: string

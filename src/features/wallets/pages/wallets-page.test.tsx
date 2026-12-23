@@ -27,7 +27,7 @@ const restoreWallet = vi.hoisted(() => vi.fn<(row: unknown) => Promise<void>>())
 const countWallet = vi.hoisted(() =>
   vi.fn<(count: unknown) => Promise<{ id: string; amount: number } | undefined>>(),
 )
-const deleteTransaction = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const undoAdd = vi.hoisted(() => vi.fn<(added: unknown) => Promise<void>>())
 
 const walletsQuery = vi.hoisted(() => ({}))
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -40,7 +40,7 @@ vi.mock('@/db/use-live-query', () => ({
   },
 }))
 vi.mock('@/db/debts', () => ({ debtBalancesQuery }))
-vi.mock('@/db/transactions', () => ({ deleteTransaction }))
+vi.mock('@/db/transactions', () => ({ undoAdd }))
 vi.mock('@/db/wallets', () => ({
   countWallet,
   saveWallet,
@@ -81,7 +81,7 @@ beforeEach(() => {
   deleteWallet.mockReset().mockResolvedValue({ id: '2', name: 'Card' })
   restoreWallet.mockReset().mockResolvedValue()
   countWallet.mockReset().mockResolvedValue({ id: 'correction-1', amount: -1250 })
-  deleteTransaction.mockReset().mockResolvedValue({})
+  undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
   useChosenWallet.setState({ chosen: undefined })
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -720,7 +720,7 @@ describe('counting a wallet', () => {
     expect(hasFocus(countButton())).toBe(true)
 
     await useUndoStore.getState().message?.action?.()
-    expect(deleteTransaction).toHaveBeenCalledWith('correction-1')
+    expect(undoAdd).toHaveBeenCalledWith({ id: 'correction-1', amount: -1250 })
   })
 
   it('says that the wallet agrees, with nothing to undo', async () => {

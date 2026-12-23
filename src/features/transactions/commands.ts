@@ -4,7 +4,7 @@ import { openReceiptQuery } from '@/db/receipts'
 import { transactionsByIdsQuery } from '@/db/transactions'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
-import { correctionCategory, debtCategory } from '@/shared/category/built-in-categories'
+import { correctionCategory } from '@/shared/category/built-in-categories'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
@@ -26,6 +26,7 @@ import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
+import { isDebt } from './logic/is-debt'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -57,7 +58,7 @@ export function useTransactionsCommands() {
     target &&
     !target.receiptId &&
     !target.transferId &&
-    target.categoryId !== debtCategory.id &&
+    !isDebt(target) &&
     target.categoryId !== correctionCategory.id
   const addableId = onReceipt && isAddable ? target.id : undefined
   const commands = useMemo<Command[]>(() => {

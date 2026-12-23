@@ -1,3 +1,4 @@
+import type { MoneyDirection } from '@/shared/money/direction'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -267,7 +268,7 @@ function saved(
   id: string,
   input: {
     amount: number
-    direction?: 'in' | 'out'
+    direction?: MoneyDirection
     categoryId: string | null
     itemId?: string | null
     productId?: string | null
@@ -548,7 +549,7 @@ beforeEach(() => {
         } = { ...row, ...change } as {
           categoryId?: string
           refund?: number | boolean
-          direction?: 'in' | 'out'
+          direction?: MoneyDirection
         }
         const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
         const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund

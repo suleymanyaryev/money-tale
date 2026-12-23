@@ -9,7 +9,7 @@ import {
   newRow,
   readCategory,
   readWallet,
-  removeTransaction,
+  removeUnchanged,
 } from './transactions'
 import { personLinks } from './links'
 
@@ -41,10 +41,8 @@ export const debtTransactionsQuery = (personId: string) =>
     .select([
       't.id',
       't.date',
-      't.created_at as createdAt',
       countedAmount.as('amount'),
       countedCurrency.as('currency'),
-      'w.name as wallet',
       't.note',
     ])
     .where('t.category_id', '=', debtCategory.id)
@@ -62,10 +60,7 @@ export interface ForgiveDraft {
   note: string
 }
 
-/**
- * Closes the debt and counts the same amount as an expense, or as an income when the user is the
- * one forgiven. The two cancel in the wallet, whose balance stays.
- */
+/** The two rows cancel in the wallet, whose balance stays. */
 export const forgive = ({ personId, currency, walletId, categoryId, date, note }: ForgiveDraft) =>
   powerSync.writeTransaction(async (tx) => {
     const { sql: text, parameters } = debtBalancesQuery
@@ -117,6 +112,6 @@ export const forgive = ({ personId, currency, walletId, categoryId, date, note }
 
 export const undoForgive = ({ debt, counted }: Awaited<ReturnType<typeof forgive>>) =>
   powerSync.writeTransaction(async (tx) => {
-    await removeTransaction(tx, debt.id)
-    await removeTransaction(tx, counted.id)
+    await removeUnchanged(tx, debt)
+    await removeUnchanged(tx, counted)
   })

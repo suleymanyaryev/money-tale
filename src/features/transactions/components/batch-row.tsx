@@ -1,8 +1,7 @@
 import { Fragment, type RefObject } from 'react'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
-import { signedAmount } from '@/shared/money/amount-text'
-import { editableAmount, formatAmount } from '@/shared/money/money'
+import { editableAmount } from '@/shared/money/money'
 import { useLastPrice } from '../hooks/use-last-price'
 import type { CategoryLook } from '../logic/category-looks'
 import {
@@ -17,6 +16,8 @@ import {
 import { columnLook, storedLook } from '../logic/column-looks'
 import { editableColumns } from '../logic/editable-columns'
 import { gridKey } from '../logic/grid-keys'
+import { isDebt } from '../logic/is-debt'
+import { shownAmount } from '../logic/shown-amount'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { FinishMark } from './finish-mark'
@@ -54,7 +55,7 @@ export function BatchRow({
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const last = useLastPrice(row, lists.currency)
-  const isDebt = row.categoryId === debtCategory.id
+  const onDebt = isDebt(row)
   const editable = editableColumns(row, columns)
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
   return (
@@ -77,8 +78,7 @@ export function BatchRow({
                 text={cellText(row, field, lists)}
                 look={look}
                 currency={lists.currency}
-                // As on a receipt, so More suggests no shop, and no event in a folded grid.
-                lists={isDebt ? { ...editorLists, onReceipt: true, folded: false } : editorLists}
+                lists={{ ...editorLists, noNamesInMore: onDebt }}
                 proposal={
                   field === 'amount' && last?.proposal
                     ? editableAmount(last.proposal, lists.currency)
@@ -110,11 +110,9 @@ export function BatchRow({
               {row.toFinish && <FinishMark />}
               {row.refund && <RefundMark />}
               <span
-                className={cn('truncate tabular-nums', !isDebt && row.amount! > 0 && 'text-good')}
+                className={cn('truncate tabular-nums', !onDebt && row.amount! > 0 && 'text-good')}
               >
-                {isDebt
-                  ? signedAmount(row.amount!, lists.currency)
-                  : `${formatAmount(row.amount!, lists.currency)} ${lists.currency}`}
+                {shownAmount({ ...row, amount: row.amount! }, lists.currency, 'stored')}
               </span>
             </>
           ) : (

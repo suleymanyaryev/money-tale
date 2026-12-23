@@ -1,10 +1,10 @@
+import type { MoneyDirection } from '@/shared/money/direction'
 import { meantAs } from './meant-as'
 import type { Piece, TypingName } from './read-pieces'
 
 const allowed = new Set(['person', 'category', 'original amount'])
 const suggested = new Set<TypingName['list']>(['category', 'person', 'wallet', 'tag'])
 
-/** The pieces of a line in the category Debt, with each one it never has marked. */
 export function readDebt(
   text: string,
   { pieces, typing }: { pieces: Piece[]; typing: TypingName | undefined },
@@ -34,7 +34,7 @@ export function readDebt(
   }
 }
 
-export function missingOnDebt(direction: 'in' | 'out' | undefined, personIds: string[]) {
+export function missingOnDebt(direction: MoneyDirection | undefined, personIds: string[]) {
   if (!direction) {
     return 'Add a sign: -500 is money out, +500 is money in'
   }

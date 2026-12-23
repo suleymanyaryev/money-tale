@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { deleteTransaction, restoreTransaction } from './transactions'
+import { changeTransaction, deleteTransaction, restoreTransaction, undoAdd } from './transactions'
 import {
   archiveWallet,
   countWallet,
@@ -520,5 +520,20 @@ describe('counting a wallet', () => {
     await restoreTransaction(deleted)
     expect(await balances()).toEqual([1500])
     expect(await transactions()).toEqual([correction])
+  })
+  it('has an undo, which is refused once the correction got its category', async () => {
+    await tx.execute(
+      "INSERT INTO categories (id, name, kind, parent_id, icon, color, archived, created_at, updated_at) VALUES ('taxi', 'Taxi', 'expense', NULL, 'car', 'blue', 0, 'now', 'now')",
+    )
+    const cash = await saveWallet(wallet('Cash', { openingBalance: 1000 }))
+    const count = async () => (await countWallet({ walletId: cash, counted: 400, date }))!
+
+    await undoAdd(await count())
+    expect(await balances()).toEqual([1000])
+
+    const correction = await count()
+    await changeTransaction(correction.id, { categoryId: 'taxi' })
+    await expect(undoAdd(correction)).rejects.toThrow('The transaction has changed since.')
+    expect(await balances()).toEqual([400])
   })
 })

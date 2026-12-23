@@ -24,7 +24,6 @@ const meta = preview.meta({
     categories: [],
     onSettle: fn(),
     onForgive: fn(),
-    onOpenInPeople: fn(),
   },
   parameters: { layout: 'padded' },
   decorators: [withRouter],

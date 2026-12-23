@@ -7,7 +7,7 @@ import {
   restoreWallet,
   unarchiveWallet,
 } from '@/db/wallets'
-import { deleteTransaction } from '@/db/transactions'
+import { undoAdd } from '@/db/transactions'
 import { calendarDate } from '@/shared/date/calendar-date'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -29,9 +29,7 @@ export async function countWithUndo(
     return
   }
   showMessage(`Correction of ${signedAmount(correction.amount, currency)} recorded`, () =>
-    undo(async () => {
-      await deleteTransaction(correction.id)
-    }),
+    undo(() => undoAdd(correction)),
   )
 }
 

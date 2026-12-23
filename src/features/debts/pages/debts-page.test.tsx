@@ -25,7 +25,7 @@ const stored = vi.hoisted(() => ({
   categories: [] as unknown[],
 }))
 const addTransaction = vi.hoisted(() => vi.fn<(draft: TransactionDraft) => Promise<unknown>>())
-const deleteTransaction = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const undoAdd = vi.hoisted(() => vi.fn<(added: unknown) => Promise<void>>())
 const forgive = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<unknown>>())
 const undoForgive = vi.hoisted(() => vi.fn<(forgiven: unknown) => Promise<void>>())
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -61,19 +61,16 @@ vi.mock('@/db/people', () => ({ peopleQuery }))
 vi.mock('@/db/transactions', async (original) => ({
   ...(await original<object>()),
   addTransaction,
-  deleteTransaction,
+  undoAdd,
 }))
+interface LinkProps {
+  to: string
+  search: Record<string, string>
+  children: ReactNode
+}
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, onClick, children }: { to: string; onClick?: () => void; children: ReactNode }) => (
-    <a
-      href={to}
-      onClick={(event) => {
-        event.preventDefault()
-        onClick?.()
-      }}
-    >
-      {children}
-    </a>
+  Link: ({ to, search, children }: LinkProps) => (
+    <a href={`${to}?${new URLSearchParams(search).toString()}`}>{children}</a>
   ),
   useRouterState: () => true,
 }))
@@ -96,8 +93,7 @@ const category = (id: string, name: string, extra = {}) => ({
   archived: 0,
   ...extra,
 })
-const openInPeople = vi.fn()
-const page = () => <DebtsPage onOpenInPeople={openInPeople} />
+const page = () => <DebtsPage />
 
 beforeEach(() => {
   stored.balances = [merdan, ali, ...guests]
@@ -138,9 +134,8 @@ beforeEach(() => {
   ]
   forgive.mockReset().mockResolvedValue({ debt: { amount: 30_000 }, counted: { amount: -30_000 } })
   undoForgive.mockReset().mockResolvedValue()
-  openInPeople.mockReset()
   addTransaction.mockReset().mockResolvedValue({ id: 'repayment' })
-  deleteTransaction.mockReset().mockResolvedValue({})
+  undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
   stored.rates = [{ currency: 'USD', rate: 19.5 }]
   useChosenPerson.setState({ chosen: undefined })
@@ -236,14 +231,11 @@ describe('the chosen person', () => {
     expect(table.queryByRole('button')).toBeNull()
   })
 
-  it('opens in People', async () => {
-    const user = userEvent.setup()
+  it('opens in People', () => {
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
     const link = screen.getByRole('link', { name: 'Open in People' })
-    expect(link.getAttribute('href')).toBe('/lists/people')
-    await user.click(link)
-    expect(openInPeople).toHaveBeenCalledWith('ali')
+    expect(link.getAttribute('href')).toBe('/lists/people?person=ali')
   })
 
   it('opens with the whole history at a balance of zero, though the list leaves them out', () => {
@@ -366,7 +358,15 @@ describe('settling a debt', () => {
     expect(message()?.text).toBe('Got back 300.00 TMT from Ali.')
 
     await message()?.action?.()
-    expect(deleteTransaction.mock.calls).toEqual([['repayment']])
+    expect(undoAdd.mock.calls).toEqual([[{ id: 'repayment' }]])
+  })
+
+  it('says why the undo of a repayment that was changed since is refused', async () => {
+    undoAdd.mockRejectedValueOnce(new IntegrityError('The transaction has changed since.'))
+    const user = await openSettle('ali')
+    await user.keyboard('{Enter}')
+    await message()?.action?.()
+    expect(message()?.text).toBe('Not undone. The transaction has changed since.')
   })
 
   it('stays on the person, who has the new line and owes nothing, and keeps the keyboard', async () => {
@@ -619,7 +619,7 @@ describe('forgiving the rest', () => {
     await user.click(forgiveButtons()[0]!)
     await user.selectOptions(forgiveField('Category'), 'presents')
     await user.clear(forgiveField('Note'))
-    await user.type(forgiveField('Note'), 'thanks{Enter}')
+    await user.type(forgiveField('Note'), ' thanks {Enter}')
     expect(forgive.mock.calls[0]![0]).toMatchObject({ note: 'thanks', walletId: 'dollars' })
     expect(message()?.text).toBe('Merdan forgave you 100.00 USD. Counted as income.')
   })

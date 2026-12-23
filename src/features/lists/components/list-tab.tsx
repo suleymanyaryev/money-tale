@@ -23,11 +23,8 @@ export function ListTab({ list }: ListTabProps) {
   const { title, noun, marker } = list
   const entries = useLiveQuery(list.usesQuery)
   const chosenId = useChosenEntry((state) => state.chosen)
-  const loaded = entries !== undefined
-  // Changing tab leaves this page, and the next tab starts with nothing chosen. It waits for the
-  // entries because StrictMode cleans up once on mount, which would drop a person chosen on the
-  // Debts page.
-  useEffect(() => (loaded ? () => chooseEntry(undefined) : undefined), [loaded])
+  // Changing tab leaves this page, and the next tab starts with nothing chosen.
+  useEffect(() => () => chooseEntry(undefined), [])
   if (!entries) {
     return null
   }

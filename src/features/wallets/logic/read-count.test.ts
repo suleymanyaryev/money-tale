@@ -15,12 +15,18 @@ describe('reading a counted amount', () => {
     expect(read(text)).toEqual({ ok: true, counted, difference })
   })
 
+  const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
   it.each([
     ['', 'Type a number, such as 1840.50.'],
     [' + ', 'Type a number, such as 1840.50.'],
     ['four', 'Type a number, such as 1840.50.'],
     ['300+x', 'Type a number, such as 1840.50.'],
     ['1.234', 'Use at most 2 decimals.'],
+    ['300+', oddSum],
+    ['+300', oddSum],
+    ['300++20', oddSum],
+    ['300+-20', oddSum],
+    ['-300+20', oddSum],
   ])('refuses %j', (text, reason) => {
     expect(read(text)).toEqual({ ok: false, reason })
   })

@@ -5,7 +5,7 @@ import { balanceWords } from '../logic/balance-words'
 import { useChosenPerson } from '../stores/chosen-person'
 
 /** For the pane of a person on another page. Nothing for a person with no debt transaction. */
-export function DebtsLink({ personId }: { personId: string }) {
+export function PersonDebtsLink({ personId }: { personId: string }) {
   const transactions = useLiveQuery(debtTransactionsQuery(personId))
   const allBalances = useLiveQuery(debtBalancesQuery)
   if (!allBalances || !transactions?.length) {

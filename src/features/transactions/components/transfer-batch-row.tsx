@@ -69,8 +69,7 @@ export function TransferBatchRow({
             text={transferCellText(transfer, cell, lists)}
             look={undefined}
             currency={from.currency}
-            // As on a receipt, so More suggests no shop, and no event in a folded grid.
-            lists={{ ...editorLists, onReceipt: true, folded: false }}
+            lists={{ ...editorLists, noNamesInMore: true }}
             proposal={undefined}
             onEnd={(end, key) => onEnd(field, end, key)}
             focusRef={focusRef}

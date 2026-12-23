@@ -29,7 +29,7 @@ function wordsOf(before: number, amount: number, currency: CurrencyCode) {
     .join(', ')
 }
 
-/** Takes the transactions of one person in date and entering order, and gives them newest first. */
+/** Needs the transactions of one person in date and entering order. */
 export function debtHistory(transactions: DebtTransaction[]): HistoryLine[] {
   const balances = new Map<CurrencyCode, number>()
   return transactions

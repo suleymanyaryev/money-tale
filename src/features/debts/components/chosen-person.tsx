@@ -12,13 +12,8 @@ import { forgiveWithUndo } from '../utils/forgive-with-undo'
 import { settleWithUndo } from '../utils/settle-with-undo'
 import { PersonDebts } from './person-debts'
 
-interface ChosenPersonProps {
-  person: PersonWithDebts
-  onOpenInPeople: () => void
-}
-
 /** Give it a new `key` for each person. */
-export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
+export function ChosenPerson({ person }: { person: PersonWithDebts }) {
   const transactions = useLiveQuery(debtTransactionsQuery(person.id))
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
@@ -42,7 +37,6 @@ export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
         onForgive={({ currency }, values) =>
           forgiveWithUndo(person.name, { personId: person.id, currency, ...values })
         }
-        onOpenInPeople={onOpenInPeople}
       />
     </>
   )
