@@ -21,3 +21,4 @@ Spec: `../spec.md` (Testing Decisions, 4 and "Hands-on"; Further Notes). Milesto
 ## Comments
 
 - 2026-12-23, timed in the built app in Chrome with the 20,000 transactions of `pnpm speed` (a file of 21.9 MB), median of 7 runs: "Back up now" to the download 0.41 s (worst 0.43 s); choosing that file to its summary 0.12 s (worst 0.13 s); "Restore" to the dialog closing, with the safety copy, 1.80 s (worst 1.84 s). Ticket 03 had measured 0.4 s and 1.3 s. Nothing was tuned.
+- `pnpm build && pnpm speed`, run once after that at a system load of 1.4 to 2.8, passed. No search and no work in a search took over 200 ms: the slowest was "nearly everything" `>0.01`, 138 ms median and 157 ms worst (139 and 161 at the end of milestone 10). A plain month is as before: another month 42 ms, opening the app 2.0 s.
