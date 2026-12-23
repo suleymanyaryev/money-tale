@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { checkResolver } from '@/shared/form/check-resolver'
 import { cn } from '@/shared/lib/cn'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -17,45 +19,53 @@ interface CountFormProps {
 
 export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormProps) {
   const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<string>()
+  const {
+    register,
+    handleSubmit,
+    control,
+    setError,
+    clearErrors,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<{ counted: string }, unknown, { counted: number }>({
+    defaultValues: { counted: '' },
+    resolver: checkResolver(({ counted }: { counted: string }) => {
+      const count = readCount(counted, wallet.balance, wallet.currency)
+      return count.ok
+        ? { ok: true, draft: { counted: count.counted } }
+        : { ok: false, errors: { counted: count.reason } }
+    }),
+    reValidateMode: 'onSubmit',
+  })
 
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
-  useEffect(() => inputRef.current?.focus(), [focusRequest])
+  useEffect(() => setFocus('counted'), [focusRequest, setFocus])
 
+  const text = useWatch({ control, name: 'counted' })
   const isEmpty = text.trim() === ''
   const count = readCount(text, wallet.balance, wallet.currency)
   const difference = count.ok ? count.difference : 0
   const refused = !isEmpty && !count.ok
 
-  async function record() {
-    if (!count.ok) {
-      return
-    }
-    setSaving(true)
+  const submit = handleSubmit(async ({ counted }) => {
     try {
-      await onCount(count.counted)
+      await onCount(counted)
       onClose()
     } catch (error) {
       if (error instanceof IntegrityError) {
-        setFailure(error.message)
+        setError('root', { message: error.message })
       } else {
         console.error('Could not record the count', error)
-        setFailure('The count could not be recorded. Try again.')
+        setError('root', { message: 'The count could not be recorded. Try again.' })
       }
-      setSaving(false)
     }
-  }
+  })
 
   return (
     <form
       aria-label="Count"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void record()
-      }}
+      onChange={() => clearErrors()}
+      onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           onClose()
@@ -75,17 +85,12 @@ export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormP
         <dd>
           {/* No `inputMode="decimal"`: that keypad has no plus or minus key on an iPhone. */}
           <input
-            ref={inputRef}
             id={id}
             autoComplete="off"
             placeholder="300+80+20"
             aria-invalid={refused || undefined}
             aria-describedby={`${id}-difference`}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value)
-              setFailure(undefined)
-            }}
+            {...register('counted')}
             className="min-h-11 w-full min-w-0 rounded-ui border border-field bg-surface px-3 text-right tabular-nums aria-invalid:border-danger lg:min-h-9"
           />
         </dd>
@@ -113,13 +118,13 @@ export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormP
           ? 'Enter records a correction for the difference, or nothing when they agree.'
           : `Enter records one correction of ${signedAmount(difference, wallet.currency)}, dated today.`}
       </p>
-      {failure && (
+      {errors.root && (
         <p role="alert" className="text-danger">
-          {failure}
+          {errors.root.message}
         </p>
       )}
       <div className="flex gap-2">
-        <Button primary type="submit" disabled={!count.ok || saving}>
+        <Button primary type="submit" disabled={!count.ok || isSubmitting}>
           Record
         </Button>
         <Button onClick={onClose}>Cancel</Button>
