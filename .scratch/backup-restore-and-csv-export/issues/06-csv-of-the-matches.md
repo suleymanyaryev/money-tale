@@ -6,7 +6,7 @@ Spec: `../spec.md` (CSV; Commands; user stories 33 to 41).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every match of the current filters is in the file, not only the drawn ones
 - [x] The columns, in order: date, wallet, amount, currency, category, parent category, item, product, quantity, unit, size, size unit, people, tags, event, shop, note, to finish, period start, period end, original amount, original currency, rate, receipt id, transfer id
