@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
@@ -44,9 +45,12 @@ import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
+import { leaveEnteringPlace } from '../utils/entering-visit'
 import { leaveSearch, startList } from '../utils/open-search'
 
 export function TransactionsPage() {
+  // Going to another page leaves the entering place.
+  useEffect(() => () => void leaveEnteringPlace(), [])
   const today = useToday()
   const wallets = useLiveQuery(walletsQuery)
   const categories = useLiveQuery(categoriesQuery)
@@ -224,7 +228,7 @@ export function TransactionsPage() {
           className={cn('min-h-0 min-w-0', adding ? !paneOpen && 'hidden lg:block' : 'hidden')}
         >
           <div className="flex h-full flex-col">
-            {adding && <BackToList />}
+            {adding && <BackToList onBack={() => void leaveEnteringPlace()} />}
             <div className="min-h-0 flex-1">
               {walletId ? (
                 <AddPane

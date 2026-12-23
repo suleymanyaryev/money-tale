@@ -13,4 +13,6 @@ export const useBatch = create<{
   receipts: string[]
   /** The receipt line just entered, for the list to show. */
   newLine: string | undefined
-}>(() => ({ ids: [], empty: {}, receipts: [], newLine: undefined }))
+  /** Rows were added or changed in the add pane since it was last left. */
+  rowsEntered: boolean
+}>(() => ({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false }))

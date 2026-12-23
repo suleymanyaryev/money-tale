@@ -20,6 +20,7 @@ import { useFolded } from '../hooks/use-folded'
 import { useGrid } from '../stores/grid'
 import { editCell, editStart } from '../utils/edit-cell'
 import { editTransfer, transferEditStart } from '../utils/edit-transfer'
+import { noteRowsEntered } from '../utils/entering-visit'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { BatchHead } from './batch-head'
@@ -157,10 +158,19 @@ export function BatchGrid({
     }
   }
 
-  const keepEdit = (row: GridRow, field: GridField, end: CellEnd) =>
-    row.transfer
-      ? editTransfer(row.transfer, transferCells[field]!, end, listsFor(row))
-      : editCell(row, field, end, listsFor(row))
+  async function keepEdit(row: GridRow, field: GridField, end: CellEnd) {
+    const lists = listsFor(row)
+    const start = row.transfer
+      ? transferEditStart(row.transfer, transferCells[field]!, lists)
+      : editStart(row, field, lists)
+    const change = await (row.transfer
+      ? editTransfer(row.transfer, transferCells[field]!, end, lists)
+      : editCell(row, field, end, lists))
+    // An empty row counts when it is saved.
+    if (change && row.saved && end.text !== start) {
+      noteRowsEntered()
+    }
+  }
 
   async function onEnd(
     row: GridRow,
