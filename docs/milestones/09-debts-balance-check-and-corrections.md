@@ -23,16 +23,16 @@ The quick line now also reads `/debt` with one person and a signed amount.
 
 ## Done when
 
-- [ ] `/debt @ali -500` then `/debt @ali +200` shows that Ali owes 300
-- [ ] A debt line with no sign, or with no person or two people, is shown as "not saved" with the reason
-- [ ] A debt in USD and a debt in TMT with one person are two balances, and the totals beside the wallets convert with today's rate
-- [ ] A repayment in another currency lowers the debt by the original amount it settles
-- [ ] "Settle" proposes a repayment of exactly what is left
-- [ ] "Forgive the rest" brings the balance to zero and leaves the wallet unchanged
-- [ ] Merging two people adds their balances
-- [ ] Counting a wallet makes one correction for the difference, and none when the amounts agree
-- [ ] A minus correction can move only to an expense category, and its amount keeps its sign
-- [ ] A debt transaction is refused as a receipt line
+- [x] `/debt @ali -500` then `/debt @ali +200` shows that Ali owes 300
+- [x] A debt line with no sign, or with no person or two people, is shown as "not saved" with the reason
+- [x] A debt in USD and a debt in TMT with one person are two balances, and the totals beside the wallets convert with today's rate
+- [x] A repayment in another currency lowers the debt by the original amount it settles
+- [x] "Settle" proposes a repayment of exactly what is left
+- [x] "Forgive the rest" brings the balance to zero and leaves the wallet unchanged
+- [x] Merging two people adds their balances
+- [x] Counting a wallet makes one correction for the difference, and none when the amounts agree
+- [x] A minus correction can move only to an expense category, and its amount keeps its sign
+- [x] A debt transaction is refused as a receipt line
 
 ## Tables released
 
