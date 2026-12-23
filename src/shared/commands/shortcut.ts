@@ -35,6 +35,10 @@ function pressedKey({ key, code }: KeyInput) {
   if (bracket) {
     return bracket
   }
+  // The key of the slash types a full stop in the Russian layout.
+  if (code === 'Slash' && key === '.') {
+    return '/'
+  }
   const letter = /^Key([A-Z])$/.exec(code)?.[1]
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
 }

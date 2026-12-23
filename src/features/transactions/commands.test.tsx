@@ -52,7 +52,10 @@ vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.f
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))
 const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
 vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
+  useRouterState: () => false,
+}))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {

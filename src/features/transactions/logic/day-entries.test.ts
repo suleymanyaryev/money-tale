@@ -127,6 +127,11 @@ describe('the rows of a day card', () => {
     ])
   })
 
+  it('has a fee without its transfer, as a search finds it, as a row of its own', () => {
+    const fee = row('fee', { transferId: 'x', categoryId: 'commission', amount: -5 })
+    expect(dayEntries([fee], all)).toEqual([{ kind: 'transaction', row: fee }])
+  })
+
   it('has an exchange with a fee as one entry', () => {
     const half = { transferId: 't1', categoryId: 'transfer' }
     const out = row('out', {

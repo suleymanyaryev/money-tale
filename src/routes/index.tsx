@@ -1,4 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TransactionsPage } from '@/features/transactions'
+import { readSearch, TransactionsPage } from '@/features/transactions'
 
-export const Route = createFileRoute('/')({ component: TransactionsPage })
+export const Route = createFileRoute('/')({
+  validateSearch: readSearch,
+  component: TransactionsPage,
+})

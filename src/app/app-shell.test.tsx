@@ -115,6 +115,11 @@ it('marks the other sections current only on their own page', async () => {
   expect(current().every((text) => text?.includes('Items'))).toBe(true)
 })
 
+it('marks Transactions current while it has filters in its URL', async () => {
+  await open('/?category=["taxi"]')
+  expect(current()).toEqual([expect.stringContaining('Transactions'), 'Transactions'])
+})
+
 const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main' })[0]!)
 
 it('shows the letter of each page only while armed, and the prefix all the time', async () => {

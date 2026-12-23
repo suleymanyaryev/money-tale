@@ -42,11 +42,14 @@ export function dayEntries(
   for (const row of rows) {
     if (row.transferId) {
       const transfer = transfers.get(row.transferId)
-      if (!transfer) {
+      const isHalf = row.categoryId === transferCategory.id
+      if (!transfer && !isHalf) {
+        entries.push({ kind: 'transaction', row })
+      } else if (!transfer) {
         const entry: TransferEntry = { kind: 'transfer', half: row }
         transfers.set(row.transferId, entry)
         entries.push(entry)
-      } else if (row.categoryId !== transferCategory.id) {
+      } else if (!isHalf) {
         transfer.fee = row
       }
       continue

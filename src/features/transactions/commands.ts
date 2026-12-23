@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { openReceiptQuery } from '@/db/receipts'
 import { transactionsByIdsQuery } from '@/db/transactions'
@@ -17,6 +17,7 @@ import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
+import { useSearchLine } from './stores/search-line'
 import { stepDate } from './utils/add-pane-settings'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
 import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
@@ -24,6 +25,7 @@ import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
+import { openSearch } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
 import { isDebt } from './logic/is-debt'
@@ -31,6 +33,12 @@ import { isDebt } from './logic/is-debt'
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
   const navigate = useNavigate()
+  const onPage = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const hasFilters = useRouterState({
+    select: (state) => Object.keys(state.location.search).length > 0,
+  })
+  const hasDraft = useSearchLine((state) => state.draft !== '')
+  const searching = onPage && (hasFilters || hasDraft)
   const today = useToday()
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
@@ -63,7 +71,12 @@ export function useTransactionsCommands() {
   const addableId = onReceipt && isAddable ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
-    const goToList = () => void navigate({ to: '/' })
+    // A navigation to the open page would drop the filters from its URL.
+    const goToList = () => {
+      if (!onPage) {
+        void navigate({ to: '/' })
+      }
+    }
     const stepMonth = (by: number) => {
       goToList()
       useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
@@ -85,12 +98,21 @@ export function useTransactionsCommands() {
     }
     return [
       {
+        id: 'search',
+        title: 'Search transactions',
+        shortcut: 'prefix /',
+        run: () => {
+          goToList()
+          openSearch()
+        },
+      },
+      {
         id: 'add-transactions',
         title: 'Add transactions',
         shortcut: 'prefix n',
         shortcutPage: '/',
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           openAdd()
         },
       },
@@ -101,7 +123,7 @@ export function useTransactionsCommands() {
         shortcutPage: '/',
         worksWhileTyping: true,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           addRow('empty', () => addEmptyRow(onReceipt))
         },
       },
@@ -113,7 +135,7 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         usable: (lastRow && isRepeatable(lastRow)) || switching,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))
         },
       },
@@ -124,7 +146,7 @@ export function useTransactionsCommands() {
         shortcutPage: '/',
         usable: onReceipt || walletId !== undefined,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
         },
       },
@@ -188,8 +210,13 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         run: () => step(1),
       },
-      { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
-      { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
+      {
+        id: 'previous-month',
+        title: 'List: previous month',
+        usable: !searching,
+        run: () => stepMonth(-1),
+      },
+      { id: 'next-month', title: 'List: next month', usable: !searching, run: () => stepMonth(1) },
       ...(chosenId
         ? [
             {
@@ -232,7 +259,9 @@ export function useTransactionsCommands() {
     inReceiptId,
     lastRow,
     navigate,
+    onPage,
     onReceipt,
+    searching,
     switching,
     today,
     walletId,

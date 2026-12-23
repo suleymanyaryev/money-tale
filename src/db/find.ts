@@ -1,0 +1,91 @@
+import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kysely'
+import { db } from './database'
+import type { Database } from './schema'
+
+/** A name is held by its id. */
+export interface Filter {
+  field: 'text' | 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
+  value: string
+}
+
+type Builder = ExpressionBuilder<Database, 'transactions'>
+
+/** When a transaction matches any of the values of one field. */
+const conditions: Record<Filter['field'], (eb: Builder, values: string[]) => Expression<SqlBool>> =
+  {
+    text: (eb, values) => eb.or(values.map((value) => hasEveryWord(value))),
+    category: (eb, ids) => eb('category_id', 'in', withChildren('categories', ids)),
+    item: (eb, ids) => eb('item_id', 'in', withChildren('items', ids)),
+    person: (eb, ids) =>
+      eb(
+        'id',
+        'in',
+        db.selectFrom('transaction_people').select('transaction_id').where('person_id', 'in', ids),
+      ),
+    tag: (eb, ids) =>
+      eb(
+        'id',
+        'in',
+        db.selectFrom('transaction_tags').select('transaction_id').where('tag_id', 'in', ids),
+      ),
+    event: (eb, ids) => eb('event_id', 'in', ids),
+    shop: (eb, ids) => eb('shop_id', 'in', ids),
+    wallet: (eb, ids) => eb('wallet_id', 'in', ids),
+  }
+
+const withChildren = (table: 'categories' | 'items', ids: string[]) =>
+  db
+    .selectFrom(table)
+    .select('id')
+    .where((eb) => eb.or([eb('id', 'in', ids), eb('parent_id', 'in', ids)]))
+
+// Line breaks keep a word from being found across the end of one text and the start of the next.
+const searchedText = sql<string>`coalesce(transactions.note, '') || char(10) || coalesce((SELECT name FROM items WHERE items.id = transactions.item_id), '') || char(10) || coalesce((SELECT name FROM products WHERE products.id = transactions.product_id), '')`
+
+function hasEveryWord(text: string) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  return sql<SqlBool>`(${sql.join(
+    words.map((word) => sql`instr(${lowerFor(word)}, ${word}) > 0`),
+    sql` AND `,
+  )})`
+}
+
+/**
+ * SQLite lowers ASCII letters only. A word can be found once the other letters it has are lowered
+ * too, so only those are.
+ */
+function lowerFor(word: string) {
+  let lowered = sql<string>`lower(${searchedText})`
+  const letters = new Set(word.replaceAll(/[a-z]/g, ''))
+  for (const letter of letters) {
+    const capital = letter.toUpperCase()
+    if (capital !== letter) {
+      lowered = sql<string>`replace(${lowered}, ${capital}, ${letter})`
+    }
+  }
+  return lowered
+}
+
+/**
+ * Every match of all dates, newest day first. Different fields must all match, and any value of
+ * one field. No filters is no search, and finds nothing.
+ */
+export const findQuery = (filters: Filter[]) =>
+  db
+    .selectFrom('transactions')
+    .select(['id', 'date'])
+    .where((eb) => {
+      const fields = [...new Set(filters.map(({ field }) => field))]
+      return fields.length === 0
+        ? sql<SqlBool>`false`
+        : eb.and(
+            fields.map((field) =>
+              conditions[field](
+                eb,
+                filters.filter((filter) => filter.field === field).map(({ value }) => value),
+              ),
+            ),
+          )
+    })
+    .orderBy('date', 'desc')
+    .orderBy('created_at')

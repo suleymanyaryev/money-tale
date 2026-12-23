@@ -93,11 +93,16 @@ interface RowQuery {
   partIds?: string[]
   purchasesOf?: string
 }
+vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   return {
-    useLiveQuery: (query: object) => {
+    useLiveAnswer: () => ({ rows: undefined, isCurrent: true }),
+    useLiveQuery: (query: object | undefined) => {
       useSyncExternalStore(live.subscribe, () => live.state.version)
+      if (!query) {
+        return
+      }
       if (query instanceof Object && 'setting' in query) {
         const value = stored.settings[query.setting as string]
         return value === undefined ? [] : [{ value }]
@@ -168,6 +173,7 @@ const restoreTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
+  listedByIdsQuery: vi.fn(),
   lastCategoryOfItemsQuery: queries.lastCategories,
   lastCategoryOfProductsQuery: queries.lastProductCategories,
   lastUnitOfItemsQuery: queries.lastUnits,
@@ -242,6 +248,8 @@ vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
+  useSearch: () => ({}),
+  useRouterState: () => false,
 }))
 
 const wallet = (id: string, name: string, balance: number, extra = {}) => ({
@@ -6346,11 +6354,13 @@ describe('Tab in a pane', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
-  it('walks the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
+  it('walks the search line, the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await prefix(user, '1')
 
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('textbox', { name: 'Search' }))).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Tab}')
@@ -6364,7 +6374,7 @@ describe('Tab in a pane', () => {
     expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
     await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
     expect(hasFocus(wallets())).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{Tab}{/Shift}')
     expect(focusedButton()).toBe('transaction-a')
   })
 
@@ -6447,7 +6457,7 @@ describe('Tab in a pane', () => {
     act(() => showMessage('Deleted', () => Promise.resolve()))
     await prefix(user, '1')
 
-    await user.keyboard('{Tab}')
+    await user.keyboard('{Tab}{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
   })

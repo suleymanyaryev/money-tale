@@ -66,8 +66,8 @@ export const personIdsColumn = linkedIdsOf(personLinks, 'personIds')
 export const tagIdsColumn = linkedIdsOf(tagLinks, 'tagIds')
 
 /** Inside a day the rows keep the order they were entered in. */
-export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
-  const query = db
+const listedTransactions = () =>
+  db
     .selectFrom('transactions')
     .select(transactionColumns)
     .select(personIdsColumn)
@@ -85,12 +85,18 @@ export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
         otherHalf.select('other.amount').as('otherAmount'),
       ]
     })
-    .where('date', '>=', `${month}-01`)
-    .where('date', '<=', `${month}-31`)
     .orderBy('date', 'desc')
     .orderBy('created_at')
+
+export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
+  const query = listedTransactions()
+    .where('date', '>=', `${month}-01`)
+    .where('date', '<=', `${month}-31`)
   return walletId ? query.where('wallet_id', '=', walletId) : query
 }
+
+/** The same rows as a month's, for the matches of a search that are drawn. */
+export const listedByIdsQuery = (ids: string[]) => listedTransactions().where('id', 'in', ids)
 
 export const transactionsExistQuery = db.selectFrom('transactions').select('id').limit(1)
 
