@@ -245,6 +245,17 @@ vi.mock('@/db/rates', () => ({
   ratesValidOnQuery: () => queries.rates,
   ratesQuery: queries.listedRates,
 }))
+const readLastBackup = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>())
+const readBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
+const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
+vi.mock('@/db/backup', () => ({
+  lastBackupQuery: {},
+  readLastBackup,
+  readBackupData,
+  saveLastBackup,
+}))
+const downloadFile = vi.hoisted(() => vi.fn())
+vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 vi.mock('@tanstack/react-router', () => ({
@@ -728,7 +739,11 @@ beforeEach(() => {
       void saveSetting(key, change(stored.settings[key]))
       return Promise.resolve()
     })
-  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined })
+  readLastBackup.mockReset().mockResolvedValue(undefined)
+  readBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
+  saveLastBackup.mockReset().mockResolvedValue()
+  downloadFile.mockReset()
+  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false })
   useNextFocus.setState({ part: undefined })
   useReceiptSwitch.setState({
     to: undefined,
@@ -8055,5 +8070,84 @@ describe('a step of the date before the screen shows the receipt opened or close
         expect.objectContaining({ date: '2026-12-14' }),
       ),
     )
+  })
+})
+
+describe('the backup offer on leaving the entering place', () => {
+  const offer = () => screen.queryByRole('button', { name: /^Back up now/ })
+  const closeAddPane = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: 'Back to the list' }))
+
+  it('comes when the add pane is closed after a line was entered', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    expect(offer()).toBeNull()
+
+    await closeAddPane(user)
+
+    expect(await screen.findByText('No backup in the last day.')).toBeTruthy()
+    expect(offer()).toBeTruthy()
+  })
+
+  it('comes on going to another page', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    unmount()
+
+    await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+
+  it('asks once for one visit, and not again until something else is entered', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await closeAddPane(user)
+    await waitFor(() => expect(offer()).toBeTruthy())
+    act(() => useUndoStore.setState({ message: undefined }))
+
+    await closeAddPane(user)
+    unmount()
+
+    expect(readLastBackup).toHaveBeenCalledOnce()
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('does not come when nothing was added or changed', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<WithCommands />)
+    await user.click(quickLine())
+    await closeAddPane(user)
+    unmount()
+
+    expect(undoNow()).toBeUndefined()
+  })
+
+  it('does not come when the last backup is from today', async () => {
+    vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
+    readLastBackup.mockResolvedValue('2026-12-18T08:00:00.000Z')
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await closeAddPane(user)
+
+    await waitFor(() => expect(readLastBackup).toHaveBeenCalled())
+    expect(offer()).toBeNull()
+  })
+
+  it('takes the place of an Undo message, and its button makes the backup', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    act(() => showMessage('Deleted.', () => Promise.resolve()))
+
+    await closeAddPane(user)
+    await user.click(await screen.findByRole('button', { name: /^Back up now/ }))
+
+    expect(screen.queryByText('Deleted.')).toBeNull()
+    await waitFor(() => expect(saveLastBackup).toHaveBeenCalled())
+    expect(downloadFile).toHaveBeenCalledOnce()
   })
 })

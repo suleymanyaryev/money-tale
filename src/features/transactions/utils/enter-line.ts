@@ -5,6 +5,7 @@ import type { TransactionLine } from '../logic/quick-line'
 import type { TransferLine } from '../logic/read-transfer'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
+import { noteRowsEntered } from './entering-visit'
 import { saveReceiptLine } from './save-receipt-line'
 
 const joinBatch = (id: string) => useBatch.setState(({ ids }) => ({ ids: [...ids, id] }))
@@ -20,6 +21,7 @@ export async function enterLine(line: TransactionLine | TransferLine, onReceipt:
       const { id } = await addTransaction(line)
       joinBatch(id)
     }
+    noteRowsEntered()
     useList.setState({ month: undefined })
   } catch (error) {
     if (error instanceof IntegrityError) {
