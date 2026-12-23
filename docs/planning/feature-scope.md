@@ -249,7 +249,7 @@ Rules:
 - The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. While the app is armed it shows which keys do what.
 - The prefix works the same while typing in a field.
 - A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
-- A key pressed without the prefix never moves to another pane, with two exceptions: Enter on a row of a list moves into the pane of that row, and `h` in the details of a transaction moves back to the list.
+- A key pressed without the prefix never moves to another pane, with these exceptions: Enter on a row of a list moves into the pane of that row, `h` in the details of a transaction moves back to the list, and so do Esc in the pane of a **Selection** and Enter or Esc in the advanced search.
 - Tab moves through the controls of the active pane and never leaves it.
 - A shortcut with Alt or Cmd is kept for what is done many times while typing, such as stepping the date.
 
@@ -481,7 +481,17 @@ Stories:
 
 Rules:
 
-- The filters: date range, wallet, category, item, person, event, tag, shop, amount range, period and the "to finish" mark. Filters combine.
+- The **Filters**: text, date range, wallet, category, item, person, event, tag, shop, amount range, period and the "to finish" mark. A search covers all dates and all wallets until a filter narrows it.
+- Different fields must all match. Several values of one field match when any of them does. The two ends of the date range and of the amount range, and the period, hold one value each.
+- The text search looks in the note, the item's name and the product's name, taken together: every word of one text must be found somewhere in them. Letter case never matters, in Turkmen and Russian too.
+- A parent category or a parent item also finds its children. Both ends of a range are included. An amount is compared without its sign, in the currency of the transaction's own wallet. A period finds the transactions whose period shares a month with it.
+- Filters are typed in one line, with the markers of the quick line, or filled in a form, the advanced search. Both show the same filters. Categories that share a name are told apart in them, as in "Other (Food, expense)". The form refuses a range whose first date or amount is above its last, and says why.
+- The total of the matches is their number, money in, money out and net, by the rules of the month's inflow and outflow. A transfer with its fee counts as one match.
+- A line leaves the "to finish" list when its mark is cleared. Giving it a category does not clear the mark.
+- In the list, delete takes the selection, or else the row that has the keyboard. In the details it takes the open transaction. When a line has left the list and its details are still open, the two are not the same one. After the delete the keyboard is on the row that came after it, else on the one before.
+- A **Selection** can be made in a month or in a search. Cmd or Ctrl and a click toggles one row. Shift and a click adds every row from the last one that was clicked, toggled or current. One change gives all of it one value: category, wallet, item, date, event, shop, period, note or the "to finish" mark, or adds or removes one tag or person. Item, event, shop, period and note can also be emptied. The amount, quantity, rate, discount and refund mark are changed one by one.
+- When any selected transaction cannot take the change, nothing is changed. The app says how many cannot and why, and can take them out of the selection. A transfer refuses what it does not have, a fee found alone follows its transfer, and no transaction moves to a wallet of another currency this way.
+- Changing or deleting a selection has one undo, which brings back everything or nothing. The undo of a change is refused when one of the transactions has changed since.
 - A delete removes the transaction. Undo is offered right after the delete; there is no bin to bring it back from later.
 
 ## Price history

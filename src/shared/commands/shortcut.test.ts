@@ -63,6 +63,21 @@ describe('matchesShortcut', () => {
     expect(matchesShortcut(press('?', 'Slash'), '/')).toBe(false)
   })
 
+  it('reads the slash by key position in the Russian layout, which types a full stop there', () => {
+    expect(matchesShortcut(press('.', 'Slash'), '/')).toBe(true)
+    expect(matchesShortcut(press(',', 'Slash', { shiftKey: true }), '/')).toBe(false)
+    expect(matchesShortcut(press('.', 'Period'), '/')).toBe(false)
+    expect(matchesShortcut(press('/', 'Digit7', { shiftKey: true }), '/')).toBe(true)
+  })
+
+  it('reads the backslash by key position in the Russian layout, which types ё there', () => {
+    expect(matchesShortcut(press('\\', 'Backslash'), '\\')).toBe(true)
+    expect(matchesShortcut(press('ё', 'Backslash'), '\\')).toBe(true)
+    expect(matchesShortcut(press('ё', 'Backquote'), '\\')).toBe(false)
+    expect(matchesShortcut(press('#', 'Backslash'), '\\')).toBe(false)
+    expect(matchesShortcut(press('|', 'Backslash', { shiftKey: true }), '\\')).toBe(false)
+  })
+
   it('does not confuse a Latin letter on another key with a Russian layout press', () => {
     // A Dvorak or AZERTY user typing "a" must get "a", not the letter printed on the physical key.
     expect(matchesShortcut(press('a', 'KeyQ'), 'q')).toBe(false)

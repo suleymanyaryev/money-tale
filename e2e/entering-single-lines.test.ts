@@ -114,7 +114,6 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('1')
   await expect(page.getByRole('button', { name: /^potato/ })).toBeFocused()
   await page.keyboard.press('j')
-  await page.keyboard.press('j')
   await expect(taxi).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Enter')
   const details = page.getByRole('grid', { name: 'Fields' })

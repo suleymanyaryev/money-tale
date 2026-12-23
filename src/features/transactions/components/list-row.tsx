@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { transactionStop } from '../logic/day-entries'
-import { chooseTransaction } from '../utils/choose-transaction'
+import { openTransaction } from '../utils/choose-transaction'
+import { isSelectClick } from '../logic/selection'
+import { SelectableRow } from './selectable-row'
 
 export interface ListRowState {
   chosen: boolean
@@ -10,6 +12,9 @@ export interface ListRowState {
   /** The row is selected in the batch grid. */
   inGrid: boolean
   tabbable: boolean
+  /** Whether it is one of the selected. Undefined while none is, and then it has no checkbox. */
+  selected: boolean | undefined
+  onSelect: (isRange: boolean) => void
 }
 
 interface ListRowProps extends ListRowState {
@@ -18,9 +23,26 @@ interface ListRowProps extends ListRowState {
   children: ReactNode
 }
 
-export function ListRow({ id, chosen, isNew, inGrid, tabbable, children }: ListRowProps) {
+export function ListRow({
+  id,
+  chosen,
+  isNew,
+  inGrid,
+  tabbable,
+  selected,
+  onSelect,
+  children,
+}: ListRowProps) {
+  function onClick(event: MouseEvent) {
+    // First, as a range starts at the row that is current until now.
+    if (isSelectClick(event)) {
+      onSelect(event.shiftKey)
+    }
+    openTransaction(id)
+  }
+
   return (
-    <li>
+    <SelectableRow stop={transactionStop(id)} checked={selected} onSelect={onSelect}>
       <button
         type="button"
         id={transactionStop(id)}
@@ -28,7 +50,7 @@ export function ListRow({ id, chosen, isNew, inGrid, tabbable, children }: ListR
         aria-current={isNew || undefined}
         data-in-grid={inGrid || undefined}
         tabIndex={tabbable ? 0 : -1}
-        onClick={() => chooseTransaction(id)}
+        onClick={onClick}
         className={cn(
           'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
           isNew && 'bg-notice-soft',
@@ -37,6 +59,6 @@ export function ListRow({ id, chosen, isNew, inGrid, tabbable, children }: ListR
       >
         {children}
       </button>
-    </li>
+    </SelectableRow>
   )
 }

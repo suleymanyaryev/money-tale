@@ -28,8 +28,12 @@ interface DayCardProps {
   gridRowId: string | undefined
   /** The element id of the row that Tab stops on. */
   tabbableStop: string | undefined
+  /** The ids of the selected transactions. */
+  selection: Set<string>
+  onSelect: (stop: string, isRange: boolean) => void
   /** The day the add pane enters lines on. */
   adding: boolean
+  onFold: (receiptId: string, unfolded: boolean) => void
 }
 
 export function DayCard({
@@ -44,14 +48,25 @@ export function DayCard({
   newId,
   gridRowId,
   tabbableStop,
+  selection,
+  onSelect,
   adding,
+  onFold,
 }: DayCardProps) {
+  const isSelecting = selection.size > 0
   const stateOf = (id: string) => ({
     chosen: id === chosenId,
     isNew: id === newId,
     inGrid: id === gridRowId,
     tabbable: transactionStop(id) === tabbableStop,
+    selected: isSelecting ? selection.has(id) : undefined,
+    onSelect: (isRange: boolean) => onSelect(transactionStop(id), isRange),
   })
+
+  function selectedOf(lines: ListedTransaction[]) {
+    const count = lines.filter(({ id }) => selection.has(id)).length
+    return count > 0 && count < lines.length ? 'some' : count > 0
+  }
 
   function transactionRow(row: ListedTransaction) {
     const wallet = wallets.get(row.walletId)!
@@ -121,6 +136,9 @@ export function DayCard({
               shops={names.shops}
               currency={currency}
               tabbable={receiptStop(entry.id) === tabbableStop}
+              selected={isSelecting ? selectedOf(entry.lines) : undefined}
+              onSelect={(isRange) => onSelect(receiptStop(entry.id), isRange)}
+              onFold={onFold}
             >
               {entry.lines.map((row) => transactionRow(row))}
             </ReceiptRow>

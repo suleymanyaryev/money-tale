@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MonthTransaction } from './day-cards'
-import { dayEntries, listStops } from './day-entries'
+import { dayEntries, listedId, listStops } from './day-entries'
 
 const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransaction => ({
   id,
@@ -46,7 +46,7 @@ const rows = [
   line('tea', 'r1', 1),
   line('soap', 'r2', 1),
 ]
-const all = { inMain: true, openId: undefined, unfolded: {} }
+const all = { inMain: true, openId: undefined, unfolded: {}, startUnfolded: false }
 
 const states = (folding: object) =>
   dayEntries(rows, { ...all, ...folding }).flatMap((entry) =>
@@ -84,6 +84,13 @@ describe('the rows of a day card', () => {
     expect(states({ openId: 'r1', unfolded: { r1: false, r2: true } })).toEqual([
       [true, false],
       [false, true],
+    ])
+  })
+
+  it('starts every receipt unfolded in a search, unless the user folded it', () => {
+    expect(states({ startUnfolded: true, unfolded: { r2: false } })).toEqual([
+      [false, true],
+      [false, false],
     ])
   })
 
@@ -125,6 +132,26 @@ describe('the rows of a day card', () => {
     expect(dayEntries([out, fee], { ...all, inMain: false })).toEqual([
       { kind: 'transfer', half: out, fee },
     ])
+  })
+
+  it('lists a transfer’s other half and its fee under the id of its row', () => {
+    const transfer = { transferId: 't1' }
+    const out = row('out', { ...transfer, categoryId: 'transfer', otherId: 'into' })
+    const fee = row('fee', { ...transfer, categoryId: 'commission' })
+    const together = dayEntries([row('taxi'), out, fee], all)
+    expect(['taxi', 'out', 'into', 'fee', 'gone'].map((id) => listedId(together, id))).toEqual([
+      'taxi',
+      'out',
+      'out',
+      'out',
+      'gone',
+    ])
+    expect(listedId(dayEntries([fee], all), 'fee')).toBe('fee')
+  })
+
+  it('has a fee without its transfer, as a search finds it, as a row of its own', () => {
+    const fee = row('fee', { transferId: 'x', categoryId: 'commission', amount: -5 })
+    expect(dayEntries([fee], all)).toEqual([{ kind: 'transaction', row: fee }])
   })
 
   it('has an exchange with a fee as one entry', () => {

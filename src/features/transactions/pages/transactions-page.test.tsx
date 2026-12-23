@@ -93,65 +93,71 @@ interface RowQuery {
   partIds?: string[]
   purchasesOf?: string
 }
+vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
-  return {
-    useLiveQuery: (query: object) => {
-      useSyncExternalStore(live.subscribe, () => live.state.version)
-      if (query instanceof Object && 'setting' in query) {
-        const value = stored.settings[query.setting as string]
-        return value === undefined ? [] : [{ value }]
-      }
-      const name = Object.keys(queries).find(
-        (key) => queries[key as keyof typeof queries] === query,
+  const useLiveQuery = (query: object | undefined) => {
+    // The compiler would keep the answer of a query after the stored rows change.
+    'use no memo'
+    useSyncExternalStore(live.subscribe, () => live.state.version)
+    if (!query) {
+      return
+    }
+    if (query instanceof Object && 'setting' in query) {
+      const value = stored.settings[query.setting as string]
+      return value === undefined ? [] : [{ value }]
+    }
+    const name = Object.keys(queries).find((key) => queries[key as keyof typeof queries] === query)
+    if (name === 'openReceipt') {
+      const open = stored.openReceipt
+      // A live query returns the ids as JSON text.
+      return open
+        ? [
+            {
+              ...open,
+              personIds: JSON.stringify(open.personIds),
+              tagIds: JSON.stringify(open.tagIds),
+            },
+          ]
+        : []
+    }
+    if (name) {
+      return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
+    }
+    const { month, walletId, ids, partIds, receiptId, receiptIds, linesOf, purchasesOf } =
+      query as RowQuery
+    if (purchasesOf !== undefined) {
+      return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
+    }
+    if (partIds) {
+      const transferOf = (row: object) => 'transferId' in row && row.transferId
+      const transfers = stored.rows
+        ?.filter(({ id }) => partIds.includes(id))
+        .map((row) => transferOf(row))
+        .filter(Boolean)
+      return stored.rows?.filter(
+        (row) => partIds.includes(row.id) || transfers!.includes(transferOf(row)),
       )
-      if (name === 'openReceipt') {
-        const open = stored.openReceipt
-        // A live query returns the ids as JSON text.
-        return open
-          ? [
-              {
-                ...open,
-                personIds: JSON.stringify(open.personIds),
-                tagIds: JSON.stringify(open.tagIds),
-              },
-            ]
-          : []
-      }
-      if (name) {
-        return stored[name as Exclude<keyof typeof queries, 'openReceipt'>]
-      }
-      const { month, walletId, ids, partIds, receiptId, receiptIds, linesOf, purchasesOf } =
-        query as RowQuery
-      if (purchasesOf !== undefined) {
-        return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
-      }
-      if (partIds) {
-        const transferOf = (row: object) => 'transferId' in row && row.transferId
-        const transfers = stored.rows
-          ?.filter(({ id }) => partIds.includes(id))
-          .map((row) => transferOf(row))
-          .filter(Boolean)
-        return stored.rows?.filter(
-          (row) => partIds.includes(row.id) || transfers!.includes(transferOf(row)),
+    }
+    if (receiptIds) {
+      return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
+    }
+    if (linesOf) {
+      return stored.rows?.filter(
+        (row) => 'receiptId' in row && linesOf.includes(row.receiptId as string),
+      )
+    }
+    return receiptId === undefined
+      ? stored.rows?.filter((row) =>
+          ids
+            ? ids.includes(row.id)
+            : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
         )
-      }
-      if (receiptIds) {
-        return receiptIds.flatMap((id) => stored.receipts[id] ?? [])
-      }
-      if (linesOf) {
-        return stored.rows?.filter(
-          (row) => 'receiptId' in row && linesOf.includes(row.receiptId as string),
-        )
-      }
-      return receiptId === undefined
-        ? stored.rows?.filter((row) =>
-            ids
-              ? ids.includes(row.id)
-              : row.date.startsWith(month!) && (!walletId || row.walletId === walletId),
-          )
-        : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId)
-    },
+      : stored.rows?.filter((row) => 'receiptId' in row && row.receiptId === receiptId)
+  }
+  return {
+    useLiveQuery,
+    useLiveAnswer: (query: object | undefined) => ({ rows: useLiveQuery(query), isCurrent: true }),
   }
 })
 const saveSetting = vi.hoisted(() => vi.fn())
@@ -168,6 +174,7 @@ const restoreTransaction = vi.hoisted(() => vi.fn())
 vi.mock('@/db/transactions', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
+  listedByIdsQuery: vi.fn(),
   lastCategoryOfItemsQuery: queries.lastCategories,
   lastCategoryOfProductsQuery: queries.lastProductCategories,
   lastUnitOfItemsQuery: queries.lastUnits,
@@ -181,6 +188,7 @@ const addTransfer = vi.hoisted(() => vi.fn())
 const changeTransfer = vi.hoisted(() => vi.fn())
 const deleteTransfer = vi.hoisted(() => vi.fn())
 const restoreTransfer = vi.hoisted(() => vi.fn())
+vi.mock('@/db/many-transactions', () => ({}))
 vi.mock('@/db/transfers', () => ({
   transactionsWithTransferPartsQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,
@@ -242,6 +250,9 @@ vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
+  useSearch: () => ({}),
+  useRouterState: ({ select }: { select: (state: object) => unknown }) =>
+    select({ location: { pathname: '/', search: {} } }),
 }))
 
 const wallet = (id: string, name: string, balance: number, extra = {}) => ({
@@ -4353,14 +4364,21 @@ describe('deleting from the list', () => {
     expect(useBatch.getState().ids).toHaveLength(2)
   })
 
-  it('does nothing with prefix d when no transaction is chosen', async () => {
+  it('has prefix d delete the row with the keyboard when no transaction is chosen', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
 
+    await prefix(user, 'd')
+    expect(deleteTransaction).not.toHaveBeenCalled()
+
     await prefix(user, '1')
+    const id = screen
+      .getAllByRole('button')
+      .find((button) => button.matches(':focus'))!
+      .id.replace('transaction-', '')
     await prefix(user, 'd')
 
-    expect(deleteTransaction).not.toHaveBeenCalled()
+    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith(id)
   })
 })
 
@@ -6346,11 +6364,15 @@ describe('Tab in a pane', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
-  it('walks the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
+  it('walks the search line, the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await prefix(user, '1')
 
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('textbox', { name: 'Search' }))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Advanced search' }))).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Tab}')
@@ -6364,7 +6386,7 @@ describe('Tab in a pane', () => {
     expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
     await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
     expect(hasFocus(wallets())).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{/Shift}')
     expect(focusedButton()).toBe('transaction-a')
   })
 
@@ -6447,7 +6469,7 @@ describe('Tab in a pane', () => {
     act(() => showMessage('Deleted', () => Promise.resolve()))
     await prefix(user, '1')
 
-    await user.keyboard('{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
   })
@@ -7261,7 +7283,7 @@ describe('a saved receipt', () => {
     render(<WithCommands />)
     expect(receiptRow().textContent).toMatch(/Ak gaya\s*2 lines\s*−20.00 TMT/)
     await prefix(user, '1')
-    await user.keyboard('jj')
+    await user.keyboard('j')
     expect(hasFocus(receiptRow())).toBe(true)
     expect(isUnfolded()).toBe('false')
     await user.keyboard('j')
@@ -7288,8 +7310,7 @@ describe('a saved receipt', () => {
   it('shows the add pane while its row has the keyboard, and is not deleted by prefix d', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
-    await prefix(user, '1')
-    await user.keyboard('j')
+    await user.click(rowOf(todayCard, /5.00/))
     expect(pane()).toBeTruthy()
     scrollIntoView.mockClear()
     await user.keyboard('j')
@@ -7408,7 +7429,7 @@ describe('a saved receipt', () => {
       </>,
     )
     await prefix(user, '1')
-    await user.keyboard('jj{Meta>}k{/Meta}')
+    await user.keyboard('j{Meta>}k{/Meta}')
     await user.keyboard('continue{Enter}')
     expect(receipts.continueReceipt).toHaveBeenCalledWith('r1')
     expect(receiptLines()).toHaveLength(2)

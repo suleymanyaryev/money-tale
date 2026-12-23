@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ManyChange, Refusal } from '@/db/many-transactions'
+import { Button } from '@/shared/ui/button'
+import { Select } from '@/shared/ui/select'
+import { TextField } from '@/shared/ui/text-field'
+import {
+  manyFields,
+  pickableNames,
+  readManyChange,
+  type ManyField,
+  type ManyLists,
+  type TypedValue,
+} from '../logic/many-fields'
+import { matchCount } from '../logic/matches-total'
+import { useSelection } from '../stores/selection'
+import { changeSelection } from '../utils/change-selection'
+import { deselect } from '../utils/select-rows'
+import { ManyName } from './many-name'
+import { RefusedChange } from './refused-change'
+
+interface ChangeFormProps {
+  rows: { id: string; transferId: string | null }[]
+  lists: ManyLists
+}
+
+export function ChangeForm({ rows, lists }: ChangeFormProps) {
+  const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const [field, setField] = useState<ManyField>('category')
+  const [value, setValue] = useState<TypedValue>({ text: '' })
+  // A period is not refused while it is still being typed.
+  const [isLeft, setIsLeft] = useState(false)
+  const [refusals, setRefusals] = useState<Refusal[]>([])
+  const [isBusy, setIsBusy] = useState(false)
+  const changeAsked = useSelection((state) => state.changeAsked)
+  const { label, named, empty, ...texts } = manyFields[field]
+  const read = readManyChange(field, value, lists)
+  const refusedNow = refusals.filter((refusal) => rows.some(({ id }) => id === refusal.id))
+
+  useEffect(() => {
+    // The form may be drawn only after it was asked for.
+    if (!changeAsked) {
+      return
+    }
+    valueRef.current!.focus()
+    useSelection.setState({ changeAsked: false })
+  }, [changeAsked])
+
+  function write(text: string, pickedId?: string) {
+    setValue({ text, pickedId })
+    setIsLeft(false)
+    setRefusals([])
+  }
+
+  async function change(given: ManyChange, messages: typeof texts) {
+    setIsBusy(true)
+    const refused = await changeSelection(
+      rows.map(({ id }) => id),
+      given,
+      messages,
+    )
+    setIsBusy(false)
+    if (refused.length > 0) {
+      setRefusals(refused)
+    } else {
+      write('')
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (read?.change) {
+          void change(read.change, texts)
+        } else {
+          setIsLeft(true)
+        }
+      }}
+      className="grid max-w-[420px] gap-2"
+    >
+      <Select
+        label="Field"
+        value={field}
+        onChange={(event) => {
+          setField(event.target.value as ManyField)
+          write('')
+        }}
+      >
+        {Object.entries(manyFields).map(([key, offered]) => (
+          <option key={key} value={key}>
+            {offered.label}
+          </option>
+        ))}
+      </Select>
+      {named && (
+        <ManyName
+          key={field}
+          ref={valueRef}
+          label={label}
+          noun={named.list}
+          names={pickableNames(named.list, lists)}
+          text={value.text}
+          isRead={read !== undefined}
+          onText={write}
+        />
+      )}
+      {field === 'finish' && (
+        <Select
+          ref={valueRef}
+          label={label}
+          value={value.text}
+          onChange={(event) => write(event.target.value)}
+        >
+          <option value="">Choose</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </Select>
+      )}
+      {!named && field !== 'finish' && (
+        <TextField
+          key={field}
+          ref={valueRef}
+          label={label}
+          type={field === 'date' ? 'date' : 'text'}
+          placeholder={field === 'period' ? '2026-06..2026-11' : undefined}
+          autoComplete="off"
+          error={isLeft ? read?.reason : undefined}
+          value={value.text}
+          onChange={(event) => write(event.target.value)}
+          onBlur={() => setIsLeft(true)}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button primary type="submit" disabled={!read || isBusy}>
+          Change {matchCount(rows).toLocaleString('en-US')}
+        </Button>
+        {empty && (
+          <Button disabled={isBusy} onClick={() => void change(empty.change, empty)}>
+            {empty.label}
+          </Button>
+        )}
+      </div>
+      {refusedNow.length > 0 && (
+        <RefusedChange
+          rows={rows}
+          refusals={refusedNow}
+          onDeselect={() => {
+            valueRef.current!.focus()
+            deselect(refusedNow.map(({ id }) => id))
+          }}
+        />
+      )}
+    </form>
+  )
+}

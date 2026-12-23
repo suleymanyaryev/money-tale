@@ -1,5 +1,3 @@
-import { ArrowLeft } from 'lucide-react'
-import type { ComponentProps } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
@@ -17,7 +15,7 @@ import {
 } from '@/db/transactions'
 import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
-import { useLiveQuery } from '@/db/use-live-query'
+import { useLiveAnswer, useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useMainCurrency } from '@/features/currencies'
 import { walletsTotal } from '@/features/wallets'
@@ -25,43 +23,28 @@ import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
-import { Button } from '@/shared/ui/button'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
-import { DetailsPane } from '../components/details-pane'
-import { TransferDetails } from '../components/transfer-details'
+import { AdvancedSearchPane } from '../components/advanced-search-pane'
+import { BackToList } from '../components/back-to-list'
+import { ChosenPane } from '../components/chosen-pane'
+import { SearchLine } from '../components/search-line'
+import { SelectionPane } from '../components/selection-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
-import { dayCards, type ListedTransaction } from '../logic/day-cards'
+import { dayCards } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
-import { transferOf } from '../logic/transfer-details'
+import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
+import { useForgetChosen } from '../hooks/use-forget-chosen'
 import { useReceipts } from '../hooks/use-receipts'
-import { useTransactions } from '../hooks/use-transactions'
+import { useSelected } from '../hooks/use-selected'
+import { useTransactionSearch } from '../hooks/use-transaction-search'
+import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
-import { focusDetails } from '../utils/details-selection'
-import { focusList } from '../utils/focus-list'
-
-function BackToList() {
-  return (
-    <Button className="m-3 lg:hidden" onClick={() => useList.setState({ paneOpen: false })}>
-      <ArrowLeft size={14} aria-hidden /> Back to the list
-    </Button>
-  )
-}
-
-/** `rows` are the chosen one and, of a transfer, all of its rows. */
-function ChosenDetails({
-  rows,
-  ...props
-}: Omit<ComponentProps<typeof DetailsPane>, 'row'> & { rows: ListedTransaction[] }) {
-  return rows[0]!.transferId ? (
-    <TransferDetails transfer={transferOf(rows)} {...props} />
-  ) : (
-    <DetailsPane row={rows[0]!} {...props} />
-  )
-}
+import { useSearchLine } from '../stores/search-line'
+import { leaveSearch, startList } from '../utils/open-search'
 
 export function TransactionsPage() {
   const today = useToday()
@@ -78,7 +61,7 @@ export function TransactionsPage() {
   const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
   const rates = useLiveQuery(ratesValidOnQuery(today))
-  const listed = useLiveQuery(ratesQuery)
+  const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
   const openReceipt = useTransactions(openReceiptQuery)
@@ -89,14 +72,39 @@ export function TransactionsPage() {
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
   const unfolded = useList((state) => state.unfolded)
+  const searchFormOpen = useList((state) => state.searchFormOpen)
   const paneOpen = useList((state) => state.paneOpen)
   const newSingleId = useBatch((state) => state.ids.at(-1))
   const newLineId = useBatch((state) => state.newLine)
   const newId = receipt ? newLineId : newSingleId
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
-  const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
+  const ofMonth = useLiveAnswer(transactionsOfMonthQuery(month, shownWallet?.id))
+  const rows = ofMonth.rows?.map((row) => withLinkIds(row))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
+
+  const lists = {
+    category: categories ?? [],
+    item: items ?? [],
+    person: people ?? [],
+    tag: tags ?? [],
+    event: events ?? [],
+    shop: shops ?? [],
+    wallet: wallets ?? [],
+  }
+  const { matches, filters, edit, applied, editApplied } = useTransactionSearch(lists)
+  const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
+
+  const listed = {
+    key: matches?.key ?? `${month} ${shownWallet?.id}`,
+    rows: matches ? matches.found : rows,
+    isSettled: matches?.isSettled ?? ofMonth.isCurrent,
+  }
+  const selected = useSelected(listed.rows, listed.key)
+  useForgetChosen(
+    chosenRows?.find(({ id }) => id === chosenId),
+    listed,
+  )
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -115,7 +123,7 @@ export function TransactionsPage() {
     !lastProductCategoryRows ||
     !lastUnitRows ||
     !rates ||
-    !listed ||
+    !listedRates ||
     !main ||
     !rows ||
     !chosenRows ||
@@ -127,7 +135,7 @@ export function TransactionsPage() {
 
   const names = { people, tags, events, shops, units, products }
 
-  const rateList = { main: main.code, entries: listed }
+  const rateList = { main: main.code, entries: listedRates }
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
@@ -146,11 +154,17 @@ export function TransactionsPage() {
   const { total, missing } = walletsTotal(wallets, rates, main.code)
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
   const chosen = chosenId ? chosenRows[0] : undefined
-  const adding = !chosen
+  const shows = rightPane({
+    searchFormOpen,
+    isSelecting: selected.length > 0,
+    hasChosen: chosen !== undefined,
+  })
+  const adding = shows === 'add'
+  const list = matches ?? { rows, walletId: shownWallet?.id }
 
   return (
     // With nothing chosen to come back to, the day's entering starts in the quick line.
-    <Panes entry={chosen ? 1 : 3}>
+    <Panes entry={searchHasKeyboard ? 1 : entryPane[shows]}>
       <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
         {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
@@ -159,14 +173,28 @@ export function TransactionsPage() {
         <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
           <Pane
             number={1}
-            start={focusList}
+            start={startList}
             className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
           >
             <TransactionsList
+              searchLine={
+                <SearchLine
+                  filters={filters}
+                  lists={lists}
+                  edit={(next, left) => void edit(next, left)}
+                />
+              }
+              matches={matches}
+              isSettled={listed.isSettled}
+              selection={new Set(selected.map(({ id }) => id))}
+              onClearSearch={() => {
+                void edit([])
+                leaveSearch()
+              }}
               today={today}
               wallets={active}
               allWallets={walletsById}
-              walletId={shownWallet?.id}
+              walletId={list.walletId}
               balance={shownWallet ? shownWallet.balance : total}
               missingRates={shownWallet ? [] : missing}
               mainCurrency={main.code}
@@ -174,12 +202,16 @@ export function TransactionsPage() {
               itemNames={itemNames}
               names={names}
               month={month}
-              cards={dayCards(rows, today, !shownWallet, {
+              cards={dayCards(list.rows, today, !list.walletId, {
                 openId: receipt?.id ?? undefined,
-                unfolded,
+                unfolded: matches?.unfolded ?? unfolded,
+                startUnfolded: matches !== undefined,
               })}
-              addingDate={adding ? enteringDate : undefined}
-              newId={adding ? newId : undefined}
+              chosenTransferId={
+                chosenRows.find(({ id }) => id === chosenId)?.transferId ?? undefined
+              }
+              addingDate={chosen ? undefined : enteringDate}
+              newId={chosen ? undefined : newId}
             />
           </Pane>
           <div
@@ -218,31 +250,36 @@ export function TransactionsPage() {
             </div>
           </div>
         </section>
-        {chosen && (
-          <Pane
-            number={2}
-            start={focusDetails}
-            className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
-          >
-            <section aria-label="Transaction" className="min-h-0 overflow-auto">
-              <BackToList />
-              {/* On a phone the last fields can be scrolled out from under the message at the bottom. */}
-              <div className="px-5 pt-4 pb-36 lg:pb-5">
-                <ChosenDetails
-                  rows={chosenRows}
-                  receipt={chosenReceipt}
-                  today={today}
-                  looks={looks}
-                  items={items}
-                  names={names}
-                  lastUsed={lastUsed}
-                  categories={categories}
-                  wallets={wallets}
-                  rates={rateList}
-                />
-              </div>
-            </section>
-          </Pane>
+        {shows === 'advanced search' && (
+          <AdvancedSearchPane
+            filters={applied}
+            lists={lists}
+            edit={(next) => void editApplied(next)}
+            onClear={() => void edit([])}
+          />
+        )}
+        {shows === 'selection' && (
+          <SelectionPane
+            rows={selected}
+            walletId={list.walletId}
+            wallets={walletsById}
+            mainCurrency={main.code}
+            lists={lists}
+          />
+        )}
+        {shows === 'details' && (
+          <ChosenPane
+            rows={chosenRows}
+            receipt={chosenReceipt}
+            today={today}
+            looks={looks}
+            items={items}
+            names={names}
+            lastUsed={lastUsed}
+            categories={categories}
+            wallets={wallets}
+            rates={rateList}
+          />
         )}
       </div>
     </Panes>

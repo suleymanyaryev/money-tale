@@ -1,6 +1,6 @@
 # Navigation keys sit behind a prefix
 
-Opening a **Page**, moving to a **Pane**, and new, delete and undo are done with the **Prefix** `Ctrl+B` followed by one key, as in tmux. A key pressed alone only moves inside the active pane or starts an edit: it never changes data, never opens a page, and moves between panes in two cases only (Enter on a list row, `h` in the transaction details). Tab stays inside the active pane. The app was first built with single keys (`t` for Transactions, `n` for new, `d` for delete), and that failed twice over: a stray key press left the page or deleted a row, and the same keys did nothing in a text field, which is where the keyboard is most of the time.
+Opening a **Page**, moving to a **Pane**, and new, delete and undo are done with the **Prefix** `Ctrl+B` followed by one key, as in tmux. A key pressed alone only moves inside the active pane or starts an edit: it never changes data, never opens a page, and moves between panes in these cases only: Enter on a list row, `h` in the transaction details, Esc in the pane of a **Selection**, and Enter or Esc in the advanced search. Tab stays inside the active pane. The app was first built with single keys (`t` for Transactions, `n` for new, `d` for delete), and that failed twice over: a stray key press left the page or deleted a row, and the same keys did nothing in a text field, which is where the keyboard is most of the time.
 
 ## Considered Options
 

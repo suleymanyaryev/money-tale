@@ -5,7 +5,7 @@ import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { returnToBatch } from './batch-actions'
-import { unfoldOpenReceipt, unfoldReceipt } from './fold-receipt'
+import { setReceiptUnfolded, unfoldOpenReceipt } from './fold-receipt'
 import { leaveSelectedRow } from './grid-selection'
 import { returnLine } from './receipt-actions'
 
@@ -19,7 +19,7 @@ export async function takeOut(id: string) {
     showMessage('Taken out of the receipt.', () =>
       undo(async () => {
         await returnLine(taken.receipt, () => undoTakeOut(taken))
-        unfoldReceipt(taken.place.receiptId)
+        setReceiptUnfolded(taken.place.receiptId, true)
       }),
     )
   })

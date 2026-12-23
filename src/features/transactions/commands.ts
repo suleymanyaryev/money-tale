@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { openReceiptQuery } from '@/db/receipts'
 import { transactionsByIdsQuery } from '@/db/transactions'
@@ -13,24 +13,38 @@ import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
 import { enteringWalletId } from './logic/entering-wallet'
 import { isRepeatable } from './logic/grid-rows'
+import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
+import { useSearchLine } from './stores/search-line'
+import { useSelection } from './stores/selection'
 import { stepDate } from './utils/add-pane-settings'
+import { applyFilters } from './utils/apply-filters'
 import { addEmptyRow, clearBatch } from './utils/batch-actions'
-import { deleteChosen, deleteSelectedRow } from './utils/delete-transaction'
+import { deleteSelection } from './utils/delete-selection'
+import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
+import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
+import { askForAll, askForChange } from './utils/select-rows'
 import { isDebt } from './logic/is-debt'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
   const navigate = useNavigate()
+  const onPage = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const hasFilters = useRouterState({
+    select: (state) => Object.keys(state.location.search).length > 0,
+  })
+  const hasDraft = useSearchLine((state) => state.draft !== '')
+  const toList = useSearchLine((state) => state.toList)
+  const searching = onPage && (hasFilters || hasDraft)
   const today = useToday()
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
@@ -42,11 +56,24 @@ export function useTransactionsCommands() {
   const lastRow = useLastRow(receipt, date, walletId ?? '')
   const dateMonth = (receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
+  const chosenHasLeft = useList((state) => state.chosenHasLeft)
+  const focusedRow = useList((state) => state.focusedRow)
+  const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
+  const selecting = useSelection((state) => state.ids.length > 0)
   const activePane = usePaneStore((state) => state.activeNumber)
-  // The add pane and the details are both pane 2; the details show while a transaction is chosen.
-  const inGrid = activePane === 2 && !chosenId
-  const targetId = chosenId ?? (inGrid ? gridRowId : undefined)
+  // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
+  // details show while a transaction is chosen.
+  const inForm = activePane === 2 && searchFormOpen
+  const inGrid = onPage && activePane === 2 && !searchFormOpen && !selecting && !chosenId
+  // In the list it is the row with the keyboard, which is another one once the chosen one has left.
+  const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
+  const currentId = onPage && activePane === 1 ? idInList : chosenId
+  // The page shows what is current, but not while the list waits for the matches of a search, which
+  // may leave it out.
+  const canDeleteCurrent =
+    onPage && currentId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
+  const targetId = currentId ?? (inGrid ? gridRowId : undefined)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
   )
@@ -63,7 +90,12 @@ export function useTransactionsCommands() {
   const addableId = onReceipt && isAddable ? target.id : undefined
   const commands = useMemo<Command[]>(() => {
     // Offered only for what can happen, so the palette never offers what cannot.
-    const goToList = () => void navigate({ to: '/' })
+    // A navigation to the open page would drop the filters from its URL.
+    const goToList = () => {
+      if (!onPage) {
+        void navigate({ to: '/' })
+      }
+    }
     const stepMonth = (by: number) => {
       goToList()
       useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
@@ -85,12 +117,39 @@ export function useTransactionsCommands() {
     }
     return [
       {
+        id: 'search',
+        title: 'Search transactions',
+        shortcut: 'prefix /',
+        run: () => {
+          goToList()
+          openSearch()
+        },
+      },
+      {
+        id: 'advanced-search',
+        title: 'Advanced search',
+        shortcut: 'prefix \\',
+        run: () => {
+          goToList()
+          openAdvancedSearch()
+        },
+      },
+      {
+        id: 'to-finish',
+        title: 'Transactions to finish',
+        shortcut: 'prefix q',
+        run: () => {
+          openToFinish()
+          void applyFilters(navigate, [toFinishFilter], { draft: '', replace: onPage })
+        },
+      },
+      {
         id: 'add-transactions',
         title: 'Add transactions',
         shortcut: 'prefix n',
         shortcutPage: '/',
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           openAdd()
         },
       },
@@ -101,7 +160,7 @@ export function useTransactionsCommands() {
         shortcutPage: '/',
         worksWhileTyping: true,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           addRow('empty', () => addEmptyRow(onReceipt))
         },
       },
@@ -113,7 +172,7 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         usable: (lastRow && isRepeatable(lastRow)) || switching,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))
         },
       },
@@ -124,7 +183,7 @@ export function useTransactionsCommands() {
         shortcutPage: '/',
         usable: onReceipt || walletId !== undefined,
         run: () => {
-          void navigate({ to: '/' })
+          goToList()
           void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
         },
       },
@@ -188,16 +247,31 @@ export function useTransactionsCommands() {
         worksWhileTyping: true,
         run: () => step(1),
       },
-      { id: 'previous-month', title: 'List: previous month', run: () => stepMonth(-1) },
-      { id: 'next-month', title: 'List: next month', run: () => stepMonth(1) },
-      ...(chosenId
+      {
+        id: 'previous-month',
+        title: 'List: previous month',
+        usable: !searching,
+        run: () => stepMonth(-1),
+      },
+      { id: 'next-month', title: 'List: next month', usable: !searching, run: () => stepMonth(1) },
+      {
+        id: 'select-all',
+        title: 'List: select all',
+        shortcut: 'prefix a',
+        shortcutPage: '/',
+        run: () => {
+          goToList()
+          askForAll()
+        },
+      },
+      ...(currentId && !selecting
         ? [
             {
               id: 'open-details',
               title: 'Transaction: open the details',
               run: () => {
                 goToList()
-                enterDetails(chosenId)
+                enterDetails(currentId)
               },
             },
           ]
@@ -208,8 +282,24 @@ export function useTransactionsCommands() {
         title: 'Transaction: delete',
         shortcut: 'prefix d',
         shortcutPage: '/',
-        usable: chosenId !== undefined && activePane !== 3,
-        run: () => deleteChosen(chosenId!),
+        usable: canDeleteCurrent,
+        run: () => deleteCurrent(currentId!),
+      },
+      {
+        id: 'change-selection',
+        title: 'Selected transactions: change',
+        shortcut: 'prefix e',
+        shortcutPage: '/',
+        usable: selecting,
+        run: askForChange,
+      },
+      {
+        id: 'delete-selection',
+        title: 'Selected transactions: delete',
+        shortcut: 'prefix d',
+        shortcutPage: '/',
+        usable: selecting && !inForm,
+        run: () => void deleteSelection(),
       },
       {
         id: 'delete-batch-row',
@@ -221,18 +311,22 @@ export function useTransactionsCommands() {
       },
     ]
   }, [
-    activePane,
     addableId,
-    chosenId,
+    canDeleteCurrent,
     continuable,
+    currentId,
     date,
     dateMonth,
     gridRowId,
+    inForm,
     inGrid,
     inReceiptId,
     lastRow,
     navigate,
+    onPage,
     onReceipt,
+    searching,
+    selecting,
     switching,
     today,
     walletId,

@@ -6,18 +6,33 @@ import { receiptStop, type ReceiptEntry } from '../logic/day-entries'
 import { signedAmount } from '@/shared/money/amount-text'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { useList } from '../stores/list'
-import { foldReceipt, noteReceiptRow } from '../utils/fold-receipt'
+import { noteReceiptRow } from '../utils/fold-receipt'
+import { isSelectClick } from '../logic/selection'
+import { SelectableRow } from './selectable-row'
 
 interface ReceiptRowProps {
   receipt: ReceiptEntry
   shops: { id: string; name: string }[]
   currency: CurrencyCode
   tabbable: boolean
+  /** Of its listed lines. Undefined while nothing is selected. */
+  selected: boolean | 'some' | undefined
+  onSelect: (isRange: boolean) => void
+  onFold: (id: string, unfolded: boolean) => void
   /** The rows of its lines. */
   children: ReactNode
 }
 
-export function ReceiptRow({ receipt, shops, currency, tabbable, children }: ReceiptRowProps) {
+export function ReceiptRow({
+  receipt,
+  shops,
+  currency,
+  tabbable,
+  selected,
+  onSelect,
+  onFold,
+  children,
+}: ReceiptRowProps) {
   const { id, shopId, lines, total, open, unfolded } = receipt
   const Arrow = unfolded ? ChevronDown : ChevronRight
   // Once it leaves the list, with its month or its last line, the keyboard is not on it.
@@ -30,14 +45,27 @@ export function ReceiptRow({ receipt, shops, currency, tabbable, children }: Rec
   )
 
   return (
-    <li>
+    <SelectableRow
+      stop={receiptStop(id)}
+      checked={selected}
+      onSelect={onSelect}
+      below={unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
+    >
       <button
         type="button"
         id={receiptStop(id)}
         aria-expanded={unfolded}
         tabIndex={tabbable ? 0 : -1}
         onFocus={() => noteReceiptRow(id)}
-        onClick={() => foldReceipt(id, !unfolded)}
+        onClick={(event) => {
+          if (isSelectClick(event)) {
+            onSelect(event.shiftKey)
+          } else {
+            onFold(id, !unfolded)
+          }
+          // Safari does not focus a button when it is clicked.
+          event.currentTarget.focus()
+        }}
         className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint"
       >
         <span className="grid size-8 place-content-center rounded-lg border border-field">
@@ -55,7 +83,6 @@ export function ReceiptRow({ receipt, shops, currency, tabbable, children }: Rec
           {signedAmount(total, currency)}
         </span>
       </button>
-      {unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
-    </li>
+    </SelectableRow>
   )
 }

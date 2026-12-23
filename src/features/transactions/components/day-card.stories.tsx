@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test'
+import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MonthTransaction } from '../logic/day-cards'
@@ -87,7 +87,13 @@ const card = (rows: MonthTransaction[], total: number, folding = {}) => ({
   monthYear: 'December 2026',
   total,
   rows,
-  entries: dayEntries(rows, { openId: undefined, unfolded: {}, inMain: true, ...folding }),
+  entries: dayEntries(rows, {
+    openId: undefined,
+    unfolded: {},
+    startUnfolded: false,
+    inMain: true,
+    ...folding,
+  }),
 })
 
 const meta = preview.meta({
@@ -104,7 +110,10 @@ const meta = preview.meta({
     newId: undefined,
     gridRowId: undefined,
     tabbableStop: 'transaction-a',
+    selection: new Set<string>(),
+    onSelect: fn(),
     adding: false,
+    onFold: fn(),
   },
   decorators: [(Story) => <div className="w-96 bg-sunk p-3.5">{Story()}</div>],
 })
@@ -419,5 +428,30 @@ export const WithAProduct = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Persil 3kg')).toBeVisible()
     await expect(canvas.queryByText('Washing powder')).toBeNull()
+  },
+})
+
+const receiptLines = [
+  row('tea', { receiptId: 'r1', position: 1, shopId: 'ak-gaya', note: 'tea' }),
+  row('milk', { receiptId: 'r1', position: 2, shopId: 'ak-gaya', note: 'milk' }),
+]
+
+/** The chosen row is selected, the others are not, and of the receipt one line is. */
+export const Selected = meta.story({
+  args: {
+    card: card(
+      [row('a', { note: 'airport' }), row('b', { note: 'station' }), ...receiptLines],
+      -8000,
+      { unfolded: { r1: true } },
+    ),
+    chosenId: 'a',
+    selection: new Set(['a', 'tea']),
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByRole('checkbox', { name: /airport/ })).toBeChecked()
+    await expect(canvas.getByRole('checkbox', { name: /station/ })).not.toBeChecked()
+    await expect(canvas.getByRole('checkbox', { name: /2 lines/ })).toBePartiallyChecked()
+    await userEvent.click(canvas.getByRole('checkbox', { name: /station/ }))
+    await expect(args.onSelect).toHaveBeenCalledWith('transaction-b', false)
   },
 })

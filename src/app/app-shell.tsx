@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <li key={to}>
               <Link
                 to={to}
-                activeOptions={{ exact: exact ?? true }}
+                activeOptions={{ exact: exact ?? true, includeSearch: false }}
                 className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 hover:bg-tint aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
               >
                 <Icon size={16} aria-hidden />
