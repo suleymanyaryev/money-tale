@@ -147,6 +147,9 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   expect(safetyCopy.name).toBe(`money-tale-${today}-before-restore.json`)
   expect(notes(safetyCopy)).toEqual(['ride home', 'ride to the airport'])
   await expect(summary).toBeHidden()
+  // The message outlives the page, which starts over, and offers no Undo of the delete before.
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeHidden()
 
   await prefix(page, 't')
   await expectFirstState(page)

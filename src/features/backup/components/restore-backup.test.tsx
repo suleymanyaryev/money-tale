@@ -113,7 +113,8 @@ it('downloads the data as it is now as a safety copy, then replaces it with the 
   expect(await walletNames()).toEqual(['From the file'])
   // The safety copy keeps a time of its own, which must not outlast the restore.
   expect(await read(lastBackupQuery)).toEqual([{ value: weekAgo }])
-  expect(useUndoStore.getState().message).toBeUndefined()
+  // It says what was done, in place of the Undo, whose deleted wallet is gone for good.
+  expect(useUndoStore.getState().message).toEqual({ text: 'Backup restored.' })
   expect(onRestored).toHaveBeenCalledOnce()
 })
 
