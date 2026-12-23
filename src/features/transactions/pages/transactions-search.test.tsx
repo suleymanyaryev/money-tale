@@ -39,9 +39,13 @@ const stored = vi.hoisted(() => ({
   tags: [] as object[],
   /** The database has not answered the last query yet. */
   late: false,
+  /** The rows to draw have not been read yet, though it is known which they are. */
+  unread: false,
   changeTransfer: vi.fn(),
   deleteMany: vi.fn(),
   restoreMany: vi.fn(),
+  changeMany: vi.fn(),
+  undoChangeMany: vi.fn(),
 }))
 const changed = vi.hoisted(() => {
   const listeners = new Set<() => void>()
@@ -62,7 +66,7 @@ const changed = vi.hoisted(() => {
 })
 
 /** A query is a function here, and its answer is what it returns. */
-type Query = () => unknown[]
+type Query = () => unknown[] | undefined
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const useLiveQuery = (query: Query | undefined) => {
@@ -105,7 +109,8 @@ vi.mock('@/db/transactions', () => ({
     stored.rows.filter(
       (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
     ),
-  listedByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
+  listedByIdsQuery: (ids: string[]) => () =>
+    stored.unread ? undefined : stored.rows.filter(({ id }) => ids.includes(id)),
   transactionsByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
   lastCategoryOfItemsQuery: none,
   lastCategoryOfProductsQuery: none,
@@ -137,6 +142,8 @@ vi.mock('@/db/transfers', () => ({
 vi.mock('@/db/many-transactions', () => ({
   deleteMany: stored.deleteMany,
   restoreMany: stored.restoreMany,
+  changeMany: stored.changeMany,
+  undoChangeMany: stored.undoChangeMany,
 }))
 vi.mock('@/db/receipts', () => ({
   openReceiptQuery: none,
@@ -169,6 +176,7 @@ vi.mock('@/db/categories', () => ({
       ['correction', 'Correction', 0],
       ['transfer', 'Transfer', 0],
       ['commission', 'Commission', 0],
+      ['food', 'Food', 0],
     ].map(([id, name, archived]) => ({
       id,
       name,
@@ -246,6 +254,7 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
+  stored.unread = false
   stored.changeTransfer.mockReset()
   stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
   stored.deleteMany.mockReset()
@@ -414,7 +423,7 @@ describe('a name', () => {
     const { user } = await search('/')
     const offered = within(screen.getByRole('listbox', { name: 'Suggestions' }))
     const names = offered.getAllByRole('option').map(({ textContent }) => textContent)
-    expect(names).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission'])
+    expect(names).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission', 'Food'])
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{Enter}')
     expect(chipTexts()).toEqual(['/Gym'])
     await user.keyboard('$old{Enter}')
@@ -1199,7 +1208,7 @@ describe('the fields of the advanced search', () => {
     const { user } = await openForm('Category')
     expect(screen.queryByRole('listbox')).toBeNull()
     await user.keyboard('{ArrowDown}')
-    expect(offered()).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission'])
+    expect(offered()).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission', 'Food'])
     await user.keyboard('{ArrowDown}{Enter}')
     expect(formChips()).toEqual(['Gym'])
     expect(offered()).toEqual([])
@@ -1688,5 +1697,182 @@ describe('deleting the selection', () => {
     await user.keyboard(`${prefix}d`)
     expect(useUndoStore.getState().message?.text).toBe('The transaction no longer exists.')
     expect(selected()).toEqual(['a', 'b', 'c', 'd'])
+  })
+})
+
+const refusal = (id: string, reason: string) => ({ id, reason })
+const category = () =>
+  within(selection()).getByRole<HTMLInputElement>('textbox', { name: 'Category' })
+
+/** Everything the list has is selected, and the keyboard is in the form. */
+async function openChange(typed = '', path?: string) {
+  const { user } = await open(path)
+  await user.keyboard(`${prefix}a`)
+  await user.keyboard(`${prefix}e`)
+  await user.keyboard(typed)
+  return user
+}
+
+describe('changing the category of the selection', () => {
+  beforeEach(() => {
+    stored.rows = [
+      row('a', '2026-12-18', 'ride a'),
+      row('b', '2026-12-17', 'ride b'),
+      row('c', '2026-12-16', 'ride c'),
+    ]
+    stored.changeMany.mockReset()
+    stored.changeMany.mockImplementation((ids: string[], change: { categoryId: string }) => {
+      const before = stored.rows
+      stored.rows = before.map((one) => (ids.includes(one.id) ? { ...one, ...change } : one))
+      changed.tell()
+      return Promise.resolve({ refusals: [], changed: ids.map((id) => ({ id, before })) })
+    })
+    stored.undoChangeMany.mockReset()
+    stored.undoChangeMany.mockImplementation((rows: { before: Row[] }[]) => {
+      stored.rows = rows[0]!.before
+      changed.tell()
+      return Promise.resolve()
+    })
+  })
+
+  it('has prefix e, the suggestions and Enter, and goes back to the list', async () => {
+    const user = await openChange('fo')
+    expect(hasFocus(category())).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(category().value).toBe('Food')
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(stored.changeMany).toHaveBeenCalledExactlyOnceWith(['a', 'b', 'c'], {
+      categoryId: 'food',
+    })
+    expect(focused()).toBe('transaction-a')
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    expect(category().value).toBe('')
+  })
+
+  it('has one undo, which brings the selection back too', async () => {
+    const user = await openChange('fo{Enter}', '/?category=taxi')
+    await user.click(button('Change 3'))
+    expect(listed()).toEqual([])
+    expect(rightPane()).toEqual(['Add'])
+    expect(hasFocus(list())).toBe(true)
+    const { message } = useUndoStore.getState()
+    expect(message?.text).toBe('Category changed on 3 transactions.')
+    stored.unread = true
+    await act(() => message!.action!())
+    stored.unread = false
+    act(() => changed.tell())
+    expect(selected()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('does not bring the selection back to another list', async () => {
+    const user = await openChange('fo{Enter}{Enter}')
+    const { message } = useUndoStore.getState()
+    await user.keyboard('[[]')
+    await act(() => message!.action!())
+    expect(stored.undoChangeMany).toHaveBeenCalled()
+    expect(useSelection.getState().ids).toEqual([])
+  })
+
+  it('says why an undo was refused, and leaves the selection', async () => {
+    const user = await openChange('fo{Enter}{Enter}')
+    await user.keyboard('{Escape}')
+    stored.undoChangeMany.mockRejectedValue(new IntegrityError('Some have changed since.'))
+    await act(() => useUndoStore.getState().message!.action!())
+    expect(useUndoStore.getState().message?.text).toBe('Not undone. Some have changed since.')
+    expect(selected()).toBeUndefined()
+  })
+
+  it('says so when all of them have the category already', async () => {
+    stored.changeMany.mockResolvedValue({ refusals: [], changed: [] })
+    await openChange('taxi{Enter}{Enter}')
+    expect(useUndoStore.getState().message).toMatchObject({
+      text: 'They have this category already.',
+      action: undefined,
+    })
+  })
+
+  it('offers only what can be given, and refuses a name that is not there', async () => {
+    const user = await openChange('{ArrowDown}')
+    const names = within(selection())
+      .getAllByRole('option')
+      .map(({ textContent }) => textContent)
+    expect(names).toEqual(['Taxi', 'Commission', 'Food'])
+    await user.keyboard('zoo{Enter}')
+    expect(within(selection()).getByText('No category “zoo”.')).toBeTruthy()
+    expect(button('Change 3')).toHaveProperty('disabled', true)
+    expect(stored.changeMany).not.toHaveBeenCalled()
+  })
+
+  it('goes back to the list with Esc, which closes the suggestions first', async () => {
+    const user = await openChange('fo{Escape}')
+    expect(within(selection()).queryByRole('option')).toBeNull()
+    expect(hasFocus(category())).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-a')
+    expect(selected()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('has one line per reason when some refuse, and one button deselects those', async () => {
+    const transfer = 'A transfer has no category to change.'
+    const debt = 'A debt transaction stays in Debt.'
+    stored.rows = [...exchange(), ...stored.rows]
+    stored.changeMany.mockResolvedValueOnce({
+      refusals: [
+        refusal('out', transfer),
+        refusal('into', transfer),
+        refusal('fee', transfer),
+        refusal('a', debt),
+      ],
+      changed: [],
+    })
+    const user = await openChange('fo{Enter}{Enter}', '/?from=2026-11')
+    expect(useUndoStore.getState().message).toBeUndefined()
+    const alert = within(screen.getByRole('alert'))
+    expect(alert.getByText('Nothing changed: 2 of 4 cannot take this.')).toBeTruthy()
+    expect(alert.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      `1 × ${transfer}`,
+      `1 × ${debt}`,
+    ])
+    await user.click(button('Deselect those'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(hasFocus(category())).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(stored.changeMany).toHaveBeenLastCalledWith(['b', 'c'], { categoryId: 'food' })
+  })
+
+  it('goes back to the list when all of them refuse and are deselected', async () => {
+    stored.changeMany.mockResolvedValue({
+      refusals: ['a', 'b', 'c'].map((id) => refusal(id, 'No.')),
+      changed: [],
+    })
+    const user = await openChange('fo{Enter}{Enter}')
+    await user.click(button('Deselect those'))
+    expect(selected()).toBeUndefined()
+    expect(useList.getState().paneOpen).toBe(false)
+    expect(focused()).toBe('transaction-a')
+  })
+
+  it('closes the advanced search that covers it', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}\\`)
+    await waitFor(() => expect(hasFocus(field('Text'))).toBe(true))
+    await user.keyboard(`${prefix}e`)
+    expect(form()).toBeNull()
+    expect(hasFocus(category())).toBe(true)
+  })
+
+  it('has prefix e only while something is selected', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}e`)
+    expect(rightPane()).toEqual(['Add'])
+  })
+
+  it('is in the palette', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard('{Meta>}k{/Meta}selected change{Enter}')
+    await waitFor(() => expect(hasFocus(category())).toBe(true))
   })
 })

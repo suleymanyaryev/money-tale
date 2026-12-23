@@ -81,7 +81,7 @@ export function TransactionsPage() {
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
-  const { matches, isSettled, filters, lists, edit, applied, editApplied } = useSearch({
+  const { matches, isSettled, searchKey, filters, lists, edit, applied, editApplied } = useSearch({
     category: categories,
     item: items,
     person: people,
@@ -93,8 +93,8 @@ export function TransactionsPage() {
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
   const selected = useSelected(
-    matches?.found ?? rows ?? [],
-    matches?.key ?? `${month} ${shownWallet?.id}`,
+    searchKey ? matches?.found : rows,
+    searchKey ?? `${month} ${shownWallet?.id}`,
   )
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
@@ -252,6 +252,7 @@ export function TransactionsPage() {
             walletId={list.walletId}
             wallets={walletsById}
             mainCurrency={main.code}
+            categories={categories}
           />
         )}
         {shows === 'details' && (
