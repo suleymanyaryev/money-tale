@@ -1,3 +1,4 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
 import type { CellChange, GridRow } from './cell-value'
@@ -172,6 +173,9 @@ export function followHeader<T extends LineValues>(
     ...(tagIds && row.tagIds && { tagIds: followIds(row.tagIds, old.tagIds ?? [], tagIds) }),
   }
 }
+
+/** A transfer and a debt transaction are typed whole. */
+export const isRepeatable = (row: GridRow) => !row.transfer && row.categoryId !== debtCategory.id
 
 export const repeated = (row: GridRow, onReceipt: boolean): EmptyRow => ({
   itemId: row.itemId,

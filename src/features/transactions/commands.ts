@@ -12,6 +12,7 @@ import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
 import { useTransactions } from './hooks/use-transactions'
 import { enteringWalletId } from './logic/entering-wallet'
+import { isRepeatable } from './logic/grid-rows'
 import { shiftMonth } from './logic/months'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
@@ -109,7 +110,7 @@ export function useTransactionsCommands() {
         shortcut: 'alt+a',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: (lastRow && !lastRow.transfer) || switching,
+        usable: (lastRow && isRepeatable(lastRow)) || switching,
         run: () => {
           void navigate({ to: '/' })
           addRow('repeated', () => repeatRow(lastRow!, onReceipt))

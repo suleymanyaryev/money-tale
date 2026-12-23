@@ -552,8 +552,10 @@ beforeEach(() => {
         }
         const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
         const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
-        const signOfCategory = categoryId === 'salary' || refund || direction === 'in' ? 1 : -1
-        const sign = isCorrection ? Math.sign(row.amount) : signOfCategory
+        const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
+        const keptSign =
+          isCorrection || categoryId === 'debt' ? Math.sign(row.amount) : signOfCategory
+        const sign = direction ? { in: 1, out: -1 }[direction] : keptSign
         const amount =
           sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
         const toFinish = typeof change.toFinish === 'boolean' && {
@@ -5783,6 +5785,144 @@ describe('a transfer in the batch grid', () => {
     await user.keyboard('{Enter}> $card{Enter}')
     expect(screen.getByText(/^Not kept\. Only \?, date:/)).toBeTruthy()
     expect(addTransfer).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a debt transaction in the batch grid', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+    stored.categories = [
+      ...stored.categories,
+      category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
+    ]
+    stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
+  })
+
+  it('is a row in the same columns, with empty cells for what it never has', async () => {
+    await entered('/debt @ali +200 $card #gift orig:10usd date:12-17')
+
+    expect(gridTexts()).toEqual([
+      [
+        ...Array.from({ length: 6 }, () => ''),
+        '+200.00',
+        'Debt',
+        'Card',
+        '@Ali',
+        '#gift',
+        '',
+        '',
+        'orig:10.00usd date:2026-12-17',
+      ],
+    ])
+    expect(within(grid()).getByText('+200.00 TMT').className).not.toContain('text-good')
+  })
+
+  it('has the keys pass over what cannot be edited, sideways and up and down', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500 #gift orig:10usd', '/taxi 7')
+    await prefix(user, '2')
+    await user.keyboard('j')
+    expect(selectedRow().textContent).toContain('−7.00')
+
+    await user.keyboard('klllllj')
+    const walked = [selectedCell().textContent]
+    for (let step = 0; step < 6; step++) {
+      await user.keyboard('l')
+      walked.push(selectedCell().textContent)
+    }
+    const cells = ['−500.00', 'Cash', '@Ali', '#gift', '', 'orig:10.00usd', 'orig:10.00usd']
+    expect(walked).toEqual(cells)
+  })
+
+  it('is where Tab enters the grid when it is the first row', async () => {
+    const user = await entered('/debt @ali -500')
+    await prefix(user, '2')
+    expect(selectedCell().textContent).toBe('−500.00')
+  })
+
+  it('is fixed cell by cell, and never loses its sign or its person', async () => {
+    const user = await entered('/debt @ali -500')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}600{Enter}')
+    expect(
+      screen.getByText('Not kept. Add a sign: -500 is money out, +500 is money in.'),
+    ).toBeTruthy()
+    expect(selectedCell().textContent).toBe('600')
+    expect(changeTransaction).not.toHaveBeenCalled()
+
+    await user.keyboard('+600{Enter}')
+    expect(screen.queryByText(/^Not kept/)).toBeNull()
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 60_000, direction: 'in' })
+    expect(selectedCell().textContent).toBe('+600.00')
+
+    await user.keyboard('ll{Enter}{Control>}a{/Control}@ali @wife {Enter}')
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    await user.keyboard('{Backspace}{Enter}')
+    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    expect(changeTransaction).toHaveBeenCalledOnce()
+    await user.keyboard('{Enter}@wife {Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { personIds: ['wife'] })
+
+    await user.keyboard('{Enter}#gift {Tab}{Enter}for the car{Tab}{Enter}shop:Ak_gaya {Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { note: 'for the car' })
+    expect(screen.getByText('Not kept. Only orig: and date: go in More.')).toBeTruthy()
+    await user.keyboard('{Backspace}orig:5usd date:12-17{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      originalAmount: 500,
+      originalCurrency: 'USD',
+      date: '2026-12-17',
+    })
+    expect(gridTexts()[0]).toEqual([
+      ...Array.from({ length: 6 }, () => ''),
+      '+600.00',
+      'Debt',
+      'Cash',
+      '@Wife',
+      '#gift',
+      '',
+      'for the car',
+      'orig:5.00usd date:2026-12-17',
+    ])
+  })
+
+  it('is not repeated, and no other row becomes one', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500')
+    await user.keyboard('{Alt>}a{/Alt}')
+    expect(gridTexts()).toHaveLength(2)
+
+    await user.keyboard('{Alt>}r{/Alt}')
+    await waitFor(() => expect(gridTexts()).toHaveLength(3))
+    await user.keyboard('{Escape}')
+    const reason =
+      'Not kept. For a debt, type /debt, a person and a signed amount in the quick line.'
+    for (const row of [1, 3]) {
+      const cells = within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')
+      const cell = cells[columnAt('Category')]!
+      await user.click(cell)
+      await user.keyboard('{Backspace}Debt')
+      expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+      await user.keyboard('{Enter}')
+      // Enter moved to the row below.
+      await user.click(cell)
+      expect(cell.textContent).toBe('Debt')
+      expect(screen.getByText(reason)).toBeTruthy()
+    }
+    expect(changeTransaction).not.toHaveBeenCalled()
+  })
+
+  it('is deleted from the grid, and undo puts it back in its place', async () => {
+    const user = await entered('/taxi 20', '/debt @ali -500', '/taxi 7')
+    const before = gridTexts()
+    await prefix(user, '2')
+    await user.keyboard('lllllj')
+
+    await prefix(user, 'd')
+    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith('t2')
+    expect(gridTexts()).toEqual([before[0], before[2]])
+
+    await prefix(user, 'u')
+    expect(gridTexts()).toEqual(before)
   })
 })
 
