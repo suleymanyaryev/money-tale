@@ -4,10 +4,11 @@ A personal finance tracker for the web. It works offline and keeps its data on y
 
 ## Run it
 
-Needs Node 24, pnpm, and Bun 1.5 for type checks, formatting and quick tests. `mise install` gets the Node and Bun versions in `mise.toml`.
+Needs Node 24, pnpm, and Bun 1.5 for type checks, formatting and quick tests. `mise install` gets Node, Bun, and Gitleaks for the commit hook, in the versions from `mise.toml`.
 
 ```sh
 pnpm install
+git config core.hooksPath .githooks   # once per clone: refuses commits that hold a secret
 pnpm dev        # development, without offline support
 pnpm build      # production build in dist/
 pnpm preview    # serves the build, with offline support
