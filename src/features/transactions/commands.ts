@@ -27,6 +27,7 @@ import { deleteSelection } from './utils/delete-selection'
 import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
 import { stepReceiptDate } from './utils/edit-cell'
+import { exportMatches } from './utils/export-matches'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
@@ -45,6 +46,7 @@ export function useTransactionsCommands() {
   const hasDraft = useSearchLine((state) => state.draft !== '')
   const toList = useSearchLine((state) => state.toList)
   const searching = onPage && (hasFilters || hasDraft)
+  const hasMatches = useSearchLine((state) => state.applied.length > 0)
   const today = useToday()
   const remembered = useAddPaneSettings()
   const date = remembered?.date ?? today
@@ -142,6 +144,12 @@ export function useTransactionsCommands() {
           openToFinish()
           void applyFilters(navigate, [toFinishFilter], { draft: '', replace: onPage })
         },
+      },
+      {
+        id: 'export-matches',
+        title: 'Export the matches as CSV',
+        usable: hasMatches,
+        run: () => void exportMatches(),
       },
       {
         id: 'add-transactions',
@@ -318,6 +326,7 @@ export function useTransactionsCommands() {
     date,
     dateMonth,
     gridRowId,
+    hasMatches,
     inForm,
     inGrid,
     inReceiptId,

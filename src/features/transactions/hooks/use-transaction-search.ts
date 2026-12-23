@@ -13,11 +13,10 @@ export function useTransactionSearch(lists: FilterLists) {
   const { text } = readSearchLine(draft, lists, false)
   const applied: Filter[] = text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
   const matches = useMatches(applied)
-  const isOn = matches !== undefined
   useEffect(() => {
-    useSearchLine.setState({ isOn })
-    return () => useSearchLine.setState({ isOn: false })
-  }, [isOn])
+    useSearchLine.setState({ applied })
+    return () => useSearchLine.setState({ applied: [] })
+  }, [applied])
   /** For the form, which has the typed text among its filters. */
   const editApplied = (next: Filter[]) => edit(next, withoutText(draft, lists))
 
