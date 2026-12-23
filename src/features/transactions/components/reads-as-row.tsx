@@ -1,12 +1,5 @@
 import { cn } from '@/shared/lib/cn'
-
-export interface ReadsAsField {
-  field: string
-  value: string
-  source: string
-  muted?: boolean
-  warn?: boolean
-}
+import type { ReadsAsField } from '../logic/reads-as-rows'
 
 export function ReadsAsRow({ field, value, source, muted, warn }: ReadsAsField) {
   return (
