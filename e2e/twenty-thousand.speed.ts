@@ -169,7 +169,7 @@ async function type(page: Page, line: string) {
 const searches = [
   { name: 'Text', line: 'car' },
   { name: 'Text of two words', line: 'fresh ban' },
-  { name: 'Text with other letters', line: 'дом' },
+  { name: 'Text with other letters', line: 'до' },
   { name: 'One name, a parent category', line: '/Food ' },
   { name: 'One name, a tag', line: '#home-ag ' },
   { name: 'Several filters together', line: '/Food #home-ag >50 fr' },

@@ -58,6 +58,7 @@ Other commands:
 - `pnpm test:stories`: every story in headless Chrome, in both themes, with accessibility checks.
 - `pnpm storybook`: starts Storybook.
 - `pnpm build && pnpm e2e`: only when a change needs a real browser.
+- `pnpm build && pnpm speed`: times the built app in Chrome with 20,000 transactions. Not part of `pnpm check`. Run it when finding, the total or the list changes, and with little else running.
 - `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
 
 pnpm stays the package manager. Do not run `bun install` or `bun add`. Bun runs a package script before its own command of the same name, so type check with `bun check --no-script`: plain `bun check` runs the whole `pnpm check`.
