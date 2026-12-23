@@ -31,7 +31,7 @@ export function DebtTable({ transactions }: { transactions: DebtTransaction[] })
                 <td className="px-3 py-1.5 text-right whitespace-nowrap tabular-nums">
                   {signedAmount(amount, currency)}
                 </td>
-                <td className="px-3 py-1.5 wrap-anywhere text-muted">{note}</td>
+                <td className="min-w-28 px-3 py-1.5 wrap-anywhere text-muted">{note}</td>
                 <td
                   className={cn(
                     'px-3 py-1.5 text-right whitespace-nowrap tabular-nums',

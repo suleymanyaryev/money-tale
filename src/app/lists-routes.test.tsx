@@ -26,10 +26,11 @@ vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
     query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
 }))
-vi.mock('@/db/debts', () => ({
-  debtBalancesQuery: {},
-  debtTransactionsQuery: () => ({ latestOf: '' }),
-}))
+// The debts of a person load more database modules, which need a database to load.
+vi.mock('@/db/database', async () => {
+  const { databaseMock } = await import('@/db/test-db')
+  return databaseMock()
+})
 vi.mock('@/db/people', () => ({
   peopleUsesQuery: {},
   latestTransactionsOfPersonQuery: (latestOf: string) => ({ latestOf }),
