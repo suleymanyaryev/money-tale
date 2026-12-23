@@ -446,10 +446,10 @@ Rules:
 - Any entry of the person list can have a debt: a single person, a group or an organisation.
 - The balance is kept per person per currency, in the currency of the wallet the money moved through. A repayment in another currency holds the amount received and the original amount it settles; the debt counts the original amount.
 - The two totals convert other currencies with today's rate.
-- A debt transaction changes the wallet balance and is neither income nor expense.
-- The debts list shows people whose balance is not zero. A person's page lists their debt transactions with a running balance, and the other transactions for or from them.
-- "Settle" is a repayment prefilled with what is left.
-- "Forgive the rest" writes two transactions in one wallet: a debt transaction that closes the balance and an expense of the same amount with that person (an income when the user is the one forgiven). The wallet does not change.
+- A debt transaction changes the wallet balance and is neither income nor expense. With all wallets shown, the day total and the month's inflow and outflow leave it out, as they leave out a transfer. With one wallet shown, they count it.
+- The debts list is a Debts page: the two totals and the people whose balance is not zero. The chosen person shows the balances and the debt transactions with a running balance. The People list shows a person's latest transactions and links to the Debts page.
+- "Settle" is a form on the Debts page, prefilled with exactly what is left, today's date and the first active wallet of the debt's currency. Saving it adds one debt transaction. A repayment in another currency is typed in the quick line with the original amount.
+- "Forgive the rest" is a form that asks for a category (an expense category, or an income category when the user is the one forgiven), a wallet of the debt's currency and a note. It writes two transactions in one wallet: a debt transaction that closes the balance and an expense of the same amount with that person (an income when the user is the one forgiven). The wallet does not change.
 - Someone pays for the user: two lines, the amount received from the person as debt, then the expense from the same wallet.
 - A debt from before the app is the first transaction with that person; the wallet's opening balance is set so that it ends up right.
 - Merging two people adds their balances.
@@ -464,7 +464,8 @@ Stories:
 Rules:
 
 - The check is optional and per wallet.
-- A **Correction** is a transaction in the built-in Correction category for the difference.
+- A **Correction** is a transaction in the built-in Correction category for the difference, dated today. When the amounts agree, nothing is written.
+- A correction counts by its sign in the day total and in the month's inflow and outflow, with all wallets shown and with one.
 - When a correction gets a real category, a minus correction can move only to an expense category, and a plus correction only to an income category or to an expense category as a refund. The amount never changes sign.
 
 ## Finding and fixing
