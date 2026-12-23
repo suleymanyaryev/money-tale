@@ -1013,6 +1013,19 @@ describe('the "to finish" list', () => {
     expect(useList.getState().chosen).toBe('d')
   })
 
+  it('has the keyboard on the current row of the month after Esc, not on the one it went on to', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}q`)
+    await user.keyboard('{ArrowDown}')
+    await switchMark(user)
+    await user.keyboard('h')
+    expect(focused()).toBe('transaction-b')
+    await user.keyboard('{Escape}')
+    expect(listed()).toEqual(['done', 'a', 'b'])
+    expect(useList.getState().chosen).toBe('a')
+    expect(focused()).toBe('transaction-a')
+  })
+
   it('goes with Up to the line before the one that left', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}q`)
