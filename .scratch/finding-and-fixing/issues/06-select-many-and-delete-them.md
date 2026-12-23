@@ -6,14 +6,14 @@ Spec: `../spec.md` (Selecting; The advanced search: the right pane; Database fun
 
 **Blocked by:** 02 (The total, and transfers, fees and receipts among the matches)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `x` toggles a row, and on a receipt's row all its listed lines; Shift with ↑ or ↓ extends; `prefix a` selects every match, also those not drawn, or every row of the month shown
-- [ ] Checkboxes show once anything is selected; Shift or Cmd with a click selects too
-- [ ] While anything is selected the right pane shows the number and the sum, Delete and "Clear selection"
-- [ ] Esc clears the selection first, and only then the search
-- [ ] A change of the filters, wallet or month clears the selection; a row that leaves the list leaves the selection
-- [ ] `prefix d` deletes the selection when there is one, otherwise it works as before
-- [ ] Deleting is one write: a transfer goes whole whichever row stands for it, a fee found alone takes its transfer with it, and a receipt goes with its last line
-- [ ] One undo puts back everything, with links and receipts, or nothing
-- [ ] Story: a selected row
+- [x] `x` toggles a row, and on a receipt's row all its listed lines; Shift with ↑ or ↓ extends; `prefix a` selects every match, also those not drawn, or every row of the month shown
+- [x] Checkboxes show once anything is selected; Shift or Cmd with a click selects too
+- [x] While anything is selected the right pane shows the number and the sum, Delete and "Clear selection"
+- [x] Esc clears the selection first, and only then the search
+- [x] A change of the filters, wallet or month clears the selection; a row that leaves the list leaves the selection
+- [x] `prefix d` deletes the selection when there is one, otherwise it works as before
+- [x] Deleting is one write: a transfer goes whole whichever row stands for it, a fee found alone takes its transfer with it, and a receipt goes with its last line
+- [x] One undo puts back everything, with links and receipts, or nothing
+- [x] Story: a selected row

@@ -57,6 +57,13 @@ export function readSearchLine(
   }
 }
 
+/** The words that the filters do not have yet, once those have the text. */
+export const withoutText = (line: string, lists: FilterLists) =>
+  line
+    .split(' ')
+    .filter((word) => word !== '' && readWord(word, lists) !== 'text')
+    .join(' ')
+
 function typedName(word: string) {
   const marked = filterMarkers.find(({ marker }) => word.startsWith(marker))
   return (

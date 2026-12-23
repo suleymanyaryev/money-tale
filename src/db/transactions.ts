@@ -323,8 +323,27 @@ export async function updateTransaction(
   id: string,
   changes: Partial<TransactionDraft>,
 ) {
+  const row = await changedTransaction(tx, await readTransaction(tx, id), changes)
+  await writeRow(tx, row)
+  if (changes.productId !== undefined || changes.unitId !== undefined) {
+    await takeUsualUnit(tx, row)
+  }
+  if (changes.personIds) {
+    await setLinks(tx, personLinks, id, changes.personIds)
+  }
+  if (changes.tagIds) {
+    await setLinks(tx, tagLinks, id, changes.tagIds)
+  }
+  return row
+}
+
+/** The row after a change, checked by every rule but not written. */
+export async function changedTransaction(
+  tx: WriteTx,
+  old: Database['transactions'],
+  changes: Partial<TransactionDraft>,
+): Promise<Database['transactions']> {
   assertNotEmptied(changes)
-  const old = await readTransaction(tx, id)
   const walletId = changes.walletId ?? old.wallet_id
   const wallet = await readWallet(tx, walletId, walletId !== old.wallet_id)
   const categoryId = changes.categoryId === undefined ? old.category_id : changes.categoryId
@@ -364,7 +383,7 @@ export async function updateTransaction(
   const original = changedOriginal(old, changes, wallet.currency)
 
   const date = changes.date ?? old.date
-  const row: Database['transactions'] = {
+  return {
     ...old,
     date,
     wallet_id: walletId,
@@ -384,6 +403,9 @@ export async function updateTransaction(
     original_amount: original.amount && sign * original.amount,
     original_currency: original.currency,
   }
+}
+
+export async function writeRow(tx: WriteTx, row: Database['transactions']) {
   await tx.execute(
     'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ?, original_amount = ?, original_currency = ? WHERE id = ?',
     [
@@ -408,19 +430,9 @@ export async function updateTransaction(
       row.period_end,
       row.original_amount,
       row.original_currency,
-      id,
+      row.id,
     ],
   )
-  if (changes.productId !== undefined || changes.unitId !== undefined) {
-    await takeUsualUnit(tx, row)
-  }
-  if (changes.personIds) {
-    await setLinks(tx, personLinks, id, changes.personIds)
-  }
-  if (changes.tagIds) {
-    await setLinks(tx, tagLinks, id, changes.tagIds)
-  }
-  return row
 }
 
 async function changedCategory(tx: WriteTx, old: Database['transactions'], id: string | null) {
@@ -697,7 +709,7 @@ export async function removeUnchanged(tx: WriteTx, added: Database['transactions
 }
 
 /** Deletes inside a write that does more. */
-async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
+export async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransaction> {
   const row = await readTransaction(tx, id)
   if (row.transfer_id) {
     throw new IntegrityError('A part of a transfer cannot be deleted alone.')
@@ -726,47 +738,49 @@ async function removeTransaction(tx: WriteTx, id: string): Promise<DeletedTransa
  * Puts the row and its links back as they were, unless something they point at has gone or been
  * archived since. Returns whether its receipt is open now, or nothing for a line in no receipt.
  */
-export function restoreTransaction(deleted: DeletedTransaction) {
-  return powerSync.writeTransaction(async (tx) => {
-    const { product_id: productId } = deleted.row
-    const product = productId ? await readProduct(tx, productId) : undefined
-    // The product may be under another item since.
-    const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
-    await readWallet(tx, row.wallet_id)
-    if (row.category_id) {
-      await readCategory(tx, row.category_id)
-    }
-    if (row.item_id) {
-      await assertExists(tx, 'items', row.item_id, 'The item')
-    }
-    await assertAllExist(
-      tx,
-      personLinks,
-      deleted.personLinks.map((link) => link.person_id),
-    )
-    if (row.event_id) {
-      await assertExists(tx, 'events', row.event_id, 'The event')
-    }
-    if (row.shop_id) {
-      await assertExists(tx, 'shops', row.shop_id, 'The shop')
-    }
-    await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
-    await assertAllExist(
-      tx,
-      tagLinks,
-      deleted.tagLinks.map((link) => link.tag_id),
-    )
-    const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
-    const isOpen = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
-    await insertRow(tx, row)
-    for (const link of deleted.personLinks) {
-      await insertLink(tx, personLinks, link)
-    }
-    for (const link of deleted.tagLinks) {
-      await insertLink(tx, tagLinks, link)
-    }
-    return isOpen
-  })
+export const restoreTransaction = (deleted: DeletedTransaction) =>
+  powerSync.writeTransaction((tx) => putTransactionBack(tx, deleted))
+
+/** Restores inside a write that does more. */
+export async function putTransactionBack(tx: WriteTx, deleted: DeletedTransaction) {
+  const { product_id: productId } = deleted.row
+  const product = productId ? await readProduct(tx, productId) : undefined
+  // The product may be under another item since.
+  const row = { ...deleted.row, item_id: product?.item_id ?? deleted.row.item_id }
+  await readWallet(tx, row.wallet_id)
+  if (row.category_id) {
+    await readCategory(tx, row.category_id)
+  }
+  if (row.item_id) {
+    await assertExists(tx, 'items', row.item_id, 'The item')
+  }
+  await assertAllExist(
+    tx,
+    personLinks,
+    deleted.personLinks.map((link) => link.person_id),
+  )
+  if (row.event_id) {
+    await assertExists(tx, 'events', row.event_id, 'The event')
+  }
+  if (row.shop_id) {
+    await assertExists(tx, 'shops', row.shop_id, 'The shop')
+  }
+  await assertUnitsExist(tx, { unitId: row.unit_id, sizeUnitId: row.size_unit_id })
+  await assertAllExist(
+    tx,
+    tagLinks,
+    deleted.tagLinks.map((link) => link.tag_id),
+  )
+  const place = row.receipt_id && { receiptId: row.receipt_id, position: row.position! }
+  const isOpen = place ? await reopenPlace(tx, place, row, deleted.receipt) : undefined
+  await insertRow(tx, row)
+  for (const link of deleted.personLinks) {
+    await insertLink(tx, personLinks, link)
+  }
+  for (const link of deleted.tagLinks) {
+    await insertLink(tx, tagLinks, link)
+  }
+  return isOpen
 }
 
 export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {

@@ -11,7 +11,8 @@ const step = 60
 
 /**
  * The transactions that match, of which only the first are read whole. `matches` is undefined while
- * no search is on. `isSettled` is false while they are still those of the filters before.
+ * no search is on, and only then, as the month shows in its place. `isSettled` is false while they
+ * are still those of the filters before.
  */
 export function useMatches(filters: Filter[]) {
   const key = JSON.stringify(filters)
@@ -26,35 +27,36 @@ export function useMatches(filters: Filter[]) {
   const read = useLiveAnswer(
     drawn.length > 0 ? listedByIdsQuery(drawn.map(({ id }) => id)) : undefined,
   )
-  const rows = found.rows?.length === 0 ? [] : read.rows
+  const rows = read.rows ?? []
   const isSearching = filters.length > 0
   const onlyWallet = filteredWallet(filters)
   return {
     isSettled: !isSearching || (found.isCurrent && (drawn.length === 0 || read.isCurrent)),
-    matches:
-      isSearching && rows && found.rows
-        ? {
-            key,
-            /** All, with what the total needs of each. */
-            found: found.rows,
-            /** The drawn ones, whole. */
-            rows: rows.map((row) => withLinkIds(row)),
-            // Until the answer comes, the rows are of the filters before, and may be of several wallets.
-            walletId: [...found.rows, ...rows].every(({ walletId }) => walletId === onlyWallet)
-              ? onlyWallet
-              : undefined,
-            unfolded: shown.unfolded,
-            foldReceipt: (id: string, unfolded: boolean) =>
-              setShown((state) => ({ ...state, unfolded: { ...state.unfolded, [id]: unfolded } })),
-            hasMore: drawn.length < found.rows.length,
-            // It is asked for on and on until more rows show, and each answer takes a moment, so it
-            // counts from the rows that show. Otherwise it would end in drawing every match.
-            drawMore: () =>
-              setShown((state) => ({
-                ...state,
-                count: Math.min(rows.length, drawn.length) + step,
-              })),
-          }
-        : undefined,
+    matches: isSearching
+      ? {
+          key,
+          /** All, with what the total needs of each. Undefined until the first answer. */
+          found: found.rows,
+          /** The drawn ones, whole. */
+          rows: rows.map((row) => withLinkIds(row)),
+          // Until the answer comes, the rows are of the filters before, and may be of several wallets.
+          walletId: [...(found.rows ?? []), ...rows].every(
+            ({ walletId }) => walletId === onlyWallet,
+          )
+            ? onlyWallet
+            : undefined,
+          unfolded: shown.unfolded,
+          foldReceipt: (id: string, unfolded: boolean) =>
+            setShown((state) => ({ ...state, unfolded: { ...state.unfolded, [id]: unfolded } })),
+          hasMore: drawn.length < (found.rows?.length ?? 0),
+          // It is asked for on and on until more rows show, and each answer takes a moment, so it
+          // counts from the rows that show. Otherwise it would end in drawing every match.
+          drawMore: () =>
+            setShown((state) => ({
+              ...state,
+              count: Math.min(rows.length, drawn.length) + step,
+            })),
+        }
+      : undefined,
   }
 }

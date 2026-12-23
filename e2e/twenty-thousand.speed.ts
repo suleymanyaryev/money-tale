@@ -118,15 +118,17 @@ test.afterEach(() => {
 })
 
 test('a plain month', async ({ page }) => {
-  await prefix(page, '1')
   // Two months back and forth, so the months are full ones.
+  await prefix(page, '1')
   await page.keyboard.press('[')
   await page.waitForTimeout(1000)
   let back = false
-  await repeat('Go to another month', () => {
+  await repeat('Go to another month', async () => {
     back = !back
+    await prefix(page, '1')
     return timed(page, () => page.keyboard.press(back ? '[' : ']'))
   })
+  await prefix(page, '1')
   await repeat('Move down in a month', () => timed(page, () => page.keyboard.press('ArrowDown')))
   let down = false
   await repeat('Hold an arrow for 100 rows in a month', () => {

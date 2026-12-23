@@ -1,5 +1,3 @@
-import { ArrowLeft } from 'lucide-react'
-import type { ComponentProps } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
@@ -25,46 +23,27 @@ import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
-import { Button } from '@/shared/ui/button'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AddPane } from '../components/add-pane'
-import { DetailsPane } from '../components/details-pane'
-import { TransferDetails } from '../components/transfer-details'
+import { AdvancedSearchPane } from '../components/advanced-search-pane'
+import { BackToList } from '../components/back-to-list'
+import { ChosenPane } from '../components/chosen-pane'
 import { SearchLine } from '../components/search-line'
+import { SelectionPane } from '../components/selection-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
-import { dayCards, type ListedTransaction } from '../logic/day-cards'
+import { dayCards } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
-import { transferOf } from '../logic/transfer-details'
+import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useReceipts } from '../hooks/use-receipts'
 import { useSearch } from '../hooks/use-search'
+import { useSelected } from '../hooks/use-selected'
 import { useTransactions } from '../hooks/use-transactions'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
-import { focusDetails } from '../utils/details-selection'
 import { startList } from '../utils/open-search'
-
-function BackToList() {
-  return (
-    <Button className="m-3 lg:hidden" onClick={() => useList.setState({ paneOpen: false })}>
-      <ArrowLeft size={14} aria-hidden /> Back to the list
-    </Button>
-  )
-}
-
-/** `rows` are the chosen one and, of a transfer, all of its rows. */
-function ChosenDetails({
-  rows,
-  ...props
-}: Omit<ComponentProps<typeof DetailsPane>, 'row'> & { rows: ListedTransaction[] }) {
-  return rows[0]!.transferId ? (
-    <TransferDetails transfer={transferOf(rows)} {...props} />
-  ) : (
-    <DetailsPane row={rows[0]!} {...props} />
-  )
-}
 
 export function TransactionsPage() {
   const today = useToday()
@@ -92,6 +71,7 @@ export function TransactionsPage() {
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
   const unfolded = useList((state) => state.unfolded)
+  const searchFormOpen = useList((state) => state.searchFormOpen)
   const paneOpen = useList((state) => state.paneOpen)
   const newSingleId = useBatch((state) => state.ids.at(-1))
   const newLineId = useBatch((state) => state.newLine)
@@ -101,7 +81,7 @@ export function TransactionsPage() {
   const rows = useTransactions(transactionsOfMonthQuery(month, shownWallet?.id))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))
 
-  const { matches, isSettled, filters, lists, edit } = useSearch({
+  const { matches, isSettled, filters, lists, edit, applied, editApplied } = useSearch({
     category: categories,
     item: items,
     person: people,
@@ -111,6 +91,11 @@ export function TransactionsPage() {
     wallet: wallets,
   })
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
+
+  const selected = useSelected(
+    matches ? matches.found : rows,
+    matches?.key ?? `${month} ${shownWallet?.id}`,
+  )
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
   const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
@@ -160,12 +145,17 @@ export function TransactionsPage() {
   const { total, missing } = walletsTotal(wallets, rates, main.code)
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
   const chosen = chosenId ? chosenRows[0] : undefined
-  const adding = !chosen
+  const shows = rightPane({
+    searchFormOpen,
+    isSelecting: selected.length > 0,
+    hasChosen: chosen !== undefined,
+  })
+  const adding = shows === 'add'
   const list = matches ?? { rows, walletId: shownWallet?.id }
 
   return (
     // With nothing chosen to come back to, the day's entering starts in the quick line.
-    <Panes entry={chosen || searchHasKeyboard ? 1 : 3}>
+    <Panes entry={searchHasKeyboard ? 1 : entryPane[shows]}>
       <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
         {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
@@ -187,6 +177,7 @@ export function TransactionsPage() {
               }
               matches={matches}
               isSettled={isSettled}
+              selection={new Set(selected.map(({ id }) => id))}
               onClearSearch={() => void edit([])}
               today={today}
               wallets={active}
@@ -207,8 +198,8 @@ export function TransactionsPage() {
               chosenTransferId={
                 chosenRows.find(({ id }) => id === chosenId)?.transferId ?? undefined
               }
-              addingDate={adding ? enteringDate : undefined}
-              newId={adding ? newId : undefined}
+              addingDate={chosen ? undefined : enteringDate}
+              newId={chosen ? undefined : newId}
             />
           </Pane>
           <div
@@ -247,31 +238,36 @@ export function TransactionsPage() {
             </div>
           </div>
         </section>
-        {chosen && (
-          <Pane
-            number={2}
-            start={focusDetails}
-            className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
-          >
-            <section aria-label="Transaction" className="min-h-0 overflow-auto">
-              <BackToList />
-              {/* On a phone the last fields can be scrolled out from under the message at the bottom. */}
-              <div className="px-5 pt-4 pb-36 lg:pb-5">
-                <ChosenDetails
-                  rows={chosenRows}
-                  receipt={chosenReceipt}
-                  today={today}
-                  looks={looks}
-                  items={items}
-                  names={names}
-                  lastUsed={lastUsed}
-                  categories={categories}
-                  wallets={wallets}
-                  rates={rateList}
-                />
-              </div>
-            </section>
-          </Pane>
+        {shows === 'advanced search' && (
+          <AdvancedSearchPane
+            filters={applied}
+            lists={lists}
+            edit={(next) => void editApplied(next)}
+            onClear={() => void edit([])}
+          />
+        )}
+        {shows === 'selection' && (
+          <SelectionPane
+            rows={selected}
+            walletId={list.walletId}
+            wallets={walletsById}
+            mainCurrency={main.code}
+            categories={categories}
+          />
+        )}
+        {shows === 'details' && (
+          <ChosenPane
+            rows={chosenRows}
+            receipt={chosenReceipt}
+            today={today}
+            looks={looks}
+            items={items}
+            names={names}
+            lastUsed={lastUsed}
+            categories={categories}
+            wallets={wallets}
+            rates={rateList}
+          />
         )}
       </div>
     </Panes>

@@ -7,12 +7,17 @@ import { signedAmount } from '@/shared/money/amount-text'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { useList } from '../stores/list'
 import { noteReceiptRow } from '../utils/fold-receipt'
+import { isSelectClick } from '../logic/selection'
+import { SelectableRow } from './selectable-row'
 
 interface ReceiptRowProps {
   receipt: ReceiptEntry
   shops: { id: string; name: string }[]
   currency: CurrencyCode
   tabbable: boolean
+  /** Of its listed lines. Undefined while nothing is selected. */
+  selected: boolean | 'some' | undefined
+  onSelect: () => void
   onFold: (id: string, unfolded: boolean) => void
   /** The rows of its lines. */
   children: ReactNode
@@ -23,6 +28,8 @@ export function ReceiptRow({
   shops,
   currency,
   tabbable,
+  selected,
+  onSelect,
   onFold,
   children,
 }: ReceiptRowProps) {
@@ -38,7 +45,12 @@ export function ReceiptRow({
   )
 
   return (
-    <li>
+    <SelectableRow
+      stop={receiptStop(id)}
+      checked={selected}
+      onSelect={onSelect}
+      below={unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
+    >
       <button
         type="button"
         id={receiptStop(id)}
@@ -46,7 +58,11 @@ export function ReceiptRow({
         tabIndex={tabbable ? 0 : -1}
         onFocus={() => noteReceiptRow(id)}
         onClick={(event) => {
-          onFold(id, !unfolded)
+          if (isSelectClick(event)) {
+            onSelect()
+          } else {
+            onFold(id, !unfolded)
+          }
           // Safari does not focus a button when it is clicked.
           event.currentTarget.focus()
         }}
@@ -67,7 +83,6 @@ export function ReceiptRow({
           {signedAmount(total, currency)}
         </span>
       </button>
-      {unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
-    </li>
+    </SelectableRow>
   )
 }

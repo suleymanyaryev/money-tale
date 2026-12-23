@@ -6,6 +6,9 @@ import '../src/styles.css'
 // A story has no database. One that shows live rows gives them with `mocked(useLiveQuery)`.
 // @ts-expect-error Storybook finds the file only by its path with the extension.
 sb.mock(import('../src/db/use-live-query.ts'))
+// The change form gets its refusals from the database.
+// @ts-expect-error As above.
+sb.mock(import('../src/db/many-transactions.ts'))
 
 export default definePreview({
   addons: [addonA11y()],

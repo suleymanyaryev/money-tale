@@ -2,7 +2,7 @@ type CharOf<Text extends string> = Text extends `${infer First}${infer Rest}`
   ? First | CharOf<Rest>
   : never
 type Key =
-  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/'>
+  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/\\'>
   | 'enter'
   | 'escape'
   | 'tab'
@@ -38,6 +38,10 @@ function pressedKey({ key, code }: KeyInput) {
   // The key of the slash types a full stop in the Russian layout.
   if (code === 'Slash' && key === '.') {
     return '/'
+  }
+  // The key of the backslash types ё there on a Mac.
+  if (code === 'Backslash' && key.toLowerCase() === 'ё') {
+    return '\\'
   }
   const letter = /^Key([A-Z])$/.exec(code)?.[1]
   return letter && !/^[a-z]$/i.test(key) ? letter.toLowerCase() : key.toLowerCase()
