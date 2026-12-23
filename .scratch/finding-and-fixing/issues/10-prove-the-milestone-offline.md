@@ -100,4 +100,4 @@ A tester used the finished app by hand. Fixed after it, each with a test that fa
 - The advanced search refuses an amount or date range the wrong way round.
 - Shift and a click selects the whole range, not only the clicked row.
 
-The layout of the selection on a phone is left. It gets a GitHub issue.
+The layout of the selection on a phone is left. It is GitHub issue #36.
