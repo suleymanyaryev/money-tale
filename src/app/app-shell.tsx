@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { Keyboard, Search } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import {
   prefixCommands,
@@ -10,14 +10,14 @@ import {
   type Command,
 } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
-import { useBackupCommands } from '@/features/backup'
+import { RestoreBackup, useBackupCommands } from '@/features/backup'
 import { useCategoryCommands } from '@/features/categories'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { UpdatePrompt } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
-import { useTransactionsCommands } from '@/features/transactions'
+import { forgetBatch, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { paneCommands, usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
@@ -33,6 +33,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const armed = useCommandStore((state) => state.armed)
   const groups = useCommandStore((state) => state.groups)
   const openPath = useRouterState({ select: (state) => state.location.pathname })
+  const [restores, setRestores] = useState(0)
+
+  // The data was replaced under the page, so what its fields hold and what was entered is of before.
+  function startOver() {
+    forgetBatch()
+    setRestores((count) => count + 1)
+  }
 
   const commands = useMemo<Command[]>(
     () => [
@@ -113,7 +120,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main className="min-h-0 min-w-0">{children}</main>
+      <main key={restores} className="min-h-0 min-w-0">
+        {children}
+      </main>
       {/*
         The bottom messages stack, so none covers another. Undo comes first in the page, so it is
         the next Tab stop after the page, and shows lowest.
@@ -127,6 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <PhoneNav />
       </div>
 
+      <RestoreBackup onRestored={startOver} />
       <ThemeError />
       <CommandPalette />
     </div>
