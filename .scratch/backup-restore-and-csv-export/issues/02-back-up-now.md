@@ -8,12 +8,12 @@ Spec: `../spec.md` (The backup file; Device settings; Settings page; Commands; W
 
 **Status:** ready-for-agent
 
-- [ ] The file is indented JSON with the Money Tale marker, the database version, the app version, the time it was made, and `tables` with every row as stored
-- [ ] It holds every released table except `settings` and `app_meta`. The list comes from the schema, and a test against the released list of the schema test fails when a table is left out
-- [ ] No device setting is in the file
-- [ ] All tables are read in one read transaction
-- [ ] Starting the download saves the time of the last backup and turns "changed since the last backup" off
-- [ ] The Backup group of Settings shows the time of the last backup, or "never", and the "Back up now" button
-- [ ] "Back up now" is in the command palette on every page
-- [ ] It works with the network off
-- [ ] A new `backup` feature holds this, and `docs/architecture.md` lists it
+- [x] The file is indented JSON with the Money Tale marker, the database version, the app version, the time it was made, and `tables` with every row as stored
+- [x] It holds every released table except `settings` and `app_meta`. The list comes from the schema, and a test against the released list of the schema test fails when a table is left out
+- [x] No device setting is in the file
+- [x] All tables are read in one read transaction
+- [x] Starting the download saves the time of the last backup and turns "changed since the last backup" off
+- [x] The Backup group of Settings shows the time of the last backup, or "never", and the "Back up now" button
+- [x] "Back up now" is in the command palette on every page
+- [x] It works with the network off
+- [x] A new `backup` feature holds this, and `docs/architecture.md` lists it

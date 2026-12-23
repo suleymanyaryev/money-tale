@@ -16,6 +16,7 @@ import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
+vi.mock('@/features/backup', () => ({ useBackupCommands: () => {} }))
 vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
