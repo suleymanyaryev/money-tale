@@ -368,7 +368,7 @@ Stories: the day card (a debt transaction each way, a correction each way), the 
 14. The person's page lists every debt transaction, and keeps the five latest of the others.
 15. The keys for Count, Settle and Forgive are chosen by the agent that builds them, among the free ones, and listed in the palette.
 
-**The prototype** showed three variants in a throwaway worktree (branch `prototype/m09-debts`), to be deleted when the milestone is built. The user chose variant B, "a Debts page of its own", on 2026-12-23. A (a "Debts" group in the People list, Settle filling the quick line) was not chosen: the person's pane is too narrow for the history and Settle leaves the page. C (debts under the wallets) was not chosen: the right pane of the Wallets page would mean two things.
+**The prototype** showed three variants in a throwaway worktree (branch `prototype/m09-debts`), deleted when the milestone was built. The user chose variant B, "a Debts page of its own", on 2026-12-23. A (a "Debts" group in the People list, Settle filling the quick line) was not chosen: the person's pane is too narrow for the history and Settle leaves the page. C (debts under the wallets) was not chosen: the right pane of the Wallets page would mean two things.
 
 **Settled with variant B**, accepted by the user on 2026-12-23. Where these differ from the sections above (user stories 49 to 51, 58 and 67 to 74, "The People list and the person's page", "The Wallets page", "Where the code lives", choices 1 to 3 and 14), these win:
 
