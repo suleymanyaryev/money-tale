@@ -187,6 +187,7 @@ const addTransfer = vi.hoisted(() => vi.fn())
 const changeTransfer = vi.hoisted(() => vi.fn())
 const deleteTransfer = vi.hoisted(() => vi.fn())
 const restoreTransfer = vi.hoisted(() => vi.fn())
+vi.mock('@/db/many-transactions', () => ({}))
 vi.mock('@/db/transfers', () => ({
   transactionsWithTransferPartsQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,

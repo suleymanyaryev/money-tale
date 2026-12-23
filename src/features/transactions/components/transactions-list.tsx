@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { usePaneStore } from '@/shared/panes/pane-moves'
+import { moveToPane, usePaneStore } from '@/shared/panes/pane-moves'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
@@ -9,14 +9,17 @@ import { listedId, listStops, receiptStop, transactionStop } from '../logic/day-
 import { matchesTotal } from '../logic/matches-total'
 import { monthFlows } from '../logic/month-flows'
 import { monthTabs, shiftMonth } from '../logic/months'
+import { idsOfStop } from '../logic/selection'
 import { usePlace } from '../hooks/use-place'
 import { useSearchToList } from '../hooks/use-search-to-list'
+import { useSelectAll } from '../hooks/use-select-all'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { enterDetails } from '../utils/details-selection'
 import { focusList } from '../utils/focus-list'
 import { foldReceipt } from '../utils/fold-receipt'
+import { dropSelection, extendSelection, toggleSelected } from '../utils/select-rows'
 import { DayCard } from './day-card'
 import { FlowCard } from './flow-card'
 import { ListHeader } from './list-header'
@@ -30,7 +33,7 @@ interface TransactionsListProps {
     | {
         key: string
         /** All of them, also those not drawn. */
-        found: Parameters<typeof matchesTotal>[0]
+        found: ({ id: string } & Parameters<typeof matchesTotal>[0][number])[]
         hasMore: boolean
         drawMore: () => void
         foldReceipt: typeof foldReceipt
@@ -38,6 +41,8 @@ interface TransactionsListProps {
     | undefined
   /** False while the cards are still those of the search before. */
   isSettled: boolean
+  /** The ids of the selected transactions. */
+  selection: Set<string>
   onClearSearch: () => void
   today: string
   /** The wallets to choose from, active ones. */
@@ -73,6 +78,7 @@ export function TransactionsList({
   searchLine,
   matches,
   isSettled,
+  selection,
   onClearSearch,
   today,
   wallets,
@@ -115,6 +121,8 @@ export function TransactionsList({
   const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
   const searchKey = matches?.key
   useSearchToList(isSettled)
+  useSelectAll(matches?.found ?? rows, isSettled)
+  const idsOf = (stop: string) => idsOfStop({ rows, entries }, stop)
 
   useEffect(() => {
     boxRef.current!.scrollTop = 0
@@ -158,6 +166,35 @@ export function TransactionsList({
     } else if (stop) {
       document.querySelector<HTMLElement>(`#${CSS.escape(stop)}`)?.focus()
     }
+    return stop
+  }
+
+  /** Selects the row it leaves and the one it reaches. */
+  function extendBy(step: 1 | -1) {
+    const left = isListed ? currentStop : undefined
+    const reached = moveBy(step)
+    extendSelection([left, reached].flatMap((stop) => (stop ? idsOf(stop) : [])))
+  }
+
+  /** Enter and the keys of the selection. Returns whether the key was one of them. */
+  function onRowKey(event: KeyboardEvent) {
+    if (tabbableStop && matchesShortcut(event, 'x')) {
+      toggleSelected(idsOf(tabbableStop))
+      return true
+    }
+    if (selection.size > 0 && matchesShortcut(event, 'escape')) {
+      dropSelection()
+      return true
+    }
+    if (onRow(event.target) && matchesShortcut(event, 'enter')) {
+      if (selection.size > 0) {
+        moveToPane(2)
+      } else {
+        enterDetails(event.target.id.slice(transactionStop('').length))
+      }
+      return true
+    }
+    return false
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -167,9 +204,10 @@ export function TransactionsList({
     const next = matchesShortcut(event, 'arrowdown') || matchesShortcut(event, 'j')
     const previous = matchesShortcut(event, 'arrowup') || matchesShortcut(event, 'k')
     if (next || previous) {
-      moveBy(next ? 1 : -1)
-    } else if (onRow(event.target) && matchesShortcut(event, 'enter')) {
-      enterDetails(event.target.id.slice(transactionStop('').length))
+      const step = next ? 1 : -1
+      ;(event.shiftKey ? extendBy : moveBy)(step)
+    } else if (onRowKey(event)) {
+      // It has done what the key is for.
     } else if (matches && matchesShortcut(event, 'escape')) {
       onClearSearch()
     } else if (!matches && matchesShortcut(event, '[')) {
@@ -237,6 +275,8 @@ export function TransactionsList({
             newId={newId}
             gridRowId={gridRowId}
             tabbableStop={tabbableStop}
+            selection={selection}
+            onSelect={(stop) => toggleSelected(idsOf(stop))}
             adding={card.date === addingDate}
             onFold={matches?.foldReceipt ?? foldReceipt}
           />

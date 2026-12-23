@@ -35,6 +35,7 @@ const rows = vi.hoisted(() => ({
   stored: [] as { id: string; receiptId: string | null; transferId?: string }[],
 }))
 vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
+vi.mock('@/db/many-transactions', () => ({}))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
 vi.mock('@/db/use-live-query', () => ({
@@ -202,13 +203,17 @@ describe('prefix d', () => {
     expect(deleting()).toEqual([])
   })
 
-  it('is always listed for Settings, for both what it deletes', () => {
+  it('is always listed for Settings, for all that it deletes', () => {
     usePaneStore.setState({ activeNumber: 3 })
     renderHook(() => useTransactionsCommands())
     const listed = allCommands(useCommandStore.getState().groups)
       .filter(({ shortcut }) => shortcut === 'prefix d')
       .map(({ title }) => title)
-    expect(listed).toEqual(['Transaction: delete', 'Batch: delete the row'])
+    expect(listed).toEqual([
+      'Transaction: delete',
+      'Selected transactions: delete',
+      'Batch: delete the row',
+    ])
   })
 })
 
