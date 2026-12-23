@@ -9,6 +9,7 @@ import {
   type TransferFieldChange,
 } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
+import { useList } from '../stores/list'
 import { createTypedName, forgetRejected, keepOrReject, reject } from './edit-cell'
 import { offerRate } from './offer-rate'
 
@@ -67,6 +68,10 @@ async function keepTransfer(
 
 async function save(transfer: Transfer, change: TransferFieldChange, lists: Lists) {
   const { from, to } = walletsOf(transfer, lists.wallets)
+  if (change.fee === null && useList.getState().chosen === transfer.fee?.id) {
+    // The details were opened from the fee that is about to go.
+    useList.setState({ chosen: transfer.out.id })
+  }
   const { out, into } = await changeTransfer(transfer.out.transferId!, change)
   const { amountOut = -transfer.out.amount, amountIn = transfer.into.amount } = change
   if (amountOut !== -transfer.out.amount || amountIn !== transfer.into.amount) {

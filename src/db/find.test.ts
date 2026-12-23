@@ -8,6 +8,7 @@ import {
   listedByIdsQuery,
   type TransactionDraft,
 } from './transactions'
+import { addTransfer, type TransferDraft } from './transfers'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -36,6 +37,9 @@ beforeEach(async () => {
     ['taxi', null],
   ] as const) {
     await insert('categories', { id, name: id, kind: 'expense', parent_id: parentId, archived: 0 })
+  }
+  for (const id of ['transfer', 'commission']) {
+    await insert('categories', { id, name: id, kind: null, parent_id: null, archived: 0 })
   }
   await insert('items', { id: 'cheese', name: 'Peýnir', parent_id: null })
   await insert('items', { id: 'labneh', name: 'Labneh', parent_id: 'cheese' })
@@ -317,6 +321,67 @@ describe('filters together', () => {
       ),
     ).toEqual([id])
   })
+})
+
+async function transfer(extra: Partial<TransferDraft> = {}) {
+  const { out, into, fee } = await addTransfer({
+    date: '2026-12-18',
+    fromWalletId: 'cash',
+    toWalletId: 'card',
+    amountOut: 5000,
+    tagIds: [],
+    note: '',
+    ...extra,
+  })
+  return { out: out.id, into: into.id, fee: fee?.id }
+}
+
+describe('a transfer', () => {
+  it('is found through the wallet of either half, by that half', async () => {
+    const { out, into } = await transfer()
+    expect(await find({ field: 'wallet', value: 'cash' })).toEqual([out])
+    expect(await find({ field: 'wallet', value: 'card' })).toEqual([into])
+    expect(
+      await find({ field: 'wallet', value: 'cash' }, { field: 'wallet', value: 'card' }),
+    ).toEqual([out, into])
+  })
+
+  it('is found by its tag and its note, without its fee', async () => {
+    const { out, into } = await transfer({ tagIds: ['gift'], note: 'for rent', fee: 100 })
+    expect(await find({ field: 'tag', value: 'gift' })).toEqual([out, into])
+    expect(await find(text('rent'))).toEqual([out, into])
+  })
+
+  it('is found with its fee, and the fee without it', async () => {
+    const { out, fee } = await transfer({ fee: 100 })
+    const commission: Filter = { field: 'category', value: 'commission' }
+    expect(await find({ field: 'wallet', value: 'cash' })).toEqual([out, fee])
+    expect(await find(commission)).toEqual([fee])
+  })
+})
+
+it('gives what the total needs of every match', async () => {
+  await insert('wallets', {
+    id: 'usd',
+    name: 'usd',
+    currency: 'USD',
+    opening_balance: 0,
+    archived: 0,
+  })
+  const id = await add({ walletId: 'usd', refund: true, rate: 19.5 })
+  const { sql, parameters } = findQuery([{ field: 'wallet', value: 'usd' }]).compile()
+  expect(await tx.getAll(sql, [...parameters])).toEqual([
+    {
+      id,
+      date: '2026-12-18',
+      walletId: 'usd',
+      amount: 1500,
+      rate: 19.5,
+      categoryId: 'taxi',
+      transferId: null,
+      refund: 1,
+    },
+  ])
 })
 
 describe('the order', () => {

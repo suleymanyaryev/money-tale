@@ -35,7 +35,7 @@ const row = (id: string, date: string, amount: number, rate = 1): MonthTransacti
   otherAmount: null,
 })
 
-const folding = { openId: undefined, unfolded: {} }
+const folding = { openId: undefined, unfolded: {}, startUnfolded: false }
 
 describe('day cards', () => {
   it('groups rows by day in the order given, keeping each day’s rows in order', () => {

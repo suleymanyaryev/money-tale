@@ -196,8 +196,12 @@ export function TransactionsPage() {
               month={month}
               cards={dayCards(list.rows, today, !list.walletId, {
                 openId: receipt?.id ?? undefined,
-                unfolded,
+                unfolded: matches?.unfolded ?? unfolded,
+                startUnfolded: matches !== undefined,
               })}
+              chosenTransferId={
+                chosenRows.find(({ id }) => id === chosenId)?.transferId ?? undefined
+              }
               addingDate={adding ? enteringDate : undefined}
               newId={adding ? newId : undefined}
             />
