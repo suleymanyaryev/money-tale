@@ -1187,12 +1187,12 @@ describe('the fields of the advanced search', () => {
     const { user } = await openForm('Category')
     expect(screen.queryByRole('listbox')).toBeNull()
     await user.keyboard('{ArrowDown}')
-    expect(offered()).toEqual(['Taxi', 'Gym', 'Correction'])
+    expect(offered()).toEqual(['Taxi', 'Gym', 'Correction', 'Transfer', 'Commission'])
     await user.keyboard('{ArrowDown}{Enter}')
     expect(formChips()).toEqual(['Gym'])
     expect(offered()).toEqual([])
     await user.keyboard('t')
-    expect(offered()).toEqual(['Taxi', 'Correction'])
+    expect(offered()).toEqual(['Taxi', 'Transfer', 'Correction'])
     await user.keyboard('{Tab}')
     expect(formChips()).toEqual(['Gym', 'Taxi'])
     expect(lineChips()).toEqual(['/Gym', '/Taxi'])
@@ -1323,7 +1323,7 @@ describe('leaving the advanced search', () => {
   })
 })
 
-const details = () => screen.queryByRole('region', { name: 'Transaction' })
+const shownDetails = () => screen.queryByRole('region', { name: 'Transaction' })
 
 describe('the right pane with the advanced search', () => {
   it('keeps the form while the list is walked, and Enter on a row shows its details', async () => {
@@ -1333,12 +1333,12 @@ describe('the right pane with the advanced search', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(useList.getState().chosen).toBe('gym')
     expect(form()).toBeTruthy()
-    expect(details()).toBeNull()
+    expect(shownDetails()).toBeNull()
 
     await user.keyboard('{Enter}')
     expect(form()).toBeNull()
-    expect(within(details()!).getByText('Airport gym')).toBeTruthy()
-    const current = within(details()!).getByRole('gridcell', { selected: true })
+    expect(within(shownDetails()!).getByText('Airport gym')).toBeTruthy()
+    const current = within(shownDetails()!).getByRole('gridcell', { selected: true })
     expect(hasFocus(current)).toBe(true)
   })
 
@@ -1346,7 +1346,7 @@ describe('the right pane with the advanced search', () => {
     const { user } = await openForm()
     await user.click(screen.getByRole('button', { name: /this month/ }))
     expect(form()).toBeNull()
-    expect(details()).toBeTruthy()
+    expect(shownDetails()).toBeTruthy()
   })
 
   it('gives its place to the add pane', async () => {
