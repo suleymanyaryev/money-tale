@@ -1,4 +1,5 @@
-import { addPaneWalletKey, changeSetting, quickLineTextKey, saveSetting } from '@/db/settings'
+import { quickLineTextKey, rememberedWalletKey } from '@/db/setting-keys'
+import { changeSetting, saveSetting } from '@/db/settings'
 import { shiftDay } from '../logic/days'
 import { useList } from '../stores/list'
 
@@ -16,5 +17,5 @@ export function stepDate(days: number, today: string) {
   return changeSetting(dateKey, (date = today) => shiftDay(date, days))
 }
 
-export const setWalletId = (walletId: string) => saveSetting(addPaneWalletKey, walletId)
+export const setWalletId = (walletId: string) => saveSetting(rememberedWalletKey, walletId)
 export const setQuickLineText = (text: string) => saveSetting(quickLineTextKey, text)

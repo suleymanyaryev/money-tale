@@ -38,13 +38,7 @@ export function checkBackup(text: string, app: App): CheckedBackup {
   }
 
   const { databaseVersion, createdAt, tables } = file
-  if (
-    !isWhole(databaseVersion) ||
-    databaseVersion < 1 ||
-    typeof createdAt !== 'string' ||
-    Number.isNaN(Date.parse(createdAt)) ||
-    !isObject(tables)
-  ) {
+  if (!isDatabaseVersion(databaseVersion) || !isTime(createdAt) || !isObject(tables)) {
     return refuse('damaged')
   }
   if (databaseVersion > app.databaseVersion) {
@@ -74,6 +68,12 @@ const isObject = (value: unknown): value is Row =>
 
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value)
 
+// Every app that made a backup had run at least the first migration.
+const isDatabaseVersion = (value: unknown): value is number => isWhole(value) && value >= 1
+
+const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value))
+
 const isOfType: Record<string, (value: unknown) => boolean> = {
   TEXT: (value) => typeof value === 'string',
   INTEGER: isWhole,
@@ -90,25 +90,35 @@ function checkTables(tables: Row, columns: App['columns']): Refusal | undefined 
       return 'damaged'
     }
     for (const row of rows) {
-      if (!isObject(row) || typeof row.id !== 'string') {
-        return 'damaged'
-      }
-      for (const [column, value] of Object.entries(row)) {
-        if (column === 'id') {
-          continue
-        }
-        if (!Object.hasOwn(columns[table]!, column)) {
-          return 'newer'
-        }
-        if (value !== null && !isOfType[columns[table]![column]!]!(value)) {
-          return 'damaged'
-        }
+      const refusal = checkRow(row, columns[table]!)
+      if (refusal) {
+        return refusal
       }
     }
   }
-  // A newer app may know more currencies, with no new table or column, and this one cannot show them.
+  return checkCurrencies((tables.wallets ?? []) as Row[])
+}
+
+function checkRow(row: unknown, types: Record<string, string>): Refusal | undefined {
+  if (!isObject(row) || typeof row.id !== 'string') {
+    return 'damaged'
+  }
+  for (const [column, value] of Object.entries(row)) {
+    if (column === 'id') {
+      continue
+    }
+    if (!Object.hasOwn(types, column)) {
+      return 'newer'
+    }
+    if (value !== null && !isOfType[types[column]!]!(value)) {
+      return 'damaged'
+    }
+  }
+}
+
+/** A newer app may know more currencies, with no new table or column, and this one cannot show them. */
+function checkCurrencies(wallets: Row[]): Refusal | undefined {
   const known = new Set<unknown>(currencies.map(({ code }) => code))
-  const wallets = (tables.wallets ?? []) as Row[]
   return wallets.every(({ currency }) => known.has(currency)) ? undefined : 'newer'
 }
 

@@ -2,13 +2,8 @@ import { powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
 import { appSchema } from './schema'
-import {
-  addPaneWalletKey,
-  quickLineTextKey,
-  saveSetting,
-  settingQuery,
-  writeSetting,
-} from './settings'
+import { quickLineTextKey, rememberedWalletKey } from './setting-keys'
+import { saveSetting, settingQuery, writeSetting } from './settings'
 
 /** Device settings and the facts about this database stay here. A later table is backed up by default. */
 const deviceTables = new Set(['settings', 'app_meta'])
@@ -52,7 +47,7 @@ export async function holdsNoData() {
 }
 
 /** Each may name rows that the restore removes. */
-const forgotten = [addPaneWalletKey, quickLineTextKey, openKey]
+const forgotten = [rememberedWalletKey, quickLineTextKey, openKey]
 
 /** A table that the backup lacks gets no rows, and a column that a row lacks stays empty. */
 interface Restored {

@@ -204,7 +204,8 @@ async function enterData() {
 /** The file as the app would read it back, taken from the data now in the database. */
 async function backUp(createdAt = '2026-12-20T18:04:11.482Z') {
   const data = await readBackupData()
-  return JSON.parse(JSON.stringify({ ...data, createdAt })) as typeof data & { createdAt: string }
+  const text = JSON.stringify({ ...data, createdAt })
+  return JSON.parse(text) as typeof data & { createdAt: string }
 }
 
 /** Every backed-up table, in an order that does not depend on how the rows got there. */
@@ -223,9 +224,29 @@ async function newDatabase() {
   await runMigrations(tx)
 }
 
-const version = async () => (await read(metaQuery('schema_version')))[0]
-const setting = async (key: string) =>
-  ((await read(settingQuery(key))) as { value: string }[])[0]?.value
+const readOne = async (query: Parameters<typeof read>[0]) => {
+  const rows = (await read(query)) as { value: string }[]
+  return rows[0]?.value
+}
+const version = () => readOne(metaQuery('schema_version'))
+const setting = (key: string) => readOne(settingQuery(key))
+
+const last = migrations.at(-1)!.version
+
+/** A later migration that leaves its number on every wallet's name. */
+const mark = (number: number): Migration => ({
+  version: number,
+  up: async (write) => {
+    await write.execute(`UPDATE wallets SET name = name || ' v${number}'`)
+  },
+})
+
+const dataAndSettings = async () => ({
+  rows: await everyRow(),
+  version: await version(),
+  lastBackup: await setting('last_backup_at'),
+  wallet: await setting('add-pane-wallet'),
+})
 
 describe('restoreBackup', () => {
   it('gives an empty app the same rows in every table, and the same balances and debts', async () => {
@@ -245,7 +266,7 @@ describe('restoreBackup', () => {
     expect(await everyRow()).toEqual(rows)
     expect(await read(walletsQuery)).toEqual(balances)
     expect(await read(debtBalancesQuery)).toEqual(debts)
-    expect(await version()).toEqual({ value: String(migrations.at(-1)!.version) })
+    expect(await version()).toBe(String(last))
   })
 
   it('leaves nothing of the data that was there', async () => {
@@ -285,13 +306,6 @@ describe('restoreBackup', () => {
     expect(Object.values(others).flat()).toEqual([])
   })
 
-  const mark = (version: number): Migration => ({
-    version,
-    up: async (write) => {
-      await write.execute(`UPDATE wallets SET name = name || ' v${version}'`)
-    },
-  })
-  const last = migrations.at(-1)!.version
   const later = [...migrations, mark(last + 1), mark(last + 2)]
 
   it('runs the later migrations over a file of a lower version, and none it has had', async () => {
@@ -302,14 +316,7 @@ describe('restoreBackup', () => {
     await restoreBackup(file, later)
 
     expect(await read(walletsQuery)).toMatchObject([{ name: `Cash v${last + 2}` }])
-    expect(await version()).toEqual({ value: String(last + 2) })
-  })
-
-  const before = async () => ({
-    rows: await everyRow(),
-    version: await version(),
-    lastBackup: await setting('last_backup_at'),
-    wallet: await setting('add-pane-wallet'),
+    expect(await version()).toBe(String(last + 2))
   })
 
   it.each([
@@ -336,11 +343,11 @@ describe('restoreBackup', () => {
     await newDatabase()
     await enterData()
     await saveSetting('add-pane-wallet', 'cash')
-    const was = await before()
+    const was = await dataAndSettings()
 
     await expect(restore(file)).rejects.toThrow()
 
-    expect(await before()).toEqual(was)
+    expect(await dataAndSettings()).toEqual(was)
   })
 
   it('keeps the settings of this device, and takes the time of the file for the last backup', async () => {

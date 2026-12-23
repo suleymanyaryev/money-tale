@@ -1,10 +1,6 @@
 import { db, powerSync } from './database'
 import type { WriteTx } from './migrations'
 
-/** What the add pane remembers of the data, which a restore forgets. */
-export const addPaneWalletKey = 'add-pane-wallet'
-export const quickLineTextKey = 'quick-line-text'
-
 export async function writeSetting(tx: WriteTx, key: string, value: string) {
   const row = await tx.getOptional('SELECT id FROM settings WHERE id = ?', [key])
   await (row
