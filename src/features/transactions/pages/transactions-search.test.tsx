@@ -1974,6 +1974,19 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ toFinish: false })
   })
 
+  it('keeps the keyboard in the list when all rows go to another day together', async () => {
+    stored.rows = stored.rows.map((one) => ({ ...one, date: '2026-12-16' }))
+    const user = await openChange()
+    await choose(user, 'Date')
+    fireEvent.change(within(selection()).getByLabelText('Date'), {
+      target: { value: '2026-12-03' },
+    })
+    await user.click(button('Change 3'))
+    expect(focused()).toBe('transaction-a')
+    await act(() => useUndoStore.getState().message!.action!())
+    expect(focused()).toBe('transaction-a')
+  })
+
   it('counts a transfer once in the message', async () => {
     stored.rows = [...exchange(), ...stored.rows]
     const user = await openChange('', '/?from=2026-11')
