@@ -36,22 +36,31 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 - Do not write a comment that describes what a function or method does. Make the names and the code say it.
 - Keep a needed comment short. Every comment has to be updated with the code, and a stale one misleads.
 
+## Node and Bun
+
+Node and Bun are installed with mise, and `mise.toml` sets their versions. Other copies may come first on the `PATH`, so before the first `node`, `pnpm` or `bun` command of a session, check that `node --version` and `bun --version` match `mise.toml`. If one does not match or is not found, run commands through mise, for example `mise exec -- pnpm check`. If mise says a version is missing, run `mise install`.
+
 ## Checks
 
 While working, check only what you touched:
 
-- `pnpm vitest run <test files>`
+- `pnpm typecheck` (the whole project, in well under a second)
+- `bun test <test files>`
 - `pnpm eslint <files>`
 
 After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests, lint, and the story tests. Do not run it after every edit, or again when nothing has changed since it passed.
 
 Other commands:
 
-- `pnpm test`: the fast unit and integration tests, with no browser.
+- `pnpm test:fast`: the unit and integration tests in Bun, for quick feedback. Its options are in `bunfig.toml`.
+- `pnpm test`: the same tests in Vitest, with the app's real Vite config. This is the run that counts, and every test must pass in both.
+- `pnpm format`: formats with `bun fmt`, which reads `.prettierrc.json`.
 - `pnpm test:stories`: every story in headless Chrome, in both themes, with accessibility checks.
 - `pnpm storybook`: starts Storybook.
 - `pnpm build && pnpm e2e`: only when a change needs a real browser.
 - `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
+
+pnpm stays the package manager. Do not run `bun install` or `bun add`. Bun runs a package script before its own command of the same name, so type check with `bun check --no-script`: plain `bun check` runs the whole `pnpm check`.
 
 Fix the cause of a failure. Do not change lint config without asking the user. Disabling a rule needs a written reason beside it.
 

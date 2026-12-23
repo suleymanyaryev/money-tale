@@ -1,0 +1,9 @@
+# Only for `pnpm test:fast`. Vitest reads vitest.config.ts instead.
+[define]
+__APP_VERSION__ = "'test'"
+
+[test]
+root = "src"
+environment = "happy-dom"
+preload = ["./src/bun-test-setup.ts"]
+reactCompiler = true
