@@ -384,7 +384,7 @@ Stories: the day card (a debt transaction each way, a correction each way), the 
 10. **Count, the day card rows and the grid row** look as in the prototype: Count as an action of the wallet's pane with the app's balance, one field and the live difference; "To Ali" and "From Ali" with the Debt icon and a signed amount with no income or expense colour; "Correction" with its icon; the debt row in the grid's existing columns. The icons are handshake for Debt and coins for Correction.
 11. **Tests and stories follow:** the page test of People becomes one of the Debts page (the list and the totals, a person's balances and history, the Settle form saving exactly what is left and its undo, the Forgive form) plus the link line on the People tab; the pure test of "the line Settle writes" goes; the end-to-end flow settles through the form. Stories: the Debts page's list with totals, the chosen person (one balance, two currencies with a crossing, at zero), the Settle form and the Forgive form.
 
-**Settled while building**, chosen by the agent on 2026-12-23 and not yet confirmed by the user. They fill gaps found when the code was read, and win over the sections above:
+**Settled while building**, chosen by the agent and accepted by the user on 2026-12-23. They fill gaps found when the code was read, and win over the sections above:
 
 1. **The More cell of a debt row** also holds the note when the grid is narrow and the Note column is folded away, as on a transfer row.
 2. **A correction's details show no quick line,** because a correction is not written back as one.
