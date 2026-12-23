@@ -8,9 +8,9 @@ Spec: `../spec.md` (Filters: dates, amounts, period; The search line; user stori
 
 **Status:** ready-for-agent
 
-- [ ] `from:` and `to:` take a day or a month, both inclusive; a month in `to:` means its last day
-- [ ] Amounts are inclusive, compared without the sign, in the currency of each transaction's own wallet and with its decimals
-- [ ] `period:` takes a month or a range and matches a period that shares a month with it; a transaction with no period never matches
-- [ ] A new date limit, amount limit or period takes the place of the old one
-- [ ] An impossible date, month or range is unreadable, with its reason
-- [ ] All of them combine with the filters of ticket 01 and are kept in the URL
+- [x] `from:` and `to:` take a day or a month, both inclusive; a month in `to:` means its last day
+- [x] Amounts are inclusive, compared without the sign, in the currency of each transaction's own wallet and with its decimals
+- [x] `period:` takes a month or a range and matches a period that shares a month with it; a transaction with no period never matches
+- [x] A new date limit, amount limit or period takes the place of the old one
+- [x] An impossible date, month or range is unreadable, with its reason
+- [x] All of them combine with the filters of ticket 01 and are kept in the URL
