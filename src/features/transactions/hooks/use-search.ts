@@ -26,8 +26,5 @@ export function useSearch(names: {
   /** For the form, which has the typed text among its filters. */
   const editApplied = (next: Filter[]) => edit(next, withoutText(draft, lists))
 
-  // Also there while the first matches are read and `matches` is still missing.
-  const searchKey = applied.length > 0 ? JSON.stringify(applied) : undefined
-
-  return { lists, filters, edit, applied, editApplied, matches, isSettled, searchKey }
+  return { lists, filters, edit, applied, editApplied, matches, isSettled }
 }

@@ -39,8 +39,12 @@ const stored = vi.hoisted(() => ({
   tags: [] as object[],
   /** The database has not answered the last query yet. */
   late: false,
+  /** The search has had no answer at all. */
+  unfound: false,
   /** The rows to draw have not been read yet, though it is known which they are. */
   unread: false,
+  /** Those read last, which stay until the next are. */
+  read: undefined as string[] | undefined,
   changeTransfer: vi.fn(),
   deleteMany: vi.fn(),
   restoreMany: vi.fn(),
@@ -99,8 +103,16 @@ const isMatch =
 // How the filters find is tested in src/db/find.test.ts. Here it only has to be plausible.
 vi.mock('@/db/find', () => ({
   findQuery: (filters: { field: string; value: string }[]) => () => {
+    if (stored.unfound) {
+      return undefined
+    }
     const fields = Object.values(Object.groupBy(filters, ({ field }) => field))
-    return stored.rows.filter((row) => fields.every((anyOf) => anyOf!.some(isMatch(row))))
+    const found = stored.rows.filter((row) => fields.every((anyOf) => anyOf!.some(isMatch(row))))
+    if (found.length === 0) {
+      // Nothing is read then, and the rows read last are forgotten.
+      stored.read = undefined
+    }
+    return found
   },
 }))
 const none = vi.hoisted(() => () => [])
@@ -109,8 +121,13 @@ vi.mock('@/db/transactions', () => ({
     stored.rows.filter(
       (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
     ),
-  listedByIdsQuery: (ids: string[]) => () =>
-    stored.unread ? undefined : stored.rows.filter(({ id }) => ids.includes(id)),
+  listedByIdsQuery: (ids: string[]) => () => {
+    if (!stored.unread) {
+      stored.read = ids
+    }
+    const { read } = stored
+    return read && stored.rows.filter(({ id }) => read.includes(id))
+  },
   transactionsByIdsQuery: (ids: string[]) => () => stored.rows.filter(({ id }) => ids.includes(id)),
   lastCategoryOfItemsQuery: none,
   lastCategoryOfProductsQuery: none,
@@ -254,7 +271,9 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
+  stored.unfound = false
   stored.unread = false
+  stored.read = undefined
   stored.changeTransfer.mockReset()
   stored.changeTransfer.mockResolvedValue({ out: {}, into: {} })
   stored.deleteMany.mockReset()
@@ -623,6 +642,57 @@ describe('the list of a search', () => {
     const details = screen.getByRole('region', { name: 'Transaction' })
     expect(within(details).getByText('Station')).toBeTruthy()
     expect(hasFocus(within(details).getByRole('gridcell', { selected: true }))).toBe(true)
+  })
+
+  it('never falls back to the month while the first answer is on its way', async () => {
+    stored.unfound = true
+    await search('air')
+    expect(listed()).toEqual([])
+    expect(within(list()).queryByRole('region', { name: 'Month flows' })).toBeNull()
+    expect(within(list()).queryByText(/match|No transactions/)).toBeNull()
+
+    stored.unfound = false
+    act(() => changed.tell())
+    expect(listed()).toEqual(['airport', 'gym'])
+  })
+
+  it('never falls back to the month when it goes from no match to some', async () => {
+    const { user } = await search('airx')
+    expect(within(list()).getByText('Nothing matches.')).toBeTruthy()
+
+    stored.unread = true
+    await user.keyboard('{Backspace}')
+    expect(listed()).toEqual([])
+    expect(within(list()).queryByRole('region', { name: 'Month flows' })).toBeNull()
+    expect(within(list()).queryByText('Nothing matches.')).toBeNull()
+
+    stored.unread = false
+    act(() => changed.tell())
+    expect(listed()).toEqual(['airport', 'gym'])
+  })
+
+  it('draws one step more while the end is in sight, however late the rows come', async () => {
+    let reach: (() => void) | undefined
+    class EndInSight extends NoObserver {
+      constructor(onChange: (entries: { isIntersecting: boolean }[]) => void) {
+        super()
+        reach = () => onChange([{ isIntersecting: true }])
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', EndInSight)
+    stored.rows = Array.from({ length: 300 }, (_, at) =>
+      row(`tea-${at}`, new Date(Date.UTC(2026, 11, 1 - at)).toISOString().slice(0, 10), 'tea'),
+    )
+    await search('tea')
+    expect(listed()).toHaveLength(60)
+
+    stored.unread = true
+    for (let frame = 0; frame < 5; frame++) {
+      act(() => reach!())
+    }
+    stored.unread = false
+    act(() => changed.tell())
+    expect(listed()).toHaveLength(120)
   })
 
   it('draws the first matches, and more when the keys reach the last one', async () => {

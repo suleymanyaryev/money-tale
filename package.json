@@ -22,7 +22,8 @@
     "depcruise": "depcruise src",
     "cpd": "jscpd",
     "check": "pnpm depcruise && pnpm knip && pnpm typecheck && pnpm test && pnpm lint && pnpm test:stories",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "speed": "playwright test --config playwright.speed.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -37,8 +37,8 @@ interface TransactionsListProps {
   matches:
     | {
         key: string
-        /** All of them, also those not drawn. */
-        found: ({ id: string } & Parameters<typeof matchesTotal>[0][number])[]
+        /** All of them, also those not drawn. Undefined until the first answer. */
+        found: ({ id: string } & Parameters<typeof matchesTotal>[0][number])[] | undefined
         hasMore: boolean
         drawMore: () => void
         foldReceipt: typeof foldReceipt
@@ -126,6 +126,8 @@ export function TransactionsList({
   const order = rows.map(({ id, date }) => `${date} ${id}`).join(',')
   const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
   const searchKey = matches?.key
+  // The matches are not read yet, or it is not known whether there are any.
+  const isFinding = matches && matches.found?.length !== 0
   useSearchToList(isSettled)
   useSelectAll(matches?.found ?? rows, isSettled)
   const idsOf = (stop: string) => idsOfStop({ rows, entries }, stop)
@@ -236,9 +238,10 @@ export function TransactionsList({
       <h1 className="sr-only">Transactions</h1>
       <div className="grid gap-2.5 px-3.5">
         {searchLine}
-        {matches ? (
+        {matches?.found && (
           <MatchesTotal {...matchesTotal(matches.found, !walletId)} currency={currency} />
-        ) : (
+        )}
+        {!matches && (
           <ListHeader
             wallets={wallets}
             walletId={walletId}
@@ -262,7 +265,7 @@ export function TransactionsList({
             currency={currency}
           />
         )}
-        {cards.length === 0 && (
+        {cards.length === 0 && !isFinding && (
           <p className="py-10 text-center text-muted">
             {matches ? 'Nothing matches.' : 'No transactions this month.'}
           </p>
