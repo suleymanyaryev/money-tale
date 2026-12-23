@@ -24,13 +24,13 @@
 
 ## Done when
 
-- [ ] A backup holds every table released so far and the data settings, and no device setting
-- [ ] Restoring a backup into an empty app gives the same wallets, balances, debts and transactions
-- [ ] Restore shows the summary first, downloads a safety copy of the current data, and then replaces everything
-- [ ] A damaged file, or a file that is not a Money Tale backup, is refused whole and changes nothing
-- [ ] A file from a newer app version is refused with "update the app first"
-- [ ] The reminder shows only when something changed since the last backup and it is older than the set number of days
-- [ ] The CSV has one row per transaction with names instead of ids
+- [x] A backup holds every table released so far and the data settings, and no device setting
+- [x] Restoring a backup into an empty app gives the same wallets, balances, debts and transactions
+- [x] Restore shows the summary first, downloads a safety copy of the current data, and then replaces everything
+- [x] A damaged file, or a file that is not a Money Tale backup, is refused whole and changes nothing
+- [x] A file from a newer app version is refused with "update the app first"
+- [x] The reminder shows only when something changed since the last backup and it is older than the set number of days
+- [x] The CSV has one row per transaction with names instead of ids
 - [ ] The app is deployed to static hosting at its permanent address, installs from there, and updates from there. Data belongs to the address, so it is chosen before the first real entry
 - [ ] The evening with 4 long receipts is entered by hand in the hosted app and timed
 
