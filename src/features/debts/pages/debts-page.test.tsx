@@ -461,6 +461,17 @@ describe('settling a debt', () => {
     expect(message()?.text).toBe('Got back 120.50 TMT from Ali.')
   })
 
+  it('says both parts of a repayment that crosses zero, as the history does', async () => {
+    const user = await openSettle('ali')
+    await user.keyboard('340{Enter}')
+    expect(message()?.text).toBe('Got back 300.00 TMT, borrowed 40.00 TMT from Ali.')
+
+    await user.click(screen.getByRole('button', { name: /Guests/ }))
+    await user.click(settleButtons()[1]!)
+    await user.keyboard('25{Enter}')
+    expect(message()?.text).toBe('Paid back 20.00 USD, lent 5.00 USD to Guests.')
+  })
+
   it.each([
     ['0', 'Type an amount above zero.'],
     ['', 'Type an amount above zero.'],
