@@ -6,7 +6,7 @@ Spec: `../spec.md` (Testing Decisions: the end-to-end test; Further Notes: When 
 
 **Blocked by:** 05 (The advanced search), 08 (Change the other fields of many), 09 (Quick with 20,000 transactions)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The end-to-end test, offline and without the mouse: find by the line, add a filter in the form, reload, select all, change the category, undo, finish one "to finish" line, delete several and undo
 - [x] Every done-when line of the milestone file is proven by a named test, and its box is ticked
