@@ -1,9 +1,14 @@
 import { ArrowLeft } from 'lucide-react'
+import { useEffect } from 'react'
+import { categoriesQuery } from '@/db/categories'
 import { debtTransactionsQuery } from '@/db/debts'
 import { useLiveQuery } from '@/db/use-live-query'
+import { walletsQuery } from '@/db/wallets'
 import { Button } from '@/shared/ui/button'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
+import { closeBalanceForm } from '../utils/balance-form'
+import { forgiveWithUndo } from '../utils/forgive-with-undo'
 import { PersonDebts } from './person-debts'
 
 interface ChosenPersonProps {
@@ -14,6 +19,9 @@ interface ChosenPersonProps {
 /** Give it a new `key` for each person. */
 export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
   const transactions = useLiveQuery(debtTransactionsQuery(person.id))
+  const wallets = useLiveQuery(walletsQuery)
+  const categories = useLiveQuery(categoriesQuery)
+  useEffect(() => closeBalanceForm, [])
 
   return (
     <>
@@ -27,6 +35,11 @@ export function ChosenPerson({ person, onOpenInPeople }: ChosenPersonProps) {
       <PersonDebts
         person={person}
         transactions={transactions ?? []}
+        wallets={wallets ?? []}
+        categories={categories ?? []}
+        onForgive={(currency, values) =>
+          forgiveWithUndo(person.name, { personId: person.id, currency, ...values })
+        }
         onOpenInPeople={onOpenInPeople}
       />
     </>
