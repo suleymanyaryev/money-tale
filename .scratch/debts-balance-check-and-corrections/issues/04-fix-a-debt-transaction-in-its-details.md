@@ -6,15 +6,15 @@ Spec: `../spec.md` (The details pane; Database functions: transactions, "Changin
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The details of a debt transaction have the title Debt and the rows Person, Amount, Wallet, Date, Original amount, Tags and Note, and no others
-- [ ] Amount is typed with its sign; no sign is refused in the row with the reason; a changed sign changes the direction
-- [ ] Person takes exactly one person; none or two are refused with the reason
-- [ ] The "stored" column says in words which way the money moved
-- [ ] Wallet, date, tags, note and original amount change as on any row; a date change takes the list's rate for the new date
-- [ ] A change that does not mention the direction keeps the sign
-- [ ] A change of a debt transaction's category is refused by the database layer with the reason
-- [ ] An ordinary transaction is refused Debt as its new category, in the details and in the database layer
-- [ ] All of it works by keyboard, as the other details rows do
-- [ ] Story: the details pane with a debt transaction
+- [x] The details of a debt transaction have the title Debt and the rows Person, Amount, Wallet, Date, Original amount, Tags and Note, and no others
+- [x] Amount is typed with its sign; no sign is refused in the row with the reason; a changed sign changes the direction
+- [x] Person takes exactly one person; none or two are refused with the reason
+- [x] The "stored" column says in words which way the money moved
+- [x] Wallet, date, tags, note and original amount change as on any row; a date change takes the list's rate for the new date
+- [x] A change that does not mention the direction keeps the sign
+- [x] A change of a debt transaction's category is refused by the database layer with the reason
+- [x] An ordinary transaction is refused Debt as its new category, in the details and in the database layer
+- [x] All of it works by keyboard, as the other details rows do
+- [x] Story: the details pane with a debt transaction

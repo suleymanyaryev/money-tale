@@ -9,6 +9,7 @@ import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
 import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
+import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -321,14 +322,9 @@ function readSigned({ text, start, end }: Word, currency: CurrencyCode, onDebt: 
   if (!onDebt) {
     return unreadable('A sign is typed only with /debt, such as /debt @ali -500.')
   }
-  const typed = text.slice(1)
-  if (/[+-]/.test(typed)) {
-    return unreadable('A debt transaction takes one amount after its sign, not a sum.')
-  }
-  const amount = parseAmount(typed, currency)
-  const direction = text.startsWith('+') ? 'in' : 'out'
+  const amount = readSignedAmount(text, currency)
   return amount.ok
-    ? { kind: 'amount', start, end, minor: amount.minor, direction }
+    ? { kind: 'amount', start, end, minor: amount.minor, direction: amount.direction }
     : unreadable(amount.reason)
 }
 
