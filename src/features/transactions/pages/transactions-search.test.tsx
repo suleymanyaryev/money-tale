@@ -1779,11 +1779,25 @@ async function openChange(typed = '', path?: string) {
   const { user } = await open(path)
   await user.keyboard(`${prefix}a`)
   await user.keyboard(`${prefix}e`)
-  await user.keyboard(typed)
+  if (typed) {
+    await user.keyboard(typed)
+  }
   return user
 }
+/** In the suggestions of the change form. */
+const suggested = () =>
+  within(within(selection()).getByRole('listbox', { name: 'Suggestions' }))
+    .getAllByRole('option')
+    .map(({ textContent }) => textContent)
 
-describe('changing the category of the selection', () => {
+const choose = async (user: Awaited<ReturnType<typeof openChange>>, name: string) => {
+  await user.selectOptions(within(selection()).getByRole('combobox', { name: 'Field' }), name)
+  await user.keyboard('{Tab}')
+}
+const lastChange = () => stored.changeMany.mock.lastCall
+const messageText = () => useUndoStore.getState().message?.text
+
+describe('changing the selection', () => {
   beforeEach(() => {
     stored.rows = [
       row('a', '2026-12-18', 'ride a'),
@@ -1791,11 +1805,18 @@ describe('changing the category of the selection', () => {
       row('c', '2026-12-16', 'ride c'),
     ]
     stored.changeMany.mockReset()
-    stored.changeMany.mockImplementation((ids: string[], change: { categoryId: string }) => {
+    stored.changeMany.mockImplementation((ids: string[], change: object) => {
       const before = stored.rows
       stored.rows = before.map((one) => (ids.includes(one.id) ? { ...one, ...change } : one))
       changed.tell()
-      return Promise.resolve({ refusals: [], changed: ids.map((id) => ({ id, before })) })
+      const after = before.filter(({ id }) => ids.includes(id))
+      return Promise.resolve({
+        refusals: [],
+        changed: after.map(({ transferId }) => ({
+          before,
+          after: { row: { transfer_id: transferId } },
+        })),
+      })
     })
     stored.undoChangeMany.mockReset()
     stored.undoChangeMany.mockImplementation((rows: { before: Row[] }[]) => {
@@ -1864,10 +1885,7 @@ describe('changing the category of the selection', () => {
 
   it('offers only what can be given, and refuses a name that is not there', async () => {
     const user = await openChange('{ArrowDown}')
-    const names = within(selection())
-      .getAllByRole('option')
-      .map(({ textContent }) => textContent)
-    expect(names).toEqual(['Taxi', 'Commission', 'Food'])
+    expect(suggested()).toEqual(['Taxi', 'Commission', 'Food'])
     await user.keyboard('zoo{Enter}')
     expect(within(selection()).getByText('No category “zoo”.')).toBeTruthy()
     expect(button('Change 3')).toHaveProperty('disabled', true)
@@ -1876,7 +1894,7 @@ describe('changing the category of the selection', () => {
 
   it('goes back to the list with Esc, which closes the suggestions first', async () => {
     const user = await openChange('fo{Escape}')
-    expect(within(selection()).queryByRole('option')).toBeNull()
+    expect(within(selection()).queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
     expect(hasFocus(category())).toBe(true)
     await user.keyboard('{Escape}')
     expect(focused()).toBe('transaction-a')
@@ -1937,6 +1955,114 @@ describe('changing the category of the selection', () => {
     const { user } = await open()
     await user.keyboard(`${prefix}e`)
     expect(rightPane()).toEqual(['Add'])
+  })
+
+  it('offers every field that many can take', async () => {
+    await openChange()
+    const names = within(within(selection()).getByRole('combobox', { name: 'Field' }))
+      .getAllByRole('option')
+      .map(({ textContent }) => textContent)
+    expect(names).toEqual([
+      'Category',
+      'Wallet',
+      'Item',
+      'Date',
+      'Event',
+      'Shop',
+      'Period',
+      'Note',
+      'To finish',
+      'Add a tag',
+      'Remove a tag',
+      'Add a person',
+      'Remove a person',
+    ])
+  })
+
+  it('has the suggestions of the chosen field, without what is archived', async () => {
+    const user = await openChange('foo')
+    await choose(user, 'Wallet')
+    const input = within(selection()).getByRole<HTMLInputElement>('textbox', { name: 'Wallet' })
+    expect(hasFocus(input)).toBe(true)
+    expect(input.value).toBe('')
+    await user.keyboard('{ArrowDown}')
+    expect(suggested()).toEqual(['Cash', 'Dollars'])
+    await user.keyboard('do{Enter}{Enter}')
+    expect(lastChange()).toEqual([['a', 'b', 'c'], { walletId: 'usd' }])
+    expect(messageText()).toBe('Wallet changed on 3 transactions.')
+  })
+
+  it('adds a tag, and removes one', async () => {
+    const user = await openChange()
+    await choose(user, 'Add a tag')
+    await user.keyboard('ho{Enter}{Enter}')
+    expect(lastChange()).toEqual([['a', 'b', 'c'], { addTagId: 'home-ag' }])
+    expect(messageText()).toBe('Tag added to 3 transactions.')
+    await user.keyboard(`${prefix}e`)
+    stored.changeMany.mockResolvedValue({ refusals: [], changed: [] })
+    await choose(user, 'Remove a tag')
+    await user.keyboard('ho{Enter}{Enter}')
+    expect(lastChange()).toEqual([['a', 'b', 'c'], { removeTagId: 'home-ag' }])
+    expect(messageText()).toBe('None of them has this tag.')
+  })
+
+  it('takes a period, and says what is wrong with one only when it is entered', async () => {
+    const user = await openChange()
+    await choose(user, 'Period')
+    await user.keyboard('2026-1')
+    expect(within(selection()).queryByText(/Type months/)).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(within(selection()).getByText(/Type months/)).toBeTruthy()
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('0{Enter}')
+    expect(lastChange()?.[1]).toEqual({ periodStart: '2026-10', periodEnd: '2026-10' })
+  })
+
+  it('gives a new note, and empties the note with a button of its own', async () => {
+    const user = await openChange()
+    await choose(user, 'Note')
+    expect(button('Change 3')).toHaveProperty('disabled', true)
+    await user.keyboard('for guests{Enter}')
+    expect(lastChange()?.[1]).toEqual({ note: 'for guests' })
+    await user.click(button('Empty the note'))
+    expect(lastChange()?.[1]).toEqual({ note: '' })
+    expect(messageText()).toBe('Note emptied on 3 transactions.')
+  })
+
+  it('gives a date and the mark', async () => {
+    const user = await openChange()
+    await choose(user, 'Date')
+    fireEvent.change(within(selection()).getByLabelText('Date'), {
+      target: { value: '2026-12-03' },
+    })
+    await user.click(button('Change 3'))
+    expect(lastChange()?.[1]).toEqual({ date: '2026-12-03' })
+    await choose(user, 'To finish')
+    expect(button('Change 3')).toHaveProperty('disabled', true)
+    await user.selectOptions(within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
+    await user.click(button('Change 3'))
+    expect(lastChange()?.[1]).toEqual({ toFinish: false })
+  })
+
+  it('keeps the keyboard in the list when all rows go to another day together', async () => {
+    stored.rows = stored.rows.map((one) => ({ ...one, date: '2026-12-16' }))
+    const user = await openChange()
+    await choose(user, 'Date')
+    fireEvent.change(within(selection()).getByLabelText('Date'), {
+      target: { value: '2026-12-03' },
+    })
+    await user.click(button('Change 3'))
+    expect(focused()).toBe('transaction-a')
+    await act(() => useUndoStore.getState().message!.action!())
+    expect(focused()).toBe('transaction-a')
+  })
+
+  it('counts a transfer once in the message', async () => {
+    stored.rows = [...exchange(), ...stored.rows]
+    const user = await openChange('', '/?from=2026-11')
+    await choose(user, 'Note')
+    await user.keyboard('new{Enter}')
+    expect(messageText()).toBe('Note changed on 4 transactions.')
   })
 
   it('is in the palette', async () => {

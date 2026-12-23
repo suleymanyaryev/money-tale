@@ -122,7 +122,8 @@ export function TransactionsList({
     { rowId: receiptRow ?? chosenTransferId ?? chosen, stop: currentStop },
   )
   const tabbableStop = isListed ? currentStop : stepFrom(1)
-  const order = rows.map((row) => row.id).join(',')
+  // A row that goes to another day is drawn anew, also when all go together and keep their order.
+  const order = rows.map(({ id, date }) => `${date} ${id}`).join(',')
   const gridRowShows = stops.includes(transactionStop(gridRowId ?? ''))
   const searchKey = matches?.key
   // The matches are not read yet, or it is not known whether there are any.

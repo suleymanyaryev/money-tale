@@ -581,7 +581,7 @@ function changedOriginal(
 }
 
 /** The lines of a receipt share its date and shop. The values a line has already may be sent again. */
-function assertAsReceiptSets(
+export function assertAsReceiptSets(
   old: Database['transactions'],
   { date = old.date, shopId = old.shop_id }: Partial<TransactionDraft>,
 ) {

@@ -79,7 +79,7 @@ All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts
 
 Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
 
-`find.ts` finds the transactions of a search by its filters. `many-transactions.ts` changes or deletes many transactions in one write, transfers too when it deletes, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
+`find.ts` finds the transactions of a search by its filters. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
 
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 
