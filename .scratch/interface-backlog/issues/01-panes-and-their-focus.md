@@ -2,7 +2,7 @@
 
 **Type:** grilling
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -117,3 +117,11 @@ Lists
 - Padding panes so that nothing sits under the border.
 - Making the whole Lists page one pane, or moving the panes up into `ListsPage`.
 - Any change to pane numbers or to which panes are usable on Transactions.
+
+## Answer
+
+Built on the branch `feat/panes-and-their-focus` as the brief says, for GitHub issue #40. Three things came up while building and were settled this way:
+
+- The title and the tabs stay in place while the list of a tab loads, in a column that is not yet a pane.
+- A click on a tab with Cmd, Ctrl or Shift, and Left or Right with Alt, Cmd or Ctrl, are left to the browser.
+- The keyboard stays on the tab row until it goes into a list, since React starts a pane twice while developing.
