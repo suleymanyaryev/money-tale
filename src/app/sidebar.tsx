@@ -67,10 +67,11 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
             )}
             // Placed by the nav: a scrolling bar that is `relative` itself would clip it. The pointer
             // is level with "Go by key".
-            className={cn(
-              folded &&
-                'absolute bottom-9 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface',
-            )}
+            className={
+              folded
+                ? 'absolute bottom-9 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface'
+                : undefined
+            }
           />
         )}
         <div className="mt-auto grid gap-px">

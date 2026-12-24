@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Category:** enhancement
 
@@ -59,18 +59,18 @@ From the desktop width up, the app shell draws a sidebar of a fixed width with t
 - `PrefixStrip`: unchanged content, a second placement when folded.
 
 **Acceptance criteria:**
-- [ ] `prefix b` folds the sidebar and `prefix b` again unfolds it, from any page and from inside a text field
-- [ ] The fold button does the same with the mouse
-- [ ] After a reload the sidebar is as it was left
-- [ ] `Ctrl+B` then `Ctrl+B` leaves the app disarmed, the sidebar as it was and the page unchanged
-- [ ] `prefix d` opens Debts from every page, also on Transactions with a transaction chosen, and deletes nothing
-- [ ] `prefix x` deletes the current transaction, the selection or the grid row, each where `prefix d` did before
-- [ ] Folded, every page can be opened by a click on its icon, and each icon has its page name as accessible name
-- [ ] Folded and armed, the page letters and the strip are visible
-- [ ] No hint, story or test names `prefix d` for delete or `prefix b` for Debts; the unit and e2e tests press the new keys
-- [ ] A test that used `prefix x` as a key with no meaning uses another unbound key
-- [ ] Stories cover the folded sidebar, armed and not, if the sidebar becomes its own component
-- [ ] `pnpm check` passes
+- [x] `prefix b` folds the sidebar and `prefix b` again unfolds it, from any page and from inside a text field
+- [x] The fold button does the same with the mouse
+- [x] After a reload the sidebar is as it was left
+- [x] `Ctrl+B` then `Ctrl+B` leaves the app disarmed, the sidebar as it was and the page unchanged
+- [x] `prefix d` opens Debts from every page, also on Transactions with a transaction chosen, and deletes nothing
+- [x] `prefix x` deletes the current transaction, the selection or the grid row, each where `prefix d` did before
+- [x] Folded, every page can be opened by a click on its icon, and each icon has its page name as accessible name
+- [x] Folded and armed, the page letters and the strip are visible
+- [x] No hint, story or test names `prefix d` for delete or `prefix b` for Debts; the unit and e2e tests press the new keys
+- [x] A test that used `prefix x` as a key with no meaning uses another unbound key
+- [x] Stories cover the folded sidebar, armed and not, if the sidebar becomes its own component
+- [x] `pnpm check` passes
 
 **Out of scope:**
 - Keys for other actions and key caps on other buttons (ticket 08)

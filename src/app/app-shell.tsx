@@ -22,7 +22,7 @@ import { foldShortcut, Sidebar } from './sidebar'
 
 const foldedKey = 'sidebar-folded'
 
-const switchSidebar = () => void changeSetting(foldedKey, (folded) => (folded === '1' ? '0' : '1'))
+const switchSidebar = () => void changeSetting(foldedKey, (old) => (old === '1' ? '0' : '1'))
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
