@@ -1,7 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
-import { parseAmount, type ParsedAmount } from '@/shared/money/money'
+import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
 import { categoryByName, untypedCategories } from './category-by-name'
@@ -80,7 +80,8 @@ export interface Product extends UnitAndSize {
   itemId: string
 }
 
-const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
+const sum = String.raw`${numberPattern}(?:\+${numberPattern})*`
+const amountWord = new RegExp(`^${sum}$`)
 /** With whatever is added to it, so that a sum after a sign is refused as one word. */
 const signedWord = /^[+\-−]\d[\d.,+\-−]*$/
 const quantityWord = /^x\d/i
@@ -119,11 +120,12 @@ export function setOnReceipt(word: string) {
  */
 export function readSlots(
   text: string,
-  words: Word[],
+  typed: Word[],
   lists: Lists,
   today: string,
   receipt?: ReceiptValues,
 ) {
+  const words = typed.flatMap((word) => unglued(word, lists.wallets))
   const slots: (Piece[] | Word)[] = []
   let typing: TypingName | undefined
   for (let i = 0; i < words.length;) {
@@ -189,13 +191,35 @@ function readOneWord(word: Word, today: string): Piece | undefined {
   if (word.text.startsWith('!')) {
     return readRefund(word)
   }
-  if (word.text.startsWith('>')) {
-    return readArrow(word)
+  if (word.text === '>') {
+    return { kind: 'arrow', start: word.start, end: word.end }
   }
   if (word.text.startsWith('date:')) {
     return readDate(word, today)
   }
   return word.text.startsWith('period:') ? readPeriodPiece(word) : undefined
+}
+
+const gluedEquals = new RegExp(`^(?:${sum})?=(?:${sum})?$`)
+
+/** `>` and `=` need no space. In a longer name, also a wallet's own, they are letters of it. */
+function unglued(word: Word, wallets: Named[]): Word[] {
+  let { start } = word
+  const parts: Word[] = []
+  for (const text of partsOf(word.text, wallets)) {
+    parts.push({ text, start, end: start + text.length })
+    start += text.length
+  }
+  return parts
+}
+
+function partsOf(text: string, wallets: Named[]) {
+  if (gluedEquals.test(text)) {
+    return text.split(/(=)/).filter(Boolean)
+  }
+  const spaced = text.replaceAll('_', ' ').toLowerCase()
+  const isWallet = wallets.some(({ name }) => `$${name}`.toLowerCase() === spaced)
+  return !isWallet && /^[$>]/.test(text) ? text.split(/(>)/).filter(Boolean) : [text]
 }
 
 /** `=` with the amount after it, if there is one. */
@@ -357,22 +381,14 @@ function readAmountIn(
   if (!onTransfer) {
     return unreadable('Only a transfer has =, such as $usd > $cash 100 = 1950.')
   }
-  if (text === '=') {
-    return unreadable('Type what arrived after =, such as = 1950.')
-  }
   if (!text.startsWith('= ')) {
-    return unreadable('Put a space on each side of =.')
+    return unreadable('Type what arrived after =, such as = 1950.')
   }
   const parsed = sumAmount(text.slice('= '.length), currency)
   return parsed.ok
     ? { kind: 'amount in', start, end, minor: parsed.minor }
     : unreadable(parsed.reason)
 }
-
-const readArrow = (word: Word): Piece =>
-  word.text === '>'
-    ? { kind: 'arrow', start: word.start, end: word.end }
-    : unread([word], 'Put a space on each side of >.')
 
 function readNote(text: string, start: number): Piece {
   const note = text.slice(start + 1).trim()

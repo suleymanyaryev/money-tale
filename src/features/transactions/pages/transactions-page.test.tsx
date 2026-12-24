@@ -1025,6 +1025,26 @@ describe('entering a line', () => {
     expect(quickLine()).toHaveProperty('value', '20')
   })
 
+  it('selects the first piece it cannot read on Enter, so that typing replaces it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '20 /nosuch !no{Enter}')
+
+    expect([quickLine().selectionStart, quickLine().selectionEnd]).toEqual([3, 10])
+    await user.keyboard('/taxi')
+    expect(quickLine()).toHaveProperty('value', '20 /taxi !no')
+  })
+
+  it('puts the cursor at the end of a refused line that has no piece to select', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '/taxi{ArrowLeft}{ArrowLeft}{Enter}')
+
+    expect([quickLine().selectionStart, quickLine().selectionEnd]).toEqual([5, 5])
+  })
+
   it('clears the line on Esc', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -3242,6 +3262,19 @@ describe('several lines', () => {
     expect(statusText()).toBe('1 saved, 2 left. No USD rate on 18 Dec')
   })
 
+  it('select the piece of the first one that stayed, which "Reads as" follows', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('/taxi 5', '20 /nosuch', '/groceries 4'))
+
+    expect(savedAmounts()).toEqual([500])
+    expect(textarea().value).toBe(joined('20 /nosuch', '/groceries 4'))
+    expect([textarea().selectionStart, textarea().selectionEnd]).toEqual([3, 10])
+    expect(box().getByText('Amount').nextSibling?.textContent).toContain('20.00')
+  })
+
   it('are read and suggested for the line with the cursor, first the first one left', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -3249,7 +3282,7 @@ describe('several lines', () => {
     await user.click(quickLine())
     await user.paste(joined('1 mango', '2', '7 @w'))
 
-    expect(textarea().selectionStart).toBe('1 mango'.length)
+    expect([textarea().selectionStart, textarea().selectionEnd]).toEqual([2, '1 mango'.length])
     expect(box().getByText('Amount').nextSibling?.textContent).toContain('1.00')
     expect(options()).toEqual(['Create item “mango”', 'Create product “mango” of …'])
 

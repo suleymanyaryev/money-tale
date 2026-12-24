@@ -156,6 +156,18 @@ export const ARefusal = meta.story({
   },
 })
 
+export const ARefusedPieceIsSelected = meta.story({
+  args: { initialText: '20 /nosuch' },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    await userEvent.click(input)
+    await userEvent.keyboard('{Enter}')
+    await expect(await canvas.findByText(/^Nothing saved\./)).toBeVisible()
+    await userEvent.keyboard('/taxi')
+    await expect(input).toHaveValue('20 /taxi')
+  },
+})
+
 export const SeveralLines = meta.story({
   args: { initialText: 'mango 4\n/groceries 12.50\n$safe 30 ; paid at the door' },
   play: async ({ canvas }) => {

@@ -165,6 +165,10 @@ describe('reading a cell', () => {
     expect(readCell('amount', '20+15,5', lists)).toEqual({ ok: true, change: { amount: 3550 } })
   })
 
+  it.each(['1,840.50', '1,000+840.50'])('reads the grouped amount "%s"', (text) => {
+    expect(readCell('amount', text, lists)).toEqual({ ok: true, change: { amount: 184_050 } })
+  })
+
   const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
   it.each([
     ['', 'A saved amount cannot be cleared.'],

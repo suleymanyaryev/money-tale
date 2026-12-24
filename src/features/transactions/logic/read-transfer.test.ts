@@ -17,6 +17,7 @@ const read = (text: string, receipt?: ReceiptValues) =>
       { id: 'dollars-2', name: 'Dollars 2', currency: 'USD' },
       { id: 'euros', name: 'Euros', currency: 'EUR' },
       { id: 'old', name: 'Old', currency: 'TMT', archived: 1 },
+      { id: 'arrowed', name: 'Bank>Home', currency: 'TMT' },
     ],
     items: [{ id: 'potato', name: 'Potato' }],
     products: [
@@ -136,6 +137,51 @@ describe('a transfer line', () => {
     expect(reading.warnings).toEqual(['#gift twice, kept once'])
   })
 
+  it.each(['$cash>$home_balance 520', '$cash >$home_balance 520', '$cash> $home_balance 520'])(
+    'needs no space around >, as in %s',
+    (text) => {
+      expect(read(text).transferDraft).toEqual(read('$cash > $home_balance 520').transferDraft)
+    },
+  )
+
+  it.each(['$dollars>$cash 100=1950', '$dollars > $cash 100 =1950', '$dollars > $cash 100= 1950'])(
+    'needs no space around =, as in %s',
+    (text) => {
+      const spaced = read('$dollars > $cash 100 = 1950').transferDraft
+      expect(spaced?.amountIn).toBe(195_000)
+      expect(read(text).transferDraft).toEqual(spaced)
+    },
+  )
+
+  it('takes a sum and a grouped number on both sides of =', () => {
+    expect(read('$dollars>$cash 60+40=1,950').transferDraft).toMatchObject({
+      amountOut: 10_000,
+      amountIn: 195_000,
+    })
+  })
+
+  it('keeps the > that is part of the name of a wallet', () => {
+    expect(read('$bank>home > $cash 5').transferDraft?.fromWalletId).toBe('arrowed')
+    expect(read('$cash > $Bank>Home 5').transferDraft?.toWalletId).toBe('arrowed')
+  })
+
+  it('suggests a wallet for the name typed straight after >', () => {
+    expect(read('$cash>$ho').typing).toEqual({ list: 'wallet', start: 7, end: 9, text: 'ho' })
+  })
+
+  it.each([
+    ['potato 20 = 5', '= 5'],
+    ['potato 20=5', '=5'],
+  ])('still refuses = on a line that is no transfer, as in %s', (text, piece) => {
+    const reason = 'Only a transfer has =, such as $usd > $cash 100 = 1950.'
+    expect(refused(text)).toEqual([[piece, reason]])
+    expect(read(text).cannotSave).toBe(reason)
+  })
+
+  it.each(['a>b', 'x=y', '1=x', '#a>b', '/a=1'])('leaves %s as one word', (word) => {
+    expect(refused(word)).toEqual([[word, expect.any(String)]])
+  })
+
   it('cannot be saved without an amount', () => {
     const reading = read('$cash > $home_balance')
     expect(reading.transferDraft).toBeUndefined()
@@ -147,7 +193,6 @@ describe('a transfer line', () => {
     ['$cash > $cash 520', '$cash', 'A transfer is between two different wallets.'],
     ['> $cash 520', '>', 'Type $ and a wallet before >, such as $cash > $home 520.'],
     ['$cash > 520', '>', 'Type $ and a wallet after >, such as $cash > $home 520.'],
-    ['$cash >$home_balance 520', '>$home_balance', 'Put a space on each side of >.'],
     ['$old > $cash 520', '$old', 'No wallet “old”.'],
     ['$cash > $old 520', '$old', 'No wallet “old”.'],
     ['$cash > $ 520', '$', 'Type a wallet name after $.'],
@@ -276,7 +321,7 @@ describe('a transfer line', () => {
     ],
     ['$dollars > $cash 100 = 19.555', '= 19.555', 'Use at most 2 decimals.'],
     ['$dollars > $cash 100 =', '=', 'Type what arrived after =, such as = 1950.'],
-    ['$dollars > $cash 100 =1950', '=1950', 'Put a space on each side of =.'],
+    ['$dollars > $cash 100 =abc', '=abc', 'Type what arrived after =, such as = 1950.'],
     ['$dollars > $cash 100 = 1950 = 5', '= 5', 'A line has one amount after =.'],
     ['$dollars > $cash 100 rate:0', 'rate:0', 'A rate must be above zero.'],
     ['/taxi 100 = 1950', '= 1950', 'Only a transfer has =, such as $usd > $cash 100 = 1950.'],

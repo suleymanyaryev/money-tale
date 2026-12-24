@@ -81,9 +81,9 @@ export function QuickLine({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initialText)
   const [cursor, setCursor] = useState(initialText.length)
-  // Where to put the cursor once a text the user did not type is on the screen. On opening too,
-  // as a browser puts the cursor of a filled textarea at its start.
-  const [placed, setPlaced] = useState({ at: initialText.length })
+  // What to select, mostly just a cursor, once a text the user did not type is on the screen. On
+  // opening too, as a browser puts the cursor of a filled textarea at its start.
+  const [placed, setPlaced] = useState({ start: initialText.length, end: initialText.length })
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
@@ -150,7 +150,7 @@ export function QuickLine({
       : typedHint
 
   useLayoutEffect(() => {
-    inputRef.current!.setSelectionRange(placed.at, placed.at)
+    inputRef.current!.setSelectionRange(placed.start, placed.end)
   }, [placed])
 
   const currencyOf = (id: string) => wallets.find((wallet) => wallet.id === id)!.currency
@@ -168,7 +168,7 @@ export function QuickLine({
 
   function changeAndPlaceCursor(next: string, nextCursor: number) {
     change(next, nextCursor)
-    setPlaced({ at: nextCursor })
+    setPlaced({ start: nextCursor, end: nextCursor })
   }
 
   async function enter(entered: string) {
@@ -187,8 +187,15 @@ export function QuickLine({
     setEntering(false)
     const firstLeft = left[0]
     if (firstLeft?.text !== entered) {
-      changeAndPlaceCursor(left.map((kept) => kept.text).join('\n'), firstLeft?.text.length ?? 0)
+      change(left.map((kept) => kept.text).join('\n'), 0)
     }
+    // The first line that stayed starts the text, so a place in the line is a place in the text.
+    const unreadable =
+      firstLeft && read(firstLeft.text).pieces.find(({ kind }) => kind === 'unreadable')
+    const lineEnd = firstLeft?.text.length ?? 0
+    const { start, end } = unreadable ?? { start: lineEnd, end: lineEnd }
+    setCursor(start)
+    setPlaced({ start, end })
     setIsLeft(left.length > 0)
     let savedOn: string | undefined
     if (saved.length + left.length > 1) {
@@ -270,7 +277,9 @@ export function QuickLine({
     }
     event.preventDefault()
     const { selectionStart, selectionEnd } = event.currentTarget
-    const before = `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}`
+    // The piece that Enter selected is to type over. Pasted lines still go after those left.
+    const byEnter = isLeft && selectionStart === placed.start && selectionEnd === placed.end
+    const before = byEnter ? text : `${text.slice(0, selectionStart)}${text.slice(selectionEnd)}`
     // Only one line being typed is the start of the first pasted one.
     const startsNew = before.includes('\n') || (isLeft && before === text)
     const all = `${before}${startsNew ? '\n' : ''}${pasted}`

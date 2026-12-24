@@ -297,7 +297,7 @@ describe('the form for a new wallet', () => {
     expect(saveWallet).not.toHaveBeenCalled()
   })
 
-  it.each(['1,840', 'abc'])('refuses the balance %j and keeps it in the field', async (text) => {
+  it.each(['1.840', 'abc'])('refuses the balance %j and keeps it in the field', async (text) => {
     const user = await openNewForm()
     await user.type(screen.getByLabelText('Name'), 'Cash')
     await user.type(screen.getByLabelText('Opening balance'), text + '{Enter}')

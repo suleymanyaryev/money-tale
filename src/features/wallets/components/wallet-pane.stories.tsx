@@ -28,7 +28,7 @@ export const RefusedAmount = meta.story({
   play: async ({ canvas, userEvent }) => {
     const balance = canvas.getByLabelText('Opening balance')
     await userEvent.clear(balance)
-    await userEvent.type(balance, '1,840{Enter}')
+    await userEvent.type(balance, '1.840{Enter}')
     await expect(await canvas.findByText('Use at most 2 decimals.')).toBeVisible()
   },
 })

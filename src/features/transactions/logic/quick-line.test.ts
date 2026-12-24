@@ -175,6 +175,24 @@ describe('reading an amount', () => {
     expect(read('0.1+0.2').draft?.amount).toBe(30)
   })
 
+  it.each([
+    ['potato 1,840.50', 184_050],
+    ['1,840', 184_000],
+    ['potato 1,234,567.89', 123_456_789],
+    ['/taxi 1,000+250', 125_000],
+    ['1,84', 184],
+  ])('reads %s, where a comma before three digits groups thousands', (text, minor) => {
+    expect(read(text).draft?.amount).toBe(minor)
+  })
+
+  it('takes grouped numbers as a price per unit and as a price before discount', () => {
+    expect(read('potato x2 *1,000').draft?.amount).toBe(200_000)
+    expect(read('potato 1,000 was:1,840.50').draft).toMatchObject({
+      amount: 100_000,
+      priceBeforeDiscount: 184_050,
+    })
+  })
+
   it('cannot read more decimals than the currency has, and says so', () => {
     const reading = read('1.234')
     expect(reading.draft).toBeUndefined()
