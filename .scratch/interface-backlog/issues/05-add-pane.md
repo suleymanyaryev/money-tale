@@ -4,7 +4,7 @@
 
 **Status:** needs-triage
 
-**Blocked by:** 04 (the date in the top row opens its calendar)
+**Blocked by:** 08 (the date in the top row opens its calendar)
 
 The Wallet column, the wallet card, the Stored column and the "Stored as" column of the details all go, which is one decision about where a line's wallet and stored values are shown. The name of "batch" decides the words of the top row. This is the largest ticket; the parts on "batch" and on "Stored as" can be split off if the grilling gets too long.
 
@@ -78,7 +78,7 @@ Overlaps `.scratch/grid-columns-in-a-narrow-window/issues/01-…`, which the par
 
 **Open for grilling**
 
-- What a click on the date opens (see the calendar in 04), and where the `alt+[` `alt+]` hints go.
+- What a click on the date opens (see the calendar in 08), and where the `alt+[` `alt+]` hints go.
 - Is the "out" total worth its place? It is for checking what was typed against a paper slip.
 - Where Clear goes while a receipt is open and the row is replaced by the slip.
 - The buttons of closed receipts sit between the cards and the grid today (`closed-receipts.tsx`).
