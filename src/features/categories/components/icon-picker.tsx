@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { categoryColorStyle, type CategoryColor } from '@/shared/category/category-colors'
 import { categoryIcons, type CategoryIconName } from '@/shared/category/category-icons'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { searchIcons } from '../logic/icon-search'
 
 interface IconPickerProps {
@@ -28,7 +29,10 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
         onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
         className="min-h-11 rounded-ui border border-field bg-surface px-3 lg:min-h-9"
       />
-      <div className="grid max-h-44 grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1 overflow-auto rounded-ui border border-edge p-1.5">
+      <ScrollArea
+        className="max-h-44 rounded-ui border border-edge"
+        contentClassName="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1 p-1.5"
+      >
         {found.map((name) => {
           const Icon = categoryIcons[name].icon
           const chosen = name === value
@@ -52,7 +56,7 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
           )
         })}
         {found.length === 0 && <p className="col-span-full p-2 text-muted">No icon for that.</p>}
-      </div>
+      </ScrollArea>
     </fieldset>
   )
 }

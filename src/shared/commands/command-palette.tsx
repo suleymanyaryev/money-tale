@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Kbd } from '@/shared/ui/kbd'
 import { cn } from '@/shared/lib/cn'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { usableCommands, useCommandStore, type Command } from './commands'
 
 export function CommandPalette() {
@@ -85,9 +86,9 @@ function PaletteBody({
         onKeyDown={onKeyDown}
         className="h-12 w-full border-b border-edge bg-transparent px-4 text-base outline-none placeholder:text-muted"
       />
-      <ul id="palette-list" role="listbox" aria-label="Commands" className="max-h-80 overflow-auto">
+      <ScrollArea id="palette-list" role="listbox" aria-label="Commands" className="max-h-80">
         {found.map((command, index) => (
-          <li
+          <div
             key={command.id}
             id={`command-${command.id}`}
             role="option"
@@ -105,9 +106,9 @@ function PaletteBody({
           >
             {command.title}
             {command.shortcut && <Kbd shortcut={command.shortcut} />}
-          </li>
+          </div>
         ))}
-      </ul>
+      </ScrollArea>
       {found.length === 0 && (
         <p className="px-4 py-8 text-center text-muted">No command matches “{search}”.</p>
       )}

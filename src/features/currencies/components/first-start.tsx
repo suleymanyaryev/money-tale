@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FirstStartRestore } from '@/features/backup'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { useSaveMainCurrency } from '../hooks/use-save-main-currency'
 import { CurrencyOptions } from './currency-options'
 
@@ -10,7 +11,7 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
   const { saving, failed, save } = useSaveMainCurrency()
 
   return (
-    <div className="h-full overflow-auto">
+    <ScrollArea className="h-full">
       <form
         className="mx-auto grid w-full max-w-sm gap-5 p-6 lg:my-[10vh]"
         onSubmit={(event) => {
@@ -36,6 +37,6 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
         </Button>
         <FirstStartRestore />
       </form>
-    </div>
+    </ScrollArea>
   )
 }

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { Suggestion } from './suggestions'
 import { SuggestionGroup } from './suggestion-group'
 
@@ -39,12 +40,12 @@ export function SuggestionPopover({
       )}
     >
       {suggestions.length > 0 && (
-        <div
+        <ScrollArea
           role="listbox"
           aria-label="Suggestions"
           // A list that scrolls must be reachable by keyboard. Tab never gets here, as it takes a suggestion.
           tabIndex={0}
-          className="min-h-0 overflow-y-auto py-1"
+          contentClassName="py-1"
         >
           {groups.map((group) => (
             <SuggestionGroup
@@ -55,7 +56,7 @@ export function SuggestionPopover({
               onPick={onPick}
             />
           ))}
-        </div>
+        </ScrollArea>
       )}
       {children}
       <p className="border-t border-edge px-3 py-1 text-xs text-muted">{keys}</p>

@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn'
 import { focusChosenRow } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ChosenPerson } from '../components/chosen-person'
 import { DebtsOverview } from '../components/debts-overview'
 import { peopleWithDebts } from '../logic/people-with-debts'
@@ -52,15 +53,17 @@ export function DebtsPage() {
           start={(pane) => pane.querySelector('h2')?.focus()}
           className={cn('min-h-0 min-w-0', !person && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Person"
-            className={cn(
-              'h-full overflow-auto p-5 lg:p-8',
-              !person && 'grid place-content-center text-muted',
+            className="h-full"
+            contentClassName={cn(
+              'p-5 lg:p-8',
+              !person && 'grid min-h-full place-content-center text-muted',
             )}
           >
             {person ? <ChosenPerson key={person.id} person={person} /> : 'Choose a person.'}
-          </section>
+          </ScrollArea>
         </Pane>
       </div>
     </Panes>

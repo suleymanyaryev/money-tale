@@ -5,6 +5,7 @@ import { dateTimeText, dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { RestoreCheck } from '../logic/restore-check'
 
 const refusals = {
@@ -33,30 +34,32 @@ export function RestoreDialog({ check, savesCopy, onCancel, onRestore }: Restore
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Popup
           initialFocus={cancelRef}
-          className="fixed inset-x-4 top-[10dvh] z-50 mx-auto max-h-[80dvh] max-w-md overflow-auto rounded-xl border border-field bg-page"
+          className="fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page"
         >
-          <div className="grid gap-3 p-4">
-            <Dialog.Title className="text-lg font-bold">
-              {check.ok ? 'Restore this backup?' : 'Can’t restore this file'}
-            </Dialog.Title>
-            {check.ok ? (
-              <Summary summary={check.summary} savesCopy={savesCopy} />
-            ) : (
-              <Dialog.Description>
-                {refusals[check.refusal]} Nothing was changed.
-              </Dialog.Description>
-            )}
-          </div>
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-edge bg-page p-3">
-            <Button ref={cancelRef} onClick={onCancel}>
-              {check.ok ? 'Cancel' : 'Close'}
-            </Button>
-            {check.ok && (
-              <Button primary onClick={onRestore}>
-                Restore
+          <ScrollArea>
+            <div className="grid gap-3 p-4">
+              <Dialog.Title className="text-lg font-bold">
+                {check.ok ? 'Restore this backup?' : 'Can’t restore this file'}
+              </Dialog.Title>
+              {check.ok ? (
+                <Summary summary={check.summary} savesCopy={savesCopy} />
+              ) : (
+                <Dialog.Description>
+                  {refusals[check.refusal]} Nothing was changed.
+                </Dialog.Description>
+              )}
+            </div>
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-edge bg-page p-3">
+              <Button ref={cancelRef} onClick={onCancel}>
+                {check.ok ? 'Cancel' : 'Close'}
               </Button>
-            )}
-          </div>
+              {check.ok && (
+                <Button primary onClick={onRestore}>
+                  Restore
+                </Button>
+              )}
+            </div>
+          </ScrollArea>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

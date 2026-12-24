@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
@@ -172,10 +173,7 @@ export function TransactionsList({
           />
         )}
       </div>
-      <div
-        ref={boxRef}
-        className="grid min-h-0 auto-rows-min content-start gap-2.5 overflow-auto px-3.5 pb-4"
-      >
+      <ScrollArea ref={boxRef} contentClassName="grid gap-2.5 px-3.5 pb-4">
         {!matches && (
           <FlowCard
             title="Month flows"
@@ -210,7 +208,7 @@ export function TransactionsList({
           />
         ))}
         {matches?.hasMore && <MoreMatches key={order} onReach={matches.drawMore} />}
-      </div>
+      </ScrollArea>
     </section>
   )
 }

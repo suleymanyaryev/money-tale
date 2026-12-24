@@ -94,7 +94,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, selects, key labels, the logo, the groups and rows of Settings, other primitives with their stories
+- `shared/ui`: buttons, text fields, selects, key labels, the scroll area that every scrolling container uses, the logo, the groups and rows of Settings, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
