@@ -8,26 +8,25 @@ type ItemRow = Database['items']
 
 export const itemsQuery = db.selectFrom('items').select(['id', 'name', 'parent_id as parentId'])
 
-/** Made only by choosing "Create …" in the suggestions. */
-export async function addItem(name: string) {
+export const addItem = (name: string) => powerSync.writeTransaction((tx) => insertItem(tx, name))
+
+export async function insertItem(tx: WriteTx, name: string) {
   const trimmed = name.trim()
   if (!trimmed) {
     throw new IntegrityError('An item needs a name')
   }
 
-  return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, 'items', trimmed)
-    const now = new Date().toISOString()
-    const row: ItemRow = {
-      id: crypto.randomUUID(),
-      name: trimmed,
-      parent_id: null,
-      created_at: now,
-      updated_at: now,
-    }
-    await insertRow(tx, row)
-    return row
-  })
+  await assertNameFree(tx, 'items', trimmed)
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: crypto.randomUUID(),
+    name: trimmed,
+    parent_id: null,
+    created_at: now,
+    updated_at: now,
+  }
+  await insertRow(tx, row)
+  return row
 }
 
 interface ItemDraft {

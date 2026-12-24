@@ -1,4 +1,11 @@
-import { namedMarkers, readSlots, wordsOf, type Lists, type TypingName } from './read-pieces'
+import {
+  namedMarkers,
+  readSlots,
+  wordsOf,
+  type Lists,
+  type Piece,
+  type TypingName,
+} from './read-pieces'
 
 type Marker = 'person' | 'tag' | 'event' | 'shop'
 
@@ -7,6 +14,14 @@ const only: Record<Marker, string> = {
   tag: 'Only # tags go here.',
   event: 'Only ^ events go here.',
   shop: 'Only shop: goes here.',
+}
+
+function whyRefused(piece: Piece, marker: Marker, hasPrefix: boolean) {
+  // A cell makes a name only when "Create …" is taken.
+  if ('newName' in piece && piece.newName?.list === marker) {
+    return `No ${marker} “${piece.newName.name}”. Pick one, or choose Create …`
+  }
+  return hasPrefix && piece.kind === 'unreadable' ? piece.reason : only[marker]
 }
 
 /**
@@ -34,13 +49,10 @@ export function readMarkerCell(
       return refused(only[marker])
     }
     for (const piece of slot) {
-      if (piece.kind === marker) {
-        ids.add(piece.id)
-      } else if (piece.kind === 'unreadable' && text.startsWith(prefix, piece.start)) {
-        return refused(piece.reason)
-      } else {
-        return refused(only[marker])
+      if (piece.kind !== marker || piece.newName) {
+        return refused(whyRefused(piece, marker, text.startsWith(prefix, piece.start)))
       }
+      ids.add(piece.id)
     }
   }
   const oneOnly = (marker === 'event' || marker === 'shop') && ids.size > 1

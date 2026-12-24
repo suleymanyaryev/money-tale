@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import type { QuickLineReading } from '../logic/quick-line'
-import type { ReadsAsField } from '../logic/reads-as-rows'
+import { newNamesOf } from '../logic/read-pieces'
+import { markNewRows, type ReadsAsField } from '../logic/reads-as-rows'
 import { ReadsAsRow } from './reads-as-row'
 
 interface ReadsAsBoxProps {
@@ -26,7 +27,7 @@ export function ReadsAsBox({ text, reading, rows }: ReadsAsBoxProps) {
         )}
       </h2>
       <dl>
-        {rows.map((row) => (
+        {markNewRows(rows, newNamesOf(reading.pieces)).map((row) => (
           <ReadsAsRow key={row.field} {...row} />
         ))}
       </dl>

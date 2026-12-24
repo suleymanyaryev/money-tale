@@ -1376,12 +1376,12 @@ describe('the Reads as box', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'mango 20 @ali')
+    await user.type(quickLine(), '/mango 20 $bank')
 
-    const mango = box().getByText('mango')
-    expect(mango.parentElement?.textContent).toContain('No item or product “mango”')
+    const mango = box().getByText('/mango')
+    expect(mango.parentElement?.textContent).toContain('No category “mango”')
     expect(mango.parentElement?.className).toContain('text-danger')
-    expect(box().getByText('@ali')).toBeTruthy()
+    expect(box().getByText('$bank')).toBeTruthy()
     expect(box().queryByText('ready, Enter saves')).toBeNull()
   })
 })
@@ -1695,17 +1695,24 @@ describe('items', () => {
     expect(box().getByText('Category').nextSibling?.textContent).toBe('Salarytyped')
   })
 
-  it('refuses an item that is not known and does not create it', async () => {
+  it('takes an unknown item as new, and saves it with the line on Enter', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'mango 5{Enter}')
+    await user.type(quickLine(), 'mango 5')
+    expect(box().getByText('Item').nextSibling?.textContent).toBe('mangonew')
+    expect(box().getByText('ready, Enter saves')).toBeTruthy()
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'Nothing saved. No item or product “mango”',
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemId: 'new:item:mango',
+        newNames: [{ list: 'item', name: 'mango', id: 'new:item:mango' }],
+      }),
     )
-    expect(addTransaction).not.toHaveBeenCalled()
+    // The write of the transaction makes it.
     expect(addItem).not.toHaveBeenCalled()
+    expect(statusText()).toBe('Saved. New item mango')
   })
 
   it('shows the item as the title of its row, with the category under it', async () => {
@@ -1839,16 +1846,43 @@ describe('suggestions', () => {
     expect(quickLine()).toHaveProperty('value', '')
   })
 
-  it('never take "Create …" on Enter unless the arrows chose it', async () => {
+  it('never take "Create …" on Enter unless the arrows chose it: the line is entered', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
     await user.type(quickLine(), '5 mango{Enter}')
 
     expect(addItem).not.toHaveBeenCalled()
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'new:item:mango' }),
+    )
+    expect(quickLine()).toHaveProperty('value', '')
+  })
+
+  it('take a name that only contains the typed text on Enter, and create it away from the cursor', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tat{Enter}')
+    expect(quickLine()).toHaveProperty('value', 'Potato ')
     expect(addTransaction).not.toHaveBeenCalled()
-    expect(quickLine()).toHaveProperty('value', '5 mango')
-    expect(screen.getByRole('status').textContent).toContain('No item or product “mango”')
+
+    await user.clear(quickLine())
+    await user.type(quickLine(), 'pota 5{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'new:item:pota' }),
+    )
+  })
+
+  it('create the name at the cursor on Enter once Esc closed them', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 pota{Escape}{Enter}')
+
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'new:item:pota' }),
+    )
   })
 
   it('take "Create …" on Enter after the arrows chose it, and then read the new item', async () => {
@@ -1919,17 +1953,19 @@ describe('people', () => {
     expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ personIds: ['wife'] }))
   })
 
-  it('says to pick or create for a person that is not known, and saves nothing', async () => {
+  it('takes an unknown person as new, and names it in the saved message', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), '@ali 20{Enter}')
+    await user.type(quickLine(), '@Ali mango 20')
+    expect(box().getByText('People').nextSibling?.textContent).toBe('@Alinew')
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'Nothing saved. No person “ali”. Pick one, or choose Create …',
+    await user.keyboard('{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ personIds: ['new:person:ali'] }),
     )
-    expect(addTransaction).not.toHaveBeenCalled()
     expect(addPerson).not.toHaveBeenCalled()
+    expect(statusText()).toBe('Saved. New person Ali, new item mango')
   })
 
   it('suggests from the people list after @, and writes the taken name with _', async () => {
@@ -1985,16 +2021,6 @@ describe('people', () => {
     await user.type(quickLine(), '20 @ali{ArrowDown}{Enter}')
 
     expect(addPerson).toHaveBeenCalledWith('ali')
-    expect(addTransaction).not.toHaveBeenCalled()
-  })
-
-  it('never takes "Create …" for a person on a plain Enter', async () => {
-    const user = userEvent.setup()
-    render(<TransactionsPage />)
-
-    await user.type(quickLine(), '20 @ali{Enter}')
-
-    expect(addPerson).not.toHaveBeenCalled()
     expect(addTransaction).not.toHaveBeenCalled()
   })
 
@@ -2054,17 +2080,18 @@ describe('tags', () => {
     expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ tagIds: ['gift'] }))
   })
 
-  it('says to pick or create for a tag that is not known, and saves nothing', async () => {
+  it('takes an unknown tag as new, and keeps its "Create …" off a plain Enter', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), '#bribe 20{Enter}')
+    await user.type(quickLine(), '20 #bribe')
+    expect(box().getByText('Tags').nextSibling?.textContent).toBe('#bribenew')
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'Nothing saved. No tag “bribe”. Pick one, or choose Create …',
-    )
-    expect(addTransaction).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
     expect(addTag).not.toHaveBeenCalled()
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ tagIds: ['new:tag:bribe'] }),
+    )
   })
 
   it('suggests from the tags list after #, and writes the taken name with _', async () => {
@@ -2089,16 +2116,6 @@ describe('tags', () => {
     expect(addPerson).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '20 #Bribe_Fee ')
     expect(box().getByText('Tags').nextSibling?.textContent).toBe('#Bribe_Feetyped')
-  })
-
-  it('never takes "Create …" for a tag on a plain Enter', async () => {
-    const user = userEvent.setup()
-    render(<TransactionsPage />)
-
-    await user.type(quickLine(), '20 #bribe{Enter}')
-
-    expect(addTag).not.toHaveBeenCalled()
-    expect(addTransaction).not.toHaveBeenCalled()
   })
 
   it('says why when the tag cannot be created', async () => {
@@ -2161,8 +2178,6 @@ describe('events and shops', () => {
   it.each([
     ['^renovation ^ramadan_2026 40', 'A line has one event.'],
     ['shop:ak_gaya shop:bereket_bazaar 40', 'A line has one shop.'],
-    ['^ramazan 40', 'No event “ramazan”. Pick one, or choose Create …'],
-    ['shop:bazaar 40', 'No shop “bazaar”. Pick one, or choose Create …'],
   ])('cannot save %s, and says why', async (line, reason) => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -2218,14 +2233,19 @@ describe('events and shops', () => {
     expect(box().getByText('Event').nextSibling?.textContent).toBe('^Eid_2027typed')
   })
 
-  it('never takes "Create …" for an event on a plain Enter', async () => {
+  it('takes an unknown event and shop as new', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), '20 ^eid{Enter}')
+    await user.type(quickLine(), '20 ^Eid_2027 shop:Kopetdag')
+    expect(box().getByText('Event').nextSibling?.textContent).toBe('^Eid_2027new')
+    expect(box().getByText('Shop').nextSibling?.textContent).toBe('shop:Kopetdagnew')
 
+    await user.keyboard('{Escape}{Enter}')
     expect(addEvent).not.toHaveBeenCalled()
-    expect(addTransaction).not.toHaveBeenCalled()
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: 'new:event:eid 2027', shopId: 'new:shop:kopetdag' }),
+    )
   })
 
   it('says why when the shop cannot be created', async () => {
@@ -3118,31 +3138,29 @@ describe('several lines', () => {
 
     await user.click(quickLine())
     await user.paste(
-      '/taxi 1\r\n/taxi 2\r\n\r\n/taxi 3\r\nmango 4\r\n/taxi 5\r\n/taxi 6\r\n/taxi 7\r\n/taxi 8\r\n/taxi 9\r\n/taxi 10\r\n',
+      '/taxi 1\r\n/taxi 2\r\n\r\n/taxi 3\r\n/mango 4\r\n/taxi 5\r\n/taxi 6\r\n/taxi 7\r\n/taxi 8\r\n/taxi 9\r\n/taxi 10\r\n',
     )
 
     expect(savedAmounts()).toEqual([100, 200, 300, 500, 600, 700, 800, 900, 1000])
     expect(within(grid()).getAllByText('Taxi')).toHaveLength(9)
-    expect(textarea().value).toBe('mango 4')
-    expect(stored.settings['quick-line-text']).toBe('mango 4')
+    expect(textarea().value).toBe('/mango 4')
+    expect(stored.settings['quick-line-text']).toBe('/mango 4')
     expect(statusText()).toBe(
-      '9 saved, 1 left. No item or product “mango”. Pick one, or choose Create …',
+      '9 saved, 1 left. No category “mango”. Categories are added on the Categories page.',
     )
-    expect(addItem).not.toHaveBeenCalled()
   })
 
-  it('make no person, tag, event or shop when pasted', async () => {
+  it('create the new names of pasted lines, and count them', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
     await user.click(quickLine())
-    await user.paste(joined('1 @ali', '2 #new', '3 ^new', '4 shop:new'))
+    await user.paste(joined('1 mango', '2 Mango @ali', '3 plum #new', '4 /nowhere kiwi'))
 
-    expect(textarea().value).toBe(joined('1 @ali', '2 #new', '3 ^new', '4 shop:new'))
-    expect(statusText()).toContain('0 saved, 4 left. No person “ali”.')
-    for (const add of [addPerson, addTag, addEvent, addShop, addTransaction]) {
-      expect(add).not.toHaveBeenCalled()
-    }
+    expect(textarea().value).toBe('4 /nowhere kiwi')
+    expect(statusText()).toBe(
+      '3 saved, 1 left, 2 new items, 1 new person, 1 new tag. No category “nowhere”. Categories are added on the Categories page.',
+    )
   })
 
   it('leave no blank line behind when the only one is unreadable', async () => {
@@ -3150,11 +3168,11 @@ describe('several lines', () => {
     render(<TransactionsPage />)
 
     await user.click(quickLine())
-    await user.paste('mango 4\n')
+    await user.paste('/mango 4\n')
 
-    expect(textarea().value).toBe('mango 4')
+    expect(textarea().value).toBe('/mango 4')
     expect(statusText()).toBe(
-      'Nothing saved. No item or product “mango”. Pick one, or choose Create …',
+      'Nothing saved. No category “mango”. Categories are added on the Categories page.',
     )
   })
 
@@ -3201,15 +3219,15 @@ describe('several lines', () => {
     render(<TransactionsPage />)
 
     await user.click(quickLine())
-    await user.paste(joined('mango 1', '/taxi 2', 'plum 3'))
+    await user.paste(joined('/mango 1', '/taxi 2', '/plum 3'))
     await user.paste(joined('/taxi 4', '/taxi 5'))
     expect(savedAmounts()).toEqual([200, 400, 500])
-    expect(textarea().value).toBe(joined('mango 1', 'plum 3'))
+    expect(textarea().value).toBe(joined('/mango 1', '/plum 3'))
   })
 
   it.each([
-    ['pasted', async (user: ReturnType<typeof userEvent.setup>) => user.paste('mango 1\n')],
-    ['typed', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('mango 1{Enter}')],
+    ['pasted', async (user: ReturnType<typeof userEvent.setup>) => user.paste('/mango 1\n')],
+    ['typed', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('/mango 1{Enter}')],
   ])('start on a new line after the one left when it was %s', async (_, enterOne) => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -3218,14 +3236,14 @@ describe('several lines', () => {
     await enterOne(user)
     await user.paste(joined('/taxi 4', '/taxi 5'))
     expect(savedAmounts()).toEqual([400, 500])
-    expect(textarea().value).toBe('mango 1')
+    expect(textarea().value).toBe('/mango 1')
   })
 
   it('go on from the one line left once it is edited', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'mango 1{Enter}')
+    await user.type(quickLine(), '/mango 1{Enter}')
     await user.keyboard('{Control>}a{/Control}/taxi ')
     await user.paste(joined('4', '5'))
     expect(savedAmounts()).toEqual([400, 500])
@@ -3236,7 +3254,7 @@ describe('several lines', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), 'mango')
+    await user.type(quickLine(), '/mango')
     textarea().select()
     await user.paste(joined('20', '30'))
 
@@ -3244,7 +3262,7 @@ describe('several lines', () => {
   })
 
   it('are all entered on Enter, and one that saving refuses stays too', async () => {
-    stored.settings = { 'quick-line-text': joined('/taxi 1', '2 $card', 'mango 3 ') }
+    stored.settings = { 'quick-line-text': joined('/taxi 1', '2 $card', '/mango 3 ') }
     const add = addTransaction.getMockImplementation()!
     addTransaction.mockImplementation((draft: { walletId: string }) =>
       draft.walletId === 'card'
@@ -3253,12 +3271,12 @@ describe('several lines', () => {
     )
     const user = userEvent.setup()
     render(<TransactionsPage />)
-    expect(textarea().value).toBe(joined('/taxi 1', '2 $card', 'mango 3 '))
+    expect(textarea().value).toBe(joined('/taxi 1', '2 $card', '/mango 3 '))
 
     await user.click(quickLine())
     await user.keyboard('{Enter}')
 
-    expect(textarea().value).toBe(joined('2 $card', 'mango 3 '))
+    expect(textarea().value).toBe(joined('2 $card', '/mango 3 '))
     expect(statusText()).toBe('1 saved, 2 left. No USD rate on 18 Dec')
   })
 
@@ -3280,13 +3298,13 @@ describe('several lines', () => {
     render(<TransactionsPage />)
 
     await user.click(quickLine())
-    await user.paste(joined('1 mango', '2', '7 @w'))
+    await user.paste(joined('1 /nope mango', '2', '7 /nope @w'))
 
-    expect([textarea().selectionStart, textarea().selectionEnd]).toEqual([2, '1 mango'.length])
+    expect([textarea().selectionStart, textarea().selectionEnd]).toEqual([2, '1 /nope'.length])
     expect(box().getByText('Amount').nextSibling?.textContent).toContain('1.00')
     expect(options()).toEqual(['Create item “mango”', 'Create product “mango” of …'])
 
-    putCursorAt(joined('1 mango', '7 @w').length)
+    putCursorAt(joined('1 /nope mango', '7 /nope @w').length)
     expect(box().getByText('Amount').nextSibling?.textContent).toContain('7.00')
     expect(options()).toEqual(['Wife', 'Create “w”'])
   })

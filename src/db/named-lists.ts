@@ -93,7 +93,7 @@ export const latestTransactions = () =>
     .orderBy('t.created_at', 'desc')
     .limit(5)
 
-export function checkedName({ noun }: NamedList<NamedTable>, name: string) {
+export function checkedName({ noun }: Pick<NamedList<NamedTable>, 'noun'>, name: string) {
   const trimmed = name.trim()
   if (!trimmed) {
     throw new IntegrityError(`${article(noun)} ${noun} needs a name`)
@@ -106,7 +106,7 @@ export function checkedName({ noun }: NamedList<NamedTable>, name: string) {
 
 export async function assertNameFree<T extends NamedTable>(
   tx: WriteTx,
-  { table, noun }: NamedList<T>,
+  { table, noun }: Pick<NamedList<T>, 'table' | 'noun'>,
   name: string,
   exceptId?: string,
 ) {
@@ -121,7 +121,11 @@ async function readNamed<T extends NamedTable>(tx: WriteTx, list: NamedList<T>, 
   return (await tx.getOptional<Database[T]>(`SELECT * FROM ${list.table} WHERE id = ?`, [id]))!
 }
 
-function insertRow<T extends NamedTable>(tx: WriteTx, { table }: NamedList<T>, row: Database[T]) {
+function insertRow<T extends NamedTable>(
+  tx: WriteTx,
+  { table }: Pick<NamedList<T>, 'table'>,
+  row: Database[T],
+) {
   const columns = Object.keys(row)
   return tx.execute(
     `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
@@ -130,25 +134,30 @@ function insertRow<T extends NamedTable>(tx: WriteTx, { table }: NamedList<T>, r
 }
 
 /** `extra` holds the columns beyond the name, such as the dates of an event. */
-export async function addNamed<T extends NamedTable>(
+export const addNamed = <T extends NamedTable>(
   list: NamedList<T>,
+  name: string,
+  extra: Partial<Database[T]> = {},
+) => powerSync.writeTransaction((tx) => insertNamed(tx, list, name, extra))
+
+export async function insertNamed<T extends NamedTable>(
+  tx: WriteTx,
+  list: Pick<NamedList<T>, 'table' | 'noun'>,
   name: string,
   extra: Partial<Database[T]> = {},
 ) {
   const trimmed = checkedName(list, name)
-  return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, list, trimmed)
-    const now = new Date().toISOString()
-    const row = {
-      id: crypto.randomUUID(),
-      name: trimmed,
-      ...extra,
-      created_at: now,
-      updated_at: now,
-    } as Database[T]
-    await insertRow(tx, list, row)
-    return row
-  })
+  await assertNameFree(tx, list, trimmed)
+  const now = new Date().toISOString()
+  const row = {
+    id: crypto.randomUUID(),
+    name: trimmed,
+    ...extra,
+    created_at: now,
+    updated_at: now,
+  } as Database[T]
+  await insertRow(tx, list, row)
+  return row
 }
 
 export async function saveNamed<T extends NamedTable>(

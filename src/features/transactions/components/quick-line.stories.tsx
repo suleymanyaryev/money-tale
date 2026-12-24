@@ -169,7 +169,7 @@ export const ARefusedPieceIsSelected = meta.story({
 })
 
 export const SeveralLines = meta.story({
-  args: { initialText: 'mango 4\n/groceries 12.50\n$safe 30 ; paid at the door' },
+  args: { initialText: '/mango 4\n/groceries 12.50\n$safe 30 ; paid at the door' },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Quick line' }))
     await userEvent.keyboard('{Enter}')

@@ -20,7 +20,8 @@ async function enter(page: Page, line: string) {
 async function createItem(page: Page, name: string) {
   await quickLine(page).pressSequentially(name)
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('region', { name: 'Reads as' })).not.toContainText('No item')
+  const readsAs = page.getByRole('region', { name: 'Reads as' })
+  await expect(readsAs.getByText('new', { exact: true })).toHaveCount(0)
 }
 
 async function addWallet(page: Page, name: string, opening: string) {

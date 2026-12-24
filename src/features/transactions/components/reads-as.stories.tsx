@@ -411,10 +411,21 @@ export const ADroppedTagAndAnAddedPerson = meta.story({
   },
 })
 
-export const Unreadable = meta.story({
-  args: args('mango 20 @ali'),
+export const NewNames = meta.story({
+  args: args('mango 20 @Ali #trip ^Eid_2027 shop:Kopetdag'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('mango')).toBeVisible()
-    await expect(canvas.getByText(/No person “ali”. Pick one, or choose Create/)).toBeVisible()
+    await expect(canvas.getByText('@Ali')).toBeVisible()
+    await expect(canvas.getByText('^Eid_2027')).toBeVisible()
+    await expect(canvas.getAllByText('new')).toHaveLength(5)
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+export const Unreadable = meta.story({
+  args: args('/mango 20 $bank'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('/mango')).toBeVisible()
+    await expect(canvas.getByText(/No wallet “bank”/)).toBeVisible()
   },
 })

@@ -31,7 +31,6 @@ export const latestTransactionsOfPersonQuery = (personId: string) =>
     .innerJoin('transaction_people as link', 'link.transaction_id', 't.id')
     .where('link.person_id', '=', personId)
 
-/** Made only by choosing "Create …" in the suggestions. */
 export const addPerson = (name: string) => addNamed(people, name)
 
 export const savePerson = ({ id, name }: { id: string; name: string }) =>

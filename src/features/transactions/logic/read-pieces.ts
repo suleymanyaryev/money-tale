@@ -2,6 +2,7 @@ import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
 import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
+import type { NewName } from '@/shared/names/new-name'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
 import { categoryByName, untypedCategories } from './category-by-name'
@@ -12,9 +13,17 @@ import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
+import { byName, byNameOrStart, newName } from './typed-name'
 
 type Marked<Kind extends string> = Kind extends unknown
-  ? { kind: Kind; start: number; end: number; id: string }
+  ? {
+      kind: Kind
+      start: number
+      end: number
+      id: string
+      /** Only when the list does not have the name yet. */
+      newName?: NewName
+    }
   : never
 
 export type Piece =
@@ -537,17 +546,29 @@ function readItem(run: Word[], { items, products }: Lists): ReadRun {
   }
   const piece: Piece = found
     ? { kind: product ? 'product' : 'item', start: typing.start, end: typing.end, id: found.id }
-    : unread(run, `No item or product “${typed}”. Pick one, or choose Create …`)
+    : newPiece('item', typed, typing)
   return { pieces: [piece], typing }
 }
 
-/** The word after a quantity with no unit is the unit while it is typed, and starts the item once it is not. */
+function newPiece(
+  kind: NewName['list'],
+  name: string,
+  { start, end }: { start: number; end: number },
+): Piece {
+  const made = newName(kind, name)
+  return { kind, start, end, id: made.id, newName: made }
+}
+
+/**
+ * The word after a quantity with no unit is the unit while it is typed, and starts the item once it
+ * is not. It is never a new item, which a mistyped unit would become.
+ */
 function readAfterQuantity(run: Word[], lists: Lists): ReadRun {
   const { pieces, typing } = readItem(run, lists)
   const word = run[0]!
   return {
     pieces: pieces.map((piece) =>
-      piece.kind === 'unreadable'
+      'newName' in piece
         ? unread(run, `No unit “${word.text}” and no item “${typing!.text}”. ${pickUnitHelp}`)
         : piece,
     ),
@@ -603,35 +624,67 @@ function readName(
 ): ReadRun {
   const marker = run[0]!
   const nameStart = marker.start + prefix.length
-  const name = marker.text.slice(prefix.length).replaceAll('_', ' ')
+  const text = marker.text.slice(prefix.length).replaceAll('_', ' ')
+  const name = text.trim()
   const rest = run.length > 1 ? readItem(run.slice(1), lists) : undefined
-  const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text: name }
+  const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text }
 
   if (!name) {
     const reason = `Type ${kind === 'event' ? 'an' : 'a'} ${kind} name after ${prefix}.`
     return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
   }
-  const found =
-    kind === 'category'
-      ? categoryByName(list, name)
-      : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  const refusal =
-    kind === 'category' && found && found.id !== debtCategory.id && untypedCategories[found.id]
-  if (refusal) {
-    return { pieces: [unread([marker], refusal), ...(rest?.pieces ?? [])], typing }
-  }
-  const unknown = {
-    category: `No category “${name}”. Categories are added on the Categories page.`,
-    wallet: `No wallet “${name}”.`,
-    person: `No person “${name}”. Pick one, or choose Create …`,
-    event: `No event “${name}”. Pick one, or choose Create …`,
-    shop: `No shop “${name}”. Pick one, or choose Create …`,
-    tag: `No tag “${name}”. Pick one, or choose Create …`,
-  }[kind]
-  const piece: Piece = found
-    ? { kind, start: marker.start, end: marker.end, id: found.id }
-    : unread([marker], unknown)
+  const piece =
+    kind === 'category' || kind === 'wallet'
+      ? readCategoryOrWallet(marker, list, kind, name)
+      : readListName(marker, list, kind, name)
   return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
+}
+
+/** Why a built-in category cannot be typed here, where a debt can. */
+const refusalOf = (id: string) => (id === debtCategory.id ? undefined : untypedCategories[id])
+
+/** Never new. */
+function readCategoryOrWallet(
+  marker: Word,
+  list: Named[],
+  kind: 'category' | 'wallet',
+  name: string,
+): Piece {
+  const { start, end } = marker
+  const ofCategory = kind === 'category'
+  const { found, reason } = byNameOrStart(
+    list,
+    name,
+    marker.text,
+    ofCategory ? { whole: categoryByName, canStart: ({ id }) => !refusalOf(id) } : {},
+  )
+  if (found) {
+    const refusal = ofCategory && refusalOf(found.id)
+    return refusal ? unread([marker], refusal) : { kind, start, end, id: found.id }
+  }
+  const unknown = ofCategory
+    ? `No category “${name}”. Categories are added on the Categories page.`
+    : `No wallet “${name}”.`
+  return unread([marker], reason ?? unknown)
+}
+
+/** A person, tag, event or shop. */
+function readListName(
+  marker: Word,
+  list: Named[],
+  kind: 'person' | 'tag' | 'event' | 'shop',
+  name: string,
+): Piece {
+  const found = byName(list, name)
+  return found
+    ? { kind, start: marker.start, end: marker.end, id: found.id }
+    : newPiece(kind, name, marker)
+}
+
+/** Each once, as first typed. */
+export function newNamesOf(pieces: Piece[]) {
+  const names = pieces.flatMap((piece) => ('newName' in piece ? (piece.newName ?? []) : []))
+  return names.filter((name, index) => names.findIndex(({ id }) => id === name.id) === index)
 }
 
 export function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {

@@ -177,7 +177,7 @@ describe('a debt line', () => {
   })
 
   it('keeps the reasons of a line for what it may have', () => {
-    expect(unreadable('/debt @nobody -500')[0]!.reason).toContain('No person “nobody”.')
+    expect(unreadable('/debt @ali -500 $nowhere')[0]!.reason).toContain('No wallet “nowhere”.')
     expect(unreadable('/debt @ali -500 orig:5tmt')[0]!.reason).toContain('cannot be in TMT')
     expect(unreadable('/debt @ali -500 +20')[0]!.reason).toBe('A line has one amount.')
     expect(unreadable('/debt @ali -500 colour:red')[0]!.reason).toBe('“colour:” is not a field.')

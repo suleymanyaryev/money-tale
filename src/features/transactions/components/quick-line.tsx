@@ -22,7 +22,7 @@ import type { MarkerNames } from '../logic/marker-text'
 import type { LastUsed } from '../logic/filled-by-name'
 import { readQuickLine } from '../logic/quick-line'
 import type { ReceiptValues } from '../logic/read-pieces'
-import { enterLines, lineAt } from '../logic/several-lines'
+import { enteredResult, enterLines, lineAt } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useBatch } from '../stores/batch'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
@@ -181,9 +181,10 @@ export function QuickLine({
       return
     }
     setEntering(true)
-    const { saved, left } = await enterLines(entered, read, (draft) =>
+    const outcome = await enterLines(entered, read, (draft) =>
       enterLine(draft, receipt !== undefined),
     )
+    const { saved, left } = outcome
     setEntering(false)
     const firstLeft = left[0]
     if (firstLeft?.text !== entered) {
@@ -197,18 +198,13 @@ export function QuickLine({
     setCursor(start)
     setPlaced({ start, end })
     setIsLeft(left.length > 0)
+    const said = enteredResult(outcome)
+    if (said) {
+      setResult(said)
+    }
     let savedOn: string | undefined
-    if (saved.length + left.length > 1) {
-      setResult({
-        text: firstLeft
-          ? `${saved.length} saved, ${left.length} left. ${firstLeft.reason}`
-          : `${saved.length} saved`,
-        refused: left.length > 0,
-      })
-    } else if (firstLeft) {
-      setResult({ text: `Nothing saved. ${firstLeft.reason}`, refused: true })
-    } else if (saved[0] && saved[0].date !== date) {
-      savedOn = `Saved on ${dayHeading(saved[0].date)} ${saved[0].date.slice(0, 4)}.`
+    if (saved.length === 1 && left.length === 0 && saved[0]!.date !== date) {
+      savedOn = `Saved on ${dayHeading(saved[0]!.date)} ${saved[0]!.date.slice(0, 4)}.`
       showMessage(savedOn)
     }
     for (const transfer of saved) {

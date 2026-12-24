@@ -172,6 +172,7 @@ describe('a transfer line', () => {
   it.each([
     ['potato 20 = 5', '= 5'],
     ['potato 20=5', '=5'],
+    ['taxi 20 = 5', '= 5'],
   ])('still refuses = on a line that is no transfer, as in %s', (text, piece) => {
     const reason = 'Only a transfer has =, such as $usd > $cash 100 = 1950.'
     expect(refused(text)).toEqual([[piece, reason]])
@@ -179,7 +180,7 @@ describe('a transfer line', () => {
   })
 
   it.each(['a>b', 'x=y', '1=x', '#a>b', '/a=1'])('leaves %s as one word', (word) => {
-    expect(refused(word)).toEqual([[word, expect.any(String)]])
+    expect(read(word).pieces).toEqual([expect.objectContaining({ start: 0, end: word.length })])
   })
 
   it('cannot be saved without an amount', () => {
@@ -352,9 +353,9 @@ describe('a transfer line', () => {
   })
 
   it('keeps the own reason of a piece it may have, and of a word that is no field', () => {
-    expect(refused('$cash > $home_balance 5.005 #new fee:x foo:1')).toEqual([
+    expect(refused('$cash > $home_balance 5.005 $nowhere fee:x foo:1')).toEqual([
       ['5.005', 'Use at most 2 decimals.'],
-      ['#new', 'No tag “new”. Pick one, or choose Create …'],
+      ['$nowhere', 'No wallet “nowhere”.'],
       ['fee:x', 'Type what the bank took after fee:, such as fee:5.'],
       ['foo:1', '“foo:” is not a field.'],
     ])

@@ -3,6 +3,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertAllExist, tagLinks } from './links'
 import type { WriteTx } from './migrations'
+import { makeNewNames, type WithNewNames } from './new-names'
 import type { Database } from './schema'
 import { personIdsColumn, tagIdsColumn, transactionColumns } from './transaction-queries'
 import {
@@ -57,8 +58,9 @@ const unequalReason = (currency: string) =>
   `Both wallets are in ${currency}, so the two amounts must be equal.`
 
 /** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
-export const addTransfer = (draft: TransferDraft) =>
+export const addTransfer = (given: TransferDraft & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
+    const draft = await makeNewNames(tx, given)
     // A missing amount in has its own reason below.
     assertNotEmptied({ ...draft, amountIn: undefined })
     if (draft.fromWalletId === draft.toWalletId) {

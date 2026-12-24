@@ -10,7 +10,11 @@ export function ReadsAsRow({ field, value, source, muted, warn }: ReadsAsField) 
           {value}
         </span>
         <span
-          className={cn('shrink-0 text-xs', source === 'receipt' ? 'text-anchor' : 'text-muted')}
+          className={cn(
+            'shrink-0 text-xs',
+            source === 'receipt' ? 'text-anchor' : 'text-muted',
+            source === 'new' && 'text-caution',
+          )}
         >
           {source}
         </span>

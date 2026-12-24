@@ -6,6 +6,7 @@ import { openKey } from './header-uses'
 import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks } from './links'
 import type { WriteTx } from './migrations'
+import type { WithNewNames } from './new-names'
 import {
   assertNamesExist,
   changeHeaderLinks,
@@ -188,7 +189,7 @@ async function changeLine(
   }
 }
 
-export const addReceiptLine = (draft: TransactionDraft) =>
+export const addReceiptLine = (draft: TransactionDraft & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
     const { place, date, shopId } = await placeAtEnd(tx)
     return insertTransaction(tx, { ...draft, date, shopId }, place)

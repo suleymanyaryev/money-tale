@@ -41,7 +41,6 @@ export const eventsUsesQuery = db
 export const latestTransactionsOfEventQuery = (eventId: string) =>
   latestTransactions().where('t.event_id', '=', eventId)
 
-/** Made only by choosing "Create …" in the suggestions, with no dates. */
 export const addEvent = (name: string) =>
   addNamed(events, name, { start_date: null, end_date: null })
 

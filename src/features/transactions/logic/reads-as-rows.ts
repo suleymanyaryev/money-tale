@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { NewName } from '@/shared/names/new-name'
 import { dayHeading } from './days'
 import { listRate, type RateList } from '@/shared/money/list-rate'
 import { tagsText } from './marker-text'
@@ -12,6 +13,22 @@ export interface ReadsAsField {
 }
 
 export const readsAsSources = { typed: 'typed', top: 'set at the top', receipt: 'receipt' }
+
+const rowsOfList: Record<NewName['list'], string[]> = {
+  item: ['Item'],
+  person: ['People', 'Person'],
+  tag: ['Tags'],
+  event: ['Event'],
+  shop: ['Shop'],
+}
+
+/** A row that holds a new name says so. One that has something else to say keeps it. */
+export function markNewRows(rows: ReadsAsField[], newNames: NewName[]): ReadsAsField[] {
+  const fields = new Set(newNames.flatMap(({ list }) => rowsOfList[list]))
+  return rows.map((row) =>
+    fields.has(row.field) && row.source === 'typed' ? { ...row, source: 'new', warn: true } : row,
+  )
+}
 
 export const tagsRow = (tagIds: string[], tags: { id: string; name: string }[]): ReadsAsField => ({
   field: 'Tags',

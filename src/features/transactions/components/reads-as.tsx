@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { NewName } from '@/shared/names/new-name'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { listRate, type RateList } from '@/shared/money/list-rate'
@@ -8,6 +9,7 @@ import { shownOriginalAmount } from '../logic/original-amount'
 import { periodForReading } from '../logic/period'
 import { quantityText } from '../logic/quantity-text'
 import type { QuickLineReading } from '../logic/quick-line'
+import { newNamesOf } from '../logic/read-pieces'
 import { debtRows } from '../logic/debt-reads-as'
 import { dateRow, noteRow, readsAsSources, type ReadsAsField } from '../logic/reads-as-rows'
 import { transferRows } from '../logic/transfer-reads-as'
@@ -127,8 +129,31 @@ function rateRows(
   ]
 }
 
-export function ReadsAs({ text, reading, wallets, categories, items, names, rates }: ReadsAsProps) {
+/** The rows name a new name like any other, so it joins its list. */
+function withNewNames(
+  items: ReadsAsProps['items'],
+  names: MarkerNames,
+  newNames: NewName[],
+): { items: ReadsAsProps['items']; names: MarkerNames } {
+  const of = (wanted: NewName['list']) => newNames.filter(({ list }) => list === wanted)
+  return {
+    items: [...items, ...of('item')],
+    names: {
+      ...names,
+      people: [...names.people, ...of('person')],
+      tags: [...names.tags, ...of('tag')],
+      events: [
+        ...names.events,
+        ...of('event').map((event) => ({ ...event, startDate: null, endDate: null })),
+      ],
+      shops: [...names.shops, ...of('shop')],
+    },
+  }
+}
+
+export function ReadsAs({ text, reading, wallets, categories, rates, ...known }: ReadsAsProps) {
   const { fields, transferFields } = reading
+  const { items, names } = withNewNames(known.items, known.names, newNamesOf(reading.pieces))
   if (transferFields) {
     return (
       <ReadsAsBox
