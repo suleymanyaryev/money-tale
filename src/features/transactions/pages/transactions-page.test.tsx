@@ -3399,7 +3399,6 @@ describe('a narrow batch grid', () => {
     let width = 1200
     const measured = new Set<() => void>()
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
-    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     vi.stubGlobal(
       'ResizeObserver',
       class {

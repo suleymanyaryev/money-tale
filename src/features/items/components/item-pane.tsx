@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
-import { Select } from '@/shared/ui/select'
+import { Combobox } from '@/shared/ui/combobox'
 import { TextField } from '@/shared/ui/text-field'
 import { checkItemForm, type ItemDraft, type ItemValues } from '../logic/item-form'
 import { parentChoices, type ItemRow } from '../logic/item-tree'
@@ -24,6 +24,7 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
   const stored: ItemValues = { name: item.name, parentId: item.parentId ?? '' }
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -73,21 +74,30 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
           {...register('name')}
         />
         <div className="grid gap-1">
-          {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
-          <Select
-            label="Parent"
-            defaultValue={stored.parentId}
-            disabled={hasChildren}
-            aria-describedby={hasChildren ? reasonId : undefined}
-            {...register('parentId')}
-          >
-            <option value="">None (top level)</option>
-            {parentChoices(items, item.id).map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={control}
+            name="parentId"
+            render={({ field: { onChange, ...field } }) => (
+              <Combobox
+                label="Parent"
+                options={[
+                  { value: '', label: 'None (top level)' },
+                  ...parentChoices(items, item.id).map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                  })),
+                ]}
+                onChange={(parentId) => {
+                  onChange(parentId)
+                  // Ours sends no change event, which the form around it listens to.
+                  clearErrors(['name'])
+                }}
+                {...field}
+                disabled={hasChildren}
+                aria-describedby={hasChildren ? reasonId : undefined}
+              />
+            )}
+          />
           {hasChildren && (
             <p id={reasonId} className="text-sm text-muted">
               {item.name} has items under it, so it cannot go under another one.

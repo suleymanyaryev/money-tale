@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
@@ -38,6 +38,7 @@ export function WalletForm({
   }
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -83,14 +84,25 @@ export function WalletForm({
         {...register('name')}
       />
       <div className="grid grid-cols-[190px_minmax(0,1fr)] items-start gap-3">
-        {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
-        <Select label="Currency" defaultValue={stored.currency} {...register('currency')}>
-          {currencies.map(({ code, name: currencyName }) => (
-            <option key={code} value={code}>
-              {code}, {currencyName}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={control}
+          name="currency"
+          render={({ field: { onChange, ...field } }) => (
+            <Select
+              label="Currency"
+              options={currencies.map(({ code, name }) => ({
+                value: code,
+                label: `${code}, ${name}`,
+              }))}
+              onChange={(code) => {
+                onChange(code)
+                // Ours sends no change event, which the form around it listens to.
+                clearErrors(['name', 'balance'])
+              }}
+              {...field}
+            />
+          )}
+        />
         {/* No `inputMode="decimal"`: that keypad has no minus key on an iPhone. */}
         <TextField
           label="Opening balance"

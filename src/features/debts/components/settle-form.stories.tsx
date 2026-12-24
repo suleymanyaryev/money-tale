@@ -8,8 +8,8 @@ const meta = preview.meta({
     name: 'Ali',
     balance: { currency: 'TMT', debt: 30_000 },
     wallets: [
-      { id: 'cash', name: 'Cash' },
-      { id: 'card', name: 'Card' },
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0, balance: 124_000 },
+      { id: 'card', name: 'Card', currency: 'TMT', archived: 0, balance: -3500 },
     ],
     onSettle: fn(),
     onCancel: fn(),
@@ -23,7 +23,7 @@ export const TheUserOwes = meta.story({
   args: {
     name: 'Merdan',
     balance: { currency: 'USD', debt: -10_000 },
-    wallets: [{ id: 'dollars', name: 'Dollars' }],
+    wallets: [{ id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0, balance: 30_000 }],
   },
 })
 

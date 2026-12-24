@@ -30,6 +30,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 beforeEach(setUpPage)
 afterEach(tearDownPage)
@@ -54,7 +55,7 @@ const suggested = () =>
     .map(({ textContent }) => textContent)
 
 const choose = async (user: Awaited<ReturnType<typeof openChange>>, name: string) => {
-  await user.selectOptions(within(selection()).getByRole('combobox', { name: 'Field' }), name)
+  await pick(user, within(selection()).getByRole('combobox', { name: 'Field' }), name)
   await user.keyboard('{Tab}')
 }
 
@@ -230,10 +231,8 @@ describe('changing the selection', () => {
   })
 
   it('offers every field that many can take', async () => {
-    await openChange()
-    const names = within(within(selection()).getByRole('combobox', { name: 'Field' }))
-      .getAllByRole('option')
-      .map(({ textContent }) => textContent)
+    const user = await openChange()
+    const names = await offered(user, within(selection()).getByRole('combobox', { name: 'Field' }))
     expect(names).toEqual([
       'Category',
       'Wallet',
@@ -249,6 +248,18 @@ describe('changing the selection', () => {
       'Add a person',
       'Remove a person',
     ])
+  })
+
+  it('goes back to the list with Esc only when the list of fields is closed', async () => {
+    const user = await openChange()
+    const field = within(selection()).getByRole('combobox', { name: 'Field' })
+    field.focus()
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('listbox', { name: 'Field' })
+    await user.keyboard('{Escape}')
+    expect(hasFocus(field)).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-a')
   })
 
   it('has the suggestions of the chosen field, without what is archived', async () => {
@@ -311,7 +322,7 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ date: '2026-12-03' })
     await choose(user, 'To finish')
     expect(button('Change 3')).toHaveProperty('disabled', true)
-    await user.selectOptions(within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
+    await pick(user, within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
     await user.click(button('Change 3'))
     expect(lastChange()?.[1]).toEqual({ toFinish: false })
   })

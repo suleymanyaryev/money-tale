@@ -36,7 +36,8 @@ function keepTabInside(event: KeyboardEvent<HTMLElement>) {
       !element.matches(':disabled, input[type="radio"]:not(:checked)') &&
       element.checkVisibility(),
   )
-  const from = event.target as Node
+  // Not the target: a popup has given the keyboard back to its control, and is no part of the pane.
+  const from = document.activeElement!
   // happy-dom, which the tests run in, says a node comes before itself.
   const lies = (stop: HTMLElement, side: number) =>
     stop !== from && from.compareDocumentPosition(stop) & side

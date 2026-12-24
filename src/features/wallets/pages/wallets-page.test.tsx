@@ -10,6 +10,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useWalletCommands } from '../commands'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
+import { pick, shownIn } from '@/shared/ui/test-pick'
 
 // The live queries and the wallets table need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
@@ -264,7 +265,7 @@ describe('the form for a new wallet', () => {
   it('opens focused on the name, with the main currency chosen', async () => {
     await openNewForm()
     expect(screen.getByLabelText('Name').matches(':focus')).toBe(true)
-    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('TMT')
+    expect(shownIn(screen.getByLabelText('Currency'))).toBe('TMT, Turkmen manat')
   })
 
   it('saves with Enter, and shows the new wallet as chosen', async () => {
@@ -282,7 +283,7 @@ describe('the form for a new wallet', () => {
   it('reads the balance with a comma and a minus, in the chosen currency', async () => {
     const user = await openNewForm()
     await user.type(screen.getByLabelText('Name'), 'Card')
-    await user.selectOptions(screen.getByLabelText('Currency'), 'USD')
+    await pick(user, screen.getByLabelText('Currency'), /^USD/)
     await user.type(screen.getByLabelText('Opening balance'), '-12,5{Enter}')
     expect(saveWallet).toHaveBeenCalledWith(
       expect.objectContaining({ currency: 'USD', openingBalance: -1250 }),
@@ -335,7 +336,7 @@ describe('the form for an existing wallet', () => {
     const pane = within(screen.getByRole('region', { name: 'Wallet' }))
     expect(pane.getByRole('heading', { name: 'Cash' })).toBeTruthy()
     expect(pane.getByLabelText<HTMLInputElement>('Name').value).toBe('Cash')
-    expect(pane.getByLabelText<HTMLSelectElement>('Currency').value).toBe('USD')
+    expect(shownIn(pane.getByLabelText('Currency'))).toBe('USD, US dollar')
     expect(pane.getByLabelText<HTMLInputElement>('Opening balance').value).toBe('-1840.50')
 
     await user.clear(pane.getByLabelText('Opening balance'))

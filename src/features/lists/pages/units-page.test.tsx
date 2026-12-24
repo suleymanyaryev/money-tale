@@ -8,6 +8,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 import { UnitsPage } from './units-page'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({
   entries: [
@@ -101,12 +102,8 @@ it('merges into another counted unit, never a measure, and offers Undo', async (
   await choose(user, 'pak')
   await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
   const select = within(pane()).getByLabelText('Merge into')
-  expect(
-    within(select)
-      .getAllByRole('option')
-      .map((option) => option.textContent),
-  ).toEqual(['Choose a unit', 'pack'])
-  await user.selectOptions(select, 'pack')
+  expect(await offered(user, select)).toEqual(['pack'])
+  await pick(user, select, 'pack')
   await user.click(within(pane()).getByRole('button', { name: 'Merge into pack' }))
 
   expect(merge).toHaveBeenCalledWith('pk', 'pack')

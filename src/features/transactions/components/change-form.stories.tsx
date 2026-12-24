@@ -2,6 +2,7 @@ import { expect, mocked, within } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { changeMany } from '@/db/many-transactions'
 import { ChangeForm } from './change-form'
+import { pick } from '@/shared/ui/test-pick'
 
 const single = (id: string) => ({ id, transferId: null })
 const part = (id: string) => ({ id, transferId: 'exchange' })
@@ -98,7 +99,7 @@ export const Refused = meta.story({
 
 export const CanBeEmptied = meta.story({
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Item')
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Item')
     await expect(canvas.getByRole('textbox', { name: 'Item' })).toHaveValue('')
     await expect(canvas.getByRole('button', { name: 'Empty the item' })).toBeEnabled()
   },
@@ -106,14 +107,14 @@ export const CanBeEmptied = meta.story({
 
 export const ADate = meta.story({
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Date')
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Date')
     await expect(canvas.getByLabelText('Date')).toBeVisible()
   },
 })
 
 export const UnreadablePeriod = meta.story({
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'Period')
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Period')
     await userEvent.type(canvas.getByRole('textbox', { name: 'Period' }), '2026-13{Enter}')
     await expect(canvas.getByText(/There is no month 2026-13/)).toBeVisible()
   },
@@ -121,8 +122,8 @@ export const UnreadablePeriod = meta.story({
 
 export const TheMark = meta.story({
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Field' }), 'To finish')
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'To finish' }), 'Yes')
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'To finish')
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'To finish' }), 'Yes')
     await expect(canvas.getByRole('button', { name: 'Change 5' })).toBeEnabled()
   },
 })

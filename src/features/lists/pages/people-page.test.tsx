@@ -10,6 +10,7 @@ import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 import { PeoplePage } from './people-page'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 // The live queries need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
@@ -257,7 +258,7 @@ describe('renaming', () => {
 
 const mergeIntoMother = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-  await user.selectOptions(within(pane()).getByLabelText('Merge into'), 'Mother')
+  await pick(user, within(pane()).getByLabelText('Merge into'), 'Mother')
   await user.click(within(pane()).getByRole('button', { name: 'Merge into Mother' }))
 }
 
@@ -284,10 +285,8 @@ describe('merging', () => {
     render(<PeoplePage />)
     await choose(user, '@Mom')
     await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-    const options = within(within(pane()).getByLabelText('Merge into'))
-      .getAllByRole('option')
-      .map((option) => option.textContent)
-    expect(options).toEqual(['Choose a person', 'Mother', 'My son', 'Wife'])
+    const options = await offered(user, within(pane()).getByLabelText('Merge into'))
+    expect(options).toEqual(['Mother', 'My son', 'Wife'])
   })
 
   it('says why a merge is refused and keeps the person chosen', async () => {

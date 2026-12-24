@@ -9,90 +9,395 @@
     <link rel="stylesheet" href="../../node_modules/@fontsource-variable/onest/index.css" />
     <link rel="stylesheet" href="../../docs/branding/tokens.css" />
     <style>
-      * { box-sizing: border-box; margin: 0; }
-      body { font-family: 'Onest Variable', Arial, sans-serif; font-size: 14px; padding: 24px 32px 80px; }
-      h1 { font-size: 20px; }
-      h2 { font-size: 16px; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--color-line); }
-      .lead { color: var(--color-text-muted); max-width: 70ch; margin-bottom: 16px; }
-      .variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
-      .variant { background: var(--color-bg-sunk); border: 1px solid var(--color-line); border-radius: 12px; padding: 14px 16px 18px; min-height: var(--h, 0); }
-      .variant > h3 { font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
-      .variant > h3 b { background: var(--color-text); color: var(--color-bg); border-radius: 4px; padding: 0 6px; }
-      .variant > p { color: var(--color-text-muted); font-size: 12.5px; margin: 4px 0 14px; min-height: 3.6em; }
-      .theme { position: fixed; right: 16px; top: 16px; z-index: 9; }
-      button { font: inherit; color: inherit; }
-      .btn { min-height: 36px; border: 1px solid var(--color-field-border); background: var(--color-card); border-radius: 6px; padding: 0 12px; cursor: pointer; }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: 'Onest Variable', Arial, sans-serif;
+        font-size: 14px;
+        padding: 24px 32px 80px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 40px 0 4px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-line);
+      }
+      .lead {
+        color: var(--color-text-muted);
+        max-width: 70ch;
+        margin-bottom: 16px;
+      }
+      .variants {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+      }
+      .variant {
+        background: var(--color-bg-sunk);
+        border: 1px solid var(--color-line);
+        border-radius: 12px;
+        padding: 14px 16px 18px;
+        min-height: var(--h, 0);
+      }
+      .variant > h3 {
+        font-size: 13px;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .variant > h3 b {
+        background: var(--color-text);
+        color: var(--color-bg);
+        border-radius: 4px;
+        padding: 0 6px;
+      }
+      .variant > p {
+        color: var(--color-text-muted);
+        font-size: 12.5px;
+        margin: 4px 0 14px;
+        min-height: 3.6em;
+      }
+      .theme {
+        position: fixed;
+        right: 16px;
+        top: 16px;
+        z-index: 9;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      .btn {
+        min-height: 36px;
+        border: 1px solid var(--color-field-border);
+        background: var(--color-card);
+        border-radius: 6px;
+        padding: 0 12px;
+        cursor: pointer;
+      }
 
       /* the app's field */
-      .field { display: grid; gap: 4px; position: relative; width: 240px; }
-      .control { min-height: 36px; border: 1px solid var(--color-field-border); background: var(--color-card); border-radius: 6px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
-      .control.focus { outline: 2px solid var(--color-action); outline-offset: 1px; }
-      .chev { color: var(--color-text-muted); font-size: 11px; }
-      .muted { color: var(--color-text-muted); }
-      .num { font-variant-numeric: tabular-nums; }
+      .field {
+        display: grid;
+        gap: 4px;
+        position: relative;
+        width: 240px;
+      }
+      .control {
+        min-height: 36px;
+        border: 1px solid var(--color-field-border);
+        background: var(--color-card);
+        border-radius: 6px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+      }
+      .control.focus {
+        outline: 2px solid var(--color-action);
+        outline-offset: 1px;
+      }
+      .chev {
+        color: var(--color-text-muted);
+        font-size: 11px;
+      }
+      .muted {
+        color: var(--color-text-muted);
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
 
       /* popups */
-      .popup { position: absolute; left: 0; top: calc(100% + 4px); min-width: 100%; background: var(--color-card); border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.18); padding: 4px 0; z-index: 2; overflow: hidden; }
-      .opt { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; white-space: nowrap; }
-      .opt.hi { background: var(--color-bg-tint); }
-      .opt.bar { box-shadow: inset 3px 0 var(--color-action); }
-      .opt .check { width: 14px; color: var(--color-link); font-weight: 700; }
-      .opt .end { margin-left: auto; padding-left: 16px; width: auto; }
-      .keys { border-top: 1px solid var(--color-line); padding: 4px 12px; font-size: 12px; color: var(--color-text-muted); margin-bottom: -4px; white-space: nowrap; }
-      .group { padding: 6px 12px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
-      mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--color-action); text-underline-offset: 3px; }
-      .search { margin: 4px 8px 6px; min-height: 30px; border: 1px solid var(--color-field-border); border-radius: 6px; padding: 0 8px; display: flex; align-items: center; outline: 2px solid var(--color-action); outline-offset: 1px; }
-      .caret::after { content: ''; display: inline-block; width: 1px; height: 1.1em; background: var(--color-text); vertical-align: text-bottom; margin-left: 1px; }
+      .popup {
+        position: absolute;
+        left: 0;
+        top: calc(100% + 4px);
+        min-width: 100%;
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: 12px;
+        box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+        padding: 4px 0;
+        z-index: 2;
+        overflow: hidden;
+      }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        padding: 0 12px;
+        white-space: nowrap;
+      }
+      .opt.hi {
+        background: var(--color-bg-tint);
+      }
+      .opt.bar {
+        box-shadow: inset 3px 0 var(--color-action);
+      }
+      .opt .check {
+        width: 14px;
+        color: var(--color-link);
+        font-weight: 700;
+      }
+      .opt .end {
+        margin-left: auto;
+        padding-left: 16px;
+        width: auto;
+      }
+      .keys {
+        border-top: 1px solid var(--color-line);
+        padding: 4px 12px;
+        font-size: 12px;
+        color: var(--color-text-muted);
+        margin-bottom: -4px;
+        white-space: nowrap;
+      }
+      .group {
+        padding: 6px 12px 2px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--color-text-muted);
+      }
+      mark {
+        background: none;
+        color: inherit;
+        font-weight: 700;
+        text-decoration: underline;
+        text-decoration-color: var(--color-action);
+        text-underline-offset: 3px;
+      }
+      .search {
+        margin: 4px 8px 6px;
+        min-height: 30px;
+        border: 1px solid var(--color-field-border);
+        border-radius: 6px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        outline: 2px solid var(--color-action);
+        outline-offset: 1px;
+      }
+      .caret::after {
+        content: '';
+        display: inline-block;
+        width: 1px;
+        height: 1.1em;
+        background: var(--color-text);
+        vertical-align: text-bottom;
+        margin-left: 1px;
+      }
 
       /* calendar */
-      .cal { padding: 10px; width: max-content; }
-      .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-weight: 600; }
-      .cal-head button { width: 28px; height: 28px; border: 0; background: none; border-radius: 6px; cursor: pointer; }
-      .cal-head .pick { border: 1px solid var(--color-field-border); border-radius: 6px; padding: 3px 8px; font-weight: 500; background: var(--color-card); }
-      .grid { display: grid; grid-template-columns: repeat(7, 32px); text-align: center; }
-      .grid span { height: 32px; line-height: 32px; border-radius: 6px; }
-      .grid .dow { font-size: 11px; color: var(--color-text-muted); }
-      .grid .out { color: var(--color-text-muted); opacity: 0.55; }
-      .grid .today { box-shadow: inset 0 0 0 1px var(--color-field-border); font-weight: 700; }
-      .grid .sel { background: var(--color-action); color: var(--color-on-action); font-weight: 700; }
-      .grid .cur { outline: 2px solid var(--color-action); outline-offset: 1px; }
-      .grid.round span { border-radius: 99px; }
-      .quick { display: grid; align-content: start; gap: 2px; border-right: 1px solid var(--color-line); padding: 10px 6px; min-width: 104px; }
-      .quick span { padding: 5px 8px; border-radius: 6px; }
-      .quick span.hi { background: var(--color-bg-tint); }
-      .cal-foot { display: flex; justify-content: space-between; border-top: 1px solid var(--color-line); margin: 8px -10px -10px; padding: 6px 12px; font-size: 12px; color: var(--color-text-muted); }
-      .link { color: var(--color-link); font-weight: 600; }
-      .icon-btn { border: 0; background: none; padding: 2px; cursor: pointer; color: var(--color-text-muted); display: flex; }
+      .cal {
+        padding: 10px;
+        width: max-content;
+      }
+      .cal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      .cal-head button {
+        width: 28px;
+        height: 28px;
+        border: 0;
+        background: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .cal-head .pick {
+        border: 1px solid var(--color-field-border);
+        border-radius: 6px;
+        padding: 3px 8px;
+        font-weight: 500;
+        background: var(--color-card);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(7, 32px);
+        text-align: center;
+      }
+      .grid span {
+        height: 32px;
+        line-height: 32px;
+        border-radius: 6px;
+      }
+      .grid .dow {
+        font-size: 11px;
+        color: var(--color-text-muted);
+      }
+      .grid .out {
+        color: var(--color-text-muted);
+        opacity: 0.55;
+      }
+      .grid .today {
+        box-shadow: inset 0 0 0 1px var(--color-field-border);
+        font-weight: 700;
+      }
+      .grid .sel {
+        background: var(--color-action);
+        color: var(--color-on-action);
+        font-weight: 700;
+      }
+      .grid .cur {
+        outline: 2px solid var(--color-action);
+        outline-offset: 1px;
+      }
+      .grid.round span {
+        border-radius: 99px;
+      }
+      .quick {
+        display: grid;
+        align-content: start;
+        gap: 2px;
+        border-right: 1px solid var(--color-line);
+        padding: 10px 6px;
+        min-width: 104px;
+      }
+      .quick span {
+        padding: 5px 8px;
+        border-radius: 6px;
+      }
+      .quick span.hi {
+        background: var(--color-bg-tint);
+      }
+      .cal-foot {
+        display: flex;
+        justify-content: space-between;
+        border-top: 1px solid var(--color-line);
+        margin: 8px -10px -10px;
+        padding: 6px 12px;
+        font-size: 12px;
+        color: var(--color-text-muted);
+      }
+      .link {
+        color: var(--color-link);
+        font-weight: 600;
+      }
+      .icon-btn {
+        border: 0;
+        background: none;
+        padding: 2px;
+        cursor: pointer;
+        color: var(--color-text-muted);
+        display: flex;
+      }
 
       /* scrollbars */
-      .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      .pane { position: relative; height: 200px; overflow: hidden; background: var(--color-card); border: 1px solid var(--color-line); border-radius: 12px; }
-      .pane .row { display: flex; justify-content: space-between; padding: 7px 14px; border-bottom: 1px solid var(--color-line); }
-      .cap { font-size: 11.5px; color: var(--color-text-muted); margin-bottom: 4px; }
-      .thumb, .track { position: absolute; right: 0; }
-      .track { top: 0; bottom: 0; }
+      .panes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .pane {
+        position: relative;
+        height: 200px;
+        overflow: hidden;
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: 12px;
+      }
+      .pane .row {
+        display: flex;
+        justify-content: space-between;
+        padding: 7px 14px;
+        border-bottom: 1px solid var(--color-line);
+      }
+      .cap {
+        font-size: 11.5px;
+        color: var(--color-text-muted);
+        margin-bottom: 4px;
+      }
+      .thumb,
+      .track {
+        position: absolute;
+        right: 0;
+      }
+      .track {
+        top: 0;
+        bottom: 0;
+      }
 
       /* focus on rows */
-      .card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: 12px; width: 250px; }
-      .card.clip { overflow: hidden; }
-      .card .row { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 16px; border-bottom: 1px solid var(--color-line); }
-      .card .row:last-child { border-bottom: 0; }
-      .frame { display: var(--frame, none); position: absolute; inset: 3px; border: 2px solid var(--color-action); border-radius: 8px; }
-      .pair { display: flex; gap: 14px; flex-wrap: wrap; }
+      .card {
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: 12px;
+        width: 250px;
+      }
+      .card.clip {
+        overflow: hidden;
+      }
+      .card .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--color-line);
+      }
+      .card .row:last-child {
+        border-bottom: 0;
+      }
+      .frame {
+        display: var(--frame, none);
+        position: absolute;
+        inset: 3px;
+        border: 2px solid var(--color-action);
+        border-radius: 8px;
+      }
+      .pair {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
     </style>
   </head>
   <body>
-    <button class="btn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Switch theme</button>
+    <button
+      class="btn theme"
+      onclick="
+        document.documentElement.dataset.theme =
+          document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+      "
+    >
+      Switch theme
+    </button>
     <h1>Controls: sketches to pick from</h1>
-    <p class="lead">Prototype for ticket 04. Every popup is drawn open and nothing is wired. Pick one letter per section, or name the parts to mix. All of these are for the desktop width; phones keep the native controls.</p>
+    <p class="lead">
+      Prototype for ticket 04. Every popup is drawn open and nothing is wired. Pick one letter per
+      section, or name the parts to mix. All of these are for the desktop width; phones keep the
+      native controls.
+    </p>
 
     <!-- ───────────── 1 SELECT ───────────── -->
     <h2>1. Select (short lists: wallet, currency, field, category parent)</h2>
-    <p class="lead">Shown: "Into wallet" in the settle form, with "Card TMT" chosen and the keyboard on "Cash USD".</p>
+    <p class="lead">
+      Shown: "Into wallet" in the settle form, with "Card TMT" chosen and the keyboard on "Cash
+      USD".
+    </p>
     <div class="variants" style="--h: 340px">
       <div class="variant">
         <h3><b>1A</b> Over the control</h3>
-        <p>The popup covers the control, with the chosen option where the control's text was. Base UI's default, as a Mac menu. No footer.</p>
+        <p>
+          The popup covers the control, with the chosen option where the control's text was. Base
+          UI's default, as a Mac menu. No footer.
+        </p>
         <div class="field">
           <label>Into wallet</label>
           <button class="control" style="visibility: hidden">Card TMT</button>
@@ -106,7 +411,10 @@
       </div>
       <div class="variant">
         <h3><b>1B</b> Under the control, as the suggestions</h3>
-        <p>Drops below at the control's width. The highlighted row has the tint and the accent bar that list rows already have. A key line at the bottom, as the suggestion popover.</p>
+        <p>
+          Drops below at the control's width. The highlighted row has the tint and the accent bar
+          that list rows already have. A key line at the bottom, as the suggestion popover.
+        </p>
         <div class="field">
           <label>Into wallet</label>
           <button class="control focus">Card TMT <span class="chev">▼</span></button>
@@ -121,15 +429,26 @@
       </div>
       <div class="variant">
         <h3><b>1C</b> Under, with a second column</h3>
-        <p>Wider than the control when it helps. Each option can carry one more fact on the right: a wallet's balance, a currency's name. No footer.</p>
+        <p>
+          Wider than the control when it helps. Each option can carry one more fact on the right: a
+          wallet's balance, a currency's name. No footer.
+        </p>
         <div class="field">
           <label>Into wallet</label>
           <button class="control focus">Card TMT <span class="chev">▼</span></button>
           <div class="popup" style="min-width: 290px">
-            <div class="opt"><span class="check"></span>Cash TMT <span class="end muted num">1 240.00 TMT</span></div>
-            <div class="opt"><span class="check">✓</span>Card TMT <span class="end muted num">8 615.50 TMT</span></div>
-            <div class="opt hi"><span class="check"></span>Cash USD <span class="end muted num">300.00 USD</span></div>
-            <div class="opt"><span class="check"></span>Savings USD <span class="end muted num">2 000.00 USD</span></div>
+            <div class="opt">
+              <span class="check"></span>Cash TMT <span class="end muted num">1 240.00 TMT</span>
+            </div>
+            <div class="opt">
+              <span class="check">✓</span>Card TMT <span class="end muted num">8 615.50 TMT</span>
+            </div>
+            <div class="opt hi">
+              <span class="check"></span>Cash USD <span class="end muted num">300.00 USD</span>
+            </div>
+            <div class="opt">
+              <span class="check"></span>Savings USD <span class="end muted num">2 000.00 USD</span>
+            </div>
           </div>
         </div>
       </div>
@@ -141,10 +460,15 @@
     <div class="variants" style="--h: 400px">
       <div class="variant">
         <h3><b>2A</b> The control is the text field</h3>
-        <p>Type straight into the control; the list under it narrows. The matched letters are marked. One Tab stop, the same feel as the suggestion fields of the grid.</p>
+        <p>
+          Type straight into the control; the list under it narrows. The matched letters are marked.
+          One Tab stop, the same feel as the suggestion fields of the grid.
+        </p>
         <div class="field">
           <label>Merge into</label>
-          <div class="control focus"><span class="caret">che</span> <span class="chev">▼</span></div>
+          <div class="control focus">
+            <span class="caret">che</span> <span class="chev">▼</span>
+          </div>
           <div class="popup">
             <div class="opt hi bar">Labneh <mark>che</mark>ese</div>
             <div class="opt">White <mark>che</mark>ese</div>
@@ -156,10 +480,15 @@
       </div>
       <div class="variant">
         <h3><b>2B</b> A select with a search box inside</h3>
-        <p>The control looks like every other select and shows the chosen value. Opening it puts the keyboard in a search box at the top of the popup.</p>
+        <p>
+          The control looks like every other select and shows the chosen value. Opening it puts the
+          keyboard in a search box at the top of the popup.
+        </p>
         <div class="field">
           <label>Merge into</label>
-          <button class="control"><span class="muted">Choose an item</span> <span class="chev">▼</span></button>
+          <button class="control">
+            <span class="muted">Choose an item</span> <span class="chev">▼</span>
+          </button>
           <div class="popup">
             <div class="search"><span class="caret">che</span></div>
             <div class="opt hi">Labneh <mark>che</mark>ese</div>
@@ -171,13 +500,20 @@
       </div>
       <div class="variant">
         <h3><b>2C</b> Text field, grouped by parent</h3>
-        <p>As 2A, but the results keep the tree: each parent is a heading, and the right column says how many transactions the item has, which helps to pick the one to keep.</p>
+        <p>
+          As 2A, but the results keep the tree: each parent is a heading, and the right column says
+          how many transactions the item has, which helps to pick the one to keep.
+        </p>
         <div class="field">
           <label>Merge into</label>
-          <div class="control focus"><span class="caret">che</span> <span class="chev">▼</span></div>
+          <div class="control focus">
+            <span class="caret">che</span> <span class="chev">▼</span>
+          </div>
           <div class="popup" style="min-width: 280px">
             <div class="group">Dairy</div>
-            <div class="opt hi bar">Labneh <mark>che</mark>ese <span class="end muted num">42</span></div>
+            <div class="opt hi bar">
+              Labneh <mark>che</mark>ese <span class="end muted num">42</span>
+            </div>
             <div class="opt">White <mark>che</mark>ese <span class="end muted num">17</span></div>
             <div class="group">Fruit</div>
             <div class="opt"><mark>Che</mark>rry <span class="end muted num">6</span></div>
@@ -191,32 +527,51 @@
 
     <!-- ───────────── 3 DATE ───────────── -->
     <h2>3. Date field with its calendar</h2>
-    <p class="lead">Shown: today is 2026-12-25, the field holds 2026-12-18, and the calendar was opened with Arrow Down. The field is always typed as YYYY-MM-DD.</p>
+    <p class="lead">
+      Shown: today is 2026-12-25, the field holds 2026-12-18, and the calendar was opened with Arrow
+      Down. The field is always typed as YYYY-MM-DD.
+    </p>
     <div class="variants" style="--h: 460px">
       <div class="variant">
         <h3><b>3A</b> Plain month</h3>
-        <p>One month, arrows to step, square days. The chosen day is filled, today has a thin frame. Nothing else.</p>
+        <p>
+          One month, arrows to step, square days. The chosen day is filled, today has a thin frame.
+          Nothing else.
+        </p>
         <div class="field">
           <label>Date</label>
-          <div class="control focus"><span class="num">2026-12-18</span> <button class="icon-btn" aria-label="Open calendar">📅</button></div>
+          <div class="control focus">
+            <span class="num">2026-12-18</span>
+            <button class="icon-btn" aria-label="Open calendar">📅</button>
+          </div>
           <div class="popup cal">
-            <div class="cal-head"><button>‹</button><span>December 2026</span><button>›</button></div>
+            <div class="cal-head">
+              <button>‹</button><span>December 2026</span><button>›</button>
+            </div>
             <div class="grid" data-cal></div>
           </div>
         </div>
       </div>
       <div class="variant">
         <h3><b>3B</b> Month with quick days</h3>
-        <p>A column of the days used most, beside the month. Round days. A key line at the bottom.</p>
+        <p>
+          A column of the days used most, beside the month. Round days. A key line at the bottom.
+        </p>
         <div class="field">
           <label>Date</label>
-          <div class="control focus"><span class="num">2026-12-18</span> <button class="icon-btn" aria-label="Open calendar">📅</button></div>
+          <div class="control focus">
+            <span class="num">2026-12-18</span>
+            <button class="icon-btn" aria-label="Open calendar">📅</button>
+          </div>
           <div class="popup" style="padding: 0; display: flex; width: max-content">
             <div class="quick">
-              <span class="hi">Today</span><span>Yesterday</span><span>Last Friday</span><span>1st of month</span>
+              <span class="hi">Today</span><span>Yesterday</span><span>Last Friday</span
+              ><span>1st of month</span>
             </div>
             <div class="cal">
-              <div class="cal-head"><button>‹</button><span>December 2026</span><button>›</button></div>
+              <div class="cal-head">
+                <button>‹</button><span>December 2026</span><button>›</button>
+              </div>
               <div class="grid round" data-cal></div>
               <div class="cal-foot"><span>←↑↓→ day · PgUp PgDn month</span></div>
             </div>
@@ -225,18 +580,29 @@
       </div>
       <div class="variant">
         <h3><b>3C</b> Month and year to jump</h3>
-        <p>The month and the year are two small selects, for a rate or a debt from years ago. A "Today" link at the bottom.</p>
+        <p>
+          The month and the year are two small selects, for a rate or a debt from years ago. A
+          "Today" link at the bottom.
+        </p>
         <div class="field">
           <label>Date</label>
-          <div class="control focus"><span class="num">2026-12-18</span> <button class="icon-btn" aria-label="Open calendar">📅</button></div>
+          <div class="control focus">
+            <span class="num">2026-12-18</span>
+            <button class="icon-btn" aria-label="Open calendar">📅</button>
+          </div>
           <div class="popup cal">
             <div class="cal-head">
               <button>‹</button>
-              <span><span class="pick">December <span class="chev">▼</span></span> <span class="pick num">2026 <span class="chev">▼</span></span></span>
+              <span
+                ><span class="pick">December <span class="chev">▼</span></span>
+                <span class="pick num">2026 <span class="chev">▼</span></span></span
+              >
               <button>›</button>
             </div>
             <div class="grid" data-cal></div>
-            <div class="cal-foot"><span class="link">Today</span><span class="num">Fri 2026-12-25</span></div>
+            <div class="cal-foot">
+              <span class="link">Today</span><span class="num">Fri 2026-12-25</span>
+            </div>
           </div>
         </div>
       </div>
@@ -244,60 +610,147 @@
 
     <!-- ───────────── 4 SCROLLBAR ───────────── -->
     <h2>4. Scrollbar</h2>
-    <p class="lead">Each variant shows a pane at rest on the left, and hovered or being scrolled on the right. At rest all three show nothing.</p>
+    <p class="lead">
+      Each variant shows a pane at rest on the left, and hovered or being scrolled on the right. At
+      rest all three show nothing.
+    </p>
     <div class="variants">
       <div class="variant">
         <h3><b>4A</b> Floating pill</h3>
         <p>A 6px rounded thumb, 2px from the edge, no track. It lies over the content.</p>
         <div class="panes">
-          <div><div class="cap">At rest</div><div class="pane" data-rows></div></div>
-          <div><div class="cap">Hovered or scrolling</div><div class="pane" data-rows>
-            <span class="thumb" style="top: 34px; right: 2px; width: 6px; height: 70px; border-radius: 99px; background: var(--color-text-muted); opacity: 0.55"></span>
-          </div></div>
+          <div>
+            <div class="cap">At rest</div>
+            <div class="pane" data-rows></div>
+          </div>
+          <div>
+            <div class="cap">Hovered or scrolling</div>
+            <div class="pane" data-rows>
+              <span
+                class="thumb"
+                style="
+                  top: 34px;
+                  right: 2px;
+                  width: 6px;
+                  height: 70px;
+                  border-radius: 99px;
+                  background: var(--color-text-muted);
+                  opacity: 0.55;
+                "
+              ></span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="variant">
         <h3><b>4B</b> Hairline that grows</h3>
-        <p>A 3px line at the very edge while scrolling or hovering the pane. It widens to 8px only when the pointer is on the bar itself, to grab it.</p>
+        <p>
+          A 3px line at the very edge while scrolling or hovering the pane. It widens to 8px only
+          when the pointer is on the bar itself, to grab it.
+        </p>
         <div class="panes">
-          <div><div class="cap">Pane hovered or scrolling</div><div class="pane" data-rows>
-            <span class="thumb" style="top: 34px; width: 3px; height: 70px; background: var(--color-text-muted); opacity: 0.6"></span>
-          </div></div>
-          <div><div class="cap">Pointer on the bar</div><div class="pane" data-rows>
-            <span class="thumb" style="top: 34px; right: 1px; width: 8px; height: 70px; border-radius: 99px; background: var(--color-text-muted); opacity: 0.75"></span>
-          </div></div>
+          <div>
+            <div class="cap">Pane hovered or scrolling</div>
+            <div class="pane" data-rows>
+              <span
+                class="thumb"
+                style="
+                  top: 34px;
+                  width: 3px;
+                  height: 70px;
+                  background: var(--color-text-muted);
+                  opacity: 0.6;
+                "
+              ></span>
+            </div>
+          </div>
+          <div>
+            <div class="cap">Pointer on the bar</div>
+            <div class="pane" data-rows>
+              <span
+                class="thumb"
+                style="
+                  top: 34px;
+                  right: 1px;
+                  width: 8px;
+                  height: 70px;
+                  border-radius: 99px;
+                  background: var(--color-text-muted);
+                  opacity: 0.75;
+                "
+              ></span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="variant">
         <h3><b>4C</b> Thumb in a track</h3>
-        <p>An 8px track in the tint colour with a 1px line, and a thumb in it. Closest to a classic bar, and shows how long the list is.</p>
+        <p>
+          An 8px track in the tint colour with a 1px line, and a thumb in it. Closest to a classic
+          bar, and shows how long the list is.
+        </p>
         <div class="panes">
-          <div><div class="cap">At rest</div><div class="pane" data-rows></div></div>
-          <div><div class="cap">Hovered or scrolling</div><div class="pane" data-rows>
-            <span class="track" style="width: 10px; background: var(--color-bg-tint); border-left: 1px solid var(--color-line)"></span>
-            <span class="thumb" style="top: 34px; right: 2px; width: 6px; height: 70px; border-radius: 99px; background: var(--color-field-border)"></span>
-          </div></div>
+          <div>
+            <div class="cap">At rest</div>
+            <div class="pane" data-rows></div>
+          </div>
+          <div>
+            <div class="cap">Hovered or scrolling</div>
+            <div class="pane" data-rows>
+              <span
+                class="track"
+                style="
+                  width: 10px;
+                  background: var(--color-bg-tint);
+                  border-left: 1px solid var(--color-line);
+                "
+              ></span>
+              <span
+                class="thumb"
+                style="
+                  top: 34px;
+                  right: 2px;
+                  width: 6px;
+                  height: 70px;
+                  border-radius: 99px;
+                  background: var(--color-field-border);
+                "
+              ></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- ───────────── 5 FOCUS ───────────── -->
     <h2>5. Focus outline of a row in a rounded card</h2>
-    <p class="lead">In each pair the left card has a middle row focused. The right card has the first and the last row focused at once, which never happens in the app, to compare the corners.</p>
+    <p class="lead">
+      In each pair the left card has a middle row focused. The right card has the first and the last
+      row focused at once, which never happens in the app, to compare the corners.
+    </p>
     <div class="variants">
       <div class="variant">
         <h3><b>5A</b> Follows the card's corners</h3>
-        <p>The outline stays inside the row, 2px in. The first and the last row take the card's radius; a middle row stays square. This is what the grilling settled on.</p>
+        <p>
+          The outline stays inside the row, 2px in. The first and the last row take the card's
+          radius; a middle row stays square. This is what the grilling settled on.
+        </p>
         <div class="pair" data-focus="a"></div>
       </div>
       <div class="variant">
         <h3><b>5B</b> A rounded frame in every row</h3>
-        <p>Every row gets the same frame: 3px in, with an 8px radius. The first, middle and last rows look alike, and no row needs a special case.</p>
+        <p>
+          Every row gets the same frame: 3px in, with an 8px radius. The first, middle and last rows
+          look alike, and no row needs a special case.
+        </p>
         <div class="pair" data-focus="b"></div>
       </div>
       <div class="variant">
         <h3><b>5C</b> On top of the card's edge</h3>
-        <p>The card stops clipping. The outline sits on the row's own edge and covers the card's border and the lines between rows, so it reads as the app's usual outline.</p>
+        <p>
+          The card stops clipping. The outline sits on the row's own edge and covers the card's
+          border and the lines between rows, so it reads as the app's usual outline.
+        </p>
         <div class="pair" data-focus="c"></div>
       </div>
     </div>
@@ -311,7 +764,9 @@
 
       // December 2026, Monday first: 30 Nov … 3 Jan.
       for (const grid of document.querySelectorAll('[data-cal]')) {
-        let html = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => `<span class="dow">${d}</span>`).join('')
+        let html = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+          .map((d) => `<span class="dow">${d}</span>`)
+          .join('')
         for (let i = 0; i < 35; i++) {
           const day = i < 1 ? 30 : i > 31 ? i - 31 : i
           const out = i < 1 || i > 31
@@ -321,22 +776,48 @@
         grid.innerHTML = html
       }
 
-      const tx = [['Bread', '12.00'], ['Labneh cheese', '38.50'], ['Potato', '21.00'], ['Taxi', '30.00'], ['Pharmacy', '146.00'], ['Tea', '54.00'], ['Persil 3kg', '210.00']]
+      const tx = [
+        ['Bread', '12.00'],
+        ['Labneh cheese', '38.50'],
+        ['Potato', '21.00'],
+        ['Taxi', '30.00'],
+        ['Pharmacy', '146.00'],
+        ['Tea', '54.00'],
+        ['Persil 3kg', '210.00'],
+      ]
       for (const pane of document.querySelectorAll('[data-rows]')) {
-        pane.insertAdjacentHTML('afterbegin', tx.map(([name, sum]) => `<div class="row"><span>${name}</span><span class="num">−${sum}</span></div>`).join(''))
+        pane.insertAdjacentHTML(
+          'afterbegin',
+          tx
+            .map(
+              ([name, sum]) =>
+                `<div class="row"><span>${name}</span><span class="num">−${sum}</span></div>`,
+            )
+            .join(''),
+        )
       }
 
-      const wallets = [['Cash TMT', '1 240.00'], ['Card TMT', '8 615.50'], ['Cash USD', '300.00'], ['Savings USD', '2 000.00']]
+      const wallets = [
+        ['Cash TMT', '1 240.00'],
+        ['Card TMT', '8 615.50'],
+        ['Cash USD', '300.00'],
+        ['Savings USD', '2 000.00'],
+      ]
       const outline = {
-        a: (i) => `outline: 2px solid var(--color-action); outline-offset: -2px; border-radius: ${i === 0 ? '11px 11px 0 0' : i === 3 ? '0 0 11px 11px' : '0'}`,
+        a: (i) =>
+          `outline: 2px solid var(--color-action); outline-offset: -2px; border-radius: ${i === 0 ? '11px 11px 0 0' : i === 3 ? '0 0 11px 11px' : '0'}`,
         b: () => 'position: relative; --frame: block',
-        c: (i) => `outline: 2px solid var(--color-action); outline-offset: 0; position: relative; z-index: 1; margin: -1px; padding: 0 17px; min-height: 41px; border-radius: ${i === 0 ? '12px 12px 0 0' : i === 3 ? '0 0 12px 12px' : '0'}`,
+        c: (i) =>
+          `outline: 2px solid var(--color-action); outline-offset: 0; position: relative; z-index: 1; margin: -1px; padding: 0 17px; min-height: 41px; border-radius: ${i === 0 ? '12px 12px 0 0' : i === 3 ? '0 0 12px 12px' : '0'}`,
       }
       for (const pair of document.querySelectorAll('[data-focus]')) {
         const style = outline[pair.dataset.focus]
         const card = (focused) =>
           `<div class="card ${pair.dataset.focus === 'c' ? '' : 'clip'}">${wallets
-            .map(([name, sum], i) => `<div class="row" style="${focused.includes(i) ? style(i) : ''}"><span>${name}</span><span class="num muted">${sum}</span><i class="frame"></i></div>`)
+            .map(
+              ([name, sum], i) =>
+                `<div class="row" style="${focused.includes(i) ? style(i) : ''}"><span>${name}</span><span class="num muted">${sum}</span><i class="frame"></i></div>`,
+            )
             .join('')}</div>`
         pair.innerHTML = card([1]) + card([0, 3])
       }
