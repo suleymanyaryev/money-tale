@@ -348,6 +348,13 @@ describe('the header of a receipt with lines', () => {
     ])
   })
 
+  it('keeps a typed rate of a line that gets a new date, also one equal to the list', async () => {
+    await startReceipt(header)
+    await addReceiptLine(line({ walletId: 'dollars', rate: 19.5 }))
+    await changeReceiptHeader({ date: '2026-12-12' })
+    expect(await stored()).toMatchObject([{ date: '2026-12-12', rate: 19.5, rate_typed: 1 }])
+  })
+
   it('gives a new shop to every line, and clears it from every line', async () => {
     await threeLines()
     await changeReceiptHeader({ shopId: 'bereket' })
@@ -1155,6 +1162,25 @@ describe('adding a transaction to the open receipt', () => {
     const before = await everything()
     await undoAddToReceipt(await addToReceipt(id))
     expect(await everything()).toEqual(before)
+  })
+
+  it('keeps a typed rate on the new date, and undo leaves it typed', async () => {
+    await startReceipt(header)
+    const { id } = await single({ rate: 21 })
+    const added = await addToReceipt(id)
+    expect(await lineOf(id)).toMatchObject({ date: header.date, rate: 21, rate_typed: 1 })
+
+    await undoAddToReceipt(added)
+    expect(await lineOf(id)).toMatchObject({ date: '2026-12-05', rate: 21, rate_typed: 1 })
+  })
+
+  it('is undone to the empty mark that the row had', async () => {
+    await startReceipt(header)
+    const { id } = await single()
+    await tx.execute('UPDATE transactions SET rate_typed = NULL WHERE id = ?', [id])
+
+    await undoAddToReceipt(await addToReceipt(id))
+    expect(await lineOf(id)).toMatchObject({ rate_typed: null })
   })
 
   it('is refused for a correction', async () => {

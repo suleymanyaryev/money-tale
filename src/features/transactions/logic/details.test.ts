@@ -16,6 +16,7 @@ const row: ListedTransaction = {
   walletId: 'cash',
   amount: -2000,
   rate: 1,
+  rateTyped: 0,
   categoryId: 'taxi',
   itemId: 'potato',
   productId: null,
@@ -233,10 +234,6 @@ describe('as a quick line', () => {
       { id: 'unit-pack', name: 'pack' },
       { id: 'unit-item', name: 'item' },
     ],
-    rates: {
-      main: 'TMT' as const,
-      entries: [{ currency: 'USD' as const, rate: 19.2, startDate: '2025-01-01' }],
-    },
   }
   const readBack = (changes: Partial<ListedTransaction>) => {
     const line = { ...row, ...changes }
@@ -578,15 +575,17 @@ describe('as a quick line', () => {
     })
   })
 
-  it('writes a rate that is not the one of the list for its date, and reads back to the same one', () => {
-    const dollars = { walletId: 'home-safe', rate: 19.5 }
+  it('writes a typed rate, also one equal to the list, and reads back to the same one', () => {
+    const dollars = { walletId: 'home-safe', rate: 19.5, rateTyped: 1 }
     const { text, reading } = readBack({ ...dollars, priceBeforeDiscount: -2550 })
 
     expect(text).toBe('Potato 20.00 was:25.50 rate:19.5 /Taxi $Home_safe date:2026-12-18 ; airport')
     expect(reading.cannotSave).toBeUndefined()
     expect(reading.draft).toMatchObject({ rate: 19.5, amount: 2000, walletId: 'home-safe' })
 
-    const listed = readBack({ ...dollars, rate: 19.2 })
+    expect(readBack({ ...dollars, rate: 19.2 }).text).toContain(' rate:19.2 ')
+
+    const listed = readBack({ ...dollars, rateTyped: 0 })
     expect(listed.text).toBe('Potato 20.00 /Taxi $Home_safe date:2026-12-18 ; airport')
     expect(listed.reading.draft).toMatchObject({ rate: null })
   })

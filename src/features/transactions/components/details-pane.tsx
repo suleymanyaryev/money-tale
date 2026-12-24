@@ -129,7 +129,7 @@ export function DetailsPane({
       quickLine={
         row.categoryId === correctionCategory.id
           ? undefined
-          : asQuickLine(row, { items, ...names, categories, wallets, rates })
+          : asQuickLine(row, { items, ...names, categories, wallets })
       }
     >
       {fields.map((field) => (

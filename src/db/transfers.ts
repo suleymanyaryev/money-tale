@@ -14,6 +14,7 @@ import {
   setLinks,
   tagIdsColumn,
   transactionColumns,
+  writeRow,
 } from './transactions'
 
 export const transactionsWithTransferPartsQuery = (ids: string[]) =>
@@ -256,10 +257,7 @@ async function changeRow(
     rate: date === old.date ? old.rate : await rateOn(tx, wallet.currency, date),
     updated_at: new Date().toISOString(),
   }
-  await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, note = ?, rate = ?, updated_at = ? WHERE id = ?',
-    [row.date, row.wallet_id, row.amount, row.note, row.rate, row.updated_at, row.id],
-  )
+  await writeRow(tx, row)
   return row
 }
 

@@ -238,8 +238,13 @@ describe('adding an exchange', () => {
     const { out, into } = await addTransfer(draft(exchange))
 
     expect(await allRows()).toEqual([out, into])
-    expect(out).toMatchObject({ wallet_id: 'dollars', amount: -10_000, rate: 19.2 })
-    expect(into).toMatchObject({ wallet_id: 'cash', amount: 195_000, rate: 1 })
+    expect(out).toMatchObject({
+      wallet_id: 'dollars',
+      amount: -10_000,
+      rate: 19.2,
+      rate_typed: 0,
+    })
+    expect(into).toMatchObject({ wallet_id: 'cash', amount: 195_000, rate: 1, rate_typed: 0 })
     expect(into.transfer_id).toBe(out.transfer_id)
   })
 

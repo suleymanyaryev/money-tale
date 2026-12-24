@@ -17,7 +17,7 @@ import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
 import { readProduct, takeUsualUnit } from './products'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
-import type { Database } from './schema'
+import { appSchema, type Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
 
 /** 1 or 0. A refund has no column of its own (docs/adr/0004-the-amount-is-signed.md). */
@@ -30,6 +30,7 @@ export const transactionColumns = [
   'wallet_id as walletId',
   'amount',
   'rate',
+  'rate_typed as rateTyped',
   'category_id as categoryId',
   'item_id as itemId',
   'product_id as productId',
@@ -267,7 +268,7 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
     date: draft.date,
     wallet_id: draft.walletId,
     amount: sign * draft.amount,
-    rate,
+    ...rate,
     category_id: draft.categoryId,
     item_id: itemId,
     product_id: product?.id ?? null,
@@ -400,7 +401,7 @@ export async function changedTransaction(
     date,
     wallet_id: walletId,
     amount: sign * amount,
-    rate: await changedRate(tx, old, changes.rate, wallet.currency, date),
+    ...(await changedRate(tx, old, changes.rate, wallet.currency, date)),
     category_id: categoryId,
     item_id: itemId,
     product_id: productId,
@@ -417,34 +418,25 @@ export async function changedTransaction(
   }
 }
 
-export async function writeRow(tx: WriteTx, row: Database['transactions']) {
+/** From the schema, so that a new column is in every write of a row. */
+const storedColumns = appSchema.props.local_transactions.columns.map(
+  ({ name }) => name as Exclude<keyof Database['transactions'], 'id'>,
+)
+
+export async function insertRow(tx: WriteTx, row: Database['transactions']) {
+  const columns = ['id' as const, ...storedColumns]
   await tx.execute(
-    'UPDATE transactions SET date = ?, wallet_id = ?, amount = ?, rate = ?, category_id = ?, item_id = ?, product_id = ?, note = ?, to_finish = ?, updated_at = ?, event_id = ?, shop_id = ?, price_before_discount = ?, quantity = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, period_start = ?, period_end = ?, original_amount = ?, original_currency = ? WHERE id = ?',
-    [
-      row.date,
-      row.wallet_id,
-      row.amount,
-      row.rate,
-      row.category_id,
-      row.item_id,
-      row.product_id,
-      row.note,
-      row.to_finish,
-      row.updated_at,
-      row.event_id,
-      row.shop_id,
-      row.price_before_discount,
-      row.quantity,
-      row.unit_id,
-      row.size_quantity,
-      row.size_unit_id,
-      row.period_start,
-      row.period_end,
-      row.original_amount,
-      row.original_currency,
-      row.id,
-    ],
+    `INSERT INTO transactions (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+    columns.map((column) => row[column]),
   )
+}
+
+export async function writeRow(tx: WriteTx, row: Database['transactions']) {
+  const assignments = storedColumns.map((column) => `${column} = ?`).join(', ')
+  await tx.execute(`UPDATE transactions SET ${assignments} WHERE id = ?`, [
+    ...storedColumns.map((column) => row[column]),
+    row.id,
+  ])
 }
 
 async function changedCategory(tx: WriteTx, old: Database['transactions'], id: string | null) {
@@ -884,6 +876,7 @@ export const newRow = async (
   wallet_id: wallet.id,
   amount,
   rate: await rateOn(tx, wallet.currency, date),
+  rate_typed: 0,
   category_id: categoryId,
   item_id: null,
   product_id: null,
@@ -907,40 +900,6 @@ export const newRow = async (
   transfer_id: transferId,
 })
 
-export async function insertRow(tx: WriteTx, row: Database['transactions']) {
-  await tx.execute(
-    'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, product_id, note, to_finish, created_at, updated_at, event_id, shop_id, receipt_id, position, price_before_discount, quantity, unit_id, size_quantity, size_unit_id, period_start, period_end, original_amount, original_currency, transfer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [
-      row.id,
-      row.date,
-      row.wallet_id,
-      row.amount,
-      row.rate,
-      row.category_id,
-      row.item_id,
-      row.product_id,
-      row.note,
-      row.to_finish,
-      row.created_at,
-      row.updated_at,
-      row.event_id,
-      row.shop_id,
-      row.receipt_id,
-      row.position,
-      row.price_before_discount,
-      row.quantity,
-      row.unit_id,
-      row.size_quantity,
-      row.size_unit_id,
-      row.period_start,
-      row.period_end,
-      row.original_amount,
-      row.original_currency,
-      row.transfer_id,
-    ],
-  )
-}
-
 export function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {
   return tx.execute(`INSERT INTO ${table} (id, transaction_id, ${column}) VALUES (?, ?, ?)`, [
     link.id,
@@ -949,14 +908,16 @@ export function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow)
   ])
 }
 
+type RateColumns = Pick<Database['transactions'], 'rate' | 'rate_typed'>
+
 async function givenRateOrListed(
   tx: WriteTx,
   given: number | null | undefined,
   currency: CurrencyCode,
   date: string,
-) {
+): Promise<RateColumns> {
   if (given === undefined || given === null) {
-    return rateOn(tx, currency, date)
+    return { rate: await rateOn(tx, currency, date), rate_typed: 0 }
   }
 
   if (!Number.isFinite(given) || given <= 0) {
@@ -965,49 +926,27 @@ async function givenRateOrListed(
   if ((await readMainCurrency(tx)) === currency) {
     throw new IntegrityError(mainRateReason(currency))
   }
-  return given
+  return { rate: given, rate_typed: 1 }
 }
 
+/** A typed rate stays on a new date, but not in another currency, as it was a rate of the old one. */
 async function changedRate(
   tx: WriteTx,
   old: Database['transactions'],
   given: number | null | undefined,
   currency: CurrencyCode,
   date: string,
-) {
-  return given === undefined && (await keepsOldRate(tx, old, currency, date))
-    ? old.rate
-    : givenRateOrListed(tx, given, currency, date)
-}
-
-/** Nothing stored says that a rate was typed. One that is not the list's for the old date was. */
-async function keepsOldRate(
-  tx: WriteTx,
-  old: Database['transactions'],
-  currency: CurrencyCode,
-  date: string,
-) {
-  const { currency: oldCurrency } = await readWallet(tx, old.wallet_id, false)
-  return (
-    currency === oldCurrency &&
-    (date === old.date || old.rate !== (await listedRate(tx, currency, old.date)))
-  )
+): Promise<RateColumns> {
+  if (given === undefined && (date === old.date || old.rate_typed)) {
+    const { currency: oldCurrency } = await readWallet(tx, old.wallet_id, false)
+    if (currency === oldCurrency) {
+      return { rate: old.rate, rate_typed: old.rate_typed }
+    }
+  }
+  return givenRateOrListed(tx, given, currency, date)
 }
 
 export async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) {
-  const rate = await listedRate(tx, currency, date)
-  if (rate === undefined) {
-    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-    })
-    throw new IntegrityError(`No ${currency} rate on ${day}`)
-  }
-  return rate
-}
-
-/** Missing when the list has none for the date. */
-async function listedRate(tx: WriteTx, currency: CurrencyCode, date: string) {
   if ((await readMainCurrency(tx)) === currency) {
     return 1
   }
@@ -1015,5 +954,12 @@ async function listedRate(tx: WriteTx, currency: CurrencyCode, date: string) {
     'SELECT rate FROM rates WHERE currency = ? AND start_date <= ? ORDER BY start_date DESC LIMIT 1',
     [currency, date],
   )
-  return found?.rate
+  if (!found) {
+    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+    })
+    throw new IntegrityError(`No ${currency} rate on ${day}`)
+  }
+  return found.rate
 }

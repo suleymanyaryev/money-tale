@@ -7,6 +7,7 @@ const row = (id: string, date: string, amount: number, rate = 1): MonthTransacti
   walletId: 'w',
   amount,
   rate,
+  rateTyped: 0,
   categoryId: null,
   itemId: null,
   productId: null,

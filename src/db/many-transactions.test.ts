@@ -569,9 +569,15 @@ describe('changing the other fields of many', () => {
   it('takes the rate of the new date, keeps a typed one, and undo brings both back', async () => {
     const listed = await addTransaction(draft('listed', { walletId: 'usd' }))
     const typed = await addTransaction(draft('typed', { walletId: 'usd', rate: 21 }))
+    const asListed = await addTransaction(draft('as listed', { walletId: 'usd', rate: 19.6 }))
     const before = await stored()
-    const { changed } = await changeMany([listed.id, typed.id], { date: '2026-12-02' })
-    expect(await rowsOf(listed.id, typed.id)).toMatchObject([{ rate: 19.5 }, { rate: 21 }])
+    const ids = [listed.id, typed.id, asListed.id]
+    const { changed } = await changeMany(ids, { date: '2026-12-02' })
+    expect(await rowsOf(...ids)).toMatchObject([
+      { rate: 19.5, rate_typed: 0 },
+      { rate: 21, rate_typed: 1 },
+      { rate: 19.6, rate_typed: 1 },
+    ])
     await undoChangeMany(changed)
     expect(await stored()).toEqual(before)
   })

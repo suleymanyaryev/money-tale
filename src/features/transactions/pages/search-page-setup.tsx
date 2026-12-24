@@ -255,6 +255,7 @@ export const row = (id: string, date: string, note: string, extra: Partial<Row> 
   walletId: 'cash',
   amount: -1000,
   rate: 1,
+  rateTyped: 0,
   categoryId: 'taxi',
   itemId: null,
   productId: null,

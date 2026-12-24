@@ -7,6 +7,7 @@ export const outHalf: ListedTransaction = {
   walletId: 'cash',
   amount: -52_000,
   rate: 1,
+  rateTyped: 0,
   categoryId: 'transfer',
   itemId: null,
   productId: null,

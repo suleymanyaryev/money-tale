@@ -61,6 +61,7 @@ const baseRow: GridRow = {
   priceBeforeDiscount: null,
   refund: false,
   rate: null,
+  rateTyped: false,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -638,6 +639,7 @@ describe('the text of a cell', () => {
     priceBeforeDiscount: null,
     refund: false,
     rate: null,
+    rateTyped: false,
     quantity: null,
     unitId: null,
     sizeQuantity: null,
@@ -759,15 +761,24 @@ describe('the refund mark in the More cell', () => {
 
 describe('the rate of a row', () => {
   const inDollars = { ...lists, currency: 'USD' as const, batchDate: '2026-12-18' }
-  const typed = { ...baseRow, rate: 19.5 }
+  const typed = { ...baseRow, rate: 19.5, rateTyped: true }
 
-  it('is written in More only when it is not the one of the list for the day of the row', () => {
+  it('is written in More only when it was typed, also when it equals the list', () => {
     expect(cellText({ ...typed, toFinish: true }, 'more', inDollars)).toBe('rate:19.5 ?')
-    expect(cellText({ ...typed, rate: 19.2 }, 'more', inDollars)).toBe('')
-    expect(cellText({ ...typed, rate: 19.2, date: '2026-12-21' }, 'more', inDollars)).toBe(
-      'date:2026-12-21 rate:19.2',
+    expect(cellText({ ...typed, rate: 19.2 }, 'more', inDollars)).toBe('rate:19.2')
+    expect(cellText({ ...typed, rateTyped: false }, 'more', inDollars)).toBe('')
+  })
+
+  it('from the list is left as it is by a More with no rate, on a saved row', () => {
+    const listed = { ...typed, rateTyped: false }
+    expect(readCell('more', '?', inDollars, listed)).not.toHaveProperty('change.rate')
+    expect(readCell('more', '?', { ...inDollars, onReceipt: true }, listed)).not.toHaveProperty(
+      'change.rate',
     )
-    expect(cellText({ ...typed, rate: 1 }, 'more', { ...lists, batchDate: '2026-12-18' })).toBe('')
+    expect(readCell('more', 'rate:19,5', inDollars, listed)).toMatchObject({
+      change: { rate: 19.5 },
+    })
+    expect(readCell('more', '?', inDollars, typed)).toMatchObject({ change: { rate: null } })
   })
 
   it('is read from More, and a missing one asks for the one of the list', () => {

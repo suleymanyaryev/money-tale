@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listRate, typedRateText, type RateList } from './list-rate'
+import { listRate, type RateList } from './list-rate'
 
 const rates: RateList = {
   main: 'TMT',
@@ -19,15 +19,5 @@ describe('the rate of the list', () => {
     ['USD', '2026-11-30', undefined],
   ] as const)('of %s on %s is %s', (currency, date, rate) => {
     expect(listRate(rates, currency, date)).toBe(rate)
-  })
-})
-
-describe('the rate of a row as typed', () => {
-  it('is written only when it is not the one of the list for the date of the row', () => {
-    expect(typedRateText({ rate: 19.2, date: '2026-12-18' }, 'USD', rates)).toBe('')
-    expect(typedRateText({ rate: 19.2, date: '2026-12-21' }, 'USD', rates)).toBe('rate:19.2')
-    expect(typedRateText({ rate: 19.5, date: '2026-11-01' }, 'USD', rates)).toBe('rate:19.5')
-    expect(typedRateText({ rate: 1, date: '2026-12-18' }, 'TMT', rates)).toBe('')
-    expect(typedRateText({ rate: null, date: '2026-12-18' }, 'USD', rates)).toBe('')
   })
 })

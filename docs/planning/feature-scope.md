@@ -111,6 +111,7 @@ Rules:
 - The main currency is locked once any transaction exists.
 - Rates are never fetched. The official rate is far from the rate the user really gets.
 - A new transaction takes the rate valid on its date, unless another one is typed on it. It keeps that rate; changing a rate later never changes old transactions.
+- A rate typed on a transaction stays when its date changes, also when it equals mine for that date. One from my list follows the new date. Clearing a typed rate takes mine for the date again, and so does moving the transaction to a wallet of another currency.
 - Saving an exchange transfer offers to make its rate the current one.
 - An original amount is never in the wallet's own currency. A wallet with the currency of a stored original amount is refused, also when it comes from a receipt header.
 - Reports convert each transaction with its own stored rate. The total of all wallet balances, and the debt totals, use today's rate.

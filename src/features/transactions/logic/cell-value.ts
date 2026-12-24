@@ -8,7 +8,7 @@ import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
-import { typedRateText, type RateList } from './list-rate'
+import type { RateList } from './list-rate'
 import { readMarkerCell } from './marker-cell'
 import { readMoreWords, readOriginal, readOriginalOrDate } from './more-words'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
@@ -109,6 +109,8 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   refund: boolean
   /** The stored one. Until the row is saved, only one that was typed. */
   rate: number | null
+  /** Only a typed rate is written as `rate:`. */
+  rateTyped: boolean
   /** The row stands for all the rows of this transfer, and its other values are those of the out half. */
   transfer?: Transfer
   /** Only the header of a receipt has one. */
@@ -369,14 +371,15 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
  * for, but a missing date keeps the day and a missing `rate:` puts back the rate of the list. A
  * folded grid adds `^`.
  */
-function readOrdinaryMore(typed: string, lists: NamedLists): CellReading {
+function readOrdinaryMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const cleared: CellChange = {
     toFinish: false,
     priceBeforeDiscount: null,
     ...noPeriod,
     ...noOriginal,
     refund: false,
-    rate: null,
+    // A saved rate from the list stays as it is, also once the list was corrected.
+    ...(!(row.saved && row.rateTyped === false) && { rate: null }),
   }
   const words = typed.split(/\s+/).filter(Boolean)
   const shopWords = words.filter((word) => word.startsWith('shop:'))
@@ -406,7 +409,7 @@ function readOrdinaryMore(typed: string, lists: NamedLists): CellReading {
 }
 
 /** The receipt sets the date and the shop, so neither goes here and a missing one clears nothing. */
-function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
+function readMoreOnReceipt(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const reason = typed
     .split(/\s+/)
     .map((word) => setOnReceipt(word))
@@ -414,7 +417,7 @@ function readMoreOnReceipt(typed: string, lists: NamedLists): CellReading {
   if (reason) {
     return { ok: false, reason }
   }
-  const reading = readOrdinaryMore(typed, lists)
+  const reading = readOrdinaryMore(typed, lists, row)
   return reading.ok ? { ok: true, change: { ...reading.change, shopId: undefined } } : reading
 }
 
@@ -428,11 +431,11 @@ function readerOfMore(row: RowValues, { onReceipt }: NamedLists) {
 function readMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const read = readerOfMore(row, lists)
   if (!lists.folded) {
-    return read(typed, lists)
+    return read(typed, lists, row)
   }
   // The note runs to the end, as in the quick line, so its words are not read.
   const [words] = typed.split(';', 1)
-  const reading = read(words!, lists)
+  const reading = read(words!, lists, row)
   const note = typed.slice(words!.length + 1).trim()
   return reading.ok ? { ok: true, change: { ...reading.change, note } } : reading
 }
@@ -462,7 +465,7 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
   if (word === '!refund' && !earlier.refund) {
     return { ok: true, change: { refund: true } }
   }
-  if (word.startsWith('rate:') && earlier.rate === null) {
+  if (word.startsWith('rate:') && !earlier.rate) {
     return rateChange(readRate(word, lists.currency, lists.rates.main))
   }
   return readOriginalOrDate(word, earlier, lists) ?? { ok: false, reason: onlyInMore(lists) }
@@ -616,7 +619,7 @@ function moreText(row: GridRow, lists: NamedLists) {
   const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
   const price = beforeDiscountText(row, lists.currency)
   const period = periodText(row)
-  const rate = typedRateText(row, lists.currency, lists.rates)
+  const rate = row.rateTyped && `rate:${row.rate}`
   const event = lists.folded ? eventText(row.eventId, lists.events) : ''
   const note = lists.folded && row.note && `; ${row.note}`
   return [

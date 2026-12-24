@@ -366,6 +366,34 @@ describe('restoreBackup', () => {
     expect(Object.values(others).flat()).toEqual([])
   })
 
+  it('holds that a rate was typed, and reads a file without it as not typed', async () => {
+    await setMainCurrency('TMT')
+    const dollars = await saveWallet({ name: 'Dollars', currency: 'USD', openingBalance: 0 })
+    await addTransaction({
+      date: '2026-12-10',
+      walletId: dollars,
+      amount: 500,
+      rate: 19.5,
+      categoryId: null,
+      itemId: null,
+      personIds: [],
+      eventId: null,
+      shopId: null,
+      tagIds: [],
+      note: '',
+      toFinish: false,
+    })
+    const file = await backUp()
+
+    await newDatabase()
+    await restoreBackup(file)
+    expect(await everyRow()).toMatchObject({ transactions: [{ rate_typed: 1 }] })
+
+    delete file.tables.transactions![0]!.rate_typed
+    await restoreBackup(file)
+    expect(await everyRow()).toMatchObject({ transactions: [{ rate_typed: null }] })
+  })
+
   const later = [...migrations, mark(last + 1), mark(last + 2)]
 
   it('runs the later migrations over a file of a lower version, and none it has had', async () => {

@@ -60,6 +60,7 @@ export const appSchema = new Schema({
    * `amount` is signed whole minor units of the wallet's currency: plus for an income category,
    * minus for an expense one or none. `rate` is the main currency per one unit of that currency,
    * copied when the line was saved, `1` in the main currency. `date` is a calendar day.
+   * `rate_typed` is 1 when the user typed `rate`, and 0 or empty when it came from the rate list.
    * `position` is the line's place in its receipt. Both it and `receipt_id` are empty outside one.
    * `price_before_discount` has the sign of `amount` and is further from zero.
    * `original_amount` has it too, and is minor units of `original_currency`. Both are filled or empty.
@@ -95,6 +96,7 @@ export const appSchema = new Schema({
       original_amount: column.integer,
       original_currency: column.text,
       transfer_id: column.text,
+      rate_typed: column.integer,
     },
     {
       date: ['date'],
@@ -269,6 +271,7 @@ export interface Database {
     original_amount: number | null
     original_currency: CurrencyCode | null
     transfer_id: string | null
+    rate_typed: number | null
   }
   items: {
     id: string

@@ -323,6 +323,7 @@ function saved(
     walletId: input.walletId,
     amount: sign * input.amount,
     rate: input.rate ?? 1,
+    rateTyped: input.rate ? 1 : 0,
     categoryId: input.categoryId,
     itemId: input.itemId ?? null,
     productId: input.productId ?? null,
@@ -1050,6 +1051,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   walletId,
   amount,
   rate: 1,
+  rateTyped: 0,
   categoryId: null,
   productId: null,
   personIds: '[]',
@@ -3945,7 +3947,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
   })
 
@@ -4049,7 +4050,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
     expect(grid().textContent).toContain('shop:Ak_gaya')
 
@@ -4063,7 +4063,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
   })
 
@@ -4088,7 +4087,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
     expect(grid().textContent).not.toContain('was:')
   })
@@ -4697,7 +4695,7 @@ describe('the rate of one transaction', () => {
       { currency: 'USD', rate: 19.2, startDate: '2026-12-18' },
     ]
     stored.rows = [
-      entry('typed', '2026-12-18', 'usd', -1000, { rate: 19.5, note: 'lunch' }),
+      entry('typed', '2026-12-18', 'usd', -1000, { rate: 19.5, rateTyped: 1, note: 'lunch' }),
       entry('listed', '2026-12-17', 'usd', -500, { rate: 19, note: 'tea' }),
       entry('main', '2026-12-18', 'cash', -2000, { note: 'bus' }),
     ]
@@ -4742,7 +4740,7 @@ describe('the rate of one transaction', () => {
     expect(within(pane()).getByText(/^5\.00 \$Dollars date:2026-12-17/)).toBeTruthy()
   })
 
-  it('is in the More cell only when it is not the rate of the list for the day of the row', async () => {
+  it('is in the More cell only when it was typed', async () => {
     const user = userEvent.setup()
     useBatch.setState({ ids: ['listed', 'typed'] })
     render(<WithCommands />)

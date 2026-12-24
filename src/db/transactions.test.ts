@@ -1094,17 +1094,49 @@ describe('the rate of one transaction', () => {
     expect(await tx.getAll('SELECT * FROM transactions')).toEqual([before])
   })
 
-  it('is kept through a date change when it differs from the list, and follows the list when it equals it', async () => {
+  it('is kept through a date change when it was typed, also when it equals the list', async () => {
     await insertUsdRate(19.2, '2026-12-01')
     await insertUsdRate(20, '2026-12-20')
     const typed = await addTransaction(inDollars({ rate: 19.5 }))
+    const asListed = await addTransaction(inDollars({ rate: 19.2 }))
     const listed = await addTransaction(inDollars())
 
-    await changeTransaction(typed.id, { date: '2026-12-21' })
-    await changeTransaction(listed.id, { date: '2026-12-21' })
+    for (const { id } of [typed, asListed, listed]) {
+      await changeTransaction(id, { date: '2026-12-21' })
+    }
 
     expect(await stored(typed.id)).toMatchObject({ rate: 19.5, date: '2026-12-21' })
+    expect(await stored(asListed.id)).toMatchObject({ rate: 19.2, date: '2026-12-21' })
     expect(await stored(listed.id)).toMatchObject({ rate: 20, date: '2026-12-21' })
+  })
+
+  it('follows the list to a new date when it came from there, also after the list was corrected', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    await insertUsdRate(20, '2026-12-20')
+    const { id } = await addTransaction(inDollars())
+    await tx.execute('UPDATE rates SET rate = 19.3 WHERE start_date = ?', ['2026-12-01'])
+
+    await changeTransaction(id, { date: '2026-12-21' })
+
+    expect(await stored(id)).toMatchObject({ rate: 20 })
+  })
+
+  it('is marked as typed until it is cleared or the wallet is of another currency', async () => {
+    await insertUsdRate(19.2, '2026-12-01')
+    await insertWallet('wallet-usd-2', 'USD')
+    const { id } = await addTransaction(inDollars())
+    const mark = async () => (await stored(id))!.rate_typed
+
+    expect(await mark()).toBe(0)
+    await changeTransaction(id, { rate: 19.5 })
+    expect(await mark()).toBe(1)
+    await changeTransaction(id, { note: 'x', walletId: 'wallet-usd-2' })
+    expect(await mark()).toBe(1)
+    await changeTransaction(id, { rate: null })
+    expect(await mark()).toBe(0)
+    await changeTransaction(id, { rate: 19.5 })
+    await changeTransaction(id, { walletId: seed.tmtWallet })
+    expect(await mark()).toBe(0)
   })
 
   it('is kept in another wallet of the same currency, and taken from the list in one of another', async () => {
@@ -1124,6 +1156,12 @@ describe('the rate of one transaction', () => {
     await changeTransaction(id, { rate: 21 })
     await changeTransaction(id, { walletId: seed.tmtWallet })
     expect(await stored(id)).toMatchObject({ rate: 1 })
+  })
+
+  it('is still typed once a deleted transaction is restored', async () => {
+    const { id } = await addTransaction(inDollars({ rate: 19.5 }))
+    await restoreTransaction(await deleteTransaction(id))
+    expect(await stored(id)).toMatchObject({ rate: 19.5, rate_typed: 1 })
   })
 
   it('goes back to the rate of the list for the date of the row when it is cleared', async () => {

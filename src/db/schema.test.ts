@@ -88,6 +88,7 @@ const released: Record<string, { view: string; columns: Record<string, string> }
       original_amount: 'INTEGER',
       original_currency: 'TEXT',
       transfer_id: 'TEXT',
+      rate_typed: 'INTEGER',
     },
   },
   local_items: {

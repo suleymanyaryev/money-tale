@@ -8,6 +8,7 @@ const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransactio
   walletId: 'cash',
   amount: -100,
   rate: 1,
+  rateTyped: 0,
   categoryId: null,
   itemId: null,
   productId: null,
