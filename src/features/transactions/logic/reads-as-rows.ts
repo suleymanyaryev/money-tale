@@ -26,7 +26,7 @@ const rowsOfList: Record<NewName['list'], string[]> = {
 export function markNewRows(rows: ReadsAsField[], newNames: NewName[]): ReadsAsField[] {
   const fields = new Set(newNames.flatMap(({ list }) => rowsOfList[list]))
   return rows.map((row) =>
-    fields.has(row.field) && row.source === 'typed' ? { ...row, source: 'new', warn: true } : row,
+    fields.has(row.field) && row.source === 'typed' ? { ...row, source: 'new' } : row,
   )
 }
 

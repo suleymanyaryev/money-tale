@@ -275,6 +275,8 @@ Layout:
 
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
+- Beside the quick line, "Reads as" shows a cell per field in three columns, and the two are as tall as each other; the quick line scrolls its own text. Where the quick line would be too narrow, "Reads as" drops below it, and on a phone it has two columns.
+- The colour of a value in "Reads as" says whether it was typed, filled in or is new, and its tooltip says from where. Warnings and reasons stand under the hint text below the two.
 - A row's fields: item or product, quantity, unit, size, price per unit, amount, category, wallet, people, tags, event, note, and one "More" field.
 - The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
 - Beside them, Per unit shows the amount divided by the quantity, and a price typed there gives the amount. Last shows the last price before that row and how much this one is above or below it. It cannot be edited, and the keys pass over it. The shop and date it comes from show under the grid.
@@ -311,6 +313,8 @@ Suggestions:
 - Suggestions show while typing, in the quick line, in a cell and in the header fields of a receipt. They open in a popover, so nothing on the page moves. Up and Down choose; Tab or Enter takes the chosen one; Esc closes them and keeps the text.
 - Products and items are suggested together, in groups, a product with its item and its usual unit and size.
 - The last price shows inside the quick line, after the typed text. Tab takes the proposed amount when no suggestions are open; an empty amount cell suggests it too.
+- In the quick line, Enter saves every line and Shift+Enter breaks the line at the cursor, also while suggestions are open.
+- "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
 

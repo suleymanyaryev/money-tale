@@ -1,4 +1,4 @@
-import { expect, mocked, userEvent } from 'storybook/test'
+import { expect, mocked, screen, userEvent } from 'storybook/test'
 import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { Purchase } from '../logic/last-price'
@@ -49,27 +49,137 @@ const meta = preview.meta({
     useBatch.setState({ ids: [], empty: {} })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
-  // At the foot, as on the page, with room above for the suggestions.
+  // At the foot, as on the page, with room above for the suggestions. Wide enough for the quick
+  // line and "Reads as" side by side.
   decorators: [
     (Story) => (
       <div className="flex min-h-dvh items-end">
-        <div className="w-[900px]">{Story()}</div>
+        <div className="w-[960px]">{Story()}</div>
       </div>
     ),
   ],
   parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'desktop' } },
 })
 
-export const EmptyBatchWithExamples = meta.story({
+const boxes = () => ({
+  input: screen.getByRole('textbox', { name: 'Quick line' }),
+  readsAs: screen.getByRole('region', { name: 'Reads as' }),
+})
+
+async function expectSideBySide() {
+  const { input, readsAs } = boxes()
+  const line = input.getBoundingClientRect()
+  const reads = readsAs.getBoundingClientRect()
+  await expect(reads.left).toBeGreaterThan(line.right)
+  await expect([reads.top, reads.height]).toEqual([line.top, line.height])
+  await expect(readsAs.scrollHeight).toBe(readsAs.clientHeight)
+}
+
+export const EmptyBatch = meta.story({
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('list', { name: 'Example lines' })).toBeVisible()
+    await expectSideBySide()
+    await expect(canvas.queryByRole('list', { name: 'Example lines' })).toBeNull()
+  },
+})
+
+export const WithTheExamplesOpen = meta.story({
+  play: async ({ canvas }) => {
+    const link = canvas.getByRole('button', { name: 'Examples' })
+    const { input } = boxes()
+    const before = input.getBoundingClientRect()
+    await userEvent.click(link)
+    const examples = canvas.getByRole('list', { name: 'Example lines' })
+    await expect(examples.getBoundingClientRect().bottom).toBeLessThanOrEqual(before.top)
+    await expect(input.getBoundingClientRect().top).toBe(before.top)
+    await userEvent.click(link)
+    await expect(canvas.queryByRole('list', { name: 'Example lines' })).toBeNull()
+    await userEvent.click(link)
   },
 })
 
 export const ALineThatIsRead = meta.story({
   args: { initialText: '/taxi 20+15 $card ; at the door' },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Enter saves the line · Esc clears it')).toBeVisible()
+    const hint = canvas.getByRole('status')
+    await expect(hint).toHaveTextContent(
+      'Enter saves · Shift+Enter a new line · Esc clears the line',
+    )
+    await expectSideBySide()
+    // Nothing under the hint but the padding of the whole.
+    const { bottom } = boxes().input.parentElement!.parentElement!.getBoundingClientRect()
+    await expect(bottom - hint.getBoundingClientRect().bottom).toBeLessThan(2)
+  },
+})
+
+export const ARefusedPiece = meta.story({
+  args: { initialText: '/mango 20' },
+  play: async ({ canvas }) => {
+    const reason = canvas.getByText(/No category “mango”/)
+    await expect(reason).toBeVisible()
+    await expect(reason.getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByRole('status').getBoundingClientRect().bottom,
+    )
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
+    await expectSideBySide()
+  },
+})
+
+export const AWarning = meta.story({
+  args: { initialText: '@wife @Wife 20' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('@Wife twice, kept once')).toBeVisible()
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+  },
+})
+
+const everyField =
+  'potato x2 pack 185 was:210 period:2026-06..2026-11 orig:50usd !refund @wife #home-ag ; the sacks'
+
+export const SixLinesAndEveryOptionalField = meta.story({
+  args: { initialText: `1\n2\n3\n4\n5\n6\n7\n${everyField}` },
+  play: async ({ canvas }) => {
+    const { input, readsAs } = boxes()
+    // Without a click, which would put the cursor on another line.
+    input.focus()
+    await expect(canvas.getByText('Original amount')).toBeVisible()
+    await expect(input.scrollHeight).toBeGreaterThan(input.clientHeight)
+    await expectSideBySide()
+    const { height } = readsAs.getBoundingClientRect()
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+    await userEvent.keyboard('{Backspace}')
+    await expect(readsAs.getBoundingClientRect().height).toBe(height)
+  },
+})
+
+export const TooNarrowForBoth = meta.story({
+  args: { initialText: '/taxi 20' },
+  decorators: [(Story) => <div className="w-[700px]">{Story()}</div>],
+  play: async () => {
+    const { input, readsAs } = boxes()
+    const line = input.getBoundingClientRect()
+    const reads = readsAs.getBoundingClientRect()
+    await expect(reads.top).toBeGreaterThan(line.bottom)
+    await expect(reads.left).toBe(line.left)
+    await expect(reads.width).toBeLessThan(line.width)
+  },
+})
+
+export const OnAPhone = meta.story({
+  args: { initialText: '/mango 20' },
+  globals: { viewport: { value: 'mobile2' } },
+  decorators: [(Story) => <div className="w-[390px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    const { input, readsAs } = boxes()
+    const [product, item, quantity] = ['Product', 'Item', 'Quantity'].map((field) =>
+      canvas.getByText(field).getBoundingClientRect(),
+    )
+    await expect(item!.top).toBe(product!.top)
+    await expect(quantity!.top).toBeGreaterThan(product!.top)
+    // The reason stays with the quick line, above "Reads as".
+    const reason = canvas.getByText(/No category/).getBoundingClientRect()
+    await expect(reason.top).toBeGreaterThan(input.getBoundingClientRect().bottom)
+    await expect(readsAs.getBoundingClientRect().top).toBeGreaterThan(reason.bottom)
   },
 })
 
@@ -108,9 +218,11 @@ export const SuggestionsMoveNothing = meta.story({
         const { x, y, width, height } = element.getBoundingClientRect()
         return { x, y, width, height }
       })
+    // A reason under the hint text moves both up, which is not the popover's doing.
+    const sizes = () => places().map(({ x, width, height }) => ({ x, width, height }))
     // Something typed already, as the examples go with the first letter.
     await userEvent.type(input, '5 ')
-    const before = places()
+    const before = sizes()
     for (const [name, option] of [
       ['pot', 'Potato'],
       ['pers', /^Persil 3kg/],
@@ -125,25 +237,27 @@ export const SuggestionsMoveNothing = meta.story({
       await userEvent.type(input, name)
       await expect(canvas.getByRole('option', { name: option })).toBeVisible()
       const popover = canvas.getByRole('listbox').parentElement!.getBoundingClientRect()
-      await expect(popover.width).toBe(before[0]!.width)
-      await expect(popover.bottom).toBeLessThanOrEqual(before[0]!.y)
+      const open = places()
+      await expect(popover.width).toBe(open[0]!.width)
+      await expect(popover.bottom).toBeLessThanOrEqual(open[0]!.y)
       await expect(popover.top).toBeGreaterThanOrEqual(0)
-      await expect(places()).toEqual(before)
+      await expect(sizes()).toEqual(before)
       await expect(input).toHaveFocus()
       await userEvent.keyboard('{Escape}')
       await expect(canvas.queryByRole('listbox')).toBeNull()
-      await expect(places()).toEqual(before)
+      await expect(places()).toEqual(open)
       await userEvent.type(input, '{Backspace}'.repeat(name.length))
     }
     await userEvent.type(input, 'x2 pack potato ')
     await expect(canvas.getByText(/^last 150\.00/)).toBeVisible()
-    await expect(places()).toEqual(before)
+    await expect(sizes()).toEqual(before)
     await userEvent.type(input, '{Backspace}'.repeat('x2 pack potato '.length))
     await userEvent.type(input, 'ariel{ArrowUp}{Enter}')
     const item = canvas.getByRole('textbox', { name: 'Item of “ariel”' })
+    const creating = places()
     await userEvent.type(item, 'pow')
     await expect(canvas.getByRole('option', { name: 'Washing powder' })).toBeVisible()
-    await expect(places()).toEqual(before)
+    await expect(places()).toEqual(creating)
     await userEvent.keyboard('{Escape}')
     await expect(input).toHaveFocus()
   },
@@ -168,6 +282,25 @@ export const ARefusedPieceIsSelected = meta.story({
   },
 })
 
+export const ARefusedPieceComesIntoView = meta.story({
+  args: {
+    initialText: Array.from(
+      { length: 12 },
+      () => '/nosuch 20 ; a note that goes on well past the right edge of the quick line',
+    ).join('\n'),
+  },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'Quick line' })
+    input.focus()
+    input.scrollTo(input.scrollWidth, input.scrollHeight)
+    await expect(Math.min(input.scrollLeft, input.scrollTop)).toBeGreaterThan(0)
+    await userEvent.keyboard('{Enter}')
+    await expect(await canvas.findByText(/^0 saved, 12 left\./)).toBeVisible()
+    await expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe('/nosuch')
+    await expect([input.scrollLeft, input.scrollTop]).toEqual([0, 0])
+  },
+})
+
 export const SeveralLines = meta.story({
   args: { initialText: '/mango 4\n/groceries 12.50\n$safe 30 ; paid at the door' },
   play: async ({ canvas }) => {
@@ -177,7 +310,7 @@ export const SeveralLines = meta.story({
   },
 })
 
-export const MoreLinesThanItGrowsTo = meta.story({
+export const MoreLinesThanItShows = meta.story({
   args: { initialText: Array.from({ length: 10 }, (_, at) => `mango ${at + 1}`).join('\n') },
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
@@ -238,8 +371,9 @@ export const LastPriceOnTheSecondLine = meta.story({
   play: async ({ canvas }) => {
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
     const hint = canvas.getByText(/^last 150\.00/).getBoundingClientRect()
-    const { bottom } = input.getBoundingClientRect()
-    await expect(hint.bottom).toBeLessThan(bottom)
-    await expect(hint.top).toBeGreaterThan(bottom - 40)
+    const { top } = input.getBoundingClientRect()
+    // Lines are 24px high.
+    await expect(hint.top).toBeGreaterThan(top + 24)
+    await expect(hint.bottom).toBeLessThan(top + 72)
   },
 })

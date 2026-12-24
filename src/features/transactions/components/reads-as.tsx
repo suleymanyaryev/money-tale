@@ -157,7 +157,6 @@ export function ReadsAs({ text, reading, wallets, categories, rates, ...known }:
   if (transferFields) {
     return (
       <ReadsAsBox
-        text={text}
         reading={reading}
         rows={transferRows(transferFields, wallets, names.tags, rates)}
       />
@@ -168,9 +167,7 @@ export function ReadsAs({ text, reading, wallets, categories, rates, ...known }:
   }
   const { values, sources } = fields
   if (isDebt(values)) {
-    return (
-      <ReadsAsBox text={text} reading={reading} rows={debtRows(fields, wallets, names, rates)} />
-    )
+    return <ReadsAsBox reading={reading} rows={debtRows(fields, wallets, names, rates)} />
   }
   const typed = text.trim() !== ''
   const item = items.find(({ id }) => id === values.itemId)
@@ -228,5 +225,5 @@ export function ReadsAs({ text, reading, wallets, categories, rates, ...known }:
     },
   ]
 
-  return <ReadsAsBox text={text} reading={reading} rows={rows} />
+  return <ReadsAsBox reading={reading} rows={rows} />
 }
