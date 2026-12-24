@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -53,14 +53,14 @@ Every select in the app is the browser's own, through the shared `Select` primit
 
 **Acceptance criteria:**
 
-- [ ] At the desktop width no native `<select>` is drawn by `Select` or `Combobox`; below it, only native ones are.
-- [ ] Each of the eleven existing uses of `Select` saves the same value as before, shows its default value, and still shows its validation error.
-- [ ] Item parent and the three "Merge into" controls filter as the user types, and can be used with the keyboard alone.
-- [ ] Wallet options show each wallet's balance on the right.
-- [ ] With a popup open: Enter takes; Tab takes and lands on the next stop inside the same pane; Esc only closes; the prefix closes and arms. Each has a test.
-- [ ] Esc in an open popup inside a pane where Esc means "back" does not go back.
-- [ ] Both primitives have stories for closed, open, highlighted, chosen, disabled and invalid, and the stories pass in both themes with the accessibility checks.
-- [ ] `pnpm check` passes.
+- [x] At the desktop width no native `<select>` is drawn by `Select` or `Combobox`; below it, only native ones are.
+- [x] Each of the eleven existing uses of `Select` saves the same value as before, shows its default value, and still shows its validation error.
+- [x] Item parent and the three "Merge into" controls filter as the user types, and can be used with the keyboard alone.
+- [x] Wallet options show each wallet's balance on the right.
+- [x] With a popup open: Enter takes; Tab takes and lands on the next stop inside the same pane; Esc only closes; the prefix closes and arms. Each has a test.
+- [x] Esc in an open popup inside a pane where Esc means "back" does not go back.
+- [x] Both primitives have stories for closed, open, highlighted, chosen, disabled and invalid, and the stories pass in both themes with the accessibility checks.
+- [x] `pnpm check` passes.
 
 **Out of scope:**
 
@@ -68,3 +68,7 @@ Every select in the app is the browser's own, through the shared `Select` primit
 - A third form for phones, or filtering on phones.
 - Creating a new option from the combobox.
 - The calendar (08), the scrollbars (09) and the focus outlines (10).
+
+## Answer
+
+From the desktop width up, `Select` and the new `Combobox` in `src/shared/ui` draw Base UI controls; below it both draw the browser's own select, and `use-desktop.ts` says which width the window has. The parent of an item and the three "Merge into" controls are comboboxes, the other seven uses are selects, and the wallets of the settle and forgive forms show their balance on the right. The forms use a `Controller` and not `register`, because Base UI does not see a value that react-hook-form writes into its hidden input, and `use-popup.ts` holds what Tab and the prefix do to an open popup in a pane.
