@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None. The "new" colour is used once ticket 01 gives a new name.
 
@@ -64,16 +64,16 @@ What must keep working: the suggestions popover above the quick line, "Create pr
 **Acceptance criteria:**
 
 - [ ] At 1440px and wider the two sit side by side with equal heights; at 1100px "Reads as" is below the quick line
-- [ ] "Reads as" shows no scrollbar with every optional field on the line, and the quick line is as tall
-- [ ] With six lines typed, the quick line scrolls and "Reads as" keeps its height
-- [ ] No empty line under the hint text when there is no warning or reason; a refused piece shows its reason there
-- [ ] A value filled in from the top of the pane has the anchor colour, a typed one the ink colour
-- [ ] The example lines open and close from "Examples", and nothing is above an empty quick line
-- [ ] Shift+Enter adds a line with suggestions open and closed; Enter saves every readable line
-- [ ] On a phone the two stack and "Reads as" has two columns
-- [ ] Stories cover "Reads as" empty, filled, with a refused piece, with every optional field, as a transfer and as a debt, in both themes, and pass the accessibility checks
-- [ ] `feature-scope.md` and `docs/layouts/` say what changed, if they describe the old layout
-- [ ] `pnpm check` passes
+- [x] "Reads as" shows no scrollbar with every optional field on the line, and the quick line is as tall
+- [x] With six lines typed, the quick line scrolls and "Reads as" keeps its height
+- [x] No empty line under the hint text when there is no warning or reason; a refused piece shows its reason there
+- [x] A value filled in from the top of the pane has the anchor colour, a typed one the ink colour
+- [x] The example lines open and close from "Examples", and nothing is above an empty quick line
+- [x] Shift+Enter adds a line with suggestions open and closed; Enter saves every readable line
+- [x] On a phone the two stack and "Reads as" has two columns
+- [x] Stories cover "Reads as" empty, filled, with a refused piece, with every optional field, as a transfer and as a debt, in both themes, and pass the accessibility checks
+- [x] `feature-scope.md` and `docs/layouts/` say what changed, if they describe the old layout
+- [x] `pnpm check` passes
 
 **Out of scope:**
 
@@ -81,3 +81,7 @@ What must keep working: the suggestions popover above the quick line, "Create pr
 - A shorter form of the date in "Reads as"
 - The grid, the slip and the top row of the add pane
 - Variants A and C of the prototype
+
+## Answer
+
+Built as briefed, except that at 1440px "Reads as" is below the quick line: the pane leaves 826px, and three columns of 11rem beside 18rem need 878px. The two are side by side from about 1492px. What is worked out only from typed values has the "typed" colour.

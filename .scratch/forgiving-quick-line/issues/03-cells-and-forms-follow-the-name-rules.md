@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 01
 
@@ -39,17 +39,21 @@ A grid cell, the "More" cell, the header fields of a receipt's slip and the chan
 
 **Acceptance criteria:**
 
-- [ ] Typing an unknown item in an item cell and pressing Enter creates the item and keeps it in the row
-- [ ] The same for a person, tag, event and shop, in their cells or the "More" cell, in the slip's header and in the change form
-- [ ] With the item Potato, `pota` + Enter in an item cell takes Potato
-- [ ] `tax` in a category cell keeps Taxi; a start that fits two is refused and names both
-- [ ] An unknown category, wallet or unit is still refused
-- [ ] The search line and the advanced search create nothing
-- [ ] `feature-scope.md` says under "Suggestions" or the grid rules that these fields follow the quick line's name rules
-- [ ] Unit tests cover the cell readings, and `pnpm check` passes
+- [x] Typing an unknown item in an item cell and pressing Enter creates the item and keeps it in the row
+- [x] The same for a person, tag, event and shop, in their cells or the "More" cell, in the slip's header and in the change form
+- [x] With the item Potato, `pota` + Enter in an item cell takes Potato
+- [x] `tax` in a category cell keeps Taxi; a start that fits two is refused and names both
+- [x] An unknown category, wallet or unit is still refused
+- [x] The search line and the advanced search create nothing
+- [x] `feature-scope.md` says under "Suggestions" or the grid rules that these fields follow the quick line's name rules
+- [x] Unit tests cover the cell readings, and `pnpm check` passes
 
 **Out of scope:**
 
 - Creating a product or a unit from a cell
 - The quick line itself: tickets 01 and 02
 - The layout of the quick line and "Reads as"
+
+## Answer
+
+Built as briefed. The "More" cell takes `^` and `shop:` as before; it gained no `@` or `#`. In the change form, removing a tag or a person creates nothing.

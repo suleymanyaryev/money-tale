@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -51,14 +51,14 @@ Enter on a refused quick line:
 
 **Acceptance criteria:**
 
-- [ ] `parseAmount('1,840.50')` is 184050 minor units, `'1,840'` is 184000, `'1,84'` is 184, and `'1.840'` and `'1,84,5'` are refused
-- [ ] `potato 1,840.50` saves 1840.50, and `/taxi 1,000+250` saves 1250
-- [ ] An amount cell of the grid takes `1,840.50`
-- [ ] `$usd>$cash 100=1950` saves the same transfer as `$usd > $cash 100 = 1950`
-- [ ] `taxi 20 = 5` is still refused with "Only a transfer has ="
-- [ ] Enter on `/nosuch 20` selects `/nosuch`; with two lines where the second cannot be read, the first is saved and the piece of the one that stayed is selected
-- [ ] Unit tests cover each rule; every test passes in both `pnpm test:fast` and `pnpm test`
-- [ ] `pnpm check` passes
+- [x] `parseAmount('1,840.50')` is 184050 minor units, `'1,840'` is 184000, `'1,84'` is 184, and `'1.840'` and `'1,84,5'` are refused
+- [x] `potato 1,840.50` saves 1840.50, and `/taxi 1,000+250` saves 1250
+- [x] An amount cell of the grid takes `1,840.50`
+- [x] `$usd>$cash 100=1950` saves the same transfer as `$usd > $cash 100 = 1950`
+- [x] `taxi 20 = 5` is still refused with "Only a transfer has ="
+- [x] Enter on `/nosuch 20` selects `/nosuch`; with two lines where the second cannot be read, the first is saved and the piece of the one that stayed is selected
+- [x] Unit tests cover each rule; every test passes in both `pnpm test:fast` and `pnpm test`
+- [x] `pnpm check` passes
 
 **Out of scope:**
 
@@ -66,3 +66,7 @@ Enter on a refused quick line:
 - How amounts are shown or exported
 - New names and a start of a name: ticket 01
 - The layout of the quick line and Shift+Enter
+
+## Answer
+
+Built as briefed. `0,500` and `1840,500` are no grouping and are refused; `1,234,56` is 1234.56. Lines pasted after a refused Enter go after the lines that stayed. The limits of the search take grouped numbers too.

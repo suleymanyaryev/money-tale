@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -61,19 +61,19 @@ A start of a name:
 
 **Acceptance criteria:**
 
-- [ ] `labneh 32` + Enter saves a row with the new item "labneh", and the item is in the items list
-- [ ] `@Al #trip ^Eid_2027 shop:Kopetdag tea 5` + Enter creates the person, tag, event "Eid 2027" and shop, and saves one row with all of them
-- [ ] "Reads as" shows "new" beside each new name before Enter, and "ready, Enter saves"
-- [ ] `labneh` alone (no amount) + Enter saves nothing and creates no item
-- [ ] Two lines with the same new item create it once
-- [ ] With the item Potato: `pota` + Enter writes Potato and does not save; `pota 5` + Enter creates "pota"
-- [ ] The saved message names the new names for one line and counts them for several
-- [ ] `/tax 20` saves in Taxi; with Tax and Taxi it saves in Tax; `/ta 20` with Taxi and Taxes is refused with both names
-- [ ] `$ca 20` saves in the wallet Cash; an archived wallet is not found by a start
-- [ ] An unknown `/name` and `$name` are still refused, and `milk x2 pakc 30` is still refused
-- [ ] A debt line with an unknown person creates the person
-- [ ] Unit tests cover the reader's rules, an integration test on real SQLite covers creating with the transaction, and the "Reads as" stories show a new name
-- [ ] `pnpm check` passes
+- [x] `labneh 32` + Enter saves a row with the new item "labneh", and the item is in the items list
+- [x] `@Al #trip ^Eid_2027 shop:Kopetdag tea 5` + Enter creates the person, tag, event "Eid 2027" and shop, and saves one row with all of them
+- [x] "Reads as" shows "new" beside each new name before Enter, and "ready, Enter saves"
+- [x] `labneh` alone (no amount) + Enter saves nothing and creates no item
+- [x] Two lines with the same new item create it once
+- [x] With the item Potato: `pota` + Enter writes Potato and does not save; `pota 5` + Enter creates "pota"
+- [x] The saved message names the new names for one line and counts them for several
+- [x] `/tax 20` saves in Taxi; with Tax and Taxi it saves in Tax; `/ta 20` with Taxi and Taxes is refused with both names
+- [x] `$ca 20` saves in the wallet Cash; an archived wallet is not found by a start
+- [x] An unknown `/name` and `$name` are still refused, and `milk x2 pakc 30` is still refused
+- [x] A debt line with an unknown person creates the person
+- [x] Unit tests cover the reader's rules, an integration test on real SQLite covers creating with the transaction, and the "Reads as" stories show a new name
+- [x] `pnpm check` passes
 
 **Out of scope:**
 
@@ -81,3 +81,11 @@ A start of a name:
 - Thousands separators, `=` and `>` without spaces, and selecting the unreadable piece: ticket 02
 - The layout of the quick line and "Reads as", and Shift+Enter
 - Undo of a created name, and any "similar name" warning
+
+## Answer
+
+Built as briefed. Settled while building and in the code review:
+
+- In the quick line, every word of a new item needs a letter, except a lone `&` between two words ("fish & chips"). So `1,84,5`, `10%` and `-` are refused, and a new "Omega 3" is made with "Create …" or in an item cell.
+- A new event or shop cannot start with `-`, and a new item cannot contain `_`.
+- On an open receipt, Debt is not found by a start.
