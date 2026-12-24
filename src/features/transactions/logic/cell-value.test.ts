@@ -72,6 +72,16 @@ const baseRow: GridRow = {
   originalCurrency: null,
 }
 
+/** A saved row with a category, so a missing `?` in More clears "to finish". */
+const filed = {
+  saved: true,
+  itemId: null,
+  productId: null,
+  categoryId: 'taxi',
+  quantity: null,
+  unitId: null,
+}
+
 describe('reading a cell', () => {
   it('reads an item, a category and a wallet by name, in any letter case', () => {
     expect(readCell('item', ' potato ', lists)).toEqual({ ok: true, change: { itemId: 'potato' } })
@@ -200,7 +210,7 @@ describe('reading a cell', () => {
         rate: null,
       },
     })
-    expect(readCell('more', 'date:12-17', lists)).toEqual({
+    expect(readCell('more', 'date:12-17', lists, filed)).toEqual({
       ok: true,
       change: {
         date: '2026-12-17',
@@ -228,7 +238,7 @@ describe('reading a cell', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '', lists)).toEqual({
+    expect(readCell('more', '', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -380,7 +390,7 @@ describe('reading a cell', () => {
   })
 
   it('reads shop:Name in the More cell beside ? and date:, and clears the shop when it is missing', () => {
-    expect(readCell('more', 'shop:ak_gaya', lists)).toEqual({
+    expect(readCell('more', 'shop:ak_gaya', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -423,7 +433,7 @@ describe('reading a cell', () => {
   })
 
   it('reads was: in the More cell beside the others, and clears the price when it is missing', () => {
-    expect(readCell('more', 'was:210', lists)).toEqual({
+    expect(readCell('more', 'was:210', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -815,6 +825,18 @@ describe('the rate of a row', () => {
   })
 })
 
+describe('a More cell with no `?`', () => {
+  it('leaves "to finish" on a saved row with no category, and clears it on any other', () => {
+    const toFinishOf = (row: typeof filed | GridRow) => {
+      const reading = readCell('more', 'was:5', lists, row)
+      return reading.ok && reading.change.toFinish
+    }
+    expect(toFinishOf(baseRow)).toBeUndefined()
+    expect(toFinishOf(filed)).toBe(false)
+    expect(toFinishOf({ ...baseRow, saved: false })).toBe(false)
+  })
+})
+
 describe('the More cell of a receipt line', () => {
   const onReceipt = { ...lists, onReceipt: true }
 
@@ -842,7 +864,7 @@ describe('the More cell of a receipt line', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '', onReceipt)).toEqual({
+    expect(readCell('more', '', onReceipt, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -919,19 +941,19 @@ describe('the More cell with Event and Note folded into it', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '^ramadan_2026', folded)).toEqual({
+    expect(readCell('more', '^ramadan_2026', folded, filed)).toEqual({
       ok: true,
       change: { ...nothing, eventId: 'ramadan' },
     })
-    expect(readCell('more', ';airport', folded)).toEqual({
+    expect(readCell('more', ';airport', folded, filed)).toEqual({
       ok: true,
       change: { ...nothing, note: 'airport' },
     })
-    expect(readCell('more', '', folded)).toEqual({ ok: true, change: nothing })
+    expect(readCell('more', '', folded, filed)).toEqual({ ok: true, change: nothing })
   })
 
   it('takes a date and a shop on a receipt line only as words of the note', () => {
-    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt)).toEqual({
+    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt, filed)).toEqual({
       ok: true,
       change: { ...nothing, eventId: 'ramadan', note: 'ask shop:bereket', shopId: undefined },
     })

@@ -746,7 +746,7 @@ beforeEach(() => {
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
   saveLastBackup.mockReset().mockResolvedValue()
   downloadFile.mockReset()
-  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false })
+  forgetBatch()
   useNextFocus.setState({ part: undefined })
   useReceiptSwitch.setState({
     to: undefined,
@@ -2447,6 +2447,22 @@ describe('a product', () => {
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ ...filled, unitId: 'unit-pack', unitFilled: false }),
     )
+  })
+
+  it('is not told that a unit was typed when the item of a saved row fills it', async () => {
+    stored.products = [...stored.products, { id: 'ariel', name: 'Ariel', itemId: 'powder' }]
+    stored.lastUnits = [{ itemId: 'powder', unitId: 'kg' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'ariel x2 370{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}washing powder{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      itemId: 'powder',
+      unitId: 'kg',
+      unitFilled: true,
+    })
   })
 
   it('goes from a saved row when another item is picked, and when the cell is emptied', async () => {
@@ -4185,6 +4201,206 @@ describe('the batch grid', () => {
   })
 })
 
+/** The next new row is written when the test says, and shows later still, as a live query sees it. */
+function holdSave() {
+  const writing = Promise.withResolvers<void>()
+  let row: ReturnType<typeof saved> | undefined
+  addTransaction.mockImplementationOnce((draft: Parameters<typeof saved>[1]) => {
+    row = saved('t1', draft)
+    return writing.promise.then(() => ({ id: 't1' }))
+  })
+  return {
+    finish: () => act(() => Promise.resolve(writing.resolve())),
+    show: () =>
+      act(() => {
+        stored.rows = [...stored.rows!, row!]
+        live.changed()
+      }),
+  }
+}
+
+/** An empty row whose amount was typed, so it is being saved. */
+async function saveNewRow() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  const save = holdSave()
+  await user.keyboard('{Alt>}r{/Alt}')
+  await user.keyboard('lllll5{Enter}')
+  return { user, save }
+}
+
+describe('a new row of the grid while it is saved', () => {
+  it('keeps a second cell in the same transaction when the screen does not show the saved row yet', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    // A pick on a saved transaction leaves its category.
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps a second cell typed while the row is still being written', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps what is being typed in a second cell when the saved row takes the place of the new one', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('llllll{Enter}for ')
+    await save.finish()
+    save.show()
+    await user.keyboard('guests{Tab}')
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { note: 'for guests' })
+    expect(selectedRow().textContent).toContain('for guests')
+    expect(selectedCell().matches(':focus')).toBe(true)
+  })
+
+  it('keeps a second cell that is still under way when the row is swapped', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    const making = Promise.withResolvers<{ id: string; name: string }>()
+    addItem.mockReturnValueOnce(making.promise)
+
+    await user.keyboard('hhhhh{Enter}mango{Tab}')
+    save.show()
+    await act(() => Promise.resolve(making.resolve({ id: 'new-mango', name: 'mango' })))
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'new-mango' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps a second cell typed after another row was edited in between', async () => {
+    const { user, save } = await saveNewRow()
+    // It forgets which cell was kept last.
+    await user.keyboard('{Alt>}r{/Alt}')
+
+    await user.keyboard('k{Enter}potato{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+  })
+
+  const noOriginal = { originalAmount: null, originalCurrency: null }
+
+  // The database refuses `toFinish: false` on a row with no category.
+  it.each([
+    ['period:2026-10', { periodStart: '2026-10', periodEnd: '2026-10', priceBeforeDiscount: null }],
+    ['was:30', { periodStart: null, periodEnd: null, priceBeforeDiscount: 3000 }],
+  ])('keeps %s typed in More while a row with no category is written', async (typed, kept) => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('lllllll{Enter}')
+    await user.keyboard(typed)
+    await user.keyboard('{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      ...kept,
+      ...noOriginal,
+      shopId: null,
+      refund: false,
+    })
+  })
+
+  it('keeps what More held open over the swap of a row with no category', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('lllllll{Enter}was:30')
+    await save.finish()
+    save.show()
+    await user.keyboard('{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      periodStart: null,
+      periodEnd: null,
+      priceBeforeDiscount: 3000,
+      ...noOriginal,
+      shopId: null,
+      refund: false,
+    })
+  })
+
+  it('fills the unit again for a quantity, as saving drops one that had none', async () => {
+    stored.units = [{ id: 'kg', name: 'kg' }]
+    stored.lastUnits = [{ itemId: 'potato', unitId: 'kg' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const save = holdSave()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('{Enter}potato{Tab}')
+    await user.keyboard('llll{Enter}5{Enter}')
+
+    await user.keyboard('hhhh{Enter}2{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      quantity: 2000,
+      unitId: 'kg',
+      unitFilled: true,
+    })
+  })
+
+  const reason = 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'
+
+  it('leaves a refused value in its cell, marked with its reason, once the row is saved', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l{Enter}two{Tab}')
+
+    await user.keyboard('lll5{Enter}')
+
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+    expect(screen.getByTitle(reason).textContent).toBe('two')
+    expect(within(grid()).getByText('not kept')).toBeTruthy()
+  })
+
+  it('marks a value that is refused only after the row was swapped', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    const writing = Promise.withResolvers<object>()
+    changeTransaction.mockReturnValueOnce(writing.promise)
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    save.show()
+    await act(() => Promise.resolve(writing.reject(new IntegrityError('The item is gone.'))))
+
+    expect(screen.getByTitle('The item is gone.').textContent).toBe('Potato')
+  })
+
+  it('leaves a refused value in its cell on a new line of a receipt', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l{Enter}two{Tab}')
+
+    await user.keyboard('lll12{Tab}')
+
+    expect(receipts.addReceiptLine).toHaveBeenCalledTimes(1)
+    expect(useBatch.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(screen.getByTitle(reason).textContent).toBe('two')
+    expect(within(receiptLines()[0]!).getByText('not kept')).toBeTruthy()
+  })
+})
+
 describe('a transfer in "Reads as"', () => {
   beforeEach(() => {
     stored.wallets = [
@@ -4637,6 +4853,24 @@ describe('the offer to make a rate current', () => {
     expect(useUndoStore.getState().message).toBeUndefined()
     expect(stored.rows).toBe(rows)
   })
+
+  // Worked back from the rounded amounts, these read as 19.5015 and 19.5008.
+  it.each(['$dollars > $cash 3.33 rate:19.5', '$cash > $dollars 1000 rate:19.5'])(
+    'says and saves the typed rate of %s',
+    async (line) => {
+      stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.4, startDate: '2026-12-01' }]
+      const user = userEvent.setup()
+      render(<WithCommands />)
+
+      await user.type(quickLine(), line + '{Enter}')
+      expect(undoNow().text).toBe('1 USD = 19.5 TMT (your rate: 19.4). Make it the current rate?')
+
+      await prefix(user, 'u')
+      expect(saveRate).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ currency: 'USD', rate: 19.5 }),
+      )
+    },
+  )
 
   it('is one message with the day when the exchange is saved on another', async () => {
     const user = userEvent.setup()

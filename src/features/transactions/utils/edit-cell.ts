@@ -41,15 +41,25 @@ const listOf = {
 
 type KeptField = CellField | MarkField | TransferField
 
+/**
+ * The keeps of each new row. `keeping` holds only the last keep of the whole grid, and a keep of a new
+ * row that did not wait for the one before it could save the row a second time.
+ */
+const newRowKeeps = new Map<string, Promise<unknown>>()
+
+/** A keep that started on a new row may end after the row was swapped. */
+const keptUnder = (rowId: string, field: KeptField) =>
+  rejectionKey(useBatch.getState().swapped[rowId] ?? rowId, field)
+
 export function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
-    rejected: { ...rejected, [rejectionKey(rowId, field)]: { text, reason } },
+    rejected: { ...rejected, [keptUnder(rowId, field)]: { text, reason } },
   }))
 }
 
 export function forgetRejected(rowId: string, field: KeptField) {
   useGrid.setState(({ rejected }) => ({
-    rejected: withoutKey(rejected, rejectionKey(rowId, field)),
+    rejected: withoutKey(rejected, keptUnder(rowId, field)),
   }))
 }
 
@@ -61,8 +71,12 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
 
 export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Lists) {
   const change = keepCell(row, field, end, lists)
+  // The slip's header is not saved either, but it is no row that a keep could add twice.
   if (row.id === headerRowId) {
     trackHeaderChange(change, row, lists.wallets)
+  } else if (!row.saved) {
+    // An unchanged cell is kept at once, so the keeps before it are still waited for.
+    newRowKeeps.set(row.id, Promise.all([newRowKeeps.get(row.id), change]))
   }
   useGrid.setState({ keeping: { row, change } })
   return change
@@ -108,7 +122,7 @@ async function keepCell(
     row.id,
     field,
     () => text,
-    () => save(row, change, unitFilled, lists),
+    () => save(current.saved ? current : row, change, unitFilled, lists),
   )
   if (!kept) {
     return
@@ -137,10 +151,25 @@ export async function createTypedName(
   return { ...lists, [key]: [...lists[key], { id: created.id, name }] }
 }
 
-/** The screen may not show the last value kept in the row yet, which a unit, size or price needs. */
+/**
+ * The screen may not show the last value kept in the row yet, which a unit, size or price needs. Nor
+ * may it show that a new row is saved, and then the edit is of the saved transaction.
+ */
 async function afterLastEdit(row: GridRow): Promise<GridRow> {
   const { keeping } = useGrid.getState()
-  return keeping?.row.id === row.id ? { ...row, ...(await keeping.change) } : row
+  // Taken before any wait, after which it would hold this keep too.
+  const newRowKeep = newRowKeeps.get(row.id)
+  const change = keeping?.row.id === row.id ? await keeping.change : undefined
+  await newRowKeep
+  const { empty, swapped } = useBatch.getState()
+  const savedAs = empty[row.id]?.savedAs ?? swapped[row.id]
+  return {
+    ...row,
+    // Saving drops a unit and size that have no quantity.
+    ...(savedAs && row.quantity === null && { unitId: null, sizeQuantity: null, sizeUnitId: null }),
+    ...change,
+    ...(savedAs && { id: savedAs, saved: true }),
+  }
 }
 
 /** One cell can set what another one shows, so what that one had refused no longer hides it. */
@@ -199,7 +228,7 @@ async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists
     return
   }
   await (row.saved
-    ? changeTransaction(row.id, change)
+    ? changeTransaction(row.id, { ...change, ...(unitFilled && { unitFilled }) })
     : fillEmptyRow(row, change, unitFilled, lists))
 }
 
@@ -324,14 +353,19 @@ export function swapSavedRows(found: { id: string }[]) {
   }
   const { onReceipt } = empty[emptyId]!
   const savedAs = empty[emptyId]!.savedAs!
-  useBatch.setState(({ ids }) => ({
+  useBatch.setState(({ ids, swapped }) => ({
     // A line of the receipt is read from the database, and is no single row once that closes.
     ids: onReceipt
       ? ids.filter((id) => id !== emptyId)
       : ids.map((id) => (id === emptyId ? savedAs : id)),
     empty: withoutKey(empty, emptyId),
+    swapped: { ...swapped, [emptyId]: savedAs },
   }))
-  useGrid.setState(({ selected }) => ({
+  const [before, after] = [rejectionKey(emptyId, ''), rejectionKey(savedAs, '')]
+  useGrid.setState(({ selected, rejected }) => ({
     selected: selected?.rowId === emptyId ? { ...selected, rowId: savedAs } : selected,
+    rejected: Object.fromEntries(
+      Object.entries(rejected).map(([key, refused]) => [key.replace(before, () => after), refused]),
+    ),
   }))
 }

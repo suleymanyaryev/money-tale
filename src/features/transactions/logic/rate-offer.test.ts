@@ -47,6 +47,14 @@ describe('the offer to make a rate current', () => {
     expect(rateOffer({ date, out: usd(33), into: tmt(640) }, rates)).toBeUndefined()
   })
 
+  it('goes by the typed rate itself, also when the amounts round to the list’s', () => {
+    // 0.10 USD at 19.42 is 1.942 TMT, so 1.94 arrives, as it would at 19.4.
+    const exchange = { date, out: usd(10), into: tmt(194) }
+    expect(rateOffer({ ...exchange, typedRate: 19.42 }, rates)).toMatchObject({ rate: 19.42 })
+    expect(rateOffer({ ...exchange, typedRate: 19.4 }, rates)).toBeUndefined()
+    expect(rateOffer(exchange, rates)).toBeUndefined()
+  })
+
   it('is not made when a rate of the same currency starts after the date', () => {
     const exchange = { out: usd(10_000), into: tmt(195_000) }
     expect(rateOffer({ date: '2026-12-09', ...exchange }, rates)).toBeUndefined()

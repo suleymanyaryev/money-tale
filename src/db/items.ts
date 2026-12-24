@@ -101,6 +101,7 @@ async function assertNoChildren(tx: WriteTx, row: ItemRow, advice: string) {
 
 /** What `restoreItem` needs to undo a merge. */
 interface ItemMove {
+  keptId: string
   productIds: string[]
   /** Of the transactions with no product. The others follow their product. */
   transactionIds: string[]
@@ -122,10 +123,11 @@ export async function mergeItem(mergedId: string, keepId: string) {
       return rows.map(({ id }) => id)
     }
     const move: ItemMove = {
+      keptId: kept.id,
       productIds: await idsIn('products'),
       transactionIds: await idsIn('transactions', ' AND product_id IS NULL'),
     }
-    await moveToItem(tx, move, kept.id)
+    await moveToItem(tx, move, removed.id, kept.id)
     await tx.execute('DELETE FROM items WHERE id = ?', [removed.id])
     return { row: removed, move }
   })
@@ -147,15 +149,24 @@ export async function deleteItem(id: string) {
   })
 }
 
-async function moveToItem(tx: WriteTx, { productIds, transactionIds }: ItemMove, itemId: string) {
+async function moveToItem(
+  tx: WriteTx,
+  { productIds, transactionIds }: ItemMove,
+  fromId: string,
+  toId: string,
+) {
   for (const id of productIds) {
-    await moveProduct(tx, id, itemId)
+    if (
+      await tx.getOptional('SELECT id FROM products WHERE id = ? AND item_id = ?', [id, fromId])
+    ) {
+      await moveProduct(tx, id, toId)
+    }
   }
   const now = new Date().toISOString()
   for (const id of transactionIds) {
     await tx.execute(
-      'UPDATE transactions SET item_id = ?, updated_at = ? WHERE id = ? AND product_id IS NULL',
-      [itemId, now, id],
+      'UPDATE transactions SET item_id = ?, updated_at = ? WHERE id = ? AND product_id IS NULL AND item_id = ?',
+      [toId, now, id, fromId],
     )
   }
 }
@@ -175,7 +186,10 @@ export async function moveProduct(tx: WriteTx, id: string, itemId: string) {
   ])
 }
 
-/** Refuses when the tree has changed since the row was removed. After a merge, `move` goes back to it. */
+/**
+ * Refuses when the tree has changed since the row was removed. After a merge, `move` goes back to
+ * the row, except what no longer has the kept item.
+ */
 export async function restoreItem(row: ItemRow, move?: ItemMove) {
   await powerSync.writeTransaction(async (tx) => {
     if (row.parent_id) {
@@ -184,7 +198,7 @@ export async function restoreItem(row: ItemRow, move?: ItemMove) {
     await assertNameFree(tx, 'items', row.name, row.id)
     await insertRow(tx, row)
     if (move) {
-      await moveToItem(tx, move, row.id)
+      await moveToItem(tx, move, move.keptId, row.id)
     }
   })
 }

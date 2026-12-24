@@ -245,6 +245,19 @@ describe('undoing a merge', () => {
     })
   })
 
+  it('leaves a transaction that was given a third item since', async () => {
+    const potato = await addItem('Potato')
+    const potatoes = await addItem('Potatoes')
+    const onion = await addItem('Onion')
+    const moved = await addTransaction(potatoes.id)
+    const changed = await addTransaction(potatoes.id)
+    const { row, move } = await mergeItem(potatoes.id, potato.id)
+    await tx.execute('UPDATE transactions SET item_id = ? WHERE id = ?', [onion.id, changed])
+
+    await restoreItem(row, move)
+    expect(await itemsOfTransactions()).toEqual({ [moved]: potatoes.id, [changed]: onion.id })
+  })
+
   it('puts a merged child back under its parent', async () => {
     const cheese = await addItem('Cheese')
     const labneh = await addChild('Labneh', cheese.id)

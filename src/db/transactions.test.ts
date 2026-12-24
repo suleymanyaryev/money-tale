@@ -1821,6 +1821,21 @@ describe('the product', () => {
     expect(await usualOfAriel()).toEqual(noUsual)
   })
 
+  it('takes no filled-in unit from a change of a saved row, and a typed one with its size', async () => {
+    const row = await addTransaction(draft({ productId: 'ariel', quantity: 2000 }))
+
+    await changeTransaction(row.id, { itemId: 'powder', unitId: 'kg', unitFilled: true })
+    expect(await stored(row.id)).toMatchObject({ product_id: 'ariel', unit_id: 'kg' })
+    expect(await usualOfAriel()).toEqual(noUsual)
+
+    const size = { sizeQuantity: 4000, sizeUnitId: 'kg' }
+    await changeTransaction(row.id, { unitId: 'pack', ...size })
+    expect(await usualOfAriel()).toEqual({ unitId: 'pack', ...size })
+
+    await changeTransaction(row.id, { unitId: 'bottle' })
+    expect(await usualOfAriel()).toEqual({ unitId: 'pack', ...size })
+  })
+
   it('takes nothing from a line that is refused', async () => {
     const refused = draft({ productId: 'ariel', quantity: 1000, unitId: 'pack', sizeQuantity: 1 })
     await expect(addTransaction(refused)).rejects.toThrow(IntegrityError)

@@ -206,10 +206,10 @@ export function QuickLine({
       if (transfer.kind !== 'transfer' || transfer.amountIn === null) {
         continue
       }
-      const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer
+      const { date: day, fromWalletId, toWalletId, amountOut, amountIn, typedRate } = transfer
       const out = { currency: currencyOf(fromWalletId), amount: amountOut }
       const into = { currency: currencyOf(toWalletId), amount: amountIn }
-      offerRate({ date: day, out, into }, rates, savedOn)
+      offerRate({ date: day, out, into, typedRate }, rates, savedOn)
     }
   }
 

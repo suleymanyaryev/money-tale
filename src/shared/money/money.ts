@@ -83,7 +83,7 @@ export function divideMinor(minor: number, rate: number) {
   return Number((dividend * 2n + divisor) / (2n * divisor))
 }
 
-/** What one unit of the original currency cost in the paid one, for showing only: it is rounded to six digits. */
+/** What one unit of the original currency cost in the paid one, to six digits. Not a typed rate: amounts are rounded. */
 export function impliedRate(
   paid: number,
   paidIn: CurrencyCode,

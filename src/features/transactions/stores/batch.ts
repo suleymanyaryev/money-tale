@@ -9,10 +9,19 @@ import type { EmptyRow } from '../logic/grid-rows'
 export const useBatch = create<{
   ids: string[]
   empty: Record<string, EmptyRow>
+  /** The new ids of empty rows that were saved and swapped, by the old ones, which an edit under way may still hold. */
+  swapped: Record<string, string>
   /** The receipts closed in this batch, in closing order. */
   receipts: string[]
   /** The receipt line just entered, for the list to show. */
   newLine: string | undefined
   /** Rows were added or changed in the add pane since it was last left. */
   rowsEntered: boolean
-}>(() => ({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false }))
+}>(() => ({
+  ids: [],
+  empty: {},
+  swapped: {},
+  receipts: [],
+  newLine: undefined,
+  rowsEntered: false,
+}))

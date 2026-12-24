@@ -330,7 +330,7 @@ export async function updateTransaction(
 ) {
   const row = await changedTransaction(tx, await readTransaction(tx, id), changes)
   await writeRow(tx, row)
-  if (changes.productId !== undefined || changes.unitId !== undefined) {
+  if (!changes.unitFilled && (changes.productId !== undefined || changes.unitId !== undefined)) {
     await takeUsualUnit(tx, row)
   }
   await setGivenLinks(tx, id, changes)

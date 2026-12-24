@@ -368,12 +368,13 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 
 /**
  * The words of the quick line that have no cell of their own. A missing one clears what it stands
- * for, but a missing date keeps the day and a missing `rate:` puts back the rate of the list. A
- * folded grid adds `^`.
+ * for, but a missing date keeps the day, a missing `rate:` clears only a typed rate, and a missing
+ * `?` stays on a saved row with no category. A folded grid adds `^`.
  */
 function readOrdinaryMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const cleared: CellChange = {
-    toFinish: false,
+    // Such a row is always to finish, and a new one may not have shown `?` when its text was typed.
+    ...(!(row.saved && row.categoryId === null) && { toFinish: false }),
     priceBeforeDiscount: null,
     ...noPeriod,
     ...noOriginal,
