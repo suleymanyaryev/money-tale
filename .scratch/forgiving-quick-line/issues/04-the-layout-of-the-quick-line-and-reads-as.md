@@ -63,7 +63,7 @@ What must keep working: the suggestions popover above the quick line, "Create pr
 
 **Acceptance criteria:**
 
-- [ ] At 1440px and wider the two sit side by side with equal heights; at 1100px "Reads as" is below the quick line
+- [x] At 1440px and wider the two sit side by side with equal heights; at 1100px "Reads as" is below the quick line
 - [x] "Reads as" shows no scrollbar with every optional field on the line, and the quick line is as tall
 - [x] With six lines typed, the quick line scrolls and "Reads as" keeps its height
 - [x] No empty line under the hint text when there is no warning or reason; a refused piece shows its reason there
@@ -84,4 +84,4 @@ What must keep working: the suggestions popover above the quick line, "Create pr
 
 ## Answer
 
-Built as briefed, except that at 1440px "Reads as" is below the quick line: the pane leaves 826px, and three columns of 11rem beside 18rem need 878px. The two are side by side from about 1492px. What is worked out only from typed values has the "typed" colour.
+Built as briefed, except that the columns of "Reads as" are 11rem only where there is room: at 1440px the pane leaves 826px and the approved sizes need 878px, so they give way to about 158px there. The user chose this over dropping "Reads as" below. What is worked out only from typed values has the "typed" colour.

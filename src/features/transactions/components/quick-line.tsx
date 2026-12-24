@@ -393,7 +393,8 @@ export function QuickLine({
           )}
         </div>
         {/* On a phone the hint and the reasons stay with the quick line, above "Reads as". */}
-        <div className="grid min-w-0 max-sm:order-1">
+        {/* It takes the room before the quick line does, up to three columns of 11rem. */}
+        <div className="grid min-w-0 max-sm:order-1 sm:max-w-[36.125rem] sm:grow-999 sm:basis-128">
           <ReadsAs
             text={line.text}
             reading={reading}
