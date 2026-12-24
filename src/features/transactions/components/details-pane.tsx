@@ -1,4 +1,5 @@
 import { correctionCategory } from '@/shared/category/built-in-categories'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
@@ -122,7 +123,7 @@ export function DetailsPane({
       action={
         row.receiptId && (
           <Button className="mt-3" onClick={() => void continueReceipt(row.receiptId!)}>
-            Continue receipt
+            Continue receipt <KeyPill command="continue-receipt" />
           </Button>
         )
       }

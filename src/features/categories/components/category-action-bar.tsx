@@ -1,5 +1,6 @@
 import { Archive, GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Select } from '@/shared/ui/select'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
@@ -37,13 +38,13 @@ export function CategoryActionBar({
     <div className="grid gap-3 border-t border-edge pt-5">
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => openMergeSelect(category.id)}>
-          <GitMerge size={14} aria-hidden /> Merge
+          <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-category" />
         </Button>
         <Button onClick={onArchive}>
-          <Archive size={14} aria-hidden /> Archive
+          <Archive size={14} aria-hidden /> Archive <KeyPill command="archive-category" />
         </Button>
         <Button onClick={onDelete}>
-          <Trash2 size={14} aria-hidden /> Delete
+          <Trash2 size={14} aria-hidden /> Delete <KeyPill command="delete-category" />
         </Button>
       </div>
       {mergeOpen && (

@@ -1,5 +1,8 @@
 import type { Refusal } from '@/db/many-transactions'
+import { KeyPill } from '@/shared/commands/key-pill'
+import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { Button } from '@/shared/ui/button'
+import { deselectRefusedKey } from '../logic/form-keys'
 import { matchCount } from '../logic/matches-total'
 
 interface RefusedChangeProps {
@@ -10,6 +13,7 @@ interface RefusedChangeProps {
 }
 
 export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps) {
+  const deselectRef = useButtonCommand<HTMLButtonElement>(deselectRefusedKey, true)
   const byReason = Map.groupBy(refusals, ({ reason }) => reason)
   const countOf = (some: Refusal[]) => {
     const ids = new Set(some.map(({ id }) => id))
@@ -32,8 +36,8 @@ export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps
           </li>
         ))}
       </ul>
-      <Button className="text-ink" onClick={onDeselect}>
-        Deselect those
+      <Button ref={deselectRef} className="text-ink" onClick={onDeselect}>
+        Deselect those <KeyPill command="deselect-refused" />
       </Button>
     </div>
   )

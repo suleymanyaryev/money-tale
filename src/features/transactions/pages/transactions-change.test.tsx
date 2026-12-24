@@ -201,6 +201,16 @@ describe('changing the selection', () => {
     expect(stored.changeMany).toHaveBeenLastCalledWith(['b', 'c'], { categoryId: 'food' })
   })
 
+  it('deselects those that refused with prefix g, which does nothing before', async () => {
+    stored.changeMany.mockResolvedValueOnce({ refusals: [refusal('a', 'No.')], changed: [] })
+    const user = await openChange(`${prefix}g`)
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    await user.keyboard('fo{Enter}{Enter}')
+    await user.keyboard(`${prefix}g`)
+    expect(selected()).toEqual(['b', 'c'])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('goes back to the list when all of them refuse and are deselected', async () => {
     stored.changeMany.mockResolvedValue({
       refusals: ['a', 'b', 'c'].map((id) => refusal(id, 'No.')),
@@ -299,6 +309,15 @@ describe('changing the selection', () => {
     await user.click(button('Empty the note'))
     expect(lastChange()?.[1]).toEqual({ note: '' })
     expect(messageText()).toBe('Note emptied on 3 transactions.')
+  })
+
+  it('empties the field with prefix h, where it can be empty', async () => {
+    const user = await openChange()
+    await user.keyboard(`${prefix}h`)
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await choose(user, 'Note')
+    await user.keyboard(`${prefix}h`)
+    expect(lastChange()?.[1]).toEqual({ note: '' })
   })
 
   it('gives a date and the mark', async () => {

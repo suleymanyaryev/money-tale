@@ -28,13 +28,14 @@ vi.mock('@/features/backup', () => ({
   ),
 }))
 vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
+vi.mock('@/features/currencies', () => ({ useCurrencyCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetBatch = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetBatch }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
-vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null }))
+vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
 vi.mock('@/features/theme', () => ({
   saveTheme: () => {},
   ThemeError: () => null,

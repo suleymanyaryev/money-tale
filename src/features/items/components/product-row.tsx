@@ -1,9 +1,13 @@
 import { GitMerge, MoveRight, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
+import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { unitText, type Unit, type UnitAndSize } from '@/shared/quantity/quantity'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { Button } from '@/shared/ui/button'
+import { productDeleteKey, productMergeKey, productMoveKey } from '../logic/product-keys'
 import { readUsualUnit, type Product } from '../logic/products'
+import { useProductRow } from '../stores/product-row'
 import { ProductCell } from './product-cell'
 import { ProductTarget } from './product-target'
 
@@ -20,6 +24,9 @@ interface ProductRowProps {
   reasonId: string
 }
 
+const leaveRow = (id: string) =>
+  useProductRow.setState(({ focused }) => ({ focused: focused === id ? undefined : focused }))
+
 export function ProductRow({
   product,
   units,
@@ -32,9 +39,17 @@ export function ProductRow({
   reasonId,
 }: ProductRowProps) {
   const [open, setOpen] = useState<'move' | 'merge'>()
-  const moveRef = useRef<HTMLButtonElement>(null)
-  const mergeRef = useRef<HTMLButtonElement>(null)
-  const { name, uses } = product
+  const { id, name, uses } = product
+  const hasKeyboard = useProductRow((state) => state.focused === id)
+  const moveRef = useButtonCommand<HTMLButtonElement>(productMoveKey, hasKeyboard)
+  const mergeRef = useButtonCommand<HTMLButtonElement>(productMergeKey, hasKeyboard)
+  const trashRef = useButtonCommand<HTMLButtonElement>(productDeleteKey, hasKeyboard && uses === 0)
+  const keyboardProps = {
+    onFocus: () => useProductRow.setState({ focused: id }),
+    onBlur: () => leaveRow(id),
+  }
+  // A row that goes with the keyboard in it is not left first.
+  useEffect(() => () => leaveRow(id), [id])
 
   const goBack = () => (open === 'move' ? moveRef : mergeRef).current?.focus()
 
@@ -45,7 +60,10 @@ export function ProductRow({
 
   return (
     <>
-      <tr className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 border-t border-edge py-2 align-top @xl:table-row">
+      <tr
+        {...keyboardProps}
+        className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 border-t border-edge py-2 align-top @xl:table-row"
+      >
         <td className="col-span-2 @xl:py-1">
           <ProductCell
             label={`Name of ${name}`}
@@ -74,7 +92,8 @@ export function ProductRow({
               className="px-2"
               onClick={() => setOpen('move')}
             >
-              <MoveRight size={14} aria-hidden /> Move
+              <MoveRight size={14} aria-hidden /> Move{' '}
+              {hasKeyboard && <KeyPill command="move-product" />}
             </Button>
             <Button
               ref={mergeRef}
@@ -82,22 +101,25 @@ export function ProductRow({
               className="px-2"
               onClick={() => setOpen('merge')}
             >
-              <GitMerge size={14} aria-hidden /> Merge
+              <GitMerge size={14} aria-hidden /> Merge{' '}
+              {hasKeyboard && <KeyPill command="merge-product" />}
             </Button>
             <Button
+              ref={trashRef}
               aria-label={`Delete ${name}`}
               aria-describedby={uses > 0 ? reasonId : undefined}
               disabled={uses > 0}
               className="px-2"
               onClick={onDelete}
             >
-              <Trash2 size={14} aria-hidden /> Delete
+              <Trash2 size={14} aria-hidden /> Delete{' '}
+              {hasKeyboard && <KeyPill command="delete-product" />}
             </Button>
           </div>
         </td>
       </tr>
       {open && (
-        <tr className="block @xl:table-row">
+        <tr {...keyboardProps} className="block @xl:table-row">
           <td colSpan={4} className="block @xl:table-cell">
             <ProductTarget
               key={open}

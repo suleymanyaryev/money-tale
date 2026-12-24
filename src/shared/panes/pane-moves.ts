@@ -31,7 +31,10 @@ function takeKeyboard(id: string) {
   const place = places.get(id)
   const back = [place?.last, place?.holder].find(
     (element): element is HTMLElement =>
-      element instanceof HTMLElement && element.isConnected && pane.element.contains(element),
+      element instanceof HTMLElement &&
+      element.isConnected &&
+      pane.element.contains(element) &&
+      element.checkVisibility(),
   )
   if (back) {
     back.focus()
@@ -62,6 +65,16 @@ export function moveToPane(number: number) {
  */
 export function moveToPaneOnceShown(number: number) {
   usePaneStore.setState({ pending: number })
+}
+
+/** The same, for a pane about to hold something else: where the keyboard was in it no longer counts. */
+export function startPaneOnceShown(number: number) {
+  for (const [id, pane] of panes) {
+    if (pane.number === number) {
+      places.delete(id)
+    }
+  }
+  moveToPaneOnceShown(number)
 }
 
 export function stepPane(by: 1 | -1) {

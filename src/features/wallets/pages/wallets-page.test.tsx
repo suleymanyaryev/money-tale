@@ -730,7 +730,7 @@ describe('panes', () => {
     expect(screen.getByRole('button', { name: /New/ }).textContent).toBe(' New ')
 
     await user.keyboard('{Control>}b{/Control}')
-    expect(screen.getByRole('button', { name: /New/ }).textContent).toContain('Ctrl+B N')
+    expect(screen.getByRole('button', { name: /New/ }).textContent).toBe(' New N')
     act(() => useCommandStore.setState({ armed: false }))
   })
 })

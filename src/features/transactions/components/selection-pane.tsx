@@ -1,4 +1,5 @@
 import type { ComponentProps, KeyboardEvent } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
@@ -68,8 +69,12 @@ export function SelectionPane({
         </div>
         <ChangeForm rows={rows} lists={lists} />
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void deleteSelection()}>Delete</Button>
-          <Button onClick={leaveSelection}>Clear selection</Button>
+          <Button onClick={() => void deleteSelection()}>
+            Delete <KeyPill command="delete-selection" />
+          </Button>
+          <Button onClick={leaveSelection}>
+            Clear selection <KeyPill command="clear-selection" />
+          </Button>
         </div>
         <p className="text-xs text-muted max-lg:hidden">
           <Kbd shortcut="x" /> selects ·{' '}

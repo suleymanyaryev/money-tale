@@ -1,8 +1,10 @@
 import { MissingRates } from '@/features/wallets'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
+import { shownWalletId } from '../logic/wallet-selects'
 import { useList } from '../stores/list'
 import { AddButton } from './add-button'
 
@@ -30,19 +32,23 @@ export function ListHeader({
     // The column must not take its width from the wallet select, which wants room for the longest name.
     <header className="grid grid-cols-1 gap-2.5">
       <div className="flex items-center gap-2">
-        <select
-          aria-label="Wallet shown"
-          value={walletId ?? ''}
-          onChange={(event) => useList.setState({ walletId: event.target.value || undefined })}
-          className="min-h-11 min-w-0 rounded-ui border border-field bg-surface px-2 font-semibold lg:min-h-9"
-        >
-          <option value="">All wallets</option>
-          {wallets.map((wallet) => (
-            <option key={wallet.id} value={wallet.id}>
-              {wallet.name} · {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
-            </option>
-          ))}
-        </select>
+        <span className="relative min-w-0">
+          <select
+            id={shownWalletId}
+            aria-label="Wallet shown"
+            value={walletId ?? ''}
+            onChange={(event) => useList.setState({ walletId: event.target.value || undefined })}
+            className="block min-h-11 max-w-full rounded-ui border border-field bg-surface px-2 font-semibold lg:min-h-9"
+          >
+            <option value="">All wallets</option>
+            {wallets.map((wallet) => (
+              <option key={wallet.id} value={wallet.id}>
+                {wallet.name} · {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
+              </option>
+            ))}
+          </select>
+          <KeyPill command="list-wallet" />
+        </span>
         <AddButton />
       </div>
       <div>
@@ -55,7 +61,7 @@ export function ListHeader({
         </p>
         {missingRates.length > 0 && <MissingRates currencies={missingRates} />}
       </div>
-      <div role="group" aria-label="Month" className="flex items-center gap-1">
+      <div role="group" aria-label="Month" className="relative flex items-center gap-1">
         {months.map((tab) => (
           <button
             key={tab.month}
@@ -74,6 +80,8 @@ export function ListHeader({
           <Kbd shortcut="[" />
           <Kbd shortcut="]" />
         </span>
+        <KeyPill command="previous-month" place="left" />
+        <KeyPill command="next-month" place="right" />
       </div>
     </header>
   )

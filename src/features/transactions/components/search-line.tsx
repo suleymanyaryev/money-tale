@@ -1,6 +1,7 @@
 import { Search, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, matching, suggestionKey } from '@/shared/suggestions/suggestions'
 import { Kbd } from '@/shared/ui/kbd'
@@ -163,6 +164,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           className="absolute inset-y-px right-px grid w-11 place-content-center rounded-r-ui border-l border-edge text-muted hover:bg-tint aria-expanded:bg-tint aria-expanded:text-anchor lg:w-9"
         >
           <SlidersHorizontal size={15} aria-hidden />
+          <KeyPill command="advanced-search" />
         </button>
         {suggestions.length > 0 && (
           <SuggestionPopover

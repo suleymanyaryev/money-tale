@@ -1,11 +1,9 @@
 import { Plus } from 'lucide-react'
-import { useCommandStore } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
-import { Kbd } from '@/shared/ui/kbd'
 import { openAdd } from '../utils/open-add'
 
 export function AddButton() {
-  const armed = useCommandStore((state) => state.armed)
   return (
     <Button
       primary
@@ -20,7 +18,7 @@ export function AddButton() {
       }}
       onClick={openAdd}
     >
-      <Plus size={14} aria-hidden /> Add {armed && <Kbd shortcut="prefix n" />}
+      <Plus size={14} aria-hidden /> Add <KeyPill command="add-transactions" />
     </Button>
   )
 }

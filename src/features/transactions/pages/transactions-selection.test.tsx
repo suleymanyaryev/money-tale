@@ -181,6 +181,15 @@ describe('selecting', () => {
     expect(focused()).toBe('transaction-a')
   })
 
+  it('is cleared with prefix z, from the list and from the change form', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a${prefix}z`)
+    expect(selected()).toBeUndefined()
+    await user.keyboard(`${prefix}a${prefix}e${prefix}z`)
+    expect(selected()).toBeUndefined()
+    expect(focused()).toBe('transaction-a')
+  })
+
   it('has Enter go to the selection and Esc back to the list, which clears nothing', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}a`)

@@ -4,6 +4,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
+import { switchDetails } from '@/shared/ui/switch-details'
 import { useChosenWallet } from './stores/chosen-wallet'
 import { focusWallet } from './utils/focus-wallet'
 import { requestCount } from './utils/request-count'
@@ -19,6 +20,7 @@ export function useWalletCommands() {
   const chosen = onWalletsPage ? chosenWallet : undefined
   const wallets = useLiveQuery(walletsQuery)
   const archived = wallets?.find(({ id }) => id === chosen)?.archived
+  const hasArchived = onWalletsPage && wallets?.some((wallet) => wallet.archived) === true
   const commands = useMemo<Command[]>(() => {
     const moveChosen = (direction: 'up' | 'down') => {
       if (!chosen || archived !== 0) {
@@ -62,27 +64,39 @@ export function useWalletCommands() {
         usable: chosen !== undefined && archived === 0,
         run: requestCount,
       },
-      // Only for a wallet that is in the list, so the palette never offers what cannot happen.
-      ...(chosen && archived === 0
-        ? [
-            {
-              id: 'archive-wallet',
-              title: 'Archive wallet',
-              run: () => void archiveWithUndo(chosen),
-            },
-            { id: 'delete-wallet', title: 'Delete wallet', run: () => void deleteWithUndo(chosen) },
-          ]
-        : []),
-      ...(chosen && archived === 1
-        ? [
-            {
-              id: 'bring-wallet-back',
-              title: 'Bring wallet back',
-              run: () => void bringBack(chosen),
-            },
-          ]
-        : []),
+      {
+        id: 'archive-wallet',
+        title: 'Archive wallet',
+        shortcut: 'prefix a',
+        shortcutPage: '/wallets',
+        usable: chosen !== undefined && archived === 0,
+        run: () => void archiveWithUndo(chosen!),
+      },
+      {
+        id: 'bring-wallet-back',
+        title: 'Bring wallet back',
+        shortcut: 'prefix a',
+        shortcutPage: '/wallets',
+        usable: chosen !== undefined && archived === 1,
+        run: () => void bringBack(chosen!),
+      },
+      {
+        id: 'delete-wallet',
+        title: 'Delete wallet',
+        shortcut: 'prefix x',
+        shortcutPage: '/wallets',
+        usable: chosen !== undefined && archived === 0,
+        run: () => void deleteWithUndo(chosen!),
+      },
+      {
+        id: 'archived-wallets',
+        title: 'Show or hide the archived wallets',
+        shortcut: 'prefix h',
+        shortcutPage: '/wallets',
+        usable: hasArchived,
+        run: () => switchDetails('#archived-wallets'),
+      },
     ]
-  }, [onWalletsPage, chosen, archived])
+  }, [onWalletsPage, chosen, archived, hasArchived])
   useCommands(commands)
 }

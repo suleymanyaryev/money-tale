@@ -1,4 +1,5 @@
 import { ArchiveRestore } from 'lucide-react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Amount } from './amount'
 import { WalletCount } from './wallet-count'
@@ -38,7 +39,8 @@ export function WalletPane({ onBringBack, onCount, ...formProps }: WalletPanePro
       </div>
       <div>
         <Button primary onClick={onBringBack}>
-          <ArchiveRestore size={14} aria-hidden /> Bring back
+          <ArchiveRestore size={14} aria-hidden /> Bring back{' '}
+          <KeyPill command="bring-wallet-back" />
         </Button>
       </div>
     </div>

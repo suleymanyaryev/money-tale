@@ -368,6 +368,17 @@ describe('leaving the advanced search', () => {
     expect(form()).toBeNull()
   })
 
+  it('does not come from "Clear all" with prefix z either, also over a selection', async () => {
+    const { user } = await search('/taxi airp')
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}\\`)
+    act(() => field('Date from').focus())
+    await user.keyboard(`2026-1x${prefix}z`)
+    expect(lineChips()).toEqual([])
+    expect(field('Date from').value).toBe('')
+    expect(form()).toBeTruthy()
+  })
+
   it('does not come from "Clear all", which removes every filter and what was typed', async () => {
     const { user } = await search('/taxi airp')
     await user.keyboard(`${prefix}\\`)

@@ -7,7 +7,7 @@ import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
 import { openMergeSelect } from './utils/open-merge-select'
 
-/** Mounted by the app shell, so the palette lists the commands on every page. */
+/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useListsCommands() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -18,9 +18,14 @@ export function useListsCommands() {
   const chosen = openTab
     ? entries?.find(({ id, builtIn }) => id === chosenId && !builtIn)
     : undefined
-  const hasMergeTarget = entries && chosen && mergeChoices(entries, chosen.id).length > 0
-  const commands = useMemo<Command[]>(
-    () => [
+  const hasMergeTarget = chosen !== undefined && mergeChoices(entries ?? [], chosen.id).length > 0
+  const noun = openTab?.noun ?? 'list entry'
+  const commands = useMemo<Command[]>(() => {
+    const stepTab = (by: 1 | -1) => {
+      const { to } = listTabs.at((listTabs.indexOf(openTab!) + by) % listTabs.length)!
+      void navigate({ to })
+    }
+    return [
       ...listTabs.map(({ to, title, key }) => ({
         id: `lists-${title.toLowerCase()}`,
         title,
@@ -29,27 +34,39 @@ export function useListsCommands() {
         shortcutPage: '/lists',
         run: () => void navigate({ to }),
       })),
-      // Only for what can happen, so the palette never offers what cannot.
-      ...(openTab && hasMergeTarget
-        ? [
-            {
-              id: `merge-${openTab.noun}`,
-              title: `Merge ${openTab.noun}`,
-              run: () => openMergeSelect(chosen.id),
-            },
-          ]
-        : []),
-      ...(openTab && chosen && !whyNotDelete(chosen)
-        ? [
-            {
-              id: `delete-${openTab.noun}`,
-              title: `Delete ${openTab.noun}`,
-              run: () => void openTab.deleteWithUndo(chosen.id),
-            },
-          ]
-        : []),
-    ],
-    [navigate, openTab, chosen, hasMergeTarget],
-  )
+      {
+        id: 'previous-list',
+        title: 'Lists: previous tab',
+        shortcut: 'prefix [',
+        shortcutPage: '/lists',
+        usable: openTab !== undefined,
+        run: () => stepTab(-1),
+      },
+      {
+        id: 'next-list',
+        title: 'Lists: next tab',
+        shortcut: 'prefix ]',
+        shortcutPage: '/lists',
+        usable: openTab !== undefined,
+        run: () => stepTab(1),
+      },
+      {
+        id: 'merge-entry',
+        title: `Merge ${noun}`,
+        shortcut: 'prefix m',
+        shortcutPage: '/lists',
+        usable: hasMergeTarget,
+        run: () => openMergeSelect(chosen!.id),
+      },
+      {
+        id: 'delete-entry',
+        title: `Delete ${noun}`,
+        shortcut: 'prefix x',
+        shortcutPage: '/lists',
+        usable: chosen !== undefined && !whyNotDelete(chosen),
+        run: () => void openTab!.deleteWithUndo(chosen!.id),
+      },
+    ]
+  }, [navigate, openTab, chosen, hasMergeTarget, noun])
   useCommands(commands)
 }

@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { useChosenPerson } from '../stores/chosen-person'
 import { PersonDebtsLink } from './person-debts-link'
 
@@ -14,8 +15,19 @@ vi.mock('@/db/use-live-query', () => ({
     query === debtBalancesQuery ? stored.balances : stored.transactions,
 }))
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, onClick, children }: { to: string; onClick: () => void; children: ReactNode }) => (
+  Link: ({
+    to,
+    ref,
+    onClick,
+    children,
+  }: {
+    to: string
+    ref: Ref<HTMLAnchorElement>
+    onClick: () => void
+    children: ReactNode
+  }) => (
     <a
+      ref={ref}
       href={to}
       onClick={(event) => {
         event.preventDefault()
@@ -57,4 +69,16 @@ it('is not there for a person with no debt transaction', () => {
   stored.transactions = []
   render(<PersonDebtsLink personId="wife" />)
   expect(screen.queryByRole('link')).toBeNull()
+})
+
+function Page() {
+  useShortcutListener('/lists/people')
+  return <PersonDebtsLink personId="ali" />
+}
+
+it('opens them with prefix j too', async () => {
+  const user = userEvent.setup()
+  render(<Page />)
+  await user.keyboard('{Control>}b{/Control}j')
+  expect(useChosenPerson.getState().chosen).toBe('ali')
 })

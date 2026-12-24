@@ -2,7 +2,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Category:** enhancement
 
@@ -95,19 +95,19 @@ Rules:
 - `listTabs` and `categoryKinds`: the order that `[` and `]` step through.
 
 **Acceptance criteria:**
-- [ ] Every row of the table runs its action with its key, on its page, and does nothing on another page
-- [ ] `prefix x` on Wallets, Categories, Items and each list deletes the chosen row exactly as the Delete button does, undo included
-- [ ] `prefix a` archives the chosen wallet or category and brings an archived one back
-- [ ] `prefix m` starts the merge of the chosen category, item or list entry, and still opens Count on Wallets
-- [ ] On Items, with the keyboard in a product's row, `prefix x` deletes that product and not the item
-- [ ] `prefix [` and `prefix ]` change the tab on Lists and Categories and wrap; on Transactions they change the month from the add pane and from the quick line
-- [ ] `prefix z` clears the selection in the selection pane and clears the form in the advanced search
-- [ ] A key whose action cannot happen does nothing and is not in the strip or the palette
-- [ ] Settings lists every key of the table, whatever is chosen at the time
-- [ ] While armed, every button of the table shows its key as a corner pill; not armed, none does
-- [ ] Arming the app moves and resizes nothing on the page
-- [ ] The story tests pass with the caps and badges in both themes
-- [ ] `pnpm check` passes
+- [x] Every row of the table runs its action with its key, on its page, and does nothing on another page
+- [x] `prefix x` on Wallets, Categories, Items and each list deletes the chosen row exactly as the Delete button does, undo included
+- [x] `prefix a` archives the chosen wallet or category and brings an archived one back
+- [x] `prefix m` starts the merge of the chosen category, item or list entry, and still opens Count on Wallets
+- [x] On Items, with the keyboard in a product's row, `prefix x` deletes that product and not the item
+- [x] `prefix [` and `prefix ]` change the tab on Lists and Categories and wrap; on Transactions they change the month from the add pane and from the quick line
+- [x] `prefix z` clears the selection in the selection pane and clears the form in the advanced search
+- [x] A key whose action cannot happen does nothing and is not in the strip or the palette
+- [x] Settings lists every key of the table, whatever is chosen at the time
+- [x] While armed, every button of the table shows its key as a corner pill; not armed, none does
+- [x] Arming the app moves and resizes nothing on the page
+- [x] The story tests pass with the caps and badges in both themes
+- [x] `pnpm check` passes
 
 **Out of scope:**
 - Keys for the bottom messages (Update, Later, the reminder's "Back up now")

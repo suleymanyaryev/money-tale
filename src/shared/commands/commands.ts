@@ -70,6 +70,18 @@ export function useCommands(commands: Command[]) {
   }, [commands])
 }
 
+export type ListedCommand = Omit<Command, 'usable' | 'run'>
+
+/**
+ * Settings lists every key at all times. This is the entry of a command that a part of a page
+ * registers itself while it can run. See useButtonCommand.
+ */
+export const onlyListed = (command: ListedCommand): Command => ({
+  ...command,
+  usable: false,
+  run: () => {},
+})
+
 export function useHoldShortcuts() {
   useEffect(() => {
     useCommandStore.setState({ held: true })

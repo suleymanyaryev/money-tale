@@ -6,10 +6,11 @@ import { changeSetting, settingQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
 import { DueBackupReminder, RestoreBackup, useBackupCommands } from '@/features/backup'
 import { useCategoryCommands } from '@/features/categories'
+import { useCurrencyCommands } from '@/features/currencies'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
-import { UpdatePrompt } from '@/features/pwa'
+import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { forgetBatch, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
@@ -67,7 +68,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useItemCommands()
   useListsCommands()
   useTransactionsCommands()
+  useCurrencyCommands()
   useBackupCommands()
+  usePwaCommands()
   useShortcutListener(openPath)
   useApplyTheme()
 

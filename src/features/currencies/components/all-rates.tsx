@@ -1,3 +1,4 @@
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { formatDate } from '../logic/rates'
 
@@ -11,7 +12,9 @@ export function AllRates({ rates, onDelete }: AllRatesProps) {
 
   return (
     <details className="mt-3 text-sm">
-      <summary className="cursor-pointer text-muted">All rates ({sorted.length})</summary>
+      <summary className="relative w-fit cursor-pointer text-muted">
+        All rates ({sorted.length}) <KeyPill command="all-rates" />
+      </summary>
       <ul className="mt-1">
         {sorted.map(({ id, rate, startDate }) => (
           <li key={id} className="flex gap-3 border-b border-edge py-2 last:border-0">

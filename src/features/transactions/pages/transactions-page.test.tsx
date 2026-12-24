@@ -7966,8 +7966,8 @@ describe('moving a line out of and into a receipt', () => {
     ]
   })
 
-  const takeOut = 'Transaction: take out of the receipt'
-  const putIn = 'Transaction: add to the open receipt'
+  const takeOut = 'Transaction: take out of the receiptCtrl+B O'
+  const putIn = 'Transaction: add to the open receiptCtrl+B P'
 
   it('is offered only where it can happen', async () => {
     const user = startWithPalette()
@@ -8847,5 +8847,18 @@ describe('the backup offer on leaving the entering place', () => {
     unmount()
 
     await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+})
+
+describe('prefix v', () => {
+  it('puts the keyboard in the wallet shown, and from the add pane in that of the batch', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Control>}b{/Control}v')
+    expect(hasFocus(wallets())).toBe(true)
+    await user.keyboard('{Control>}b{/Control}2{Control>}b{/Control}v')
+    expect(
+      hasFocus(screen.getByRole('combobox', { name: 'Wallet, unless changed on a line' })),
+    ).toBe(true)
   })
 })

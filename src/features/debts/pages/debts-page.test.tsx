@@ -69,6 +69,7 @@ interface LinkProps {
   children: ReactNode
 }
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, search, children }: LinkProps) => (
     <a href={`${to}?${new URLSearchParams(search).toString()}`}>{children}</a>
   ),

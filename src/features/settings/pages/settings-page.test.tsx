@@ -65,3 +65,16 @@ it('lists every shortcut with its prefix, also one that would do nothing now', (
   expect(screen.getByText('Undo').parentElement?.textContent).toBe('UndoCtrl+B U')
   expect(screen.getByText('Go to pane 2').parentElement?.textContent).toBe('Go to pane 2Ctrl+B 2')
 })
+
+it('lists a key once, also while a part of the page has it too', () => {
+  render(<WithPaneKeys />)
+  const change = { id: 'change-rate', title: 'Change rate', shortcut: 'prefix e' } as const
+  act(() =>
+    useCommandStore.setState(({ groups }) => ({
+      groups: new Map(groups)
+        .set(Symbol('card'), [{ ...change, run: () => {} }])
+        .set(Symbol('shell'), [{ ...change, usable: false, run: () => {} }]),
+    })),
+  )
+  expect(screen.getAllByText('Change rate')).toHaveLength(1)
+})
