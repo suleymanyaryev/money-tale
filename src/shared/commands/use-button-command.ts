@@ -5,11 +5,11 @@ import { useCommands, type ListedCommand } from './commands'
  * For a button whose component holds what the action needs: the command presses it. Pass a constant,
  * and list it in the feature's commands with `onlyListed`.
  */
-export function useButtonCommand<Element extends HTMLElement>(
+export function useButtonCommand<Target extends HTMLElement>(
   command: ListedCommand,
   usable: boolean,
 ) {
-  const ref = useRef<Element>(null)
+  const ref = useRef<Target>(null)
   useCommands(
     useMemo(
       () => (usable ? [{ ...command, run: () => ref.current?.click() }] : []),

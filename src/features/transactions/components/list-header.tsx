@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
-import { shownWalletId } from '../logic/wallet-selects'
+import { shownWalletId } from '../utils/wallet-selects'
 import { useList } from '../stores/list'
 import { AddButton } from './add-button'
 

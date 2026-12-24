@@ -9,14 +9,14 @@ export function ListTabs() {
       aria-label="Lists"
       className="relative mt-3 grid grid-cols-5 rounded-ui border border-field bg-surface p-0.5 text-center"
     >
-      {listTabs.map(({ to, title }) => (
+      {listTabs.map(({ to, title, commandId }) => (
         <Link
           key={to}
           to={to}
           className="relative rounded-md py-1 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
         >
           {title}
-          <KeyPill command={`lists-${title.toLowerCase()}`} place="top" />
+          <KeyPill command={commandId} place="top" />
         </Link>
       ))}
       <KeyPill command="previous-list" place="left" />

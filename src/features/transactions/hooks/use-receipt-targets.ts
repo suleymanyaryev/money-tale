@@ -1,19 +1,24 @@
 import { transactionsByIdsQuery } from '@/db/transaction-queries'
 import { useLiveQuery } from '@/db/use-live-query'
-import { usePaneStore } from '@/shared/panes/pane-moves'
-import { isAddable } from '../logic/is-addable'
+import { correctionCategory } from '@/shared/category/built-in-categories'
+import { isDebt } from '../logic/is-debt'
 import { useList } from '../stores/list'
 
 /** Ids and not rows, which are new on every render and would offer the commands without end. */
 export function useReceiptTargets(targetId: string | undefined, onReceipt: boolean) {
-  const inList = usePaneStore((state) => state.activeNumber === 1)
   const receiptRow = useList((state) => state.receiptRow)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
   )
+  const isAddable =
+    target &&
+    !target.receiptId &&
+    !target.transferId &&
+    !isDebt(target) &&
+    target.categoryId !== correctionCategory.id
   return {
-    continuable: (inList ? receiptRow : undefined) ?? target?.receiptId,
+    continuable: target?.receiptId ?? receiptRow,
     inReceiptId: target?.receiptId ? target.id : undefined,
-    addableId: onReceipt && target && isAddable(target) ? target.id : undefined,
+    addableId: onReceipt && isAddable ? target.id : undefined,
   }
 }

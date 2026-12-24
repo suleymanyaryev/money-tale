@@ -5,7 +5,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
 import { useMergeSelect } from './stores/merge-select'
-import { useProductRow } from './stores/product-row'
+import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
 const stored = vi.hoisted(() => ({ items: [] as unknown[] }))
@@ -38,7 +38,7 @@ beforeEach(() => {
   useUndoStore.setState({ message: undefined })
   useMergeSelect.setState({ itemId: undefined, focusRequest: 0 })
   useChosenItem.setState({ chosen: undefined })
-  useProductRow.setState({ focused: undefined })
+  useFocusedProduct.setState({ focused: undefined })
 })
 
 const find = (title: string) => {
@@ -93,7 +93,7 @@ it('does not offer Merge when there is no other item to merge into', () => {
 
 it('offers neither while the keyboard is in the row of a product, which has the keys then', () => {
   useChosenItem.setState({ chosen: 'apple' })
-  useProductRow.setState({ focused: 'cider' })
+  useFocusedProduct.setState({ focused: 'cider' })
   expect(find('Merge item')).toBeUndefined()
   expect(find('Delete item')).toBeUndefined()
 })

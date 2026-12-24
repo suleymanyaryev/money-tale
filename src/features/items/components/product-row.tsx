@@ -7,7 +7,7 @@ import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { Button } from '@/shared/ui/button'
 import { productDeleteKey, productMergeKey, productMoveKey } from '../logic/product-keys'
 import { readUsualUnit, type Product } from '../logic/products'
-import { useProductRow } from '../stores/product-row'
+import { useFocusedProduct } from '../stores/focused-product'
 import { ProductCell } from './product-cell'
 import { ProductTarget } from './product-target'
 
@@ -25,7 +25,7 @@ interface ProductRowProps {
 }
 
 const leaveRow = (id: string) =>
-  useProductRow.setState(({ focused }) => ({ focused: focused === id ? undefined : focused }))
+  useFocusedProduct.setState(({ focused }) => ({ focused: focused === id ? undefined : focused }))
 
 export function ProductRow({
   product,
@@ -40,12 +40,12 @@ export function ProductRow({
 }: ProductRowProps) {
   const [open, setOpen] = useState<'move' | 'merge'>()
   const { id, name, uses } = product
-  const hasKeyboard = useProductRow((state) => state.focused === id)
+  const hasKeyboard = useFocusedProduct((state) => state.focused === id)
   const moveRef = useButtonCommand<HTMLButtonElement>(productMoveKey, hasKeyboard)
   const mergeRef = useButtonCommand<HTMLButtonElement>(productMergeKey, hasKeyboard)
   const trashRef = useButtonCommand<HTMLButtonElement>(productDeleteKey, hasKeyboard && uses === 0)
   const keyboardProps = {
-    onFocus: () => useProductRow.setState({ focused: id }),
+    onFocus: () => useFocusedProduct.setState({ focused: id }),
     onBlur: () => leaveRow(id),
   }
   // A row that goes with the keyboard in it is not left first.
@@ -93,7 +93,7 @@ export function ProductRow({
               onClick={() => setOpen('move')}
             >
               <MoveRight size={14} aria-hidden /> Move{' '}
-              {hasKeyboard && <KeyPill command="move-product" />}
+              {hasKeyboard && <KeyPill command={productMoveKey.id} />}
             </Button>
             <Button
               ref={mergeRef}
@@ -102,7 +102,7 @@ export function ProductRow({
               onClick={() => setOpen('merge')}
             >
               <GitMerge size={14} aria-hidden /> Merge{' '}
-              {hasKeyboard && <KeyPill command="merge-product" />}
+              {hasKeyboard && <KeyPill command={productMergeKey.id} />}
             </Button>
             <Button
               ref={trashRef}
@@ -113,7 +113,7 @@ export function ProductRow({
               onClick={onDelete}
             >
               <Trash2 size={14} aria-hidden /> Delete{' '}
-              {hasKeyboard && <KeyPill command="delete-product" />}
+              {hasKeyboard && <KeyPill command={productDeleteKey.id} />}
             </Button>
           </div>
         </td>

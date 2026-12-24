@@ -140,7 +140,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
         </Button>
         {empty && (
           <Button ref={emptyRef} disabled={isBusy} onClick={() => void change(empty.change, empty)}>
-            {empty.label} <KeyPill command="empty-field" />
+            {empty.label} <KeyPill command={emptyFieldKey.id} />
           </Button>
         )}
       </div>

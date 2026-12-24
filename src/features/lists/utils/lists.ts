@@ -82,6 +82,7 @@ function listOf<Row extends { name: string }, Move>(definition: ListDefinition<R
   const capitalised = noun.replace(/^./, (first) => first.toUpperCase())
   return {
     ...definition,
+    commandId: `lists-${definition.title.toLowerCase()}`,
     deleteWithUndo: (id: string) =>
       attempt(`Could not delete the ${noun}`, async () => {
         const row = await remove(id)

@@ -37,7 +37,7 @@ export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps
         ))}
       </ul>
       <Button ref={deselectRef} className="text-ink" onClick={onDeselect}>
-        Deselect those <KeyPill command="deselect-refused" />
+        Deselect those <KeyPill command={deselectRefusedKey.id} />
       </Button>
     </div>
   )

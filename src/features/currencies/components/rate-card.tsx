@@ -57,7 +57,7 @@ export function RateCard({
         </div>
         {!open && (
           <Button ref={changeRef} onClick={() => setChanging(true)}>
-            Change rate {hasKey && <KeyPill command="change-rate" />}
+            Change rate {hasKey && <KeyPill command={changeRateKey.id} />}
           </Button>
         )}
       </div>

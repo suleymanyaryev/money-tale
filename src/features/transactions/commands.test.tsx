@@ -300,12 +300,14 @@ const offered = () => {
 }
 
 describe('continuing a receipt', () => {
-  it('is offered while the row of a receipt has the keyboard', () => {
+  it('is offered from any pane for the row of a receipt that is current in the list', () => {
     useList.setState({ receiptRow: 'r1' })
     command('Receipt: continue').run()
     expect(continueReceipt).toHaveBeenCalledWith('r1')
-    usePaneStore.setState({ activeNumber: 3 })
-    expect(offered()).toBe(false)
+    for (const activeNumber of [2, 3]) {
+      usePaneStore.setState({ activeNumber })
+      expect(offered()).toBe(true)
+    }
   })
 
   it('is offered for a receipt line chosen in the list or the grid, and no other', () => {

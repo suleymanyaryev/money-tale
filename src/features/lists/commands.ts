@@ -26,8 +26,8 @@ export function useListsCommands() {
       void navigate({ to })
     }
     return [
-      ...listTabs.map(({ to, title, key }) => ({
-        id: `lists-${title.toLowerCase()}`,
+      ...listTabs.map(({ to, title, key, commandId }) => ({
+        id: commandId,
         title,
         shortcut: key,
         // The key opens the tab only where the tab row is on screen.

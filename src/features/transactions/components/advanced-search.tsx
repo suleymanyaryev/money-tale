@@ -127,7 +127,7 @@ export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearch
             onClear()
           }}
         >
-          Clear all <KeyPill command="clear-search" />
+          Clear all <KeyPill command={clearSearchKey.id} />
         </Button>
         <p className="text-xs text-muted">The list follows as you type. Enter or Esc goes to it.</p>
       </div>

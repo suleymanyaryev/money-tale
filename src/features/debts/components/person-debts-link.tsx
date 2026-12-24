@@ -28,7 +28,7 @@ export function PersonDebtsLink({ personId }: { personId: string }) {
       {balances.length === 0
         ? 'Nothing owed'
         : balances.map((balance) => <span key={balance.currency}>{balanceWords(balance)}</span>)}
-      <KeyPill command="person-debts" />
+      <KeyPill command={personDebtsKey.id} />
     </Link>
   )
 }

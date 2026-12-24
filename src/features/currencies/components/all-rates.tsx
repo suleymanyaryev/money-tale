@@ -12,8 +12,10 @@ export function AllRates({ rates, onDelete }: AllRatesProps) {
 
   return (
     <details className="mt-3 text-sm">
-      <summary className="relative w-fit cursor-pointer text-muted">
-        All rates ({sorted.length}) <KeyPill command="all-rates" />
+      <summary className="cursor-pointer text-muted">
+        <span className="relative">
+          All rates ({sorted.length}) <KeyPill command="all-rates" />
+        </span>
       </summary>
       <ul className="mt-1">
         {sorted.map(({ id, rate, startDate }) => (

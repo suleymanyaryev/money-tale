@@ -16,7 +16,7 @@ import { clearSearchKey, deselectRefusedKey, emptyFieldKey } from './logic/form-
 import { isRepeatable } from './logic/grid-rows'
 import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
-import { batchWalletId, shownWalletId } from './logic/wallet-selects'
+import { batchWalletId, shownWalletId } from './utils/wallet-selects'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -88,7 +88,6 @@ export function useTransactionsCommands() {
   const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
   const toBatchWallet = inGrid && !onReceipt && walletId !== undefined
   const commands = useMemo<Command[]>(() => {
-    // Offered only for what can happen, so the palette never offers what cannot.
     // A navigation to the open page would drop the filters from its URL.
     const goToList = () => {
       if (!onPage) {

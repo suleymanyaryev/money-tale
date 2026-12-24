@@ -11,8 +11,10 @@ interface ArchivedWalletsProps {
 export function ArchivedWallets({ wallets, mainCurrency }: ArchivedWalletsProps) {
   return (
     <details id="archived-wallets" className="mt-3">
-      <summary className="relative w-fit cursor-pointer text-muted">
-        Archived ({wallets.length}) <KeyPill command="archived-wallets" />
+      <summary className="cursor-pointer text-muted">
+        <span className="relative">
+          Archived ({wallets.length}) <KeyPill command="archived-wallets" />
+        </span>
       </summary>
       <div className="mt-2">
         <WalletList wallets={wallets} mainCurrency={mainCurrency} />

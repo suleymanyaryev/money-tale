@@ -1,4 +1,3 @@
-/** Opens every `details` the selector finds, or closes them all when all are open. */
 export function switchDetails(selector: string) {
   const found = [...document.querySelectorAll<HTMLDetailsElement>(selector)]
   const open = found.some((details) => !details.open)

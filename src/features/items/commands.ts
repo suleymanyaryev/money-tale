@@ -5,7 +5,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
-import { useProductRow } from './stores/product-row'
+import { useFocusedProduct } from './stores/focused-product'
 import { deleteWithUndo } from './utils/item-actions'
 import { openMergeSelect } from './utils/open-merge-select'
 
@@ -18,7 +18,7 @@ export function useItemCommands() {
   const chosen = onItemsPage ? items?.find(({ id }) => id === chosenId) : undefined
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
-  const inProductRow = useProductRow((state) => state.focused !== undefined)
+  const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
   const usable = chosen !== undefined && !hasChildren && !inProductRow
   const commands = useMemo<Command[]>(
     () => [
