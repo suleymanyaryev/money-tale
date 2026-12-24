@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 04 (the shared hook for the desktop width; if this ticket is taken first, it adds the hook)
 
@@ -51,16 +51,16 @@ Every date is a native `type="date"` input, which shows the date in the browser'
 
 **Acceptance criteria:**
 
-- [ ] At the desktop width, the date of the settle form, of the rate form and the start and end of an event are the new field; below it they are native date inputs.
-- [ ] Typing `2026-12-18` and saving stores that date; `18.12.2026`, `2026-12-32` and `18` are refused with the form's error.
-- [ ] Tabbing through a form never opens the calendar. Arrow Down in the field and a click on the button do.
-- [ ] The calendar opens on the month of the field's date, or on today's month when the field is empty or not a date.
-- [ ] The first column is Monday.
-- [ ] Enter, Esc, Tab, the arrows, Page Up and Page Down do what is described above, each with a test. Esc in the calendar inside a pane where Esc means "back" does not go back.
-- [ ] The end of an event cannot be picked before its start in the calendar.
-- [ ] The primitive has stories for empty, filled, open, invalid and with an earliest day, passing in both themes with the accessibility checks.
-- [ ] The built app works offline with the calendar, and the change in the size of the built JavaScript is reported in the hand-over.
-- [ ] `pnpm check` passes.
+- [x] At the desktop width, the date of the settle form, of the rate form and the start and end of an event are the new field; below it they are native date inputs.
+- [x] Typing `2026-12-18` and saving stores that date; `18.12.2026`, `2026-12-32` and `18` are refused with the form's error.
+- [x] Tabbing through a form never opens the calendar. Arrow Down in the field and a click on the button do.
+- [x] The calendar opens on the month of the field's date, or on today's month when the field is empty or not a date.
+- [x] The first column is Monday.
+- [x] Enter, Esc, Tab, the arrows, Page Up and Page Down do what is described above, each with a test. Esc in the calendar inside a pane where Esc means "back" does not go back.
+- [x] The end of an event cannot be picked before its start in the calendar.
+- [x] The primitive has stories for empty, filled, open, invalid and with an earliest day, passing in both themes with the accessibility checks.
+- [x] The built app works offline with the calendar, and the change in the size of the built JavaScript is reported in the hand-over.
+- [x] `pnpm check` passes.
 
 **Out of scope:**
 
@@ -68,3 +68,7 @@ Every date is a native `type="date"` input, which shows the date in the browser'
 - A range picker, quick days, month and year selects, a "Today" link.
 - A setting for the language or the first day of the week.
 - Changing how dates are shown elsewhere in the app.
+
+## Answer
+
+From the desktop width up, the new `DateField` in `src/shared/ui` is a text field that takes only `YYYY-MM-DD`, with a `react-day-picker` calendar (`calendar.tsx`) in a Base UI popover; below it, it is the browser's own date input. The settle form, the rate form and the start and end of an event use it, and the end does not offer the days before the start. `whyNotDate` in `src/shared/date/calendar-date.ts` refuses a text that is not a real date in all three forms. The built JavaScript grew by 95.7 kB (29.6 kB gzip).

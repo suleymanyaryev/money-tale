@@ -125,3 +125,7 @@ Overlaps `.scratch/grid-columns-in-a-narrow-window/issues/01-…`, which the par
 - "Price per unit" and "Implied rate" are worked out and cannot be edited. Without "worked out, not kept", how does the row say so?
 - The table is at most 720px wide; does it get narrower or does Value take the room?
 - The same for transfers and debts.
+
+## Comments
+
+`isTyping` (`src/shared/commands/shortcut.ts`) does not count the open calendar as typing, so the Alt shortcuts of the Transactions page would fire while a calendar is open there. This ticket brings the date field to that page and has to handle it.
