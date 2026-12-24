@@ -50,7 +50,7 @@ export function Pane({ number, usable = true, start, open, className, children }
   const id = useId()
   const moveNumber = number ?? 1
   const ref = useRef<HTMLDivElement>(null)
-  const active = usePaneStore((state) => state.active === id)
+  const marked = usePaneStore((state) => state.active === id && state.usableCount > 1)
   const armed = useCommandStore((state) => state.armed)
   useEffect(() =>
     registerPane(id, { number: moveNumber, usable, start, open, element: ref.current! }),
@@ -67,8 +67,11 @@ export function Pane({ number, usable = true, start, open, className, children }
       className={cn('relative', className)}
     >
       {children}
-      {active && (
-        <span className="pointer-events-none absolute inset-0 z-20 hidden shadow-[inset_0_3px_0_0_var(--color-action)] lg:block" />
+      {marked && (
+        <span
+          data-testid="focus-border"
+          className="pointer-events-none absolute inset-[3px] z-20 hidden rounded-ui border border-accent lg:block"
+        />
       )}
       {armed && number !== undefined && (
         <span

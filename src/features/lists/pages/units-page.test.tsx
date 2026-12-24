@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { NameTakenError } from '@/shared/errors/integrity-error'
@@ -16,6 +17,14 @@ const stored = vi.hoisted(() => ({
     { id: 'kg', name: 'kg', uses: 5, builtIn: 1 },
     { id: 'g', name: 'g', uses: 0, builtIn: 1 },
   ] as unknown[],
+}))
+// The tab row is links, which need a router.
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, tabIndex, children }: { to: string; tabIndex: number; children: ReactNode }) => (
+    <a href={to} tabIndex={tabIndex}>
+      {children}
+    </a>
+  ),
 }))
 // A tab page loads the database modules of every list, which need a database to load.
 vi.mock('@/db/database', async () => {

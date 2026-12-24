@@ -24,7 +24,18 @@ export const usePaneStore = create<{
   pending: number | undefined
   /** The pane the open page starts in. */
   entry: number
-}>(() => ({ active: undefined, activeNumber: undefined, pending: undefined, entry: 1 }))
+  /** How many mounted panes can take the keyboard. The active one is marked only from two up. */
+  usableCount: number
+}>(() => ({
+  active: undefined,
+  activeNumber: undefined,
+  pending: undefined,
+  entry: 1,
+  usableCount: 0,
+}))
+
+const countUsable = () =>
+  usePaneStore.setState({ usableCount: [...panes.values()].filter((pane) => pane.usable).length })
 
 function takeKeyboard(id: string) {
   const pane = panes.get(id)!
@@ -105,6 +116,7 @@ export function noteFocus(id: string, number: number, target: HTMLElement) {
 export function registerPane(id: string, pane: MountedPane) {
   const was = panes.get(id)
   panes.set(id, pane)
+  countUsable()
   const { active, pending } = usePaneStore.getState()
   if (pane.usable && pending === pane.number) {
     takeKeyboard(id)
@@ -116,6 +128,7 @@ export function registerPane(id: string, pane: MountedPane) {
 export function forgetPane(id: string) {
   panes.delete(id)
   places.delete(id)
+  countUsable()
   const { active, pending } = usePaneStore.getState()
   if (active !== id) {
     return

@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { routeTree } from '@/routeTree.gen'
 
 // The real root needs the database and the app shell. This one only listens for the keys.
@@ -26,9 +26,10 @@ vi.mock('@/db/database', async () => {
   const { databaseMock } = await import('@/db/test-db')
   return databaseMock()
 })
+const stored = vi.hoisted(() => ({ entries: [] as unknown[] }))
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
-    query.latestOf === undefined ? [{ id: 'wife', name: 'Wife', uses: 3 }] : [],
+    query.latestOf === undefined ? stored.entries : [],
 }))
 // The debts of a person load more database modules, which need a database to load.
 vi.mock('@/db/database', async () => {
@@ -81,6 +82,9 @@ vi.mock('@/db/units', () => ({
   restoreUnit: vi.fn(),
 }))
 
+beforeEach(() => {
+  stored.entries = [{ id: 'wife', name: 'Wife', uses: 3 }]
+})
 afterEach(cleanup)
 
 const open = async (path: string) => {
@@ -168,5 +172,54 @@ it('puts the keyboard on the first row of the tab its prefix key opens', async (
   const tags = await screen.findByRole('region', { name: 'Tags' })
   await waitFor(() =>
     expect(within(tags).getByRole('button', { name: /Wife/ }).matches(':focus')).toBe(true),
+  )
+})
+
+it('reaches the tab row from the list with Tab, as one stop', async () => {
+  const user = userEvent.setup()
+  await open('/lists/people')
+  const row = await screen.findByRole('button', { name: /Wife/ })
+  await waitFor(() => expect(row.matches(':focus')).toBe(true))
+
+  await user.tab({ shift: true })
+  expect(screen.getByRole('link', { name: 'People' }).matches(':focus')).toBe(true)
+  await user.tab()
+  expect(row.matches(':focus')).toBe(true)
+})
+
+it.each([
+  ['{ArrowRight}', 'Events', '/lists/events'],
+  ['{ArrowLeft}', 'Units', '/lists/units'],
+])('opens the next tab with %s on the tab row, and stays on the row', async (key, title, path) => {
+  const user = userEvent.setup()
+  const router = await open('/lists/people')
+  await screen.findByRole('button', { name: /Wife/ })
+  screen.getByRole('link', { name: 'People' }).focus()
+  await user.keyboard(key)
+
+  await waitFor(() => expect(router.state.location.pathname).toBe(path))
+  await screen.findByRole('region', { name: title })
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: title }).matches(':focus')).toBe(true),
+  )
+})
+
+it('keeps the keyboard on a tab that was clicked', async () => {
+  const user = userEvent.setup()
+  await open('/lists/people')
+  await user.click(await screen.findByRole('link', { name: 'Tags' }))
+
+  await screen.findByRole('region', { name: 'Tags' })
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: 'Tags' }).matches(':focus')).toBe(true),
+  )
+})
+
+it('starts on the current tab when the list is empty', async () => {
+  stored.entries = []
+  await open('/lists/shops')
+  await screen.findByRole('region', { name: 'Shops' })
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: 'Shops' }).matches(':focus')).toBe(true),
   )
 })

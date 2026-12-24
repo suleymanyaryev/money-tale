@@ -6,18 +6,20 @@ import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
+import { useTabRow } from '../stores/tab-row'
 import { chooseEntry } from '../utils/choose-entry'
 import type { List } from '../utils/lists'
 import { ChosenEntry } from './chosen-entry'
 import { EntryList } from './entry-list'
+import { ListTabs } from './list-tabs'
 
 interface ListTabProps {
   list: List
 }
 
 /**
- * Both sections sit in the grid of `ListsPage`, which draws the title and the tabs above the list.
- * Each tab page only says what its list is called and which database functions it uses.
+ * Both panes sit in the grid of `ListsPage`. Each tab page only says what its list is called and
+ * which database functions it uses.
  */
 export function ListTab({ list }: ListTabProps) {
   const { title, noun, marker } = list
@@ -32,19 +34,31 @@ export function ListTab({ list }: ListTabProps) {
   const shown = sortEntries(entries)
   // An entry deleted in another tab is no longer chosen.
   const entry = shown.find(({ id }) => id === chosenId)
+  const startInList = (pane: HTMLElement) => {
+    const fromTabRow = useTabRow.getState().opening === list.to
+    useTabRow.setState({ opening: undefined })
+    if (fromTabRow || shown.length === 0) {
+      pane.querySelector<HTMLElement>('a[tabindex="0"]')?.focus()
+    } else {
+      focusChosenRow(pane)
+    }
+  }
 
   return (
-    // The tab row above the list is in no pane: its prefix keys or the mouse reach it.
     <Panes entry={1}>
       <Pane
         number={1}
-        start={focusChosenRow}
-        className={cn('row-start-2 min-h-0 min-w-0 lg:col-start-1', entry && 'hidden lg:block')}
+        start={startInList}
+        className={cn(
+          'flex min-h-0 min-w-0 flex-col border-edge bg-sunk lg:border-r',
+          entry && 'hidden lg:flex',
+        )}
       >
-        <section
-          aria-label={title}
-          className="h-full overflow-auto border-edge bg-sunk px-3.5 pb-3.5 lg:border-r"
-        >
+        <header className="p-3.5">
+          <h1 className="text-xl font-bold">Lists</h1>
+          <ListTabs open={list.to} />
+        </header>
+        <section aria-label={title} className="min-h-0 flex-1 overflow-auto px-3.5 pb-3.5">
           {shown.length === 0 ? (
             <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
               <p className="font-semibold">No {title.toLowerCase()} yet</p>
@@ -65,10 +79,7 @@ export function ListTab({ list }: ListTabProps) {
         number={2}
         usable={entry !== undefined}
         start={focusFirstControl}
-        className={cn(
-          'row-start-2 min-h-0 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1',
-          !entry && 'hidden lg:block',
-        )}
+        className={cn('min-h-0 min-w-0 lg:col-start-2', !entry && 'hidden lg:block')}
       >
         <section
           aria-label={noun.replace(/^./, (first) => first.toUpperCase())}
