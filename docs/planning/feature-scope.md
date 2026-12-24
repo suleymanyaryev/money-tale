@@ -350,13 +350,15 @@ There is no separator between fields. A marker's name is one word, and the bare 
 Names:
 
 - A marker's name (`/`, `$`, `@`, `#`, `^`, `shop:`) is one word, and `_` in it stands for a space, as in Tailwind's arbitrary values: `^Ramadan_2026` is the event "Ramadan 2026", `/fruits_&_veggies` the category "Fruits & veggies". So `@wife potato 5` is the person Wife and the item Potato. Names never contain `_`.
-- Names are found ignoring letter case. "Create …" keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
+- Names are found ignoring letter case. A new name keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
+- An unknown item, person, tag, event or shop is created when its line is entered, and "Reads as" marks it "new". While the suggestions highlight an existing name, Enter takes that name and creates nothing. A unit, a product and a wallet are never created this way.
 - Picking a suggestion writes the name with `_` for its spaces.
 - The item has no marker and runs until the next marker or number, so `labneh cheese x1 pack 32` needs no quotes or dashes.
 - A known product or item is found first by its whole name, the longest one, even with a number or a unit in it: with the product "Persil 3 kg", `persil 3 kg x1 185` is that product for 185.
 - The same person, tag, event or shop typed twice is kept once, with a warning. Two different events or shops on one line cannot be read.
 - The bare text searches items and products together.
 - A category can only be picked, never created from the line.
+- A category or a wallet is also found by a start of its name that fits only one: `/tax` is Taxi. The whole name wins over a start, and a start that fits two is refused with both names.
 
 Order and what may be left out:
 
@@ -366,7 +368,7 @@ Order and what may be left out:
 Quantity and amount:
 
 - Quantity: `x`, a number, an optional unit, an optional size in brackets: `x2`, `x1.21 kg`, `x2 pack (40 item)`, `x1 bottle (20 l)`. A number with no `x` is never a quantity. A unit's name is one word.
-- Amount: a bare number with `.` or `,` as the decimal mark and no thousands separator. A sum works (`20+15+20`); only the total is stored.
+- Amount: a bare number with `.` or `,` as the decimal mark. A comma before exactly three digits groups thousands: `1,840.50`, and `1,840` is 1840. A sum works (`20+15+20`); only the total is stored.
 - `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64. It needs a quantity on the line.
 - Discount on one line: `was:25` gives the price before discount. `-10%` after the amount means the typed amount is the price before discount.
 - `!refund` needs an expense category, typed or filled in: it is refused with an income category and with none.
@@ -375,7 +377,7 @@ Quantity and amount:
 Debt and transfer:
 
 - Debt: `/debt @ali -500` is money out to Ali, `/debt @ali +500` is money in from Ali. This is the only place a sign is typed. Exactly one person is required.
-- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. Only `date:`, tags and a note may follow. On an exchange `rate:` is the main currency per one unit of the other currency, whichever of the two leaves, and it is refused when neither wallet holds the main currency. On any other line it is the rate of that one transaction.
+- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. The spaces around `>` and `=` may be left out. Only `date:`, tags and a note may follow. On an exchange `rate:` is the main currency per one unit of the other currency, whichever of the two leaves, and it is refused when neither wallet holds the main currency. On any other line it is the rate of that one transaction.
 
 On a receipt line:
 
@@ -384,8 +386,8 @@ On a receipt line:
 
 A line the app cannot read:
 
-- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed. Nothing is guessed, and unknown text is never pushed into the note.
-- Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line.
+- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed; Enter selects that piece. An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
+- Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line. New names in them are created, and the message counts them.
 
 Receipt lines (header: Home Balance, Ak gaya, home-ag):
 
