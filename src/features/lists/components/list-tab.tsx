@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -41,9 +42,11 @@ export function ListTab({ list }: ListTabProps) {
         start={focusChosenRow}
         className={cn('row-start-2 min-h-0 min-w-0 lg:col-start-1', entry && 'hidden lg:block')}
       >
-        <section
+        <ScrollArea
+          role="region"
           aria-label={title}
-          className="h-full overflow-auto border-edge bg-sunk px-3.5 pb-3.5 lg:border-r"
+          className="h-full border-edge bg-sunk lg:border-r"
+          contentClassName="px-3.5 pb-3.5"
         >
           {shown.length === 0 ? (
             <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
@@ -58,7 +61,7 @@ export function ListTab({ list }: ListTabProps) {
           <p className="mt-3 text-xs text-muted">
             Shown as you type them. New ones come from the quick line.
           </p>
-        </section>
+        </ScrollArea>
       </Pane>
 
       <Pane
@@ -70,11 +73,13 @@ export function ListTab({ list }: ListTabProps) {
           !entry && 'hidden lg:block',
         )}
       >
-        <section
+        <ScrollArea
+          role="region"
           aria-label={noun.replace(/^./, (first) => first.toUpperCase())}
-          className={cn(
-            'h-full overflow-auto p-5 lg:p-8',
-            !entry && 'grid place-content-center text-muted',
+          className="h-full"
+          contentClassName={cn(
+            'p-5 lg:p-8',
+            !entry && 'grid min-h-full place-content-center text-muted',
           )}
         >
           {entry ? (
@@ -82,7 +87,7 @@ export function ListTab({ list }: ListTabProps) {
           ) : (
             `Choose a ${noun}.`
           )}
-        </section>
+        </ScrollArea>
       </Pane>
     </Panes>
   )

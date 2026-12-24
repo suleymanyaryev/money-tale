@@ -69,7 +69,7 @@ export function askForAll() {
 }
 
 export const focusSelection = (pane: HTMLElement) =>
-  pane.querySelector<HTMLElement>(':scope > section')?.focus()
+  pane.querySelector<HTMLElement>(':scope section')?.focus()
 
 /** From a row. The advanced search may still cover the selection, and then this only shows it. */
 export function enterSelection() {

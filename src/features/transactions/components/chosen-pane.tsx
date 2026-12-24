@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Pane } from '@/shared/panes/pane'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { ListedTransaction } from '../logic/day-cards'
 import { transferOf } from '../logic/transfer-details'
 import { useList } from '../stores/list'
@@ -23,7 +24,7 @@ export function ChosenPane({ rows, ...props }: ChosenPaneProps) {
       start={focusDetails}
       className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
     >
-      <section aria-label="Transaction" className="min-h-0 overflow-auto">
+      <ScrollArea role="region" aria-label="Transaction">
         <BackToList />
         {/* On a phone the last fields can be scrolled out from under the message at the bottom. */}
         <div className="px-5 pt-4 pb-36 lg:pb-5">
@@ -33,7 +34,7 @@ export function ChosenPane({ rows, ...props }: ChosenPaneProps) {
             <DetailsPane row={rows[0]!} {...props} />
           )}
         </div>
-      </section>
+      </ScrollArea>
     </Pane>
   )
 }

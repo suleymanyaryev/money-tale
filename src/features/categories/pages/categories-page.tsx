@@ -9,6 +9,7 @@ import { moveToPaneOnceShown } from '@/shared/panes/pane-moves'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ArchivedCategories } from '../components/archived-categories'
 import { BuiltInCategories } from '../components/built-in-categories'
 import { CategoryList } from '../components/category-list'
@@ -52,9 +53,11 @@ export function CategoriesPage() {
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', paneShown && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Categories"
-            className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+            className="h-full border-edge bg-sunk lg:border-r"
+            contentClassName="p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Categories</h1>
@@ -72,7 +75,7 @@ export function CategoriesPage() {
             )}
             {archived.length > 0 && <ArchivedCategories categories={archived} />}
             <BuiltInCategories categories={stored} />
-          </section>
+          </ScrollArea>
         </Pane>
 
         <Pane
@@ -81,11 +84,13 @@ export function CategoriesPage() {
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !paneShown && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Category"
-            className={cn(
-              'h-full overflow-auto p-5 lg:p-8',
-              !paneShown && 'grid place-content-center text-muted',
+            className="h-full"
+            contentClassName={cn(
+              'p-5 lg:p-8',
+              !paneShown && 'grid min-h-full place-content-center text-muted',
             )}
           >
             {paneShown ? (
@@ -122,7 +127,7 @@ export function CategoriesPage() {
                 Choose a category, or press <Kbd shortcut="prefix n" /> to add one.
               </p>
             )}
-          </section>
+          </ScrollArea>
         </Pane>
       </div>
     </Panes>

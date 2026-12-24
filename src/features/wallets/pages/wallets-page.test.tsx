@@ -389,9 +389,8 @@ describe('the form for an existing wallet', () => {
     expect(pane.textContent).toBe('Choose a wallet, or press Ctrl+B N to add one.')
     // The pane around the list is what hides, and it has no role of its own.
     // eslint-disable-next-line testing-library/no-node-access
-    expect(screen.getByRole('region', { name: 'Wallets' }).parentElement!.className).not.toMatch(
-      /(^| )hidden/,
-    )
+    const listPane = screen.getByRole('region', { name: 'Wallets' }).closest('[data-pane]')!
+    expect(listPane.className).not.toMatch(/(^| )hidden/)
   })
 
   it('goes back to the list on a phone', async () => {

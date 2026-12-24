@@ -24,6 +24,7 @@ import { moveToPane } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { UndoMessage } from '@/shared/undo/undo-message'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
 
@@ -72,52 +73,54 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[204px_minmax(0,1fr)] lg:grid-rows-1">
-      <nav
-        aria-label="Main"
-        className="hidden flex-col gap-4 overflow-auto border-r border-edge px-2.5 py-3.5 lg:flex"
-      >
-        <Logo />
-        <ul className="grid gap-px">
-          {sections.map(({ to, title, icon: Icon, shortcut, exact }) => (
-            <li key={to}>
-              <Link
-                to={to}
-                activeOptions={{ exact: exact ?? true, includeSearch: false }}
-                className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 hover:bg-tint aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
-              >
-                <Icon size={16} aria-hidden />
-                <span className="flex-1">{title}</span>
-                {armed && <Kbd shortcut={shortcut} />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {armed && (
-          <PrefixStrip
-            commands={prefixCommands(groups, openPath).filter(
-              // The page letters and the pane numbers have their own hints.
-              (command) =>
-                sections.every((section) => section.shortcut !== command.shortcut) &&
-                !paneCommands.includes(command),
-            )}
-          />
-        )}
-        <div className="mt-auto grid gap-px">
-          <p className="flex h-8.5 items-center gap-2.5 px-2 text-muted">
-            <Keyboard size={16} aria-hidden />
-            <span className="flex-1">Go by key</span>
-            <Kbd shortcut="prefix" />
-          </p>
-          <button
-            type="button"
-            onClick={() => openPalette(true)}
-            className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
-          >
-            <Search size={16} aria-hidden />
-            <span className="flex-1">Commands</span>
-            <Kbd shortcut="mod+k" />
-          </button>
-        </div>
+      <nav aria-label="Main" className="hidden border-r border-edge lg:block">
+        <ScrollArea
+          className="h-full"
+          contentClassName="flex min-h-full flex-col gap-4 px-2.5 py-3.5"
+        >
+          <Logo />
+          <ul className="grid gap-px">
+            {sections.map(({ to, title, icon: Icon, shortcut, exact }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  activeOptions={{ exact: exact ?? true, includeSearch: false }}
+                  className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 hover:bg-tint aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
+                >
+                  <Icon size={16} aria-hidden />
+                  <span className="flex-1">{title}</span>
+                  {armed && <Kbd shortcut={shortcut} />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {armed && (
+            <PrefixStrip
+              commands={prefixCommands(groups, openPath).filter(
+                // The page letters and the pane numbers have their own hints.
+                (command) =>
+                  sections.every((section) => section.shortcut !== command.shortcut) &&
+                  !paneCommands.includes(command),
+              )}
+            />
+          )}
+          <div className="mt-auto grid gap-px">
+            <p className="flex h-8.5 items-center gap-2.5 px-2 text-muted">
+              <Keyboard size={16} aria-hidden />
+              <span className="flex-1">Go by key</span>
+              <Kbd shortcut="prefix" />
+            </p>
+            <button
+              type="button"
+              onClick={() => openPalette(true)}
+              className="flex h-8.5 items-center gap-2.5 rounded-ui px-2 text-left text-muted hover:bg-tint"
+            >
+              <Search size={16} aria-hidden />
+              <span className="flex-1">Commands</span>
+              <Kbd shortcut="mod+k" />
+            </button>
+          </div>
+        </ScrollArea>
       </nav>
 
       <div className="flex min-h-0 min-w-0 flex-col">

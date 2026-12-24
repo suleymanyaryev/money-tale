@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { debtHistory, type DebtTransaction } from '../logic/debt-history'
 import { DebtTableRow } from './debt-table-row'
 
@@ -9,7 +10,7 @@ export function DebtTable({ transactions }: { transactions: DebtTransaction[] })
       <h3 id={headingId} className="text-sm font-semibold">
         Debt transactions
       </h3>
-      <div className="mt-1 overflow-x-auto rounded-xl border border-edge bg-surface">
+      <ScrollArea className="mt-1 rounded-xl border border-edge bg-surface">
         <table aria-labelledby={headingId} className="block w-full text-left text-sm @xl:table">
           <thead className="sr-only text-xs text-muted @xl:not-sr-only">
             <tr className="border-b border-edge">
@@ -26,7 +27,7 @@ export function DebtTable({ transactions }: { transactions: DebtTransaction[] })
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </div>
   )
 }
