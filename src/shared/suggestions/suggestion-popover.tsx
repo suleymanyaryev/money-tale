@@ -45,6 +45,7 @@ export function SuggestionPopover({
           aria-label="Suggestions"
           // A list that scrolls must be reachable by keyboard. Tab never gets here, as it takes a suggestion.
           tabIndex={0}
+          className="rounded-t-xl"
           contentClassName="py-1"
         >
           {groups.map((group) => (

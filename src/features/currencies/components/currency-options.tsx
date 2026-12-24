@@ -13,7 +13,7 @@ export function CurrencyOptions({ value, onChange, autoFocus, disabled }: Curren
       {currencies.map(({ code, name }) => (
         <label
           key={code}
-          className="flex min-h-11 items-center gap-3 border-b border-edge px-4 last:border-0 hover:bg-tint has-checked:bg-tint has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent"
+          className="flex min-h-11 items-center gap-3 border-b border-edge px-4 first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0 hover:bg-tint has-checked:bg-tint has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent"
         >
           <input
             type="radio"

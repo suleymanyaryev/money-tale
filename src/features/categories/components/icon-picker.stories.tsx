@@ -37,3 +37,18 @@ export const NothingFound = meta.story({
     await expect(canvas.getByText('No icon for that.')).toBeVisible()
   },
 })
+
+export const ArrowsToAnIconBelow = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const area = canvasElement
+      .querySelector(':scope [data-scroll-viewport]')!
+      .getBoundingClientRect()
+    canvas.getByRole('radio', { checked: true }).focus()
+    for (let step = 0; step < 40; step++) {
+      await userEvent.keyboard('{ArrowRight}')
+      const icon = document.activeElement!.closest('label')!.getBoundingClientRect()
+      await expect(icon.top - area.top).toBeGreaterThanOrEqual(3)
+      await expect(area.bottom - icon.bottom).toBeGreaterThanOrEqual(3)
+    }
+  },
+})

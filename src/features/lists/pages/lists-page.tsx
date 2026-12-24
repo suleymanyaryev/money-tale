@@ -15,7 +15,7 @@ export function ListsPage() {
       {/* On a phone the pane takes the whole screen, with its own Back button. */}
       <header
         className={cn(
-          'border-edge bg-sunk p-3.5 lg:col-start-1 lg:row-start-1 lg:block lg:border-r',
+          'border-edge bg-sunk px-3.5 pt-3.5 pb-2 lg:col-start-1 lg:row-start-1 lg:block lg:border-r',
           entryChosen && 'hidden',
         )}
       >

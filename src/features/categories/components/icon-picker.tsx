@@ -40,14 +40,15 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
             <label
               key={name}
               title={categoryIcons[name].name}
-              className="grid h-10 place-content-center rounded-ui hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-accent"
+              className="relative grid h-10 place-content-center rounded-ui hover:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-accent"
               style={chosen ? categoryColorStyle(color) : undefined}
             >
               <input
                 type="radio"
                 name="category-icon"
                 aria-label={categoryIcons[name].name}
-                className="sr-only"
+                // Over the whole label, so that all of it scrolls into view with the focus.
+                className="absolute inset-0 size-full cursor-pointer appearance-none outline-none"
                 checked={chosen}
                 onChange={() => onChange(name)}
               />

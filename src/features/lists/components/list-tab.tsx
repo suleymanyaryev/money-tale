@@ -46,7 +46,8 @@ export function ListTab({ list }: ListTabProps) {
           role="region"
           aria-label={title}
           className="h-full border-edge bg-sunk lg:border-r"
-          contentClassName="px-3.5 pb-3.5"
+          // Room for the line of the active pane, which would cover the outline of the first row.
+          contentClassName="px-3.5 pt-1.5 pb-3.5"
         >
           {shown.length === 0 ? (
             <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
