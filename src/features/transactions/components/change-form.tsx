@@ -24,7 +24,7 @@ interface ChangeFormProps {
 }
 
 export function ChangeForm({ rows, lists }: ChangeFormProps) {
-  const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const valueRef = useRef<HTMLInputElement>(null)
   const [field, setField] = useState<ManyField>('category')
   const [value, setValue] = useState<TypedValue>({ text: '' })
   // A period is not refused while it is still being typed.
@@ -81,17 +81,15 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
       <Select
         label="Field"
         value={field}
-        onChange={(event) => {
-          setField(event.target.value as ManyField)
+        options={Object.entries(manyFields).map(([key, offered]) => ({
+          value: key,
+          label: offered.label,
+        }))}
+        onChange={(chosen) => {
+          setField(chosen as ManyField)
           write('')
         }}
-      >
-        {Object.entries(manyFields).map(([key, offered]) => (
-          <option key={key} value={key}>
-            {offered.label}
-          </option>
-        ))}
-      </Select>
+      />
       {named && (
         <ManyName
           key={field}
@@ -109,12 +107,13 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           ref={valueRef}
           label={label}
           value={value.text}
-          onChange={(event) => write(event.target.value)}
-        >
-          <option value="">Choose</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </Select>
+          placeholder="Choose"
+          options={[
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+          ]}
+          onChange={write}
+        />
       )}
       {!named && field !== 'finish' && (
         <TextField

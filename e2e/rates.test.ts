@@ -7,8 +7,9 @@ async function startWithDollarWallet(page: Page, url: string) {
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
-  await page.getByLabel('Currency').selectOption('USD')
-  await page.keyboard.press('Enter')
+  await page.getByLabel('Currency').click()
+  await page.getByRole('option', { name: /^USD/ }).click()
+  await page.getByRole('button', { name: 'Add wallet' }).click()
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()
   await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
@@ -62,8 +63,8 @@ test('shows a currency that only has a later rate with its fields open, at phone
   page,
   app,
 }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
   await startWithDollarWallet(page, app.url)
+  await page.setViewportSize({ width: 375, height: 700 })
   const usd = page.getByRole('form', { name: 'USD rate' })
   await usd.getByLabel('TMT for 1 USD').fill('20')
   await usd.getByLabel('Starts on').fill('2099-06-01')
@@ -94,7 +95,8 @@ test('totals the wallets at the rate valid today, also in another tab', async ({
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
-  await page.getByLabel('Currency').selectOption('USD')
+  await page.getByLabel('Currency').click()
+  await page.getByRole('option', { name: /^USD/ }).click()
   await page.getByLabel('Opening balance').fill('312.40')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()

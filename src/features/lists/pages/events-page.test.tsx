@@ -7,6 +7,7 @@ import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 import { EventsPage } from './events-page'
+import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({ events: [] as unknown[] }))
 // A tab page loads the database modules of every list, which need a database to load.
@@ -171,7 +172,7 @@ describe('merging and deleting', () => {
     render(<EventsPage />)
     await choose(user, '\\^Wedding')
     await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-    await user.selectOptions(within(pane()).getByLabelText('Merge into'), 'Renovation')
+    await pick(user, within(pane()).getByLabelText('Merge into'), 'Renovation')
     await user.click(within(pane()).getByRole('button', { name: 'Merge into Renovation' }))
 
     expect(mergeEvent).toHaveBeenCalledWith('wed', 'reno')

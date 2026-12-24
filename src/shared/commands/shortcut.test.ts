@@ -139,6 +139,8 @@ describe('isTyping', () => {
     '<textarea></textarea>',
     '<select></select>',
     '<div contenteditable="true"></div>',
+    '<button role="combobox"></button>',
+    '<ul role="listbox"></ul>',
   ])('is true for %s', (html) => {
     expect(isTyping(make(html))).toBe(true)
   })

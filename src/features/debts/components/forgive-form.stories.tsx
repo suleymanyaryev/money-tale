@@ -2,6 +2,7 @@ import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { ForgiveForm } from './forgive-form'
+import { pick } from '@/shared/ui/test-pick'
 
 const category = { parent_id: null, icon: 'tag', color: 'green', archived: 0 } as const
 
@@ -10,8 +11,8 @@ const meta = preview.meta({
   args: {
     balance: { currency: 'TMT', debt: 30_000 },
     wallets: [
-      { id: 'cash', name: 'Cash' },
-      { id: 'card', name: 'Card' },
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0, balance: 124_000 },
+      { id: 'card', name: 'Card', currency: 'TMT', archived: 0, balance: -3500 },
     ],
     categories: [
       { ...category, id: 'family', name: 'Family', kind: 'expense' },
@@ -29,7 +30,7 @@ export const ThePersonOwes = meta.story()
 export const TheUserOwes = meta.story({
   args: {
     balance: { currency: 'USD', debt: -10_000 },
-    wallets: [{ id: 'dollars', name: 'Dollars' }],
+    wallets: [{ id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0, balance: 30_000 }],
   },
 })
 
@@ -43,7 +44,7 @@ export const NoCategoryChosen = meta.story({
 export const Refused = meta.story({
   args: { onForgive: () => Promise.reject(new IntegrityError('No USD rate on 23 Dec')) },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByLabelText('Category'), 'gifts')
+    await pick(userEvent, canvas.getByLabelText('Category'), 'Family / Gifts')
     await userEvent.click(canvas.getByRole('button', { name: 'Forgive' }))
     await expect(await canvas.findByRole('alert')).toHaveTextContent('No USD rate on 23 Dec')
   },

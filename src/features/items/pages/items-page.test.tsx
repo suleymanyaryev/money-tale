@@ -9,6 +9,7 @@ import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { useMergeSelect } from '../stores/merge-select'
 import { ItemsPage } from './items-page'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 // The live query needs the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
@@ -175,9 +176,7 @@ describe('renaming and moving', () => {
     const user = userEvent.setup()
     render(<ItemsPage />)
     await user.click(screen.getByRole('button', { name: 'Apple' }))
-    const options = within(within(pane()).getByLabelText('Parent'))
-      .getAllByRole('option')
-      .map((option) => option.textContent)
+    const options = await offered(user, within(pane()).getByLabelText('Parent'))
     expect(options).toEqual(['None (top level)', 'Cheese', 'potato'])
   })
 
@@ -185,8 +184,18 @@ describe('renaming and moving', () => {
     const user = userEvent.setup()
     render(<ItemsPage />)
     await user.click(screen.getByRole('button', { name: 'Apple' }))
-    await user.selectOptions(within(pane()).getByLabelText('Parent'), 'Cheese')
+    await pick(user, within(pane()).getByLabelText('Parent'), 'Cheese')
     await user.click(within(pane()).getByRole('button', { name: 'Save' }))
+
+    expect(saveItem).toHaveBeenCalledWith({ id: 'apple', name: 'Apple', parentId: 'cheese' })
+  })
+
+  it('puts it there with the keyboard alone, by a part of the name', async () => {
+    const user = userEvent.setup()
+    render(<ItemsPage />)
+    await user.click(screen.getByRole('button', { name: 'Apple' }))
+    within(pane()).getByLabelText('Name').focus()
+    await user.keyboard('{Tab}hee{Tab}{Enter}')
 
     expect(saveItem).toHaveBeenCalledWith({ id: 'apple', name: 'Apple', parentId: 'cheese' })
   })
@@ -206,8 +215,7 @@ const choose = (user: ReturnType<typeof userEvent.setup>, name: string) =>
 
 const merge = async (user: ReturnType<typeof userEvent.setup>, into: string) => {
   await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-  const select = within(pane()).getByLabelText('Merge into')
-  await user.selectOptions(select, within(select).getByRole('option', { name: into }))
+  await pick(user, within(pane()).getByLabelText('Merge into'), into)
   await user.click(within(pane()).getByRole('button', { name: `Merge into ${into}` }))
 }
 

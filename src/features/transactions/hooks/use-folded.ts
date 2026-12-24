@@ -1,12 +1,12 @@
+import { useDesktop } from '@/shared/ui/use-desktop'
 import { useGrid } from '../stores/grid'
-
-const desktop = '(min-width: 64rem)'
 
 /** Below this many pixels the names would be cut to a few letters each. */
 const roomForAll = 1024
 
 /** Whether the grid has no room for the Event and Note columns. Below the desktop layout it scrolls instead. */
 export function useFolded(beforeFold: (grid: HTMLElement) => void) {
+  const desktop = useDesktop()
   const folded = useGrid((state) => state.folded)
 
   function watchWidth(grid: HTMLElement | null) {
@@ -18,7 +18,7 @@ export function useFolded(beforeFold: (grid: HTMLElement) => void) {
       if (grid.clientWidth === 0) {
         return
       }
-      const narrow = matchMedia(desktop).matches && grid.clientWidth < roomForAll
+      const narrow = desktop && grid.clientWidth < roomForAll
       if (narrow) {
         beforeFold(grid)
       }

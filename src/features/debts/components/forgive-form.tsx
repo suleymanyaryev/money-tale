@@ -1,9 +1,10 @@
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { categoryChoices, type StoredCategory } from '@/features/categories'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { unsignedAmount } from '@/shared/money/amount-text'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
+import { walletOptions, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import { checkForgiveForm, type ForgiveValues } from '../logic/forgive-form'
 import { DebtForm } from './debt-form'
@@ -11,7 +12,7 @@ import { DebtForm } from './debt-form'
 interface ForgiveFormProps {
   balance: Balance
   /** The active wallets of the currency of the balance. */
-  wallets: { id: string; name: string }[]
+  wallets: DebtWallet[]
   categories: StoredCategory[]
   onForgive: (values: ForgiveValues) => Promise<void>
   onCancel: () => void
@@ -53,37 +54,41 @@ export function ForgiveForm({
       </p>
       <div
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !(event.target instanceof HTMLSelectElement)) {
+          if (
+            event.key !== 'Enter' ||
+            !(event.target as HTMLElement).matches('select, [role="combobox"]')
+          ) {
             return
           }
-          // Not every browser submits a form from a select.
+          // The form starts here, and its Enter saves. Ours would open, and not every browser
+          // submits a form from its own select.
           event.preventDefault()
-          event.target.form?.requestSubmit()
+          event.currentTarget.closest('form')!.requestSubmit()
         }}
         className="grid gap-3 sm:grid-cols-2"
       >
-        <Select
-          label="Category"
-          defaultValue=""
-          aria-invalid={errors.categoryId ? true : undefined}
-          {...register('categoryId')}
-        >
-          <option value="" disabled>
-            Choose {debt > 0 ? 'an expense' : 'an income'} category
-          </option>
-          {categoryChoices(categories, debt > 0 ? 'expense' : 'income').map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Select label="Wallet" defaultValue={defaultValues.walletId} {...register('walletId')}>
-          {wallets.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={form.control}
+          name="categoryId"
+          render={({ field }) => (
+            <Select
+              label="Category"
+              placeholder={`Choose ${debt > 0 ? 'an expense' : 'an income'} category`}
+              options={categoryChoices(categories, debt > 0 ? 'expense' : 'income').map(
+                ({ id, label }) => ({ value: id, label }),
+              )}
+              aria-invalid={errors.categoryId ? true : undefined}
+              {...field}
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="walletId"
+          render={({ field }) => (
+            <Select label="Wallet" options={walletOptions(wallets)} {...field} />
+          )}
+        />
       </div>
       <TextField label="Note" autoComplete="off" {...register('note')} />
     </DebtForm>

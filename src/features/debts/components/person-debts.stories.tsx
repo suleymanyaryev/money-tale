@@ -18,8 +18,8 @@ const meta = preview.meta({
       { id: 't2', date: '2026-12-15', amount: 20_000, currency: 'TMT', note: '' },
     ],
     wallets: [
-      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
-      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
+      { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0, balance: 30_000 },
+      { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0, balance: 30_000 },
     ],
     categories: [],
     onSettle: fn(),

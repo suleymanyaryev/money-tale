@@ -14,6 +14,7 @@ import { useDebtsCommands } from '../commands'
 import { useChosenPerson } from '../stores/chosen-person'
 import { useOpenForm } from '../stores/open-form'
 import { DebtsPage } from './debts-page'
+import { offered, pick, shownIn } from '@/shared/ui/test-pick'
 
 // The live queries need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
@@ -21,7 +22,13 @@ const stored = vi.hoisted(() => ({
   rates: [] as { currency: string; rate: number; startDate: string }[],
   people: [] as { id: string; name: string }[],
   history: new Map<string, unknown[]>(),
-  wallets: [] as { id: string; name: string; currency: string; archived: number }[],
+  wallets: [] as {
+    id: string
+    name: string
+    currency: string
+    archived: number
+    balance: number
+  }[],
   categories: [] as unknown[],
 }))
 const addTransaction = vi.hoisted(() => vi.fn<(draft: TransactionDraft) => Promise<unknown>>())
@@ -118,10 +125,10 @@ beforeEach(() => {
     ],
   ])
   stored.wallets = [
-    { id: 'old', name: 'Old', currency: 'TMT', archived: 1 },
-    { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 },
-    { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0 },
-    { id: 'card', name: 'Card', currency: 'TMT', archived: 0 },
+    { id: 'old', name: 'Old', currency: 'TMT', archived: 1, balance: 0 },
+    { id: 'cash', name: 'Cash', currency: 'TMT', archived: 0, balance: 124_000 },
+    { id: 'dollars', name: 'Dollars', currency: 'USD', archived: 0, balance: 30_000 },
+    { id: 'card', name: 'Card', currency: 'TMT', archived: 0, balance: -3500 },
   ]
   stored.categories = [
     category('family', 'Family'),
@@ -408,9 +415,9 @@ describe('settling a debt', () => {
 
   it('goes into a wallet when the person owes, any active one of the currency', async () => {
     const user = await openSettle('guests')
-    const wallet = screen.getByLabelText<HTMLSelectElement>('Into wallet')
-    expect([...wallet.options].map((option) => option.text)).toEqual(['Cash', 'Card'])
-    await user.selectOptions(wallet, 'Card')
+    const wallet = screen.getByLabelText('Into wallet')
+    expect(await offered(user, wallet)).toEqual(['Cash 1,240.00 TMT', 'Card −35.00 TMT'])
+    await pick(user, wallet, /^Card/)
     await user.clear(field('Date'))
     await user.type(field('Date'), '2026-12-20')
     await user.type(field('Note'), 'in cash{Enter}')
@@ -434,8 +441,7 @@ describe('settling a debt', () => {
     useChosenPerson.setState({ chosen: 'guests' })
     render(page())
     await user.click(settleButtons()[1]!)
-    const wallet = screen.getByLabelText<HTMLSelectElement>('From wallet')
-    expect(wallet.value).toBe('dollars')
+    expect(shownIn(screen.getByLabelText('From wallet'))).toBe('Dollars')
     expect(hasFocus(field('Amount, USD'))).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Record' }))
     expect(addTransaction.mock.calls[0]?.[0]).toMatchObject({
@@ -543,9 +549,7 @@ describe('settling a debt', () => {
 
 const forgiveButtons = () => screen.getAllByRole('button', { name: 'Forgive the rest' })
 const forgiveForm = () => screen.queryByRole('form', { name: /^Forgive the rest/ })
-const forgiveField = (name: string) =>
-  within(forgiveForm()!).getByLabelText<HTMLSelectElement>(name)
-const optionsOf = (name: string) => [...forgiveField(name).options].map(({ text }) => text)
+const forgiveField = (name: string) => within(forgiveForm()!).getByLabelText<HTMLInputElement>(name)
 const forgiveKey = '{Control>}b{/Control}f'
 
 describe('forgiving the rest', () => {
@@ -571,14 +575,17 @@ describe('forgiving the rest', () => {
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
     await user.click(forgiveButtons()[0]!)
-    expect(optionsOf('Category')).toEqual([
-      'Choose an expense category',
+    expect(shownIn(forgiveField('Category'))).toBe('Choose an expense category')
+    expect(await offered(user, forgiveField('Category'))).toEqual([
       'Commission',
       'Family',
       'Family / Gifts',
     ])
-    expect(optionsOf('Wallet')).toEqual(['Cash', 'Card'])
-    expect(forgiveField('Wallet').value).toBe('cash')
+    expect(await offered(user, forgiveField('Wallet'))).toEqual([
+      'Cash 1,240.00 TMT',
+      'Card −35.00 TMT',
+    ])
+    expect(shownIn(forgiveField('Wallet'))).toBe('Cash')
     expect(forgiveField('Note').value).toBe('Forgiven')
   })
 
@@ -587,8 +594,9 @@ describe('forgiving the rest', () => {
     useChosenPerson.setState({ chosen: 'merdan' })
     render(page())
     await user.click(forgiveButtons()[0]!)
-    expect(optionsOf('Category')).toEqual(['Choose an income category', 'Presents'])
-    expect(optionsOf('Wallet')).toEqual(['Dollars'])
+    expect(shownIn(forgiveField('Category'))).toBe('Choose an income category')
+    expect(await offered(user, forgiveField('Category'))).toEqual(['Presents'])
+    expect(await offered(user, forgiveField('Wallet'))).toEqual(['Dollars 300.00 USD'])
   })
 
   it('saves with Enter, dated today, and one undo removes both', async () => {
@@ -596,7 +604,7 @@ describe('forgiving the rest', () => {
     useChosenPerson.setState({ chosen: 'ali' })
     render(<WithPaneKeys />)
     await user.keyboard(forgiveKey)
-    await user.selectOptions(forgiveField('Category'), 'gifts')
+    await pick(user, forgiveField('Category'), 'Family / Gifts')
     await user.keyboard('{Enter}')
 
     expect(forgive.mock.calls).toEqual([
@@ -628,7 +636,7 @@ describe('forgiving the rest', () => {
     useChosenPerson.setState({ chosen: 'merdan' })
     render(page())
     await user.click(forgiveButtons()[0]!)
-    await user.selectOptions(forgiveField('Category'), 'presents')
+    await pick(user, forgiveField('Category'), 'Presents')
     await user.clear(forgiveField('Note'))
     await user.type(forgiveField('Note'), ' thanks {Enter}')
     expect(forgive.mock.calls[0]![0]).toMatchObject({ note: 'thanks', walletId: 'dollars' })
@@ -651,10 +659,10 @@ describe('forgiving the rest', () => {
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
     await user.click(forgiveButtons()[0]!)
-    await user.selectOptions(forgiveField('Category'), 'gifts')
+    await pick(user, forgiveField('Category'), 'Family / Gifts')
     await user.click(screen.getByRole('button', { name: 'Forgive' }))
     expect(screen.getByRole('alert').textContent).toBe('No USD rate on 23 Dec')
-    expect(forgiveField('Category').value).toBe('gifts')
+    expect(shownIn(forgiveField('Category'))).toBe('Family / Gifts')
   })
 
   it('cancels with Esc and gives the keyboard back to its button', async () => {
@@ -666,6 +674,20 @@ describe('forgiving the rest', () => {
     expect(forgiveForm()).toBeNull()
     expect(hasFocus(forgiveButtons()[0]!)).toBe(true)
     expect(forgive).not.toHaveBeenCalled()
+  })
+
+  it('only closes the open list with Esc, and cancels with the next one', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('listbox')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(hasFocus(forgiveField('Category'))).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(forgiveForm()).toBeNull()
   })
 
   it('opens by its key on the first balance', async () => {
@@ -734,7 +756,7 @@ it.each(['settle', 'forgive'] as const)(
     stored.balances = [ali]
     rerender(page())
     if (form === 'forgive') {
-      await user.selectOptions(forgiveField('Category'), 'gifts')
+      await pick(user, forgiveField('Category'), 'Family / Gifts')
     }
     await user.click(
       screen.getByRole('button', { name: form === 'forgive' ? 'Forgive' : 'Record' }),

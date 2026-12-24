@@ -6,6 +6,7 @@ import type { CategoryRow, TreeRow } from '../logic/category-tree'
 import { useMergeSelect } from '../stores/merge-select'
 import { openMergeSelect } from '../utils/open-merge-select'
 import { CategoryPane } from './category-pane'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 afterEach(cleanup)
 beforeEach(() => useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 }))
@@ -241,13 +242,9 @@ describe('the actions under the form', () => {
     expect(screen.queryByLabelText('Merge into')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Merge' }))
-    const select = screen.getByLabelText<HTMLSelectElement>('Merge into')
+    const select = screen.getByLabelText('Merge into')
     expect(hasFocus(select)).toBe(true)
-    expect(Array.from(select.options, (option) => option.textContent)).toEqual([
-      'Choose a category',
-      'Food',
-      'Home',
-    ])
+    expect(await offered(user, select)).toEqual(['Food', 'Home'])
   })
 
   it('merge into the chosen category with a button that names it', async () => {
@@ -257,7 +254,7 @@ describe('the actions under the form', () => {
     await user.click(screen.getByRole('button', { name: 'Merge' }))
     expect(screen.queryByRole('button', { name: /^Merge into/ })).toBeNull()
 
-    await user.selectOptions(screen.getByLabelText('Merge into'), 'home')
+    await pick(user, screen.getByLabelText('Merge into'), 'Home')
     await user.click(screen.getByRole('button', { name: 'Merge into Home' }))
     expect(onMerge).toHaveBeenCalledWith('home')
   })

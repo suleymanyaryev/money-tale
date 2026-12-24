@@ -18,8 +18,10 @@ async function addWallet(page: Page, name: string, currency: string, opening: st
   await prefix(page, 'n')
   await page.keyboard.type(name)
   await page.keyboard.press('Tab')
+  // The closed list mounts just after the focus, and a key before that finds nothing.
+  await expect(page.getByRole('listbox', { includeHidden: true })).toBeAttached()
   await page.keyboard.type(currency)
-  await expect(page.getByLabel('Currency')).toHaveValue(currency)
+  await expect(page.getByLabel('Currency')).toContainText(currency)
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Opening balance')).toBeFocused()
   await page.keyboard.type(opening)

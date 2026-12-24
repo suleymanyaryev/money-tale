@@ -1,7 +1,7 @@
 import { Archive, GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
-import { Select } from '@/shared/ui/select'
+import { Combobox } from '@/shared/ui/combobox'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
 import { mergeChoices } from '../logic/merge-choices'
 import { useMergeSelect } from '../stores/merge-select'
@@ -25,7 +25,7 @@ export function CategoryActionBar({
   const mergeOpen = useMergeSelect((state) => state.categoryId === category.id)
   const focusRequest = useMergeSelect((state) => state.focusRequest)
   const [keepId, setKeepId] = useState('')
-  const selectRef = useRef<HTMLSelectElement>(null)
+  const selectRef = useRef<HTMLElement>(null)
 
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
   useEffect(() => selectRef.current?.focus(), [focusRequest, mergeOpen])
@@ -48,19 +48,14 @@ export function CategoryActionBar({
       </div>
       {mergeOpen && (
         <div className="flex flex-wrap items-end gap-2">
-          <Select
+          <Combobox
             ref={selectRef}
             label="Merge into"
+            placeholder="Choose a category"
+            options={choices.map(({ id, label }) => ({ value: id, label }))}
             value={keepId}
-            onChange={(event) => setKeepId(event.target.value)}
-          >
-            <option value="">Choose a category</option>
-            {choices.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
+            onChange={setKeepId}
+          />
           {kept && <Button onClick={() => onMerge(kept.id)}>Merge into {kept.label}</Button>}
         </div>
       )}
