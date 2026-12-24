@@ -88,6 +88,8 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 
+`new-names.ts` makes the names that a typed line or field has and its list does not, inside the write of whatever uses them, so `transactions.ts`, `transfers.ts`, `receipts.ts` and `many-transactions.ts` call it.
+
 The SQL that moves a product to another item is in `items.ts`, not in `products.ts`: merging two items moves their products too, and `products.ts` already imports `items.ts`.
 
 ## What `shared` is
@@ -97,6 +99,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, the groups and rows of Settings, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
+- `shared/names`: a name that was typed and that its list does not have yet, and a name written as one word with `_`
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)

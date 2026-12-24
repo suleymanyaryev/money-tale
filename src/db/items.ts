@@ -1,5 +1,6 @@
 import { db, powerSync } from './database'
 import { assertExists, assertUnique } from './integrity'
+import { checkedName } from './named-lists'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
@@ -11,10 +12,7 @@ export const itemsQuery = db.selectFrom('items').select(['id', 'name', 'parent_i
 export const addItem = (name: string) => powerSync.writeTransaction((tx) => insertItem(tx, name))
 
 export async function insertItem(tx: WriteTx, name: string) {
-  const trimmed = name.trim()
-  if (!trimmed) {
-    throw new IntegrityError('An item needs a name')
-  }
+  const trimmed = checkedName({ noun: 'item' }, name)
 
   await assertNameFree(tx, 'items', trimmed)
   const now = new Date().toISOString()

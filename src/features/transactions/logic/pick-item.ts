@@ -2,7 +2,7 @@ import type { NewName } from '@/shared/names/new-name'
 import type { QuantityOrNone, UnitAndSize } from '@/shared/quantity/quantity'
 import { filledByName, type FillLists } from './filled-by-name'
 import type { Product } from './read-pieces'
-import { byName, newName } from './typed-name'
+import { byName, newName, newNameRefusal } from './typed-name'
 
 interface Lists extends FillLists {
   items: { id: string; name: string }[]
@@ -34,12 +34,16 @@ export function readItem(
   typed: string,
   lists: Lists,
   row: RowValues,
-): { ok: true; change: PickedChange; unitFilled?: boolean } {
+): { ok: true; change: PickedChange; unitFilled?: boolean } | { ok: false; reason: string } {
   if (!typed) {
     return { ok: true, change: { itemId: null, productId: null } }
   }
   const product = byName(lists.products, typed)
   const known = product?.itemId ?? byName(lists.items, typed)?.id
+  const refusal = known ? undefined : newNameRefusal('item', typed)
+  if (refusal) {
+    return { ok: false, reason: refusal }
+  }
   const made = known ? undefined : newName('item', typed)
   const itemId = known ?? made!.id
   const productBefore = lists.products.find(({ id }) => id === row.productId)

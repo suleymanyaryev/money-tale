@@ -159,6 +159,22 @@ describe('reading a cell', () => {
     })
   })
 
+  it.each([
+    ['-', 'An item name needs a letter.'],
+    ['5', 'An item name needs a letter.'],
+    ['olive_oil', 'An item name cannot have _ in it. Use a space.'],
+  ])('makes no item of “%s”', (text, reason) => {
+    expect(readCell('item', text, lists)).toEqual({ ok: false, reason })
+  })
+
+  it('takes a new item with a number beside its letters, and a known one whatever is in it', () => {
+    expect(readCell('item', 'Omega 3', lists)).toMatchObject({
+      change: { itemId: 'new:item:omega 3' },
+    })
+    const old = { ...lists, items: [...lists.items, { id: 'old', name: 'old_one' }] }
+    expect(readCell('item', 'old_one', old)).toMatchObject({ change: { itemId: 'old' } })
+  })
+
   it('finds a category and a wallet by a start that fits only one', () => {
     expect(readCell('category', 'tax', lists)).toEqual({
       ok: true,
@@ -376,6 +392,23 @@ describe('reading a cell', () => {
     expect(readCell('shop', 'shop:bereket', lists)).toEqual({
       ok: true,
       change: { shopId: 'new:shop:bereket', newNames: [made('shop', 'bereket')] },
+    })
+  })
+
+  it.each([
+    ['tags', '#-', 'Only a quick line of an open receipt can drop a tag.'],
+    ['people', '@.', 'A person name needs a letter or a digit.'],
+    ['event', '^-eid', 'No event “-eid”, and a new event name cannot start with -.'],
+    ['shop', 'shop:!', 'A shop name needs a letter or a digit.'],
+    ['shop name', '-', 'No shop “-”, and a new shop name cannot start with -.'],
+    ['shop name', '...', 'A shop name needs a letter or a digit.'],
+  ] as const)('makes no name in the %s cell of “%s”', (field, text, reason) => {
+    expect(readCell(field, text, lists)).toEqual({ ok: false, reason })
+  })
+
+  it('makes a name of digits', () => {
+    expect(readCell('tags', '#2026', lists)).toMatchObject({
+      change: { tagIds: ['new:tag:2026'] },
     })
   })
 

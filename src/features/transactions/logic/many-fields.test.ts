@@ -63,6 +63,17 @@ describe('reading the change of many', () => {
     })
   })
 
+  it.each<[ManyField, string, string]>([
+    ['item', '5', 'An item name needs a letter.'],
+    ['item', 'olive_oil', 'An item name cannot have _ in it. Use a space.'],
+    ['add tag', '-', 'A tag name needs a letter or a digit.'],
+    ['add person', '?', 'A person name needs a letter or a digit.'],
+    ['event', '-eid', 'No event “-eid”, and a new event name cannot start with -.'],
+    ['shop', '-bereket', 'No shop “-bereket”, and a new shop name cannot start with -.'],
+  ])('makes no name for %s “%s”, and says why', (field, text, reason) => {
+    expect(readManyChange(field, { text }, lists)).toEqual({ reason })
+  })
+
   it('finds a category and a wallet by a start of the name', () => {
     expect(readManyChange('category', { text: 'foo' }, lists)).toEqual({
       change: { categoryId: 'food' },

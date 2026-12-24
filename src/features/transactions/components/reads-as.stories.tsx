@@ -103,6 +103,8 @@ export const Read = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
     await expect(canvas.getByText('Card')).not.toHaveClass('text-anchor')
+    // A sum of typed numbers is typed.
+    await expect(canvas.getByText('35.00 TMT')).not.toHaveClass('text-anchor')
   },
 })
 
@@ -131,9 +133,9 @@ export const WithAPriceBeforeDiscount = meta.story({
 export const WithAPercentOff = meta.story({
   args: args('potato 300 -10%'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('270.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('270.00 TMT')).not.toHaveClass('text-anchor')
     await expect(canvas.getByTitle('10% off')).toBeVisible()
-    await expect(canvas.getByText('300.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('300.00 TMT')).not.toHaveClass('text-anchor')
   },
 })
 
@@ -172,7 +174,7 @@ export const ARefundOfIncome = meta.story({
 export const ARateFromTheList = meta.story({
   args: args('$dollars potato 5'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('19.2')).toBeVisible()
+    await expect(canvas.getByText('19.2')).toHaveClass('text-anchor')
     await expect(canvas.getByTitle('from your rates')).toBeVisible()
   },
 })
@@ -259,13 +261,15 @@ export const AnExchangeFromTheAmountIn = meta.story({
       'Note',
     ])
     await expect(canvas.getByText('1,950.00 TMT').parentElement).toHaveAttribute('title', 'typed')
-    await expect(canvas.getByText('1 USD = 19.5 TMT')).toHaveClass('text-anchor')
+    // Worked out from the two typed amounts.
+    await expect(canvas.getByText('1 USD = 19.5 TMT')).not.toHaveClass('text-anchor')
   },
 })
 
 export const AnExchangeFromTheRate = meta.story({
   args: args('$cash > $dollars 1950 rate:19.5'),
   play: async ({ canvas }) => {
+    await expect(canvas.getByText('100.00 USD')).not.toHaveClass('text-anchor')
     await expect(canvas.getByText('100.00 USD').parentElement).toHaveAttribute(
       'title',
       'worked out',
@@ -350,7 +354,7 @@ export const FilledFromAProduct = meta.story({
 export const WithAPricePerUnit = meta.story({
   args: args('potato x1.21 kg *9.62'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).not.toHaveClass('text-anchor')
     await expect(canvas.getByTitle('1.21 × 9.62')).toBeVisible()
   },
 })
@@ -358,9 +362,9 @@ export const WithAPricePerUnit = meta.story({
 export const APricePerUnitWithAPercentOff = meta.story({
   args: args('potato x1.21 kg *9.62 -10%'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('10.48 TMT')).toBeVisible()
+    await expect(canvas.getByText('10.48 TMT')).not.toHaveClass('text-anchor')
     await expect(canvas.getByTitle('10% off')).toBeVisible()
-    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).not.toHaveClass('text-anchor')
     await expect(canvas.getByTitle('1.21 × 9.62')).toBeVisible()
   },
 })

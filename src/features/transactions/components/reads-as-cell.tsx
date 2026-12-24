@@ -1,9 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import type { ReadsAsField } from '../logic/reads-as-rows'
 
-export function ReadsAsCell({ field, value, source, muted, warn }: ReadsAsField) {
-  // Every source of what was typed starts with "typed", so any other one is the app's own doing.
-  const filledIn = source !== '' && !source.startsWith('typed')
+export function ReadsAsCell({ field, value, source, origin, muted, warn }: ReadsAsField) {
   return (
     <div className="flex min-w-0 items-baseline gap-1.5" title={source || undefined}>
       {/* A longer label takes its room, as a cut "Money out to Wife" loses which way the money went. */}
@@ -11,10 +9,10 @@ export function ReadsAsCell({ field, value, source, muted, warn }: ReadsAsField)
       <dd
         className={cn(
           'truncate',
-          filledIn && 'text-anchor',
+          origin === 'filled' && 'text-anchor',
           muted && 'text-muted',
           warn && 'text-caution',
-          source === 'new' && 'font-semibold text-caution',
+          origin === 'new' && 'font-semibold text-caution',
         )}
       >
         {value}

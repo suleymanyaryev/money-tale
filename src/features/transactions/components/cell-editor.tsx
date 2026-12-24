@@ -103,7 +103,8 @@ export function CellEditor({
     }
     endedRef.current = true
     // A product that was asked for and not finished must not be kept as a new item.
-    const create = newProduct === undefined ? chosen?.create : 'product'
+    const taken = newProduct === undefined ? chosen?.create : 'product'
+    const create = taken === 'unit' || taken === 'product' ? taken : undefined
     onEnd({ text: chosen ? completed(chosen.name) : text, create }, key)
   }
 

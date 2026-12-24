@@ -1,11 +1,9 @@
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
 import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import type { NewName } from '@/shared/names/new-name'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
-import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
@@ -13,7 +11,7 @@ import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
-import { byName, byNameOrStart, newName } from './typed-name'
+import { byName, hasLetter, newName, newNameRefusal, typedCategoryOrWallet } from './typed-name'
 
 type Marked<Kind extends string> = Kind extends unknown
   ? {
@@ -222,13 +220,20 @@ function unglued(word: Word, wallets: Named[]): Word[] {
   return parts
 }
 
-function partsOf(text: string, wallets: Named[]) {
+function partsOf(text: string, wallets: Named[]): string[] {
   if (gluedEquals.test(text)) {
     return text.split(/(=)/).filter(Boolean)
   }
   const spaced = text.replaceAll('_', ' ').toLowerCase()
-  const isWallet = wallets.some(({ name }) => `$${name}`.toLowerCase() === spaced)
-  return !isWallet && /^[$>]/.test(text) ? text.split(/(>)/).filter(Boolean) : [text]
+  if (wallets.some(({ name }) => `$${name}`.toLowerCase() === spaced)) {
+    return [text]
+  }
+  // Any word splits at a `>` before a wallet, so that a mistyped transfer is no expense.
+  const parts = text.split(/^[$>]/.test(text) ? /(>)/ : /(>)(?=\$)/).filter(Boolean)
+  if (parts.length > 1) {
+    return parts.flatMap((part) => partsOf(part, wallets))
+  }
+  return text.startsWith('$') ? text.split(/(=)(?=\d)/).filter(Boolean) : [text]
 }
 
 /** `=` with the amount after it, if there is one. */
@@ -512,7 +517,7 @@ function readRun(
   if (named) {
     return (named.kind === 'person' || named.kind === 'tag') && isDrop(first, lists[named.list])
       ? readDrop(run, lists[named.list], named.kind, lists, receipt)
-      : readName(run, lists[named.list], named.kind, named.prefix, lists)
+      : readName(run, lists[named.list], named.kind, named.prefix, lists, receipt !== undefined)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -533,21 +538,50 @@ const unread = (run: Word[], reason: string): Piece => ({
 })
 
 /** The whole run is the name of an item or a product, so the first words of a longer name never stand for it. */
-function readItem(run: Word[], { items, products }: Lists): ReadRun {
+function readItem(run: Word[], lists: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
   const named = ({ name }: Named) => joined(wordsOf(name)) === joined(run)
-  const product = products.find((candidate) => named(candidate))
-  const found = product ?? items.find((candidate) => named(candidate))
+  const product = lists.products.find((candidate) => named(candidate))
+  const found = product ?? lists.items.find((candidate) => named(candidate))
   const typing: TypingName = {
     list: 'item',
     start: run[0]!.start,
     end: run.at(-1)!.end,
     text: typed,
   }
-  const piece: Piece = found
-    ? { kind: product ? 'product' : 'item', start: typing.start, end: typing.end, id: found.id }
-    : newPiece('item', typed, typing)
-  return { pieces: [piece], typing }
+  if (found) {
+    const kind = product ? 'product' : 'item'
+    return { pieces: [{ kind, start: typing.start, end: typing.end, id: found.id }], typing }
+  }
+  const wordless = run.findIndex((_, index) => !isNameWord(run, index))
+  if (wordless !== -1) {
+    return { pieces: readAroundWordless(run, wordless, lists), typing }
+  }
+  const refusal = newNameRefusal('item', typed)
+  return { pieces: [refusal ? unread(run, refusal) : newPiece('item', typed, typing)], typing }
+}
+
+/** A word with a letter, or the `&` of a name such as "fish & chips". */
+function isNameWord(run: Word[], index: number) {
+  const lettered = (at: number) => hasLetter(run[at]?.text ?? '')
+  return lettered(index) || (run[index]!.text === '&' && lettered(index - 1) && lettered(index + 1))
+}
+
+/** Words without a letter are a mistyped number or a stray mark, never a name. */
+function readAroundWordless(run: Word[], from: number, lists: Lists): Piece[] {
+  let to = from + 1
+  while (to < run.length && !hasLetter(run[to]!.text)) {
+    to++
+  }
+  const wordless = run.slice(from, to)
+  const text = wordless.map((word) => word.text).join(' ')
+  const before = run.slice(0, from)
+  const after = run.slice(to)
+  return [
+    ...(before.length > 0 ? readItem(before, lists).pieces : []),
+    unread(wordless, `“${text}” is not an amount, and each word of a new item needs a letter.`),
+    ...(after.length > 0 ? readItem(after, lists).pieces : []),
+  ]
 }
 
 function newPiece(
@@ -621,6 +655,7 @@ function readName(
   kind: (typeof namedMarkers)[number]['kind'],
   prefix: string,
   lists: Lists,
+  onReceipt: boolean,
 ): ReadRun {
   const marker = run[0]!
   const nameStart = marker.start + prefix.length
@@ -635,40 +670,24 @@ function readName(
   }
   const piece =
     kind === 'category' || kind === 'wallet'
-      ? readCategoryOrWallet(marker, list, kind, name)
+      ? readCategoryOrWallet(marker, list, kind, name, onReceipt)
       : readListName(marker, list, kind, name)
   return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
 }
 
-/** Why a built-in category cannot be typed here, where a debt can. */
-const refusalOf = (id: string) => (id === debtCategory.id ? undefined : untypedCategories[id])
-
-/** Never new. */
 function readCategoryOrWallet(
   marker: Word,
   list: Named[],
   kind: 'category' | 'wallet',
   name: string,
+  onReceipt: boolean,
 ): Piece {
   const { start, end } = marker
-  const ofCategory = kind === 'category'
-  const { found, reason } = byNameOrStart(
-    list,
-    name,
-    marker.text,
-    ofCategory ? { whole: categoryByName, canStart: ({ id }) => !refusalOf(id) } : {},
-  )
-  if (found) {
-    const refusal = ofCategory && refusalOf(found.id)
-    return refusal ? unread([marker], refusal) : { kind, start, end, id: found.id }
-  }
-  const unknown = ofCategory
-    ? `No category “${name}”. Categories are added on the Categories page.`
-    : `No wallet “${name}”.`
-  return unread([marker], reason ?? unknown)
+  const debt = { byStart: !onReceipt }
+  const { id, reason } = typedCategoryOrWallet(kind, list, name, marker.text, debt)
+  return id === undefined ? unread([marker], reason) : { kind, start, end, id }
 }
 
-/** A person, tag, event or shop. */
 function readListName(
   marker: Word,
   list: Named[],
@@ -676,9 +695,11 @@ function readListName(
   name: string,
 ): Piece {
   const found = byName(list, name)
-  return found
-    ? { kind, start: marker.start, end: marker.end, id: found.id }
-    : newPiece(kind, name, marker)
+  if (found) {
+    return { kind, start: marker.start, end: marker.end, id: found.id }
+  }
+  const refusal = newNameRefusal(kind, name)
+  return refusal ? unread([marker], refusal) : newPiece(kind, name, marker)
 }
 
 /** Each once, as first typed. */

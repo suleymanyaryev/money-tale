@@ -128,6 +128,31 @@ const readWithBuiltIn = (text: string, ofUser: typeof categories = []) =>
 const unreadable = (text: string) =>
   read(text).pieces.filter((piece) => piece.kind === 'unreadable')
 
+/** The text of each unreadable piece. */
+const refusedWords = (text: string) =>
+  unreadable(text).map(({ start, end }) => text.slice(start, end))
+
+const readOnReceipt = (text: string, ofUser: typeof categories = []) =>
+  readQuickLine({
+    text,
+    categories: [...ofUser, { id: 'debt', name: 'Debt', kind: null }],
+    wallets,
+    items,
+    products,
+    people,
+    tags,
+    events,
+    shops,
+    units,
+    lastCategories,
+    lastProductCategories,
+    lastUnits,
+    date: '2026-12-10',
+    walletId: 'cash',
+    receipt: { shopId: null, eventId: null, personIds: [], tagIds: [] },
+    mainCurrency: 'TMT',
+    today: '2026-12-18',
+  })
 describe('reading an amount', () => {
   it('reads a bare number into minor units of the wallet currency', () => {
     expect(read('20').draft).toEqual({
@@ -280,9 +305,10 @@ describe('reading a category', () => {
 
   it('reads spaces in the name as the end of the name', () => {
     const reading = read('/fruits & veggies kiwi 14')
-    expect(reading.pieces.slice(0, 2)).toMatchObject([
+    expect(reading.pieces.slice(0, 3)).toMatchObject([
       { kind: 'category', start: 0, end: 7, id: 'fruits' },
-      { kind: 'item', start: 8, end: 22, id: 'new:item:& veggies kiwi' },
+      { kind: 'unreadable', start: 8, end: 9 },
+      { kind: 'item', start: 10, end: 22, id: 'new:item:veggies kiwi' },
     ])
   })
 
@@ -1443,6 +1469,7 @@ describe('a line of an open receipt', () => {
     ['@-son', 'The receipt has no person “son”.'],
     ['#-', 'Type a tag name after #-.'],
     ['@-', 'Type a person name after @-.'],
+    ['^-ramadan_2026', 'No event “-ramadan 2026”, and a new event name cannot start with -.'],
   ])('cannot read %s', (word, reason) => {
     const reading = onReceipt(`potato 40 ${word}`)
     expect(reading.draft).toBeUndefined()
@@ -2175,6 +2202,102 @@ describe('reading a new name', () => {
   })
 })
 
+describe('reading text that is no new name', () => {
+  it.each([
+    ['/taxi 20 1,84,5', '1,84,5'],
+    ['/taxi 20 5.', '5.'],
+    ['/taxi 300 10%', '10%'],
+    ['/taxi 20 12-18', '12-18'],
+    ['/taxi 20 -', '-'],
+    ['potato - 5', '-'],
+    ['/taxi 1,84,5', '1,84,5'],
+    ['/taxi 20.', '20.'],
+  ])('takes no word without a letter for a new item: %s', (text, word) => {
+    const reading = read(text)
+    expect(refusedWords(text)).toEqual([word])
+    expect(reading.draft).toBeUndefined()
+    expect(reading.cannotSave).toBe(
+      `“${word}” is not an amount, and each word of a new item needs a letter.`,
+    )
+  })
+
+  it('takes a lone & between two words for a part of the name', () => {
+    expect(read('fish & chips 5').draft?.newNames).toEqual([newName('item', 'fish & chips')])
+  })
+
+  it.each([
+    ['& 5', '&'],
+    ['& chips 5', '&'],
+    ['potato & 5', '&'],
+    ['fish & & chips 5', '& &'],
+    ['fish - & chips 5', '- &'],
+  ])('refuses an & that joins no two words: %s', (text, words) => {
+    // The first refused piece, which Enter selects.
+    expect(refusedWords(text)[0]).toBe(words)
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('takes only the words without a letter out of a run', () => {
+    expect(read('potato - 5').fields?.values.itemId).toBe('potato')
+    expect(refusedWords('mango - . 5 /taxi')).toEqual(['- .'])
+  })
+
+  it('takes a word with a letter of any script, and a known name whatever is in it', () => {
+    expect(read('7up 20').draft?.itemId).toBe('new:item:7up')
+    expect(read('чай 20').draft?.itemId).toBe('new:item:чай')
+    const items = [{ id: 'juice', name: '100% - 12-18' }]
+    expect(
+      readQuickLine({
+        text: '100% - 12-18 20',
+        categories,
+        wallets,
+        items,
+        products: [],
+        people,
+        tags,
+        events,
+        shops,
+        units,
+        lastCategories: {},
+        lastProductCategories: {},
+        lastUnits: {},
+        date: '2026-12-10',
+        walletId: 'cash',
+        mainCurrency: 'TMT',
+        today: '2026-12-18',
+      }).draft?.itemId,
+    ).toBe('juice')
+  })
+
+  it('takes no new item with _ in it', () => {
+    const reading = read('olive_oil 20')
+    expect(refusedWords('olive_oil 20')).toEqual(['olive_oil'])
+    expect(reading.cannotSave).toBe('An item name cannot have _ in it. Use a space.')
+  })
+
+  it.each([
+    ['@. 20', 'A person name needs a letter or a digit.'],
+    ['#! 20', 'A tag name needs a letter or a digit.'],
+    ['^% 20', 'An event name needs a letter or a digit.'],
+    ['shop:& 20', 'A shop name needs a letter or a digit.'],
+    ['^-eid 20', 'No event “-eid”, and a new event name cannot start with -.'],
+    ['shop:-bazaar 20', 'No shop “-bazaar”, and a new shop name cannot start with -.'],
+  ])('takes no new name in %s', (text, reason) => {
+    expect(read(text).cannotSave).toBe(reason)
+    expect(read(text).draft).toBeUndefined()
+  })
+
+  it('takes a digit for a name of a person, tag, event or shop', () => {
+    expect(read('#2026 @7 ^-1x 20').cannotSave).toBe(
+      'No event “-1x”, and a new event name cannot start with -.',
+    )
+    expect(read('#2026 @7 20').draft).toMatchObject({
+      tagIds: ['new:tag:2026'],
+      personIds: ['new:person:7'],
+    })
+  })
+})
+
 describe('reading a start of a name', () => {
   const starts = [
     { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
@@ -2218,6 +2341,19 @@ describe('reading a start of a name', () => {
   it('finds Debt, which the quick line can type, and Commission', () => {
     expect(readStart('/deb @wife -5').draft?.categoryId).toBe('debt')
     expect(readStart('/comm 5').draft?.categoryId).toBe('commission')
+  })
+
+  it('finds no Debt by a start on a receipt, which holds none', () => {
+    const desserts = [{ id: 'desserts', name: 'Desserts', kind: 'expense' as const }]
+    expect(readOnReceipt('/de 5', desserts).draft?.categoryId).toBe('desserts')
+    expect(readOnReceipt('/de 5').cannotSave).toBe(
+      'No category “de”. Categories are added on the Categories page.',
+    )
+    expect(readOnReceipt('/debt 5').cannotSave).toBe(
+      'A receipt holds only what was bought. Close it to type a debt.',
+    )
+    // Where a line can be a debt, Debt stands in the way of the start.
+    expect(readStart('/de 5', desserts).cannotSave).toBe('/de is Desserts or Debt.')
   })
 
   it('does not find by a start an item, person, tag, event or shop, which is new', () => {

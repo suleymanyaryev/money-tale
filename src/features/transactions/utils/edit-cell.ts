@@ -102,11 +102,10 @@ async function keepCell(
     return
   }
   forgetRejected(row.id, ...replacedInRow(field, change, useGrid.getState().folded))
-  return afterNewNames(change)
+  return sayAndMakeNewNames(change)
 }
 
-/** Says what a kept change created, and gives it with the ids of those names. */
-export function afterNewNames<T extends CellChange>(change: T) {
+export function sayAndMakeNewNames<T extends CellChange>(change: T) {
   if (change.newNames) {
     showMessage(createdSentence([change]))
   }

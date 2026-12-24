@@ -17,6 +17,7 @@ import {
   type ReceiptValues,
   type TypingName,
 } from './read-pieces'
+import { newNamesField } from './typed-name'
 import type { Wallet } from './wallet'
 
 export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
@@ -210,11 +211,10 @@ export function readOrdinaryLine({
   const problem = pieces.find((piece) => piece.kind === 'unreadable')
   const cannotSave =
     problem?.reason ?? archivedReason(values.walletId, topWallet) ?? missingOn(values)
-  const newNames = newNamesOf(pieces)
   const draft =
     cannotSave || values.amount === undefined
       ? undefined
-      : { ...values, amount: values.amount, ...(newNames.length > 0 && { newNames }) }
+      : { ...values, amount: values.amount, ...newNamesField(newNamesOf(pieces)) }
   return { pieces, typing, fields, draft, cannotSave, warnings }
 }
 

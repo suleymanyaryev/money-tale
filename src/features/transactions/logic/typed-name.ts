@@ -1,6 +1,7 @@
+import { debtCategory } from '@/shared/category/built-in-categories'
 import type { NewName } from '@/shared/names/new-name'
+import { categoryByName, untypedCategories } from './category-by-name'
 
-/** By its whole name, ignoring case. */
 export const byName = <T extends { name: string }>(list: T[], typed: string) =>
   list.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
 
@@ -37,12 +38,78 @@ export function byNameOrStart<T extends { id: string; name: string }>(
   return { reason: `${written} is ${names.slice(0, -1).join(', ')} or ${names.at(-1)}.` }
 }
 
+/**
+ * A category or a wallet typed in a line or a cell, never new. `written` is the piece as typed.
+ * `debt` is given where Debt can be typed, and lets a start find it only where the line can be one.
+ */
+export function typedCategoryOrWallet(
+  kind: 'category' | 'wallet',
+  /** The active ones. */
+  list: { id: string; name: string }[],
+  name: string,
+  written: string,
+  debt?: { byStart: boolean },
+): { id: string; reason?: undefined } | { id?: undefined; reason: string } {
+  const isCategory = kind === 'category'
+  const refusalOf = (id: string) =>
+    debt && id === debtCategory.id ? undefined : untypedCategories[id]
+  const { found, reason } = byNameOrStart(
+    list,
+    name,
+    written,
+    isCategory
+      ? {
+          whole: categoryByName,
+          canStart: ({ id }) =>
+            !refusalOf(id) && (id !== debtCategory.id || debt?.byStart === true),
+        }
+      : {},
+  )
+  if (!found) {
+    const unknown = isCategory
+      ? `No category “${name}”. Categories are added on the Categories page.`
+      : `No wallet “${name}”.`
+    return { reason: reason ?? unknown }
+  }
+  const refusal = isCategory ? refusalOf(found.id) : undefined
+  return refusal ? { reason: refusal } : { id: found.id }
+}
+
 /** The same name in the same list, whatever its case, gets one id. */
 export const newName = (list: NewName['list'], name: string): NewName => ({
   list,
   name,
   id: `new:${list}:${name.toLowerCase()}`,
 })
+
+export const hasLetter = (text: string) => /\p{L}/u.test(text)
+
+const aName = {
+  item: 'An item',
+  person: 'A person',
+  tag: 'A tag',
+  event: 'An event',
+  shop: 'A shop',
+}
+
+/** Why a name that its list does not have is not made. */
+export function newNameRefusal(list: NewName['list'], name: string) {
+  if (list === 'item') {
+    if (!hasLetter(name)) {
+      return `${aName.item} name needs a letter.`
+    }
+    return name.includes('_') ? `${aName.item} name cannot have _ in it. Use a space.` : undefined
+  }
+  // `-name` drops a name of a receipt, so an event or a shop typed like that is a slip.
+  if ((list === 'event' || list === 'shop') && name.startsWith('-')) {
+    return `No ${list} “${name}”, and a new ${list} name cannot start with -.`
+  }
+  return /[\p{L}\p{N}]/u.test(name) ? undefined : `${aName[list]} name needs a letter or a digit.`
+}
+
+/** Left out of a line or a change that makes no name. */
+export const newNamesField = (newNames: NewName[]) =>
+  newNames.length > 0 ? { newNames } : undefined
 
 const plurals = { item: 'items', person: 'people', tag: 'tags', event: 'events', shop: 'shops' }
 

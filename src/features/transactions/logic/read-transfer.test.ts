@@ -144,6 +144,28 @@ describe('a transfer line', () => {
     },
   )
 
+  it.each([
+    ['$dollars 100>$cash 1950', '$dollars 100 > $cash 1950'],
+    ['$cash 520>$card', '$cash 520 > $card'],
+    ['$dollars>$cash=1950 100', '$dollars > $cash = 1950 100'],
+    ['$dollars 100=1950>$cash', '$dollars 100 = 1950 > $cash'],
+  ])('reads %s as %s', (glued, spaced) => {
+    // The first has two amounts and no =, so it is refused, but as a transfer and never an expense.
+    const { transferFields, transferDraft, cannotSave } = read(spaced)
+    expect(transferFields?.toWalletId).toBeDefined()
+    expect(read(glued).draft).toBeUndefined()
+    expect(read(glued).transferFields).toEqual(transferFields)
+    expect(read(glued).cannotSave).toBe(cannotSave)
+    expect(read(glued).transferDraft).toEqual(transferDraft)
+  })
+
+  it.each(['$cash 520 > $Bank>Home', '$cash 520>$Bank>Home'])(
+    'keeps the > of a wallet named whole: %s',
+    (text) => {
+      expect(read(text).transferDraft?.toWalletId).toBe('arrowed')
+    },
+  )
+
   it.each(['$dollars>$cash 100=1950', '$dollars > $cash 100 =1950', '$dollars > $cash 100= 1950'])(
     'needs no space around =, as in %s',
     (text) => {

@@ -4,7 +4,7 @@ import { isRealDay } from './days'
 import type { FilterLists, NamedField } from './filters'
 import { readPeriod } from './period'
 import { toldApart, type PlacedCategory } from './told-apart'
-import { byName, byNameOrStart, newName } from './typed-name'
+import { byName, byNameOrStart, newName, newNameRefusal } from './typed-name'
 
 /** What can be changed for many, in the order it is offered. */
 export type ManyField =
@@ -222,6 +222,10 @@ function readName(
   }
   if (!makes) {
     return
+  }
+  const refusal = newNameRefusal(makes, typed)
+  if (refusal) {
+    return { reason: refusal }
   }
   const made = newName(makes, typed)
   return { change: { [key]: made.id, newNames: [made] } }

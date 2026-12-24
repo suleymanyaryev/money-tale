@@ -4,6 +4,7 @@ import type { NewName } from '@/shared/names/new-name'
 import { transferRate, type TransferRate } from './transfer-rate'
 import { meantAs } from './meant-as'
 import { newNamesOf, type Piece, type TypingName } from './read-pieces'
+import { newNamesField } from './typed-name'
 
 export interface TransferLine {
   kind: 'transfer'
@@ -201,7 +202,6 @@ export function readTransfer({
       cannotSave: hasMain ? `${needed}, or the rate, such as rate:19.5` : needed,
     }
   }
-  const newNames = newNamesOf(pieces)
   return {
     ...reading,
     transferDraft: {
@@ -215,7 +215,7 @@ export function readTransfer({
       fee,
       tagIds: tags.ids,
       note,
-      ...(newNames.length > 0 && { newNames }),
+      ...newNamesField(newNamesOf(pieces)),
     },
   }
 }

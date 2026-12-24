@@ -13,7 +13,7 @@ import { changesLines, headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { discountLines } from './discount-lines'
-import { afterNewNames, keepOrReject, readTyped } from './edit-cell'
+import { sayAndMakeNewNames, keepOrReject, readTyped } from './edit-cell'
 import { noteRowsEntered } from './entering-visit'
 import { trackHeaderChange } from './header-changes'
 
@@ -48,7 +48,7 @@ async function keepSlipField(
     () => text,
     () => save(reading.change, lists.currency),
   )
-  return kept ? afterNewNames(reading.change) : undefined
+  return kept ? sayAndMakeNewNames(reading.change) : undefined
 }
 
 async function save(change: CellChange, currency: CurrencyCode) {

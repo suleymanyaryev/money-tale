@@ -4,7 +4,7 @@ import { ReadsAsCell } from './reads-as-cell'
 
 const meta = preview.meta({
   component: ReadsAsCell,
-  args: { field: 'Item', value: 'Potato', source: 'typed' },
+  args: { field: 'Item', value: 'Potato', source: 'typed', origin: 'typed' },
   decorators: [
     (Story) => (
       <dl className="w-44 text-[13px] leading-6">
@@ -23,25 +23,25 @@ export const Typed = meta.story({
 })
 
 export const FilledIn = meta.story({
-  args: { field: 'Wallet', value: 'Cash', source: 'set at the top' },
+  args: { field: 'Wallet', value: 'Cash', source: 'set at the top', origin: 'filled' },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Cash')).toHaveClass('text-anchor')
   },
 })
 
 export const New = meta.story({
-  args: { value: 'pota', source: 'new' },
+  args: { value: 'pota', source: 'new', origin: 'new' },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('pota')).toHaveClass('text-caution', 'font-semibold')
   },
 })
 
 export const Empty = meta.story({
-  args: { value: '—', source: '', muted: true },
+  args: { value: '—', source: '', origin: undefined, muted: true },
 })
 
 export const Needed = meta.story({
-  args: { field: 'Amount', value: 'needed', source: '', warn: true },
+  args: { field: 'Amount', value: 'needed', source: '', origin: undefined, warn: true },
 })
 
 export const TooLong = meta.story({

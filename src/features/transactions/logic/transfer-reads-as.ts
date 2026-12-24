@@ -27,6 +27,7 @@ function exchangeRows({
       field: 'Rate',
       value: transferRate ? transferRateText(transferRate) : '—',
       source: (transferRate && rateSource) ?? '',
+      origin: transferRate && 'typed',
       muted: !transferRate,
     },
   ]
@@ -46,7 +47,7 @@ const transferAmount = (
 ): ReadsAsField =>
   amount === undefined
     ? { field, value: 'needed', source: '', warn: true }
-    : { field, value: `${formatAmount(amount, currency)} ${currency}`, source }
+    : { field, value: `${formatAmount(amount, currency)} ${currency}`, source, origin: 'typed' }
 
 export function transferRows(
   fields: TransferFields,
@@ -60,7 +61,7 @@ export function transferRows(
   const side = (field: 'From' | 'To', walletId: string | undefined): ReadsAsField => {
     const wallet = wallets.find(({ id }) => id === walletId)
     return wallet
-      ? { field, value: wallet.name, source: 'typed' }
+      ? { field, value: wallet.name, source: 'typed', origin: 'typed' }
       : { field, value: 'needed', source: '', warn: true }
   }
   return [
@@ -71,7 +72,12 @@ export function transferRows(
     ...transferRateRows(fields, rates),
     fee === undefined
       ? { field: 'Fee', value: '—', source: '', muted: true }
-      : { field: 'Fee', value: `${formatAmount(fee, currency)} ${currency}`, source: 'typed' },
+      : {
+          field: 'Fee',
+          value: `${formatAmount(fee, currency)} ${currency}`,
+          source: 'typed',
+          origin: 'typed',
+        },
     tagsRow(tagIds, tags),
     dateRow(date, dateSource),
     noteRow(note),
