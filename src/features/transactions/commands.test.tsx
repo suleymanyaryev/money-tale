@@ -178,10 +178,10 @@ describe('the list commands', () => {
 
 const deleting = () =>
   usableCommands(useCommandStore.getState().groups).filter(
-    ({ shortcut }) => shortcut === 'prefix d',
+    ({ shortcut }) => shortcut === 'prefix x',
   )
 
-describe('prefix d', () => {
+describe('prefix x', () => {
   it('deletes the chosen transaction while the list or the details is active', () => {
     useList.setState({ chosen: 'a' })
     for (const pane of [1, 2]) {
@@ -208,6 +208,13 @@ describe('prefix d', () => {
     useList.setState({ chosen: 'a', chosenHasLeft: true })
     renderHook(() => useTransactionsCommands())
     expect(deleting()).toEqual([])
+  })
+
+  it('leaves prefix d to the Debts page', () => {
+    useList.setState({ chosen: 'a' })
+    renderHook(() => useTransactionsCommands())
+    const shortcuts = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
+    expect(shortcuts).not.toContain('prefix d')
   })
 
   it('deletes the selected row while the batch grid is active', () => {
@@ -248,7 +255,7 @@ describe('prefix d', () => {
     usePaneStore.setState({ activeNumber: 3 })
     renderHook(() => useTransactionsCommands())
     const listed = allCommands(useCommandStore.getState().groups)
-      .filter(({ shortcut }) => shortcut === 'prefix d')
+      .filter(({ shortcut }) => shortcut === 'prefix x')
       .map(({ title }) => title)
     expect(listed).toEqual([
       'Transaction: delete',

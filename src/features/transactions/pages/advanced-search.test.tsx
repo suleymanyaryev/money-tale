@@ -416,7 +416,7 @@ describe('the right pane with the advanced search', () => {
   it('does not delete the transaction that it covers', async () => {
     const { user } = await search('station{Enter}{ArrowDown}')
     expect(useList.getState().chosen).toBe('station')
-    await user.keyboard(`${prefix}\\${prefix}d`)
+    await user.keyboard(`${prefix}\\${prefix}x`)
     expect(stored.deleteMany).not.toHaveBeenCalled()
     expect(form()).toBeTruthy()
   })

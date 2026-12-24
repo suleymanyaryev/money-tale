@@ -13,7 +13,7 @@ export const SeveralActions = meta.story({
   args: {
     commands: [
       { id: 'add', title: 'Add transactions', shortcut: 'prefix n', run },
-      { id: 'delete', title: 'Delete the chosen', shortcut: 'prefix d', run },
+      { id: 'delete', title: 'Delete the chosen', shortcut: 'prefix x', run },
       { id: 'undo', title: 'Undo', shortcut: 'prefix u', run },
     ],
   },

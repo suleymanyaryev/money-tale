@@ -79,7 +79,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(food).toBeFocused()
 
   // Delete and undo, with the prefix.
-  await prefix(page, 'd')
+  await prefix(page, 'x')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
   await expect(wallets).toContainText('Cash · 87.00 TMT')
   await prefix(page, 'u')

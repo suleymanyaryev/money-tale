@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { prefix } from './keys'
 import { continueWithTmt, expect, test } from './server'
 
 const since = (page: Page) =>
@@ -132,6 +133,20 @@ test('works by keyboard alone', async ({ page, app }) => {
   await page.keyboard.type('dark')
   await page.keyboard.press('Enter')
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
+})
+
+test('keeps the sidebar folded after a reload', async ({ page, app }) => {
+  await start(page, app.url)
+  const sidebar = page.getByRole('navigation', { name: 'Main' })
+  await expect(sidebar.getByText('Money Tale')).toBeVisible()
+  await prefix(page, 'b')
+  await expect(sidebar.getByText('Money Tale')).toBeHidden()
+
+  await page.reload()
+  await expect(sidebar.getByRole('button', { name: 'Unfold sidebar' })).toBeVisible()
+  await expect(sidebar.getByText('Money Tale')).toBeHidden()
+  await sidebar.getByRole('link', { name: 'Debts' }).click()
+  await expect(page.getByRole('heading', { name: 'Debts' })).toBeVisible()
 })
 
 test('fits a narrow phone', async ({ page, app }) => {

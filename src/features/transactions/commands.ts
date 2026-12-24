@@ -289,7 +289,7 @@ export function useTransactionsCommands() {
       {
         id: 'delete-transaction',
         title: 'Transaction: delete',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: canDeleteCurrent,
         run: () => deleteCurrent(currentId!),
@@ -305,7 +305,7 @@ export function useTransactionsCommands() {
       {
         id: 'delete-selection',
         title: 'Selected transactions: delete',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: selecting && !inForm,
         run: () => void deleteSelection(),
@@ -313,7 +313,7 @@ export function useTransactionsCommands() {
       {
         id: 'delete-batch-row',
         title: 'Batch: delete the row',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: inGrid && gridRowId !== undefined,
         run: deleteSelectedRow,

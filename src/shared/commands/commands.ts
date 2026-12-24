@@ -96,6 +96,10 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   if (event.repeat || /^(Shift|Control|Alt|Meta)$/.test(event.key)) {
     return
   }
+  if (isPrefix(event)) {
+    useCommandStore.setState({ armed: false })
+    return
+  }
   if (matchesShortcut(event, 'mod+k')) {
     useCommandStore.setState({ armed: false })
     setPaletteOpen(true)

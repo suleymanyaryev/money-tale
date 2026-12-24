@@ -374,13 +374,13 @@ describe('the selection that an undo brings back', () => {
     })
   })
 
-  it('has no row that has left the list since, so prefix d deletes only what shows', async () => {
+  it('has no row that has left the list since, so prefix x deletes only what shows', async () => {
     const user = await openChange('fo{Enter}{Enter}')
     await user.keyboard('{Escape}')
     change('a', { date: '2026-10-01' })
     await undoIt()
     expect(summary().count).toBe('2 selected')
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['b', 'c'])
   })
 
@@ -393,7 +393,7 @@ describe('the selection that an undo brings back', () => {
     expect(selected()).toEqual(['b', 'c'])
   })
 
-  it('has nothing while none of its rows is listed, and then prefix d deletes nothing', async () => {
+  it('has nothing while none of its rows is listed, and then prefix x deletes nothing', async () => {
     const user = await openChange('fo{Enter}{Enter}')
     await user.keyboard('{Escape}')
     act(() => {
@@ -402,7 +402,7 @@ describe('the selection that an undo brings back', () => {
     })
     await undoIt()
     expect(useSelection.getState().ids).toEqual([])
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).not.toHaveBeenCalled()
   })
 
@@ -430,7 +430,7 @@ it('a change that is still running is not run over by a delete', async () => {
   stored.changeMany.mockReset()
   stored.changeMany.mockReturnValue(first.promise)
   const user = await openChange('fo{Enter}{Enter}')
-  await user.keyboard(`${prefix}d`)
+  await user.keyboard(`${prefix}x`)
   await user.click(button('Delete'))
   expect(stored.deleteMany).not.toHaveBeenCalled()
   await first.answer({

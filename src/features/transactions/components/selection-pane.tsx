@@ -87,7 +87,7 @@ export function SelectionPane({
           </span>{' '}
           change ·{' '}
           <span className="text-ink">
-            <Kbd shortcut="prefix d" />
+            <Kbd shortcut="prefix x" />
           </span>{' '}
           delete
         </p>
