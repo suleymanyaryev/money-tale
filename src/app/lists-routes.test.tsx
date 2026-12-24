@@ -5,8 +5,9 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Fragment, StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { routeTree } from '@/routeTree.gen'
 
@@ -87,12 +88,16 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const open = async (path: string) => {
+const open = async (path: string, Wrapper: typeof Fragment = Fragment) => {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
   })
-  render(<RouterProvider router={router} />)
+  render(
+    <Wrapper>
+      <RouterProvider router={router} />
+    </Wrapper>,
+  )
   await router.load()
   return router
 }
@@ -222,4 +227,39 @@ it('starts on the current tab when the list is empty', async () => {
   await waitFor(() =>
     expect(screen.getByRole('link', { name: 'Shops' }).matches(':focus')).toBe(true),
   )
+})
+
+// The app runs in StrictMode, which starts each pane twice while developing.
+it('stays on the tab row after Right when the page mounts twice', async () => {
+  const user = userEvent.setup()
+  await open('/lists/people', StrictMode)
+  await screen.findByRole('button', { name: /Wife/ })
+  screen.getByRole('link', { name: 'People' }).focus()
+  await user.keyboard('{ArrowRight}')
+
+  await screen.findByRole('region', { name: 'Events' })
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: 'Events' }).matches(':focus')).toBe(true),
+  )
+})
+
+it('lands on the first row with a prefix key after a tab was opened in another window', async () => {
+  const user = userEvent.setup()
+  await open('/lists/people')
+  await user.keyboard('{Meta>}')
+  await user.click(await screen.findByRole('link', { name: 'Tags' }))
+  await user.keyboard('{/Meta}{Control>}b{/Control}g')
+
+  const tags = await screen.findByRole('region', { name: 'Tags' })
+  await waitFor(() =>
+    expect(within(tags).getByRole('button', { name: /Wife/ }).matches(':focus')).toBe(true),
+  )
+})
+
+it('leaves Left and Right with Alt or Cmd to the browser', async () => {
+  await open('/lists/people')
+  const tab = await screen.findByRole('link', { name: 'People' })
+
+  expect(fireEvent.keyDown(tab, { key: 'ArrowRight', altKey: true })).toBe(true)
+  expect(fireEvent.keyDown(tab, { key: 'ArrowLeft', metaKey: true })).toBe(true)
 })

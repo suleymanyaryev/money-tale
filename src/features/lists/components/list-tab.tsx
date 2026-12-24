@@ -27,17 +27,22 @@ export function ListTab({ list }: ListTabProps) {
   const chosenId = useChosenEntry((state) => state.chosen)
   // Changing tab leaves this page, and the next tab starts with nothing chosen.
   useEffect(() => () => chooseEntry(undefined), [])
+  const header = (
+    <header className="p-3.5">
+      <h1 className="text-xl font-bold">Lists</h1>
+      <ListTabs openTab={list.to} />
+    </header>
+  )
   if (!entries) {
-    return null
+    // The title and the tabs stay in place while the list of the next tab loads.
+    return <div className="border-edge bg-sunk lg:border-r">{header}</div>
   }
 
   const shown = sortEntries(entries)
   // An entry deleted in another tab is no longer chosen.
   const entry = shown.find(({ id }) => id === chosenId)
-  const startInList = (pane: HTMLElement) => {
-    const fromTabRow = useTabRow.getState().opening === list.to
-    useTabRow.setState({ opening: undefined })
-    if (fromTabRow || shown.length === 0) {
+  const startOnRowOrTab = (pane: HTMLElement) => {
+    if (useTabRow.getState().opening === list.to || shown.length === 0) {
       pane.querySelector<HTMLElement>('a[tabindex="0"]')?.focus()
     } else {
       focusChosenRow(pane)
@@ -48,17 +53,18 @@ export function ListTab({ list }: ListTabProps) {
     <Panes entry={1}>
       <Pane
         number={1}
-        start={startInList}
+        start={startOnRowOrTab}
         className={cn(
           'flex min-h-0 min-w-0 flex-col border-edge bg-sunk lg:border-r',
           entry && 'hidden lg:flex',
         )}
       >
-        <header className="p-3.5">
-          <h1 className="text-xl font-bold">Lists</h1>
-          <ListTabs open={list.to} />
-        </header>
-        <section aria-label={title} className="min-h-0 flex-1 overflow-auto px-3.5 pb-3.5">
+        {header}
+        <section
+          aria-label={title}
+          onFocus={() => useTabRow.setState({ opening: undefined })}
+          className="min-h-0 flex-1 overflow-auto px-3.5 pb-3.5"
+        >
           {shown.length === 0 ? (
             <div className="rounded-xl border border-edge bg-surface px-4 py-10 text-center">
               <p className="font-semibold">No {title.toLowerCase()} yet</p>

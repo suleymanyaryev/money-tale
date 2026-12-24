@@ -1,7 +1,10 @@
 import { create } from 'zustand'
 
 interface TabRow {
-  /** The tab being opened from the tab row, where the keyboard then stays. */
+  /**
+   * The tab opened from the tab row, where the keyboard then stays. It is kept until the keyboard
+   * goes into a list, because a pane may be started more than once.
+   */
   opening: string | undefined
 }
 

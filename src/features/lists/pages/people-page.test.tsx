@@ -110,10 +110,10 @@ const entry = (label: string) =>
 const choose = (user: ReturnType<typeof userEvent.setup>, label: string) => user.click(entry(label))
 
 describe('the list', () => {
-  it('shows nothing until the database has answered', () => {
+  it('shows only the title and the tabs until the database has answered', () => {
     stored.people = undefined
     const { container } = render(<PeoplePage />)
-    expect(container.textContent).toBe('')
+    expect(container.textContent).toBe('ListsPeopleEventsTagsShopsUnits')
   })
 
   it('shows each person as typed in the quick line, with the number of transactions', () => {
