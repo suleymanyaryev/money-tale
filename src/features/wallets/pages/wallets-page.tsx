@@ -1,6 +1,6 @@
 import { ArrowLeft, Plus } from 'lucide-react'
 import { debtBalancesQuery } from '@/db/debts'
-import { ratesValidOnQuery } from '@/db/rates'
+import { ratesQuery } from '@/db/rates'
 import { saveWallet, walletsQuery } from '@/db/wallets'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
@@ -35,15 +35,16 @@ export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
   const debts = useLiveQuery(debtBalancesQuery)
   const today = useToday()
-  const rates = useLiveQuery(ratesValidOnQuery(today))
+  const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
   const armed = useCommandStore((state) => state.armed)
-  if (!wallets || !debts || !rates || !main) {
+  if (!wallets || !debts || !listedRates || !main) {
     return null
   }
 
-  const { total, values, missing } = walletsTotal(wallets, rates, main.code)
+  const rates = { main: main.code, entries: listedRates }
+  const { total, values, missing } = walletsTotal(wallets, rates, today)
   const priced = wallets.map((wallet, index) => ({ ...wallet, ...values[index] }))
   const shown = priced.filter(({ archived }) => !archived)
   const folded = priced.filter(({ archived }) => archived)
@@ -75,10 +76,7 @@ export function WalletsPage() {
             </p>
             {missing.length > 0 && <MissingRates currencies={missing} />}
             {debts.length > 0 && (
-              <DebtTotalsLink
-                totals={debtTotals(debts, rates, main.code)}
-                mainCurrency={main.code}
-              />
+              <DebtTotalsLink totals={debtTotals(debts, rates, today)} mainCurrency={main.code} />
             )}
             {shown.length === 0 ? (
               <NoWallets />

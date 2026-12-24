@@ -68,7 +68,7 @@ describe('a debt line', () => {
       periodStart: null,
       periodEnd: null,
     })
-    expect(lent.fields).toMatchObject({ direction: 'out', amount: 50_000 })
+    expect(lent.fields).toMatchObject({ values: { direction: 'out', amount: 50_000 } })
     expect(read('/debt @ali +500').draft).toMatchObject({ direction: 'in', amount: 50_000 })
   })
 

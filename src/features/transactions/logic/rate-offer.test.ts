@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import { rateOffer } from './rate-offer'
 
 const rates: RateList = {

@@ -3,7 +3,7 @@ import type { OpenReceipt } from '../logic/slip'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { stepDate } from './add-pane-settings'
 import { addEmptyRow } from './batch-actions'
-import { stepReceiptDate } from './edit-cell'
+import { stepReceiptDate } from './edit-slip'
 import { repeatRow } from './repeat-row'
 
 /** Does what was asked for while a receipt was opening or closing, once the grid shows the change. */

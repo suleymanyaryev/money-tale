@@ -6,17 +6,14 @@ import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import type { WriteTx } from './migrations'
 import type { LinkRow } from './named-lists'
 import type { Database } from './schema'
+import { insertLink, readTransaction, readWallet, writeRow } from './transaction-rows'
 import {
   assertAsReceiptSets,
   changedTransaction,
-  insertLink,
   putTransactionBack,
-  readTransaction,
-  readWallet,
   removeTransaction,
   setGivenLinks,
   withNamesThatExist,
-  writeRow,
   type DeletedTransaction,
   type TransactionDraft,
 } from './transactions'

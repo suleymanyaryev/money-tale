@@ -8,7 +8,7 @@ import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import { readMarkerCell } from './marker-cell'
 import { readMoreWords, readOriginal, readOriginalOrDate } from './more-words'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
@@ -17,8 +17,8 @@ import { readPercent } from './percent-off'
 import { periodText, readPeriod } from './period'
 import { readItem, type RowValues } from './pick-item'
 import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from './quantity-cells'
-import type { LastUsed } from './quick-line'
-import { readRate, readWas, setOnReceipt, type Product } from './read-pieces'
+import type { LastUsed } from './filled-by-name'
+import { rateWord, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { readSignedAmount, editableSignedAmount } from './signed-amount'
 import { takenText, type CreatableList, type ListName } from './suggestions'
 import { sumAmount } from '@/shared/money/sum-amount'
@@ -620,7 +620,7 @@ function moreText(row: GridRow, lists: NamedLists) {
   const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
   const price = beforeDiscountText(row, lists.currency)
   const period = periodText(row)
-  const rate = row.rateTyped && `rate:${row.rate}`
+  const rate = row.rateTyped && rateWord(row.rate!)
   const event = lists.folded ? eventText(row.eventId, lists.events) : ''
   const note = lists.folded && row.note && `; ${row.note}`
   return [

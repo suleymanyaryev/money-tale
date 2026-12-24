@@ -3,14 +3,8 @@ import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
-import {
-  insertLink,
-  insertRow,
-  newRow,
-  readCategory,
-  readWallet,
-  removeUnchanged,
-} from './transactions'
+import { insertLink, insertRow, newRow, readCategory, readWallet } from './transaction-rows'
+import { removeUnchanged } from './transactions'
 import { personLinks } from './links'
 
 /** The original amount in its currency when the transaction has one, else what the wallet lost or got. */

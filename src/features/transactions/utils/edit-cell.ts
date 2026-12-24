@@ -1,5 +1,4 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
-import { changeReceiptHeader, stepReceiptDate as stepDate } from '@/db/receipts'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -12,18 +11,14 @@ import {
   type GridRow,
   type MarkField,
 } from '../logic/cell-value'
-import { shiftDay } from '../logic/days'
 import { blockedOn } from '../logic/quantity-cells'
-import { changesLines, headerRowId } from '../logic/slip'
+import { replacedInRow, type KeptField } from '../logic/same-value'
 import type { CreatableList } from '../logic/suggestions'
-import type { TransferField } from '../logic/transfer-details'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
-import { useList } from '../stores/list'
 import { createListName } from './create-list-name'
-import { discountLines } from './discount-lines'
 import { noteRowsEntered } from './entering-visit'
-import { afterHeaderChanges, trackHeaderChange } from './header-changes'
+import { afterHeaderChanges } from './header-changes'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
@@ -38,8 +33,6 @@ const listOf = {
   shop: 'shops',
   unit: 'units',
 } as const
-
-type KeptField = CellField | MarkField | TransferField
 
 /**
  * The keeps of each new row. `keeping` holds only the last keep of the whole grid, and a keep of a new
@@ -57,10 +50,12 @@ export function reject(rowId: string, field: KeptField, text: string, reason: st
   }))
 }
 
-export function forgetRejected(rowId: string, field: KeptField) {
-  useGrid.setState(({ rejected }) => ({
-    rejected: withoutKey(rejected, keptUnder(rowId, field)),
-  }))
+export function forgetRejected(rowId: string, ...fields: KeptField[]) {
+  for (const field of fields) {
+    useGrid.setState(({ rejected }) => ({
+      rejected: withoutKey(rejected, keptUnder(rowId, field)),
+    }))
+  }
 }
 
 export function editStart(row: GridRow, field: CellField, lists: Lists) {
@@ -71,10 +66,7 @@ export function editStart(row: GridRow, field: CellField, lists: Lists) {
 
 export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Lists) {
   const change = keepCell(row, field, end, lists)
-  // The slip's header is not saved either, but it is no row that a keep could add twice.
-  if (row.id === headerRowId) {
-    trackHeaderChange(change, row, lists.wallets)
-  } else if (!row.saved) {
+  if (!row.saved) {
     // An unchanged cell is kept at once, so the keeps before it are still waited for.
     newRowKeeps.set(row.id, Promise.all([newRowKeeps.get(row.id), change]))
   }
@@ -97,23 +89,9 @@ async function keepCell(
     return {}
   }
   const current = await afterLastEdit(row)
-  let readFrom = product ? { ...lists, products: [...lists.products, product] } : lists
-  if (create) {
-    const blocked = blockedOn(field, current)
-    if (blocked) {
-      reject(row.id, field, text, blocked)
-      return
-    }
-    const created = await createTypedName(field, text, create, lists)
-    if ('refusal' in created) {
-      reject(row.id, field, text, created.refusal)
-      return
-    }
-    readFrom = created
-  }
-  const reading = readCell(field, text, readFrom, current)
-  if (!reading.ok) {
-    reject(row.id, field, text, reading.reason)
+  const readFrom = product ? { ...lists, products: [...lists.products, product] } : lists
+  const reading = await readTyped(current, field, { text, create }, readFrom)
+  if (!reading) {
     return
   }
   const { change, unitFilled = false } = reading
@@ -122,20 +100,46 @@ async function keepCell(
     row.id,
     field,
     () => text,
-    () => save(current.saved ? current : row, change, unitFilled, lists),
+    () =>
+      current.saved
+        ? changeTransaction(current.id, { ...change, ...(unitFilled && { unitFilled }) })
+        : fillEmptyRow(row, change, unitFilled, lists),
   )
   if (!kept) {
     return
   }
-  clearReplaced(row.id, change)
-  forgetRefusedMore(row.id, field)
+  forgetRejected(row.id, ...replacedInRow(field, change, useGrid.getState().folded))
   return change
 }
 
-/**
- * The text ends with the name that "Create …" offered, which is made before the text is read. Gives
- * the lists with it.
- */
+/** A name that "Create …" offered is made first. A refused one, or a refused value, stays in the cell. */
+export async function readTyped(
+  row: GridRow,
+  field: CellField,
+  { text, create }: CellEnd,
+  lists: Lists,
+) {
+  let readFrom = lists
+  if (create) {
+    const blocked = blockedOn(field, row)
+    const created = blocked
+      ? { refusal: blocked }
+      : await createTypedName(field, text, create, lists)
+    if ('refusal' in created) {
+      reject(row.id, field, text, created.refusal)
+      return
+    }
+    readFrom = created
+  }
+  const reading = readCell(field, text, readFrom, row)
+  if (!reading.ok) {
+    reject(row.id, field, text, reading.reason)
+    return
+  }
+  return reading
+}
+
+/** The text ends with the name that "Create …" offered. */
 export async function createTypedName(
   field: CellField,
   text: string,
@@ -172,87 +176,6 @@ async function afterLastEdit(row: GridRow): Promise<GridRow> {
   }
 }
 
-/** One cell can set what another one shows, so what that one had refused no longer hides it. */
-function clearReplaced(rowId: string, change: CellChange) {
-  const replaced: CellField[] = [
-    ...(change.amount === undefined ? [] : (['amount', 'per unit'] as const)),
-    ...(change.categoryId === undefined ? [] : (['category'] as const)),
-    ...(change.quantity === undefined ? [] : (['qty', 'quantity'] as const)),
-    ...(change.unitId === undefined ? [] : (['unit'] as const)),
-    ...(change.sizeUnitId === undefined ? [] : (['size'] as const)),
-    ...(change.eventId === undefined ? [] : (['event'] as const)),
-    ...(change.note === undefined ? [] : (['note'] as const)),
-  ]
-  for (const field of replaced) {
-    forgetRejected(rowId, field)
-  }
-}
-
-const alwaysInMore = new Set<KeptField>([
-  'date',
-  'shop',
-  'before discount',
-  'period',
-  'original amount',
-  'refund',
-  'rate',
-  'finish',
-])
-
-/** The refused text still has the old value of the field, or lacks it, and would put that back once corrected. */
-function forgetRefusedMore(rowId: string, field: KeptField) {
-  const isFoldedIn = field === 'event' || field === 'note'
-  if (alwaysInMore.has(field) || (isFoldedIn && useGrid.getState().folded)) {
-    forgetRejected(rowId, 'more')
-  }
-}
-
-async function save(row: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
-  if (change.discount) {
-    await discountLines(change.discount, lists.currency)
-    noteRowsEntered()
-    return
-  }
-  // An emptied discount field only loses what it refused.
-  if (change.discount === null) {
-    return
-  }
-  if (row.id === headerRowId) {
-    await changeReceiptHeader(change)
-    if (changesLines(change)) {
-      noteRowsEntered()
-    }
-    if (change.date) {
-      useList.setState({ month: undefined })
-    }
-    return
-  }
-  await (row.saved
-    ? changeTransaction(row.id, { ...change, ...(unitFilled && { unitFilled }) })
-    : fillEmptyRow(row, change, unitFilled, lists))
-}
-
-/** A refused step leaves the day it stepped to in the slip's date field. */
-export async function stepReceiptDate(days: number) {
-  const step = async () => {
-    let date = ''
-    const kept = await keepOrReject(
-      headerRowId,
-      'date',
-      () => date,
-      async () => {
-        await stepDate((from) => (date = shiftDay(from, days)))
-        noteRowsEntered()
-        useList.setState({ month: undefined })
-      },
-    )
-    return kept ? { date } : undefined
-  }
-  const change = step()
-  trackHeaderChange(change)
-  await change
-}
-
 export async function switchMark(row: GridRow, field: MarkField) {
   const isOn = field === 'refund' ? row.refund : row.toFinish
   const isKept = await keepOrReject(
@@ -262,7 +185,7 @@ export async function switchMark(row: GridRow, field: MarkField) {
     () => changeTransaction(row.id, field === 'refund' ? { refund: !isOn } : { toFinish: !isOn }),
   )
   if (isKept) {
-    forgetRefusedMore(row.id, field)
+    forgetRejected(row.id, ...replacedInRow(field, {}, useGrid.getState().folded))
   }
 }
 

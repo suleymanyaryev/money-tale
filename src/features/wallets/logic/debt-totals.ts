@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { RateList } from '@/shared/money/list-rate'
 import { walletsTotal } from './wallet-total'
 
 interface DebtBalance {
@@ -8,15 +9,11 @@ interface DebtBalance {
 }
 
 /** Both totals are unsigned, in the main currency. `missing` are the currencies left out of them. */
-export function debtTotals(
-  balances: DebtBalance[],
-  rates: { currency: CurrencyCode; rate: number }[],
-  mainCurrency: CurrencyCode,
-) {
+export function debtTotals(balances: DebtBalance[], rates: RateList, date: string) {
   const { values, missing } = walletsTotal(
     balances.map(({ currency, debt }) => ({ currency, balance: debt, archived: 0 })),
     rates,
-    mainCurrency,
+    date,
   )
   let owedToYou = 0
   let owedByYou = 0

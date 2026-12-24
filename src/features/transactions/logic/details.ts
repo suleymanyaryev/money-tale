@@ -11,6 +11,7 @@ import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
+import { rateWord } from './read-pieces'
 import { editableSignedAmount } from './signed-amount'
 import { isDebt } from './is-debt'
 
@@ -268,7 +269,7 @@ export function asQuickLine(
     row.periodStart !== null && `period:${periodText(row)}`,
     originalAmountWord(row),
     row.refund === 1 && '!refund',
-    row.rateTyped === 1 && `rate:${row.rate}`,
+    row.rateTyped === 1 && rateWord(row.rate),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

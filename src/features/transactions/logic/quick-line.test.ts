@@ -374,7 +374,7 @@ describe('reading an item', () => {
   })
 
   it('reads a line with no item as no item', () => {
-    expect(read('/taxi 20').fields).toMatchObject({ itemId: null })
+    expect(read('/taxi 20').fields).toMatchObject({ values: { itemId: null } })
   })
 })
 
@@ -382,7 +382,7 @@ describe('reading a product', () => {
   it('gives the product and its item, whole and whatever its letter case', () => {
     const reading = read('PERSIL 3KG 185')
     expect(reading.pieces[0]).toEqual({ kind: 'product', start: 0, end: 10, id: 'persil' })
-    expect(reading.fields).toMatchObject({ productId: 'persil', itemId: 'powder' })
+    expect(reading.fields).toMatchObject({ values: { productId: 'persil', itemId: 'powder' } })
     expect(reading.draft).toMatchObject({ productId: 'persil', itemId: 'powder', amount: 18_500 })
     expect(read('persil 185').cannotSave).toBe(
       'No item or product “persil”. Pick one, or choose Create …',
@@ -418,16 +418,19 @@ describe('reading a product', () => {
 describe('what a product fills', () => {
   it('is the category last used with it', () => {
     const { fields, draft } = read('persil 3kg 185')
-    expect(fields).toMatchObject({ categoryId: 'fruits', categorySource: 'product' })
+    expect(fields).toMatchObject({
+      values: { categoryId: 'fruits' },
+      sources: { categorySource: 'product' },
+    })
     expect(draft).toMatchObject({ categoryId: 'fruits', toFinish: false })
   })
 
   it('is the category last used with its item when its own has none that is active', () => {
     expect(read('ariel 4kg 185').fields).toMatchObject({
-      categoryId: 'cafe',
-      categorySource: 'item',
+      values: { categoryId: 'cafe' },
+      sources: { categorySource: 'item' },
     })
-    expect(read('kiwi gold 185').fields).toMatchObject({ categoryId: null })
+    expect(read('kiwi gold 185').fields).toMatchObject({ values: { categoryId: null } })
   })
 
   it('is its usual unit and size for a quantity with no unit', () => {
@@ -438,29 +441,33 @@ describe('what a product fills', () => {
       sizeUnitId: 'kg',
     }
     const { fields, draft } = read('persil 3kg x2 185')
-    expect(fields).toMatchObject({ ...usual, unitSource: 'product' })
+    expect(fields).toMatchObject({ values: usual, sources: { unitSource: 'product' } })
     expect(draft).toMatchObject(usual)
   })
 
   it('is no unit of its item when it has none of its own', () => {
     const { fields } = read('ariel 4kg x2 185')
-    expect(fields).toMatchObject({ quantity: 2000, unitId: null })
-    expect(fields?.unitSource).toBeUndefined()
+    expect(fields).toMatchObject({ values: { quantity: 2000, unitId: null } })
+    expect(fields?.sources.unitSource).toBeUndefined()
   })
 
-  it('never wins over what is typed, and gives a typed unit no size', () => {
+  it('never wins over what is typed, and gives another unit no size', () => {
     expect(read('persil 3kg x2 bottle /taxi 185').fields).toMatchObject({
-      categoryId: 'taxi',
-      categorySource: 'typed',
-      unitId: 'unit-bottle',
-      unitSource: 'typed',
-      sizeQuantity: null,
-      sizeUnitId: null,
+      values: { categoryId: 'taxi', unitId: 'unit-bottle', sizeQuantity: null, sizeUnitId: null },
+      sources: { categorySource: 'typed', unitSource: 'typed' },
     })
-    expect(read('persil 3kg x2 pack 185').fields).toMatchObject({
-      unitId: 'unit-pack',
-      sizeQuantity: null,
-    })
+  })
+
+  it('is its usual size for its usual unit typed with no size', () => {
+    const { fields, draft } = read('persil 3kg x1 pack 185')
+    expect(fields).toMatchObject({ sources: { unitSource: 'typed', sizeSource: 'product' } })
+    expect(draft).toMatchObject({ unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' })
+  })
+
+  it('keeps a typed size with its usual unit', () => {
+    const { fields } = read('persil 3kg x1 pack (5 kg) 185')
+    expect(fields).toMatchObject({ values: { sizeQuantity: 5000, sizeUnitId: 'kg' } })
+    expect(fields?.sources.sizeSource).toBeUndefined()
   })
 
   it('is no unit and no size with no typed quantity, and never the amount', () => {
@@ -473,7 +480,7 @@ describe('what a product fills', () => {
       periodEnd: null,
     })
     const reading = read('persil 3kg x1')
-    expect(reading.fields?.amount).toBeUndefined()
+    expect(reading.fields?.values.amount).toBeUndefined()
     expect(reading.cannotSave).toBe('Add an amount')
   })
 })
@@ -483,22 +490,21 @@ describe('filling the category from the item', () => {
     const reading = read('potato 11.64')
     expect(reading.draft).toMatchObject({ itemId: 'potato', categoryId: 'fruits', toFinish: false })
     expect(reading.fields).toMatchObject({
-      categoryId: 'fruits',
-      categorySource: 'item',
-      toFinish: false,
+      values: { categoryId: 'fruits', toFinish: false },
+      sources: { categorySource: 'item' },
     })
   })
 
   it('prefers the typed category', () => {
     const reading = read('potato 11.64 /taxi')
     expect(reading.draft?.categoryId).toBe('taxi')
-    expect(reading.fields?.categorySource).toBe('typed')
+    expect(reading.fields?.sources.categorySource).toBe('typed')
   })
 
   it('leaves the category empty for an item that was never used with one', () => {
     const reading = read('kiwi 5')
     expect(reading.draft).toMatchObject({ categoryId: null, toFinish: true })
-    expect(reading.fields?.categorySource).toBeUndefined()
+    expect(reading.fields?.sources.categorySource).toBeUndefined()
   })
 
   it('does not take a category that is no longer active', () => {
@@ -614,21 +620,19 @@ describe('reading a wallet', () => {
 describe('where the values come from', () => {
   it('takes the date and wallet at the top unless the line says otherwise', () => {
     expect(read('20').fields).toMatchObject({
-      walletId: 'cash',
-      walletSource: 'top',
-      date: '2026-12-10',
-      dateSource: 'top',
+      values: { walletId: 'cash', date: '2026-12-10' },
+      sources: { walletSource: 'top', dateSource: 'top' },
     })
     expect(read('20 $dollars date:12-01').fields).toMatchObject({
-      walletId: 'dollars',
-      walletSource: 'typed',
-      date: '2026-12-01',
-      dateSource: 'typed',
+      values: { walletId: 'dollars', date: '2026-12-01' },
+      sources: { walletSource: 'typed', dateSource: 'typed' },
     })
   })
 
   it('shows the fields of a line that cannot be saved yet', () => {
-    expect(read('/taxi').fields).toMatchObject({ categoryId: 'taxi', amount: undefined })
+    expect(read('/taxi').fields).toMatchObject({
+      values: { categoryId: 'taxi', amount: undefined },
+    })
   })
 })
 
@@ -637,7 +641,10 @@ describe('reading to finish', () => {
     const reading = read('/taxi 20 ?')
     expect(reading.pieces[2]).toEqual({ kind: 'finish', start: 9, end: 10 })
     expect(reading.draft).toMatchObject({ categoryId: 'taxi', toFinish: true })
-    expect(reading.fields).toMatchObject({ toFinish: true, toFinishSource: 'typed' })
+    expect(reading.fields).toMatchObject({
+      values: { toFinish: true },
+      sources: { toFinishSource: 'typed' },
+    })
   })
 
   it('does not mark a line that has a category', () => {
@@ -645,7 +652,10 @@ describe('reading to finish', () => {
   })
 
   it('marks a line with no category, and says why', () => {
-    expect(read('20').fields).toMatchObject({ toFinish: true, toFinishSource: 'no category' })
+    expect(read('20').fields).toMatchObject({
+      values: { toFinish: true },
+      sources: { toFinishSource: 'no category' },
+    })
   })
 
   it('reads a second ? as unreadable', () => {
@@ -675,7 +685,7 @@ describe('reading a note', () => {
 
   it('keeps unknown text out of the note', () => {
     expect(read('20 mango').draft).toBeUndefined()
-    expect(read('20 mango').fields?.note).toBeUndefined()
+    expect(read('20 mango').fields?.values.note).toBe('')
   })
 })
 
@@ -742,8 +752,8 @@ describe('reading people', () => {
   })
 
   it('says People in the fields, with the ids', () => {
-    expect(read('@wife @son 20').fields?.personIds).toEqual(['wife', 'son'])
-    expect(read('20').fields?.personIds).toEqual([])
+    expect(read('@wife @son 20').fields?.values.personIds).toEqual(['wife', 'son'])
+    expect(read('20').fields?.values.personIds).toEqual([])
   })
 
   it('cannot read a person that is not in the list, and says to pick or create', () => {
@@ -817,8 +827,8 @@ describe('reading tags', () => {
   })
 
   it('says Tags in the fields, with the ids', () => {
-    expect(read('#home-ag #gift 20').fields?.tagIds).toEqual(['home-ag', 'gift'])
-    expect(read('20').fields?.tagIds).toEqual([])
+    expect(read('#home-ag #gift 20').fields?.values.tagIds).toEqual(['home-ag', 'gift'])
+    expect(read('20').fields?.values.tagIds).toEqual([])
   })
 
   it('cannot read a tag that is not in the list, and says to pick or create', () => {
@@ -888,8 +898,8 @@ describe('reading an event', () => {
   })
 
   it('says Event in the fields, with the id', () => {
-    expect(read('^renovation 40').fields?.eventId).toBe('renovation')
-    expect(read('40').fields?.eventId).toBeNull()
+    expect(read('^renovation 40').fields?.values.eventId).toBe('renovation')
+    expect(read('40').fields?.values.eventId).toBeNull()
     expect(read('40').draft?.eventId).toBeNull()
   })
 
@@ -912,7 +922,7 @@ describe('reading an event', () => {
     const reading = read('^renovation ^ramadan_2026 40')
     expect(reading.draft).toBeUndefined()
     expect(reading.cannotSave).toBe('A line has one event.')
-    expect(reading.fields?.eventId).toBe('renovation')
+    expect(reading.fields?.values.eventId).toBe('renovation')
   })
 
   it('keeps the same event typed twice once, warns, and still saves', () => {
@@ -949,8 +959,8 @@ describe('reading a shop', () => {
   })
 
   it('says Shop in the fields, with the id', () => {
-    expect(read('shop:bereket_bazaar 40').fields?.shopId).toBe('bereket')
-    expect(read('40').fields?.shopId).toBeNull()
+    expect(read('shop:bereket_bazaar 40').fields?.values.shopId).toBe('bereket')
+    expect(read('40').fields?.values.shopId).toBeNull()
     expect(read('40').draft?.shopId).toBeNull()
   })
 
@@ -973,7 +983,7 @@ describe('reading a shop', () => {
     const reading = read('shop:ak_gaya shop:bereket_bazaar 40')
     expect(reading.draft).toBeUndefined()
     expect(reading.cannotSave).toBe('A line has one shop.')
-    expect(reading.fields?.shopId).toBe('ak-gaya')
+    expect(reading.fields?.values.shopId).toBe('ak-gaya')
   })
 
   it('keeps the same shop typed twice once, warns, and still saves', () => {
@@ -1008,14 +1018,16 @@ describe('reading a discount', () => {
       amount: 18_500,
       priceBeforeDiscount: 21_000,
     })
-    expect(reading.fields).toMatchObject({ amount: 18_500, priceBeforeDiscount: 21_000 })
+    expect(reading.fields).toMatchObject({
+      values: { amount: 18_500, priceBeforeDiscount: 21_000 },
+    })
   })
 
   it('reads a percent as taken off the typed amount', () => {
     const reading = read('potato 300 -10%')
 
     expect(reading.draft).toMatchObject({ amount: 27_000, priceBeforeDiscount: 30_000 })
-    expect(reading.fields).toMatchObject({ percentOff: '10' })
+    expect(reading.fields).toMatchObject({ sources: { percentOff: '10' } })
   })
 
   it.each([
@@ -1136,9 +1148,7 @@ describe('reading an original amount', () => {
       originalCurrency: 'USD',
     })
     expect(reading.fields).toMatchObject({
-      amount: 90_000,
-      originalAmount: 5000,
-      originalCurrency: 'USD',
+      values: { amount: 90_000, originalAmount: 5000, originalCurrency: 'USD' },
     })
   })
 
@@ -1209,7 +1219,7 @@ describe('reading a rate', () => {
   ])('reads %s', (text, rate) => {
     const { draft, fields } = read(text)
     expect(draft).toMatchObject({ rate, walletId: 'dollars', itemId: 'potato', amount: 500 })
-    expect(fields).toMatchObject({ rate })
+    expect(fields).toMatchObject({ values: { rate } })
   })
 
   it('has none when none is typed', () => {
@@ -1270,7 +1280,7 @@ describe('reading !refund', () => {
     const reading = read('/taxi 12 !refund ; returned')
 
     expect(reading.pieces[2]).toEqual({ kind: 'refund', start: 9, end: 16 })
-    expect(reading.fields).toMatchObject({ refund: true, categoryId: 'taxi' })
+    expect(reading.fields).toMatchObject({ values: { refund: true, categoryId: 'taxi' } })
     expect(reading.draft).toMatchObject({ refund: true, amount: 1200, note: 'returned' })
   })
 
@@ -1322,7 +1332,7 @@ describe('reading !refund', () => {
         reason: 'A refund needs an expense category.',
       },
     ])
-    expect(reading.fields?.refund).toBe(false)
+    expect(reading.fields?.values.refund).toBe(false)
   })
 
   it.each(['!', '!ref', '!refunds', '!paid'])('does not read %s', (word) => {
@@ -1373,16 +1383,14 @@ describe('a line of an open receipt', () => {
       itemId: 'potato',
     })
     expect(reading.fields).toMatchObject({
-      dateSource: 'receipt',
-      walletSource: 'receipt',
-      shopSource: 'receipt',
+      sources: { dateSource: 'receipt', walletSource: 'receipt', shopSource: 'receipt' },
     })
   })
 
   it('names no source for the shop while the receipt has none', () => {
     const { fields } = onReceipt('potato 40', { shopId: null })
-    expect(fields).toMatchObject({ shopId: null })
-    expect(fields?.shopSource).toBeUndefined()
+    expect(fields).toMatchObject({ values: { shopId: null } })
+    expect(fields?.sources.shopSource).toBeUndefined()
   })
 
   it('can have its own period', () => {
@@ -1396,7 +1404,7 @@ describe('a line of an open receipt', () => {
   it('takes another wallet for this line only', () => {
     const reading = onReceipt('$dollars 40')
     expect(reading.draft).toMatchObject({ walletId: 'dollars', shopId: 'ak-gaya' })
-    expect(reading.fields).toMatchObject({ walletSource: 'typed', currency: 'USD' })
+    expect(reading.fields).toMatchObject({ currency: 'USD', sources: { walletSource: 'typed' } })
   })
 
   it.each([
@@ -1422,17 +1430,15 @@ describe('a line of an open receipt', () => {
       eventId: 'ramadan',
     })
     expect(fields).toMatchObject({
-      peopleSource: 'receipt',
-      tagsSource: 'receipt',
-      eventSource: 'receipt',
+      sources: { peopleSource: 'receipt', tagsSource: 'receipt', eventSource: 'receipt' },
     })
   })
 
   it('names no source for what neither the receipt nor the line has', () => {
     const { fields } = onReceipt('40', { eventId: null, personIds: [], tagIds: [] })
-    expect(fields?.peopleSource).toBeUndefined()
-    expect(fields?.tagsSource).toBeUndefined()
-    expect(fields?.eventSource).toBeUndefined()
+    expect(fields?.sources.peopleSource).toBeUndefined()
+    expect(fields?.sources.tagsSource).toBeUndefined()
+    expect(fields?.sources.eventSource).toBeUndefined()
   })
 
   it('adds people and tags to those of the receipt', () => {
@@ -1442,9 +1448,7 @@ describe('a line of an open receipt', () => {
       tagIds: ['home-ag', 'gift'],
     })
     expect(fields).toMatchObject({
-      peopleSource: 'typed',
-      tagsSource: 'typed',
-      eventSource: 'receipt',
+      sources: { peopleSource: 'typed', tagsSource: 'typed', eventSource: 'receipt' },
     })
   })
 
@@ -1458,13 +1462,13 @@ describe('a line of an open receipt', () => {
   it('replaces the event', () => {
     const { draft, fields } = onReceipt('40 ^renovation')
     expect(draft).toMatchObject({ eventId: 'renovation' })
-    expect(fields).toMatchObject({ eventSource: 'typed' })
+    expect(fields).toMatchObject({ sources: { eventSource: 'typed' } })
   })
 
   it('drops a person and a tag of the receipt, and still reads the item after it', () => {
     const { draft, fields, pieces } = onReceipt('40 #-home-ag @-My_wife potato')
     expect(draft).toMatchObject({ personIds: ['wife'], tagIds: [], itemId: 'potato' })
-    expect(fields).toMatchObject({ peopleSource: 'typed', tagsSource: 'typed' })
+    expect(fields).toMatchObject({ sources: { peopleSource: 'typed', tagsSource: 'typed' } })
     expect(pieces.slice(1, 3)).toEqual([
       { kind: 'dropped tag', start: 3, end: 12, id: 'home-ag' },
       { kind: 'dropped person', start: 13, end: 22, id: 'my-wife' },
@@ -1509,7 +1513,7 @@ describe('a line of an open receipt', () => {
 })
 
 it('names a typed shop as typed outside a receipt', () => {
-  expect(read('shop:ak_gaya 40').fields?.shopSource).toBe('typed')
+  expect(read('shop:ak_gaya 40').fields?.sources.shopSource).toBe('typed')
 })
 
 it.each([
@@ -1575,7 +1579,7 @@ describe('on a receipt whose wallet is archived', () => {
   it('refuses one without, naming the wallet, and still says what it reads', () => {
     const { draft, fields, cannotSave } = readOnOld('potato 20')
     expect(draft).toBeUndefined()
-    expect(fields).toMatchObject({ itemId: 'potato', walletId: 'old', currency: 'USD' })
+    expect(fields).toMatchObject({ currency: 'USD', values: { itemId: 'potato', walletId: 'old' } })
     expect(cannotSave).toBe(
       '“Old” is archived. Bring it back, type $ and another wallet, or change it on the slip.',
     )
@@ -1611,14 +1615,14 @@ describe('reading a quantity', () => {
   ])('reads %s', (text, fields) => {
     const reading = read(`${text} 20`)
     expect(reading.pieces[0]).toMatchObject({ kind: 'quantity', start: 0, end: text.length })
-    expect(reading.fields).toMatchObject({ ...fields, amount: 2000 })
+    expect(reading.fields).toMatchObject({ values: { ...fields, amount: 2000 } })
     expect(reading.draft).toMatchObject(fields)
   })
 
   it('gives quantity 2, unit pack and size 40 item for "x2 pack (40 item)", and no draft with no amount', () => {
     const reading = read('x2 pack (40 item)')
     expect(reading.pieces).toEqual([{ kind: 'quantity', start: 0, end: 17, ...pack }])
-    expect(reading.fields).toMatchObject({ ...pack, unitSource: 'typed' })
+    expect(reading.fields).toMatchObject({ values: pack, sources: { unitSource: 'typed' } })
     expect(reading.draft).toBeUndefined()
     expect(reading.cannotSave).toBe('Add an amount')
   })
@@ -1715,20 +1719,22 @@ describe('reading a quantity', () => {
 
   it('takes the unit last used with the item, and says so', () => {
     expect(read('potato x1.21 11.64').fields).toMatchObject({
-      quantity: 1210,
-      unitId: 'kg',
-      unitSource: 'item',
+      values: { quantity: 1210, unitId: 'kg' },
+      sources: { unitSource: 'item' },
     })
     expect(read('potato x1.21 11.64').draft).toMatchObject({ unitId: 'kg', sizeQuantity: null })
   })
 
   it('never lets the unit of the item win over a typed one', () => {
-    expect(read('potato x500 g 11.64').fields).toMatchObject({ unitId: 'g', unitSource: 'typed' })
+    expect(read('potato x500 g 11.64').fields).toMatchObject({
+      values: { unitId: 'g' },
+      sources: { unitSource: 'typed' },
+    })
   })
 
   it('stores no unit with no typed quantity, and none that is gone', () => {
     const plain = read('potato 11.64')
-    expect(plain.fields?.unitSource).toBeUndefined()
+    expect(plain.fields?.sources.unitSource).toBeUndefined()
     expect(plain.draft).toMatchObject({ quantity: null, unitId: null })
     expect(read('labneh cheese x2 11.64').draft).toMatchObject({ quantity: 2000, unitId: null })
   })
@@ -1749,7 +1755,10 @@ describe('reading a price per unit', () => {
       minor: 1164,
       pricePerUnit: 962,
     })
-    expect(reading.fields).toMatchObject({ amount: 1164, pricePerUnit: 962 })
+    expect(reading.fields).toMatchObject({
+      values: { amount: 1164 },
+      sources: { pricePerUnit: 962 },
+    })
     expect(reading.draft).toMatchObject({
       itemId: 'potato',
       amount: 1164,

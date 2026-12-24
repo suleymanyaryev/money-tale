@@ -24,17 +24,12 @@ import {
   type RemovedReceipt,
 } from './receipt-rows'
 import type { Database } from './schema'
+import { personIdsColumn, refundSql, tagIdsColumn, transactionColumns } from './transaction-queries'
+import { readTransaction, readWallet, writeRow } from './transaction-rows'
 import {
   debtOnReceipt,
   insertTransaction,
-  personIdsColumn,
-  readTransaction,
-  readWallet,
-  refundSql,
-  tagIdsColumn,
-  transactionColumns,
   updateTransaction,
-  writeRow,
   type TransactionDraft,
 } from './transactions'
 

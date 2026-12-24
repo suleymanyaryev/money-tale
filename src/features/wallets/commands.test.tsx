@@ -19,7 +19,7 @@ vi.mock('@tanstack/react-router', () => ({
   }) => select({ location: { pathname: route.pathname } }),
 }))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.wallets }))
-vi.mock('@/db/transactions', () => ({ deleteTransaction: vi.fn() }))
+vi.mock('@/db/transactions', () => ({}))
 vi.mock('@/db/wallets', () => ({
   countWallet: vi.fn(),
   moveWallet,

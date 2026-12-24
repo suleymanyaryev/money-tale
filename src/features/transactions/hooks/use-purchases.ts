@@ -1,4 +1,4 @@
-import { purchasesQuery } from '@/db/transactions'
+import { purchasesQuery } from '@/db/transaction-queries'
 import { useLiveQuery } from '@/db/use-live-query'
 
 export function usePurchases(itemId: string | null, productId: string | null) {

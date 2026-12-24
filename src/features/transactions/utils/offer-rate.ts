@@ -1,7 +1,7 @@
 import { saveRate } from '@/db/rates'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
-import type { RateList } from '../logic/list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import { rateOffer, type Exchange } from '../logic/rate-offer'
 
 /** `said` is what the message on screen says about the same exchange, which the offer replaces. */

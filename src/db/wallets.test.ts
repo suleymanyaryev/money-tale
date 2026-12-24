@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { deleteMany, restoreMany } from './many-transactions'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import { changeTransaction, deleteTransaction, restoreTransaction, undoAdd } from './transactions'
+import { changeTransaction, undoAdd } from './transactions'
 import {
   archiveWallet,
   countWallet,
@@ -536,9 +537,9 @@ describe('counting a wallet', () => {
     const cash = await saveWallet(wallet('Cash', { openingBalance: 1000 }))
     const correction = await countWallet({ walletId: cash, counted: 1500, date })
 
-    const deleted = await deleteTransaction(correction!.id)
+    const deleted = await deleteMany([correction!.id])
     expect(await balances()).toEqual([1000])
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(await balances()).toEqual([1500])
     expect(await transactions()).toEqual([correction])
   })

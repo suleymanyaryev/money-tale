@@ -1,20 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { deleteMany, restoreMany } from './many-transactions'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
 import {
-  addTransaction,
-  changeTransaction,
-  deleteTransaction,
   lastCategoryOfItemsQuery,
-  lastCategoryOfProductsQuery,
-  lastUnitOfItemsQuery,
-  purchasesQuery,
-  restoreTransaction,
   transactionsByIdsQuery,
-  transactionsExistQuery,
   transactionsOfMonthQuery,
-} from './transactions'
+} from './transaction-queries'
+import { addTransaction, changeTransaction } from './transactions'
 import { walletsQuery } from './wallets'
 
 vi.mock('./database', async () => {
@@ -396,10 +390,10 @@ describe('a debt transaction', () => {
 
   it('is deleted and restored as any other', async () => {
     const lent = await addTransaction(debt())
-    const deleted = await deleteTransaction(lent.id)
+    const deleted = await deleteMany([lent.id])
     expect(await balanceOfWallet()).toBe(0)
 
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(await stored(lent.id)).toEqual(lent)
     expect(await peopleOf(lent.id)).toEqual(['ali'])
   })
@@ -631,171 +625,10 @@ describe('adding a transaction with tags', () => {
   })
 })
 
-describe('reading transactions', () => {
-  it('lists a month, newest day first and in entering order within a day', async () => {
-    const first = await addTransaction(draft({ date: '2026-12-02' }))
-    const second = await addTransaction(draft({ date: '2026-12-18', amount: 100 }))
-    const third = await addTransaction(draft({ date: '2026-12-18', amount: 200 }))
-    await addTransaction(draft({ date: '2026-11-30' }))
-    await addTransaction(draft({ date: '2027-01-01' }))
-
-    const rows = await compiled(transactionsOfMonthQuery('2026-12'))
-    expect(rows.map((row) => row.id)).toEqual([second.id, third.id, first.id])
-    expect(rows[0]).toMatchObject({
-      date: '2026-12-18',
-      walletId: seed.tmtWallet,
-      amount: -100,
-      rate: 1,
-      categoryId: seed.expense,
-      toFinish: 0,
-    })
-  })
-
-  it('lists only one wallet when given one', async () => {
-    await insertUsdRate(19.5, '2026-12-01')
-    await addTransaction(draft())
-    const dollars = await addTransaction(draft({ walletId: seed.usdWallet }))
-
-    const rows = await compiled(transactionsOfMonthQuery('2026-12', seed.usdWallet))
-    expect(rows.map((row) => row.id)).toEqual([dollars.id])
-  })
-
-  it('returns the people of each transaction, as a JSON list of ids', async () => {
-    await insertPerson('wife')
-    await insertPerson('son')
-    const both = await addTransaction(draft({ personIds: ['wife', 'son'] }))
-    const none = await addTransaction(draft())
-
-    const month = await compiled(transactionsOfMonthQuery('2026-12'))
-    const byId = Object.fromEntries(
-      month.map((row) => [row.id as string, JSON.parse(row.personIds as string) as string[]]),
-    )
-    expect(byId[both.id]!.toSorted(byName)).toEqual(['son', 'wife'])
-    expect(byId[none.id]).toEqual([])
-
-    const chosen = await compiled(transactionsByIdsQuery([both.id]))
-    const chosenIds = JSON.parse(chosen[0]!.personIds as string) as string[]
-    expect(chosenIds.toSorted(byName)).toEqual(['son', 'wife'])
-  })
-
-  it('returns the people and the tags by name, ignoring letter case', async () => {
-    await insertPerson('wife')
-    await insertPerson('son')
-    await insertPerson('Zoe')
-    await insertTag('kids')
-    await insertTag('Home')
-    const row = await addTransaction(
-      draft({ personIds: ['wife', 'Zoe'], tagIds: ['kids', 'Home'] }),
-    )
-    await changeTransaction(row.id, { personIds: ['wife', 'Zoe', 'son'] })
-
-    const [found] = await compiled(transactionsByIdsQuery([row.id]))
-    expect(JSON.parse(found!.personIds as string)).toEqual(['son', 'wife', 'Zoe'])
-    expect(JSON.parse(found!.tagIds as string)).toEqual(['Home', 'kids'])
-  })
-
-  it('returns the event and the shop of each transaction', async () => {
-    await insertEvent()
-    await insertShop()
-    const both = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
-    const none = await addTransaction(draft())
-
-    const month = await compiled(transactionsOfMonthQuery('2026-12'))
-    const byId = Object.fromEntries(month.map((row) => [row.id as string, row]))
-    expect(byId[both.id]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
-    expect(byId[none.id]).toMatchObject({ eventId: null, shopId: null })
-
-    const chosen = await compiled(transactionsByIdsQuery([both.id]))
-    expect(chosen[0]).toMatchObject({ eventId: 'ramadan', shopId: 'ak-gaya' })
-  })
-
-  it('returns the tags of each transaction, as a JSON list of ids', async () => {
-    await insertTag('home-ag')
-    await insertTag('gift')
-    const both = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
-    const none = await addTransaction(draft())
-
-    const month = await compiled(transactionsOfMonthQuery('2026-12'))
-    const byId = Object.fromEntries(
-      month.map((row) => [row.id as string, JSON.parse(row.tagIds as string) as string[]]),
-    )
-    expect(byId[both.id]!.toSorted(byName)).toEqual(['gift', 'home-ag'])
-    expect(byId[none.id]).toEqual([])
-
-    const chosen = await compiled(transactionsByIdsQuery([both.id]))
-    const chosenIds = JSON.parse(chosen[0]!.tagIds as string) as string[]
-    expect(chosenIds.toSorted(byName)).toEqual(['gift', 'home-ag'])
-  })
-
-  it('reads a row stored before receipts and discounts as a single one with neither', async () => {
-    await tx.execute(
-      'INSERT INTO transactions (id, date, wallet_id, amount, rate, category_id, item_id, note, to_finish, created_at, updated_at, event_id, shop_id) VALUES (?, ?, ?, ?, 1, ?, NULL, ?, 0, ?, ?, NULL, NULL)',
-      ['old', '2026-12-18', seed.tmtWallet, -1500, seed.expense, 'lunch', 'now', 'now'],
-    )
-    expect(await compiled(transactionsOfMonthQuery('2026-12'))).toMatchObject([
-      {
-        id: 'old',
-        amount: -1500,
-        note: 'lunch',
-        receiptId: null,
-        position: null,
-        priceBeforeDiscount: null,
-      },
-    ])
-  })
-
-  it('lists the transactions with the given ids', async () => {
-    const one = await addTransaction(draft())
-    await addTransaction(draft())
-    const three = await addTransaction(draft())
-
-    const rows = await compiled(transactionsByIdsQuery([three.id, one.id]))
-    expect(new Set(rows.map((row) => row.id))).toEqual(new Set([one.id, three.id]))
-    expect(await compiled(transactionsByIdsQuery([]))).toEqual([])
-  })
-})
-
 async function enter(itemId: string, categoryId: string | null, createdAt: string) {
   const row = await addTransaction(draft({ itemId, categoryId }))
   await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [createdAt, row.id])
 }
-
-describe('whether any transaction exists', () => {
-  it('is told by a query that finds one only after a transaction is added', async () => {
-    expect(await compiled(transactionsExistQuery)).toEqual([])
-    await addTransaction(draft())
-    expect(await compiled(transactionsExistQuery)).toHaveLength(1)
-  })
-})
-
-describe('the category last used with an item', () => {
-  it('is the category of the newest transaction with that item', async () => {
-    await insertItem('potato')
-    await insertItem('bread')
-    await insertCategory('category-food', 'expense')
-    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
-    await enter('potato', 'category-food', '2026-12-05T10:00:00.000Z')
-    await enter('potato', seed.income, '2026-12-03T10:00:00.000Z')
-    await enter('bread', seed.expense, '2026-12-02T10:00:00.000Z')
-
-    const rows = await compiled(lastCategoryOfItemsQuery)
-    expect(rows).toHaveLength(2)
-    expect(rows).toContainEqual({ itemId: 'potato', categoryId: 'category-food' })
-    expect(rows).toContainEqual({ itemId: 'bread', categoryId: seed.expense })
-  })
-
-  it('skips transactions with no category, and items never used', async () => {
-    await insertItem('potato')
-    await insertItem('bread')
-    await enter('potato', seed.expense, '2026-12-01T10:00:00.000Z')
-    await enter('potato', null, '2026-12-05T10:00:00.000Z')
-    await addTransaction(draft({ itemId: null }))
-
-    expect(await compiled(lastCategoryOfItemsQuery)).toEqual([
-      { itemId: 'potato', categoryId: seed.expense },
-    ])
-  })
-})
 
 describe('changing a transaction', () => {
   it('keeps what is not changed, and the id and creation time', async () => {
@@ -1160,7 +993,7 @@ describe('the rate of one transaction', () => {
 
   it('is still typed once a deleted transaction is restored', async () => {
     const { id } = await addTransaction(inDollars({ rate: 19.5 }))
-    await restoreTransaction(await deleteTransaction(id))
+    await restoreMany(await deleteMany([id]))
     expect(await stored(id)).toMatchObject({ rate: 19.5, rate_typed: 1 })
   })
 
@@ -1252,7 +1085,7 @@ describe('the price before discount', () => {
   it('comes back when a deleted transaction is restored', async () => {
     const { id } = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
 
-    await restoreTransaction(await deleteTransaction(id))
+    await restoreMany(await deleteMany([id]))
     expect(await stored(id)).toMatchObject({ amount: -1500, price_before_discount: -2100 })
   })
 })
@@ -1326,7 +1159,7 @@ describe('the period', () => {
   it('comes back when a deleted transaction is restored', async () => {
     const row = await addTransaction(draft(halfYear))
 
-    await restoreTransaction(await deleteTransaction(row.id))
+    await restoreMany(await deleteMany([row.id]))
     expect(await stored(row.id)).toEqual(row)
   })
 })
@@ -1426,7 +1259,7 @@ describe('the original amount', () => {
     const { id } = await addTransaction(draft(fifty))
     const before = await stored(id)
 
-    await restoreTransaction(await deleteTransaction(id))
+    await restoreMany(await deleteMany([id]))
     expect(await stored(id)).toEqual(before)
     expect(before).toMatchObject(storedFifty)
   })
@@ -1644,36 +1477,17 @@ describe('the quantity', () => {
   it('comes back when a deleted transaction is restored', async () => {
     const row = await addTransaction(draft(sizedPack))
 
-    await restoreTransaction(await deleteTransaction(row.id))
+    await restoreMany(await deleteMany([row.id]))
     expect(await stored(row.id)).toEqual(row)
   })
 
   it.each(['pack', 'piece'])('refuses to restore when the unit %s is gone', async (id) => {
     const row = await addTransaction(draft(sizedPack))
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     await tx.execute('DELETE FROM units WHERE id = ?', [id])
 
-    await expect(restoreTransaction(deleted)).rejects.toThrow('no longer exists')
+    await expect(restoreMany(deleted)).rejects.toThrow('no longer exists')
     expect(await stored(row.id)).toBeNull()
-  })
-
-  it('gives each item the unit of its newest transaction that has one', async () => {
-    await insertItem('potato')
-    await insertItem('bread')
-    const times = ['2026-12-01', '2026-12-02', '2026-12-03']
-    for (const [index, quantity] of [
-      { quantity: 500_000, unitId: 'g' },
-      { quantity: 1000, unitId: 'kg' },
-      { quantity: 3000 },
-    ].entries()) {
-      const { id } = await addTransaction(draft({ itemId: 'potato', ...quantity }))
-      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [times[index], id])
-    }
-    await addTransaction(draft({ itemId: 'bread', quantity: 2000 }))
-    await addTransaction(draft({ quantity: 2000, unitId: 'pack' }))
-
-    const { sql, parameters } = lastUnitOfItemsQuery.compile()
-    expect(await tx.getAll(sql, [...parameters])).toEqual([{ itemId: 'potato', unitId: 'kg' }])
   })
 })
 
@@ -1776,17 +1590,17 @@ describe('the product', () => {
   it('comes back when a deleted transaction is restored, with the item it has now, unless it is gone', async () => {
     const row = await addTransaction(draft({ productId: 'persil' }))
 
-    await restoreTransaction(await deleteTransaction(row.id))
+    await restoreMany(await deleteMany([row.id]))
     expect(await stored(row.id)).toEqual(row)
 
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     await tx.execute('UPDATE products SET item_id = ? WHERE id = ?', ['potato', 'persil'])
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(await stored(row.id)).toMatchObject({ product_id: 'persil', item_id: 'potato' })
 
-    await deleteTransaction(row.id)
+    await deleteMany([row.id])
     await tx.execute('DELETE FROM products WHERE id = ?', ['persil'])
-    await expect(restoreTransaction(deleted)).rejects.toThrow('The product no longer exists')
+    await expect(restoreMany(deleted)).rejects.toThrow('The product no longer exists')
   })
 
   it('takes the unit and size of the first line that gives it one, and keeps them after', async () => {
@@ -1841,104 +1655,6 @@ describe('the product', () => {
     await expect(addTransaction(refused)).rejects.toThrow(IntegrityError)
     expect(await usualOfAriel()).toEqual(noUsual)
   })
-
-  it('has the category of its newest transaction that has one', async () => {
-    await insertCategory('category-food', 'expense')
-    for (const [day, categoryId, productId] of [
-      ['01', seed.expense, 'persil'],
-      ['02', 'category-food', 'persil'],
-      ['03', null, 'persil'],
-      ['04', seed.expense, null],
-    ] as const) {
-      const { id } = await addTransaction(draft({ categoryId, productId, itemId: 'powder' }))
-      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [day, id])
-    }
-
-    const { sql, parameters } = lastCategoryOfProductsQuery.compile()
-    expect(await tx.getAll(sql, [...parameters])).toEqual([
-      { productId: 'persil', categoryId: 'category-food' },
-    ])
-  })
-})
-
-const purchases = async (itemId: string, productId: string | null) => {
-  const { sql, parameters } = purchasesQuery(itemId, productId).compile()
-  return tx.getAll<{ amount: number }>(sql, [...parameters])
-}
-const purchasedAmounts = async (itemId: string, productId: string | null) => {
-  const rows = await purchases(itemId, productId)
-  return rows.map(({ amount }) => amount)
-}
-
-describe('the purchases of an item or a product', () => {
-  beforeEach(async () => {
-    await insertItem('powder')
-    await insertItem('bread')
-    for (const id of ['persil', 'ariel']) {
-      await tx.execute(
-        'INSERT INTO products (id, name, item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-        [id, id, 'powder', 'now', 'now'],
-      )
-    }
-  })
-
-  it('are those of the item with no product, or of the one product', async () => {
-    const bought = { itemId: 'powder', quantity: 1000 }
-    await addTransaction(draft({ ...bought, amount: 1 }))
-    await addTransaction(draft({ ...bought, amount: 2, productId: 'persil' }))
-    await addTransaction(draft({ ...bought, amount: 3, productId: 'ariel' }))
-    await addTransaction(draft({ ...bought, amount: 4, itemId: 'bread' }))
-
-    expect(await purchasedAmounts('powder', null)).toEqual([-1])
-    expect(await purchasedAmounts('powder', 'persil')).toEqual([-2])
-    expect(await purchasedAmounts('bread', null)).toEqual([-4])
-  })
-
-  it('leave out money in and lines with no quantity', async () => {
-    await addTransaction(draft({ itemId: 'powder', quantity: 1000, categoryId: seed.income }))
-    await addTransaction(draft({ itemId: 'powder' }))
-    await addTransaction(draft({ itemId: 'powder', quantity: 1000, amount: 7 }))
-
-    expect(await purchasedAmounts('powder', null)).toEqual([-7])
-  })
-
-  it('come newest first, by date and then by creation time', async () => {
-    for (const [amount, date, time] of [
-      [1, '2026-12-02', '2026-12-10T10:00:00.000Z'],
-      [2, '2026-12-12', '2026-12-12T10:00:00.000Z'],
-      [3, '2026-12-12', '2026-12-12T11:00:00.000Z'],
-      [4, '2026-12-01', '2026-12-13T10:00:00.000Z'],
-    ] as const) {
-      const { id } = await addTransaction(draft({ itemId: 'powder', quantity: 1000, amount, date }))
-      await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', [time, id])
-    }
-
-    expect(await purchasedAmounts('powder', null)).toEqual([-3, -2, -1, -4])
-  })
-
-  it('have the currency of their wallet, the quantity, the shop and the date', async () => {
-    await insertShop()
-    await insertUsdRate(3.5, '2026-01-01')
-    const row = await addTransaction(
-      draft({ itemId: 'powder', quantity: 2000, walletId: seed.usdWallet, shopId: 'ak-gaya' }),
-    )
-
-    expect(await purchases('powder', null)).toEqual([
-      {
-        itemId: 'powder',
-        productId: null,
-        amount: -1500,
-        currency: 'USD',
-        quantity: 2000,
-        unitId: null,
-        sizeQuantity: null,
-        sizeUnitId: null,
-        shopId: 'ak-gaya',
-        date: '2026-12-18',
-        createdAt: row.created_at,
-      },
-    ])
-  })
 })
 
 describe('deleting and restoring a transaction', () => {
@@ -1947,11 +1663,11 @@ describe('deleting and restoring a transaction', () => {
     const row = await addTransaction(draft({ itemId: 'potato', note: 'x' }))
     const before = await stored(row.id)
 
-    const deleted = await deleteTransaction(row.id)
-    expect(deleted.row).toEqual(before)
+    const deleted = await deleteMany([row.id])
+    expect(deleted.transactions.map(({ row }) => row)).toEqual([before])
     expect(await stored(row.id)).toBeNull()
 
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(await stored(row.id)).toEqual(before)
   })
 
@@ -1961,10 +1677,10 @@ describe('deleting and restoring a transaction', () => {
     const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
     const before = await links(row.id)
 
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     expect(await links(row.id)).toEqual([])
 
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(new Set(await links(row.id))).toEqual(new Set(before))
   })
 
@@ -1973,7 +1689,7 @@ describe('deleting and restoring a transaction', () => {
     const kept = await addTransaction(draft({ personIds: ['wife'] }))
     const gone = await addTransaction(draft({ personIds: ['wife'] }))
 
-    await deleteTransaction(gone.id)
+    await deleteMany([gone.id])
     expect(await peopleOf(kept.id)).toEqual(['wife'])
   })
 
@@ -1981,10 +1697,10 @@ describe('deleting and restoring a transaction', () => {
     await insertPerson('wife')
     await insertPerson('son')
     const row = await addTransaction(draft({ personIds: ['wife', 'son'] }))
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     await tx.execute('DELETE FROM people WHERE id = ?', ['son'])
 
-    const failure = restoreTransaction(deleted)
+    const failure = restoreMany(deleted)
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow('The person no longer exists')
     expect(await stored(row.id)).toBeNull()
@@ -1997,8 +1713,8 @@ describe('deleting and restoring a transaction', () => {
     const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
     const before = await stored(row.id)
 
-    const deleted = await deleteTransaction(row.id)
-    await restoreTransaction(deleted)
+    const deleted = await deleteMany([row.id])
+    await restoreMany(deleted)
 
     expect(await stored(row.id)).toEqual(before)
   })
@@ -2012,10 +1728,10 @@ describe('deleting and restoring a transaction', () => {
       await insertEvent()
       await insertShop()
       const row = await addTransaction(draft({ eventId: 'ramadan', shopId: 'ak-gaya' }))
-      const deleted = await deleteTransaction(row.id)
+      const deleted = await deleteMany([row.id])
       await tx.execute(sql, [id])
 
-      const failure = restoreTransaction(deleted)
+      const failure = restoreMany(deleted)
       await expect(failure).rejects.toThrow(IntegrityError)
       await expect(failure).rejects.toThrow(message)
       expect(await stored(row.id)).toBeNull()
@@ -2028,10 +1744,10 @@ describe('deleting and restoring a transaction', () => {
     const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
     const before = await tagLinks(row.id)
 
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     expect(await tagLinks(row.id)).toEqual([])
 
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(new Set(await tagLinks(row.id))).toEqual(new Set(before))
   })
 
@@ -2040,7 +1756,7 @@ describe('deleting and restoring a transaction', () => {
     const kept = await addTransaction(draft({ tagIds: ['gift'] }))
     const gone = await addTransaction(draft({ tagIds: ['gift'] }))
 
-    await deleteTransaction(gone.id)
+    await deleteMany([gone.id])
     expect(await tagsOf(kept.id)).toEqual(['gift'])
   })
 
@@ -2048,10 +1764,10 @@ describe('deleting and restoring a transaction', () => {
     await insertTag('home-ag')
     await insertTag('gift')
     const row = await addTransaction(draft({ tagIds: ['home-ag', 'gift'] }))
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     await tx.execute('DELETE FROM tags WHERE id = ?', ['gift'])
 
-    const failure = restoreTransaction(deleted)
+    const failure = restoreMany(deleted)
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow('The tag no longer exists')
     expect(await stored(row.id)).toBeNull()
@@ -2059,7 +1775,7 @@ describe('deleting and restoring a transaction', () => {
   })
 
   it('refuses to delete a transaction that is gone', async () => {
-    await expect(deleteTransaction('nowhere')).rejects.toThrow(IntegrityError)
+    await expect(deleteMany(['nowhere'])).rejects.toThrow(IntegrityError)
   })
 
   it.each([
@@ -2076,10 +1792,10 @@ describe('deleting and restoring a transaction', () => {
   ])('refuses to restore when its %s has gone since', async (_name, sql, id, word) => {
     await insertItem('potato')
     const row = await addTransaction(draft({ itemId: 'potato' }))
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
     await tx.execute(sql, [id])
 
-    const failure = restoreTransaction(deleted)
+    const failure = restoreMany(deleted)
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow(word)
     expect(await stored(row.id)).toBeNull()
@@ -2087,9 +1803,9 @@ describe('deleting and restoring a transaction', () => {
 
   it('restores a transaction with no category and no item', async () => {
     const row = await addTransaction(draft({ categoryId: null }))
-    const deleted = await deleteTransaction(row.id)
+    const deleted = await deleteMany([row.id])
 
-    await restoreTransaction(deleted)
+    await restoreMany(deleted)
     expect(await stored(row.id)).toMatchObject({ category_id: null, to_finish: 1 })
   })
 })

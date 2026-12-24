@@ -4,18 +4,16 @@ import { db, powerSync } from './database'
 import { assertAllExist, tagLinks } from './links'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
+import { personIdsColumn, tagIdsColumn, transactionColumns } from './transaction-queries'
 import {
   insertLink,
   insertRow,
   newRow,
-  personIdsColumn,
   rateOn,
   readWallet,
   setLinks,
-  tagIdsColumn,
-  transactionColumns,
   writeRow,
-} from './transactions'
+} from './transaction-rows'
 
 export const transactionsWithTransferPartsQuery = (ids: string[]) =>
   db
@@ -266,18 +264,12 @@ export interface DeletedTransfer {
   tagLinks: Database['transaction_tags'][]
 }
 
-export const deleteTransfer = (transferId: string) =>
-  powerSync.writeTransaction((tx) => removeTransfer(tx, transferId))
-
 /** Deletes inside a write that does more. */
 export async function removeTransfer(tx: WriteTx, transferId: string): Promise<DeletedTransfer> {
   const rows = await tx.getAll<Database['transactions']>(
     'SELECT * FROM transactions WHERE transfer_id = ?',
     [transferId],
   )
-  if (rows.length === 0) {
-    throw new IntegrityError(goneReason)
-  }
   const ofTransfer = 'transaction_id IN (SELECT id FROM transactions WHERE transfer_id = ?)'
   const links = await tx.getAll<Database['transaction_tags']>(
     `SELECT * FROM transaction_tags WHERE ${ofTransfer}`,
@@ -289,10 +281,6 @@ export async function removeTransfer(tx: WriteTx, transferId: string): Promise<D
 }
 
 /** Refused when a wallet or a tag has gone, or a wallet is archived, since. */
-export const restoreTransfer = (deleted: DeletedTransfer) =>
-  powerSync.writeTransaction((tx) => putTransferBack(tx, deleted))
-
-/** Restores inside a write that does more. */
 export async function putTransferBack(tx: WriteTx, deleted: DeletedTransfer) {
   for (const row of deleted.rows) {
     await readWallet(tx, row.wallet_id)
@@ -308,13 +296,4 @@ export async function putTransferBack(tx: WriteTx, deleted: DeletedTransfer) {
   for (const link of deleted.tagLinks) {
     await insertLink(tx, tagLinks, link)
   }
-}
-
-/** Missing for an ordinary transaction and for one that has gone. */
-export async function transferIdOf(transactionId: string) {
-  const row = await powerSync.getOptional<Pick<Database['transactions'], 'transfer_id'>>(
-    'SELECT transfer_id FROM transactions WHERE id = ?',
-    [transactionId],
-  )
-  return row?.transfer_id ?? undefined
 }

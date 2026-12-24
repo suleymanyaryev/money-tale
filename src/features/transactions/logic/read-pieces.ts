@@ -212,6 +212,8 @@ export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
     : { ok: false, reason: 'Type the price before discount after was:.' }
 }
 
+export const rateWord = (rate: number) => `rate:${rate}`
+
 export function readRate(
   word: string,
   currency: CurrencyCode,
@@ -615,3 +617,25 @@ function readName(
     : unread([marker], unknown)
   return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
 }
+
+export function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {
+  const ids: string[] = []
+  const warnings: string[] = []
+  for (const piece of pieces) {
+    if (piece.kind !== kind) {
+      continue
+    }
+    if (ids.includes(piece.id)) {
+      warnings.push(`${text.slice(piece.start, piece.end)} twice, kept once`)
+    } else {
+      ids.push(piece.id)
+    }
+  }
+  return { ids, warnings }
+}
+
+/** The same event or shop typed again, which a line keeps once. */
+export const repeats = (earlier: Piece, piece: Piece) =>
+  (piece.kind === 'event' || piece.kind === 'shop') &&
+  earlier.kind === piece.kind &&
+  earlier.id === piece.id

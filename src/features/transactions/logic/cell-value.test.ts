@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellText, readCell, shownColumns, typedName, type GridRow } from './cell-value'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 
 const rates: RateList = {
   main: 'TMT',
@@ -1262,7 +1262,7 @@ describe('the quantity cells', () => {
     expect(read('quantity', '', packs)).toEqual(kept(nothing))
   })
 
-  describe.each(['qty', 'quantity'] as const)('a number alone in %s', (field) => {
+  describe.each(['qty', 'quantity'] as const)('the usual unit and size in %s', (field) => {
     const usual = { unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' }
     const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
     const withUsual = {
@@ -1298,6 +1298,35 @@ describe('the quantity cells', () => {
         expect(typed({ saved, itemId: null })).toEqual(kept({ quantity: 3000 }))
       },
     )
+
+    const persil = { itemId: 'powder', productId: 'persil' }
+    const typedWhole = (text: string, row: Partial<GridRow>) =>
+      readCell(field, text, withUsual, { ...baseRow, ...nothing, ...persil, ...row })
+    const onePack = { quantity: 1000, unitId: 'unit-pack', sizeQuantity: null, sizeUnitId: null }
+
+    it.each([true, false])(
+      'gives a first quantity in the usual unit the usual size, saved: %s',
+      (saved) => {
+        expect(typedWhole('1 pack', { saved })).toEqual(kept({ ...onePack, ...usual }))
+      },
+    )
+
+    it('gives it also to a unit that waits for its quantity', () => {
+      const waiting = { ...usual, saved: false }
+      expect(typedWhole('1 pack', waiting)).toEqual(kept({ ...onePack, ...usual }))
+    })
+
+    it('keeps a typed size, and gives another unit none', () => {
+      expect(typedWhole('1 pack (5 kg)', {})).toEqual(
+        kept({ ...onePack, sizeQuantity: 5000, sizeUnitId: 'kg' }),
+      )
+      expect(typedWhole('1 box', {})).toEqual(kept({ ...onePack, unitId: 'unit-box' }))
+    })
+
+    it('fills no size when a quantity that is there is edited', () => {
+      const bought = { quantity: 2000, unitId: 'unit-pack' }
+      expect(typedWhole('1 pack', bought)).toEqual(kept(onePack))
+    })
 
     it('fills nothing for a product made just now, which the lists may not have yet', () => {
       expect(typed({ itemId: 'powder', productId: 'new' })).toEqual(kept({ quantity: 3000 }))

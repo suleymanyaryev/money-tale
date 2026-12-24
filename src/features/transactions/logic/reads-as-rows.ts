@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { dayHeading } from './days'
-import { listRate, type RateList } from './list-rate'
+import { listRate, type RateList } from '@/shared/money/list-rate'
 import { tagsText } from './marker-text'
 
 export interface ReadsAsField {

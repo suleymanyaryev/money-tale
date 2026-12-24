@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
 import { transferRate, transferRateText, type Side } from './transfer-rate'
-import { listRate, type RateList } from './list-rate'
+import { listRate, type RateList } from '@/shared/money/list-rate'
 
 export interface Exchange {
   date: string

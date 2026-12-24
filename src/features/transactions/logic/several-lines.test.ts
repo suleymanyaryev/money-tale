@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { TransactionLine } from './quick-line'
+import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
 import { enterLines, lineAt } from './several-lines'
 

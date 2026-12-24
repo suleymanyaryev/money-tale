@@ -3,7 +3,7 @@ import { oneWord } from '@/shared/names/one-word'
 import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
 import { untypedCategories } from './category-by-name'
-import type { LastUsed } from './quick-line'
+import type { LastUsed } from './filled-by-name'
 import type { Product } from './read-pieces'
 
 interface Lists {

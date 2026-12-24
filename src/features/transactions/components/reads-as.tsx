@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
-import { listRate, type RateList } from '../logic/list-rate'
+import { listRate, type RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import { shownOriginalAmount } from '../logic/original-amount'
@@ -25,50 +25,50 @@ interface ReadsAsProps {
 }
 
 function markerRows(
-  fields: NonNullable<QuickLineReading['fields']>,
+  { values, sources }: NonNullable<QuickLineReading['fields']>,
   { people, tags, events, shops }: MarkerNames,
 ): ReadsAsField[] {
   return [
     {
       field: 'People',
-      value: peopleText(fields.personIds, people) || '—',
-      source: fields.peopleSource ?? '',
-      muted: fields.personIds.length === 0,
+      value: peopleText(values.personIds, people) || '—',
+      source: sources.peopleSource ?? '',
+      muted: values.personIds.length === 0,
     },
     {
       field: 'Tags',
-      value: tagsText(fields.tagIds, tags) || '—',
-      source: fields.tagsSource ?? '',
-      muted: fields.tagIds.length === 0,
+      value: tagsText(values.tagIds, tags) || '—',
+      source: sources.tagsSource ?? '',
+      muted: values.tagIds.length === 0,
     },
     {
       field: 'Event',
-      value: eventText(fields.eventId, events) || '—',
-      source: fields.eventSource ?? '',
-      muted: !fields.eventId,
+      value: eventText(values.eventId, events) || '—',
+      source: sources.eventSource ?? '',
+      muted: !values.eventId,
     },
     {
       field: 'Shop',
-      value: shopText(fields.shopId, shops) || '—',
-      source: fields.shopSource ?? '',
-      muted: !fields.shopId,
+      value: shopText(values.shopId, shops) || '—',
+      source: sources.shopSource ?? '',
+      muted: !values.shopId,
     },
   ]
 }
 
 function quantityRow(
-  fields: NonNullable<QuickLineReading['fields']>,
+  { values, sources }: NonNullable<QuickLineReading['fields']>,
   units: MarkerNames['units'],
   itemName: string | undefined,
 ): ReadsAsField {
-  if (fields.quantity === null) {
+  if (values.quantity === null) {
     return { field: 'Quantity', value: '—', source: '', muted: true }
   }
   const unitSources = { typed: 'typed', item: `unit last with ${itemName}`, product: 'usual unit' }
   return {
     field: 'Quantity',
-    value: quantityText(fields, units),
-    source: unitSources[fields.unitSource ?? 'typed'],
+    value: quantityText(values, units),
+    source: sources.sizeSource ? 'typed, usual size' : unitSources[sources.unitSource ?? 'typed'],
   }
 }
 
@@ -76,7 +76,11 @@ function amountRows(
   fields: NonNullable<QuickLineReading['fields']>,
   typed: boolean,
 ): ReadsAsField[] {
-  const { amount, priceBeforeDiscount, percentOff, pricePerUnit, quantity, currency } = fields
+  const {
+    currency,
+    values: { amount, priceBeforeDiscount, quantity },
+    sources: { percentOff, pricePerUnit },
+  } = fields
   const source =
     pricePerUnit === undefined || quantity === null
       ? 'typed'
@@ -104,7 +108,7 @@ function amountRows(
 
 /** None in a main currency wallet, whose rate is always 1. */
 function rateRows(
-  { rate, currency, date }: NonNullable<QuickLineReading['fields']>,
+  { currency, values: { rate, date } }: NonNullable<QuickLineReading['fields']>,
   rates: RateList,
 ): ReadsAsField[] {
   if (currency === rates.main) {
@@ -137,22 +141,23 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
   if (!fields) {
     return null
   }
-  if (isDebt(fields)) {
+  const { values, sources } = fields
+  if (isDebt(values)) {
     return (
       <ReadsAsBox text={text} reading={reading} rows={debtRows(fields, wallets, names, rates)} />
     )
   }
   const typed = text.trim() !== ''
-  const item = items.find(({ id }) => id === fields.itemId)
-  const product = names.products.find(({ id }) => id === fields.productId)
+  const item = items.find(({ id }) => id === values.itemId)
+  const product = names.products.find(({ id }) => id === values.productId)
   const itemSource = product ? 'of the product' : 'typed'
   const categorySources = {
     typed: 'typed',
     item: `last with ${item?.name}`,
     product: `last with ${product?.name}`,
   }
-  const category = categories.find(({ id }) => id === fields.categoryId)
-  const wallet = wallets.find(({ id }) => id === fields.walletId)
+  const category = categories.find(({ id }) => id === values.categoryId)
+  const wallet = wallets.find(({ id }) => id === values.walletId)
 
   const rows: ReadsAsField[] = [
     {
@@ -164,35 +169,37 @@ export function ReadsAs({ text, reading, wallets, categories, items, names, rate
     { field: 'Item', value: item?.name ?? '—', source: item ? itemSource : '', muted: !item },
     quantityRow(fields, names.units, item?.name),
     ...amountRows(fields, typed),
-    ...(fields.periodStart === null
+    ...(values.periodStart === null
       ? []
-      : [{ field: 'Period', value: periodForReading(fields), source: 'typed' }]),
-    ...(fields.originalAmount === null
+      : [{ field: 'Period', value: periodForReading(values), source: 'typed' }]),
+    ...(values.originalAmount === null
       ? []
-      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
-    ...(fields.refund ? [{ field: 'Refund', value: 'yes', source: 'typed' }] : []),
+      : [{ field: 'Original amount', value: shownOriginalAmount(values), source: 'typed' }]),
+    ...(values.refund ? [{ field: 'Refund', value: 'yes', source: 'typed' }] : []),
     ...rateRows(fields, rates),
     {
       field: 'Category',
       value: category?.name ?? 'none',
-      source: fields.categorySource ? categorySources[fields.categorySource] : '',
+      source: sources.categorySource ? categorySources[sources.categorySource] : '',
       muted: !category,
     },
     {
       field: 'Wallet',
       value: wallet?.name ?? '—',
       source:
-        fields.walletSource === 'typed' ? 'typed, this line' : readsAsSources[fields.walletSource],
+        sources.walletSource === 'typed'
+          ? 'typed, this line'
+          : readsAsSources[sources.walletSource],
     },
     ...markerRows(fields, names),
-    dateRow(fields.date, fields.dateSource),
-    noteRow(fields.note),
+    dateRow(values.date, sources.dateSource),
+    noteRow(values.note),
     {
       field: 'To finish',
-      value: fields.toFinish ? 'yes' : 'no',
-      source: fields.toFinishSource ?? '',
-      muted: !fields.toFinish,
-      warn: fields.toFinishSource === 'no category' && typed,
+      value: values.toFinish ? 'yes' : 'no',
+      source: sources.toFinishSource ?? '',
+      muted: !values.toFinish,
+      warn: sources.toFinishSource === 'no category' && typed,
     },
   ]
 

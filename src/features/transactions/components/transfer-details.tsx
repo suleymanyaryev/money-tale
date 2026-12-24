@@ -3,7 +3,7 @@ import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
 import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
 import { detailDate } from '../logic/details'
-import type { RateList } from '../logic/list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import {
   shownTransferValue,

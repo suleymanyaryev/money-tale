@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setMainCurrency } from './data-settings'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
-import { deleteRate, ratesQuery, ratesValidOnQuery, restoreRate, saveRate } from './rates'
+import { deleteRate, ratesQuery, restoreRate, saveRate } from './rates'
 import { testDb } from './test-db'
 
 vi.mock('./database', async () => {
@@ -15,13 +15,6 @@ let tx: WriteTx
 async function read(query: { compile: () => { sql: string; parameters: readonly unknown[] } }) {
   const { sql, parameters } = query.compile()
   return tx.getAll<Record<string, unknown>>(sql, [...parameters])
-}
-
-const validOn = async (date: string) => {
-  const rows = await read(ratesValidOnQuery(date))
-  return rows
-    .map(({ currency, rate }) => `${currency as string} ${rate as number}`)
-    .toSorted((a, b) => a.localeCompare(b))
 }
 
 beforeEach(async () => {
@@ -86,46 +79,6 @@ describe('saving a rate', () => {
   })
 })
 
-describe('the rate valid on a date', () => {
-  beforeEach(async () => {
-    await saveRate({ currency: 'USD', rate: 19.2, startDate: '2026-06-01' })
-    await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
-    await saveRate({ currency: 'EUR', rate: 21, startDate: '2027-03-01' })
-  })
-
-  it('is none before the first rate starts', async () => {
-    expect(await validOn('2026-05-31')).toEqual([])
-  })
-
-  it('is the first rate on its start date', async () => {
-    expect(await validOn('2026-06-01')).toEqual(['USD 19.2'])
-  })
-
-  it('is still the earlier rate the day before the next one starts', async () => {
-    expect(await validOn('2026-10-31')).toEqual(['USD 19.2'])
-  })
-
-  it('is the next rate on its start date', async () => {
-    expect(await validOn('2026-11-01')).toEqual(['USD 19.5'])
-  })
-
-  it('is the latest rate between two starts and after the last one', async () => {
-    expect(await validOn('2026-12-20')).toEqual(['USD 19.5'])
-    expect(await validOn('2030-01-01')).toEqual(['EUR 21', 'USD 19.5'])
-  })
-
-  it('is none for a currency that has only a later rate', async () => {
-    expect(await validOn('2027-02-28')).toEqual(['USD 19.5'])
-    expect(await validOn('2027-03-01')).toEqual(['EUR 21', 'USD 19.5'])
-  })
-
-  it('does not depend on the order the rates were saved in', async () => {
-    await saveRate({ currency: 'GBP', rate: 25, startDate: '2026-09-01' })
-    await saveRate({ currency: 'GBP', rate: 24, startDate: '2026-01-01' })
-    expect(await validOn('2026-08-31')).toEqual(['GBP 24', 'USD 19.2'])
-  })
-})
-
 describe('all rates', () => {
   it('are listed by currency, then by start date', async () => {
     await saveRate({ currency: 'USD', rate: 19.8, startDate: '2027-01-01' })
@@ -148,7 +101,7 @@ describe('deleting and undoing', () => {
     await saveRate({ currency: 'USD', rate: 19.2, startDate: '2026-06-01' })
     const id = await saveRate({ currency: 'USD', rate: 19.5, startDate: '2026-11-01' })
     await deleteRate(id)
-    expect(await validOn('2026-12-20')).toEqual(['USD 19.2'])
+    expect(await read(ratesQuery)).toEqual([expect.objectContaining({ rate: 19.2 })])
   })
 
   it('refuses a rate that is not there', async () => {

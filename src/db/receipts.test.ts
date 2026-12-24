@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { deleteMany, restoreMany } from './many-transactions'
 import type { WriteTx } from './migrations'
 import {
   addToReceipt,
@@ -21,13 +22,8 @@ import {
 } from './receipts'
 import type { ReceiptHeader } from './receipt-rows'
 import { testDb } from './test-db'
-import {
-  addTransaction,
-  changeTransaction,
-  deleteTransaction,
-  restoreTransaction,
-  transactionsByIdsQuery,
-} from './transactions'
+import { transactionsByIdsQuery } from './transaction-queries'
+import { addTransaction, changeTransaction } from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -576,7 +572,7 @@ describe('adding a line to the open receipt', () => {
     await addReceiptLine(line())
     const second = await addReceiptLine(line())
     await addReceiptLine(line())
-    await deleteTransaction(second.id)
+    await deleteMany([second.id])
     expect(await addReceiptLine(line())).toMatchObject({ position: 4 })
   })
 
@@ -677,7 +673,7 @@ describe('the lines of a receipt', () => {
     await startReceipt(header)
     const first = await addReceiptLine(line({ note: 'a' }))
     await addReceiptLine(line({ note: 'b' }))
-    await restoreTransaction(await deleteTransaction(first.id))
+    await restoreMany(await deleteMany([first.id]))
     expect(await stored()).toMatchObject([
       { note: 'a', position: 1, receipt_id: first.receipt_id },
       { note: 'b', position: 2 },
@@ -828,7 +824,7 @@ describe('a discount on the receipt', () => {
       [-1200, -1500],
     ])
 
-    await deleteTransaction(second.id)
+    await deleteMany([second.id])
     await expect(undoDiscount(done)).rejects.toThrow('A line no longer exists')
     expect(await prices()).toEqual([[-1400, -1500]])
   })
@@ -917,8 +913,9 @@ describe.each([
   {
     move: 'deleting',
     leave: async (id: string) => {
-      const deleted = await deleteTransaction(id)
-      return () => restoreTransaction(deleted)
+      const deleted = await deleteMany([id])
+      // Whether the receipt is open now, as undoing a take out says it.
+      return async () => Boolean(await restoreMany(deleted))
     },
   },
   {
@@ -1042,7 +1039,7 @@ describe.each([
     const [id, ...others] = await threeLines()
     const undo = await leave(id)
     for (const other of others) {
-      await deleteTransaction(other)
+      await deleteMany([other])
     }
     const before = await everything()
     await expect(undo()).rejects.toThrow('The receipt no longer exists')
@@ -1098,7 +1095,7 @@ describe('taking a line out of its receipt', () => {
     const taken = await takeOutOfReceipt(id)
     await addToReceipt(id)
     await expect(undoTakeOut(taken)).rejects.toThrow('This transaction is already in a receipt.')
-    await deleteTransaction(id)
+    await deleteMany([id])
     await expect(undoTakeOut(taken)).rejects.toThrow('The transaction no longer exists')
   })
 
@@ -1230,7 +1227,7 @@ describe('adding a transaction to the open receipt', () => {
     added = await addToReceipt(other.id)
     await tx.execute("DELETE FROM shops WHERE id = 'bereket'")
     await expect(undoAddToReceipt(added)).rejects.toThrow('The shop no longer exists')
-    await deleteTransaction(other.id)
+    await deleteMany([other.id])
     await expect(undoAddToReceipt(added)).rejects.toThrow('The transaction no longer exists')
   })
 })

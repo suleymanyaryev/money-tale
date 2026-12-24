@@ -1,5 +1,5 @@
 import type { Purchase } from '../logic/last-price'
-import type { RateList } from '../logic/list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 
 export const units = [
   { id: 'kg', name: 'kg' },

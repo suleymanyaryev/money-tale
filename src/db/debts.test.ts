@@ -1,10 +1,11 @@
 import type { MoneyDirection } from '@/shared/money/direction'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { debtBalancesQuery, debtTransactionsQuery, forgive, undoForgive } from './debts'
+import { deleteMany } from './many-transactions'
 import type { WriteTx } from './migrations'
 import { deletePerson, mergePerson, restorePerson } from './people'
 import { testDb } from './test-db'
-import { addTransaction, changeTransaction, deleteTransaction, undoAdd } from './transactions'
+import { addTransaction, changeTransaction, undoAdd } from './transactions'
 
 vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
@@ -348,7 +349,7 @@ describe('forgiving the rest', () => {
   it('refuses the undo once one of them has gone', async () => {
     await enter('out', 500)
     const forgiven = await forgive(draft)
-    await deleteTransaction(forgiven.counted.id)
+    await deleteMany([forgiven.counted.id])
     await expect(undoForgive(forgiven)).rejects.toThrow('no longer exists')
   })
   it.each(['debt', 'counted'] as const)(
