@@ -13,7 +13,7 @@ import { changesLines, headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { discountLines } from './discount-lines'
-import { keepOrReject, readTyped } from './edit-cell'
+import { afterNewNames, keepOrReject, readTyped } from './edit-cell'
 import { noteRowsEntered } from './entering-visit'
 import { trackHeaderChange } from './header-changes'
 
@@ -38,11 +38,6 @@ async function keepSlipField(
   ) {
     return {}
   }
-  // A name made for the value before this one takes time, and must not be written after this one.
-  const { keeping } = useGrid.getState()
-  if (keeping?.row.id === headerRowId) {
-    await keeping.change
-  }
   const reading = await readTyped(header, field, { text, create }, lists)
   if (!reading) {
     return
@@ -53,7 +48,7 @@ async function keepSlipField(
     () => text,
     () => save(reading.change, lists.currency),
   )
-  return kept ? reading.change : undefined
+  return kept ? afterNewNames(reading.change) : undefined
 }
 
 async function save(change: CellChange, currency: CurrencyCode) {

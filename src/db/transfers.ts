@@ -124,8 +124,10 @@ export interface TransferChange extends Partial<Omit<TransferDraft, 'amountIn' |
 }
 
 /** Changes every row that a value stands in, so the halves and the fee never drift apart. */
-export const changeTransfer = (transferId: string, changes: TransferChange) =>
-  powerSync.writeTransaction((tx) => updateTransfer(tx, transferId, changes))
+export const changeTransfer = (transferId: string, changes: TransferChange & WithNewNames) =>
+  powerSync.writeTransaction(async (tx) =>
+    updateTransfer(tx, transferId, await makeNewNames(tx, changes)),
+  )
 
 /** Changes inside a write that does more. */
 export async function updateTransfer(tx: WriteTx, transferId: string, changes: TransferChange) {

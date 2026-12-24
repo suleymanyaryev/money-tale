@@ -1,4 +1,6 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { showMessage } from '@/shared/undo/undo-store'
+import { resolveNewNames } from '@/db/new-names'
 import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
@@ -13,7 +15,7 @@ import {
 } from '../logic/cell-value'
 import { blockedOn } from '../logic/quantity-cells'
 import { replacedInRow, type KeptField } from '../logic/same-value'
-import type { CreatableList } from '../logic/suggestions'
+import { createdSentence } from '../logic/typed-name'
 import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { createListName } from './create-list-name'
@@ -24,15 +26,6 @@ import { withoutKey } from './without-key'
 
 type Lists = Parameters<typeof readCell>[2]
 type Edit = [field: CellField, end: CellEnd, lists: Lists]
-
-const listOf = {
-  item: 'items',
-  person: 'people',
-  tag: 'tags',
-  event: 'events',
-  shop: 'shops',
-  unit: 'units',
-} as const
 
 /**
  * The keeps of each new row. `keeping` holds only the last keep of the whole grid, and a keep of a new
@@ -109,22 +102,32 @@ async function keepCell(
     return
   }
   forgetRejected(row.id, ...replacedInRow(field, change, useGrid.getState().folded))
-  return change
+  return afterNewNames(change)
 }
 
-/** A name that "Create …" offered is made first. A refused one, or a refused value, stays in the cell. */
+/** Says what a kept change created, and gives it with the ids of those names. */
+export function afterNewNames<T extends CellChange>(change: T) {
+  if (change.newNames) {
+    showMessage(createdSentence([change]))
+  }
+  return resolveNewNames(change)
+}
+
+/** A unit that "Create unit …" offered is made first. A refused one, or a refused value, stays in the cell. */
 export async function readTyped(
   row: GridRow,
   field: CellField,
   { text, create }: CellEnd,
   lists: Lists,
 ) {
+  if (create === 'product') {
+    reject(row.id, field, text, `No product “${text.trim()}”. Pick one, or choose Create product …`)
+    return
+  }
   let readFrom = lists
-  if (create) {
+  if (create === 'unit') {
     const blocked = blockedOn(field, row)
-    const created = blocked
-      ? { refusal: blocked }
-      : await createTypedName(field, text, create, lists)
+    const created = blocked ? { refusal: blocked } : await createTypedUnit(field, text, lists)
     if ('refusal' in created) {
       reject(row.id, field, text, created.refusal)
       return
@@ -139,20 +142,13 @@ export async function readTyped(
   return reading
 }
 
-/** The text ends with the name that "Create …" offered. */
-export async function createTypedName(
-  field: CellField,
-  text: string,
-  create: CreatableList,
-  lists: Lists,
-): Promise<Lists | { refusal: string }> {
+/** The text ends with the unit that "Create unit …" offered. */
+async function createTypedUnit(field: CellField, text: string, lists: Lists) {
   const name = typedName(field, text, lists)!.text.trim()
-  const created = await createListName(create, name)
-  if ('refusal' in created) {
-    return created
-  }
-  const key = listOf[create]
-  return { ...lists, [key]: [...lists[key], { id: created.id, name }] }
+  const created = await createListName('unit', name)
+  return 'refusal' in created
+    ? created
+    : { ...lists, units: [...lists.units, { id: created.id, name }] }
 }
 
 /**
@@ -214,17 +210,19 @@ export async function keepOrReject(
 /** The row is saved once it has an amount, and then it is a row like the others. */
 async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
-  const walletId = change.walletId ?? row.walletId
+  // A value with a new name is no amount, so the row stays unsaved and the name is made at once.
+  const typed: CellChange = await resolveNewNames(change)
+  const walletId = typed.walletId ?? row.walletId
   const wallet = lists.wallets.find(({ id }) => id === walletId)
   // None when the wallet of the row was deleted since, so what was typed for its currency goes too.
   const currencyBefore = lists.wallets.find(({ id }) => id === row.walletId)?.currency
   const filled = {
     ...useBatch.getState().empty[row.id]!,
-    ...change,
-    ...(change.unitId !== undefined && { unitFilled }),
+    ...typed,
+    ...(typed.unitId !== undefined && { unitFilled }),
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
-    ...(change.rate && { walletId: row.walletId }),
+    ...(typed.rate && { walletId: row.walletId }),
     ...(wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {

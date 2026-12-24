@@ -170,8 +170,9 @@ export async function insertTransaction(
  * A change keeps the rules of adding, but a wallet or category the row already has may be archived.
  * People and tags are the whole new set: only the links that left or came are written.
  */
-export const changeTransaction = (id: string, changes: Partial<TransactionDraft>) =>
+export const changeTransaction = (id: string, given: Partial<TransactionDraft> & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
+    const changes = await makeNewNames(tx, given)
     const old = await readTransaction(tx, id)
     if (old.transfer_id) {
       throw new IntegrityError(

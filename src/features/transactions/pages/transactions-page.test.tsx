@@ -11,6 +11,7 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
+import type { WithNewNames } from '@/db/new-names'
 import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
@@ -225,6 +226,9 @@ vi.mock('@/db/shops', () => ({ shopsQuery: queries.shops, addShop }))
 const addUnit = vi.hoisted(() => vi.fn())
 vi.mock('@/db/units', () => ({ unitsQuery: queries.units, addUnit }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: queries.wallets }))
+vi.mock('@/db/new-names', () => ({
+  resolveNewNames: (change: WithNewNames) => Promise.resolve(withMadeNames(change)),
+}))
 // The Wallets page loads with the wallets feature.
 vi.mock('@/db/debts', () => ({}))
 vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
@@ -340,6 +344,40 @@ const transferOf = (row: object) =>
   'transferId' in row ? (row.transferId as string | null) : undefined
 
 /** Returns what closing does: the id of what was open, or its header before the first line. */
+const listOfNewName = {
+  item: 'items',
+  person: 'people',
+  tag: 'tags',
+  event: 'events',
+  shop: 'shops',
+} as const
+
+/** Stands in for the database, which makes the new names of a write inside it. */
+function withMadeNames<T extends object>(change: T): T {
+  const { newNames, ...rest } = change as T & WithNewNames
+  if (!newNames) {
+    return change
+  }
+  let written = JSON.stringify(rest)
+  for (const { list, name, id } of newNames) {
+    const key = listOfNewName[list]
+    const made = `new-${name}`
+    const known = stored[key] as { id: string; name: string }[]
+    if (known.every((one) => one.id !== made)) {
+      Object.assign(stored, { [key]: [...known, { id: made, name }] })
+      live.changed()
+    }
+    written = written.replaceAll(`"${id}"`, () => `"${made}"`)
+  }
+  return JSON.parse(written) as T
+}
+
+const newName = (list: keyof typeof listOfNewName, name: string) => ({
+  list,
+  name,
+  id: `new:${list}:${name.toLowerCase()}`,
+})
+
 function leaveOpenReceipt() {
   const open = stored.openReceipt
   stored.openReceipt = undefined
@@ -494,7 +532,7 @@ beforeEach(() => {
     return Promise.resolve(left)
   })
   receipts.changeReceiptHeader.mockReset().mockImplementation((changes: Partial<OpenReceipt>) => {
-    stored.openReceipt = { ...stored.openReceipt!, ...changes }
+    stored.openReceipt = { ...stored.openReceipt!, ...withMadeNames(changes) }
     live.changed()
     return Promise.resolve()
   })
@@ -548,58 +586,57 @@ beforeEach(() => {
     store(before)
     return Promise.resolve()
   })
-  changeTransaction
-    .mockReset()
-    .mockImplementation((id: string, change: Record<string, unknown>) => {
-      stored.rows = stored.rows!.map((row) => {
-        if (row.id !== id) {
-          return row
-        }
-        // The sign is the database's work and is tested there. Here it only has to be plausible.
-        const {
-          categoryId,
-          refund: wasRefund,
-          direction,
-        } = { ...row, ...change } as {
-          categoryId?: string
-          refund?: number | boolean
-          direction?: MoneyDirection
-        }
-        const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
-        const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
-        const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
-        const keptSign =
-          isCorrection || categoryId === 'debt' ? Math.sign(row.amount) : signOfCategory
-        const sign = direction ? { in: 1, out: -1 }[direction] : keptSign
-        const amount =
-          sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
-        const toFinish = typeof change.toFinish === 'boolean' && {
-          toFinish: Number(change.toFinish),
-        }
-        // The live query returns the link ids as JSON text.
-        const { personIds, tagIds } = change as { personIds?: string[]; tagIds?: string[] }
-        const links = {
-          ...(personIds && { personIds: JSON.stringify(personIds) }),
-          ...(tagIds && { tagIds: JSON.stringify(tagIds) }),
-        }
-        const original = typeof change.originalAmount === 'number' && {
-          originalAmount: sign * change.originalAmount,
-        }
-        const rate = change.rate === undefined ? row.rate : ((change.rate as number | null) ?? 1)
-        return {
-          ...row,
-          ...change,
-          amount,
-          refund: refund ? 1 : 0,
-          ...original,
-          rate,
-          ...toFinish,
-          ...links,
-        }
-      })
-      live.changed()
-      return Promise.resolve({})
+  changeTransaction.mockReset().mockImplementation((id: string, given: Record<string, unknown>) => {
+    const change = withMadeNames(given)
+    stored.rows = stored.rows!.map((row) => {
+      if (row.id !== id) {
+        return row
+      }
+      // The sign is the database's work and is tested there. Here it only has to be plausible.
+      const {
+        categoryId,
+        refund: wasRefund,
+        direction,
+      } = { ...row, ...change } as {
+        categoryId?: string
+        refund?: number | boolean
+        direction?: MoneyDirection
+      }
+      const isCorrection = (row as { categoryId?: string }).categoryId === 'correction'
+      const refund = isCorrection ? row.amount > 0 && categoryId === 'taxi' : wasRefund
+      const signOfCategory = categoryId === 'salary' || refund ? 1 : -1
+      const keptSign =
+        isCorrection || categoryId === 'debt' ? Math.sign(row.amount) : signOfCategory
+      const sign = direction ? { in: 1, out: -1 }[direction] : keptSign
+      const amount =
+        sign * (typeof change.amount === 'number' ? change.amount : Math.abs(row.amount))
+      const toFinish = typeof change.toFinish === 'boolean' && {
+        toFinish: Number(change.toFinish),
+      }
+      // The live query returns the link ids as JSON text.
+      const { personIds, tagIds } = change as { personIds?: string[]; tagIds?: string[] }
+      const links = {
+        ...(personIds && { personIds: JSON.stringify(personIds) }),
+        ...(tagIds && { tagIds: JSON.stringify(tagIds) }),
+      }
+      const original = typeof change.originalAmount === 'number' && {
+        originalAmount: sign * change.originalAmount,
+      }
+      const rate = change.rate === undefined ? row.rate : ((change.rate as number | null) ?? 1)
+      return {
+        ...row,
+        ...change,
+        amount,
+        refund: refund ? 1 : 0,
+        ...original,
+        rate,
+        ...toFinish,
+        ...links,
+      }
     })
+    live.changed()
+    return Promise.resolve({})
+  })
   // What each of these returns is what its undo puts back.
   const before = () => ({ rows: stored.rows, openReceipt: stored.openReceipt })
   const putBack = (was: ReturnType<typeof before>) => {
@@ -609,8 +646,9 @@ beforeEach(() => {
   }
   changeTransfer
     .mockReset()
-    .mockImplementation((transferId: string, change: TransferFieldChange) => {
-      const { fromWalletId, toWalletId, amountOut, amountIn, fee, tagIds, note, date } = change
+    .mockImplementation((transferId: string, given: TransferFieldChange) => {
+      const { fromWalletId, toWalletId, amountOut, amountIn, fee, tagIds, note, date } =
+        withMadeNames(given)
       const isPart = (row: object) => 'transferId' in row && row.transferId === transferId
       const parts = stored.rows!.filter((row) => isPart(row))
       const out = parts.find((row) => isHalf(row) && row.amount < 0)!
@@ -2603,7 +2641,9 @@ describe('a product', () => {
     expect(hasFocus(quickLine())).toBe(true)
     expect(screen.queryByLabelText('Edit item')).toBeNull()
     expect(within(grid()).getByText('ariel 4kg')).toBeTruthy()
+    expect(screen.getByTitle(/^No product “ariel 4kg”/)).toBeTruthy()
     expect(addProduct).not.toHaveBeenCalled()
+    expect(changeTransaction).not.toHaveBeenCalled()
   })
 
   it('is picked in the Item row of the details', async () => {
@@ -3739,8 +3779,57 @@ describe('the batch grid', () => {
     await prefix(user, '2')
     await user.keyboard('{Enter}mango{Tab}')
 
-    expect(addItem).toHaveBeenCalledWith('mango')
-    expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'new-mango' })
+    expect(changeTransaction).toHaveBeenCalledWith('t1', {
+      itemId: 'new:item:mango',
+      newNames: [newName('item', 'mango')],
+    })
+    expect(within(grid()).getByText('mango')).toBeTruthy()
+  })
+
+  it('creates an unknown item with Enter, keeps it in the row and says so', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await prefix(user, '2')
+    await user.keyboard('{Enter}Mango{Enter}')
+
+    expect(changeTransaction).toHaveBeenCalledWith('t1', {
+      itemId: 'new:item:mango',
+      newNames: [newName('item', 'Mango')],
+    })
+    expect(within(grid()).getByText('Mango')).toBeTruthy()
+    expect(useUndoStore.getState().message?.text).toBe('New item Mango')
+  })
+
+  it('creates an item typed in a new row that has no amount yet', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    // With no row to repeat, the new row starts empty, on its item.
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('{Enter}Mango{Enter}')
+    expect(within(grid()).getByText('Mango')).toBeTruthy()
+    expect(useUndoStore.getState().message?.text).toBe('New item Mango')
+
+    await user.keyboard('lllll5{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ itemId: 'new-Mango', amount: 500 }),
+    )
+  })
+
+  it('takes the item that the suggestions highlight with Enter, and creates nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+
+    await prefix(user, '2')
+    await user.keyboard('{Enter}pota{Enter}{Enter}')
+
+    expect(changeTransaction).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ newNames: expect.anything() as unknown }),
+    )
+    expect(within(grid()).queryByText('pota')).toBeNull()
   })
 
   it('keeps a value it cannot read in the cell, marked with its reason, and does not store it', async () => {
@@ -3749,11 +3838,10 @@ describe('the batch grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('{Enter}mango{Enter}')
+    await user.keyboard('llllll{Enter}mango{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(addItem).not.toHaveBeenCalled()
-    const reason = 'No item or product “mango”. Pick one, or choose Create …'
+    const reason = 'No category “mango”. Categories are added on the Categories page.'
     const marked = screen.getByTitle(reason)
     expect(marked.textContent).toBe('mango')
     expect(marked.getAttribute('aria-invalid')).toBe('true')
@@ -3763,7 +3851,7 @@ describe('the batch grid', () => {
     expect(within(markedRow).getByText('not kept')).toBeTruthy()
     // The cell can be fixed from what was typed.
     await user.keyboard('{ArrowUp}k{Enter}')
-    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+    expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'mango')
   })
 
   it('shows the reason under the grid while the marked cell is selected', async () => {
@@ -4141,16 +4229,20 @@ describe('the batch grid', () => {
     expect(screen.getByTitle('Only @ people go here.').textContent).toBe('@wife #gift')
   })
 
-  it('does not keep an unknown name in a cell', async () => {
+  it('creates an unknown tag of a Tags cell, and says so', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jlllllllll{Enter}#nothing{Enter}')
+    await user.keyboard('jlllllllll{Enter}#Nothing{Enter}')
 
-    expect(changeTransaction).not.toHaveBeenCalled()
-    expect(screen.getByTitle('No tag “nothing”. Pick one, or choose Create …')).toBeTruthy()
+    expect(changeTransaction).toHaveBeenCalledWith('t2', {
+      tagIds: ['new:tag:nothing'],
+      newNames: [newName('tag', 'Nothing')],
+    })
+    expect(within(grid()).getByText('#Nothing')).toBeTruthy()
+    expect(useUndoStore.getState().message?.text).toBe('New tag Nothing')
   })
 
   it('takes "Create …" for the name at the end of a People cell, makes the person and keeps the set', async () => {
@@ -4161,8 +4253,10 @@ describe('the batch grid', () => {
     await prefix(user, '2')
     await user.keyboard('jllllllll{Enter}@wife @aunt_zara{Tab}')
 
-    expect(addPerson).toHaveBeenCalledWith('aunt zara')
-    expect(changeTransaction).toHaveBeenCalledWith('t2', { personIds: ['wife', 'new-aunt zara'] })
+    expect(changeTransaction).toHaveBeenCalledWith('t2', {
+      personIds: ['wife', 'new:person:aunt zara'],
+      newNames: [newName('person', 'aunt zara')],
+    })
   })
 
   it('reads shop:Name in the More cell, and clears the shop with it', async () => {
@@ -4387,15 +4481,15 @@ describe('a new row of the grid while it is saved', () => {
   it('keeps a second cell that is still under way when the row is swapped', async () => {
     const { user, save } = await saveNewRow()
     await save.finish()
-    const making = Promise.withResolvers<{ id: string; name: string }>()
-    addItem.mockReturnValueOnce(making.promise)
+    const writing = Promise.withResolvers<object>()
+    changeTransaction.mockReturnValueOnce(writing.promise)
 
-    await user.keyboard('hhhhh{Enter}mango{Tab}')
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
     save.show()
-    await act(() => Promise.resolve(making.resolve({ id: 'new-mango', name: 'mango' })))
+    await act(() => Promise.resolve(writing.resolve({})))
 
     expect(addTransaction).toHaveBeenCalledTimes(1)
-    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'new-mango' })
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
     expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
   })
 
@@ -5429,16 +5523,14 @@ describe('the details pane', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    await user.keyboard('{Enter}{Enter}mango{Enter}')
+    await user.keyboard('{Enter}jjjjjjjj{Enter}bank{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(valueOf('Item').textContent).toBe(
-      'mango · No item or product “mango”. Pick one, or choose Create …',
-    )
-    expect(valueOf('Item').getAttribute('aria-invalid')).toBe('true')
-    expect(storedOf('Item')).toBe('not kept')
+    expect(valueOf('Wallet').textContent).toBe('bank · No wallet “bank”.')
+    expect(valueOf('Wallet').getAttribute('aria-invalid')).toBe('true')
+    expect(storedOf('Wallet')).toBe('not kept')
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('textbox', { name: 'Edit item' })).toHaveProperty('value', 'mango')
+    expect(screen.getByRole('textbox', { name: 'Edit wallet' })).toHaveProperty('value', 'bank')
   })
 
   it('does not keep what the database refuses, and shows the database’s words', async () => {
@@ -5461,8 +5553,10 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}{Enter}mango{Tab}')
 
-    expect(addItem).toHaveBeenCalledWith('mango')
-    expect(changeTransaction).toHaveBeenCalledWith('a', { itemId: 'new-mango' })
+    expect(changeTransaction).toHaveBeenCalledWith('a', {
+      itemId: 'new:item:mango',
+      newNames: [newName('item', 'mango')],
+    })
   })
 
   it('edits People, Tags and Event as the quick line writes them', async () => {
@@ -5578,7 +5672,10 @@ describe('the details pane', () => {
     expect(storedOf('People')).toBe('not kept')
 
     await user.keyboard('j{Enter}#bribe{Tab}')
-    expect(addTag).toHaveBeenCalledWith('bribe')
+    expect(changeTransaction).toHaveBeenCalledWith('a', {
+      tagIds: ['new:tag:bribe'],
+      newNames: [newName('tag', 'bribe')],
+    })
   })
 
   it('switches "to finish" with Enter, without an editor', async () => {
@@ -5945,7 +6042,10 @@ describe('the details of a transfer', () => {
     // Tab keeps the value and goes on.
     await user.keyboard('#new{Tab}')
     await waitFor(() =>
-      expect(changeTransfer).toHaveBeenCalledWith('transfer-1', { tagIds: ['new-new'] }),
+      expect(changeTransfer).toHaveBeenCalledWith('transfer-1', {
+        tagIds: ['new:tag:new'],
+        newNames: [newName('tag', 'new')],
+      }),
     )
     expect(current()).toBe(valueOf('Date'))
     await user.keyboard('j{Enter}savings{Enter}')
@@ -6265,13 +6365,13 @@ describe('a transfer in the batch grid', () => {
     await prefix(user, '2')
     await retype(user, 'llll', 'nope')
     await editDetails(user, /Cash → Card/, 'Note', 'new')
-    await editDetails(user, /Cash → Card/, 'Tags', '#nope')
+    await editDetails(user, /Cash → Card/, 'Tags', '@nope')
     expect(transferCell('More').textContent).toBe('nope')
 
     await user.click(transferCell('More'))
     await retype(user, '', '> $safe')
     expect(transferCell('More').textContent).toBe('> $Safe')
-    expect(transferCell('Tags').textContent).toBe('#nope')
+    expect(transferCell('Tags').textContent).toBe('@nope')
   })
 
   it('keeps an edit before a new row is added, and adds none when it is refused', async () => {
@@ -7216,31 +7316,22 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     act(() => field('Tags').focus())
     await user.keyboard('#gift #new_year{Tab}')
-    expect(addTag).toHaveBeenCalledWith('new year')
-    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ tagIds: ['gift', 'new-new year'] })
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({
+      tagIds: ['gift', 'new:tag:new year'],
+      newNames: [newName('tag', 'new year')],
+    })
     expect(field('Tags')).toHaveProperty('value', '#gift #new_year')
   })
 
   it('makes the shop that Create offers', async () => {
     const user = await startReceiptByKey()
     await user.keyboard('Teke bazaar{Tab}')
-    expect(addShop).toHaveBeenCalledWith('Teke bazaar')
+    expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({
+      shopId: 'new:shop:teke bazaar',
+      newNames: [newName('shop', 'Teke bazaar')],
+    })
     expect(field('Shop')).toHaveProperty('value', 'Teke bazaar')
     expect(hasFocus(field('Edit date'))).toBe(true)
-  })
-
-  it('writes a value typed while the name before it is being made after that one', async () => {
-    const made = Promise.withResolvers<{ id: string; name: string }>()
-    addShop.mockReturnValue(made.promise)
-    const user = await startReceiptByKey()
-    await user.keyboard('Teke bazaar{Tab}')
-    await user.click(field('Shop'))
-    await user.keyboard('{Control>}a{/Control}Bereket bazaar{Tab}')
-    await act(async () => {
-      made.resolve({ id: 'teke', name: 'Teke bazaar' })
-      await made.promise
-    })
-    expect(stored.openReceipt).toMatchObject({ shopId: 'bereket' })
   })
 
   it('walks back with Shift+Tab, and on to the grid with Tab', async () => {

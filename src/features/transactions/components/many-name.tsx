@@ -12,12 +12,14 @@ interface ManyNameProps {
   text: string
   /** The text says which name is meant. */
   isRead: boolean
+  /** Why it says none, when there is more to tell than that the name is not there. */
+  reason?: string
   /** With the id of a name that was picked. */
   onText: (text: string, pickedId?: string) => void
   ref: Ref<HTMLInputElement>
 }
 
-export function ManyName({ label, noun, names, text, isRead, onText, ref }: ManyNameProps) {
+export function ManyName({ label, noun, names, text, isRead, reason, onText, ref }: ManyNameProps) {
   const { suggestions, highlight, open, openAnew, close, take, onKeyDown } = useNameField({
     names,
     text,
@@ -25,7 +27,7 @@ export function ManyName({ label, noun, names, text, isRead, onText, ref }: Many
   })
   const typed = text.trim()
   const isUnclear = typed !== '' && !isRead && suggestions.length === 0
-  const reason =
+  const unclear =
     allMatching(names, text).length > 0
       ? `Pick the ${noun} from the list.`
       : `No ${noun} “${typed}”.`
@@ -35,7 +37,7 @@ export function ManyName({ label, noun, names, text, isRead, onText, ref }: Many
       <TextField
         ref={ref}
         label={label}
-        error={isUnclear ? reason : undefined}
+        error={isUnclear ? (reason ?? unclear) : undefined}
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}

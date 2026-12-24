@@ -211,7 +211,7 @@ Rules:
 - **Tags** are flat, with no parent. A tag should not repeat the category, item, person, event or shop; this is advice to the user, and the app does not refuse such a tag.
 - The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
 - A **Shop** is a name only. Two branches are two shops only if the user names them so.
-- A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions. "Create product ..." also asks for its item.
+- A new item, person, event, tag or shop is created by keeping its name, or by choosing "Create ..." in the suggestions. A product or a counted unit is created only by "Create ...", and "Create product ..." also asks for its item.
 - A merge moves every transaction to the kept entry. An entry can be deleted only when nothing uses it.
 
 ## Receipts
@@ -317,6 +317,7 @@ Suggestions:
 - "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
+- A grid cell, the "More" cell, the header fields of a receipt and the change form of a **Selection** follow the name rules of the quick line: keeping an unknown item, person, tag, event or shop creates it, and a message says what was created; while a name is highlighted, Enter takes it and creates nothing; a category or a wallet is also found by a start of its name that fits only one. In the change form, removing a tag or a person creates nothing. The search creates nothing.
 
 Saving:
 

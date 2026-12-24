@@ -59,3 +59,7 @@ export function createdTexts(lines: { newNames?: NewName[] }[], counted: boolean
     return count === 0 ? [] : `${count} new ${noun}`
   })
 }
+
+/** "New item pota, new tag trip", opening with a capital. Empty when nothing was created. */
+export const createdSentence = (lines: { newNames?: NewName[] }[]) =>
+  createdTexts(lines, false).join(', ').replace('n', 'N')

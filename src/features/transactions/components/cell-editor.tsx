@@ -102,8 +102,8 @@ export function CellEditor({
       return
     }
     endedRef.current = true
-    // Leaving the field makes no product, which needs its item first.
-    const create = chosen?.create === 'product' ? undefined : chosen?.create
+    // A product that was asked for and not finished must not be kept as a new item.
+    const create = newProduct === undefined ? chosen?.create : 'product'
     onEnd({ text: chosen ? completed(chosen.name) : text, create }, key)
   }
 

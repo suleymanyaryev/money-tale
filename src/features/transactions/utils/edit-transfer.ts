@@ -3,15 +3,10 @@ import { rejectionKey, type CellEnd } from '../logic/cell-value'
 import { transferRow } from '../logic/grid-rows'
 import { replacedInTransfer } from '../logic/same-value'
 import { readTransferCell, transferCellText, type TransferCell } from '../logic/transfer-cells'
-import {
-  typedAs,
-  walletsOf,
-  type Transfer,
-  type TransferFieldChange,
-} from '../logic/transfer-details'
+import { walletsOf, type Transfer, type TransferFieldChange } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
-import { createTypedName, forgetRejected, keepOrReject, reject } from './edit-cell'
+import { afterNewNames, forgetRejected, keepOrReject, reject } from './edit-cell'
 import { offerRate } from './offer-rate'
 
 type Lists = Parameters<typeof readTransferCell>[3] & Parameters<typeof transferCellText>[2]
@@ -33,23 +28,14 @@ export function editTransfer(transfer: Transfer, cell: TransferCell, end: CellEn
 async function keepTransfer(
   transfer: Transfer,
   cell: TransferCell,
-  { text, create }: CellEnd,
+  { text }: CellEnd,
   lists: Lists,
 ) {
   if (text === transferCellText(transfer, cell, lists) && !rejectedIn(transfer, cell)) {
     return true
   }
   const { id } = transfer.out
-  let readFrom = lists
-  if (create && cell !== 'more') {
-    const created = await createTypedName(typedAs[cell], text, create, lists)
-    if ('refusal' in created) {
-      reject(id, cell, text, created.refusal)
-      return false
-    }
-    readFrom = { ...lists, ...created }
-  }
-  const reading = readTransferCell(transfer, cell, text, readFrom)
+  const reading = readTransferCell(transfer, cell, text, lists)
   if (!reading.ok) {
     reject(id, cell, text, reading.reason)
     return false
@@ -63,6 +49,7 @@ async function keepTransfer(
   )
   if (isKept) {
     forgetRejected(id, ...replacedInTransfer(cell, useGrid.getState().folded))
+    await afterNewNames(change)
   }
   return isKept
 }
