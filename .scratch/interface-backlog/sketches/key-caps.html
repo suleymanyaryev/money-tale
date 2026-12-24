@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Sketch: keys on buttons while armed (ticket 08)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PROTOTYPE, throwaway. Four looks of the key hints on buttons for ticket 08. Not app code. -->
+<style>
+:root {
+  color-scheme: light;
+  --color-bg: #FFFBF2; --color-bg-tint: #FFF3DC; --color-bg-sunk: #FFF3DC; --color-card: #FFFFFF;
+  --color-line: #EBDDC6; --color-field-border: #B9A3AE; --color-text: #2B1530; --color-text-muted: #6B5468;
+  --color-action: #EC5C12; --color-on-action: #2B1530; --color-link: #B83F08;
+  --font: Onest, Arial, sans-serif; --radius: 6px;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #1C1A1E; --color-bg-tint: #272429; --color-bg-sunk: #161518; --color-card: #272429;
+  --color-line: #3B373E; --color-field-border: #7F7884; --color-text: #F1EBE2; --color-text-muted: #B5ADB4;
+  --color-link: #FF9A5C;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--color-bg-sunk); color: var(--color-text); font-family: var(--font); font-size: 15px; line-height: 1.4; padding: 76px 28px 60px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; }
+
+/* The sketch's own chrome, not part of the design. */
+.tools { position: fixed; inset: 0 0 auto 0; z-index: 100; display: flex; align-items: center; gap: 18px; padding: 10px 28px; background: var(--color-text); color: var(--color-bg); font-size: 14px; }
+.tools b { margin-right: auto; }
+.seg { display: inline-flex; border: 1px solid currentColor; border-radius: 6px; overflow: hidden; }
+.seg button { padding: 3px 10px; }
+.seg button[aria-pressed=true] { background: var(--color-bg); color: var(--color-text); font-weight: 600; }
+.variant { margin: 0 auto 56px; max-width: 1360px; }
+.variant h2 { font-size: 20px; }
+.variant .what { color: var(--color-text-muted); max-width: 940px; margin: 4px 0 14px; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
+.side { display: grid; gap: 20px; }
+.cap { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); margin-bottom: 5px; }
+.frame { background: var(--color-bg); border: 1px solid var(--color-line); border-radius: 10px; overflow: hidden; }
+
+/* The app, as it is today. */
+svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
+kbd { font: 500 11px/1 var(--font); border: 1px solid currentColor; border-radius: 3px; padding: 2px 6px; white-space: nowrap; opacity: .75; }
+.btn { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); white-space: nowrap; }
+.btn.primary { background: var(--color-action); border-color: var(--color-action); color: var(--color-on-action); font-weight: 600; }
+.btn:disabled { opacity: .5; }
+.pane { position: relative; min-width: 0; }
+.pane.active::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 3px 0 0 var(--color-action); }
+.pane-no { position: absolute; top: 0; right: 0; z-index: 3; height: 14px; min-width: 24px; padding: 0 6px; border: solid var(--color-action); border-width: 0 0 1px 1px; border-radius: 0 0 0 6px; background: var(--color-bg-tint); color: var(--color-link); font: 600 11px/14px var(--font); text-align: center; }
+.wallets { display: grid; grid-template-columns: 350px minmax(0, 1fr); height: 560px; }
+.listpane { height: 100%; background: var(--color-bg-sunk); border-right: 1px solid var(--color-line); padding: 14px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h3.title { font-size: 20px; font-weight: 700; }
+.total { margin-top: 12px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card { margin-top: 12px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-card); overflow: hidden; }
+.wrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 16px; border-bottom: 1px solid var(--color-line); font-variant-numeric: tabular-nums; }
+.wrow:last-child { border: 0; }
+.wrow b { flex: 1; font-weight: 600; }
+.wrow span { text-align: right; }
+.wrow small { display: block; font-size: 14px; color: var(--color-text-muted); }
+.wrow.chosen { background: var(--color-bg-tint); box-shadow: inset 3px 0 var(--color-action); }
+.archived { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--color-text-muted); cursor: pointer; }
+.formpane { padding: 32px; }
+.form { display: grid; gap: 20px; max-width: 448px; }
+.form h4 { font-size: 18px; font-weight: 700; }
+.big { margin-top: 4px; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.field label { display: block; font-size: 14px; color: var(--color-text-muted); margin-bottom: 4px; }
+.field div { height: 36px; border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); padding: 0 10px; display: flex; align-items: center; }
+.two { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--color-line); padding-top: 20px; }
+.lists { background: var(--color-bg-sunk); padding: 14px; }
+.tabrow { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.tabs { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); padding: 2px; }
+.tab { position: relative; display: flex; justify-content: center; align-items: center; gap: 5px; border-radius: 6px; padding: 4px 0; }
+.tab.cur { background: var(--color-action); color: var(--color-on-action); font-weight: 600; }
+.lrow { display: flex; min-height: 40px; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--color-line); }
+.lrow:last-child { border: 0; }
+.tx { background: var(--color-bg-sunk); padding: 14px; display: grid; gap: 12px; }
+.month { display: flex; align-items: center; gap: 8px; }
+.month b { flex: 1; text-align: center; font-size: 18px; }
+.iconbtn { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); }
+.search { position: relative; height: 36px; border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); display: flex; align-items: center; gap: 8px; padding: 0 44px 0 12px; color: var(--color-text-muted); }
+.search .txt { flex: 1; white-space: nowrap; overflow: hidden; }
+.search .iconbtn { position: absolute; inset: 0 0 0 auto; width: 36px; height: auto; border: 0; border-left: 1px solid var(--color-line); border-radius: 0 5px 5px 0; background: none; }
+
+/* The hints. Nothing below shows unless armed. */
+body:not(.armed) .k { display: none !important; }
+u.mn { text-decoration: none; }
+.solid { font: 600 11px/1 var(--font); min-width: 18px; text-align: center; padding: 3px 5px; border-radius: 3px; background: var(--color-text); color: var(--color-bg); }
+.badge { position: absolute; z-index: 4; top: -7px; right: -7px; min-width: 16px; height: 16px; padding: 0 3px; border: 1px solid var(--color-action); border-radius: 4px; background: var(--color-bg-tint); color: var(--color-link); font: 700 10px/14px var(--font); text-align: center; }
+.frame { overflow: visible; }
+.listpane, .lists, .tx { border-radius: 10px 0 0 10px; }
+.lists, .tx { border-radius: 10px; }
+
+/* A: today's cap after the label; outlined corner badge; bracket caps outside the tab row */
+.vA .tab kbd { padding: 1px 3px; }
+.vA .tab, .vB .tab { gap: 3px; }
+.vB .tab .solid { min-width: 14px; padding: 2px 3px; }
+
+/* B: solid short cap before the label; the cap takes the icon's place on icon buttons; brackets as cells of the tab row */
+body.armed .vB .iconbtn.has-key svg { display: none; }
+body.armed .vB .tabs { grid-template-columns: auto repeat(5, 1fr) auto; }
+.vB .tabs .end { align-self: center; margin: 0 2px; }
+.vB .bar .solid, .vA .bar kbd { margin-left: 4px; }
+
+/* C: one orange pill on the corner of everything, nothing moves */
+.vC .badge { border: 0; border-radius: 8px; background: var(--color-action); color: var(--color-on-action); line-height: 16px; padding: 0 4px; box-shadow: 0 0 0 1.5px var(--color-card); }
+.vC .tab .badge { top: -9px; right: 50%; transform: translateX(50%); }
+.vC .tabrow .end { top: 50%; transform: translateY(-50%); }
+.vC .tabrow .end.left { left: -12px; right: auto; }
+.vC .tabrow .end.right { right: -12px; }
+.vC .archived .badge { position: static; }
+
+/* D: the letter is underlined in the label; a cap only where the label lacks the letter */
+body.armed .vD u.mn { text-decoration: underline 2px var(--color-action); text-underline-offset: 3px; color: var(--color-link); }
+body.armed .vD .cur u.mn, body.armed .vD .primary u.mn { color: inherit; text-decoration-color: currentColor; }
+.vD .inset { position: absolute; right: 4px; bottom: 3px; font: 700 9px/9px var(--font); color: var(--color-link); }
+.vD .tabrow .end { font-weight: 700; color: var(--color-link); }
+</style>
+</head>
+<body class="armed">
+<div class="tools">
+  <b>Ticket 08 sketch: keys on buttons while armed</b>
+  <span>Theme <span class="seg" data-set="theme"><button aria-pressed="true" data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+  <span>Prefix <span class="seg" data-set="armed"><button data-v="">Not armed</button><button aria-pressed="true" data-v="armed">Armed</button></span></span>
+</div>
+<div id="root"></div>
+
+<script>
+const icons = {
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  up: '<path d="m5 12 7-7 7 7M12 19V5"/>',
+  down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"/>',
+  sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+}
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`
+
+// The label with the key's letter wrapped, or undefined when the label lacks the letter.
+function underlined(label, key) {
+  const at = label.toLowerCase().indexOf(key.toLowerCase())
+  return at < 0 ? undefined : `${label.slice(0, at)}<u class="mn">${label[at]}</u>${label.slice(at + 1)}`
+}
+
+const looks = {
+  A: {
+    button: (ic, label, key) => `${ic}${label} <kbd class="k">⌃B ${key}</kbd>`,
+    tab: (label, key) => `${label}<kbd class="k">${key}</kbd>`,
+    iconBadge: (key) => `<i class="k badge">${key}</i>`,
+    tabEnds: (tabs) => `<kbd class="k end">[</kbd><nav class="tabs">${tabs}</nav><kbd class="k end">]</kbd>`,
+  },
+  B: {
+    button: (ic, label, key, inBar) => inBar ? `${ic}${label}<span class="k solid">${key}</span>` : `<span class="k solid">${key}</span>${ic}${label}`,
+    tab: (label, key) => `<span class="k solid">${key}</span>${label}`,
+    iconBadge: (key) => `<span class="k solid">${key}</span>`,
+    tabEnds: (tabs) => `<nav class="tabs"><span class="k solid end">[</span>${tabs}<span class="k solid end">]</span></nav>`,
+  },
+  C: {
+    button: (ic, label, key) => `${ic}${label}<i class="k badge">${key}</i>`,
+    tab: (label, key) => `${label}<i class="k badge">${key}</i>`,
+    iconBadge: (key) => `<i class="k badge">${key}</i>`,
+    tabEnds: (tabs) => `<nav class="tabs">${tabs}</nav><i class="k badge end left">[</i><i class="k badge end right">]</i>`,
+  },
+  D: {
+    button: (ic, label, key) => `${ic}<span>${underlined(label, key) ?? label}</span>${underlined(label, key) ? '' : `<kbd class="k">${key}</kbd>`}`,
+    tab: (label, key) => `<span>${underlined(label, key)}</span>`,
+    iconBadge: (key) => `<i class="k inset">${key}</i>`,
+    tabEnds: (tabs) => `<span class="k end">[</span><nav class="tabs">${tabs}</nav><span class="k end">]</span>`,
+  },
+}
+
+const variants = [
+  { key: 'A', name: 'Today\'s cap, after the label',
+    what: 'The outlined cap that New and Count already have, with the whole shortcut (⌃B N), on every button. Icon buttons get an outlined badge on the corner, drawn like the pane number. Tabs carry a short cap after the name, and [ ] stand as caps outside both ends of the tab row.',
+    cost: 'Trade-off: nothing new to learn and the easiest to read, but every button grows when armed, so rows reflow (the action bar wraps to two lines) and the tab row gets narrower.' },
+  { key: 'B', name: 'Solid short cap, before the label',
+    what: 'A dark filled cap with the letter alone, in front of the label (at the right end inside the action bar). On an icon button the cap takes the icon\'s place. In the tab row [ and ] become two cells at the ends of the row itself.',
+    cost: 'Trade-off: the strongest signal and a tidy column of letters down the left edge, but buttons still grow a little, icons vanish while armed, and the tab names are squeezed.' },
+  { key: 'C', name: 'A corner pill on everything',
+    what: 'One hint for every kind of button: a small orange pill on the top right corner, on tabs centred on the top edge, [ and ] on the two ends of the tab row. Nothing changes size or moves when the prefix is pressed.',
+    cost: 'Trade-off: no layout shift at all and one rule to implement, but the pills are small, overhang their button, and are cut off inside any box that clips its content.' },
+  { key: 'D', name: 'The letter underlined in the label',
+    what: 'The key\'s letter in the label is underlined in orange, as menu accelerators are. Where the label lacks the letter (Count is M, Delete is X) a short cap follows it. Icon buttons carry a tiny letter in the bottom right corner; [ and ] are plain orange brackets beside the tab row.',
+    cost: 'Trade-off: the quietest, with almost no layout shift, but two kinds of hint on one screen, and the underline is easy to miss; it also departs from "a normal button shows a cap".' },
+]
+
+function board(key) {
+  const look = looks[key]
+  const tabs = [['People', 'P', true], ['Events', 'E'], ['Tags', 'G'], ['Shops', 'O'], ['Units', 'N']]
+    .map(([label, tabKey, current]) => `<a class="tab ${current ? 'cur' : ''}">${look.tab(label, tabKey)}</a>`).join('')
+  return `<div class="board">
+  <div><p class="cap">Wallets</p>
+  <div class="frame wallets">
+    <div class="pane"><i class="k pane-no">1</i>
+      <section class="listpane">
+        <div class="head"><h3 class="title">Wallets</h3><button class="btn">${look.button(icon('plus'), 'New', 'N')}</button></div>
+        <p class="total">12,482.30 TMT</p>
+        <ul class="card">
+          <li class="wrow chosen"><b>Cash</b><span>1,840.50 TMT</span></li>
+          <li class="wrow"><b>Card</b><span>4,300.00 TMT</span></li>
+          <li class="wrow"><b>Savings</b><span>312.40 USD<small>6,091.80 TMT at 19.5</small></span></li>
+          <li class="wrow"><b>Envelope: rent</b><span>250.00 TMT</span></li>
+        </ul>
+        <p class="archived">▸ ${look.button('', 'Archived (2)', 'H')}</p>
+      </section>
+    </div>
+    <div class="pane active"><i class="k pane-no">2</i>
+      <section class="formpane"><div class="form">
+        <div><h4>Cash</h4><p class="big">1,840.50 TMT</p></div>
+        <div><button class="btn">${look.button(icon('scale'), 'Count', 'M')}</button></div>
+        <div class="field"><label>Name</label><div>Cash</div></div>
+        <div class="two"><div class="field"><label>Currency</label><div>TMT, manat</div></div><div class="field"><label>Opening balance</label><div>1,500.00</div></div></div>
+        <div><button class="btn primary">Save</button></div>
+        <div class="bar">
+          <button class="btn" disabled>${icon('up')} Move up</button>
+          <button class="btn">${icon('down')} Move down</button>
+          <button class="btn">${look.button(icon('archive'), 'Archive', 'A', true)}</button>
+          <button class="btn">${look.button(icon('trash'), 'Delete', 'X', true)}</button>
+        </div>
+      </div></section>
+    </div>
+  </div></div>
+  <div class="side">
+    <div><p class="cap">Lists: the tab row</p>
+    <div class="frame lists">
+      <h3 class="title">Lists</h3>
+      <div class="tabrow">${look.tabEnds(tabs)}</div>
+      <ul class="card"><li class="lrow">Aylar</li><li class="lrow">Jeren</li><li class="lrow">Merdan</li></ul>
+    </div></div>
+    <div><p class="cap">Transactions: icon-only buttons</p>
+    <div class="frame tx">
+      <div class="month">
+        <button class="iconbtn has-key" title="Previous month">${icon('left')}${look.iconBadge('[')}</button>
+        <b>December 2026</b>
+        <button class="iconbtn has-key" title="Next month">${icon('right')}${look.iconBadge(']')}</button>
+      </div>
+      <div class="search">${icon('search')}<span class="txt">potato /food #home-ag &gt;50</span><kbd class="k">⌃B /</kbd>
+        <button class="iconbtn has-key" title="Advanced search">${icon('sliders')}${look.iconBadge('\\')}</button>
+      </div>
+    </div></div>
+  </div>
+</div>`
+}
+
+document.getElementById('root').innerHTML = variants.map((variant) => `<section class="variant v${variant.key}">
+  <h2>${variant.key}. ${variant.name}</h2>
+  <p class="what">${variant.what}<br>${variant.cost}</p>
+  ${board(variant.key)}
+</section>`).join('')
+
+for (const seg of document.querySelectorAll('.seg')) {
+  seg.addEventListener('click', (event) => {
+    const value = event.target.dataset.v
+    if (value === undefined) return
+    for (const button of seg.children) button.setAttribute('aria-pressed', button === event.target)
+    if (seg.dataset.set === 'theme') document.documentElement.dataset.theme = value
+    else document.body.classList.toggle('armed', value === 'armed')
+  })
+}
+</script>
+</body>
+</html>

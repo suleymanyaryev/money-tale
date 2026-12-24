@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Sketch: the folded sidebar (ticket 02)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PROTOTYPE, throwaway. Four looks of the folded sidebar for ticket 02. Not app code. -->
+<style>
+:root {
+  color-scheme: light;
+  --color-bg: #FFFBF2; --color-bg-tint: #FFF3DC; --color-bg-sunk: #FFF3DC; --color-card: #FFFFFF;
+  --color-line: #EBDDC6; --color-field-border: #B9A3AE; --color-text: #2B1530; --color-text-muted: #6B5468;
+  --color-action: #EC5C12; --color-on-action: #2B1530; --color-link: #B83F08;
+  --color-success-text: #0B6B57;
+  --color-cat-green: #3B7A3A; --color-cat-blue: #2F6FA8; --color-cat-purple: #7A4B9E; --color-cat-amber: #8F6200; --color-cat-on: #FFFBF2;
+  --font: Onest, Arial, sans-serif; --radius: 6px;
+  --shadow: 0 8px 24px rgb(43 21 48 / .18);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #1C1A1E; --color-bg-tint: #272429; --color-bg-sunk: #161518; --color-card: #272429;
+  --color-line: #3B373E; --color-field-border: #7F7884; --color-text: #F1EBE2; --color-text-muted: #B5ADB4;
+  --color-link: #FF9A5C; --color-success-text: #7FD6B8;
+  --color-cat-green: #8CCB86; --color-cat-blue: #8CC0F0; --color-cat-purple: #CFA6EE; --color-cat-amber: #F0BF55; --color-cat-on: #1C1A1E;
+  --shadow: 0 8px 24px rgb(0 0 0 / .55);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--color-bg-sunk); color: var(--color-text); font-family: var(--font); font-size: 15px; line-height: 1.4; padding: 76px 28px 60px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; }
+
+/* The sketch's own chrome, not part of the design. */
+.tools { position: fixed; inset: 0 0 auto 0; z-index: 100; display: flex; align-items: center; gap: 18px; padding: 10px 28px; background: var(--color-text); color: var(--color-bg); font-size: 14px; }
+.tools b { margin-right: auto; }
+.seg { display: inline-flex; border: 1px solid currentColor; border-radius: 6px; overflow: hidden; }
+.seg button { padding: 3px 10px; }
+.seg button[aria-pressed=true] { background: var(--color-bg); color: var(--color-text); font-weight: 600; }
+.variant { margin: 0 auto 56px; max-width: 1360px; }
+.variant h2 { font-size: 20px; }
+.variant .what { color: var(--color-text-muted); max-width: 900px; margin: 4px 0 14px; }
+.frames { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 20px; }
+.cell > p { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); margin-bottom: 5px; }
+body[data-show=plain] .cell.is-armed, body[data-show=armed] .cell.is-plain { display: none; }
+
+/* The app, as it is today. */
+.frame { position: relative; display: grid; grid-template-columns: 204px minmax(0, 1fr); height: 720px; background: var(--color-bg); border: 1px solid var(--color-line); border-radius: 10px; overflow: hidden; }
+.frame.folded { grid-template-columns: 52px minmax(0, 1fr); }
+.sb { display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--color-line); padding: 14px 10px; min-height: 0; }
+.logo { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 17px; font-weight: 700; }
+.pages, .bottom { display: grid; gap: 1px; }
+.bottom { margin-top: auto; }
+.row { position: relative; display: flex; align-items: center; gap: 10px; height: 34px; width: 100%; padding: 0 8px; border-radius: var(--radius); text-align: left; }
+.row .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.frame:not(.folded) .empty { font-size: 0; }
+.row.cur { background: var(--color-action); color: var(--color-on-action); font-weight: 600; }
+.bottom .row { color: var(--color-text-muted); }
+.ic { position: relative; display: grid; place-items: center; flex: none; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+kbd { font: 500 11px/1 var(--font); border: 1px solid currentColor; border-radius: 3px; padding: 2px 6px; white-space: nowrap; opacity: .75; }
+.strip { border: 1px solid var(--color-line); background: var(--color-bg-tint); border-radius: 12px; padding: 8px 10px; }
+.strip > p { font-size: 12px; color: var(--color-text-muted); margin-bottom: 6px; }
+.strip dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; font-size: 13px; }
+.letter { display: none; }
+.frame:not(.armed) .when-armed { display: none; }
+.frame.folded .lbl, .frame.folded .sb kbd, .frame.folded .sb .strip, .frame:not(.folded) .strip.float { display: none; }
+.frame.armed .gokey { color: var(--color-link); }
+
+/* Folded, shared by the variants: 52px, everything centred. */
+.frame.folded .sb { padding: 14px 0; align-items: center; }
+.frame.folded .logo { padding: 0; }
+.frame.folded .pages, .frame.folded .bottom { justify-items: center; width: 100%; }
+.frame.folded .row { width: 34px; padding: 0; justify-content: center; }
+.strip.float { position: absolute; z-index: 5; box-shadow: var(--shadow); }
+.frame.folded.armed .letter { display: block; font: 700 10px/12px var(--font); text-align: center; }
+
+/* The page behind: a slice of Transactions. */
+.page { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); min-width: 0; }
+.list { background: var(--color-bg-sunk); border-right: 1px solid var(--color-line); padding: 14px; overflow: hidden; }
+.list h1 { font-size: 20px; display: flex; justify-content: space-between; align-items: baseline; }
+.list h1 span { font-size: 15px; font-variant-numeric: tabular-nums; }
+.search { margin: 10px 0; height: 36px; border: 1px solid var(--color-field-border); border-radius: var(--radius); background: var(--color-card); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--color-text-muted); }
+.day { background: var(--color-card); border: 1px solid var(--color-line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.day header { display: flex; justify-content: space-between; padding: 7px 14px; font-size: 13px; color: var(--color-text-muted); border-bottom: 1px solid var(--color-line); }
+.tx { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--color-line); }
+.tx:last-child { border: 0; }
+.tx i { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.tx span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx small { color: var(--color-text-muted); font-size: 12px; }
+.tx b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.tx b.in { color: var(--color-success-text); }
+.empty { display: grid; place-content: center; color: var(--color-text-muted); font-size: 14px; padding: 10px; text-align: center; }
+
+/* ---------- A: quiet bar, corner badges, card attached to the bar ---------- */
+.vA.folded .ic, .vD.folded .ic { position: static; }
+.vA.folded.armed .letter { position: absolute; top: -3px; right: -6px; min-width: 14px; height: 14px; padding: 0 2px; border-radius: 4px; background: var(--color-card); border: 1px solid var(--color-action); color: var(--color-link); }
+.vA .strip.float { left: 51px; top: 50px; width: 218px; border-radius: 0 12px 12px 0; border-left-color: var(--color-bg-tint); }
+
+/* ---------- B: edge bar for the current page, letter in place of the icon, popover with a pointer ---------- */
+.vB .row.cur { background: var(--color-bg-tint); color: var(--color-link); box-shadow: inset 3px 0 var(--color-action); border-radius: 0 var(--radius) var(--radius) 0; }
+.vB:not(.folded) .sb { padding-left: 0; }
+.vB:not(.folded) .logo { padding-left: 16px; }
+.vB:not(.folded) .row { padding-left: 18px; }
+.vB:not(.folded) .sb .strip { margin-left: 10px; }
+.vB.folded .logo { height: 38px; width: 100%; justify-content: center; border-bottom: 1px solid var(--color-line); padding-bottom: 12px; }
+.vB.folded .row { width: 100%; border-radius: 0; }
+.vB.folded svg.i { width: 18px; height: 18px; }
+.vB .fold { border-top: 1px solid var(--color-line); border-radius: 0; margin-top: 4px; height: 38px; }
+.vB.folded.armed .has-key svg { display: none; }
+.vB.folded.armed .letter { min-width: 22px; height: 22px; line-height: 20px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; }
+.vB .strip.float { left: 62px; bottom: 12px; width: 226px; background: var(--color-card); }
+.vB .strip.float::before { content: ""; position: absolute; left: -7px; bottom: 44px; width: 12px; height: 12px; background: inherit; border: 1px solid var(--color-line); border-width: 0 0 1px 1px; transform: rotate(45deg); }
+
+/* ---------- C: big tiles, letter beside the icon, full-height panel ---------- */
+.vC.folded .logo { width: 38px; height: 38px; justify-content: center; background: var(--color-bg-tint); border-radius: 10px; }
+.vC.folded .logo svg { width: 19px; height: 22px; }
+.vC.folded .pages, .vC.folded .bottom { gap: 3px; }
+.vC.folded .row { width: 40px; height: 40px; border-radius: 10px; gap: 3px; }
+.vC.folded svg.i { width: 20px; height: 20px; }
+.vC .fold { border: 1px solid var(--color-field-border); background: var(--color-card); margin-bottom: 6px; }
+.vC.folded.armed .has-key svg { width: 17px; height: 17px; }
+.vC.folded.armed .has-key .ic { display: flex; gap: 2px; align-items: center; }
+.vC.folded.armed .letter { font-size: 12px; line-height: 1; color: var(--color-link); }
+.vC.folded.armed .cur .letter { color: inherit; }
+.vC .strip.float { left: 52px; top: 0; bottom: 0; width: 224px; border-radius: 0; border-width: 0 1px 0 0; background: var(--color-bg); padding: 16px 14px; }
+.vC .strip.float > p { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.vC .strip.float dl { gap: 10px; }
+
+/* ---------- D: ring for the current page, solid badges, strip along the bottom ---------- */
+.vD .row.cur { background: none; color: var(--color-link); box-shadow: inset 0 0 0 2px var(--color-action); }
+.vD.folded .logo svg { width: 18px; height: 21px; }
+.vD.folded.armed .letter { position: absolute; bottom: -3px; right: -6px; min-width: 14px; height: 14px; padding: 0 3px; line-height: 14px; border-radius: 7px; background: var(--color-action); color: var(--color-on-action); }
+.vD.folded.armed .strip.float { left: 52px; right: 0; bottom: 0; border-radius: 0; border-width: 1px 0 0; display: flex; gap: 18px; align-items: start; padding: 10px 16px; }
+.vD .strip.float > p { margin: 2px 0 0; white-space: nowrap; }
+.vD .strip.float dl { flex: 1; grid-template-columns: repeat(3, auto 1fr); gap: 6px 8px; }
+</style>
+</head>
+<body data-show="both">
+<div class="tools">
+  <b>Ticket 02 sketch: the folded sidebar</b>
+  <span>Theme <span class="seg" data-set="theme"><button aria-pressed="true" data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+  <span>Prefix <span class="seg" data-set="show"><button data-v="plain">Not armed</button><button data-v="armed">Armed</button><button aria-pressed="true" data-v="both">Both</button></span></span>
+</div>
+<div id="root"></div>
+
+<script>
+const icons = {
+  list: '<path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  coins: '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
+  tags: '<path d="m15 5 6.3 6.3a2.4 2.4 0 0 1 0 3.4L17 19"/><path d="M9.586 5.586A2 2 0 0 0 8.172 5H3a1 1 0 0 0-1 1v5.172a2 2 0 0 0 .586 1.414L8.29 18.29a2.426 2.426 0 0 0 3.42 0l3.58-3.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="6.5" cy="9.5" r=".5"/>',
+  package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
+  tree: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  keyboard: '<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  panelClose: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M16 15l-3-3 3-3"/>',
+  panelOpen: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M14 9l3 3-3 3"/>',
+  chevronsLeft: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
+  chevronsRight: '<path d="m6 17 5-5-5-5M13 17l5-5-5-5"/>',
+  toLineLeft: '<path d="M3 19V5M13 6l-6 6 6 6M7 12h14"/>',
+  toLineRight: '<path d="M17 12H3M11 18l6-6-6-6M21 5v14"/>',
+}
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`
+const logoMark = '<svg viewBox="12 8 74 84" width="22" height="26" aria-hidden="true"><path fill="#EC5C12" d="M24 8H74Q86 8 86 20V72L78 63L70 72L62 63L54 72L46 63L39 71L32 66L15 89Q12 92 12 87V20Q12 8 24 8Z"/><g stroke-width="6" stroke-linecap="round"><path stroke="#FFF3DC" d="M27 25H60M27 37H50"/><path stroke="#FFB224" d="M27 50H40M69 50H71"/></g></svg>'
+
+const pages = [
+  ['Transactions', 'list', 'T'], ['Wallets', 'wallet', 'W'], ['Debts', 'coins', 'D'], ['Categories', 'tags', 'C'],
+  ['Items', 'package', 'I'], ['Lists', 'tree', 'L'], ['Settings', 'settings', 'S'],
+]
+const stripKeys = [
+  ['N', 'Add transactions'], ['/', 'Search transactions'], ['\\', 'Advanced search'], ['A', 'List: select all'],
+  ['X', 'Transaction: delete'], ['[', 'List: previous month'], [']', 'List: next month'], ['B', 'Fold the sidebar'], ['U', 'Undo'],
+]
+const strip = (extra) => `<aside class="strip when-armed ${extra}"><p>⌃B, then</p><dl>${stripKeys.map(([key, title]) => `<dt><kbd>${key}</kbd></dt><dd>${title}</dd>`).join('')}</dl></aside>`
+
+const pageSlice = `<main class="page">
+  <section class="list">
+    <h1>December 2026 <span>−4,218.40 TMT</span></h1>
+    <div class="search">${icon('search')} potato /food #home-ag &gt;50</div>
+    <div class="day"><header><span>Fri 25 Dec</span><span>−312.50</span></header>
+      <div class="tx"><i style="background:var(--color-cat-green)"></i><span>Potatoes 2 kg <small>#home</small></span><b>−18.00</b></div>
+      <div class="tx"><i style="background:var(--color-cat-green)"></i><span>Bread</span><b>−4.50</b></div>
+      <div class="tx"><i style="background:var(--color-cat-blue)"></i><span>Taxi to the airport</span><b>−90.00</b></div>
+      <div class="tx"><i style="background:var(--color-cat-purple)"></i><span>Gift for Aylar <small>#new-year</small></span><b>−200.00</b></div></div>
+    <div class="day"><header><span>Thu 24 Dec</span><span>+6,400.00</span></header>
+      <div class="tx"><i style="background:var(--color-cat-amber)"></i><span>Salary</span><b class="in">+6,500.00</b></div>
+      <div class="tx"><i style="background:var(--color-cat-blue)"></i><span>Internet, December</span><b>−100.00</b></div></div>
+    <div class="day"><header><span>Wed 23 Dec</span><span>−86.20</span></header>
+      <div class="tx"><i style="background:var(--color-cat-green)"></i><span>Milk 1 l</span><b>−12.20</b></div>
+      <div class="tx"><i style="background:var(--color-cat-green)"></i><span>Rice 5 kg</span><b>−74.00</b></div></div>
+  </section>
+  <section class="empty">Choose a transaction, or press ⌃B N to add.</section>
+</main>`
+
+const variants = [
+  { key: 'A', name: 'Quiet bar, corner badges, card attached to the bar', fold: ['panelClose', 'panelOpen'],
+    what: 'Closest to today: the orange tile of the current page just loses its label. Letters are small outlined badges on the icon\'s top right corner, as the pane number is drawn. The strip is a card that grows out of the bar under the logo.',
+    cost: 'Trade-off: the badges are small (10px) and overhang the tile; the card covers the top left of the list, where the eyes usually are.' },
+  { key: 'B', name: 'Edge bar, letter in place of the icon, popover with a pointer', fold: ['chevronsLeft', 'chevronsRight'],
+    what: 'The current page is a tinted row with an orange bar on the window edge, in both widths (this changes the unfolded look too). While armed the icon is swapped for its key cap. The strip is a popover that points at "Go by key", at the bottom, away from the list\'s start.',
+    cost: 'Trade-off: the letters are the easiest to read, but the icons vanish while armed, so the bar changes a lot for a moment; the fold button is set apart by a line.' },
+  { key: 'C', name: 'Big tiles, letter beside the icon, full-height panel', fold: ['panelClose', 'panelOpen'],
+    what: 'Larger 20px icons in 40px rounded tiles, the logo in a tinted tile, the fold button outlined like a normal button. While armed the letter sits to the right of the icon, and the strip is a second column over the page, as tall as the window.',
+    cost: 'Trade-off: the icons shrink and shift a little when armed; the panel covers the most of the page and reads almost like the unfolded sidebar coming back.' },
+  { key: 'D', name: 'Ring, solid badges, strip along the bottom', fold: ['toLineLeft', 'toLineRight'],
+    what: 'The current page is an orange ring, not a fill (in both widths). Letters are solid orange pills on the bottom right corner. The strip is a bar along the bottom of the page, three keys to a line, like the status line of tmux.',
+    cost: 'Trade-off: the list stays fully visible, but the strip sits where the undo message and the phone-style bottom messages appear, and a long strip grows taller.' },
+]
+
+function frame(variant, folded, armed) {
+  const link = ([title, iconName, key], index) => `<li><a class="row has-key ${index === 0 ? 'cur' : ''}" title="${title}">
+    <span class="ic">${icon(iconName)}<i class="letter">${key}</i></span><span class="lbl">${title}</span><kbd class="when-armed">⌃B ${key}</kbd></a></li>`
+  return `<div class="cell ${armed ? 'is-armed' : 'is-plain'}"><p>${folded ? 'Folded' : 'Unfolded'}${armed ? ', armed' : ''}</p>
+  <div class="frame v${variant.key} ${folded ? 'folded' : ''} ${armed ? 'armed' : ''}">
+    <nav class="sb" aria-label="Main">
+      <div class="logo">${logoMark}<span class="lbl">Money Tale</span></div>
+      <ul class="pages">${pages.map(link).join('')}</ul>
+      ${strip('')}
+      <div class="bottom">
+        <button class="row fold has-key" title="${folded ? 'Unfold the sidebar' : 'Fold the sidebar'}"><span class="ic">${icon(variant.fold[folded ? 1 : 0])}<i class="letter">B</i></span><span class="lbl">Fold sidebar</span><kbd class="when-armed">⌃B B</kbd></button>
+        <p class="row gokey" title="Go by key"><span class="ic">${icon('keyboard')}</span><span class="lbl">Go by key</span><kbd>⌃B</kbd></p>
+        <button class="row" title="Commands"><span class="ic">${icon('search')}</span><span class="lbl">Commands</span><kbd>⌘ K</kbd></button>
+      </div>
+    </nav>
+    ${pageSlice}
+    ${strip('float')}
+  </div></div>`
+}
+
+document.getElementById('root').innerHTML = variants.map((variant) => `<section class="variant">
+  <h2>${variant.key}. ${variant.name}</h2>
+  <p class="what">${variant.what}<br>${variant.cost}</p>
+  <div class="frames">${frame(variant, false, false)}${frame(variant, true, false)}${frame(variant, false, true)}${frame(variant, true, true)}</div>
+</section>`).join('')
+
+for (const seg of document.querySelectorAll('.seg')) {
+  seg.addEventListener('click', (event) => {
+    const value = event.target.dataset.v
+    if (!value) return
+    for (const button of seg.children) button.setAttribute('aria-pressed', button === event.target)
+    if (seg.dataset.set === 'theme') document.documentElement.dataset.theme = value
+    else document.body.dataset.show = value
+  })
+}
+</script>
+</body>
+</html>
