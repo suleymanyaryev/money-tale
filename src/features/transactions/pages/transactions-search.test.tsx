@@ -7,7 +7,6 @@ import {
   chipTexts,
   chips,
   comeBack,
-  deletion,
   exchange,
   focused,
   hasFocus,
@@ -63,11 +62,11 @@ async function switchMark(user: ReturnType<typeof userEvent.setup>) {
 }
 
 function deleteForReal() {
-  deletion().mockReset()
-  deletion().mockImplementation((id) => {
-    stored.rows = stored.rows.filter((one) => one.id !== id)
+  stored.deleteMany.mockReset()
+  stored.deleteMany.mockImplementation((ids: string[]) => {
+    stored.rows = stored.rows.filter((one) => !ids.includes(one.id))
     changed.tell()
-    return Promise.resolve({ row: { id } } as never)
+    return Promise.resolve({ transactions: ids.map((id) => ({ row: { id } })), transfers: [] })
   })
 }
 
@@ -760,7 +759,7 @@ describe('the row that prefix d deletes', () => {
   ])('is the one with the keyboard after a line left and %s', async (_name, back) => {
     const user = await finishLine(back)
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['c'])
     expect(focused()).toBe('transaction-d')
     expect(details().getByText('about d')).toBeTruthy()
   })
@@ -768,7 +767,7 @@ describe('the row that prefix d deletes', () => {
   it('is the same from the palette', async () => {
     const user = await finishLine()
     await user.keyboard('{Meta>}k{/Meta}Transaction: delete{Enter}')
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['c'])
     await waitFor(() => expect(focused()).toBe('transaction-d'))
   })
 
@@ -779,7 +778,6 @@ describe('the row that prefix d deletes', () => {
     stored.deleteMany.mockResolvedValue({ transactions: [], transfers: [] })
     await user.keyboard(`${prefix}d`)
     expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['c'])
-    expect(deletion()).not.toHaveBeenCalled()
   })
 
   it('is the one with the keyboard after any other edit took a row out of a month', async () => {
@@ -788,7 +786,7 @@ describe('the row that prefix d deletes', () => {
     change('b', { date: '2026-10-01' })
     expect(focused()).toBe('transaction-c')
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('c')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['c'])
   })
 
   it('is the one with the keyboard when nothing is chosen', async () => {
@@ -796,7 +794,7 @@ describe('the row that prefix d deletes', () => {
     await user.keyboard(`${prefix}1`)
     expect(focused()).toBe('transaction-a')
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('a')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['a'])
     expect(focused()).toBe('transaction-b')
   })
 
@@ -806,14 +804,14 @@ describe('the row that prefix d deletes', () => {
     expect(focused()).toBe('transaction-b')
     await user.keyboard('xx')
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('b')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['b'])
   })
 
   it('is never one that left the list, wherever a click put the keyboard', async () => {
     const user = await finishLine()
     await user.click(screen.getByRole('region', { name: 'Total of the matches' }))
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).not.toHaveBeenCalled()
+    expect(stored.deleteMany).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -826,7 +824,7 @@ describe('the row that prefix d deletes', () => {
     await switchMark(user)
     expect(listed()).not.toContain(id)
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith(id)
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith([id])
     expect(focused()).toBe(`transaction-${next}`)
     expect(details().getByText(`about ${next}`)).toBeTruthy()
   })
@@ -930,7 +928,7 @@ describe('what prefix d deletes after the list has changed', () => {
     expect(shownDetails()).toBeNull()
     await user.keyboard(`${prefix}d`)
     await user.keyboard('{Meta>}k{/Meta}Transaction: delete{Enter}{Escape}{Escape}')
-    expect(deletion()).not.toHaveBeenCalledWith('now')
+    expect(stored.deleteMany).not.toHaveBeenCalledWith(['now'])
   })
 
   it('is not one that the filters in the URL leave out', async () => {
@@ -944,7 +942,7 @@ describe('what prefix d deletes after the list has changed', () => {
     stored.late = true
     await comeBack(user, 'airport{Enter}')
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).not.toHaveBeenCalled()
+    expect(stored.deleteMany).not.toHaveBeenCalled()
     stored.late = false
     act(() => changed.tell())
     expect(useList.getState().chosen).toBeUndefined()
@@ -955,7 +953,7 @@ describe('what prefix d deletes after the list has changed', () => {
     await comeBack(user, 'this{Enter}')
     expect(focused()).toBe('transaction-now')
     await user.keyboard(`${prefix}d`)
-    expect(deletion()).toHaveBeenCalledExactlyOnceWith('now')
+    expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['now'])
   })
 
   it('is still the transfer when the new list has another part of it', async () => {

@@ -4,7 +4,7 @@ import { eventsQuery } from '@/db/events'
 import { itemsQuery } from '@/db/items'
 import { peopleQuery } from '@/db/people'
 import { productsQuery } from '@/db/products'
-import { ratesQuery, ratesValidOnQuery } from '@/db/rates'
+import { ratesQuery } from '@/db/rates'
 import { openReceiptQuery } from '@/db/receipts'
 import { shopsQuery } from '@/db/shops'
 import { tagsQuery } from '@/db/tags'
@@ -13,7 +13,7 @@ import {
   lastCategoryOfProductsQuery,
   lastUnitOfItemsQuery,
   transactionsOfMonthQuery,
-} from '@/db/transactions'
+} from '@/db/transaction-queries'
 import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { unitsQuery } from '@/db/units'
 import { useLiveAnswer, useLiveQuery } from '@/db/use-live-query'
@@ -64,7 +64,6 @@ export function TransactionsPage() {
   const lastCategoryRows = useLiveQuery(lastCategoryOfItemsQuery)
   const lastProductCategoryRows = useLiveQuery(lastCategoryOfProductsQuery)
   const lastUnitRows = useLiveQuery(lastUnitOfItemsQuery)
-  const rates = useLiveQuery(ratesValidOnQuery(today))
   const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
@@ -126,7 +125,6 @@ export function TransactionsPage() {
     !lastCategoryRows ||
     !lastProductCategoryRows ||
     !lastUnitRows ||
-    !rates ||
     !listedRates ||
     !main ||
     !rows ||
@@ -155,7 +153,7 @@ export function TransactionsPage() {
     lastUnits: Object.fromEntries(lastUnitRows.map(({ itemId, unitId }) => [itemId, unitId])),
   }
   const walletsById = new Map(wallets.map((candidate) => [candidate.id, candidate]))
-  const { total, missing } = walletsTotal(wallets, rates, main.code)
+  const { total, missing } = walletsTotal(wallets, rateList, today)
   // The rows of the last choice stay until the new ones are read, so no row means none chosen.
   const chosen = chosenId ? chosenRows[0] : undefined
   const shows = rightPane({

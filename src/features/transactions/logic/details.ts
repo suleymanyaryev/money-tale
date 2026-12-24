@@ -7,11 +7,11 @@ import { signedAmount } from '@/shared/money/amount-text'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
-import { typedRateText, type RateList } from './list-rate'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
 import { quantityText } from './quantity-text'
+import { rateWord } from './read-pieces'
 import { editableSignedAmount } from './signed-amount'
 import { isDebt } from './is-debt'
 
@@ -230,7 +230,6 @@ interface Names {
   events: { id: string; name: string }[]
   shops: { id: string; name: string }[]
   units: { id: string; name: string }[]
-  rates: RateList
 }
 
 /**
@@ -239,7 +238,7 @@ interface Names {
  */
 export function asQuickLine(
   row: ListedTransaction,
-  { items, products, categories, wallets, people, tags, events, shops, units, rates }: Names,
+  { items, products, categories, wallets, people, tags, events, shops, units }: Names,
 ) {
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   // The whole date, because a short one reads as the latest such day, which may be another year.
@@ -270,7 +269,7 @@ export function asQuickLine(
     row.periodStart !== null && `period:${periodText(row)}`,
     originalAmountWord(row),
     row.refund === 1 && '!refund',
-    typedRateText(row, wallet.currency, rates),
+    row.rateTyped === 1 && rateWord(row.rate),
     category && `/${oneWord(category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),

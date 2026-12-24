@@ -11,18 +11,6 @@ export const ratesQuery = db
   .orderBy('currency')
   .orderBy('start_date')
 
-export const ratesValidOnQuery = (date: string) =>
-  db
-    .selectFrom('rates as current')
-    .select(['current.currency', 'current.rate', 'current.start_date as startDate'])
-    .where('current.start_date', '=', (eb) =>
-      eb
-        .selectFrom('rates as other')
-        .select((inner) => inner.fn.max('other.start_date').as('latest'))
-        .whereRef('other.currency', '=', 'current.currency')
-        .where('other.start_date', '<=', date),
-    )
-
 export interface RateDraft {
   currency: CurrencyCode
   /** Main currency per one unit of `currency`. */

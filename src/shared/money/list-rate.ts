@@ -11,10 +11,3 @@ export const listRate = ({ main, entries }: RateList, currency: CurrencyCode, da
   currency === main
     ? 1
     : entries.findLast((entry) => entry.currency === currency && entry.startDate <= date)?.rate
-
-/** `rate:19.5` for a stored rate that is not the list's for the date of the row, which was typed. */
-export const typedRateText = (
-  { rate, date }: { rate: number | null; date: string },
-  currency: CurrencyCode,
-  rates: RateList,
-) => (rate === null || rate === listRate(rates, currency, date) ? '' : `rate:${rate}`)

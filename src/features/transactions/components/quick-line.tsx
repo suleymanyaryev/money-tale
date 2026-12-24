@@ -17,9 +17,10 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
 import { lastPrice, lastPriceText } from '../logic/last-price'
-import type { RateList } from '../logic/list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
-import { readQuickLine, type LastUsed } from '../logic/quick-line'
+import type { LastUsed } from '../logic/filled-by-name'
+import { readQuickLine } from '../logic/quick-line'
 import type { ReceiptValues } from '../logic/read-pieces'
 import { enterLines, lineAt } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
@@ -114,8 +115,9 @@ export function QuickLine({
   const line = lineAt(text, cursor)
   const reading = read(line.text)
   const { typing, fields } = reading
-  const purchases = usePurchases(fields?.itemId ?? null, fields?.productId ?? null)
-  const last = fields && !fields.refund ? lastPrice(purchases, fields) : undefined
+  const priced = fields && { ...fields.values, currency: fields.currency }
+  const purchases = usePurchases(priced?.itemId ?? null, priced?.productId ?? null)
+  const last = priced && !priced.refund ? lastPrice(purchases, priced) : undefined
   const lists = {
     items,
     categories,
@@ -206,10 +208,10 @@ export function QuickLine({
       if (transfer.kind !== 'transfer' || transfer.amountIn === null) {
         continue
       }
-      const { date: day, fromWalletId, toWalletId, amountOut, amountIn } = transfer
+      const { date: day, fromWalletId, toWalletId, amountOut, amountIn, typedRate } = transfer
       const out = { currency: currencyOf(fromWalletId), amount: amountOut }
       const into = { currency: currencyOf(toWalletId), amount: amountIn }
-      offerRate({ date: day, out, into }, rates, savedOn)
+      offerRate({ date: day, out, into, typedRate }, rates, savedOn)
     }
   }
 
@@ -256,7 +258,7 @@ export function QuickLine({
     // A note runs to the end of its line, so the amount goes before it.
     const note = reading.pieces.find(({ kind }) => kind === 'note')
     const at = note ? line.start + note.start : line.end
-    const taken = `${text.slice(0, at).trimEnd()} ${editableAmount(proposal!, fields!.currency)}`
+    const taken = `${text.slice(0, at).trimEnd()} ${editableAmount(proposal!, priced!.currency)}`
     changeAndPlaceCursor(`${taken}${note ? ' ' : ''}${text.slice(at)}`, taken.length)
     inputRef.current?.focus()
   }
@@ -379,14 +381,14 @@ export function QuickLine({
                 proposal !== undefined && 'border-r-[8rem] border-r-transparent',
               )}
             />
-            {fields && last && (
+            {priced && last && (
               <LastPriceHint
                 typed={line.text}
                 linesAbove={text.slice(0, line.start).split('\n').length - 1}
                 scrolled={scrolled}
-                text={lastPriceText(last, names, fields)}
+                text={lastPriceText(last, names, priced)}
                 proposal={
-                  proposal === undefined ? undefined : editableAmount(proposal, fields.currency)
+                  proposal === undefined ? undefined : editableAmount(proposal, priced.currency)
                 }
                 onTake={takeProposal}
               />

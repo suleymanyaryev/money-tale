@@ -2,12 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { findQuery, readCsvRows, type Filter } from './find'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
-import {
-  addTransaction,
-  changeTransaction,
-  listedByIdsQuery,
-  type TransactionDraft,
-} from './transactions'
+import { listedByIdsQuery } from './transaction-queries'
+import { addTransaction, changeTransaction, type TransactionDraft } from './transactions'
 import { addTransfer, type TransferDraft } from './transfers'
 
 vi.mock('./database', async () => {

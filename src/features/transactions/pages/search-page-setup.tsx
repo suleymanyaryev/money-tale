@@ -9,7 +9,6 @@ import {
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
-import { deleteTransaction } from '@/db/transactions'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
@@ -125,7 +124,7 @@ vi.mock('@/db/find', () => ({
 
 const none = vi.hoisted(() => () => [])
 
-vi.mock('@/db/transactions', () => ({
+vi.mock('@/db/transaction-queries', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => () =>
     stored.rows.filter(
       (row) => row.date.startsWith(month) && (!walletId || row.walletId === walletId),
@@ -142,14 +141,14 @@ vi.mock('@/db/transactions', () => ({
   lastCategoryOfProductsQuery: none,
   lastUnitOfItemsQuery: none,
   purchasesQuery: () => none,
+}))
+vi.mock('@/db/transactions', () => ({
   addTransaction: vi.fn(),
   changeTransaction: (id: string, change: Partial<Row>) => {
     stored.rows = stored.rows.map((row) => (row.id === id ? { ...row, ...change } : row))
     changed.tell()
     return Promise.resolve({})
   },
-  deleteTransaction: vi.fn(),
-  restoreTransaction: vi.fn(),
 }))
 
 vi.mock('@/db/transfers', () => ({
@@ -160,11 +159,8 @@ vi.mock('@/db/transfers', () => ({
         (transferId &&
           stored.rows.some((part) => part.transferId === transferId && ids.includes(part.id))),
     ),
-  transferIdOf: vi.fn(),
   addTransfer: vi.fn(),
   changeTransfer: stored.changeTransfer,
-  deleteTransfer: vi.fn(),
-  restoreTransfer: vi.fn(),
 }))
 
 // Leaving the page after a change reads the last backup for the offer.
@@ -239,7 +235,6 @@ vi.mock('@/db/events', () => ({ eventsQuery: none, addEvent: vi.fn() }))
 vi.mock('@/db/shops', () => ({ shopsQuery: none, addShop: vi.fn() }))
 vi.mock('@/db/units', () => ({ unitsQuery: none, addUnit: vi.fn() }))
 vi.mock('@/db/rates', () => ({
-  ratesValidOnQuery: () => none,
   ratesQuery: none,
   saveRate: vi.fn(),
 }))
@@ -255,6 +250,7 @@ export const row = (id: string, date: string, note: string, extra: Partial<Row> 
   walletId: 'cash',
   amount: -1000,
   rate: 1,
+  rateTyped: 0,
   categoryId: 'taxi',
   itemId: null,
   productId: null,
@@ -499,8 +495,6 @@ export const category = () =>
   within(selection()).getByRole<HTMLInputElement>('textbox', { name: 'Category' })
 
 export const messageText = () => useUndoStore.getState().message?.text
-
-export const deletion = () => vi.mocked(deleteTransaction)
 
 export type User = ReturnType<typeof userEvent.setup>
 

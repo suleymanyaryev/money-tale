@@ -10,17 +10,16 @@ import {
   type QuantityOrNone,
   type Unit,
 } from '@/shared/quantity/quantity'
-import { usualUnit, type RowValues } from './pick-item'
-import type { LastUsed } from './quick-line'
+import { filledByName, usualUnitWithSize, type FillLists } from './filled-by-name'
+import type { RowValues } from './pick-item'
 import { wordsOf, type Product } from './read-pieces'
 import { quantityText } from './quantity-text'
 import { pickUnitHelp, readQuantity, typedSizeUnit } from './read-quantity'
 import { sumAmount } from '@/shared/money/sum-amount'
 
-interface Lists {
+interface Lists extends FillLists {
   units: Unit[]
   products: Product[]
-  lastUsed?: LastUsed
   currency: CurrencyCode
 }
 
@@ -103,18 +102,20 @@ function readWhole(typed: string, lists: Lists, row: RowValues): QuantityReading
         : `No unit “${left.text}”. ${pickUnitHelp}`,
     )
   }
-  if (value.unitId) {
-    return { ok: true, change: value }
-  }
   const product = lists.products.find(({ id }) => id === row.productId)
+  if (value.unitId) {
+    // A quantity that is there is never given a size, so that a size can be removed.
+    const unit = row.quantity === null ? filledByName(row.itemId, product, lists).unit : undefined
+    return { ok: true, change: { ...value, ...usualUnitWithSize(value, unit)?.values } }
+  }
   // A product made just now may not be in the lists yet, and has no usual unit.
   const isKnown = row.productId === null || product !== undefined
   const fills = isKnown && row.quantity === null && row.unitId === null
-  const unit = fills ? usualUnit(row.itemId, product, lists) : {}
+  const unit = fills ? filledByName(row.itemId, product, lists).unit?.values : undefined
   return {
     ok: true,
     change: { quantity: value.quantity, ...unit },
-    ...(unit.unitId && { unitFilled: true }),
+    ...(unit && { unitFilled: true }),
   }
 }
 

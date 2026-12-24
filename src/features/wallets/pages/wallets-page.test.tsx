@@ -14,7 +14,7 @@ import { WalletsPage } from './wallets-page'
 // The live queries and the wallets table need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   wallets: undefined as unknown[] | undefined,
-  rates: [] as { currency: string; rate: number }[],
+  rates: [] as { currency: string; rate: number; startDate: string }[],
   debts: [] as unknown[],
 }))
 const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
@@ -51,7 +51,7 @@ vi.mock('@/db/wallets', () => ({
   restoreWallet,
   walletsQuery,
 }))
-vi.mock('@/db/rates', () => ({ ratesValidOnQuery: () => ({}) }))
+vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useRouterState: ({
@@ -95,6 +95,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -135,13 +136,30 @@ describe('the list', () => {
 
   it('shows what a wallet is worth in the main currency and the rate used, and counts it', () => {
     stored.wallets = [wallet('1', 'Cash', 'TMT', 1000), wallet('2', 'Savings', 'USD', 31_240)]
-    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rates = [{ currency: 'USD', rate: 19.5, startDate: '2026-01-01' }]
     render(<WalletsPage />)
     expect(screen.getByRole('button', { name: /Savings/ }).textContent).toBe(
       'Savings312.40 USD6,091.80 TMT at 19.5',
     )
     expect(screen.getByLabelText('Total').textContent).toBe('6,101.80 TMT')
     expect(screen.queryByText(/not included/)).toBeNull()
+  })
+
+  it('takes the rate of the new day into the total at midnight', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30) })
+    stored.wallets = [wallet('2', 'Savings', 'USD', 1000)]
+    stored.rates = [
+      { currency: 'USD', rate: 19.5, startDate: '2026-12-01' },
+      { currency: 'USD', rate: 20, startDate: '2026-12-21' },
+    ]
+    render(<WalletsPage />)
+    expect(screen.getByLabelText('Total').textContent).toBe('195.00 TMT')
+
+    act(() => {
+      vi.advanceTimersByTime(2 * 60_000)
+    })
+
+    expect(screen.getByLabelText('Total').textContent).toBe('200.00 TMT')
   })
 
   it('leads from the message about a missing rate to the rates in Settings', () => {
@@ -216,7 +234,7 @@ describe('the totals of the debts', () => {
   })
 
   it('are one link to the Debts page, and no part of the total of the wallets', () => {
-    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.rates = [{ currency: 'USD', rate: 19.5, startDate: '2026-01-01' }]
     stored.debts = [
       { currency: 'TMT', debt: 35_000 },
       { currency: 'USD', debt: -12_000 },

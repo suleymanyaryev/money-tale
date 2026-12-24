@@ -20,8 +20,8 @@ import {
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
-import type { RateList } from '../logic/list-rate'
-import type { LastUsed } from '../logic/quick-line'
+import type { RateList } from '@/shared/money/list-rate'
+import type { LastUsed } from '../logic/filled-by-name'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { useDetails } from '../stores/details'
 import { editCell, editStart, switchMark } from '../utils/edit-cell'
@@ -129,7 +129,7 @@ export function DetailsPane({
       quickLine={
         row.categoryId === correctionCategory.id
           ? undefined
-          : asQuickLine(row, { items, ...names, categories, wallets, rates })
+          : asQuickLine(row, { items, ...names, categories, wallets })
       }
     >
       {fields.map((field) => (

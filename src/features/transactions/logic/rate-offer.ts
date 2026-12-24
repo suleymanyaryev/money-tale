@@ -1,12 +1,13 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
 import { transferRate, transferRateText, type Side } from './transfer-rate'
-import { listRate, type RateList } from './list-rate'
+import { listRate, type RateList } from '@/shared/money/list-rate'
 
 export interface Exchange {
   date: string
   out: Side
   into: Side
+  typedRate?: number
 }
 
 interface RateOffer {
@@ -17,7 +18,10 @@ interface RateOffer {
 }
 
 /** Missing when the exchange says nothing new about the rate list. */
-export function rateOffer({ date, out, into }: Exchange, rates: RateList): RateOffer | undefined {
+export function rateOffer(
+  { date, out, into, typedRate }: Exchange,
+  rates: RateList,
+): RateOffer | undefined {
   const [inMain, other] = out.currency === rates.main ? [out, into] : [into, out]
   const { currency } = other
   if (
@@ -28,20 +32,23 @@ export function rateOffer({ date, out, into }: Exchange, rates: RateList): RateO
     return
   }
   const listed = listRate(rates, currency, date)
-  // Amounts are whole minor units, so an exchange at the list's rate seldom divides back to it exactly.
-  if (
+  // Amounts are whole minor units. Rounding can hide how a typed rate differs, so it is compared as
+  // it is, and two typed amounts seldom divide back to the list's rate exactly.
+  const isListed =
     listed !== undefined &&
-    (convertMinor(other.amount, listed) === inMain.amount ||
-      divideMinor(inMain.amount, listed) === other.amount)
-  ) {
+    (typedRate === undefined
+      ? convertMinor(other.amount, listed) === inMain.amount ||
+        divideMinor(inMain.amount, listed) === other.amount
+      : typedRate === listed)
+  if (isListed) {
     return
   }
-  const got = transferRate(out, into, rates.main)
+  const rate = typedRate ?? transferRate(out, into, rates.main).rate
   const yours = listed === undefined ? '' : ` (your rate: ${listed})`
   return {
     currency,
-    rate: got.rate,
+    rate,
     startDate: date,
-    text: `${transferRateText(got)}${yours}. Make it the current rate?`,
+    text: `${transferRateText({ of: currency, in: rates.main, rate })}${yours}. Make it the current rate?`,
   }
 }

@@ -78,9 +78,11 @@ Features may import each other this way. There are no cycles.
 
 All SQL stays in `src/db`, one file per entity (`db/wallets.ts`, `db/settings.ts`). Features call the functions and queries it exports. `@powersync/*` and `kysely` are imported only inside `src/db`.
 
+Transactions have three files. `transaction-queries.ts` holds the queries of the screens and the columns that other queries of transactions share. `transaction-rows.ts` reads and writes the rows and their links, with what a row needs for that: its wallet, its category and the rate of its date. `transactions.ts` holds the rules of adding, changing, deleting and restoring. `transaction-rows.ts` imports neither of the other two, so a file that only writes rows, such as `wallets.ts` for a count, takes no rules with them.
+
 Receipts have three files. `receipts.ts` imports `transactions.ts` to write lines, and deleting or restoring a transaction also changes its receipt, so what both need is in `receipt-rows.ts`; in one file the two would import each other. `header-uses.ts` tells the lists and wallets whether a receipt header names one of theirs, and moves it there when two are merged.
 
-`find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts` and `transfers.ts`, and undoes both.
+`find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts`, `transaction-rows.ts` and `transfers.ts`, and undoes both. Delete on the screens, and its undo, go only through it, also for one transaction. Undoing an add does not: `undoAdd` and `undoAddToReceipt` refuse a row that changed since.
 
 `backup.ts` reads and replaces every table that a backup holds, which it takes from the schema, keeps the three device settings of backups and the reminder, and watches those tables for changes since it. The database gate starts the watching. `setting-keys.ts` names the device settings that a restore forgets and a feature writes.
 
@@ -95,7 +97,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/ui`: buttons, text fields, selects, key labels, the logo, the groups and rows of Settings, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
-- `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts
+- `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
 - `shared/date`: today's calendar date on the device and how a date and a time are written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
@@ -122,6 +124,8 @@ src/
       currencies.ts             the seven currencies
       money.ts                  pure maths on whole minor units: parse, format, convert
       money.test.ts
+      list-rate.ts              the rate valid on a date from the rate list
+      list-rate.test.ts
       sum-amount.ts             reads a typed sum, such as 300+80+20
       amount-text.ts            an amount with its sign and its currency, for reading
   features/
@@ -163,7 +167,7 @@ How the pieces connect:
 
 - `routes/wallets.tsx` imports `WalletsPage` from `@/features/wallets` and mounts it.
 - `wallets-page.tsx` wraps its parts in `Panes` and `Pane` from `@/shared/panes`: the list is pane 1 and the form pane 2, which the pane keys move between. Tab stays inside a pane.
-- `wallets-page.tsx` reads `walletsQuery` and the rates through `@/db`, gets the main currency from `@/features/currencies`, and gives them to `wallet-total.ts`.
+- `wallets-page.tsx` reads `walletsQuery` and the rate list through `@/db`, gets the main currency from `@/features/currencies`, and gives them to `wallet-total.ts` with today's date.
 - `wallet-actions.ts` in `utils` writes through `@/db/wallets` and shows the Undo message through `@/shared/undo`.
 - `wallet-total.ts` and `wallet-form.ts` in `logic` import only from `@/shared/money` and each other. They can be tested with no setup.
 - `chosen-wallet.ts` in `stores` holds only the store.

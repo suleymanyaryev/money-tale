@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from './marker-text'
 import { dateRow, missingRateRows, noteRow, tagsRow, type ReadsAsField } from './reads-as-rows'
 import type { TransferFields } from './read-transfer'

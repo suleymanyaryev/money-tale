@@ -1,6 +1,6 @@
 import { debtBalancesQuery } from '@/db/debts'
 import { peopleQuery } from '@/db/people'
-import { ratesValidOnQuery } from '@/db/rates'
+import { ratesQuery } from '@/db/rates'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
 import { debtTotals } from '@/features/wallets'
@@ -18,10 +18,10 @@ export function DebtsPage() {
   const balances = useLiveQuery(debtBalancesQuery)
   const everyone = useLiveQuery(peopleQuery)
   const today = useToday()
-  const rates = useLiveQuery(ratesValidOnQuery(today))
+  const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const chosenId = useChosenPerson((state) => state.chosen)
-  if (!balances || !everyone || !rates || !main) {
+  if (!balances || !everyone || !listedRates || !main) {
     return null
   }
 
@@ -41,7 +41,7 @@ export function DebtsPage() {
         >
           <DebtsOverview
             people={people}
-            totals={debtTotals(balances, rates, main.code)}
+            totals={debtTotals(balances, { main: main.code, entries: listedRates }, today)}
             mainCurrency={main.code}
           />
         </Pane>

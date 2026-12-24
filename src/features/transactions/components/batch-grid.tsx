@@ -14,9 +14,10 @@ import {
 import { gridKey } from '../logic/grid-keys'
 import { editableColumns } from '../logic/editable-columns'
 import { transferCells } from '../logic/transfer-cells'
-import type { RateList } from '../logic/list-rate'
-import type { LastUsed } from '../logic/quick-line'
+import type { RateList } from '@/shared/money/list-rate'
+import type { LastUsed } from '../logic/filled-by-name'
 import { useFolded } from '../hooks/use-folded'
+import { useBatch } from '../stores/batch'
 import { useGrid } from '../stores/grid'
 import { gridEditStart, keepGridCell } from '../utils/grid-cell-edit'
 import { selectCell } from '../utils/grid-selection'
@@ -59,6 +60,7 @@ export function BatchGrid({
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
+  const swapped = useBatch((state) => state.swapped)
   // Held by the selected cell while it is not edited, so the keys go to it.
   const focusRef = useRef<HTMLTableCellElement>(null)
   // An edit kept because the focus moved elsewhere must not pull the focus back.
@@ -78,6 +80,8 @@ export function BatchGrid({
     row?.scrollIntoView({ block: 'nearest' })
   }, [newestId])
   const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
+  // A swapped row keeps the key it had while it was new, so a cell being edited keeps what is typed.
+  const firstKeys = new Map(Object.entries(swapped).map(([first, id]) => [id, first]))
 
   /** An event or note that is selected goes on in the More cell, which holds it now. */
   function leaveFoldedCell(grid: HTMLElement) {
@@ -205,7 +209,7 @@ export function BatchGrid({
                 <TransferBatchRow key={row.id} row={{ ...row, transfer }} {...props} />
               ) : (
                 <BatchRow
-                  key={row.id}
+                  key={firstKeys.get(row.id) ?? row.id}
                   row={row}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
                   {...props}

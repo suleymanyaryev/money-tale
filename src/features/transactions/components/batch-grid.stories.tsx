@@ -31,6 +31,7 @@ const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   priceBeforeDiscount: null,
   refund: false,
   rate: 1,
+  rateTyped: false,
   quantity: null,
   unitId: null,
   sizeQuantity: null,

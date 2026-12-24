@@ -1,22 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { deleteMany, restoreMany } from './many-transactions'
 import type { WriteTx } from './migrations'
 import { saveRate } from './rates'
 import { testDb } from './test-db'
 import { addToReceipt, startReceipt } from './receipts'
-import {
-  addTransaction,
-  changeTransaction,
-  deleteTransaction,
-  transactionsOfMonthQuery,
-  type TransactionDraft,
-} from './transactions'
+import { transactionsOfMonthQuery } from './transaction-queries'
+import { addTransaction, changeTransaction, undoAdd, type TransactionDraft } from './transactions'
 import {
   addTransfer,
   changeTransfer,
-  deleteTransfer,
-  restoreTransfer,
-  transferIdOf,
   transactionsWithTransferPartsQuery,
   type TransferChange,
 } from './transfers'
@@ -238,8 +231,13 @@ describe('adding an exchange', () => {
     const { out, into } = await addTransfer(draft(exchange))
 
     expect(await allRows()).toEqual([out, into])
-    expect(out).toMatchObject({ wallet_id: 'dollars', amount: -10_000, rate: 19.2 })
-    expect(into).toMatchObject({ wallet_id: 'cash', amount: 195_000, rate: 1 })
+    expect(out).toMatchObject({
+      wallet_id: 'dollars',
+      amount: -10_000,
+      rate: 19.2,
+      rate_typed: 0,
+    })
+    expect(into).toMatchObject({ wallet_id: 'cash', amount: 195_000, rate: 1, rate_typed: 0 })
     expect(into.transfer_id).toBe(out.transfer_id)
   })
 
@@ -609,7 +607,7 @@ describe('deleting a transfer', () => {
     const balancesBefore = await balances()
 
     const { out } = await addWithFee()
-    await deleteTransfer(out.transfer_id!)
+    await deleteMany([out.id])
 
     expect(await everything()).toEqual(before)
     expect(await balances()).toEqual(balancesBefore)
@@ -630,9 +628,9 @@ describe('deleting a transfer', () => {
     expect(before.rows).toMatchObject([{ amount: -10_000 }, { amount: 195_000 }, { amount: -500 }])
     expect(before.tags).toHaveLength(4)
 
-    const deleted = await deleteTransfer(out.transfer_id!)
+    const deleted = await deleteMany([out.id])
     await tx.execute("UPDATE rates SET rate = 20 WHERE id = 'r'")
-    await restoreTransfer(deleted)
+    await restoreMany(deleted)
 
     expect(await everything()).toEqual(before)
     expect(await balances()).toEqual(balancesBefore)
@@ -640,8 +638,8 @@ describe('deleting a transfer', () => {
 
   it('is refused when the transfer has gone', async () => {
     const { out } = await addWithFee()
-    await deleteTransfer(out.transfer_id!)
-    await expect(deleteTransfer(out.transfer_id!)).rejects.toThrow('The transfer no longer exists.')
+    await deleteMany([out.id])
+    await expect(deleteMany([out.id])).rejects.toThrow('The transaction no longer exists.')
   })
 
   it.each([
@@ -650,10 +648,10 @@ describe('deleting a transfer', () => {
     ['a tag has gone', "DELETE FROM tags WHERE id = 'gift'", 'The tag no longer exists'],
   ])('is not undone when %s', async (_name, change, words) => {
     const { out } = await addWithFee()
-    const deleted = await deleteTransfer(out.transfer_id!)
+    const deleted = await deleteMany([out.id])
     await tx.execute(change)
 
-    const failure = restoreTransfer(deleted)
+    const failure = restoreMany(deleted)
     await expect(failure).rejects.toThrow(IntegrityError)
     await expect(failure).rejects.toThrow(words)
     expect(await everything()).toEqual({ rows: [], tags: [] })
@@ -661,37 +659,29 @@ describe('deleting a transfer', () => {
 
   it.each(['cash', 'home'])('is not undone when the wallet %s is archived since', async (id) => {
     const { out } = await addWithFee()
-    const deleted = await deleteTransfer(out.transfer_id!)
+    const deleted = await deleteMany([out.id])
     await saveWallet({ id, name: id, currency: 'TMT', openingBalance: 0 })
     await archiveWallet(id)
 
-    await expect(restoreTransfer(deleted)).rejects.toThrow(`“${id}” is archived`)
+    await expect(restoreMany(deleted)).rejects.toThrow(`“${id}” is archived`)
     expect(await everything()).toEqual({ rows: [], tags: [] })
-  })
-
-  it('starts from the id of any of its rows', async () => {
-    const { out, into, fee } = await addWithFee()
-    const { id } = await addTaxi()
-
-    for (const row of [out, into, fee!]) {
-      expect(await transferIdOf(row.id)).toBe(out.transfer_id)
-    }
-    expect(await transferIdOf(id)).toBeUndefined()
-    expect(await transferIdOf('gone')).toBeUndefined()
   })
 })
 
 describe.each(['out', 'into', 'fee'] as const)(
   'the ordinary functions, given the %s row',
   (part) => {
-    async function idOf() {
+    async function rowOf() {
       const added = await addTransfer(draft({ fee: 500 }))
-      return added[part]!.id
+      return added[part]!
+    }
+    async function idOf() {
+      const { id } = await rowOf()
+      return id
     }
 
     it('do not delete it alone', async () => {
-      const id = await idOf()
-      const failure = deleteTransaction(id)
+      const failure = undoAdd(await rowOf())
       await expect(failure).rejects.toThrow(IntegrityError)
       await expect(failure).rejects.toThrow('A part of a transfer cannot be deleted alone.')
       expect(await allRows()).toHaveLength(3)

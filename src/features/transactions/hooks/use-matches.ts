@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { findQuery } from '@/db/find'
-import { listedByIdsQuery } from '@/db/transactions'
+import { listedByIdsQuery } from '@/db/transaction-queries'
 import { useLiveAnswer } from '@/db/use-live-query'
 import { drawnMatches } from '../logic/drawn-matches'
 import { filteredWallet, type Filter } from '../logic/filters'

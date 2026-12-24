@@ -13,6 +13,8 @@ export interface ListedTransaction extends QuantityOrNone, PeriodOrNone, Origina
   /** Signed minor units of the wallet's currency. */
   amount: number
   rate: number
+  /** 1 when the user typed the rate. 0 or null when it came from the rate list. */
+  rateTyped: number | null
   categoryId: string | null
   itemId: string | null
   /** Its item is `itemId`. */

@@ -17,7 +17,7 @@ const deleteSelectedRow = vi.hoisted(() => vi.fn())
 const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
-vi.mock('./utils/edit-cell', () => ({ stepReceiptDate }))
+vi.mock('./utils/edit-slip', () => ({ stepReceiptDate }))
 vi.mock('./utils/delete-transaction', () => ({ deleteCurrent, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 const open = vi.hoisted(() => ({
@@ -34,7 +34,7 @@ const rows = vi.hoisted(() => ({
   query: {},
   stored: [] as { id: string; receiptId: string | null; transferId?: string }[],
 }))
-vi.mock('@/db/transactions', () => ({ transactionsByIdsQuery: () => rows.query }))
+vi.mock('@/db/transaction-queries', () => ({ transactionsByIdsQuery: () => rows.query }))
 vi.mock('@/db/find', () => ({}))
 vi.mock('@/db/many-transactions', () => ({}))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))

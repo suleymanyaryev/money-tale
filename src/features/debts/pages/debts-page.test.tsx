@@ -18,7 +18,7 @@ import { DebtsPage } from './debts-page'
 // The live queries need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   balances: undefined as unknown[] | undefined,
-  rates: [] as { currency: string; rate: number }[],
+  rates: [] as { currency: string; rate: number; startDate: string }[],
   people: [] as { id: string; name: string }[],
   history: new Map<string, unknown[]>(),
   wallets: [] as { id: string; name: string; currency: string; archived: number }[],
@@ -137,7 +137,7 @@ beforeEach(() => {
   addTransaction.mockReset().mockResolvedValue({ id: 'repayment' })
   undoAdd.mockReset().mockResolvedValue()
   useUndoStore.setState({ message: undefined })
-  stored.rates = [{ currency: 'USD', rate: 19.5 }]
+  stored.rates = [{ currency: 'USD', rate: 19.5, startDate: '2026-01-01' }]
   useChosenPerson.setState({ chosen: undefined })
 })
 afterEach(cleanup)

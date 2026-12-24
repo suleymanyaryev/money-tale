@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
 import { useGrid } from '../stores/grid'
-import { editCell } from '../utils/edit-cell'
+import { editSlip } from '../utils/edit-slip'
 import { CellEditor } from './cell-editor'
 
 interface SlipFieldProps {
@@ -55,7 +55,7 @@ export function SlipField({
     }
     // An untouched text may be older than a save that came through since, so it is not kept.
     if (end.text !== editing?.text || (rejection && key?.key === 'Enter')) {
-      void editCell(row, field, end, lists)
+      void editSlip(row, field, end, lists)
     }
     if (last && key?.key === 'Enter') {
       edit(end.text)

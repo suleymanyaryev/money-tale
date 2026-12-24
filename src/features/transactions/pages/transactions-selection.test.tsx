@@ -5,7 +5,6 @@ import {
   changed,
   chips,
   comeBack,
-  deletion,
   exchange,
   field,
   focused,
@@ -381,7 +380,10 @@ describe('deleting the selection', () => {
       stored.rows = stored.rows.filter(({ id }) => !ids.includes(id))
       changed.tell()
       return Promise.resolve({
-        transactions: rows.map(({ id }) => ({ row: { id }, receipt: undefined })),
+        transactions: rows.map(({ id, receiptId }) => ({
+          row: { id, receipt_id: receiptId },
+          receipt: undefined,
+        })),
         transfers: [],
       })
     })
@@ -433,6 +435,40 @@ describe('deleting the selection', () => {
     expect(useUndoStore.getState().message?.text).toBe('1,234 transactions deleted.')
   })
 
+  it('unfolds the receipt of every line that undo brings back', async () => {
+    stored.rows = [
+      receiptLine('tea', 1, 'tea'),
+      receiptLine('milk', 2, 'milk'),
+      row('soap', '2026-11-01', '', { receiptId: 'r2', position: 1 }),
+    ]
+    useList.setState({ month: '2026-11' })
+    const before = stored.rows
+    stored.restoreMany.mockImplementation(() => {
+      stored.rows = before
+      changed.tell()
+      return Promise.resolve()
+    })
+    const { user } = await open()
+    expect(listed()).toEqual([])
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}d`)
+    await act(() => useUndoStore.getState().message!.action!())
+    expect(listed()).toEqual(['tea', 'milk', 'soap'])
+  })
+
+  it('says that a transfer is deleted when it is the only one', async () => {
+    stored.rows = exchange()
+    useList.setState({ month: '2026-11' })
+    stored.deleteMany.mockResolvedValue({
+      transactions: [],
+      transfers: [{ rows: [{ id: 'out' }, { id: 'into' }, { id: 'fee' }] }],
+    })
+    const { user } = await open()
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}d`)
+    expect(messageText()).toBe('Transfer deleted.')
+  })
+
   it('keeps the selection when the database refuses', async () => {
     stored.deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
     const { user } = await open()
@@ -447,7 +483,6 @@ describe('a delete that is still running', () => {
   beforeEach(() => {
     stored.rows = [row('a', '2026-12-18', 'ride a'), row('b', '2026-12-17', 'ride b')]
     stored.changeMany.mockReset()
-    deletion().mockReset()
   })
 
   it.each<[string, (user: User) => Promise<void>]>([
@@ -474,7 +509,6 @@ describe('a delete that is still running', () => {
     const refused = new IntegrityError('The transaction no longer exists.')
     stored.deleteMany.mockRejectedValue(refused)
     stored.changeMany.mockRejectedValue(refused)
-    deletion().mockRejectedValue(refused)
     const { user } = await open()
     await user.click(ride('a'))
     await user.keyboard(`${prefix}a`)
@@ -487,20 +521,18 @@ describe('a delete that is still running', () => {
     })
     expect(stored.deleteMany).toHaveBeenCalledOnce()
     expect(stored.changeMany).not.toHaveBeenCalled()
-    expect(deletion()).not.toHaveBeenCalled()
   })
 
   it('is not run over by another of the same single transaction', async () => {
     stored.rows = [row('a', '2026-12-18', 'ride a')]
     const first = held<object>()
-    deletion().mockReturnValueOnce(first.promise as never)
-    deletion().mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
+    stored.deleteMany.mockReturnValueOnce(first.promise)
+    stored.deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
     const { user } = await open()
     await user.click(ride('a'))
     await user.keyboard(`${prefix}d${prefix}d`)
-    stored.rows = []
-    await first.answer({ row: { id: 'a' } })
-    expect(deletion()).toHaveBeenCalledOnce()
+    await first.answer(gone('a'))
+    expect(stored.deleteMany).toHaveBeenCalledOnce()
     expect(useUndoStore.getState().message).toMatchObject({
       text: 'Transaction deleted.',
       action: expect.any(Function) as unknown,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellText, readCell, shownColumns, typedName, type GridRow } from './cell-value'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 
 const rates: RateList = {
   main: 'TMT',
@@ -61,6 +61,7 @@ const baseRow: GridRow = {
   priceBeforeDiscount: null,
   refund: false,
   rate: null,
+  rateTyped: false,
   quantity: null,
   unitId: null,
   sizeQuantity: null,
@@ -69,6 +70,16 @@ const baseRow: GridRow = {
   periodEnd: null,
   originalAmount: null,
   originalCurrency: null,
+}
+
+/** A saved row with a category, so a missing `?` in More clears "to finish". */
+const filed = {
+  saved: true,
+  itemId: null,
+  productId: null,
+  categoryId: 'taxi',
+  quantity: null,
+  unitId: null,
 }
 
 describe('reading a cell', () => {
@@ -199,7 +210,7 @@ describe('reading a cell', () => {
         rate: null,
       },
     })
-    expect(readCell('more', 'date:12-17', lists)).toEqual({
+    expect(readCell('more', 'date:12-17', lists, filed)).toEqual({
       ok: true,
       change: {
         date: '2026-12-17',
@@ -227,7 +238,7 @@ describe('reading a cell', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '', lists)).toEqual({
+    expect(readCell('more', '', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -379,7 +390,7 @@ describe('reading a cell', () => {
   })
 
   it('reads shop:Name in the More cell beside ? and date:, and clears the shop when it is missing', () => {
-    expect(readCell('more', 'shop:ak_gaya', lists)).toEqual({
+    expect(readCell('more', 'shop:ak_gaya', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -422,7 +433,7 @@ describe('reading a cell', () => {
   })
 
   it('reads was: in the More cell beside the others, and clears the price when it is missing', () => {
-    expect(readCell('more', 'was:210', lists)).toEqual({
+    expect(readCell('more', 'was:210', lists, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -638,6 +649,7 @@ describe('the text of a cell', () => {
     priceBeforeDiscount: null,
     refund: false,
     rate: null,
+    rateTyped: false,
     quantity: null,
     unitId: null,
     sizeQuantity: null,
@@ -759,15 +771,24 @@ describe('the refund mark in the More cell', () => {
 
 describe('the rate of a row', () => {
   const inDollars = { ...lists, currency: 'USD' as const, batchDate: '2026-12-18' }
-  const typed = { ...baseRow, rate: 19.5 }
+  const typed = { ...baseRow, rate: 19.5, rateTyped: true }
 
-  it('is written in More only when it is not the one of the list for the day of the row', () => {
+  it('is written in More only when it was typed, also when it equals the list', () => {
     expect(cellText({ ...typed, toFinish: true }, 'more', inDollars)).toBe('rate:19.5 ?')
-    expect(cellText({ ...typed, rate: 19.2 }, 'more', inDollars)).toBe('')
-    expect(cellText({ ...typed, rate: 19.2, date: '2026-12-21' }, 'more', inDollars)).toBe(
-      'date:2026-12-21 rate:19.2',
+    expect(cellText({ ...typed, rate: 19.2 }, 'more', inDollars)).toBe('rate:19.2')
+    expect(cellText({ ...typed, rateTyped: false }, 'more', inDollars)).toBe('')
+  })
+
+  it('from the list is left as it is by a More with no rate, on a saved row', () => {
+    const listed = { ...typed, rateTyped: false }
+    expect(readCell('more', '?', inDollars, listed)).not.toHaveProperty('change.rate')
+    expect(readCell('more', '?', { ...inDollars, onReceipt: true }, listed)).not.toHaveProperty(
+      'change.rate',
     )
-    expect(cellText({ ...typed, rate: 1 }, 'more', { ...lists, batchDate: '2026-12-18' })).toBe('')
+    expect(readCell('more', 'rate:19,5', inDollars, listed)).toMatchObject({
+      change: { rate: 19.5 },
+    })
+    expect(readCell('more', '?', inDollars, typed)).toMatchObject({ change: { rate: null } })
   })
 
   it('is read from More, and a missing one asks for the one of the list', () => {
@@ -804,6 +825,18 @@ describe('the rate of a row', () => {
   })
 })
 
+describe('a More cell with no `?`', () => {
+  it('leaves "to finish" on a saved row with no category, and clears it on any other', () => {
+    const toFinishOf = (row: typeof filed | GridRow) => {
+      const reading = readCell('more', 'was:5', lists, row)
+      return reading.ok && reading.change.toFinish
+    }
+    expect(toFinishOf(baseRow)).toBeUndefined()
+    expect(toFinishOf(filed)).toBe(false)
+    expect(toFinishOf({ ...baseRow, saved: false })).toBe(false)
+  })
+})
+
 describe('the More cell of a receipt line', () => {
   const onReceipt = { ...lists, onReceipt: true }
 
@@ -831,7 +864,7 @@ describe('the More cell of a receipt line', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '', onReceipt)).toEqual({
+    expect(readCell('more', '', onReceipt, filed)).toEqual({
       ok: true,
       change: {
         toFinish: false,
@@ -908,19 +941,19 @@ describe('the More cell with Event and Note folded into it', () => {
         rate: null,
       },
     })
-    expect(readCell('more', '^ramadan_2026', folded)).toEqual({
+    expect(readCell('more', '^ramadan_2026', folded, filed)).toEqual({
       ok: true,
       change: { ...nothing, eventId: 'ramadan' },
     })
-    expect(readCell('more', ';airport', folded)).toEqual({
+    expect(readCell('more', ';airport', folded, filed)).toEqual({
       ok: true,
       change: { ...nothing, note: 'airport' },
     })
-    expect(readCell('more', '', folded)).toEqual({ ok: true, change: nothing })
+    expect(readCell('more', '', folded, filed)).toEqual({ ok: true, change: nothing })
   })
 
   it('takes a date and a shop on a receipt line only as words of the note', () => {
-    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt)).toEqual({
+    expect(readCell('more', '^ramadan_2026 ; ask shop:bereket', onReceipt, filed)).toEqual({
       ok: true,
       change: { ...nothing, eventId: 'ramadan', note: 'ask shop:bereket', shopId: undefined },
     })
@@ -1229,7 +1262,7 @@ describe('the quantity cells', () => {
     expect(read('quantity', '', packs)).toEqual(kept(nothing))
   })
 
-  describe.each(['qty', 'quantity'] as const)('a number alone in %s', (field) => {
+  describe.each(['qty', 'quantity'] as const)('the usual unit and size in %s', (field) => {
     const usual = { unitId: 'unit-pack', sizeQuantity: 3000, sizeUnitId: 'kg' }
     const none = { unitId: null, sizeQuantity: null, sizeUnitId: null }
     const withUsual = {
@@ -1265,6 +1298,35 @@ describe('the quantity cells', () => {
         expect(typed({ saved, itemId: null })).toEqual(kept({ quantity: 3000 }))
       },
     )
+
+    const persil = { itemId: 'powder', productId: 'persil' }
+    const typedWhole = (text: string, row: Partial<GridRow>) =>
+      readCell(field, text, withUsual, { ...baseRow, ...nothing, ...persil, ...row })
+    const onePack = { quantity: 1000, unitId: 'unit-pack', sizeQuantity: null, sizeUnitId: null }
+
+    it.each([true, false])(
+      'gives a first quantity in the usual unit the usual size, saved: %s',
+      (saved) => {
+        expect(typedWhole('1 pack', { saved })).toEqual(kept({ ...onePack, ...usual }))
+      },
+    )
+
+    it('gives it also to a unit that waits for its quantity', () => {
+      const waiting = { ...usual, saved: false }
+      expect(typedWhole('1 pack', waiting)).toEqual(kept({ ...onePack, ...usual }))
+    })
+
+    it('keeps a typed size, and gives another unit none', () => {
+      expect(typedWhole('1 pack (5 kg)', {})).toEqual(
+        kept({ ...onePack, sizeQuantity: 5000, sizeUnitId: 'kg' }),
+      )
+      expect(typedWhole('1 box', {})).toEqual(kept({ ...onePack, unitId: 'unit-box' }))
+    })
+
+    it('fills no size when a quantity that is there is edited', () => {
+      const bought = { quantity: 2000, unitId: 'unit-pack' }
+      expect(typedWhole('1 pack', bought)).toEqual(kept(onePack))
+    })
 
     it('fills nothing for a product made just now, which the lists may not have yet', () => {
       expect(typed({ itemId: 'powder', productId: 'new' })).toEqual(kept({ quantity: 3000 }))

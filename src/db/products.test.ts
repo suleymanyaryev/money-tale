@@ -330,4 +330,23 @@ describe('an item with products', () => {
     expect(await stored(dove.id)).toMatchObject({ item_id: soap.id })
     expect(await transactions()).toEqual(before)
   })
+
+  it('leaves a product that was moved to a third item since, with its transactions', async () => {
+    const soap = await addItem('Soap')
+    const bleach = await addItem('Bleach')
+    const persil = await addProduct({ name: 'Persil', itemId: powder })
+    const domestos = await addProduct({ name: 'Domestos', itemId: powder })
+    const washed = await addTransaction(powder, persil.id)
+    const cleaned = await addTransaction(powder, domestos.id)
+    const { row, move } = await mergeItem(powder, soap.id)
+    await saveProduct(domestos.id, { itemId: bleach.id })
+
+    await restoreItem(row, move)
+    expect(await stored(persil.id)).toMatchObject({ item_id: powder })
+    expect(await stored(domestos.id)).toMatchObject({ item_id: bleach.id })
+    expect(await transactions()).toEqual({
+      [washed]: [powder, persil.id],
+      [cleaned]: [bleach.id, domestos.id],
+    })
+  })
 })

@@ -24,15 +24,11 @@ import {
   type RemovedReceipt,
 } from './receipt-rows'
 import type { Database } from './schema'
+import { personIdsColumn, refundSql, tagIdsColumn, transactionColumns } from './transaction-queries'
+import { readTransaction, readWallet, writeRow } from './transaction-rows'
 import {
   debtOnReceipt,
   insertTransaction,
-  personIdsColumn,
-  readTransaction,
-  readWallet,
-  refundSql,
-  tagIdsColumn,
-  transactionColumns,
   updateTransaction,
   type TransactionDraft,
 } from './transactions'
@@ -312,13 +308,16 @@ export async function undoAddToReceipt({ before, after }: AddedIn) {
     if (before.shop_id) {
       await assertExists(tx, 'shops', before.shop_id, 'The shop')
     }
-    await tx.execute('UPDATE transactions SET date = ?, rate = ?, shop_id = ? WHERE id = ?', [
-      before.date,
-      before.rate,
-      before.shop_id,
-      before.id,
-    ])
-    await writePlace(tx, before.id)
+    await writeRow(tx, {
+      ...now,
+      date: before.date,
+      rate: before.rate,
+      rate_typed: before.rate_typed,
+      shop_id: before.shop_id,
+      receipt_id: null,
+      position: null,
+      updated_at: new Date().toISOString(),
+    })
     await removeIfEmpty(tx, after.receipt_id!)
   })
 }

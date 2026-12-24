@@ -124,6 +124,7 @@ Money details:
 
 | Column | Type | Meaning |
 |---|---|---|
+| `rate_typed` | integer | `1` when the user typed `rate`; `0` or empty when it came from the rate list |
 | `price_before_discount` | integer | optional; signed like `amount` |
 | `original_amount` | integer | optional; minor units of `original_currency`, signed like `amount` |
 | `original_currency` | text | optional; filled together with `original_amount`, and never the wallet's currency |
@@ -162,7 +163,7 @@ What a row may hold, by kind (kept by `src/db`):
 | Kind | Known by | Never has |
 |---|---|---|
 | Ordinary | a category the user manages, or Commission picked by hand | `transfer_id` |
-| Transfer half | category Transfer and a `transfer_id` | item, product, quantity, shop, event, people, discount, original amount, period, receipt, "to finish" mark |
+| Transfer half | category Transfer and a `transfer_id` | item, product, quantity, shop, event, people, discount, original amount, period, receipt, "to finish" mark, typed rate |
 | Fee | category Commission and a `transfer_id` | the same as a transfer half, and no tags or note |
 | Debt transaction | category Debt and exactly one person | item, product, quantity, shop, event, discount, period, receipt, refund mark, "to finish" mark, typed rate |
 | Correction | category Correction | receipt, `transfer_id` |
@@ -320,7 +321,7 @@ A person has no mark for "single person, group or organisation". Nothing in vers
 | `created_at` | text | time |
 | `updated_at` | text | time |
 
-A new transaction copies the rate valid on its date into its own `rate`, unless a rate is typed on it. Changing or deleting a row here never changes a transaction.
+A new transaction copies the rate valid on its date into its own `rate`, unless a rate is typed on it, which `rate_typed` notes. Changing or deleting a row here never changes a transaction.
 
 ## Imports
 

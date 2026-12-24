@@ -29,7 +29,6 @@ import { TransactionsPage } from './transactions-page'
 const queries = vi.hoisted(() => ({
   wallets: {},
   categories: {},
-  rates: {},
   listedRates: {},
   items: {},
   products: {},
@@ -46,7 +45,6 @@ const queries = vi.hoisted(() => ({
 const stored = vi.hoisted(() => ({
   wallets: [] as unknown[],
   categories: [] as unknown[],
-  rates: [] as unknown[],
   listedRates: [] as unknown[],
   items: [] as unknown[],
   products: [] as unknown[],
@@ -171,9 +169,7 @@ vi.mock('@/db/settings', () => ({
 }))
 const addTransaction = vi.hoisted(() => vi.fn())
 const changeTransaction = vi.hoisted(() => vi.fn())
-const deleteTransaction = vi.hoisted(() => vi.fn())
-const restoreTransaction = vi.hoisted(() => vi.fn())
-vi.mock('@/db/transactions', () => ({
+vi.mock('@/db/transaction-queries', () => ({
   transactionsOfMonthQuery: (month: string, walletId?: string) => ({ month, walletId }),
   transactionsByIdsQuery: (ids: string[]) => ({ ids }),
   listedByIdsQuery: vi.fn(),
@@ -181,26 +177,17 @@ vi.mock('@/db/transactions', () => ({
   lastCategoryOfProductsQuery: queries.lastProductCategories,
   lastUnitOfItemsQuery: queries.lastUnits,
   purchasesQuery: (purchasesOf: string) => ({ purchasesOf }),
-  addTransaction,
-  changeTransaction,
-  deleteTransaction,
-  restoreTransaction,
 }))
+vi.mock('@/db/transactions', () => ({ addTransaction, changeTransaction }))
 const addTransfer = vi.hoisted(() => vi.fn())
 const changeTransfer = vi.hoisted(() => vi.fn())
-const deleteTransfer = vi.hoisted(() => vi.fn())
-const restoreTransfer = vi.hoisted(() => vi.fn())
-vi.mock('@/db/many-transactions', () => ({}))
+const deleteMany = vi.hoisted(() => vi.fn())
+const restoreMany = vi.hoisted(() => vi.fn())
+vi.mock('@/db/many-transactions', () => ({ deleteMany, restoreMany }))
 vi.mock('@/db/transfers', () => ({
   transactionsWithTransferPartsQuery: (partIds: string[]) => ({ partIds }),
   addTransfer,
   changeTransfer,
-  deleteTransfer,
-  restoreTransfer,
-  transferIdOf: (id: string) => {
-    const row = stored.rows?.find((found) => found.id === id)
-    return Promise.resolve(row && 'transferId' in row ? row.transferId : undefined)
-  },
 }))
 const receipts = vi.hoisted(() => ({
   startReceipt: vi.fn(),
@@ -244,7 +231,6 @@ vi.mock('@/db/categories', () => ({ categoriesQuery: queries.categories }))
 const saveRate = vi.hoisted(() => vi.fn())
 vi.mock('@/db/rates', () => ({
   saveRate,
-  ratesValidOnQuery: () => queries.rates,
   ratesQuery: queries.listedRates,
 }))
 const readLastBackup = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>())
@@ -323,6 +309,7 @@ function saved(
     walletId: input.walletId,
     amount: sign * input.amount,
     rate: input.rate ?? 1,
+    rateTyped: input.rate ? 1 : 0,
     categoryId: input.categoryId,
     itemId: input.itemId ?? null,
     productId: input.productId ?? null,
@@ -349,6 +336,9 @@ function saved(
 
 const isHalf = (row: object) => 'categoryId' in row && row.categoryId === 'transfer'
 
+const transferOf = (row: object) =>
+  'transferId' in row ? (row.transferId as string | null) : undefined
+
 /** Returns what closing does: the id of what was open, or its header before the first line. */
 function leaveOpenReceipt() {
   const open = stored.openReceipt
@@ -374,7 +364,7 @@ const removedReceipt = (was: OpenReceipt | undefined) =>
 beforeEach(() => {
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
-  stored.rates = []
+  stored.listedRates = []
   stored.items = [
     { id: 'potato', name: 'Potato', parentId: null },
     { id: 'bread', name: 'Bread', parentId: null },
@@ -617,21 +607,6 @@ beforeEach(() => {
     live.changed()
     return Promise.resolve(Boolean(was.openReceipt?.id))
   }
-  deleteTransaction.mockReset().mockImplementation((id: string) => {
-    const was = before()
-    const row = stored.rows!.find((found) => found.id === id)
-    stored.rows = stored.rows!.filter((found) => found.id !== id)
-    dropEmptyReceipt()
-    live.changed()
-    return Promise.resolve({
-      row: { receipt_id: row && 'receiptId' in row ? row.receiptId : null },
-      receipt: removedReceipt(was.openReceipt),
-      was,
-    })
-  })
-  restoreTransaction
-    .mockReset()
-    .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
   changeTransfer
     .mockReset()
     .mockImplementation((transferId: string, change: TransferFieldChange) => {
@@ -688,17 +663,33 @@ beforeEach(() => {
       live.changed()
       return Promise.resolve({ out: halves[0], into: halves[1] })
     })
-  deleteTransfer.mockReset().mockImplementation((transferId: string) => {
+  deleteMany.mockReset().mockImplementation((ids: string[]) => {
     const was = before()
-    stored.rows = stored.rows!.filter(
-      (row) => !('transferId' in row) || row.transferId !== transferId,
+    const transferIds = new Set(
+      stored.rows!.filter((row) => ids.includes(row.id)).flatMap((row) => transferOf(row) ?? []),
     )
+    const isPart = (row: object) => transferIds.has(transferOf(row)!)
+    const gone = stored.rows!.filter((row) => ids.includes(row.id) || isPart(row))
+    stored.rows = stored.rows!.filter((row) => !gone.includes(row))
+    dropEmptyReceipt()
     live.changed()
-    return Promise.resolve({ was, rows: was.rows!.filter((row) => !stored.rows!.includes(row)) })
+    const parts = gone.filter((row) => isPart(row))
+    return Promise.resolve({
+      transactions: gone
+        .filter((row) => !isPart(row))
+        .map((row) => ({
+          row: { id: row.id, receipt_id: 'receiptId' in row ? row.receiptId : null },
+          receipt: removedReceipt(was.openReceipt),
+        })),
+      transfers: parts.length > 0 ? [{ rows: parts }] : [],
+      was,
+    })
   })
-  restoreTransfer
+  restoreMany
     .mockReset()
-    .mockImplementation(({ was }: { was: ReturnType<typeof before> }) => putBack(was))
+    .mockImplementation(async ({ was }: { was: ReturnType<typeof before> }) =>
+      (await putBack(was)) ? was.openReceipt!.id : undefined,
+    )
   receipts.takeOutOfReceipt.mockReset().mockImplementation((id: string) => {
     const was = before()
     const line = stored.rows!.find((row) => row.id === id) as unknown as { receiptId: string }
@@ -745,7 +736,7 @@ beforeEach(() => {
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
   saveLastBackup.mockReset().mockResolvedValue()
   downloadFile.mockReset()
-  useBatch.setState({ ids: [], empty: {}, receipts: [], newLine: undefined, rowsEntered: false })
+  forgetBatch()
   useNextFocus.setState({ part: undefined })
   useReceiptSwitch.setState({
     to: undefined,
@@ -986,7 +977,7 @@ describe('entering a line', () => {
       wallet('cash', 'Cash', 100_000),
       wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
     ]
-    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.listedRates = [{ currency: 'USD', rate: 19.5, startDate: '2026-12-01' }]
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
@@ -1050,6 +1041,7 @@ const entry = (id: string, date: string, walletId: string, amount: number, extra
   walletId,
   amount,
   rate: 1,
+  rateTyped: 0,
   categoryId: null,
   productId: null,
   personIds: '[]',
@@ -1089,7 +1081,7 @@ describe('the list', () => {
       wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
       wallet('old', 'Old', 700, { archived: 1 }),
     ]
-    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.listedRates = [{ currency: 'USD', rate: 19.5, startDate: '2026-12-01' }]
     stored.rows = [
       entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
@@ -1122,7 +1114,7 @@ describe('the list', () => {
   })
 
   it('says which currencies have no rate', () => {
-    stored.rates = []
+    stored.listedRates = []
     render(<TransactionsPage />)
 
     expect(screen.getByLabelText('Balance shown').textContent).toContain('1,050.00 TMT')
@@ -1618,8 +1610,7 @@ describe('a transfer', () => {
       await user.click(rowOf(today, title))
 
       await prefix(user, 'd')
-      expect(deleteTransfer).toHaveBeenCalledExactlyOnceWith('transfer-1')
-      expect(deleteTransaction).not.toHaveBeenCalled()
+      expect(deleteMany).toHaveBeenCalledOnce()
       expect(undoNow().text).toBe('Transfer deleted.')
       expect(listed()).toEqual(before.slice(1))
       const next = rowOf(today, walletId === 'card' ? /−30\.00/ : /−20\.00/).id
@@ -1627,13 +1618,13 @@ describe('a transfer', () => {
       expect(focusedButton()).toBe(next)
 
       await prefix(user, 'u')
-      expect(restoreTransfer).toHaveBeenCalledOnce()
+      expect(restoreMany).toHaveBeenCalledOnce()
       expect(listed()).toEqual(before)
     },
   )
 
   it('says why when it cannot come back', async () => {
-    restoreTransfer.mockRejectedValue(
+    restoreMany.mockRejectedValue(
       new IntegrityError('“Card” is archived. Bring it back to use it.'),
     )
     const user = userEvent.setup()
@@ -2286,6 +2277,32 @@ describe('a product', () => {
     stored.lastUnits = []
   })
 
+  it('keeps its size when its usual unit is typed, so its last price shows', async () => {
+    stored.purchases = [
+      {
+        itemId: 'powder',
+        productId: 'persil',
+        amount: -30_000,
+        currency: 'TMT',
+        quantity: 1000,
+        unitId: 'unit-pack',
+        sizeQuantity: 3000,
+        sizeUnitId: 'kg',
+        shopId: null,
+        date: '2026-12-12',
+        createdAt: '2026-12-12T10:00:00.000Z',
+      },
+    ]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'persil 3kg x1 pack 185')
+
+    expect(box().getByText('1 pack (3 kg)')).toBeTruthy()
+    expect(box().getByText('typed, usual size')).toBeTruthy()
+    expect(screen.getByText('last 300.00/pack, 12 Dec')).toBeTruthy()
+  })
+
   it('is picked in the quick line, fills the rest but the amount, and shows wherever the row does', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -2445,6 +2462,22 @@ describe('a product', () => {
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ ...filled, unitId: 'unit-pack', unitFilled: false }),
     )
+  })
+
+  it('is not told that a unit was typed when the item of a saved row fills it', async () => {
+    stored.products = [...stored.products, { id: 'ariel', name: 'Ariel', itemId: 'powder' }]
+    stored.lastUnits = [{ itemId: 'powder', unitId: 'kg' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'ariel x2 370{Enter}')
+    await prefix(user, '2')
+
+    await user.keyboard('{Enter}washing powder{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      itemId: 'powder',
+      unitId: 'kg',
+      unitFilled: true,
+    })
   })
 
   it('goes from a saved row when another item is picked, and when the cell is emptied', async () => {
@@ -3763,7 +3796,7 @@ describe('the batch grid', () => {
     await prefix(user, '2')
     await prefix(user, 'd')
 
-    expect(deleteTransaction).toHaveBeenCalledWith('t1')
+    expect(deleteMany).toHaveBeenCalledWith(['t1'])
     expect(within(grid()).getAllByRole('row')).toHaveLength(2)
     expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(1)
     expect(undoNow().text).toBe('Transaction deleted.')
@@ -3772,7 +3805,7 @@ describe('the batch grid', () => {
 
     await prefix(user, 'u')
 
-    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(restoreMany).toHaveBeenCalledOnce()
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
     expect(within(grid()).getAllByRole('row')).toHaveLength(3)
     expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
@@ -3799,12 +3832,12 @@ describe('the batch grid', () => {
 
     await user.click(screen.getByRole('button', { name: 'Undo' }))
 
-    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(restoreMany).toHaveBeenCalledOnce()
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
   })
 
   it('says why when a deleted row cannot come back, and leaves it deleted', async () => {
-    restoreTransaction.mockRejectedValue(
+    restoreMany.mockRejectedValue(
       new IntegrityError('“Cash” is archived. Bring it back to use it.'),
     )
     const user = userEvent.setup()
@@ -3820,7 +3853,7 @@ describe('the batch grid', () => {
   })
 
   it('shows what is deleted with no message undone when the database refuses to delete', async () => {
-    deleteTransaction.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
+    deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
@@ -3945,7 +3978,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
   })
 
@@ -4049,7 +4081,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
     expect(grid().textContent).toContain('shop:Ak_gaya')
 
@@ -4063,7 +4094,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
   })
 
@@ -4088,7 +4118,6 @@ describe('the batch grid', () => {
       originalAmount: null,
       originalCurrency: null,
       refund: false,
-      rate: null,
     })
     expect(grid().textContent).not.toContain('was:')
   })
@@ -4187,6 +4216,206 @@ describe('the batch grid', () => {
   })
 })
 
+/** The next new row is written when the test says, and shows later still, as a live query sees it. */
+function holdSave() {
+  const writing = Promise.withResolvers<void>()
+  let row: ReturnType<typeof saved> | undefined
+  addTransaction.mockImplementationOnce((draft: Parameters<typeof saved>[1]) => {
+    row = saved('t1', draft)
+    return writing.promise.then(() => ({ id: 't1' }))
+  })
+  return {
+    finish: () => act(() => Promise.resolve(writing.resolve())),
+    show: () =>
+      act(() => {
+        stored.rows = [...stored.rows!, row!]
+        live.changed()
+      }),
+  }
+}
+
+/** An empty row whose amount was typed, so it is being saved. */
+async function saveNewRow() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  const save = holdSave()
+  await user.keyboard('{Alt>}r{/Alt}')
+  await user.keyboard('lllll5{Enter}')
+  return { user, save }
+}
+
+describe('a new row of the grid while it is saved', () => {
+  it('keeps a second cell in the same transaction when the screen does not show the saved row yet', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    // A pick on a saved transaction leaves its category.
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps a second cell typed while the row is still being written', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps what is being typed in a second cell when the saved row takes the place of the new one', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('llllll{Enter}for ')
+    await save.finish()
+    save.show()
+    await user.keyboard('guests{Tab}')
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { note: 'for guests' })
+    expect(selectedRow().textContent).toContain('for guests')
+    expect(selectedCell().matches(':focus')).toBe(true)
+  })
+
+  it('keeps a second cell that is still under way when the row is swapped', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    const making = Promise.withResolvers<{ id: string; name: string }>()
+    addItem.mockReturnValueOnce(making.promise)
+
+    await user.keyboard('hhhhh{Enter}mango{Tab}')
+    save.show()
+    await act(() => Promise.resolve(making.resolve({ id: 'new-mango', name: 'mango' })))
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'new-mango' })
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+  })
+
+  it('keeps a second cell typed after another row was edited in between', async () => {
+    const { user, save } = await saveNewRow()
+    // It forgets which cell was kept last.
+    await user.keyboard('{Alt>}r{/Alt}')
+
+    await user.keyboard('k{Enter}potato{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(addTransaction).toHaveBeenCalledTimes(1)
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
+  })
+
+  const noOriginal = { originalAmount: null, originalCurrency: null }
+
+  // The database refuses `toFinish: false` on a row with no category.
+  it.each([
+    ['period:2026-10', { periodStart: '2026-10', periodEnd: '2026-10', priceBeforeDiscount: null }],
+    ['was:30', { periodStart: null, periodEnd: null, priceBeforeDiscount: 3000 }],
+  ])('keeps %s typed in More while a row with no category is written', async (typed, kept) => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('lllllll{Enter}')
+    await user.keyboard(typed)
+    await user.keyboard('{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      ...kept,
+      ...noOriginal,
+      shopId: null,
+      refund: false,
+    })
+  })
+
+  it('keeps what More held open over the swap of a row with no category', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('lllllll{Enter}was:30')
+    await save.finish()
+    save.show()
+    await user.keyboard('{Tab}')
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      periodStart: null,
+      periodEnd: null,
+      priceBeforeDiscount: 3000,
+      ...noOriginal,
+      shopId: null,
+      refund: false,
+    })
+  })
+
+  it('fills the unit again for a quantity, as saving drops one that had none', async () => {
+    stored.units = [{ id: 'kg', name: 'kg' }]
+    stored.lastUnits = [{ itemId: 'potato', unitId: 'kg' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const save = holdSave()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('{Enter}potato{Tab}')
+    await user.keyboard('llll{Enter}5{Enter}')
+
+    await user.keyboard('hhhh{Enter}2{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', {
+      quantity: 2000,
+      unitId: 'kg',
+      unitFilled: true,
+    })
+  })
+
+  const reason = 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'
+
+  it('leaves a refused value in its cell, marked with its reason, once the row is saved', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l{Enter}two{Tab}')
+
+    await user.keyboard('lll5{Enter}')
+
+    expect(useBatch.getState()).toMatchObject({ ids: ['t1'], empty: {} })
+    expect(screen.getByTitle(reason).textContent).toBe('two')
+    expect(within(grid()).getByText('not kept')).toBeTruthy()
+  })
+
+  it('marks a value that is refused only after the row was swapped', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    const writing = Promise.withResolvers<object>()
+    changeTransaction.mockReturnValueOnce(writing.promise)
+
+    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    save.show()
+    await act(() => Promise.resolve(writing.reject(new IntegrityError('The item is gone.'))))
+
+    expect(screen.getByTitle('The item is gone.').textContent).toBe('Potato')
+  })
+
+  it('leaves a refused value in its cell on a new line of a receipt', async () => {
+    const user = await startReceiptByKey()
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('l{Enter}two{Tab}')
+
+    await user.keyboard('lll12{Tab}')
+
+    expect(receipts.addReceiptLine).toHaveBeenCalledTimes(1)
+    expect(useBatch.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(screen.getByTitle(reason).textContent).toBe('two')
+    expect(within(receiptLines()[0]!).getByText('not kept')).toBeTruthy()
+  })
+})
+
 describe('a transfer in "Reads as"', () => {
   beforeEach(() => {
     stored.wallets = [
@@ -4249,6 +4478,38 @@ describe('what More refused', () => {
     expect(moreCell().textContent).toBe(inMore)
   })
 
+  it('gives way to the rate kept in the details', async () => {
+    stored.wallets = [wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    stored.listedRates = [{ currency: 'USD', rate: 19.2, startDate: '2026-12-01' }]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.click(valueOf('Rate'))
+    await retype(user, '', '19.5')
+    await prefix(user, 'n')
+    expect(moreCell().textContent).toBe('')
+  })
+
+  it('stays when the event or the note is kept while the grid has their columns', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await prefix(user, '2')
+    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+
+    await user.click(rowOf('Today 18 December 2026', /Taxi/))
+    await user.click(valueOf('Event'))
+    await user.keyboard('{Enter}^Ramadan_2026{Enter}')
+    await user.click(valueOf('Note'))
+    await user.keyboard('{Enter}home{Enter}')
+    await prefix(user, 'n')
+    expect(moreCell().textContent).toBe('was:x')
+  })
+
   it('stays when the details keep what More does not hold', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -4256,6 +4517,69 @@ describe('what More refused', () => {
     await prefix(user, '2')
     await user.keyboard('llllllllllll{Enter}was:x{Enter}hhhhhhh{Enter}30{Enter}')
     expect(moreCell().textContent).toBe('was:x')
+  })
+})
+
+/** Moves by `keys` in the grid, and replaces what the cell there holds. */
+async function retype(user: ReturnType<typeof userEvent.setup>, keys: string, typed: string) {
+  if (keys) {
+    await user.keyboard(keys)
+  }
+  await user.keyboard('{Enter}{Control>}a{/Control}')
+  await user.keyboard(typed)
+  await user.keyboard('{Enter}')
+}
+
+/** A grid with one row of a quantity, selected on its item cell. */
+async function gridWithQuantity() {
+  const user = userEvent.setup()
+  render(<WithCommands />)
+  await user.type(quickLine(), 'potato x2 370{Enter}')
+  await prefix(user, '2')
+  return user
+}
+
+/** After the Last column, which the keys pass over. */
+const amountCell = () => within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')[6]!
+
+describe('a refused value', () => {
+  it('of the amount goes once the price per unit sets the amount', async () => {
+    const user = await gridWithQuantity()
+    await retype(user, 'lllll', '0')
+    expect(amountCell().textContent).toBe('0')
+
+    await retype(user, 'h', '9')
+    expect(amountCell().textContent).toBe('18.00')
+  })
+
+  it('of the price per unit goes once an amount is kept', async () => {
+    const user = await gridWithQuantity()
+    await retype(user, 'llll', '0')
+    expect(quantityCells()[3]).toBe('0')
+
+    await retype(user, 'l', '20')
+    expect(quantityCells()[3]).toBe('10.00')
+  })
+
+  it('of the quantity cell goes once the details keep the quantity', async () => {
+    const user = await gridWithQuantity()
+    await retype(user, 'l', 'x')
+    expect(quantityCells()[0]).toBe('x')
+
+    await user.click(rowOf('Today 18 December 2026', /Potato/))
+    await user.click(valueOf('Quantity'))
+    await retype(user, '', '3 kg')
+    await prefix(user, 'n')
+    expect(quantityCells()[0]).toBe('3')
+  })
+
+  it('stays when what is kept has nothing to do with it', async () => {
+    const user = await gridWithQuantity()
+    await retype(user, 'llllll', 'nope')
+    await retype(user, 'hh', '9')
+    await retype(user, 'hhh', '3')
+    expect(quantityCells()[0]).toBe('3')
+    expect(within(grid()).getAllByRole('row')[1]!.textContent).toContain('nope')
   })
 })
 
@@ -4429,7 +4753,7 @@ describe('deleting from the list', () => {
     render(<WithCommands />)
 
     await prefix(user, 'd')
-    expect(deleteTransaction).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
 
     await prefix(user, '1')
     const id = screen
@@ -4438,7 +4762,7 @@ describe('deleting from the list', () => {
       .id.replace('transaction-', '')
     await prefix(user, 'd')
 
-    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith(id)
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith([id])
   })
 })
 
@@ -4640,6 +4964,24 @@ describe('the offer to make a rate current', () => {
     expect(stored.rows).toBe(rows)
   })
 
+  // Worked back from the rounded amounts, these read as 19.5015 and 19.5008.
+  it.each(['$dollars > $cash 3.33 rate:19.5', '$cash > $dollars 1000 rate:19.5'])(
+    'says and saves the typed rate of %s',
+    async (line) => {
+      stored.listedRates = [{ id: 'r', currency: 'USD', rate: 19.4, startDate: '2026-12-01' }]
+      const user = userEvent.setup()
+      render(<WithCommands />)
+
+      await user.type(quickLine(), line + '{Enter}')
+      expect(undoNow().text).toBe('1 USD = 19.5 TMT (your rate: 19.4). Make it the current rate?')
+
+      await prefix(user, 'u')
+      expect(saveRate).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ currency: 'USD', rate: 19.5 }),
+      )
+    },
+  )
+
   it('is one message with the day when the exchange is saved on another', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -4691,13 +5033,12 @@ describe('the rate of one transaction', () => {
       wallet('cash', 'Cash', 100_000),
       wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
     ]
-    stored.rates = [{ currency: 'USD', rate: 19.2 }]
     stored.listedRates = [
       { currency: 'USD', rate: 19, startDate: '2026-12-01' },
       { currency: 'USD', rate: 19.2, startDate: '2026-12-18' },
     ]
     stored.rows = [
-      entry('typed', '2026-12-18', 'usd', -1000, { rate: 19.5, note: 'lunch' }),
+      entry('typed', '2026-12-18', 'usd', -1000, { rate: 19.5, rateTyped: 1, note: 'lunch' }),
       entry('listed', '2026-12-17', 'usd', -500, { rate: 19, note: 'tea' }),
       entry('main', '2026-12-18', 'cash', -2000, { note: 'bus' }),
     ]
@@ -4742,7 +5083,7 @@ describe('the rate of one transaction', () => {
     expect(within(pane()).getByText(/^5\.00 \$Dollars date:2026-12-17/)).toBeTruthy()
   })
 
-  it('is in the More cell only when it is not the rate of the list for the day of the row', async () => {
+  it('is in the More cell only when it was typed', async () => {
     const user = userEvent.setup()
     useBatch.setState({ ids: ['listed', 'typed'] })
     render(<WithCommands />)
@@ -4795,7 +5136,7 @@ describe('the details pane', () => {
       wallet('card', 'Card', 5000),
       wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
     ]
-    stored.rates = [{ currency: 'USD', rate: 19.5 }]
+    stored.listedRates = [{ currency: 'USD', rate: 19.5, startDate: '2026-12-01' }]
     stored.rows = [
       entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary', itemId: 'potato' }),
@@ -5180,7 +5521,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}')
     await prefix(user, 'd')
 
-    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(focusedButton()).toBe('transaction-b')
     expect(
       within(day('Today 18 December 2026')).queryByRole('button', { name: /airport/ }),
@@ -5190,7 +5531,7 @@ describe('the details pane', () => {
 
     await prefix(user, 'u')
 
-    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(restoreMany).toHaveBeenCalledOnce()
     expect(
       within(day('Today 18 December 2026')).getByRole('button', { name: /airport/ }),
     ).toBeTruthy()
@@ -5748,6 +6089,89 @@ describe('a transfer in the batch grid', () => {
     expect(transferCell('More').textContent).toBe('> $Card fee:5.00 ; new')
   })
 
+  async function editDetails(
+    user: ReturnType<typeof userEvent.setup>,
+    row: RegExp,
+    name: string,
+    typed: string,
+  ) {
+    await user.click(rowOf(today, row))
+    await user.keyboard('{Enter}')
+    await edit(user, name)
+    await user.keyboard('{Control>}a{/Control}')
+    await user.keyboard(typed)
+    await user.keyboard('{Enter}')
+    await prefix(user, 'n')
+  }
+
+  it.each([
+    ['To', '$cash > $card 520', /Cash → Card/, 'Safe', '> $Safe'],
+    ['Amount in', '$cash > $dollars 1950 = 100', /Cash → Dollars/, '110', '> $Dollars = 110.00'],
+    ['Date', '$cash > $card 520', /Cash → Card/, '12-18{Backspace}7', '> $Card'],
+  ])(
+    'gives up what More refused once the details keep %s',
+    async (name, line, row, typed, inMore) => {
+      const user = await entered(line)
+      await prefix(user, '2')
+      await retype(user, 'llll', 'nope')
+      expect(transferCell('More').textContent).toBe('nope')
+
+      await editDetails(user, row, name, typed)
+      expect(transferCell('More').textContent).toContain(inMore)
+    },
+  )
+
+  it('gives up what the details refused once More is kept', async () => {
+    const user = await entered('$cash > $dollars 1950 = 100 fee:5')
+    const row = /Cash → Dollars/
+    await editDetails(user, row, 'To', 'Cash')
+    await editDetails(user, row, 'Amount in', '0')
+    await editDetails(user, row, 'Fee', '0')
+    await editDetails(user, row, 'Date', 'x')
+    await user.click(rowOf(today, row))
+    for (const name of ['To', 'Amount in', 'Fee', 'Date']) {
+      expect(text(name)).toContain(' · ')
+    }
+
+    await user.click(transferCell('More'))
+    await retype(user, '', '> $dollars = 120 fee:7')
+    await user.click(rowOf(today, row))
+    expect(['To', 'Amount in', 'Fee', 'Date'].map((name) => text(name))).toEqual([
+      'Dollars',
+      '120.00 USD',
+      '7.00 TMT',
+      'Fri, 18 Dec 2026',
+    ])
+  })
+
+  it('gives up a note that the details refused once a folded More is kept', async () => {
+    const user = await entered('$cash > $card 520 ; old')
+    act(() => useGrid.setState({ folded: true }))
+    changeTransfer.mockRejectedValueOnce(new IntegrityError('No.'))
+    await editDetails(user, /Cash → Card/, 'Note', 'new')
+    await user.click(rowOf(today, /Cash → Card/))
+    expect(text('Note')).toBe('new · No.')
+
+    await user.click(transferCell('More'))
+    await retype(user, '', '> $card ; newer')
+    await user.click(rowOf(today, /Cash → Card/))
+    expect(text('Note')).toBe('newer')
+  })
+
+  it('keeps what More refused when the note has a column, and what More does not hold', async () => {
+    const user = await entered('$cash > $card 520')
+    await prefix(user, '2')
+    await retype(user, 'llll', 'nope')
+    await editDetails(user, /Cash → Card/, 'Note', 'new')
+    await editDetails(user, /Cash → Card/, 'Tags', '#nope')
+    expect(transferCell('More').textContent).toBe('nope')
+
+    await user.click(transferCell('More'))
+    await retype(user, '', '> $safe')
+    expect(transferCell('More').textContent).toBe('> $Safe')
+    expect(transferCell('Tags').textContent).toBe('#nope')
+  })
+
   it('keeps an edit before a new row is added, and adds none when it is refused', async () => {
     const user = await entered('$cash > $card 520')
     await prefix(user, '2')
@@ -5783,7 +6207,7 @@ describe('a transfer in the batch grid', () => {
     await user.keyboard('lllllj')
 
     await prefix(user, 'd')
-    expect(deleteTransfer).toHaveBeenCalledExactlyOnceWith('transfer-1')
+    expect(deleteMany).toHaveBeenCalledOnce()
     expect(undoNow().text).toBe('Transfer deleted.')
     expect(gridTexts()).toEqual([before[0], before[2]])
     expect(selectedRow().textContent).toContain('−7.00')
@@ -5997,7 +6421,7 @@ describe('a debt transaction in the batch grid', () => {
     await user.keyboard('lllllj')
 
     await prefix(user, 'd')
-    expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith('t2')
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t2'])
     expect(gridTexts()).toEqual([before[0], before[2]])
 
     await prefix(user, 'u')
@@ -6270,8 +6694,8 @@ describe('keys without the prefix', () => {
 
     await user.keyboard('undo the dates now')
 
-    expect(deleteTransaction).toHaveBeenCalledOnce()
-    expect(restoreTransaction).not.toHaveBeenCalled()
+    expect(deleteMany).toHaveBeenCalledOnce()
+    expect(restoreMany).not.toHaveBeenCalled()
     expect(chosen()).toEqual(['transaction-b'])
     expect(focusedButton()).toBe('transaction-b')
     expect(quickLine()).toHaveProperty('value', '')
@@ -6338,8 +6762,8 @@ describe('keys without the prefix', () => {
     await choose(user, /airport/)
     await user.keyboard('du{Enter}du')
 
-    expect(deleteTransaction).not.toHaveBeenCalled()
-    expect(restoreTransaction).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(restoreMany).not.toHaveBeenCalled()
   })
 })
 
@@ -6360,12 +6784,12 @@ describe('deleting and undoing with the prefix', () => {
     await choose(user, /Taxi/)
 
     await prefix(user, 'd')
-    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(chosen()).toEqual(['transaction-b'])
     expect(focusedButton()).toBe('transaction-b')
 
     await prefix(user, 'u')
-    expect(restoreTransaction).toHaveBeenCalledOnce()
+    expect(restoreMany).toHaveBeenCalledOnce()
     expect(within(day('Today 18 December 2026')).getAllByRole('button')).toHaveLength(2)
   })
 
@@ -6377,7 +6801,7 @@ describe('deleting and undoing with the prefix', () => {
 
     await prefix(user, 'd')
 
-    expect(deleteTransaction).toHaveBeenCalledWith('a')
+    expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(focusedButton()).toBe('transaction-b')
   })
 
@@ -6388,7 +6812,7 @@ describe('deleting and undoing with the prefix', () => {
     await prefix(user, '2')
 
     await prefix(user, 'd')
-    expect(deleteTransaction).toHaveBeenCalledWith('t1')
+    expect(deleteMany).toHaveBeenCalledWith(['t1'])
     expect(selectedRow().textContent).toContain('9,000.00')
     expect(selectedCell().matches(':focus')).toBe(true)
 
@@ -6404,7 +6828,7 @@ describe('deleting and undoing with the prefix', () => {
 
     await prefix(user, 'd')
 
-    expect(deleteTransaction).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '')
   })
 })
@@ -6701,6 +7125,20 @@ describe('a receipt', () => {
     expect(addShop).toHaveBeenCalledWith('Teke bazaar')
     expect(field('Shop')).toHaveProperty('value', 'Teke bazaar')
     expect(hasFocus(field('Edit date'))).toBe(true)
+  })
+
+  it('writes a value typed while the name before it is being made after that one', async () => {
+    const made = Promise.withResolvers<{ id: string; name: string }>()
+    addShop.mockReturnValue(made.promise)
+    const user = await startReceiptByKey()
+    await user.keyboard('Teke bazaar{Tab}')
+    await user.click(field('Shop'))
+    await user.keyboard('{Control>}a{/Control}Bereket bazaar{Tab}')
+    await act(async () => {
+      made.resolve({ id: 'teke', name: 'Teke bazaar' })
+      await made.promise
+    })
+    expect(stored.openReceipt).toMatchObject({ shopId: 'bereket' })
   })
 
   it('walks back with Shift+Tab, and on to the grid with Tab', async () => {
@@ -7379,7 +7817,7 @@ describe('a saved receipt', () => {
     // The list stays where it is.
     expect(scrollIntoView).not.toHaveBeenCalled()
     await prefix(user, 'd')
-    expect(deleteTransaction).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
     await user.click(receiptRow())
     expect(isUnfolded()).toBe('true')
   })
@@ -7763,7 +8201,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await prefix(user, 'd')
     await prefix(user, 'r')
     expect(screen.getByLabelText('Date for all')).toBeTruthy()
-    restoreTransaction.mockResolvedValue(true)
+    restoreMany.mockResolvedValue('r2')
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
@@ -7783,12 +8221,12 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    const undoing = Promise.withResolvers<boolean>()
-    restoreTransaction.mockReturnValue(undoing.promise)
+    const undoing = Promise.withResolvers<string>()
+    restoreMany.mockReturnValue(undoing.promise)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')
-    await endsWithNothingSaved(() => undoing.resolve(true))
+    await endsWithNothingSaved(() => undoing.resolve('r2'))
   })
 
   it('goes where the screen says when an undo leaves the receipt closed', async () => {
@@ -7799,7 +8237,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'd')
     await prefix(user, 'r')
-    restoreTransaction.mockResolvedValue(false)
+    restoreMany.mockResolvedValue(undefined)
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')
     await user.keyboard('{Enter}')

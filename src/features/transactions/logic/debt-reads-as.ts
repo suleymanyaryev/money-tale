@@ -1,6 +1,6 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { formatAmount } from '@/shared/money/money'
-import type { RateList } from './list-rate'
+import type { RateList } from '@/shared/money/list-rate'
 import { peopleText, type MarkerNames } from './marker-text'
 import { shownOriginalAmount } from './original-amount'
 import type { QuickLineReading } from './quick-line'
@@ -19,7 +19,7 @@ const directionTexts = {
 }
 
 function debtAmountRow(
-  { amount, currency, direction }: NonNullable<QuickLineReading['fields']>,
+  { currency, values: { amount, direction } }: NonNullable<QuickLineReading['fields']>,
   personName: string | undefined,
 ): ReadsAsField {
   if (amount === undefined) {
@@ -43,7 +43,11 @@ export function debtRows(
   { people, tags }: MarkerNames,
   rates: RateList,
 ): ReadsAsField[] {
-  const { personIds, walletId, walletSource, tagIds, currency, date, dateSource, note } = fields
+  const {
+    currency,
+    values: { personIds, walletId, tagIds, date, note, originalAmount },
+    sources: { walletSource, dateSource },
+  } = fields
   const [person, second] = personIds.map((wanted) => people.find(({ id }) => id === wanted)?.name)
   const personSource = person ? 'typed' : ''
   return [
@@ -61,9 +65,9 @@ export function debtRows(
       source: walletSource === 'typed' ? 'typed, this line' : readsAsSources[walletSource],
     },
     ...missingRateRows([currency], date, rates),
-    ...(fields.originalAmount === null
+    ...(originalAmount === null
       ? []
-      : [{ field: 'Original amount', value: shownOriginalAmount(fields), source: 'typed' }]),
+      : [{ field: 'Original amount', value: shownOriginalAmount(fields.values), source: 'typed' }]),
     tagsRow(tagIds, tags),
     dateRow(date, dateSource),
     noteRow(note),

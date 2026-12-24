@@ -1,4 +1,5 @@
-import type { QuickLineReading, TransactionLine } from './quick-line'
+import type { QuickLineReading } from './quick-line'
+import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
 
 export function lineAt(text: string, cursor: number) {

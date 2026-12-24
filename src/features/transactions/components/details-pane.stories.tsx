@@ -19,6 +19,7 @@ const row: ListedTransaction = {
   walletId: 'cash',
   amount: -2000,
   rate: 1,
+  rateTyped: 0,
   categoryId: 'taxi',
   itemId: 'ride',
   productId: null,
@@ -292,7 +293,7 @@ export const OtherCurrency = meta.story({
 })
 
 export const ATypedRate = meta.story({
-  args: { row: { ...row, walletId: 'dollars', rate: 19.5 } },
+  args: { row: { ...row, walletId: 'dollars', rate: 19.5, rateTyped: 1 } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('rowheader', { name: 'Rate' })).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '19.5' })).toBeVisible()

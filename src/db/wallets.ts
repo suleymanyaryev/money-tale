@@ -6,7 +6,7 @@ import { assertExists, assertUnique } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
-import { insertRow, newRow, readWallet } from './transactions'
+import { insertRow, newRow, readWallet } from './transaction-rows'
 
 /** The balance is the opening balance plus the wallet's transactions, worked out here, never stored. */
 export const walletsQuery = db

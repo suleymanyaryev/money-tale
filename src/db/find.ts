@@ -10,7 +10,7 @@ import { parseAmount } from '@/shared/money/money'
 import { db, powerSync } from './database'
 import { personLinks, tagLinks } from './links'
 import type { Database } from './schema'
-import { linkedColumn, refundSql } from './transactions'
+import { linkedColumn, refundSql } from './transaction-queries'
 
 /**
  * A name is held by its id, an amount as typed, a date as a day or a month, and a period as

@@ -13,6 +13,8 @@ export interface TransferLine {
   amountOut: number
   /** Unsigned minor units of the to wallet's currency, for an exchange. */
   amountIn: number | null
+  /** Of an exchange, only for the offer to make it current: the transfer does not store it. */
+  typedRate?: number
   /** In the from wallet's currency too. */
   fee?: number
   tagIds: string[]
@@ -205,6 +207,7 @@ export function readTransfer({
       toWalletId: to.id,
       amountOut,
       amountIn: amountIn ?? null,
+      typedRate: pieces.find((piece) => piece.kind === 'rate')?.rate,
       fee,
       tagIds: tags.ids,
       note,

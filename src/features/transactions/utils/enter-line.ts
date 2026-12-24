@@ -1,7 +1,7 @@
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { addTransaction } from '@/db/transactions'
 import { addTransfer } from '@/db/transfers'
-import type { TransactionLine } from '../logic/quick-line'
+import type { TransactionLine } from '../logic/read-ordinary-line'
 import type { TransferLine } from '../logic/read-transfer'
 import { useBatch } from '../stores/batch'
 import { useList } from '../stores/list'

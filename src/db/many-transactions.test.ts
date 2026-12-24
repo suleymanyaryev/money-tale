@@ -10,7 +10,7 @@ import {
 import type { WriteTx } from './migrations'
 import { addReceiptLine, closeReceipt, startReceipt } from './receipts'
 import { testDb } from './test-db'
-import { addTransaction, changeTransaction, deleteTransaction } from './transactions'
+import { addTransaction, changeTransaction } from './transactions'
 import { addTransfer, changeTransfer } from './transfers'
 
 vi.mock('./database', async () => {
@@ -195,7 +195,7 @@ describe('deleting many', () => {
   it('removes nothing when one of them has gone', async () => {
     const a = await addTransaction(draft('a'))
     const b = await addTransaction(draft('b'))
-    await deleteTransaction(b.id)
+    await deleteMany([b.id])
     const before = await everything()
     await expect(deleteMany([a.id, b.id])).rejects.toThrow(IntegrityError)
     expect(await everything()).toEqual(before)
@@ -354,7 +354,7 @@ describe('changing the category of many', () => {
 
   it('refuses a transaction that has gone', async () => {
     const { id } = await addTransaction(draft('taxi'))
-    await deleteTransaction(id)
+    await deleteMany([id])
     const [refusal] = await refusalsOf([id])
     expect(refusal!.id).toBe(id)
     expect(refusal!.reason).toMatch(/^The transaction no longer exists/)
@@ -370,7 +370,7 @@ describe('changing the category of many', () => {
     ['was changed', (id: string) => changeTransaction(id, { note: 'other' })],
     ['has another tag', (id: string) => changeTransaction(id, { tagIds: [] })],
     ['has another person', (id: string) => changeTransaction(id, { personIds: [] })],
-    ['has gone', (id: string) => deleteTransaction(id)],
+    ['has gone', (id: string) => deleteMany([id])],
   ])('refuses the whole undo when one of them %s since', async (_name, meanwhile) => {
     const a = await addTransaction(draft('a'))
     const b = await addTransaction(draft('b'))
@@ -569,9 +569,15 @@ describe('changing the other fields of many', () => {
   it('takes the rate of the new date, keeps a typed one, and undo brings both back', async () => {
     const listed = await addTransaction(draft('listed', { walletId: 'usd' }))
     const typed = await addTransaction(draft('typed', { walletId: 'usd', rate: 21 }))
+    const asListed = await addTransaction(draft('as listed', { walletId: 'usd', rate: 19.6 }))
     const before = await stored()
-    const { changed } = await changeMany([listed.id, typed.id], { date: '2026-12-02' })
-    expect(await rowsOf(listed.id, typed.id)).toMatchObject([{ rate: 19.5 }, { rate: 21 }])
+    const ids = [listed.id, typed.id, asListed.id]
+    const { changed } = await changeMany(ids, { date: '2026-12-02' })
+    expect(await rowsOf(...ids)).toMatchObject([
+      { rate: 19.5, rate_typed: 0 },
+      { rate: 21, rate_typed: 1 },
+      { rate: 19.6, rate_typed: 1 },
+    ])
     await undoChangeMany(changed)
     expect(await stored()).toEqual(before)
   })

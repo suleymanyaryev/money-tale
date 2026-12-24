@@ -18,10 +18,9 @@ import {
   tearDownPage,
 } from './search-page-setup'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { deleteTransaction } from '@/db/transactions'
 import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 beforeEach(setUpPage)
 afterEach(tearDownPage)
@@ -418,7 +417,7 @@ describe('the right pane with the advanced search', () => {
     const { user } = await search('station{Enter}{ArrowDown}')
     expect(useList.getState().chosen).toBe('station')
     await user.keyboard(`${prefix}\\${prefix}d`)
-    expect(vi.mocked(deleteTransaction)).not.toHaveBeenCalled()
+    expect(stored.deleteMany).not.toHaveBeenCalled()
     expect(form()).toBeTruthy()
   })
 })
