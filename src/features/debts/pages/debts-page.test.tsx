@@ -436,6 +436,33 @@ describe('settling a debt', () => {
     ])
   })
 
+  it.each(['18.12.2026', '2026-12-32', '18'])('refuses %j as the date', async (text) => {
+    const user = await openSettle('ali')
+    await user.clear(field('Date'))
+    await user.type(field('Date'), text)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('takes the date from the calendar, where Esc does not cancel the form', async () => {
+    const user = await openSettle('ali')
+    await user.clear(field('Date'))
+    await user.type(field('Date'), '18{Enter}')
+    await user.clear(field('Date'))
+    await user.type(field('Date'), '2026-12-18{ArrowDown}')
+    await screen.findByRole('dialog', { name: 'Calendar' })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Calendar' })).toBeNull()
+    expect(settleForm()).toBeTruthy()
+
+    await user.keyboard('{ArrowDown}')
+    await user.click(await screen.findByRole('button', { name: /20 Dec 2026/ }))
+    expect(field('Date').value).toBe('2026-12-20')
+    await user.keyboard('{Enter}')
+    expect(addTransaction.mock.calls[0]![0].date).toBe('2026-12-20')
+  })
+
   it('goes from a wallet when the user owes, by the button of that balance', async () => {
     const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'guests' })

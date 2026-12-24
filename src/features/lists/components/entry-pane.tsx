@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
+import { DateField } from '@/shared/ui/date-field'
 import { TextField } from '@/shared/ui/text-field'
 import { whyNotDelete, type Entry, type LatestTransaction } from '../logic/entries'
 import type { EntryDraft, EntryFormResult, EntryValues } from '../logic/entry-form'
@@ -41,6 +42,7 @@ export function EntryPane({
 }: EntryPaneProps) {
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -57,6 +59,9 @@ export function EntryPane({
     resolver: checkResolver(check),
     reValidateMode: 'onSubmit',
   })
+
+  const startDate = useWatch({ control, name: 'startDate' })
+  const dropErrors = () => clearErrors(['name', 'startDate', 'endDate'])
 
   const submit = handleSubmit(async (draft) => {
     try {
@@ -78,11 +83,7 @@ export function EntryPane({
 
   return (
     <div className="grid max-w-md gap-5">
-      <form
-        className="grid gap-5"
-        onChange={() => clearErrors(['name', 'endDate'])}
-        onSubmit={(event) => void submit(event)}
-      >
+      <form className="grid gap-5" onChange={dropErrors} onSubmit={(event) => void submit(event)}>
         <h2 className="text-lg font-bold">{entry.name}</h2>
         {debts}
         <TextField
@@ -94,13 +95,39 @@ export function EntryPane({
         {entry.startDate !== undefined && (
           <>
             <EventTimeline startDate={entry.startDate} endDate={entry.endDate ?? null} />
-            <div className="grid grid-cols-2 gap-3">
-              <TextField label="Start" type="date" {...register('startDate')} />
-              <TextField
-                label="End"
-                type="date"
-                error={errors.endDate?.message}
-                {...register('endDate')}
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Controller
+                control={control}
+                name="startDate"
+                render={({ field: { onChange, ...field } }) => (
+                  <DateField
+                    label="Start"
+                    error={errors.startDate?.message}
+                    onChange={(date) => {
+                      onChange(date)
+                      // A day of the calendar sends no change event, which the form listens to.
+                      dropErrors()
+                    }}
+                    {...field}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name="endDate"
+                render={({ field: { onChange, ...field } }) => (
+                  <DateField
+                    label="End"
+                    earliest={startDate}
+                    error={errors.endDate?.message}
+                    onChange={(date) => {
+                      onChange(date)
+                      // A day of the calendar sends no change event, which the form listens to.
+                      dropErrors()
+                    }}
+                    {...field}
+                  />
+                )}
               />
             </div>
           </>

@@ -94,13 +94,13 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the logo, the groups and rows of Settings, other primitives with their stories
+- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the logo, the groups and rows of Settings, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
-- `shared/date`: today's calendar date on the device and how a date and a time are written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
+- `shared/date`: today's calendar date on the device and how a date and a time are read and written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
@@ -180,7 +180,7 @@ How the pieces connect:
 - The rules stay pure functions in the feature's `logic`, such as `checkWalletForm`. They return a draft or a reason for each field. `checkResolver` in `shared/form` connects such a function to `useForm`, so a rule is never copied into a component.
 - `useForm` gets `values` from the stored row and `resetOptions: { keepDirtyValues: true }`. A field the user has not edited follows the stored row, and typed text is never replaced.
 - React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.
-- `Select` and `Combobox` go in a `Controller`, not in `register`: Base UI does not see a value that RHF writes into its hidden input, such as a stored row that changed. They send no change event either, so a form that drops its errors on a change does it in their `onChange` too.
+- `Select`, `Combobox` and `DateField` go in a `Controller`, not in `register`: they do not see a value that RHF writes into the input, such as a stored row that changed. A pick in their popup sends no change event either, so a form that drops its errors on a change does it in their `onChange` too.
 - No validation library is added. See `docs/planning/preferred-tech-stack.md`.
 
 ## Checks

@@ -1,3 +1,4 @@
+import { whyNotDate } from '@/shared/date/calendar-date'
 import { whyNotUnitName } from '@/shared/quantity/quantity'
 
 export interface EntryValues {
@@ -14,7 +15,8 @@ export interface EntryDraft {
 }
 
 export type EntryFormResult =
-  { ok: true; draft: EntryDraft } | { ok: false; errors: { name?: string; endDate?: string } }
+  | { ok: true; draft: EntryDraft }
+  | { ok: false; errors: Partial<Record<keyof EntryValues, string>> }
 
 export function checkEntryForm(values: EntryValues): EntryFormResult {
   const name = values.name.trim()
@@ -25,6 +27,13 @@ export function checkEntryForm(values: EntryValues): EntryFormResult {
     return { ok: false, errors: { name: 'A name cannot have _ in it. Use a space.' } }
   }
   const { startDate, endDate } = values
+  const errors = {
+    startDate: startDate ? whyNotDate(startDate) : undefined,
+    endDate: endDate ? whyNotDate(endDate) : undefined,
+  }
+  if (errors.startDate || errors.endDate) {
+    return { ok: false, errors }
+  }
   return startDate && endDate && endDate < startDate
     ? { ok: false, errors: { endDate: 'The end cannot be before the start.' } }
     : { ok: true, draft: { name, startDate: startDate || null, endDate: endDate || null } }

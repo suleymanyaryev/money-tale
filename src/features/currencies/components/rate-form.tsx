@@ -1,7 +1,8 @@
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { checkResolver } from '@/shared/form/check-resolver'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
+import { DateField } from '@/shared/ui/date-field'
 import { TextField } from '@/shared/ui/text-field'
 import { checkRateForm, type RateDraft, type RateValues } from '../logic/rate-form'
 
@@ -30,6 +31,7 @@ export function RateForm({
 }: RateFormProps) {
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -73,11 +75,21 @@ export function RateForm({
         error={errors.rate?.message}
         {...register('rate')}
       />
-      <TextField
-        label="Starts on"
-        type="date"
-        error={errors.startDate?.message}
-        {...register('startDate')}
+      <Controller
+        control={control}
+        name="startDate"
+        render={({ field: { onChange, ...field } }) => (
+          <DateField
+            label="Starts on"
+            error={errors.startDate?.message}
+            onChange={(startDate) => {
+              onChange(startDate)
+              // A day of the calendar sends no change event, which the form listens to.
+              clearErrors(['rate', 'startDate'])
+            }}
+            {...field}
+          />
+        )}
       />
       <div className="flex gap-2 sm:mt-7">
         <Button primary type="submit">

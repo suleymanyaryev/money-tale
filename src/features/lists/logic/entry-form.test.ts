@@ -34,6 +34,18 @@ describe('the dates of an event', () => {
     })
   })
 
+  it.each(['18.12.2026', '2026-12-32', '18'])('refuses %j as a start or an end', (text) => {
+    const problem = 'Type a date, such as 2026-12-18.'
+    expect(checkEntryForm(values('Trip', text, '2026-11-20'))).toEqual({
+      ok: false,
+      errors: { startDate: problem },
+    })
+    expect(checkEntryForm(values('Trip', '2026-11-02', text))).toEqual({
+      ok: false,
+      errors: { endDate: problem },
+    })
+  })
+
   it('refuses an end before the start, under the end field', () => {
     expect(checkEntryForm(values('Trip', '2026-11-02', '2026-11-01'))).toEqual({
       ok: false,

@@ -57,6 +57,16 @@ test('keeps my own rates in Settings, locks the main currency, and keeps them af
   await page.reload()
   await expect(page.getByText('Changes to 19.9 on 1 Jan 2099.')).toBeVisible()
   await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
+
+  // Only a real browser moves the focus in the middle of the click that closes the calendar.
+  await page.getByRole('button', { name: 'Change rate' }).click()
+  const start = usd.getByLabel('Starts on')
+  await start.fill('2099-02-01')
+  await start.press('ArrowDown')
+  await expect(page.getByRole('button', { name: '1 Feb 2099', exact: true })).toBeFocused()
+  await usd.getByLabel('TMT for 1 USD').click()
+  await expect(page.getByRole('dialog', { name: 'Calendar' })).toBeHidden()
+  await expect(usd.getByLabel('TMT for 1 USD')).toBeFocused()
 })
 
 test('shows a currency that only has a later rate with its fields open, at phone width', async ({

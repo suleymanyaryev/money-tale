@@ -2,6 +2,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { useToday } from '@/shared/date/use-today'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { editableAmount } from '@/shared/money/money'
+import { DateField } from '@/shared/ui/date-field'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { walletOptions, type DebtWallet } from '../logic/active-wallets'
@@ -81,7 +82,22 @@ export function SettleForm({
           error={errors.amount?.message}
           {...register('amount')}
         />
-        <TextField label="Date" type="date" {...register('date')} />
+        <Controller
+          control={form.control}
+          name="date"
+          render={({ field: { onChange, ...field } }) => (
+            <DateField
+              label="Date"
+              error={errors.date?.message}
+              onChange={(date) => {
+                onChange(date)
+                // Nor does a day of the calendar.
+                clearErrors()
+              }}
+              {...field}
+            />
+          )}
+        />
         <TextField label="Note" autoComplete="off" {...register('note')} />
       </div>
     </DebtForm>

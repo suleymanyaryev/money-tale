@@ -39,6 +39,13 @@ describe('checkRateForm', () => {
     })
   })
 
+  it.each(['18.12.2026', '2026-12-32', '18'])('refuses %j as the start date', (text) => {
+    expect(check('19.5', text)).toEqual({
+      ok: false,
+      errors: { startDate: 'Type a date, such as 2026-12-18.' },
+    })
+  })
+
   it('names both problems at once', () => {
     expect(check('x', '')).toEqual({
       ok: false,
