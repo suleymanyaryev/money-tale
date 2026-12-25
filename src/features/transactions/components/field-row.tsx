@@ -15,7 +15,6 @@ interface FieldRowProps {
   focusRef: RefObject<HTMLTableCellElement | null>
   /** While the field is edited, in place of its value. */
   editor: ReactNode
-  storedAs: string
   children: ReactNode
 }
 
@@ -26,7 +25,6 @@ export function FieldRow({
   rejection,
   focusRef,
   editor,
-  storedAs,
   children,
 }: FieldRowProps) {
   const value = rejection ? (
@@ -50,15 +48,12 @@ export function FieldRow({
         onClick={() => useDetails.setState({ field })}
         onFocus={() => !current && useDetails.setState({ field })}
         className={cn(
-          'border-x border-edge px-2 outline-none',
+          'border-l border-edge px-2 outline-none',
           current && !editor && 'ring-2 ring-accent ring-inset',
           rejection && 'bg-danger-soft text-danger',
         )}
       >
         {editor || value}
-      </td>
-      <td role="gridcell" className="truncate px-2 font-mono text-[11px] text-muted max-sm:hidden">
-        {rejection ? 'not kept' : storedAs}
       </td>
     </tr>
   )

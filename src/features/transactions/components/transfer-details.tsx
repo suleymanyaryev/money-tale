@@ -3,13 +3,13 @@ import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
 import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
 import { detailDate } from '../logic/details'
+import { cn } from '@/shared/lib/cn'
 import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
 import {
   shownTransferValue,
   transferAsQuickLine,
   transferFields,
-  transferStoredAs,
   typedAs,
   walletsOf,
   type Transfer,
@@ -120,9 +120,8 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
           rejection={rejected[rejectionKey(out.id, field)]}
           focusRef={focusRef}
           editor={field === current && editing !== undefined && editorOf(field, editing)}
-          storedAs={transferStoredAs(transfer, field, wallets)}
         >
-          <span className="block truncate">
+          <span className={cn('block truncate', field === 'transfer rate' && 'text-muted')}>
             {shownTransferValue(transfer, field, { ...lists, mainCurrency: rates.main }) || (
               <span className="text-muted">none</span>
             )}

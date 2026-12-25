@@ -94,7 +94,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   await expect(transfer(page)).toContainText('fee 5.00 USD')
   await expect(day(page, /^Today/).getByRole('listitem')).toHaveCount(1)
   // The heading and the transfer.
-  await expect(page.getByRole('grid', { name: 'Batch' }).getByRole('row')).toHaveCount(2)
+  await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(2)
   await expect(
     page.getByText('1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?'),
   ).toBeVisible()

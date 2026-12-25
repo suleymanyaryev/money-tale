@@ -4,8 +4,9 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
-import { shownWalletId } from '../utils/wallet-selects'
 import { useList } from '../stores/list'
+import { chooseWallet } from '../utils/add-pane-settings'
+import { shownWalletId } from '../utils/wallet-select'
 import { AddButton } from './add-button'
 
 interface ListHeaderProps {
@@ -38,7 +39,7 @@ export function ListHeader({
             id={shownWalletId}
             aria-label="Wallet shown"
             value={walletId ?? ''}
-            onChange={(event) => useList.setState({ walletId: event.target.value || undefined })}
+            onChange={(event) => void chooseWallet(event.target.value)}
             className="block min-h-11 max-w-full rounded-ui border border-field bg-surface px-2 font-semibold lg:min-h-9"
           >
             <option value="">All wallets</option>

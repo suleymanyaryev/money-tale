@@ -16,7 +16,7 @@ import {
 import { blockedOn } from '../logic/quantity-cells'
 import { replacedInRow, type KeptField } from '../logic/same-value'
 import { createdSentence } from '../logic/typed-name'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { createListName } from './create-list-name'
 import { noteRowsEntered } from './entering-visit'
@@ -34,8 +34,8 @@ type Edit = [field: CellField, end: CellEnd, lists: Lists]
 const newRowKeeps = new Map<string, Promise<unknown>>()
 
 /** A keep that started on a new row may end after the row was swapped. */
-const keptUnder = (rowId: string, field: KeptField) =>
-  rejectionKey(useBatch.getState().swapped[rowId] ?? rowId, field)
+export const keptUnder = (rowId: string, field: KeptField) =>
+  rejectionKey(useEntered.getState().swapped[rowId] ?? rowId, field)
 
 export function reject(rowId: string, field: KeptField, text: string, reason: string) {
   useGrid.setState(({ rejected }) => ({
@@ -160,7 +160,7 @@ async function afterLastEdit(row: GridRow): Promise<GridRow> {
   const newRowKeep = newRowKeeps.get(row.id)
   const change = keeping?.row.id === row.id ? await keeping.change : undefined
   await newRowKeep
-  const { empty, swapped } = useBatch.getState()
+  const { empty, swapped } = useEntered.getState()
   const savedAs = empty[row.id]?.savedAs ?? swapped[row.id]
   return {
     ...row,
@@ -216,16 +216,16 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
   // None when the wallet of the row was deleted since, so what was typed for its currency goes too.
   const currencyBefore = lists.wallets.find(({ id }) => id === row.walletId)?.currency
   const filled = {
-    ...useBatch.getState().empty[row.id]!,
+    ...useEntered.getState().empty[row.id]!,
     ...typed,
     ...(typed.unitId !== undefined && { unitFilled }),
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
-    ...(typed.rate && { walletId: row.walletId }),
-    ...(wallet && wallet.currency !== currencyBefore && { rate: null }),
+    ...(typed.rate && { walletId }),
+    ...(!typed.rate && wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {
-    useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
+    useEntered.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
     return
   }
 
@@ -260,11 +260,13 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
   })
   noteRowsEntered()
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
-  useBatch.setState(({ empty }) => ({ empty: { ...empty, [row.id]: { ...filled, savedAs: id } } }))
+  useEntered.setState(({ empty }) => ({
+    empty: { ...empty, [row.id]: { ...filled, savedAs: id } },
+  }))
 }
 
 export function swapSavedRows(found: { id: string }[]) {
-  const { empty } = useBatch.getState()
+  const { empty } = useEntered.getState()
   const emptyId = Object.keys(empty).find((id) =>
     found.some((row) => row.id === empty[id]!.savedAs),
   )
@@ -273,7 +275,7 @@ export function swapSavedRows(found: { id: string }[]) {
   }
   const { onReceipt } = empty[emptyId]!
   const savedAs = empty[emptyId]!.savedAs!
-  useBatch.setState(({ ids, swapped }) => ({
+  useEntered.setState(({ ids, swapped }) => ({
     // A line of the receipt is read from the database, and is no single row once that closes.
     ids: onReceipt
       ? ids.filter((id) => id !== emptyId)

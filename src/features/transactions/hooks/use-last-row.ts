@@ -3,12 +3,12 @@ import { receiptLinesQuery } from '@/db/receipts'
 import { transactionsWithTransferPartsQuery } from '@/db/transfers'
 import { gridRows, receiptRows } from '../logic/grid-rows'
 import type { OpenReceipt } from '../logic/slip'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useTransactions } from './use-transactions'
 
 export function useLastRow(receipt: OpenReceipt | undefined, date: string, walletId: string) {
-  const ids = useBatch((state) => state.ids)
-  const empty = useBatch((state) => state.empty)
+  const ids = useEntered((state) => state.ids)
+  const empty = useEntered((state) => state.empty)
   const lastId = ids.at(-1)
   const found = useTransactions(transactionsWithTransferPartsQuery(lastId ? [lastId] : []))
   const lines = useTransactions(receiptLinesQuery(receipt?.id ?? ''))

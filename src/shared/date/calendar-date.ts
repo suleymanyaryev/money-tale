@@ -22,5 +22,12 @@ export const dayText = (date: string) =>
     timeZone: 'UTC',
   })
 
+export const weekdayText = (date: string) =>
+  readCalendarDate(date)!.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+
 export const dateTimeText = (moment: string) =>
   new Date(moment).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

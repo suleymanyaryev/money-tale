@@ -27,7 +27,7 @@ import { readQuickLine } from '../logic/quick-line'
 import type { ReceiptValues } from '../logic/read-pieces'
 import { enteredResult, enterLines, lineAt } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
 import { setQuickLineText } from '../utils/add-pane-settings'
 import { createListName } from '../utils/create-list-name'
@@ -91,8 +91,8 @@ export function QuickLine({
   // Set once "Create product …" is taken, while its item field has the keyboard.
   const [newProduct, setNewProduct] = useState<string>()
   const [examplesOpen, setExamplesOpen] = useState(false)
-  const batchIsEmpty = useBatch((state) => state.ids.length === 0)
-  const offersExamples = batchIsEmpty && !receipt && text === ''
+  const nothingEntered = useEntered((state) => state.ids.length === 0)
+  const offersExamples = nothingEntered && !receipt && text === ''
   const examplesRef = useButtonCommand<HTMLButtonElement>(examplesKey, offersExamples)
   const read = (line: string) =>
     readQuickLine({
@@ -137,7 +137,7 @@ export function QuickLine({
 
   const hint =
     text === ''
-      ? `Enter saves a line · ${shortcutLabel('prefix 1')} the list · ${shortcutLabel('prefix 2')} the batch`
+      ? `Enter saves a line · ${shortcutLabel('prefix 1')} the list · ${shortcutLabel('prefix 2')} just entered`
       : 'Enter saves · Shift+Enter a new line · Esc clears the line'
 
   useLayoutEffect(() => {

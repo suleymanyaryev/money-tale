@@ -1,5 +1,5 @@
 import { oneWord } from '@/shared/names/one-word'
-import type { GridField } from './cell-value'
+import type { GridField, ShownInMore } from './cell-value'
 import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
@@ -11,19 +11,19 @@ import {
   type TypedTransferField,
 } from './transfer-details'
 import type { Wallet } from './wallet'
+import { missingWallet, readWalletName, walletWord } from './wallet-word'
 
 export type TransferCell = TypedTransferField | 'more'
 
 /** The cells of the grid that a transfer's row can edit, each as the field of the transfer it holds. */
 export const transferCells: Partial<Record<GridField, TransferCell>> = {
   amount: 'amount out',
-  wallet: 'from',
   tags: 'tags',
   note: 'note',
   more: 'more',
 }
 
-type TextLists = Parameters<typeof transferText>[2] & { batchDate?: string; folded?: boolean }
+type TextLists = Parameters<typeof transferText>[2] & ShownInMore
 
 export function transferCellText(transfer: Transfer, cell: TransferCell, lists: TextLists) {
   if (cell !== 'more') {
@@ -32,10 +32,11 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
   const { out, fee } = transfer
   const { to, isExchange } = walletsOf(transfer, lists.wallets)
   return [
+    walletWord(out.walletId, lists),
     `> $${oneWord(to.name)}`,
     isExchange && `= ${transferText(transfer, 'amount in', lists)}`,
     fee && `fee:${transferText(transfer, 'fee', lists)}`,
-    out.date !== lists.batchDate && `date:${out.date}`,
+    out.date !== lists.enteredDate && `date:${out.date}`,
     lists.folded && out.note && `; ${out.note}`,
   ]
     .filter(Boolean)
@@ -59,23 +60,26 @@ export function readTransferCell(
     : readTransferField(cell, text, lists, walletsOf(transfer, lists.wallets).to.currency)
 }
 
-type Found = { [K in Piece['kind']]?: Extract<Piece, { kind: K }> }
+type Found = { [K in Piece['kind']]?: Extract<Piece, { kind: K }> } & {
+  from?: Extract<Piece, { kind: 'wallet' }>
+}
 
-/** Read as the quick line reads it, so the cell and the line never disagree. */
+/** Read as the quick line reads it, but the name of a wallet as in the More cell of any row. */
 function findInMore(
   { from, to }: ReturnType<typeof walletsOf>,
   text: string,
   { folded, wallets, rates, today }: ReadLists,
 ): { found: Found } | { reason: string } {
   const only = folded
-    ? 'Only > and a wallet, =, fee:, date: and ; go in More.'
-    : 'Only > and a wallet, =, fee: and date: go in More.'
+    ? 'Only the two wallets, =, fee:, date: and ; go in More.'
+    : 'Only the two wallets, =, fee: and date: go in More.'
+  // The transfer may keep a wallet that is archived.
+  const known = wallets.filter(({ id, archived }) => !archived || id === from.id || id === to.id)
   const { slots } = readSlots(
     text,
     wordsOf(text),
     {
-      // The transfer may keep a wallet that is archived.
-      wallets: [to, ...wallets.filter(({ archived }) => !archived)],
+      wallets: known,
       categories: [],
       items: [],
       products: [],
@@ -87,18 +91,30 @@ function findInMore(
     },
     today,
   )
-  const pieces = slots.flatMap((slot) =>
-    'text' in slot
-      ? readNumber(slot, {
-          currency: from.currency,
-          toCurrency: to.currency,
-          mainCurrency: rates.main,
-          quantity: undefined,
-          onTransfer: true,
-          onDebt: false,
-        })
-      : slot,
-  )
+  const pieces = slots
+    .flatMap((slot) =>
+      'text' in slot
+        ? readNumber(slot, {
+            currency: from.currency,
+            toCurrency: to.currency,
+            mainCurrency: rates.main,
+            quantity: undefined,
+            onTransfer: true,
+            onDebt: false,
+          })
+        : slot,
+    )
+    .map((piece, at, all): Piece => {
+      const { start, end } = piece
+      if (text[start] !== '$') {
+        return piece
+      }
+      const own = all[at - 1]?.kind === 'arrow' ? to : from
+      const { id, reason } = readWalletName(text.slice(start, end), known, own.id)
+      return id === undefined
+        ? { kind: 'unreadable', start, end, reason }
+        : { kind: 'wallet', start, end, id }
+    })
   const allowed = new Set<Piece['kind']>(['arrow', 'wallet', 'amount in', 'fee', 'date'])
   if (folded) {
     allowed.add('note')
@@ -110,10 +126,15 @@ function findInMore(
       return { reason: piece.reason }
     }
     const isFromWallet = piece.kind === 'wallet' && pieces[at - 1]?.kind !== 'arrow'
-    if (isFromWallet || !allowed.has(piece.kind) || found[piece.kind] !== undefined) {
+    const place = isFromWallet ? 'from' : piece.kind
+    if (
+      !allowed.has(piece.kind) ||
+      found[place] !== undefined ||
+      (isFromWallet && found.arrow !== undefined)
+    ) {
       return { reason: only }
     }
-    Object.assign(found, { [piece.kind]: piece })
+    Object.assign(found, { [place]: piece })
   }
   return { found }
 }
@@ -125,12 +146,13 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   if ('reason' in read) {
     return { ok: false, reason: read.reason }
   }
-  const { wallet, fee, date, note, 'amount in': amountIn } = read.found
+  const { from: typedFrom, wallet, fee, date, note, 'amount in': amountIn } = read.found
   if (!wallet) {
     return { ok: false, reason: 'Type > and the wallet it goes to, such as > $home.' }
   }
   const { from, to, isExchange } = sides
   const { currency } = lists.wallets.find(({ id }) => id === wallet.id)!
+  const fromWalletId = typedFrom?.id ?? missingWallet(from.id, lists)
   // The database refuses a wallet of another currency, whatever the amount after `=` is.
   const isSameCurrency = currency === to.currency
   if (isSameCurrency && amountIn && !isExchange) {
@@ -142,6 +164,7 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   return {
     ok: true,
     change: {
+      ...(fromWalletId && { fromWalletId }),
       toWalletId: wallet.id,
       ...(amountIn && { amountIn: amountIn.minor }),
       fee: fee?.minor ?? null,

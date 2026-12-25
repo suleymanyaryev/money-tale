@@ -4,7 +4,7 @@ import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
 import { appSchema } from './schema'
-import { quickLineTextKey, rememberedWalletKey } from './setting-keys'
+import { listWalletKey, quickLineTextKey, rememberedWalletKey } from './setting-keys'
 import { metaQuery, readSetting, saveSetting, settingQuery, writeSetting } from './settings'
 
 /** Device settings and the facts about this database stay here. A later table is backed up by default. */
@@ -77,7 +77,7 @@ export async function holdsNoData() {
 }
 
 /** Each may name rows that the restore removes. */
-const forgotten = [rememberedWalletKey, quickLineTextKey, openKey]
+const forgotten = [rememberedWalletKey, listWalletKey, quickLineTextKey, openKey]
 
 // One write, so a failure changes nothing.
 export function restoreBackup({ databaseVersion, createdAt, tables }: Backup, list = migrations) {

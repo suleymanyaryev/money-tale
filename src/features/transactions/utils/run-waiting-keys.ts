@@ -2,7 +2,7 @@ import type { GridRow } from '../logic/cell-value'
 import type { OpenReceipt } from '../logic/slip'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { stepDate } from './add-pane-settings'
-import { addEmptyRow } from './batch-actions'
+import { addEmptyRow } from './entered-actions'
 import { stepReceiptDate } from './edit-slip'
 import { repeatRow } from './repeat-row'
 

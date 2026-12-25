@@ -16,7 +16,8 @@ const lists = {
   currency: 'TMT' as const,
   rates: { main: 'TMT' as const, entries: [] },
   today: '2026-12-21',
-  batchDate: '2026-12-18',
+  enteredDate: '2026-12-18',
+  walletInUseId: 'cash',
   wallets: [
     { id: 'cash', name: 'Cash', currency: 'TMT' as const },
     { id: 'home', name: 'Home balance', currency: 'TMT' as const },
@@ -34,27 +35,38 @@ const lists = {
 }
 const folded = { ...lists, folded: true }
 
+const fromArchived = transferOf([{ ...row, walletId: 'old' }, into])
+
 describe('what More holds', () => {
   it('is the to wallet, and the amount in and the fee when there are any', () => {
     expect(transferCellText(transfer, 'more', lists)).toBe('> $Home_balance')
-    expect(transferCellText(exchange, 'more', lists)).toBe('> $Cash = 1950.00 fee:5.00')
+    expect(transferCellText(exchange, 'more', lists)).toBe('$Dollars > $Cash = 1950.00 fee:5.00')
+  })
+
+  it('has the from wallet when it is not the one in use', () => {
+    expect(transferCellText(transfer, 'more', { ...lists, walletInUseId: 'home' })).toBe(
+      '$Cash > $Home_balance',
+    )
   })
 
   it('has the day when it is not the one at the top', () => {
-    expect(transferCellText(transfer, 'more', { ...lists, batchDate: '2026-12-19' })).toBe(
+    expect(transferCellText(transfer, 'more', { ...lists, enteredDate: '2026-12-19' })).toBe(
       '> $Home_balance date:2026-12-18',
     )
   })
 
   it('has the note in a folded grid', () => {
-    expect(transferCellText(exchange, 'more', folded)).toBe('> $Cash = 1950.00 fee:5.00 ; savings')
+    expect(transferCellText(exchange, 'more', folded)).toBe(
+      '$Dollars > $Cash = 1950.00 fee:5.00 ; savings',
+    )
   })
 
   it('reads back to what is stored', () => {
-    const text = transferCellText(exchange, 'more', { ...folded, batchDate: '2026-12-19' })
+    const text = transferCellText(exchange, 'more', { ...folded, enteredDate: '2026-12-19' })
     expect(readTransferCell(exchange, 'more', text, folded)).toEqual({
       ok: true,
       change: {
+        fromWalletId: 'dollars',
         toWalletId: 'cash',
         amountIn: 195_000,
         fee: 500,
@@ -74,17 +86,27 @@ describe('typing in More', () => {
     expect(readTransferCell(transfer, 'more', text, lists)).toEqual({ ok: true, change })
   })
 
+  it('takes the from wallet before >, and with none the one in use', () => {
+    expect(readTransferCell(transfer, 'more', '$dol > $home_balance', lists)).toMatchObject({
+      change: { fromWalletId: 'dollars', toWalletId: 'home' },
+    })
+    const inUse = { ...lists, walletInUseId: 'dollars' }
+    expect(readTransferCell(transfer, 'more', '> $home_balance', inUse)).toMatchObject({
+      change: { fromWalletId: 'dollars', toWalletId: 'home' },
+    })
+  })
+
   it('removes the fee with no fee:, and keeps the day with no date:', () => {
-    expect(readTransferCell(exchange, 'more', '> $Cash = 1900+50', lists)).toEqual({
+    expect(readTransferCell(exchange, 'more', '$dollars > $Cash = 1900+50', lists)).toEqual({
       ok: true,
-      change: { toWalletId: 'cash', amountIn: 195_000, fee: null },
+      change: { fromWalletId: 'dollars', toWalletId: 'cash', amountIn: 195_000, fee: null },
     })
   })
 
   it('needs no space around > and =', () => {
-    expect(readTransferCell(exchange, 'more', '>$Cash =1,950', lists)).toEqual({
+    expect(readTransferCell(exchange, 'more', '$dollars>$Cash =1,950', lists)).toEqual({
       ok: true,
-      change: { toWalletId: 'cash', amountIn: 195_000, fee: null },
+      change: { fromWalletId: 'dollars', toWalletId: 'cash', amountIn: 195_000, fee: null },
     })
   })
 
@@ -105,7 +127,33 @@ describe('typing in More', () => {
     })
   })
 
-  const only = 'Only > and a wallet, =, fee: and date: go in More.'
+  it('keeps an archived from wallet the transfer has', () => {
+    const text = transferCellText(fromArchived, 'more', lists)
+    expect(readTransferCell(fromArchived, 'more', `${text} fee:5`, lists)).toMatchObject({
+      change: { fromWalletId: 'old', fee: 500 },
+    })
+  })
+
+  it('reads back the same wallets when a name has _, also beside one with a space there', () => {
+    const spaced = { id: 'spaced', name: 'my safe', currency: 'TMT' as const }
+    const joined = { id: 'joined', name: 'my_safe', currency: 'TMT' as const }
+    const both = { ...lists, wallets: [...lists.wallets, spaced, joined] }
+    const between = transferOf([
+      { ...row, walletId: 'spaced' },
+      { ...into, walletId: 'joined' },
+    ])
+    const text = transferCellText(between, 'more', both)
+    expect(text).toBe('$my_safe > $my_safe')
+    expect(readTransferCell(between, 'more', text, both)).toMatchObject({
+      change: { fromWalletId: 'spaced', toWalletId: 'joined' },
+    })
+    expect(readTransferCell(transfer, 'more', '> $my_safe', both)).toEqual({
+      ok: false,
+      reason: '$my_safe is my safe or my_safe.',
+    })
+  })
+
+  const only = 'Only the two wallets, =, fee: and date: go in More.'
   it.each([
     ['', 'Type > and the wallet it goes to, such as > $home.'],
     ['fee:5', 'Type > and the wallet it goes to, such as > $home.'],
@@ -114,7 +162,9 @@ describe('typing in More', () => {
     ['> $home_balance = 520', 'Both wallets are in TMT, so what leaves is what arrives.'],
     ['> $home_balance fee:0', 'A fee must be above zero.'],
     ['> $home_balance date:13-40', 'Type a real day, such as date:12-18 or date:2026-12-18.'],
-    ['$cash > $home_balance', only],
+    ['> $home_balance $dollars', only],
+    ['$cash $cash > $home_balance', only],
+    ['$nowhere > $home_balance', 'No wallet “nowhere”.'],
     ['> $home_balance fee:5 fee:6', only],
     ['> $home_balance 520', only],
     ['> $home_balance potato', only],
@@ -128,8 +178,8 @@ describe('typing in More', () => {
   })
 
   it.each([
-    ['> $cash', 'Add what arrived, such as = 1950.'],
-    ['> $cash = 0', 'Add what arrived, such as = 1950.'],
+    ['$dollars > $cash', 'Add what arrived, such as = 1950.'],
+    ['$dollars > $cash = 0', 'Add what arrived, such as = 1950.'],
   ])('refuses “%s” of an exchange', (text, reason) => {
     expect(readTransferCell(exchange, 'more', text, lists)).toEqual({ ok: false, reason })
   })

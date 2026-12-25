@@ -9,7 +9,7 @@ export interface ListRowState {
   chosen: boolean
   /** The line just entered in the add pane. */
   isNew: boolean
-  /** The row is selected in the batch grid. */
+  /** The row is selected in the grid. */
   inGrid: boolean
   tabbable: boolean
   /** Whether it is one of the selected. Undefined while none is, and then it has no checkbox. */

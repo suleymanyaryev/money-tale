@@ -3,7 +3,6 @@ import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
-import { signedAmount } from '@/shared/money/amount-text'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
 import { dateOf } from './days'
@@ -22,6 +21,7 @@ export const detailFields = [
   'amount',
   'quantity',
   'price per unit',
+  'last price',
   'before discount',
   'period',
   'original amount',
@@ -50,7 +50,13 @@ export const debtDetailFields = [
   'note',
 ] satisfies DetailField[]
 
-const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
+const shownOnlyFields = [
+  'product',
+  'price per unit',
+  'last price',
+  'implied rate',
+  'receipt',
+] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
 export const isShownOnly = (field: string): field is ShownOnlyField =>
@@ -97,128 +103,6 @@ export const detailDate = (date: string) =>
     month: 'short',
     year: 'numeric',
   })
-
-interface StoredContext {
-  currency: CurrencyCode
-  mainCurrency: CurrencyCode
-  /** Missing when the transaction has no category, null for the built-in Transfer, Debt and Correction. */
-  categoryKind: 'expense' | 'income' | null | undefined
-  itemName: string | undefined
-  productName: string | undefined
-  /** Missing when the transaction has no event. */
-  event: { startDate: string | null; endDate: string | null } | undefined
-}
-
-/** What is kept for the field, in words and never as an id. */
-export function storedAs(
-  field: DetailField,
-  row: ListedTransaction,
-  { currency, mainCurrency, categoryKind, itemName, productName, event }: StoredContext,
-) {
-  switch (field) {
-    case 'item': {
-      return namedOne('item', itemName)
-    }
-    case 'product': {
-      return namedOne('product', productName)
-    }
-    case 'category': {
-      if (categoryKind === null) {
-        return 'built in, neither expense nor income'
-      }
-      return categoryKind ? `${categoryKind} category` : 'none, counts as money out'
-    }
-    case 'amount': {
-      return `${signedAmount(row.amount, currency)}, money ${row.amount > 0 ? 'in' : 'out'}`
-    }
-    case 'quantity': {
-      return row.quantity === null ? 'none' : `${row.quantity} thousandths`
-    }
-    case 'price per unit':
-    case 'implied rate': {
-      return 'worked out, not kept'
-    }
-    case 'before discount': {
-      return row.priceBeforeDiscount === null
-        ? 'none'
-        : signedAmount(row.priceBeforeDiscount, currency)
-    }
-    case 'period': {
-      return monthsStored(row)
-    }
-    case 'original amount': {
-      return signedOriginal(row)
-    }
-    case 'refund': {
-      return refundStored(row)
-    }
-    case 'rate': {
-      return `1 ${currency} = ${row.rate} ${mainCurrency}`
-    }
-    case 'wallet': {
-      return currency
-    }
-    case 'people': {
-      return linked(row.personIds.length)
-    }
-    case 'tags': {
-      return linked(row.tagIds.length)
-    }
-    case 'event': {
-      return eventDates(row.eventId, event)
-    }
-    case 'shop': {
-      return linkedOne(row.shopId)
-    }
-    case 'date': {
-      return row.date
-    }
-    case 'note': {
-      return row.note ? `kept as typed, ${row.note.length} characters` : 'none'
-    }
-    case 'finish': {
-      return `to finish: ${row.toFinish ? 'yes' : 'no'}`
-    }
-    case 'receipt': {
-      return linkedOne(row.receiptId)
-    }
-  }
-}
-
-function monthsStored({ periodStart, periodEnd }: ListedTransaction) {
-  if (periodStart === null) {
-    return 'none'
-  }
-  return periodStart === periodEnd
-    ? `one month, ${periodStart}`
-    : `from ${periodStart} to ${periodEnd}`
-}
-
-const signedOriginal = ({ originalAmount, originalCurrency }: ListedTransaction) =>
-  originalAmount === null || originalCurrency === null
-    ? 'none'
-    : signedAmount(originalAmount, originalCurrency)
-const namedOne = (noun: string, name: string | undefined) => (name ? `${noun} “${name}”` : 'none')
-const refundStored = ({ refund }: ListedTransaction) =>
-  refund ? 'money in, expense category' : 'none'
-const linkedOne = (id: string | null) => (id ? 'linked' : 'none')
-export const linked = (count: number) => (count > 0 ? `${count} linked` : 'none')
-
-function eventDates(eventId: string | null, event: StoredContext['event']) {
-  if (!eventId) {
-    return 'none'
-  }
-  if (event?.startDate && event.endDate) {
-    return `${event.startDate} to ${event.endDate}`
-  }
-  if (event?.startDate) {
-    return `from ${event.startDate}`
-  }
-  if (event?.endDate) {
-    return `until ${event.endDate}`
-  }
-  return 'linked, no dates'
-}
 
 interface Names {
   items: { id: string; name: string }[]

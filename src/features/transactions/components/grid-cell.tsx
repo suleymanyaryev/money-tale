@@ -19,6 +19,8 @@ interface GridCellProps {
   editing: string | undefined
   rejection: { text: string; reason: string } | undefined
   text: string
+  /** A second line. The item cell has its own, which is the product. */
+  below?: string
   look: CategoryLook | undefined
   currency: CurrencyCode
   lists: Parameters<typeof CellEditor>[0]['lists']
@@ -43,6 +45,7 @@ export function GridCell({
   editing,
   rejection,
   text,
+  below,
   look,
   currency,
   lists,
@@ -51,7 +54,9 @@ export function GridCell({
   focusRef,
 }: GridCellProps) {
   const itemOfProduct = field === 'item' ? itemBesideProduct(row, lists.items) : undefined
-  const whole = [text, itemOfProduct].filter(Boolean).join(' ')
+  // The product is what the cell holds and edits, and it stands under its item.
+  const lines = itemOfProduct ? { text: itemOfProduct, below: text } : { text, below }
+  const whole = [lines.text, lines.below].filter(Boolean).join(' ')
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
@@ -69,7 +74,6 @@ export function GridCell({
         folded && field === 'more' && '[&>input]:w-[min(20rem,60cqw)]',
         field === 'item' && 'font-semibold',
         columnLook(field, folded),
-        field === 'size' && 'text-muted',
         field === 'people' && 'text-(--color-cat-teal)',
         field === 'tags' && 'text-(--color-cat-amber)',
         field === 'event' && 'text-(--color-cat-purple)',
@@ -83,8 +87,7 @@ export function GridCell({
         <CellContent
           row={row}
           field={field}
-          text={text}
-          itemOfProduct={itemOfProduct}
+          {...lines}
           look={look}
           currency={currency}
           rejection={rejection}

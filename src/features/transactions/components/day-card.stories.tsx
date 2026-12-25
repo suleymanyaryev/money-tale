@@ -25,7 +25,7 @@ const tags = [
   { id: 'home-ag', name: 'home-ag' },
   { id: 'gift', name: 'gift' },
 ]
-const events = [{ id: 'renovation', name: 'Renovation', startDate: null, endDate: null }]
+const events = [{ id: 'renovation', name: 'Renovation' }]
 const units = [
   { id: 'kg', name: 'kg' },
   { id: 'unit-pack', name: 'pack' },

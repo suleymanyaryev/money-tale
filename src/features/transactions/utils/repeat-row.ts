@@ -1,7 +1,7 @@
 import { gridFields, type GridRow } from '../logic/cell-value'
 import { isRepeatable, repeated } from '../logic/grid-rows'
 import { useGrid } from '../stores/grid'
-import { addUnsaved } from './batch-actions'
+import { addUnsaved } from './entered-actions'
 import { afterHeaderChanges } from './header-changes'
 import { finishEdit } from './keep-edited-field'
 

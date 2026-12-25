@@ -7,6 +7,13 @@ function day(daysAgo: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+const shortDay = (daysAgo: number) =>
+  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 
 /** Types a line and presses Enter, then waits until the line is saved and the input is empty. */
@@ -87,7 +94,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await enter(page, '/food 4')
   await enter(page, 'bread /food 3')
 
-  await expect(page.getByRole('grid', { name: 'Batch' }).getByRole('row')).toHaveCount(11)
+  await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(11)
   await expect(wallets()).toContainText('Cash · 995.86 TMT')
   await expect(wallets()).toContainText('Card · 488.00 TMT')
   // A line with no category is money out and waits to be finished. Income raises the balance.
@@ -103,7 +110,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   for (let row = 0; row < 11; row++) {
     await page.keyboard.press('j')
   }
-  for (let cell = 0; cell < 5; cell++) {
+  for (let cell = 0; cell < 3; cell++) {
     await page.keyboard.press('ArrowRight')
   }
   await page.keyboard.press('Backspace')
@@ -122,7 +129,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(details.getByRole('gridcell').first()).toBeFocused()
   await page.keyboard.press('j')
   await page.keyboard.press('j')
-  await expect(details.getByRole('gridcell', { name: '55.00', exact: true })).toBeFocused()
+  await expect(details.getByRole('gridcell', { name: '−55.00 TMT' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Edit amount')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')
@@ -159,13 +166,13 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('n')
   await expect(quickLine(page)).toBeFocused()
   await page.keyboard.type('tea 5')
-  const earlier = day(2)
+  const earlier = shortDay(2)
   for (const daysAgo of [1, 2]) {
     await page.keyboard.press('Alt+[')
-    await expect(page.getByLabel('Date for all')).toHaveValue(day(daysAgo))
+    await expect(page.getByRole('button', { name: 'Date for all' })).toHaveText(shortDay(daysAgo))
   }
-  await page.getByLabel('Wallet, unless changed on a line').selectOption({ label: 'Card' })
-  await expect(page.getByText('Balance 488.00 TMT')).toBeVisible()
+  await wallets().selectOption({ label: 'Card · 488.00 TMT' })
+  await expect(page.getByText('Balance of this wallet')).toBeVisible()
   await context.close()
 
   context = await launch()
@@ -173,13 +180,21 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.goto(app.url)
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect(quickLine(page)).toHaveValue('tea 5')
-  await expect(page.getByLabel('Date for all')).toHaveValue(earlier)
-  await expect(
-    page.getByLabel('Wallet, unless changed on a line').locator('option:checked'),
-  ).toHaveText('Card')
-  await expect(page.getByText('Balance 488.00 TMT')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Date for all' })).toHaveText(earlier)
+  await expect(wallets().locator('option:checked')).toHaveText('Card · 488.00 TMT')
+  await expect(page.getByLabel('Balance shown')).toContainText('488.00 TMT')
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await expect(wallets()).toContainText('Card · 488.00 TMT')
+
+  // With all wallets shown again, a new line still goes to the card, also after a reload.
+  await wallets().selectOption({ label: 'All wallets' })
+  await expect(page.getByText('All wallets, at today’s rates')).toBeVisible()
+  await page.reload()
+  await expect(wallets().locator('option:checked')).toHaveText('All wallets')
+  await quickLine(page).fill('')
+  await enter(page, '/taxi 8')
+  await expect(wallets()).toContainText('Card · 480.00 TMT')
+  await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await page.getByRole('button', { name: 'This month' }).click()
   await expect(
     page.getByRole('button', { name: /^potato Cash −11.64 TMT to finish/ }),

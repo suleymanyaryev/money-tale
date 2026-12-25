@@ -17,8 +17,12 @@ const lists = {
   currency: 'TMT' as const,
   rates: { main: 'TMT' as const, entries: [] },
   today: '2026-12-21',
-  batchDate: '2026-12-18',
-  wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT' as const }],
+  enteredDate: '2026-12-18',
+  wallets: [
+    { id: 'cash', name: 'Cash', currency: 'TMT' as const },
+    { id: 'card', name: 'Card', currency: 'TMT' as const },
+  ],
+  walletInUseId: 'cash',
   tags: [{ id: 'gift', name: 'gift' }],
   items: [],
   products: [],
@@ -39,9 +43,16 @@ describe('what More of a debt row holds', () => {
 
   it('is the original amount, and the day when it is not the one at the top', () => {
     expect(cellText(lent, 'more', lists)).toBe('')
-    expect(cellText(inDollars, 'more', { ...lists, batchDate: '2026-12-19' })).toBe(
+    expect(cellText(inDollars, 'more', { ...lists, enteredDate: '2026-12-19' })).toBe(
       'orig:100.00usd date:2026-12-18',
     )
+  })
+
+  it('has the wallet when it is not the one in use, and reads it back', () => {
+    const inUse = { ...lists, walletInUseId: 'card' }
+    expect(cellText(inDollars, 'more', inUse)).toBe('$Cash orig:100.00usd')
+    expect(read('$card')).toMatchObject({ change: { walletId: 'card' } })
+    expect(read('', inUse)).toMatchObject({ change: { walletId: 'card' } })
   })
 
   it('has the note in a folded grid', () => {
@@ -49,7 +60,7 @@ describe('what More of a debt row holds', () => {
   })
 
   it('reads back to what is stored', () => {
-    const text = cellText(inDollars, 'more', { ...folded, batchDate: '2026-12-19' })
+    const text = cellText(inDollars, 'more', { ...folded, enteredDate: '2026-12-19' })
     expect(read(text, folded)).toEqual({
       ok: true,
       change: {
@@ -68,7 +79,7 @@ describe('what More of a debt row holds', () => {
     })
   })
 
-  const only = 'Only orig: and date: go in More.'
+  const only = 'Only $, orig: and date: go in More.'
   it.each([
     ['shop:Ak_gaya', only],
     ['?', only],
@@ -86,7 +97,7 @@ describe('what More of a debt row holds', () => {
   it('refuses an event in a folded grid', () => {
     expect(read('^Ramadan_2026', folded)).toEqual({
       ok: false,
-      reason: 'Only orig:, date: and ; go in More.',
+      reason: 'Only $, orig:, date: and ; go in More.',
     })
   })
 })

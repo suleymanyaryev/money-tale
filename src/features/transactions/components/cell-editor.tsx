@@ -28,7 +28,7 @@ interface CellEditorProps {
     lastUsed?: LastUsed
     onReceipt?: boolean
     folded?: boolean
-    noNamesInMore?: boolean
+    onlyWalletInMore?: boolean
   }
   /** The amount offered while the field is empty. */
   proposal?: string

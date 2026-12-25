@@ -39,7 +39,7 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
   function move(from: number, by: -1 | 1) {
     const next = slipFields[from + by]
     // Past either end comes the grid, which is the last stop of the pane.
-    const cell = document.querySelector<HTMLElement>('[aria-label="Batch"] [tabindex="0"]')
+    const cell = document.querySelector<HTMLElement>('[aria-label="Just entered"] [tabindex="0"]')
     const target = next ? document.querySelector<HTMLElement>(`#${next.id}`) : cell
     ;(target ?? closeRef.current)?.focus()
   }

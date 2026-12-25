@@ -1,4 +1,4 @@
-import { quickLineTextKey, rememberedWalletKey } from '@/db/setting-keys'
+import { listWalletKey, quickLineTextKey, rememberedWalletKey } from '@/db/setting-keys'
 import { changeSetting, saveSetting } from '@/db/settings'
 import { shiftDay } from '../logic/days'
 import { useList } from '../stores/list'
@@ -17,5 +17,13 @@ export function stepDate(days: number, today: string) {
   return changeSetting(dateKey, (date = today) => shiftDay(date, days))
 }
 
-export const setWalletId = (walletId: string) => saveSetting(rememberedWalletKey, walletId)
+/** An empty id shows all wallets, and new transactions and receipts stay in the wallet chosen before. */
+export async function chooseWallet(walletId: string) {
+  // Both writes are queued at once, so those of a quick second choice come after them.
+  await Promise.all([
+    walletId && saveSetting(rememberedWalletKey, walletId),
+    saveSetting(listWalletKey, walletId),
+  ])
+}
+
 export const setQuickLineText = (text: string) => saveSetting(quickLineTextKey, text)

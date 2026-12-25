@@ -1,17 +1,19 @@
+import type { ReactNode } from 'react'
+import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
+import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
-import { pricePerUnit } from '@/shared/quantity/quantity'
 import type { CategoryLook } from '../logic/category-looks'
 import type { GridField, GridRow } from '../logic/cell-value'
-import { shownAmount } from '../logic/shown-amount'
+import { isDebt } from '../logic/is-debt'
 import { CategoryLabel } from './category-label'
 
 interface CellContentProps {
   row: GridRow
   field: GridField
   text: string
-  /** Only in the item cell, when its text is the name of a product. */
-  itemOfProduct: string | undefined
+  /** A second, muted line under the text. */
+  below: string | undefined
   look: CategoryLook | undefined
   currency: CurrencyCode
   rejection: { text: string; reason: string } | undefined
@@ -21,29 +23,51 @@ export function CellContent({
   row,
   field,
   text,
-  itemOfProduct,
+  below,
   look,
   currency,
   rejection,
 }: CellContentProps) {
+  function content(): ReactNode {
+    if (field === 'category' && look) {
+      return <CategoryLabel look={look} size={24} />
+    }
+    if (field === 'amount' && row.amount !== null) {
+      return <AmountWithCurrency row={{ ...row, amount: row.amount }} currency={currency} />
+    }
+    return text
+  }
   if (rejection) {
-    return <span className="truncate">{rejection.text}</span>
+    return rejection.text
   }
-  if (itemOfProduct) {
-    return (
-      <span className="truncate">
-        {text} <span className="ml-1 text-xs font-normal text-muted">{itemOfProduct}</span>
-      </span>
-    )
+  if (!below) {
+    return content()
   }
-  if (field === 'category' && look) {
-    return <CategoryLabel look={look} size={24} />
+  return (
+    <>
+      <span className="block truncate leading-4">{content()}</span>
+      <span className="block truncate text-xs leading-4 font-normal text-muted">{below}</span>
+    </>
+  )
+}
+
+function AmountWithCurrency({
+  row,
+  currency,
+}: {
+  row: GridRow & { amount: number }
+  currency: CurrencyCode
+}) {
+  // It has no sign until it is saved.
+  if (!row.saved) {
+    return unsignedAmount(row.amount, currency)
   }
-  if (field === 'amount' && row.amount !== null) {
-    return shownAmount({ ...row, amount: row.amount }, currency, 'cell')
-  }
-  if (field === 'per unit' && row.amount !== null && row.quantity !== null) {
-    return formatAmount(pricePerUnit(Math.abs(row.amount), row.quantity), currency)
-  }
-  return <span className="truncate">{text}</span>
+  // Only a debt transaction has its sign typed, so only it shows a plus.
+  return isDebt(row) ? (
+    signedAmount(row.amount, currency)
+  ) : (
+    <span className={cn(row.amount > 0 && 'text-good')}>
+      {formatAmount(row.amount, currency)} {currency}
+    </span>
+  )
 }

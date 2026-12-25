@@ -1,9 +1,9 @@
 import { attempt } from '@/shared/undo/undo-actions'
 import { neighbour } from '../logic/neighbour'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
-import { leaveBatch } from './batch-actions'
+import { leaveEntered } from './entered-actions'
 import { chooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
 import { focusListBox, listedIds, placeOfChosen, transactionOfRow } from './focus-list'
@@ -12,8 +12,8 @@ import { unlessInProgress } from './in-progress'
 
 /** The same for the grid and the list. An empty row is only dropped. */
 async function deleteWithUndo(id: string) {
-  if (Object.hasOwn(useBatch.getState().empty, id)) {
-    leaveBatch([id])
+  if (Object.hasOwn(useEntered.getState().empty, id)) {
+    leaveEntered([id])
     return
   }
 

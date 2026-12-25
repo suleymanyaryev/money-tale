@@ -1,13 +1,13 @@
 import { rejectionKey } from '../logic/cell-value'
 import type { EmptyRow } from '../logic/grid-rows'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { focusFirstField, selectCell } from './grid-selection'
 import { finishEdit } from './keep-edited-field'
 import { showAddPane } from './open-add'
 
-export function leaveBatch(gone: string[]) {
-  useBatch.setState(({ ids, empty }) => ({
+export function leaveEntered(gone: string[]) {
+  useEntered.setState(({ ids, empty }) => ({
     ids: ids.filter((id) => !gone.includes(id)),
     empty: Object.fromEntries(Object.entries(empty).filter(([id]) => !gone.includes(id))),
   }))
@@ -20,31 +20,28 @@ export function leaveBatch(gone: string[]) {
   }))
 }
 
-/** For undo. `place` is where the row was, or -1 if it was not in the batch. */
-export function returnToBatch(id: string, place: number) {
+/** For undo. `place` is where the row was, or -1 if it was not in just entered. */
+export function returnToEntered(id: string, place: number) {
   if (place !== -1) {
-    useBatch.setState(({ ids }) => ({ ids: ids.toSpliced(Math.min(place, ids.length), 0, id) }))
+    useEntered.setState(({ ids }) => ({ ids: ids.toSpliced(Math.min(place, ids.length), 0, id) }))
   }
 }
 
-/**
- * The transactions stay saved, and the list still shows them. The open receipt stays with its rows
- * that are not saved yet.
- */
-export function clearBatch() {
-  const { ids, empty } = useBatch.getState()
-  const gone = ids.filter((id) => !empty[id]?.onReceipt)
+/** The transactions stay saved, and the list still shows them. */
+export function clearEntered() {
+  const { ids, empty } = useEntered.getState()
+  const gone = ids.filter((id) => !Object.hasOwn(empty, id))
   const { selected } = useGrid.getState()
-  leaveBatch(gone)
-  useBatch.setState({ receipts: [] })
+  leaveEntered(gone)
+  useEntered.setState({ receipts: [] })
   if (selected && gone.includes(selected.rowId)) {
     focusFirstField()
   }
 }
 
 /** For data that was replaced: a row not saved yet may name a wallet that is gone. */
-export const forgetBatch = () =>
-  useBatch.setState({
+export const forgetEntered = () =>
+  useEntered.setState({
     ids: [],
     empty: {},
     swapped: {},
@@ -55,7 +52,7 @@ export const forgetBatch = () =>
 
 export function addUnsaved(row: EmptyRow) {
   const id = `empty-${crypto.randomUUID()}`
-  useBatch.setState(({ ids, empty }) => ({ ids: [...ids, id], empty: { ...empty, [id]: row } }))
+  useEntered.setState(({ ids, empty }) => ({ ids: [...ids, id], empty: { ...empty, [id]: row } }))
   // Not openAdd, which would move the cursor to the quick line.
   showAddPane()
   return id

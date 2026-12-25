@@ -9,13 +9,7 @@ import {
 } from '../logic/cell-value'
 import type { ListedTransaction } from '../logic/day-cards'
 import { detailsEditKey } from '../logic/details-keys'
-import {
-  isMark,
-  isShownOnly,
-  storedAs,
-  type DetailField,
-  type ShownOnlyField,
-} from '../logic/details'
+import { isMark, isShownOnly, type DetailField, type ShownOnlyField } from '../logic/details'
 import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
@@ -30,6 +24,7 @@ const titles: Record<DetailField, string> = {
   amount: 'Amount',
   quantity: 'Quantity',
   'price per unit': 'Price per unit',
+  'last price': 'Last price',
   'before discount': 'Before discount',
   period: 'Period',
   'original amount': 'Original amount',
@@ -56,12 +51,9 @@ interface DetailsRowProps {
   lists: Parameters<typeof cellText>[2]
   editorLists: Parameters<typeof CellEditor>[0]['lists']
   look: CategoryLook | undefined
-  categoryKind: 'expense' | 'income' | null | undefined
   itemName: string | undefined
-  productName: string | undefined
   /** What the fields that are only shown hold. */
   shown: Record<ShownOnlyField, string>
-  event: { startDate: string | null; endDate: string | null } | undefined
   onEnd: (
     field: CellField,
     end: CellEnd,
@@ -79,11 +71,8 @@ export function DetailsRow({
   lists,
   editorLists,
   look,
-  categoryKind,
-  itemName,
-  productName,
+  itemName = '',
   shown,
-  event,
   onEnd,
   focusRef,
 }: DetailsRowProps) {
@@ -95,7 +84,7 @@ export function DetailsRow({
   function text() {
     // The product, which the cell's own text would be, has the row below it.
     if (field === 'item') {
-      return itemName ?? ''
+      return itemName
     }
     if (onlyShown) {
       return shown[field]
@@ -123,16 +112,15 @@ export function DetailsRow({
           />
         )
       }
-      storedAs={storedAs(field, row, {
-        currency: lists.currency,
-        mainCurrency: lists.rates.main,
-        categoryKind,
-        itemName,
-        productName,
-        event,
-      })}
     >
-      <DetailValue field={field} row={row} text={text()} look={look} currency={lists.currency} />
+      <DetailValue
+        field={field}
+        row={row}
+        text={text()}
+        look={look}
+        currency={lists.currency}
+        mainCurrency={lists.rates.main}
+      />
     </FieldRow>
   )
 }

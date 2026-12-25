@@ -32,8 +32,8 @@ vi.mock('@/features/currencies', () => ({ useCurrencyCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
-const forgetBatch = vi.hoisted(() => vi.fn<() => void>())
-vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetBatch }))
+const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
 vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
 vi.mock('@/features/theme', () => ({
@@ -275,7 +275,7 @@ it('leaves out the keys of other pages on a page with no actions', async () => {
   expect(strip()!.textContent).toContain('No actions on this page')
 })
 
-it('starts the page over after a restore, and forgets the batch that was entered', async () => {
+it('starts the page over after a restore, and forgets what was just entered', async () => {
   await open('/items')
   const user = userEvent.setup()
   const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Typed' })
@@ -284,7 +284,7 @@ it('starts the page over after a restore, and forgets the batch that was entered
   await user.click(screen.getByRole('button', { name: 'Restored' }))
 
   expect(field().value).toBe('')
-  expect(forgetBatch).toHaveBeenCalledOnce()
+  expect(forgetEntered).toHaveBeenCalledOnce()
 })
 
 const isFolded = () => screen.queryByText('Money Tale') === null

@@ -277,20 +277,23 @@ Layout:
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
 - Beside the quick line, "Reads as" shows a cell per field in three columns, and the two are as tall as each other; the quick line scrolls its own text. Where the quick line would be too narrow, "Reads as" drops below it, and on a phone it has two columns.
 - The colour of a value in "Reads as" says whether it was typed, filled in or is new, and its tooltip says from where. What is worked out only from typed values (a price per unit times a quantity, a percent off, a sum, the rate of two amounts) counts as typed; what comes from the item, the top of the pane, the receipt or the rate list is filled in. Warnings and reasons stand under the hint text below the two.
-- A row's fields: item or product, quantity, unit, size, price per unit, amount, category, wallet, people, tags, event, note, and one "More" field.
-- The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
-- Beside them, Per unit shows the amount divided by the quantity, and a price typed there gives the amount. Last shows the last price before that row and how much this one is above or below it. It cannot be edited, and the keys pass over it. The shop and date it comes from show under the grid.
+- The columns of the grid: Item, Qty, Unit, Amount, Category, People, Tags, Event, Note, one "More" field, and a narrow last one with no title for the marks. A product stands under its item.
+- Qty also takes the whole text of the quick line (`2 pack (40 item)`), which sets the unit and the size too. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
+- The size and the price per unit have no cells. They are typed in the quick line, in Qty or in the Quantity row of the details (`2 pack (40 item) *150`), where a price works out the amount, and the details show them. The details also show the last price before the row, how much this one is above or below it, and the shop and date it comes from.
 - On a desktop the grid never scrolls sideways. When it is too narrow for every column, event and note fold into "More", written there as in the quick line.
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
-- Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
-- A transfer is one row that shows both wallets, both amounts and the fee.
-- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of the date and wallet for single lines. The slip holds the header fields, the total check and "Close receipt".
+- "More" shows the wallet of a row (`$card`) only when it is not the one a new transaction goes to, or on a receipt not the one of the receipt. Typing another moves the row, and removing it moves the row to that wallet.
+- The amount shows what is stored: signed, with its currency. The last cell has the marks "not saved", "not kept", "to finish" and refund, and is empty for any other saved row.
+- A transfer is one row that shows both wallets, the amounts and the fee. Its wallets are changed in "More" (`$card > $home`).
+- Above the grid, one row holds the date for single lines with its two steps, the wallet a new transaction or receipt goes to, the number and money out of what was just entered, and Clear. Clear takes the saved rows and the buttons of closed receipts out of the grid, deletes nothing, and leaves the rows that are not saved yet.
+- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of that row. The slip holds the header fields, the total check and "Close receipt".
 - The grid shows one receipt at a time: all lines of the open one, or the single lines when none is open. The receipts closed since the app started are buttons above the grid.
 - In the day cards a receipt is one row with its shop, number of lines and sum. It folds open to its lines, in their order. The open receipt starts unfolded, the others folded.
 
 Shared and per row:
 
-- Single lines use the date and wallet shown at the top. Both stay as set until changed; the date does not jump back to today.
+- Single lines use the date shown at the top. It stays as set until changed and does not jump back to today.
+- A single line or a new receipt goes to the last single wallet chosen above the list, also while the list shows all wallets. `$wallet` on a quick line is for that one transaction. The choice above the list, all wallets too, comes back after a restart. It never changes an open receipt.
 - Starting a receipt shows its slip with the date and wallet prefilled and the cursor on the shop. While it is open, quick lines become its lines. After it is closed, lines are single lines again. A closed receipt can be continued.
 - The header fields (shop, date, wallet, tags, people, event, note, discount, printed total) are fields with suggestions and are not part of the arrow grid. Tags, people and event are written there with their markers (`#home-ag`, `@wife`, `^Ramadan_2026`); the others have no shorthand.
 - Every line shows its own full values.
@@ -314,7 +317,7 @@ Suggestions:
 - Products and items are suggested together, in groups, a product with its item and its usual unit and size.
 - The last price shows inside the quick line, after the typed text. Tab takes the proposed amount when no suggestions are open; an empty amount cell suggests it too.
 - In the quick line, Enter saves every line and Shift+Enter breaks the line at the cursor, also while suggestions are open.
-- "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed. `prefix h` shows and hides them.
+- "Examples" beside the hint text shows example lines. It is there while nothing is just entered, no receipt is open and nothing is typed. `prefix h` shows and hides them.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
 - A grid cell, the "More" cell, the header fields of a receipt and the change form of a **Selection** follow the name rules of the quick line: keeping an unknown item, person, tag, event or shop creates it, and a message says what was created; while a name is highlighted, Enter takes it and creates nothing; a category or a wallet is also found by a start of its name that fits only one. In the change form, removing a tag or a person creates nothing. The search creates nothing.
@@ -566,7 +569,7 @@ Rules:
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
 - Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
 - A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
-- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet last worked on and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made. The app then says "Backup restored".
+- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet shown above the list, the wallet of new transactions and receipts and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made. The app then says "Backup restored".
 - "Restore a backup" is also on the first start screen. After it the app opens with the file's data and main currency, without asking for a currency.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off. It never shows while the app is empty, which means no wallets and no transactions.
 - When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced, and it has no key, so that the Undo key is only ever Undo.

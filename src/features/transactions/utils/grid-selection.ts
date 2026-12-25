@@ -10,14 +10,14 @@ export function selectCell(rowId: string, col: number) {
 
 export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
 
-export const dateFieldId = 'date-for-all'
+export const topDateId = 'date-for-all'
 
 export function focusQuickLine(pane: HTMLElement) {
   pane.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
 }
 
-// The slip of an open receipt stands in the place of the date for all.
-const firstField = `#${dateFieldId}, #${slipFields[0].id}`
+// The slip of an open receipt stands in the place of the top row.
+const firstField = `#${topDateId}, #${slipFields[0].id}`
 
 /** For a grid that has lost its rows, so the keyboard stays in the add pane. */
 export function focusFirstField() {
@@ -26,7 +26,7 @@ export function focusFirstField() {
 }
 
 const gridRowIds = () =>
-  [...document.querySelectorAll<HTMLElement>('[aria-label="Batch"] [data-row]')].map(
+  [...document.querySelectorAll<HTMLElement>('[aria-label="Just entered"] [data-row]')].map(
     ({ dataset }) => dataset.row!,
   )
 
@@ -47,7 +47,7 @@ export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number })
   }
 }
 
-export function focusBatch(pane: HTMLElement) {
-  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Batch"] [tabindex="0"]')
+export function focusEntered(pane: HTMLElement) {
+  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Just entered"] [tabindex="0"]')
   ;(cell ?? pane.querySelector<HTMLElement>(firstField))?.focus()
 }

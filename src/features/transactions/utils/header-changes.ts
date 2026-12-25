@@ -3,7 +3,7 @@ import type { CellChange, GridRow } from '../logic/cell-value'
 import { followHeader, type LineValues } from '../logic/grid-rows'
 import { changesLines } from '../logic/slip'
 import type { Wallet } from '../logic/wallet'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 
 /** How long after its write a receipt or its header may take to show, in milliseconds. */
@@ -44,7 +44,7 @@ async function settle(
   const isOtherCurrency =
     stored.walletId !== undefined && currencyOf(stored.walletId) !== currencyOf(old.walletId)
   const change = { ...stored, ...(isOtherCurrency && { rate: null }) }
-  useBatch.setState(({ empty }) => ({
+  useEntered.setState(({ empty }) => ({
     empty: Object.fromEntries(
       Object.entries(empty).map(([id, unsaved]) => [
         id,

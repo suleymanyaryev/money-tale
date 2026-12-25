@@ -35,8 +35,8 @@ const saved = {
 const top = { date: '2026-12-18', walletId: 'cash' }
 const empty = { itemId: null, amount: null, categoryId: null, note: '' }
 
-describe('the rows of the batch grid', () => {
-  it('follow the order of the batch, with saved rows and empty rows between each other', () => {
+describe('the rows of the grid', () => {
+  it('follow the order of just entered, with saved rows and empty rows between each other', () => {
     const rows = gridRows(
       ['t1', 'empty-1', 't2'],
       [saved, { ...saved, id: 't2' }],
@@ -164,7 +164,7 @@ describe('the rows of the batch grid', () => {
 describe('the rows of the grid while a receipt is open', () => {
   const line = { ...saved, receiptId: 'r1', position: 1 }
 
-  it('are its lines, then its rows that are not saved, and nothing of the batch', () => {
+  it('are its lines, then its rows that are not saved, and nothing of just entered', () => {
     const rows = receiptRows(
       'r1',
       ['t9', 'single', 'new'],

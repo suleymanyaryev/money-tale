@@ -42,7 +42,7 @@ import { useReceipts } from '../hooks/use-receipts'
 import { useSelected } from '../hooks/use-selected'
 import { useTransactionSearch } from '../hooks/use-transaction-search'
 import { useTransactions, withLinkIds } from '../hooks/use-transactions'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { leaveEnteringPlace } from '../utils/entering-visit'
@@ -71,17 +71,18 @@ export function TransactionsPage() {
   const receipt = openReceipt?.[0]
   const date = remembered?.date ?? today
   const enteringDate = receipt?.date ?? date
-  const listWallet = useList((state) => state.walletId)
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
   const unfolded = useList((state) => state.unfolded)
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const paneOpen = useList((state) => state.paneOpen)
-  const newSingleId = useBatch((state) => state.ids.at(-1))
-  const newLineId = useBatch((state) => state.newLine)
+  const newSingleId = useEntered((state) => state.ids.at(-1))
+  const newLineId = useEntered((state) => state.newLine)
   const newId = receipt ? newLineId : newSingleId
   const month = listMonth ?? enteringDate.slice(0, 7)
-  const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
+  const shownWallet = wallets?.find(
+    ({ id, archived }) => id === remembered?.listWalletId && !archived,
+  )
   const ofMonth = useLiveAnswer(transactionsOfMonthQuery(month, shownWallet?.id))
   const rows = ofMonth.rows?.map((row) => withLinkIds(row))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))

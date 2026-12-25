@@ -18,20 +18,21 @@ import type { RateList } from '@/shared/money/list-rate'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useFolded } from '../hooks/use-folded'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
-import { gridEditStart, keepGridCell } from '../utils/grid-cell-edit'
+import { keepGridCell, startGridEdit } from '../utils/grid-cell-edit'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
-import { BatchHead } from './batch-head'
-import { BatchRow } from './batch-row'
-import { LastBought } from './last-bought'
-import { TransferBatchRow } from './transfer-batch-row'
+import { EnteredHead } from './entered-head'
+import { EnteredRow } from './entered-row'
+import { TransferEnteredRow } from './transfer-entered-row'
 
-interface BatchGridProps {
+interface EnteredGridProps {
   today: string
   /** The date of the add pane, or of the open receipt. */
   date: string
+  /** The wallet of a new transaction or receipt, or of the open receipt. */
+  walletId: string
   /** The rows are those of the open receipt. */
   onReceipt?: boolean
   rows: GridRow[]
@@ -45,9 +46,10 @@ interface BatchGridProps {
   rates: RateList
 }
 
-export function BatchGrid({
+export function EnteredGrid({
   today,
   date,
+  walletId,
   onReceipt = false,
   rows,
   looks,
@@ -57,11 +59,11 @@ export function BatchGrid({
   categories,
   wallets,
   rates,
-}: BatchGridProps) {
+}: EnteredGridProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
-  const swapped = useBatch((state) => state.swapped)
+  const swapped = useEntered((state) => state.swapped)
   // Held by the selected cell while it is not edited, so the keys go to it.
   const focusRef = useRef<HTMLTableCellElement>(null)
   // An edit kept because the focus moved elsewhere must not pull the focus back.
@@ -103,7 +105,7 @@ export function BatchGrid({
     return (
       <div className="grid content-center justify-items-center gap-1 py-10 text-center text-muted">
         <b className="text-ink">
-          {onReceipt ? 'No lines on this receipt yet' : 'Nothing in this batch yet'}
+          {onReceipt ? 'No lines on this receipt yet' : 'Nothing entered yet'}
         </b>
         <span>
           Each line is saved when you press Enter, shows here, and lands in its day on the left.
@@ -131,7 +133,8 @@ export function BatchGrid({
       currency: wallets.find(({ id }) => id === row.walletId)?.currency ?? rates.main,
       rates,
       today,
-      batchDate: date,
+      enteredDate: date,
+      walletInUseId: walletId,
       onReceipt,
       folded,
       items,
@@ -155,8 +158,7 @@ export function BatchGrid({
     if (action.kind === 'select') {
       selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
-      const start = gridEditStart(row, gridFields[selected.col]!, listsFor(row))
-      useGrid.setState({ editing: action.text ?? start })
+      startGridEdit(row, gridFields[selected.col]!, action.text, listsFor(row))
     }
   }
 
@@ -186,7 +188,7 @@ export function BatchGrid({
       <ScrollArea
         ref={watchWidth}
         // As high as the head, which would cover a cell that the keys scroll to.
-        className="*:data-scroll-viewport:scroll-pt-12"
+        className="*:data-scroll-viewport:scroll-pt-8"
         contentClassName={cn(
           // Below the desktop width the table is wider than the pane, and its padding goes with it.
           'min-w-fit lg:@container lg:min-w-0',
@@ -195,11 +197,11 @@ export function BatchGrid({
       >
         <table
           role="grid"
-          aria-label="Batch"
+          aria-label="Just entered"
           onKeyDown={onKeyDown}
           className="w-full min-w-[900px] text-left lg:min-w-0 lg:text-[13px]"
         >
-          <BatchHead columns={columns} folded={folded} />
+          <EnteredHead columns={columns} folded={folded} />
           <tbody>
             {rows.map((row, rowIndex) => {
               const props = {
@@ -210,12 +212,12 @@ export function BatchGrid({
                 editorLists: { items, ...names, ...active, lastUsed, onReceipt, folded },
                 onEnd: (field, end, key) => void onEnd(row, field, end, key),
                 focusRef,
-              } satisfies Partial<ComponentProps<typeof BatchRow>>
+              } satisfies Partial<ComponentProps<typeof EnteredRow>>
               const { transfer } = row
               return transfer ? (
-                <TransferBatchRow key={row.id} row={{ ...row, transfer }} {...props} />
+                <TransferEnteredRow key={row.id} row={{ ...row, transfer }} {...props} />
               ) : (
-                <BatchRow
+                <EnteredRow
                   key={firstKeys.get(row.id) ?? row.id}
                   row={row}
                   look={row.categoryId ? looks.get(row.categoryId) : undefined}
@@ -226,16 +228,6 @@ export function BatchGrid({
           </tbody>
         </table>
       </ScrollArea>
-      {/* It keeps its place with nothing to say, so the grid keeps its height. */}
-      <p className="min-h-5 px-5 pt-1 text-xs text-muted">
-        {selectedRow !== -1 && (
-          <LastBought
-            row={rows[selectedRow]!}
-            names={names}
-            currency={listsFor(rows[selectedRow]!).currency}
-          />
-        )}
-      </p>
       {reason && (
         <p role="status" className="px-5 pt-1 text-xs font-semibold text-danger">
           Not kept. {reason}

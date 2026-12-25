@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useNextFocus } from '../stores/next-focus'
 
-export function useTakeFocus(part: 'slip' | 'cards', fieldId: string) {
+export function useTakeFocus(part: 'slip' | 'top-row', fieldId: string) {
   useEffect(() => {
     const take = () => {
       if (useNextFocus.getState().part !== part) {

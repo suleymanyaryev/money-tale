@@ -14,12 +14,11 @@ interface SameValue {
 
 const sameValues: SameValue[] = [
   { cell: 'amount', shows: 'amount' },
-  { cell: 'per unit', shows: 'amount' },
   { cell: 'category', shows: 'categoryId' },
   { cell: 'qty', shows: 'quantity' },
   { cell: 'quantity', shows: 'quantity' },
   { cell: 'unit', shows: 'unitId' },
-  { cell: 'size', shows: 'sizeUnitId' },
+  { cell: 'wallet', shows: 'walletId', inMore: 'always' },
   { cell: 'event', shows: 'eventId', inMore: 'folded' },
   { cell: 'note', shows: 'note', inMore: 'folded', inTransferMore: 'folded' },
   { cell: 'date', inMore: 'always', inTransferMore: 'always' },
@@ -30,6 +29,7 @@ const sameValues: SameValue[] = [
   { cell: 'refund', inMore: 'always' },
   { cell: 'rate', inMore: 'always' },
   { cell: 'finish', inMore: 'always' },
+  { cell: 'from', inTransferMore: 'always' },
   { cell: 'to', inTransferMore: 'always' },
   { cell: 'amount in', inTransferMore: 'always' },
   { cell: 'fee', inTransferMore: 'always' },

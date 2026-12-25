@@ -25,17 +25,15 @@ import { byName, newName, newNameRefusal, newNamesField, typedCategoryOrWallet }
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
+import { readWalletWord, walletWord } from './wallet-word'
 import { isDebt } from './is-debt'
 
 export const gridFields = [
   'item',
   'qty',
   'unit',
-  'size',
-  'per unit',
   'amount',
   'category',
-  'wallet',
   'people',
   'tags',
   'event',
@@ -50,24 +48,23 @@ const foldedFields = new Set<GridField>(['event', 'note'])
 export interface GridColumn {
   field: GridField
   col: number
-  /** The Last column, which is no field, stands after it. */
-  beforeLast: boolean
 }
 
 /** `col` stays the index in `gridFields`, so a selected cell keeps its field when the grid folds. */
 export const shownColumns = (folded: boolean) =>
   gridFields
-    .map((field, col): GridColumn => ({ field, col, beforeLast: field === 'per unit' }))
+    .map((field, col): GridColumn => ({ field, col }))
     .filter(({ field }) => !folded || !foldedFields.has(field))
 
 /**
- * The grid's fields, and those of the More cell that the details pane edits on their own.
+ * The grid's fields, and those of the Qty and the More cell that the details pane edits on their own.
  * `shop name` is the shop on a receipt's slip, with no `shop:` as nothing else goes there.
  * `printed total` and `discount` are only on the slip. `quantity` is the number, unit and size in one.
  */
 export type CellField =
   | GridField
   | 'quantity'
+  | 'wallet'
   | 'date'
   | 'shop'
   | 'before discount'
@@ -82,7 +79,7 @@ export type CellField =
 export type MarkField = 'refund' | 'finish'
 
 /**
- * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
+ * A row of the grid: a saved transaction, or an empty row that is not saved yet, whose unit may
  * wait for its quantity.
  */
 export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
@@ -118,19 +115,28 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   printedTotal?: number | null
 }
 
-interface NamedLists {
+/** What decides which words a row has in its More cell. */
+export interface ShownInMore {
+  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
+  enteredDate?: string
+  /**
+   * The one at the top, or of the open receipt. The More cell shows `$name` only for a row in
+   * another. With none, a wallet is neither shown nor missing.
+   */
+  walletInUseId?: string
+  /** The More cell holds the event and the note too, as the grid has no room for their columns. */
+  folded?: boolean
+}
+
+interface NamedLists extends ShownInMore {
   currency: CurrencyCode
   rates: RateList
   /** Reads a date typed without its year. */
   today: string
-  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
-  batchDate?: string
   /** The row is a line of a receipt, which sets the date and the shop. */
   onReceipt?: boolean
-  /** The More cell holds the event and the note too, as the grid has no room for their columns. */
-  folded?: boolean
   /** The row is a debt transaction or a transfer, which has no shop and no event. */
-  noNamesInMore?: boolean
+  onlyWalletInMore?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: { id: string; name: string; archived?: number }[]
@@ -448,26 +454,30 @@ function readerOfMore(row: RowValues, { onReceipt }: NamedLists) {
 }
 
 function readMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
-  const read = readerOfMore(row, lists)
-  if (!lists.folded) {
-    return read(typed, lists, row)
+  // The note of a folded grid runs to the end, as in the quick line, so its words are not read.
+  const words = lists.folded ? typed.split(';', 1)[0]! : typed
+  const wallet = readWalletWord(words, lists, row)
+  if (!wallet.ok) {
+    return wallet
   }
-  // The note runs to the end, as in the quick line, so its words are not read.
-  const [words] = typed.split(';', 1)
-  const reading = read(words!, lists, row)
-  const note = typed.slice(words!.length + 1).trim()
-  return reading.ok ? { ok: true, change: { ...reading.change, note } } : reading
+  const read = readerOfMore(row, lists)
+  const reading = read(wallet.rest, { ...lists, currency: wallet.currency }, row)
+  if (!reading.ok) {
+    return reading
+  }
+  const note = lists.folded ? { note: typed.slice(words.length + 1).trim() } : undefined
+  return { ok: true, change: { ...wallet.change, ...reading.change, ...note } }
 }
 
 function onlyInMore({ onReceipt, folded }: NamedLists) {
   if (folded) {
     return onReceipt
-      ? 'Only ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.'
-      : 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
+      ? 'Only $, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.'
+      : 'Only $, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
   }
   return onReceipt
-    ? 'Only ?, was:, period:, orig:, !refund and rate: go in More.'
-    : 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+    ? 'Only $, ?, was:, period:, orig:, !refund and rate: go in More.'
+    : 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
 }
 
 /** A word of a kind that `earlier` already has is refused. */
@@ -519,13 +529,21 @@ const changeOf = {
 
 function markersOf(
   field: CellField,
-  { onReceipt, folded, noNamesInMore }: Pick<NamedLists, 'onReceipt' | 'folded' | 'noNamesInMore'>,
-): Marker[] {
+  {
+    onReceipt,
+    folded,
+    onlyWalletInMore,
+  }: Pick<NamedLists, 'onReceipt' | 'folded' | 'onlyWalletInMore'>,
+): (Marker | 'wallet')[] {
   if (field === 'more') {
-    if (noNamesInMore) {
-      return []
+    if (onlyWalletInMore) {
+      return ['wallet']
     }
-    return [...(onReceipt ? [] : ['shop' as const]), ...(folded ? ['event' as const] : [])]
+    return [
+      'wallet',
+      ...(onReceipt ? [] : ['shop' as const]),
+      ...(folded ? ['event' as const] : []),
+    ]
   }
   const marker = markerOfField[field]
   return marker ? [marker] : []
@@ -533,8 +551,8 @@ function markersOf(
 
 /**
  * The name typed at the end of a cell, which the suggestions are for, and the whole cell text once
- * a name is taken for it. Only the cell's own marker is suggested. The More cell takes shops,
- * and events in a folded grid.
+ * a name is taken for it. Only the cell's own marker is suggested. The More cell takes a
+ * wallet, shops, and events in a folded grid.
  */
 export function typedName(
   field: CellField,
@@ -567,7 +585,7 @@ export function typedName(
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   if (isQuantityField(field)) {
-    return quantityFieldText(field, row, lists.units, lists.currency)
+    return quantityFieldText(field, row, lists.units)
   }
   switch (field) {
     case 'item': {
@@ -634,7 +652,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
 }
 
 function moreText(row: GridRow, lists: NamedLists) {
-  const date = lists.onReceipt || row.date === lists.batchDate ? '' : `date:${row.date}`
+  const wallet = walletWord(row.walletId, lists)
+  const date = lists.onReceipt || row.date === lists.enteredDate ? '' : `date:${row.date}`
   const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
   const price = beforeDiscountText(row, lists.currency)
   const period = periodText(row)
@@ -642,6 +661,7 @@ function moreText(row: GridRow, lists: NamedLists) {
   const event = lists.folded ? eventText(row.eventId, lists.events) : ''
   const note = lists.folded && row.note && `; ${row.note}`
   return [
+    wallet,
     event,
     date,
     shop,
