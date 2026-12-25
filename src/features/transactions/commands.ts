@@ -16,7 +16,7 @@ import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from '
 import { isRepeatable } from './logic/grid-rows'
 import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
-import { enteredWalletId, shownWalletId } from './utils/wallet-selects'
+import { shownWalletId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -86,7 +86,6 @@ export function useTransactionsCommands() {
   const shownId = currentId ?? (inGrid ? gridRowId : undefined)
   const targetId = isCovered ? undefined : shownId
   const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
-  const toEnteredWallet = inGrid && !onReceipt && walletId !== undefined
   const commands = useMemo<Command[]>(() => {
     // A navigation to the open page would drop the filters from its URL.
     const goToList = () => {
@@ -227,22 +226,13 @@ export function useTransactionsCommands() {
           void addIn(addableId!)
         },
       },
-      // By the active pane too: both are on the page while adding.
       {
         id: 'list-wallet',
         title: 'List: choose the wallet',
         shortcut: 'prefix v',
         shortcutPage: '/',
-        usable: onPage && !isSearchOn && !toEnteredWallet,
+        usable: onPage && !isSearchOn,
         run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
-      },
-      {
-        id: 'entered-wallet',
-        title: 'Add pane: choose the wallet',
-        shortcut: 'prefix v',
-        shortcutPage: '/',
-        usable: toEnteredWallet,
-        run: () => document.querySelector<HTMLElement>(`#${enteredWalletId}`)?.focus(),
       },
       {
         id: 'clear-entered',
@@ -371,7 +361,6 @@ export function useTransactionsCommands() {
     searching,
     selecting,
     switching,
-    toEnteredWallet,
     today,
     walletId,
   ])

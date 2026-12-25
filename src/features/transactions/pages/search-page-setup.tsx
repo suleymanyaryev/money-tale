@@ -51,6 +51,7 @@ const stored = vi.hoisted(() => ({
   undoChangeMany: vi.fn(),
   moreCategories: [] as object[],
   readCsvRows: vi.fn(),
+  settings: Object.fromEntries<string>([]),
 }))
 
 const changed = vi.hoisted(() => {
@@ -194,8 +195,13 @@ vi.mock('@/db/receipts', () => ({
 }))
 
 vi.mock('@/db/settings', () => ({
-  settingQuery: () => none,
-  saveSetting: () => Promise.resolve(),
+  settingQuery: (key: string) => () =>
+    stored.settings[key] === undefined ? [] : [{ value: stored.settings[key] }],
+  saveSetting: (key: string, value: string) => {
+    stored.settings = { ...stored.settings, [key]: value }
+    changed.tell()
+    return Promise.resolve()
+  },
   changeSetting: () => Promise.resolve(),
 }))
 
@@ -290,6 +296,7 @@ export function setUpPage() {
   vi.stubGlobal('IntersectionObserver', NoObserver)
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
+  stored.settings = {}
   stored.unfound = false
   stored.unread = false
   stored.read = undefined
@@ -307,7 +314,6 @@ export function setUpPage() {
     row('gym', '2025-01-02', 'Airport gym', { categoryId: 'old-gym', walletId: 'old-card' }),
   ]
   useList.setState({
-    walletId: undefined,
     month: undefined,
     chosen: undefined,
     chosenHasLeft: false,

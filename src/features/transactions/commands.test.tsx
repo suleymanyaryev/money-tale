@@ -10,7 +10,7 @@ import { useSelection } from './stores/selection'
 import { useTransactionsCommands } from './commands'
 
 const remembered = vi.hoisted(() => ({
-  value: undefined as { date: string | undefined } | undefined,
+  value: undefined as { date: string | undefined; walletId?: string } | undefined,
 }))
 const stepDate = vi.hoisted(() => vi.fn())
 const stepReceiptDate = vi.hoisted(() => vi.fn())
@@ -82,6 +82,7 @@ beforeEach(() => {
   wallets.rows = [
     { id: 'old', archived: 1 },
     { id: 'cash', archived: 0 },
+    { id: 'card', archived: 0 },
   ]
   useList.setState({
     month: undefined,
@@ -271,11 +272,17 @@ describe('prefix x', () => {
 })
 
 describe('prefix r', () => {
-  it('starts a receipt on the date and wallet of the add pane, or the first active wallet', () => {
+  it('starts a receipt on the date of the add pane and the first active wallet', () => {
     const start = command('Receipt: start')
     expect(start).toMatchObject({ shortcut: 'prefix r', shortcutPage: '/' })
     start.run()
-    expect(startReceipt).toHaveBeenCalledWith({ date: '2026-12-31', walletId: 'cash' })
+    expect(startReceipt).toHaveBeenLastCalledWith({ date: '2026-12-31', walletId: 'cash' })
+  })
+
+  it('starts it in the remembered wallet', () => {
+    remembered.value = { date: '2026-12-31', walletId: 'card' }
+    command('Receipt: start').run()
+    expect(startReceipt).toHaveBeenLastCalledWith({ date: '2026-12-31', walletId: 'card' })
   })
 
   it('closes the open one, whose date the list’s month follows', () => {
@@ -359,7 +366,7 @@ describe('the keys of the page', () => {
         ({ shortcut, shortcutPage }) => shortcut?.startsWith('prefix') && shortcutPage === '/',
       )
       .map(({ shortcut }) => shortcut!.slice('prefix '.length))
-    expect(keys.join(' ')).toBe('y n r k o p v v [ ] a x e x x z h g z h')
+    expect(keys.join(' ')).toBe('y n r k o p v [ ] a x e x x z h g z h')
   })
 
   it('step the month with [ and ] from any pane', () => {
@@ -370,19 +377,11 @@ describe('the keys of the page', () => {
     }
   })
 
-  it('go to the wallet of the add pane with v, and to the wallet shown elsewhere', () => {
-    for (const [activeNumber, title] of [
-      [1, 'List: choose the wallet'],
-      [2, 'Add pane: choose the wallet'],
-      [3, 'List: choose the wallet'],
-    ] as const) {
+  it('go to the wallet shown with v from any pane', () => {
+    for (const activeNumber of [1, 2, 3]) {
       usePaneStore.setState({ activeNumber })
-      expect(withKey('v')).toEqual([title])
+      expect(withKey('v')).toEqual(['List: choose the wallet'])
     }
-    // The slip of a receipt stands in the place of the cards.
-    usePaneStore.setState({ activeNumber: 2 })
-    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
-    expect(withKey('v')).toEqual(['List: choose the wallet'])
   })
 
   it('have no wallet to go to in the list, but the CSV file, while searching', () => {

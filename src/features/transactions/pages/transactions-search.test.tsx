@@ -337,7 +337,8 @@ it('puts a character typed on a chip in the line', async () => {
 
 describe('the list of a search', () => {
   it('brings back the month and the wallet with Esc', async () => {
-    useList.setState({ month: '2026-10', walletId: 'cash' })
+    useList.setState({ month: '2026-10' })
+    stored.settings = { 'list-wallet': 'cash' }
     const { user, router } = await search('#home-ag gate{Enter}')
     await user.keyboard('{ArrowDown}{Escape}')
     expect(chips()).toEqual([])

@@ -1,26 +1,23 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { KeyPill } from '@/shared/commands/key-pill'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
 import type { GridRow } from '../logic/cell-value'
 import { dayHeading, shiftDay } from '../logic/days'
-import { enteredWalletId } from '../utils/wallet-selects'
-import { setDate, setWalletId } from '../utils/add-pane-settings'
+import { setDate } from '../utils/add-pane-settings'
 import { dateFieldId } from '../utils/grid-selection'
 import { isDebt } from '../logic/is-debt'
 
 interface EnteredCardsProps {
   /** Every wallet, archived ones too, because an entered row may sit in one. */
-  wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
+  wallets: { id: string; currency: CurrencyCode }[]
   date: string
+  /** The total is in its currency. */
   walletId: string
   /** The entered rows that are saved. */
   rows: GridRow[]
 }
-
-const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 
 export function EnteredCards({ wallets, date, walletId, rows }: EnteredCardsProps) {
   useTakeFocus('cards', dateFieldId)
@@ -42,8 +39,8 @@ export function EnteredCards({ wallets, date, walletId, rows }: EnteredCardsProp
   const left = outRows.length - sameCurrency.length
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] px-5 pt-4 pb-3">
-      <div className={card}>
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] px-5 pt-4 pb-3">
+      <div className="rounded-xl border border-edge bg-surface px-3.5 py-2.5">
         <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <label htmlFor={dateFieldId}>Date for all</label>
           <span className="flex items-center gap-1">
@@ -78,33 +75,6 @@ export function EnteredCards({ wallets, date, walletId, rows }: EnteredCardsProp
           onChange={(event) => event.target.value && void setDate(event.target.value)}
           className="mt-2 w-[130px] rounded-ui border border-field bg-surface px-2"
         />
-      </div>
-
-      <div className={card}>
-        <label htmlFor={enteredWalletId} className="text-xs text-muted">
-          Wallet, unless changed on a line
-        </label>
-        <div className="relative mt-1">
-          {/* eslint-disable-next-line no-restricted-syntax -- Ticket 05 of the interface backlog replaces it. */}
-          <select
-            id={enteredWalletId}
-            value={walletId}
-            onChange={(event) => void setWalletId(event.target.value)}
-            className="block w-full bg-transparent text-lg font-bold"
-          >
-            {wallets
-              .filter(({ archived }) => !archived)
-              .map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-          </select>
-          <KeyPill command="entered-wallet" />
-        </div>
-        <p className="mt-1 tabular-nums">
-          Balance {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
-        </p>
       </div>
 
       <div className="grid min-w-32 content-between rounded-xl border border-dashed border-field px-3.5 py-2.5">

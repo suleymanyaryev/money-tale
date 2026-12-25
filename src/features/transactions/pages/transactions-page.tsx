@@ -71,7 +71,6 @@ export function TransactionsPage() {
   const receipt = openReceipt?.[0]
   const date = remembered?.date ?? today
   const enteringDate = receipt?.date ?? date
-  const listWallet = useList((state) => state.walletId)
   const listMonth = useList((state) => state.month)
   const chosenId = useList((state) => state.chosen)
   const unfolded = useList((state) => state.unfolded)
@@ -81,7 +80,9 @@ export function TransactionsPage() {
   const newLineId = useEntered((state) => state.newLine)
   const newId = receipt ? newLineId : newSingleId
   const month = listMonth ?? enteringDate.slice(0, 7)
-  const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)
+  const shownWallet = wallets?.find(
+    ({ id, archived }) => id === remembered?.listWalletId && !archived,
+  )
   const ofMonth = useLiveAnswer(transactionsOfMonthQuery(month, shownWallet?.id))
   const rows = ofMonth.rows?.map((row) => withLinkIds(row))
   const chosenRows = useTransactions(transactionsWithTransferPartsQuery(chosenId ? [chosenId] : []))

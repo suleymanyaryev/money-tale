@@ -791,7 +791,6 @@ beforeEach(() => {
     folded: false,
   })
   useList.setState({
-    walletId: undefined,
     month: undefined,
     chosen: undefined,
     receiptRow: undefined,
@@ -836,51 +835,43 @@ describe('opening', () => {
 
     expect(quickLine().matches(':focus')).toBe(true)
     expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
-    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
-      'value',
-      'cash',
-    )
-    expect(screen.getByText('Balance 1,000.00 TMT')).toBeTruthy()
+    expect(wallets()).toHaveProperty('value', '')
+    expect(within(screen.getByRole('region', { name: 'Add' })).queryByRole('combobox')).toBeNull()
     expect(screen.getByText('Nothing entered yet')).toBeTruthy()
     expect(screen.getByText('No transactions this month.')).toBeTruthy()
   })
 
-  it('falls back to the first active wallet when the remembered one is archived', () => {
+  it('enters in the first active wallet when the remembered one is archived', async () => {
+    const user = userEvent.setup()
     stored.wallets = [wallet('old', 'Old', 0, { archived: 1 }), wallet('card', 'Card', 5000)]
     stored.settings = { 'add-pane-wallet': 'old' }
     render(<TransactionsPage />)
 
-    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
-      'value',
-      'card',
-    )
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ walletId: 'card' }))
   })
 
-  it('lists only active wallets to choose from', () => {
+  it.each(['old', 'gone'])('shows all wallets when the stored one is %s', (id) => {
     stored.wallets = [wallet('old', 'Old', 0, { archived: 1 }), wallet('card', 'Card', 5000)]
+    stored.settings = { 'list-wallet': id }
     render(<TransactionsPage />)
 
-    const options = within(screen.getByLabelText('Wallet, unless changed on a line')).getAllByRole(
-      'option',
-    )
-    expect(options.map((option) => option.textContent)).toEqual(['Card'])
+    expect(wallets()).toHaveProperty('value', '')
+    expect(screen.getByLabelText('Balance shown').textContent).toContain('50.00 TMT')
   })
 })
 
 describe('remembering', () => {
-  it('opens on the remembered date, wallet and unsent text', () => {
+  it('opens on the remembered date, wallet shown and unsent text', () => {
     stored.settings = {
       'add-pane-date': '2026-12-03',
-      'add-pane-wallet': 'card',
+      'list-wallet': 'card',
       'quick-line-text': '/taxi 20',
     }
     render(<TransactionsPage />)
 
     expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-03')
-    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
-      'value',
-      'card',
-    )
+    expect(wallets()).toHaveProperty('value', 'card')
     expect(quickLine()).toHaveProperty('value', '/taxi 20')
   })
 
@@ -912,15 +903,13 @@ describe('remembering', () => {
     expect(stored.settings['quick-line-text']).toBe('/taxi')
   })
 
-  it('saves the date and the wallet when they are changed', async () => {
+  it('saves the date when it is changed', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
     await user.click(screen.getByRole('button', { name: 'Next day' }))
-    await user.selectOptions(screen.getByLabelText('Wallet, unless changed on a line'), 'card')
 
     expect(stored.settings['add-pane-date']).toBe('2026-12-19')
-    expect(stored.settings['add-pane-wallet']).toBe('card')
   })
 
   it('keeps the remembered date when today has moved on', () => {
@@ -928,6 +917,56 @@ describe('remembering', () => {
     render(<TransactionsPage />)
 
     expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-11-02')
+  })
+})
+
+const enteredIn = () =>
+  addTransaction.mock.calls.map(([input]) => (input as { walletId: string }).walletId)
+
+describe('the wallet of a new entry', () => {
+  it('is the single wallet last chosen above the list, also with all wallets shown', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'card')
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.selectOptions(wallets(), '')
+    await user.type(quickLine(), '/taxi 30{Enter}')
+    expect(enteredIn()).toEqual(['card', 'card'])
+
+    unmount()
+    render(<TransactionsPage />)
+    expect(wallets()).toHaveProperty('value', '')
+    await user.type(quickLine(), '/taxi 40{Enter}')
+    expect(enteredIn()).toEqual(['card', 'card', 'card'])
+  })
+
+  it('is another for the one line that names it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.selectOptions(wallets(), 'card')
+    await user.type(quickLine(), '/taxi 20 $cash{Enter}')
+    await user.type(quickLine(), '/taxi 30{Enter}')
+
+    expect(enteredIn()).toEqual(['cash', 'card'])
+    expect(wallets()).toHaveProperty('value', 'card')
+  })
+
+  it('is that of the open receipt, whatever is chosen above the list', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.selectOptions(wallets(), 'card')
+    await prefix(user, 'r')
+
+    await user.selectOptions(wallets(), 'cash')
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    expect(stored.openReceipt).toMatchObject({ walletId: 'card' })
+    expect(receipts.changeReceiptHeader).not.toHaveBeenCalled()
+    expect(receipts.addReceiptLine.mock.calls.flat()).toContainEqual(
+      expect.objectContaining({ walletId: 'card' }),
+    )
   })
 })
 
@@ -1148,7 +1187,7 @@ describe('the list', () => {
     ]
     scrollIntoView.mockClear()
     Element.prototype.scrollIntoView = scrollIntoView
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
   })
 
   it('offers all wallets and each active wallet with its balance', () => {
@@ -1464,10 +1503,7 @@ describe('entering the whole line', () => {
       periodStart: null,
       periodEnd: null,
     })
-    expect(screen.getByLabelText('Wallet, unless changed on a line')).toHaveProperty(
-      'value',
-      'cash',
-    )
+    expect(stored.settings['add-pane-wallet']).toBeUndefined()
   })
 
   it('saves a line with no category as to finish', async () => {
@@ -4924,7 +4960,7 @@ describe('deleting from the list', () => {
       entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi', note: 'airport' }),
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
     ]
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
   })
 
   it('shows the add pane and keeps the keyboard in the list after the only transaction is deleted', async () => {
@@ -4985,7 +5021,7 @@ describe('a debt transaction', () => {
       category('debt', 'Debt', { kind: null, icon: 'handshake', color: 'indigo' }),
     ]
     stored.people = [...stored.people, { id: 'ali', name: 'Ali' }]
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
   })
 
   it('is read, saved with Enter and shown in the day card, and joins no total', async () => {
@@ -5101,7 +5137,7 @@ describe('the built-in categories', () => {
     ]
     stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'transport' })]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -5353,7 +5389,7 @@ describe('the details pane', () => {
       entry('c', '2026-12-17', 'usd', -1000, { rate: 19.5, note: 'lunch', toFinish: 1 }),
     ]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -5902,7 +5938,7 @@ describe('the details of a correction', () => {
       entry('found', '2026-12-17', 'cash', 700, { categoryId: 'correction' }),
     ]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -6676,7 +6712,7 @@ describe('panes', () => {
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
     ]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -6897,7 +6933,7 @@ describe('keys without the prefix', () => {
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
     ]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -6990,7 +7026,7 @@ describe('deleting and undoing with the prefix', () => {
       entry('b', '2026-12-18', 'card', 900_000, { categoryId: 'salary' }),
     ]
     Element.prototype.scrollIntoView = vi.fn()
-    useList.setState({ walletId: undefined, month: undefined, chosen: undefined, paneOpen: false })
+    useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
@@ -7090,7 +7126,7 @@ describe('Tab in a pane', () => {
     expect(focusedButton()).toBe('transaction-a')
   })
 
-  it('walks the date controls, the wallet and the grid in pane 2 while adding, the grid as one stop, wrapping both ways', async () => {
+  it('walks the date controls and the grid in pane 2 while adding, the grid as one stop, wrapping both ways', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
@@ -7101,10 +7137,6 @@ describe('Tab in a pane', () => {
     await user.keyboard('{Tab}{Tab}')
     expect(hasFocus(dateField())).toBe(true)
     await user.keyboard('{Tab}')
-    expect(
-      hasFocus(screen.getByRole('combobox', { name: 'Wallet, unless changed on a line' })),
-    ).toBe(true)
-    await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('button', { name: /Clear/ }))).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(selectedCell())).toBe(true)
@@ -7112,7 +7144,7 @@ describe('Tab in a pane', () => {
 
     await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(hasFocus(screen.getByRole('button', { name: /Clear/ }))).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
     expect(hasFocus(selectedCell())).toBe(true)
   })
 
@@ -9058,14 +9090,12 @@ describe('the backup offer on leaving the entering place', () => {
 })
 
 describe('prefix v', () => {
-  it('puts the keyboard in the wallet shown, and from the add pane in that of new lines', async () => {
+  it('puts the keyboard in the wallet shown, also from the add pane', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.keyboard('{Control>}b{/Control}v')
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Control>}b{/Control}2{Control>}b{/Control}v')
-    expect(
-      hasFocus(screen.getByRole('combobox', { name: 'Wallet, unless changed on a line' })),
-    ).toBe(true)
+    expect(hasFocus(wallets())).toBe(true)
   })
 })

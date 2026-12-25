@@ -284,13 +284,14 @@ Layout:
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
 - Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
 - A transfer is one row that shows both wallets, both amounts and the fee.
-- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of the date and wallet for single lines. The slip holds the header fields, the total check and "Close receipt".
+- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of the date for single lines. The slip holds the header fields, the total check and "Close receipt".
 - The grid shows one receipt at a time: all lines of the open one, or the single lines when none is open. The receipts closed since the app started are buttons above the grid.
 - In the day cards a receipt is one row with its shop, number of lines and sum. It folds open to its lines, in their order. The open receipt starts unfolded, the others folded.
 
 Shared and per row:
 
-- Single lines use the date and wallet shown at the top. Both stay as set until changed; the date does not jump back to today.
+- Single lines use the date shown at the top. It stays as set until changed and does not jump back to today.
+- A single line or a new receipt goes to the last single wallet chosen above the list, also while the list shows all wallets. `$wallet` on a quick line is for that one transaction. The choice above the list, all wallets too, comes back after a restart. It never changes an open receipt.
 - Starting a receipt shows its slip with the date and wallet prefilled and the cursor on the shop. While it is open, quick lines become its lines. After it is closed, lines are single lines again. A closed receipt can be continued.
 - The header fields (shop, date, wallet, tags, people, event, note, discount, printed total) are fields with suggestions and are not part of the arrow grid. Tags, people and event are written there with their markers (`#home-ag`, `@wife`, `^Ramadan_2026`); the others have no shorthand.
 - Every line shows its own full values.
@@ -566,7 +567,7 @@ Rules:
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
 - Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
 - A file from an older app version always restores. A file from a newer app version is refused with "update the app first". A file that is damaged or not a Money Tale backup is refused whole.
-- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet last worked on and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made. The app then says "Backup restored".
+- Restore brings back the data settings and keeps the device settings, such as the theme and the reminder days. Only what points at the replaced data is cleared: the open receipt is closed, and the wallet shown above the list, the wallet of new entries and the unsent quick-line text are forgotten. The time of the last backup becomes the time the file was made. The app then says "Backup restored".
 - "Restore a backup" is also on the first start screen. After it the app opens with the file's data and main currency, without asking for a currency.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off. It never shows while the app is empty, which means no wallets and no transactions.
 - When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced, and it has no key, so that the Undo key is only ever Undo.

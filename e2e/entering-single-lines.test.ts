@@ -164,8 +164,8 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
     await page.keyboard.press('Alt+[')
     await expect(page.getByLabel('Date for all')).toHaveValue(day(daysAgo))
   }
-  await page.getByLabel('Wallet, unless changed on a line').selectOption({ label: 'Card' })
-  await expect(page.getByText('Balance 488.00 TMT')).toBeVisible()
+  await wallets().selectOption({ label: 'Card · 488.00 TMT' })
+  await expect(page.getByText('Balance of this wallet')).toBeVisible()
   await context.close()
 
   context = await launch()
@@ -174,12 +174,20 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect(quickLine(page)).toHaveValue('tea 5')
   await expect(page.getByLabel('Date for all')).toHaveValue(earlier)
-  await expect(
-    page.getByLabel('Wallet, unless changed on a line').locator('option:checked'),
-  ).toHaveText('Card')
-  await expect(page.getByText('Balance 488.00 TMT')).toBeVisible()
+  await expect(wallets().locator('option:checked')).toHaveText('Card · 488.00 TMT')
+  await expect(page.getByLabel('Balance shown')).toContainText('488.00 TMT')
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await expect(wallets()).toContainText('Card · 488.00 TMT')
+
+  // With all wallets shown again, a new line still goes to the card, also after a reload.
+  await wallets().selectOption({ label: 'All wallets' })
+  await expect(page.getByText('All wallets, at today’s rates')).toBeVisible()
+  await page.reload()
+  await expect(wallets().locator('option:checked')).toHaveText('All wallets')
+  await quickLine(page).fill('')
+  await enter(page, '/taxi 8')
+  await expect(wallets()).toContainText('Card · 480.00 TMT')
+  await expect(wallets()).toContainText('Cash · 1,000.61 TMT')
   await page.getByRole('button', { name: 'This month' }).click()
   await expect(
     page.getByRole('button', { name: /^potato Cash −11.64 TMT to finish/ }),

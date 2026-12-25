@@ -3,7 +3,7 @@ import type { WriteTx } from '@/db/migrations'
 import { settingQuery } from '@/db/settings'
 import { testDb } from '@/db/test-db'
 import { useList } from '../stores/list'
-import { setDate, setQuickLineText, setWalletId, stepDate } from './add-pane-settings'
+import { chooseWallet, setDate, setQuickLineText, stepDate } from './add-pane-settings'
 
 vi.mock('@/db/database', async () => {
   const { databaseMock } = await import('@/db/test-db')
@@ -23,17 +23,15 @@ beforeEach(() => {
 })
 
 describe('add pane settings', () => {
-  it('remembers the date, the wallet and the unsent text apart from each other', async () => {
+  it('remembers the date and the unsent text apart from each other', async () => {
     await setDate('2026-12-10')
-    await setWalletId('card')
     await setQuickLineText('/taxi 20')
 
     const keys = await tx.getAll<{ id: string; value: string }>('SELECT id, value FROM settings')
     expect(keys.map(({ value }) => value).toSorted((a, b) => a.localeCompare(b))).toEqual(
-      ['/taxi 20', '2026-12-10', 'card'].toSorted((a, b) => a.localeCompare(b)),
+      ['/taxi 20', '2026-12-10'].toSorted((a, b) => a.localeCompare(b)),
     )
     expect(await read('add-pane-date')).toBe('2026-12-10')
-    expect(await read('add-pane-wallet')).toBe('card')
     expect(await read('quick-line-text')).toBe('/taxi 20')
   })
 
@@ -66,5 +64,26 @@ describe('add pane settings', () => {
     useList.setState({ month: '2026-09' })
     await stepDate(1, '2026-12-18')
     expect(useList.getState().month).toBeUndefined()
+  })
+})
+
+describe('chooseWallet', () => {
+  it('stores a single wallet for the list and for new entries', async () => {
+    await chooseWallet('card')
+    expect(await read('list-wallet')).toBe('card')
+    expect(await read('add-pane-wallet')).toBe('card')
+  })
+
+  it('stores all wallets for the list only', async () => {
+    await chooseWallet('card')
+    await chooseWallet('')
+    expect(await read('list-wallet')).toBe('')
+    expect(await read('add-pane-wallet')).toBe('card')
+  })
+
+  it('stores the last of two quick choices', async () => {
+    await Promise.all([chooseWallet('card'), chooseWallet('')])
+    expect(await read('list-wallet')).toBe('')
+    expect(await read('add-pane-wallet')).toBe('card')
   })
 })

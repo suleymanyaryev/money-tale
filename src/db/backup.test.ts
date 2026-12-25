@@ -459,10 +459,11 @@ describe('restoreBackup', () => {
     expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])
   })
 
-  it('forgets what the add pane remembers of rows that may be gone', async () => {
+  it('forgets what the add pane and the list remember of rows that may be gone', async () => {
     const file = await backUp()
     await enterData()
     await saveSetting('add-pane-wallet', 'gone')
+    await saveSetting('list-wallet', 'gone')
     await saveSetting('quick-line-text', '$gone 20')
     await startReceipt({
       date: '2026-12-12',
@@ -478,6 +479,7 @@ describe('restoreBackup', () => {
     await restoreBackup(file)
 
     expect(await setting('add-pane-wallet')).toBeUndefined()
+    expect(await setting('list-wallet')).toBeUndefined()
     expect(await setting('quick-line-text')).toBeUndefined()
     expect(await setting('open-receipt')).toBeUndefined()
   })
