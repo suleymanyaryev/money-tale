@@ -78,7 +78,8 @@ export function ScrollArea({
       </BaseScrollArea.Viewport>
       <div
         ref={barsRef}
-        className="pointer-events-none absolute inset-0 z-10 hidden opacity-0 transition-opacity peer-hover:opacity-100 hover:opacity-100 lg:block"
+        // Between the key pills in the content (z-22) and the number of the pane (z-30).
+        className="pointer-events-none absolute inset-0 z-25 hidden opacity-0 transition-opacity peer-hover:opacity-100 hover:opacity-100 lg:block"
       >
         <BaseScrollArea.Scrollbar className="w-2.5 p-0.5">
           <BaseScrollArea.Thumb className="pointer-events-auto rounded-full bg-muted/55" />

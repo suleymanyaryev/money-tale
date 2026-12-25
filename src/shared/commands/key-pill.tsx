@@ -19,7 +19,8 @@ interface KeyPillProps {
 
 /**
  * The prefix key of a button, on its corner while the app is armed and the key works. The button
- * has to be `relative`. Hidden from its accessible name.
+ * has to be `relative`. Hidden from its accessible name. It lies over the border of the pane (z-20)
+ * and under the bar of a scroll area (z-25).
  */
 export function KeyPill({ command, place = 'corner' }: KeyPillProps) {
   const shortcut = useCommandStore(({ armed, groups }) =>
@@ -30,7 +31,7 @@ export function KeyPill({ command, place = 'corner' }: KeyPillProps) {
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute z-40 h-4 min-w-4 rounded-lg bg-accent px-1 text-center text-[10px] leading-4 font-bold text-on-accent ring-[1.5px] ring-surface',
+          'pointer-events-none absolute z-22 h-4 min-w-4 rounded-lg bg-accent px-1 text-center text-[10px] leading-4 font-bold text-on-accent ring-[1.5px] ring-surface',
           places[place],
         )}
       >
