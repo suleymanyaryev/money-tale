@@ -45,10 +45,10 @@ Node and Bun are installed with mise, and `mise.toml` sets their versions. Other
 While working, check only what you touched:
 
 - `pnpm typecheck` (the whole project, in well under a second)
-- `bun test <test files>`
+- `bun test --isolate <test files>` (without `--isolate`, files share their stores and can fail falsely)
 - `pnpm eslint <files>`
 
-After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests, lint, and the story tests. Do not run it after every edit, or again when nothing has changed since it passed.
+After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests beside lint, and the story tests. Its workers are limited, since several agents share one laptop. Do not run it after every edit, or again when nothing has changed since it passed.
 
 Other commands:
 

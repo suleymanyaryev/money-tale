@@ -33,6 +33,7 @@ export function ListHeader({
     <header className="grid grid-cols-1 gap-2.5">
       <div className="flex items-center gap-2">
         <span className="relative min-w-0">
+          {/* eslint-disable-next-line no-restricted-syntax -- Ticket 06 of the interface backlog replaces it. */}
           <select
             id={shownWalletId}
             aria-label="Wallet shown"

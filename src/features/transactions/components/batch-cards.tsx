@@ -72,6 +72,7 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
         </div>
         <input
           id={dateFieldId}
+          // eslint-disable-next-line no-restricted-syntax -- Ticket 05 of the interface backlog replaces it.
           type="date"
           value={date}
           onChange={(event) => event.target.value && void setDate(event.target.value)}
@@ -84,6 +85,7 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
           Wallet, unless changed on a line
         </label>
         <div className="relative mt-1">
+          {/* eslint-disable-next-line no-restricted-syntax -- Ticket 05 of the interface backlog replaces it. */}
           <select
             id={batchWalletId}
             value={walletId}

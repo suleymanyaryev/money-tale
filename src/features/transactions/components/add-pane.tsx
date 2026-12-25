@@ -81,6 +81,7 @@ export function AddPane({
   useEffect(() => runWaitingKeys(receipt, rows, today), [receipt, rows, switchTo, today])
 
   return (
+    // eslint-disable-next-line no-restricted-syntax -- It scrolls only on a phone, with the bar of the browser.
     <div className="grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
       <Pane
         number={2}

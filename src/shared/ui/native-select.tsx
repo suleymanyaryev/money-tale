@@ -19,6 +19,7 @@ export function NativeSelect({
   return (
     <div className="grid gap-1">
       <label htmlFor={id}>{label}</label>
+      {/* eslint-disable-next-line no-restricted-syntax -- The one place that draws the select of a phone. */}
       <select
         id={id}
         ref={ref as Ref<HTMLSelectElement>}

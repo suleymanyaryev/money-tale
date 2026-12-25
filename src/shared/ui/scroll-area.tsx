@@ -63,6 +63,7 @@ export function ScrollArea({
             {...baseProps}
             onKeyDown={onKeyDown}
             data-scroll-viewport
+            // eslint-disable-next-line no-restricted-syntax -- The one place that scrolls, with the bar of the browser hidden.
             className="peer relative min-h-0 flex-auto overflow-auto rounded-[inherit] -outline-offset-2 lg:scrollbar-none"
           />
         )}
