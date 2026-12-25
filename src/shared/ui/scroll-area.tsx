@@ -1,5 +1,5 @@
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area'
-import { useRef, useState, type ComponentProps } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { cn } from '@/shared/lib/cn'
 
 interface ScrollAreaProps extends Omit<ComponentProps<'div'>, 'style' | 'onScroll'> {
@@ -18,6 +18,7 @@ export function ScrollArea({
   ...props
 }: ScrollAreaProps) {
   const [isHovered, setIsHovered] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
   const fadeRef = useRef<Animation>(undefined)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -33,6 +34,14 @@ export function ScrollArea({
     timerRef.current = setTimeout(() => fadeRef.current!.play(), 600)
   }
 
+  // Base UI measures at every `scroll`. Without this it would draw a shown bar one frame after its
+  // content, and the next key would wait for that frame.
+  useLayoutEffect(() => {
+    if (isHovered) {
+      contentRef.current!.parentElement!.dispatchEvent(new Event('scroll'))
+    }
+  })
+
   return (
     <BaseScrollArea.Root
       onPointerEnter={() => setIsHovered(true)}
@@ -45,7 +54,7 @@ export function ScrollArea({
         {...props}
         // Base UI sets `scroll`, which keeps a bar below the desktop width when the content fits.
         style={{ overflow: undefined }}
-        onScroll={showBars}
+        onScroll={({ isTrusted }) => isTrusted && showBars()}
         // Leaves out the class of Base UI, which hides the browser's bar on a phone too, and its key
         // handler, which would render the area twice for every scroll by keyboard, for a mark not
         // used here.
@@ -58,10 +67,10 @@ export function ScrollArea({
           />
         )}
       >
-        <div className={cn('relative', contentClassName)}>
+        <div ref={contentRef} className={cn('relative', contentClassName)}>
           {children}
-          {/* Base UI draws the bar again when this changes its size. Around the content it would do
-              so for a hidden bar too, and slow the keys that change what a pane shows. */}
+          {/* Base UI measures again when this changes its size, for content that changes on its own.
+              Around the content it would also draw a hidden bar for every key. */}
           {isHovered && (
             <BaseScrollArea.Content className="pointer-events-none invisible absolute inset-0" />
           )}

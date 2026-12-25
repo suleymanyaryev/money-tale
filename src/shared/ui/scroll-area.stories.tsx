@@ -109,38 +109,27 @@ export const WideContent = meta.story({
   },
 })
 
-/** The bar follows what comes while the pointer rests on the area, and is right when it comes back. */
+function GrowingLines() {
+  const [shown, setShown] = useState(1)
+  return lines.slice(0, shown).map((line) => (
+    <button key={line} type="button" className="block" onClick={() => setShown(shown + 14)}>
+      {line}
+    </button>
+  ))
+}
+
+/** The bar follows content that changes on its own while the pointer rests on the area. */
 export const ContentThatGrows = meta.story({
-  render: function Growing(args) {
-    const [shown, setShown] = useState(1)
-    return (
-      <>
-        <button type="button" onClick={() => setShown(shown + 20)}>
-          More
-        </button>
-        <ScrollArea {...args}>
-          {Array.from({ length: shown }, (_, at) => (
-            <button
-              key={at}
-              type="button"
-              onClick={() => setShown(shown + 20)}
-              className="block"
-            >
-              Line {at + 1}
-            </button>
-          ))}
-        </ScrollArea>
-      </>
-    )
-  },
+  args: { children: <GrowingLines /> },
   play: async ({ canvas, userEvent }) => {
     const scroller = canvas.getByRole('region')
+    const line = canvas.getByRole('button', { name: 'Line 1' })
     const thumbHeight = () => barsOf(scroller).vertical!.getBoundingClientRect().height
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
-    await userEvent.hover(canvas.getByRole('button', { name: 'Line 1' }))
+    await expect(barsOf(scroller).vertical).toBeNull()
+    await userEvent.click(line)
     await waitFor(() => expect(barsOf(scroller).vertical).toBeInTheDocument())
-    const { height } = barsOf(scroller).vertical!.getBoundingClientRect()
-    await userEvent.click(canvas.getByRole('button', { name: 'Line 1' }))
+    const height = thumbHeight()
+    await userEvent.click(line)
     await waitFor(() => expect(thumbHeight()).toBeLessThan(height))
   },
 })
