@@ -55,7 +55,7 @@ it('narrows the list to the typed text, marks the letters and highlights the fir
   await user.keyboard('CHE')
   expect(offered()).toEqual(['Labneh cheese', 'Cherry', 'Kitchen towel'])
   expect(
-    // eslint-disable-next-line testing-library/no-node-access
+    // eslint-disable-next-line testing-library/no-node-access -- The marked letters are found by their element, as they have no role or name.
     screen.getAllByRole('option').map((option) => option.querySelector('mark')?.textContent),
   ).toEqual(['che', 'Che', 'che'])
   await user.keyboard('{ArrowDown}{Enter}')
@@ -74,7 +74,7 @@ it('shows the whole list, without marks, before anything is typed', async () => 
   const user = start('Potato')
   await user.keyboard('{ArrowDown}')
   expect(offered()).toEqual(names)
-  // eslint-disable-next-line testing-library/no-node-access
+  // eslint-disable-next-line testing-library/no-node-access -- The marked letters are found by their element, as they have no role or name.
   expect(document.querySelector('mark')).toBeNull()
 })
 
