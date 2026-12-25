@@ -42,7 +42,12 @@ export function ListTab({ list }: ListTabProps) {
   // An entry deleted in another tab is no longer chosen.
   const entry = shown.find(({ id }) => id === chosenId)
   const startOnRowOrTab = (pane: HTMLElement) => {
-    if (useTabRow.getState().opening === list.to || shown.length === 0) {
+    const fromTabRow = useTabRow.getState().opening === list.to
+    if (!fromTabRow) {
+      // An empty list never takes the keyboard, which would forget the tab opened before this one.
+      useTabRow.setState({ opening: undefined })
+    }
+    if (fromTabRow || shown.length === 0) {
       pane.querySelector<HTMLElement>('a[tabindex="0"]')?.focus()
     } else {
       focusChosenRow(pane)

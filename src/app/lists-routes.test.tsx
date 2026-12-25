@@ -256,6 +256,25 @@ it('lands on the first row with a prefix key after a tab was opened in another w
   )
 })
 
+it('lands on the first row with a prefix key after the tab row and then an empty list', async () => {
+  const user = userEvent.setup()
+  await open('/lists/tags')
+  await screen.findByRole('button', { name: /Wife/ })
+  screen.getByRole('link', { name: 'Tags' }).focus()
+  await user.keyboard('{ArrowRight}')
+  await screen.findByRole('region', { name: 'Shops' })
+  stored.entries = []
+  await user.keyboard('{Control>}b{/Control}e')
+  await screen.findByRole('region', { name: 'Events' })
+  stored.entries = [{ id: 'gaya', name: 'Gaya', uses: 1 }]
+  await user.keyboard('{Control>}b{/Control}o')
+
+  const shops = await screen.findByRole('region', { name: 'Shops' })
+  await waitFor(() =>
+    expect(within(shops).getByRole('button', { name: /Gaya/ }).matches(':focus')).toBe(true),
+  )
+})
+
 it('leaves Left and Right with Alt or Cmd to the browser', async () => {
   await open('/lists/people')
   const tab = await screen.findByRole('link', { name: 'People' })
