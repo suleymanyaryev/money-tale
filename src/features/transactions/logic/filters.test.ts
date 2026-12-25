@@ -5,6 +5,7 @@ import {
   filterText,
   knownFilters,
   removeFilter,
+  startingFilters,
   type Filter,
   type FilterLists,
 } from './filters'
@@ -48,6 +49,14 @@ describe('editing filters', () => {
       { field: 'from', value: '2026-03' },
     ]
     expect(addFilters(old, added)).toEqual([...added.toReversed(), taxi])
+  })
+
+  it('starts a search in the wallet shown', () => {
+    expect(startingFilters('w1')).toEqual([{ field: 'wallet', value: 'w1' }])
+  })
+
+  it('starts a search from nothing with all wallets shown', () => {
+    expect(startingFilters(undefined)).toEqual([])
   })
 
   it('removes one value of a field', () => {

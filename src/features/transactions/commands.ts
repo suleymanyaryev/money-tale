@@ -14,9 +14,9 @@ import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
 import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
-import { toFinishFilter } from './logic/filters'
+import { addFilters, startingFilters, toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
-import { shownWalletId } from './utils/wallet-select'
+import { walletSelectId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -53,6 +53,7 @@ export function useTransactionsCommands() {
   const date = remembered?.date ?? today
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
+  const shownWalletId = wallets?.find(({ id }) => id === remembered?.listWalletId)?.id
   const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
   const switching = useReceiptSwitch((state) => state.to !== undefined)
@@ -137,7 +138,9 @@ export function useTransactionsCommands() {
         shortcut: 'prefix q',
         run: () => {
           openToFinish()
-          void applyFilters(navigate, [toFinishFilter], { draft: '', replace: onPage })
+          // A search of its own, also in place of one that is on.
+          const filters = addFilters(startingFilters(shownWalletId), [toFinishFilter])
+          void applyFilters(navigate, filters, { draft: '', replace: onPage })
         },
       },
       {
@@ -231,8 +234,8 @@ export function useTransactionsCommands() {
         title: 'List: choose the wallet',
         shortcut: 'prefix v',
         shortcutPage: '/',
-        usable: onPage && !isSearchOn,
-        run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
+        usable: onPage,
+        run: () => document.querySelector<HTMLElement>(`#${walletSelectId}`)?.focus(),
       },
       {
         id: 'clear-entered',
@@ -360,6 +363,7 @@ export function useTransactionsCommands() {
     searchFormOpen,
     searching,
     selecting,
+    shownWalletId,
     switching,
     today,
     walletId,

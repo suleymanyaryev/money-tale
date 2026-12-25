@@ -1,1 +1,1 @@
-export const shownWalletId = 'wallet-shown'
+export const walletSelectId = 'wallet-shown'

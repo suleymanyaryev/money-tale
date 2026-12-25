@@ -16,6 +16,7 @@ const optionItem = ({ value, label, detail }: SelectOption) => (
 
 export function DesktopSelect({
   label,
+  hideLabel,
   value,
   onChange,
   options,
@@ -42,7 +43,7 @@ export function DesktopSelect({
         disabled={disabled}
         modal={false}
       >
-        <Base.Label className="cursor-default">{label}</Base.Label>
+        <Base.Label className={cn('cursor-default', hideLabel && 'sr-only')}>{label}</Base.Label>
         <Base.Trigger
           ref={controlRef}
           onKeyDown={(event) => {

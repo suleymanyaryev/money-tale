@@ -3,7 +3,7 @@ import { expect, test } from './server'
 
 test('walks the main flow by keyboard alone', async ({ page, context, app }) => {
   const quickLine = page.getByLabel('Quick line')
-  const wallets = page.getByLabel('Wallet shown')
+  const balance = page.getByLabel('Balance shown')
   const food = page.getByRole('button', { name: /^Food Cash −8.00 TMT/ })
   const lastAmount = page
     .getByRole('grid', { name: 'Just entered' })
@@ -39,7 +39,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(quickLine).toHaveValue('')
   expect(context.pages()).toHaveLength(tabs)
   await expect(page).toHaveURL(`${app.url}/`)
-  await expect(wallets).toContainText('Cash · 80.00 TMT')
+  await expect(balance).toHaveText('80.00 TMT')
 
   // Enter on the last cell of the grid keeps the edit and stays in the grid.
   const grid = page.getByRole('grid', { name: 'Just entered' })
@@ -55,7 +55,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('13')
   await page.keyboard.press('Enter')
-  await expect(wallets).toContainText('Cash · 79.00 TMT')
+  await expect(balance).toHaveText('79.00 TMT')
   await expect(lastAmount).toBeFocused()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
@@ -67,7 +67,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(first).toBeFocused()
   await page.keyboard.type('wildcats unduly')
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible()
-  await expect(wallets).toContainText('Cash · 79.00 TMT')
+  await expect(balance).toHaveText('79.00 TMT')
   await expect(food).toBeVisible()
 
   // Into the details and back.
@@ -81,9 +81,9 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   // Delete and undo, with the prefix.
   await prefix(page, 'x')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
-  await expect(wallets).toContainText('Cash · 87.00 TMT')
+  await expect(balance).toHaveText('87.00 TMT')
   await prefix(page, 'u')
-  await expect(wallets).toContainText('Cash · 79.00 TMT')
+  await expect(balance).toHaveText('79.00 TMT')
   await expect(food).toBeVisible()
 
   // Step through the panes: the list and the details, then while adding the list, the grid and
@@ -117,6 +117,6 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await prefix(page, 'd')
   await expect(page.getByRole('heading', { name: 'Debts' })).toBeVisible()
   await prefix(page, 't')
-  await expect(wallets).toContainText('Cash · 79.00 TMT')
+  await expect(balance).toHaveText('79.00 TMT')
   await expect(food).toBeVisible()
 })

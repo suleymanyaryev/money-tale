@@ -112,3 +112,11 @@ export const MoreOptionsThanFit = meta.story({
 export const Disabled = meta.story({ args: { value: 'card', disabled: true } })
 
 export const Invalid = meta.story({ args: { 'aria-invalid': true } })
+
+export const LabelNotDrawn = meta.story({
+  args: { value: 'card', hideLabel: true },
+  play: async ({ canvas }) => {
+    const control = canvas.getByRole('combobox', { name: 'Into wallet' })
+    await expect(control.parentElement!.clientHeight).toBe(control.offsetHeight)
+  },
+})

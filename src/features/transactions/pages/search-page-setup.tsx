@@ -328,6 +328,7 @@ export function setUpPage() {
     draft: '',
     pending: undefined,
     applied: [],
+    started: false,
     focus: false,
     toList: false,
   })

@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
-import { prefix } from './keys'
+import { expectWallets, prefix } from './keys'
 import { continueWithTmt, expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const list = (page: Page) => page.getByRole('region', { name: 'Transactions', exact: true })
 const rows = (page: Page, name: RegExp) => list(page).getByRole('button', { name })
-const wallet = (page: Page) => page.getByLabel('Wallet shown')
+const balance = (page: Page) => page.getByLabel('Balance shown')
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Restore this backup?' })
 
 async function enter(page: Page, line: string) {
@@ -45,7 +45,7 @@ const notes = (backup: { text: string }) =>
 const byteOrderMark = '\u{FEFF}'
 
 async function expectFirstState(page: Page) {
-  await expect(wallet(page)).toContainText('cash · 820.00 TMT')
+  await expect(balance(page)).toHaveText('820.00 TMT')
   await expect(rows(page, /TMT/)).toHaveCount(3)
   await expect(rows(page, /ride to the airport/)).toContainText('−60.00 TMT')
   await expect(rows(page, /dinner/)).toContainText('−80.00 TMT')
@@ -129,7 +129,7 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   await rows(page, /dinner/).focus()
   await prefix(page, 'x')
   await expect(rows(page, /dinner/)).toHaveCount(0)
-  await expect(wallet(page)).toContainText('cash · 885.00 TMT')
+  await expect(balance(page)).toHaveText('885.00 TMT')
 
   // Restore the file through its summary, and receive the safety copy.
   await prefix(page, 's')
@@ -225,8 +225,7 @@ test('restores in one tab while another has rows of a wallet that the file lacks
   await expect(dialog(second)).toBeHidden()
 
   await first.bringToFront()
-  await expect(wallet(first)).toContainText('cash')
-  await expect(wallet(first)).not.toContainText('card')
-  await expect(rows(first, /ride on the card/)).toHaveCount(0)
+  await expect(first.getByText('No transactions this month.')).toBeVisible()
+  await expectWallets(first, ['cash 0.00 TMT'])
   await expect(quickLine(first)).toBeVisible()
 })

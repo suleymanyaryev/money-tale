@@ -8,6 +8,7 @@ import { Kbd } from '@/shared/ui/kbd'
 import {
   addFilters,
   filterText,
+  isSameFilter,
   namesOf,
   removeFilter,
   type Filter,
@@ -17,20 +18,31 @@ import { readSearchLine, withName } from '../logic/search-line'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { focusLastChip } from '../utils/chip-keys'
-import { closeAdvancedSearch, leaveSearch, openAdvancedSearch } from '../utils/open-search'
+import {
+  closeAdvancedSearch,
+  endEmptySearch,
+  leaveSearch,
+  openAdvancedSearch,
+} from '../utils/open-search'
 import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
   filters: Filter[]
+  /** What a search has before its first typed filter. None while a search is on. */
+  starting: Filter[]
   lists: FilterLists
   /** Takes all filters, and what stays in the line. */
   edit: (filters: Filter[], draft?: string) => void
+  /** Ends the search. */
+  clear: () => void
 }
 
-export function SearchLine({ filters, lists, edit }: SearchLineProps) {
+export function SearchLine({ filters, starting, lists, edit, clear }: SearchLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // The filters typed since the keyboard came here, which Shift+Enter keeps alone.
   const typedRef = useRef<Filter[]>([])
+  // The filter that came with typed text, and goes with it when the text is erased.
+  const withTextRef = useRef<Filter>(undefined)
   const draft = useSearchLine((state) => state.draft)
   const focus = useSearchLine((state) => state.focus)
   const formOpen = useList((state) => state.searchFormOpen)
@@ -39,8 +51,9 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
   const [moved, setMoved] = useState<number>()
   // Enter was pressed on a word that cannot be read, so the last word has its reason too.
   const [refused, setRefused] = useState(false)
+  const base = [...starting, ...filters]
   const { typing } = readSearchLine(draft, lists, false)
-  const { unreadable } = readSearchLine(draft, lists, refused)
+  const [firstUnreadable] = readSearchLine(draft, lists, refused).unreadable
   const suggestions = typing ? matching(namesOf(lists[typing.field]), typing.name) : []
   const highlight = highlighted(suggestions, moved, typing?.name)
 
@@ -54,9 +67,21 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     setMoved(undefined)
     setRefused(false)
     const read = readSearchLine(line, lists, false)
+    const [first, ...others] = filters
+    const hasOnlyWithText =
+      first &&
+      others.length === 0 &&
+      withTextRef.current &&
+      isSameFilter(first, withTextRef.current)
     if (read.filters.length > 0) {
+      withTextRef.current = undefined
       typedRef.current = addFilters(typedRef.current, read.filters)
-      edit(addFilters(filters, read.filters), read.left)
+      edit(addFilters(base, read.filters), read.left)
+    } else if (read.text && starting.length > 0) {
+      withTextRef.current = starting[0]
+      edit(starting, line)
+    } else if (line === '' && hasOnlyWithText) {
+      clear()
     } else {
       useSearchLine.setState({ draft: line })
     }
@@ -67,14 +92,16 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     const text: Filter[] = read.text ? [{ field: 'text', value: read.text }] : []
     const typed = addFilters(typedRef.current, [...read.filters, ...text])
     const left = read.unreadable.map(({ word }) => word).join(' ')
+    const all = typed.length > 0 ? addFilters(base, typed) : filters
     typedRef.current = typed
+    withTextRef.current = undefined
     setMoved(undefined)
     setRefused(left !== '')
     if (left) {
-      edit(addFilters(filters, typed), left)
+      edit(all, left)
       return
     }
-    edit(replaces && typed.length > 0 ? typed : addFilters(filters, typed))
+    edit(replaces && typed.length > 0 ? typed : all)
     leaveSearch()
   }
 
@@ -125,10 +152,11 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     if (!line.contains(event.relatedTarget) && !line.contains(document.activeElement)) {
       typedRef.current = []
     }
+    endEmptySearch(event)
   }
 
   return (
-    <search data-chips onBlur={onLeave} className="group/search relative grid gap-1.5">
+    <search data-search data-chips onBlur={onLeave} className="group/search relative grid gap-1.5">
       <div className="relative">
         <Search
           size={15}
@@ -139,7 +167,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           ref={inputRef}
           type="text"
           aria-label="Search"
-          aria-invalid={unreadable.length > 0 || undefined}
+          aria-invalid={firstUnreadable ? 'true' : undefined}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -176,9 +204,14 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           />
         )}
       </div>
-      {unreadable.length > 0 && (
+      {firstUnreadable ? (
         <p role="status" className="text-xs font-semibold text-danger">
-          {unreadable.map(({ reason }) => reason).join(' ')}
+          {firstUnreadable.reason}
+        </p>
+      ) : (
+        // Keeps its line while it does not show, so nothing below it moves.
+        <p className="invisible hidden text-xs text-muted group-focus-within/search:visible lg:block">
+          Enter adds · ⇧ Enter replaces · ← filters · Esc list
         </p>
       )}
       {filters.length > 0 && (
@@ -196,9 +229,6 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           ))}
         </ul>
       )}
-      <p className="hidden text-xs text-muted lg:group-focus-within/search:block">
-        Enter adds · ⇧ Enter replaces · ← filters · Esc list
-      </p>
     </search>
   )
 }

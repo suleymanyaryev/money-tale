@@ -117,9 +117,7 @@ test('arming the app moves nothing, cuts no key off and covers no pane number', 
 }) => {
   await startWithWallet(page, app.url)
 
-  for (const [key, text] of Object.entries(loaded)) {
-    await prefix(page, key)
-    await expect(page.locator('main').getByText(text).first()).toBeVisible()
+  const expectNothingMoves = async () => {
     const before = await measured(page)
     await page.keyboard.press('Control+b')
     await expect(page.locator(`main ${pill}`).first()).toBeVisible()
@@ -131,4 +129,15 @@ test('arming the app moves nothing, cuts no key off and covers no pane number', 
     expect(armed.cut).toEqual([])
     expect(armed.overNumber).toEqual([])
   }
+  for (const [key, text] of Object.entries(loaded)) {
+    await prefix(page, key)
+    await expect(page.locator('main').getByText(text).first()).toBeVisible()
+    await expectNothingMoves()
+  }
+
+  await prefix(page, '/')
+  await expect(page.getByLabel('Search', { exact: true })).toBeFocused()
+  await page.keyboard.type('taxi')
+  await expect(page.getByText('0 matches')).toBeVisible()
+  await expectNothingMoves()
 })

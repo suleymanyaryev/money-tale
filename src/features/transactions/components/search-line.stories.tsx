@@ -7,6 +7,7 @@ const meta = preview.meta({
   component: SearchLine,
   args: {
     filters: [],
+    starting: [],
     lists: {
       category: [
         { id: 'taxi', name: 'Taxi', kind: 'expense', parent_id: null },
@@ -21,6 +22,7 @@ const meta = preview.meta({
       wallet: [{ id: 'cash', name: 'Cash TMT' }],
     },
     edit: fn(),
+    clear: fn(),
   },
   beforeEach: () => useSearchLine.setState({ draft: '', focus: false }),
   decorators: [
@@ -28,6 +30,8 @@ const meta = preview.meta({
     (Story) => <div className="min-h-80 w-[330px] bg-sunk p-3.5">{Story()}</div>,
   ],
 })
+
+const hint = /^Enter adds/
 
 const chips = {
   filters: [
@@ -63,6 +67,40 @@ export const WithSuggestions = meta.story({
 export const WithAnUnreadableWord = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Search' }), '/taksi ')
+    await expect(canvas.getByText('No category “taksi”.')).toBeVisible()
+  },
+})
+
+export const WithTheHint = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByText(hint)).not.toBeVisible()
+    await userEvent.click(canvas.getByRole('textbox', { name: 'Search' }))
+    await expect(canvas.getByText(hint)).toBeVisible()
+  },
+})
+
+/** Only the first reason shows, and it wraps when it is longer than the line. */
+export const WithTwoUnreadableWords = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const words = '/a_category_with_quite_a_long_name_that_no_list_has #gone '
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Search' }), words)
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'No category “a category with quite a long name that no list has”.',
+    )
+    const box = canvas.getByRole('textbox', { name: 'Search' }).closest('search')!
+    await expect(box.scrollWidth).toBe(box.clientWidth)
+  },
+})
+
+export const OnAPhone = meta.story({
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole('textbox', { name: 'Search' })
+    const search = input.closest('search')!
+    await userEvent.click(input)
+    await expect(canvas.getByText(hint)).not.toBeVisible()
+    await expect(search.clientHeight).toBe(input.offsetHeight)
+    await userEvent.type(input, '/taksi ')
     await expect(canvas.getByText('No category “taksi”.')).toBeVisible()
   },
 })

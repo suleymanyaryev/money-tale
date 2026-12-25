@@ -384,10 +384,10 @@ describe('the keys of the page', () => {
     }
   })
 
-  it('have no wallet to go to in the list, but the CSV file, while searching', () => {
+  it('have the CSV file only while searching, and the wallet shown then too', () => {
     expect(withKey('y')).toEqual([])
     useSearchLine.setState({ applied: [{ field: 'text', value: 'taxi' }] })
-    expect(withKey('v')).toEqual([])
+    expect(withKey('v')).toEqual(['List: choose the wallet'])
     expect(withKey('y')).toEqual(['Export the matches as CSV'])
   })
 

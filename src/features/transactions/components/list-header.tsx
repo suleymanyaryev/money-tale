@@ -1,18 +1,22 @@
+import type { ReactNode } from 'react'
 import { MissingRates } from '@/features/wallets'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
+import { Select } from '@/shared/ui/select'
 import { useList } from '../stores/list'
 import { chooseWallet } from '../utils/add-pane-settings'
-import { shownWalletId } from '../utils/wallet-select'
+import { walletSelectId } from '../utils/wallet-select'
 import { AddButton } from './add-button'
 
 interface ListHeaderProps {
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number }[]
-  /** The wallet the list shows, or all wallets when undefined. */
+  /** The wallet shown, or all wallets when undefined. */
   walletId: string | undefined
+  searchLine: ReactNode
+  isSearching: boolean
   balance: number
   currency: CurrencyCode
   missingRates: string[]
@@ -23,6 +27,8 @@ interface ListHeaderProps {
 export function ListHeader({
   wallets,
   walletId,
+  searchLine,
+  isSearching,
   balance,
   currency,
   missingRates,
@@ -30,29 +36,31 @@ export function ListHeader({
   month,
 }: ListHeaderProps) {
   return (
-    // The column must not take its width from the wallet select, which wants room for the longest name.
+    // The column must not take its width from the longest name of a wallet.
     <header className="grid grid-cols-1 gap-2.5">
       <div className="flex items-center gap-2">
-        <span className="relative min-w-0">
-          {/* eslint-disable-next-line no-restricted-syntax -- Ticket 06 of the interface backlog replaces it. */}
-          <select
-            id={shownWalletId}
-            aria-label="Wallet shown"
+        <div className="relative min-w-0 grow font-semibold">
+          <Select
+            id={walletSelectId}
+            label="Wallet shown"
+            hideLabel
             value={walletId ?? ''}
-            onChange={(event) => void chooseWallet(event.target.value)}
-            className="block min-h-11 max-w-full rounded-ui border border-field bg-surface px-2 font-semibold lg:min-h-9"
-          >
-            <option value="">All wallets</option>
-            {wallets.map((wallet) => (
-              <option key={wallet.id} value={wallet.id}>
-                {wallet.name} · {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
-              </option>
-            ))}
-          </select>
-          <KeyPill command="list-wallet" />
-        </span>
+            onChange={(id) => void chooseWallet(id)}
+            options={[
+              { value: '', label: 'All wallets' },
+              ...wallets.map((wallet) => ({
+                value: wallet.id,
+                label: wallet.name,
+                detail: `${formatAmount(wallet.balance, wallet.currency)} ${wallet.currency}`,
+              })),
+            ]}
+          />
+          {/* Its right corner is beside that of Add. */}
+          <KeyPill command="list-wallet" place="leftCorner" />
+        </div>
         <AddButton />
       </div>
+      {searchLine}
       <div>
         <p aria-label="Balance shown" className="text-2xl leading-tight font-bold tabular-nums">
           {formatAmount(balance, currency)}{' '}
@@ -69,16 +77,19 @@ export function ListHeader({
             key={tab.month}
             type="button"
             aria-pressed={tab.month === month}
+            disabled={isSearching}
             onClick={() => useList.setState({ month: tab.month })}
             className={cn(
-              'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap hover:bg-tint max-sm:px-2',
+              'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap enabled:hover:bg-tint disabled:opacity-50 max-sm:px-2',
               'aria-pressed:border-field aria-pressed:bg-surface aria-pressed:font-semibold',
             )}
           >
             {tab.title}
           </button>
         ))}
-        <span className="ml-auto flex gap-1 text-muted max-sm:hidden">
+        <span
+          className={cn('ml-auto flex gap-1 text-muted max-sm:hidden', isSearching && 'opacity-50')}
+        >
           <Kbd shortcut="[" />
           <Kbd shortcut="]" />
         </span>

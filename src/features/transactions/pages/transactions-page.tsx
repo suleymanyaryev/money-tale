@@ -29,12 +29,14 @@ import { AddPane } from '../components/add-pane'
 import { AdvancedSearchPane } from '../components/advanced-search-pane'
 import { BackToList } from '../components/back-to-list'
 import { ChosenPane } from '../components/chosen-pane'
+import { ListHeader } from '../components/list-header'
 import { SearchLine } from '../components/search-line'
 import { SelectionPane } from '../components/selection-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
+import { monthTabs } from '../logic/months'
 import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useForgetChosen } from '../hooks/use-forget-chosen'
@@ -96,7 +98,10 @@ export function TransactionsPage() {
     shop: shops ?? [],
     wallet: wallets ?? [],
   }
-  const { matches, filters, edit, applied, editApplied } = useTransactionSearch(lists)
+  const { matches, filters, starting, edit, applied, editApplied, clear } = useTransactionSearch(
+    lists,
+    shownWallet?.id,
+  )
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
   const listed = {
@@ -180,26 +185,36 @@ export function TransactionsPage() {
             className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
           >
             <TransactionsList
-              searchLine={
-                <SearchLine
-                  filters={filters}
-                  lists={lists}
-                  edit={(next, left) => void edit(next, left)}
+              header={
+                <ListHeader
+                  wallets={active}
+                  walletId={shownWallet?.id}
+                  searchLine={
+                    <SearchLine
+                      filters={filters}
+                      starting={starting}
+                      lists={lists}
+                      edit={(next, left) => void edit(next, left)}
+                      clear={clear}
+                    />
+                  }
+                  isSearching={matches !== undefined}
+                  balance={shownWallet ? shownWallet.balance : total}
+                  currency={shownWallet?.currency ?? main.code}
+                  missingRates={shownWallet ? [] : missing}
+                  months={monthTabs(today)}
+                  month={month}
                 />
               }
               matches={matches}
               isSettled={listed.isSettled}
               selection={new Set(selected.map(({ id }) => id))}
               onClearSearch={() => {
-                void edit([])
+                clear()
                 leaveSearch()
               }}
-              today={today}
-              wallets={active}
               allWallets={walletsById}
               walletId={list.walletId}
-              balance={shownWallet ? shownWallet.balance : total}
-              missingRates={shownWallet ? [] : missing}
               mainCurrency={main.code}
               looks={looks}
               itemNames={itemNames}
@@ -258,7 +273,7 @@ export function TransactionsPage() {
             filters={applied}
             lists={lists}
             edit={(next) => void editApplied(next)}
-            onClear={() => void edit([])}
+            onClear={clear}
           />
         )}
         {shows === 'selection' && (
