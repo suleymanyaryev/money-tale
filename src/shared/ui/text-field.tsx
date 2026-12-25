@@ -3,17 +3,30 @@ import { cn } from '@/shared/lib/cn'
 
 interface TextFieldProps extends ComponentProps<'input'> {
   label: string
+  /** For a field in a row that has no room for it. A screen reader still says it. */
+  hideLabel?: boolean
   /** Why the value was refused. Shown under the field. */
   error?: string
   /** Drawn over the right end of the field. Leave room for it with `className`. */
   button?: ReactNode
 }
 
-export function TextField({ label, error, button, className, ...props }: TextFieldProps) {
-  const id = useId()
+export function TextField({
+  id: givenId,
+  label,
+  hideLabel,
+  error,
+  button,
+  className,
+  ...props
+}: TextFieldProps) {
+  const ownId = useId()
+  const id = givenId ?? ownId
   return (
     <div className="grid gap-1">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={cn(hideLabel && 'sr-only')}>
+        {label}
+      </label>
       <div className="relative grid">
         <input
           id={id}

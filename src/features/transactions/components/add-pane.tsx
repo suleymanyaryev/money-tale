@@ -18,11 +18,11 @@ import { focusEntered, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { settleReceipt } from '../utils/receipt-actions'
 import { runWaitingKeys } from '../utils/run-waiting-keys'
-import { EnteredCards } from './entered-cards'
 import { EnteredGrid } from './entered-grid'
 import { ClosedReceipts } from './closed-receipts'
 import { QuickLine } from './quick-line'
 import { Slip } from './slip'
+import { TopRow } from './top-row'
 
 interface AddPaneProps {
   /** Every wallet, archived ones too, because an entered row may sit in one. */
@@ -105,7 +105,7 @@ export function AddPane({
           />
         ) : (
           <div>
-            <EnteredCards
+            <TopRow
               wallets={wallets}
               date={date}
               walletId={walletId}

@@ -284,7 +284,8 @@ Layout:
 - The rare fields share the "More" field, written as in the quick line (`period:2026-11 was:25`): period, original amount, rate, price before discount, refund mark, "to finish" mark, and for a single line its date and shop.
 - Beside its fields a row shows what is stored: the signed paid amount with its currency, and the marks saved, "to finish", refund, or "not saved" with the reason.
 - A transfer is one row that shows both wallets, both amounts and the fee.
-- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of the date for single lines. The slip holds the header fields, the total check and "Close receipt".
+- Above the grid, one row holds the date for single lines with its two steps, the wallet a new entry goes to, the number and money out of what was just entered, and Clear. Clear takes the saved rows and the buttons of closed receipts out of the grid, deletes nothing, and leaves the rows that are not saved yet.
+- While a receipt is open, its header stands on a paper slip to the left of the grid, in the place of that row. The slip holds the header fields, the total check and "Close receipt".
 - The grid shows one receipt at a time: all lines of the open one, or the single lines when none is open. The receipts closed since the app started are buttons above the grid.
 - In the day cards a receipt is one row with its shop, number of lines and sum. It folds open to its lines, in their order. The open receipt starts unfolded, the others folded.
 

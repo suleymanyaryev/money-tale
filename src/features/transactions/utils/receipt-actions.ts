@@ -130,7 +130,7 @@ export async function closeReceipt() {
   await switchReceipt(undefined, 'Could not close the receipt', async () => {
     leaveReceipt(await receipts.closeReceipt())
     if (fieldGoes) {
-      useNextFocus.setState({ part: 'cards' })
+      useNextFocus.setState({ part: 'top-row' })
     }
   })
 }

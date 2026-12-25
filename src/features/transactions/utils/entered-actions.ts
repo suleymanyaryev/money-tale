@@ -27,13 +27,10 @@ export function returnToEntered(id: string, place: number) {
   }
 }
 
-/**
- * The transactions stay saved, and the list still shows them. The open receipt stays with its rows
- * that are not saved yet.
- */
+/** The transactions stay saved, and the list still shows them. */
 export function clearEntered() {
   const { ids, empty } = useEntered.getState()
-  const gone = ids.filter((id) => !empty[id]?.onReceipt)
+  const gone = ids.filter((id) => !Object.hasOwn(empty, id))
   const { selected } = useGrid.getState()
   leaveEntered(gone)
   useEntered.setState({ receipts: [] })

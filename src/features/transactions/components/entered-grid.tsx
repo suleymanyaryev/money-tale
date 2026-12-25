@@ -186,7 +186,7 @@ export function EnteredGrid({
       <ScrollArea
         ref={watchWidth}
         // As high as the head, which would cover a cell that the keys scroll to.
-        className="*:data-scroll-viewport:scroll-pt-12"
+        className="*:data-scroll-viewport:scroll-pt-8"
         contentClassName={cn(
           // Below the desktop width the table is wider than the pane, and its padding goes with it.
           'min-w-fit lg:@container lg:min-w-0',

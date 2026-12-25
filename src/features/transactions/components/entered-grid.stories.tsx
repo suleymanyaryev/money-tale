@@ -2,46 +2,17 @@ import { expect, mocked, userEvent } from 'storybook/test'
 import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
-import { gridFields, type GridRow } from '../logic/cell-value'
+import { gridFields } from '../logic/cell-value'
 import { transferRow } from '../logic/grid-rows'
 import { outHalf } from '../logic/transfer-fixture'
 import { useGrid } from '../stores/grid'
 import { EnteredGrid } from './entered-grid'
-import { bought, products, rates, units } from './story-fixtures'
+import { bought, products, rates, row, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
   ['taxi', { name: 'Taxi', icon: 'car', color: 'blue' }],
   ['salary', { name: 'Salary', icon: 'banknote', color: 'teal' }],
 ])
-const row = (id: string, extra: Partial<GridRow>): GridRow => ({
-  id,
-  saved: true,
-  date: '2026-12-18',
-  itemId: 'ride',
-  productId: null,
-  amount: -2000,
-  categoryId: 'taxi',
-  walletId: 'cash',
-  personIds: [],
-  tagIds: [],
-  eventId: null,
-  shopId: null,
-  note: 'airport',
-  toFinish: false,
-  priceBeforeDiscount: null,
-  refund: false,
-  rate: 1,
-  rateTyped: false,
-  quantity: null,
-  unitId: null,
-  sizeQuantity: null,
-  sizeUnitId: null,
-  periodStart: null,
-  periodEnd: null,
-  originalAmount: null,
-  originalCurrency: null,
-  ...extra,
-})
 
 const half = { ...outHalf, tagIds: [], note: '' }
 const sameCurrency = transferRow({

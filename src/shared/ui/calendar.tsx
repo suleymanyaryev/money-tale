@@ -15,6 +15,7 @@ export function Calendar({ selected, earliest, onSelect }: CalendarProps) {
   return (
     <DayPicker
       mode="single"
+      autoFocus
       required
       selected={selected}
       onSelect={onSelect}

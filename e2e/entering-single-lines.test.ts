@@ -7,6 +7,13 @@ function day(daysAgo: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+const shortDay = (daysAgo: number) =>
+  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 
 /** Types a line and presses Enter, then waits until the line is saved and the input is empty. */
@@ -159,10 +166,10 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('n')
   await expect(quickLine(page)).toBeFocused()
   await page.keyboard.type('tea 5')
-  const earlier = day(2)
+  const earlier = shortDay(2)
   for (const daysAgo of [1, 2]) {
     await page.keyboard.press('Alt+[')
-    await expect(page.getByLabel('Date for all')).toHaveValue(day(daysAgo))
+    await expect(page.getByRole('button', { name: 'Date for all' })).toHaveText(shortDay(daysAgo))
   }
   await wallets().selectOption({ label: 'Card · 488.00 TMT' })
   await expect(page.getByText('Balance of this wallet')).toBeVisible()
@@ -173,7 +180,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.goto(app.url)
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect(quickLine(page)).toHaveValue('tea 5')
-  await expect(page.getByLabel('Date for all')).toHaveValue(earlier)
+  await expect(page.getByRole('button', { name: 'Date for all' })).toHaveText(earlier)
   await expect(wallets().locator('option:checked')).toHaveText('Card · 488.00 TMT')
   await expect(page.getByLabel('Balance shown')).toContainText('488.00 TMT')
   await expect(wallets()).toContainText('Cash · 1,000.61 TMT')

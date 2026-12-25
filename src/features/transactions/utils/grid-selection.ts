@@ -10,14 +10,14 @@ export function selectCell(rowId: string, col: number) {
 
 export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
 
-export const dateFieldId = 'date-for-all'
+export const topDateId = 'date-for-all'
 
 export function focusQuickLine(pane: HTMLElement) {
   pane.querySelector<HTMLElement>('[aria-label="Quick line"]')?.focus()
 }
 
-// The slip of an open receipt stands in the place of the date for all.
-const firstField = `#${dateFieldId}, #${slipFields[0].id}`
+// The slip of an open receipt stands in the place of the top row.
+const firstField = `#${topDateId}, #${slipFields[0].id}`
 
 /** For a grid that has lost its rows, so the keyboard stays in the add pane. */
 export function focusFirstField() {

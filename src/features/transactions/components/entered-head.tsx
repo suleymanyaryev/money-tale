@@ -1,9 +1,7 @@
 import { Fragment } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { Kbd } from '@/shared/ui/kbd'
 import type { GridColumn, GridField } from '../logic/cell-value'
 import { columnLook, lastLook, storedLook } from '../logic/column-looks'
-import { clearEntered } from '../utils/entered-actions'
 
 const titles: Record<GridField, string> = {
   item: 'Item',
@@ -30,7 +28,7 @@ interface EnteredHeadProps {
 export function EnteredHead({ columns, folded }: EnteredHeadProps) {
   return (
     <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
-      <tr className="h-12">
+      <tr className="h-8">
         {columns.map(({ field, beforeLast }) => (
           <Fragment key={field}>
             <th
@@ -47,16 +45,7 @@ export function EnteredHead({ columns, folded }: EnteredHeadProps) {
           </Fragment>
         ))}
         <th scope="col" className={cn('px-1 py-1.5 font-normal', storedLook)}>
-          <span className="flex flex-wrap items-center justify-end gap-x-2">
-            Stored
-            <button
-              type="button"
-              onClick={clearEntered}
-              className="flex items-center gap-1 rounded-ui px-1 text-ink hover:bg-tint"
-            >
-              Clear <Kbd shortcut="alt+c" />
-            </button>
-          </span>
+          Stored
         </th>
       </tr>
     </thead>

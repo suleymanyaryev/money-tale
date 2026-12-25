@@ -810,6 +810,8 @@ afterEach(() => {
 })
 
 const quickLine = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Quick line' })
+const dateButton = () => screen.getByRole('button', { name: /^Date for all/ })
+const calendar = () => screen.queryByRole('dialog', { name: 'Calendar' })
 
 /** The page with what the app shell mounts beside it: the commands, the keys and undo. */
 function WithCommands() {
@@ -838,7 +840,7 @@ describe('opening', () => {
     render(<TransactionsPage />)
 
     expect(quickLine().matches(':focus')).toBe(true)
-    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
+    expect(dateButton().textContent).toBe('Fri 18 Dec')
     expect(wallets()).toHaveProperty('value', '')
     expect(within(screen.getByRole('region', { name: 'Add' })).queryByRole('combobox')).toBeNull()
     expect(screen.getByText('Nothing entered yet')).toBeTruthy()
@@ -874,7 +876,7 @@ describe('remembering', () => {
     }
     render(<TransactionsPage />)
 
-    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-03')
+    expect(dateButton().textContent).toBe('Thu 3 Dec')
     expect(wallets()).toHaveProperty('value', 'card')
     expect(quickLine()).toHaveProperty('value', '/taxi 20')
   })
@@ -920,7 +922,7 @@ describe('remembering', () => {
     stored.settings = { 'add-pane-date': '2026-11-02' }
     render(<TransactionsPage />)
 
-    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-11-02')
+    expect(dateButton().textContent).toBe('Mon 2 Nov')
   })
 })
 
@@ -1017,7 +1019,7 @@ describe('entering a line', () => {
     expect(within(row).getByText('−55.00 TMT').className).toContain('text-danger')
     // The day's total is the same, as it is the only line.
     expect(within(card).getAllByText('−55.00 TMT')).toHaveLength(2)
-    expect(screen.getByText('1', { selector: 'b' })).toBeTruthy()
+    expect(screen.getByText('1 entered · 55.00 TMT out')).toBeTruthy()
   })
 
   it('shows an income line as money in', async () => {
@@ -1041,7 +1043,7 @@ describe('entering a line', () => {
     expect(within(card).getByText('to finish')).toBeTruthy()
   })
 
-  it('counts the lines and the money out of just entered', async () => {
+  it('counts what was just entered and its money out', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
@@ -1049,11 +1051,10 @@ describe('entering a line', () => {
     await user.type(quickLine(), '/salary 100{Enter}')
     await user.type(quickLine(), '/taxi 5{Enter}')
 
-    expect(screen.getByText('3', { selector: 'b' })).toBeTruthy()
-    expect(screen.getByText('25.00 TMT out')).toBeTruthy()
+    expect(screen.getByText('3 entered · 25.00 TMT out')).toBeTruthy()
   })
 
-  it('says how many lines in another currency the money out leaves out', async () => {
+  it('counts what is in another currency after the money out, which leaves it out', async () => {
     stored.wallets = [
       wallet('cash', 'Cash', 100_000),
       wallet('usd', 'Dollars', 10_000, { currency: 'USD' }),
@@ -1062,11 +1063,11 @@ describe('entering a line', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.type(quickLine(), '/taxi 40{Enter}')
+    await user.type(quickLine(), '/taxi 60{Enter}')
     await user.type(quickLine(), '/taxi 5 $dollars{Enter}')
 
-    expect(screen.getByText('20.00 TMT out')).toBeTruthy()
-    expect(screen.getByText('1 in another currency, not counted')).toBeTruthy()
+    expect(screen.getByText('3 entered · 100.00 TMT out · 1 in another currency')).toBeTruthy()
   })
 
   it('saves on the date the pane was set to', async () => {
@@ -1076,7 +1077,7 @@ describe('entering a line', () => {
     await user.click(screen.getByRole('button', { name: 'Previous day' }))
     await user.type(quickLine(), '20{Enter}')
 
-    expect(screen.getByText('Thursday 17 December', { selector: 'b' })).toBeTruthy()
+    expect(dateButton().textContent).toBe('Thu 17 Dec')
     expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-17' }))
   })
 
@@ -1379,7 +1380,8 @@ describe('the list', () => {
       render(<TransactionsPage />)
 
       await user.click(screen.getByRole('button', { name: 'October' }))
-      fireEvent.change(screen.getByLabelText('Date for all'), { target: { value: '2026-11-30' } })
+      await user.click(dateButton())
+      await user.click(within(calendar()!).getByRole('button', { name: '30 Nov 2026' }))
 
       expect(day('Monday 30 November 2026')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Last month' }).getAttribute('aria-pressed')).toBe(
@@ -1529,7 +1531,7 @@ describe('entering the whole line', () => {
 
     expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-01' }))
     expect(useUndoStore.getState().message?.text).toBe('Saved on Tuesday 1 December 2026.')
-    expect(screen.getByLabelText('Date for all')).toHaveProperty('value', '2026-12-18')
+    expect(dateButton().textContent).toBe('Fri 18 Dec')
   })
 
   it('says nothing about the day when the line is on the day at the top', async () => {
@@ -1593,9 +1595,7 @@ describe('a transfer', () => {
     expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getAllByText('−20.00')).toHaveLength(2)
-    expect(screen.getByText('2', { selector: 'b' }).parentElement?.textContent).toContain(
-      '20.00 TMT out',
-    )
+    expect(screen.getByText('2 entered · 20.00 TMT out')).toBeTruthy()
   })
 
   it('is one wallet’s half in the list of that wallet, and counts there', async () => {
@@ -4136,6 +4136,56 @@ describe('the grid', () => {
     expect(screen.getByRole('textbox', { name: 'Edit item' })).toBeTruthy()
   })
 
+  it('steps the date with the arrows and with Alt+[ and Alt+] while the calendar is open, which follows', async () => {
+    stored.settings = { 'add-pane-date': '2026-12-31' }
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const onDay = (name: string) =>
+      waitFor(() => expect(hasFocus(screen.getByRole('button', { name }))).toBe(true))
+
+    await user.click(dateButton())
+    await onDay('31 Dec 2026')
+    await user.keyboard('{Alt>}]{/Alt}')
+    expect(dateButton().textContent).toBe('Fri 1 Jan')
+    expect(within(calendar()!).getByRole('status').textContent).toBe('January 2027')
+    await onDay('1 Jan 2027')
+    await user.keyboard('{Alt>}[[[[{/Alt}')
+    expect(stored.settings['add-pane-date']).toBe('2026-12-30')
+    await onDay('30 Dec 2026')
+
+    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(dateButton().textContent).toBe('Thu 31 Dec')
+  })
+
+  it('sets the date for all to the day picked in the calendar, which closes', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.click(dateButton())
+    await user.click(within(calendar()!).getByRole('button', { name: '9 Dec 2026' }))
+
+    expect(stored.settings['add-pane-date']).toBe('2026-12-09')
+    expect(calendar()).toBeNull()
+    expect(hasFocus(dateButton())).toBe(true)
+  })
+
+  it('keeps a row that is not saved yet when the button clears the saved ones', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    await user.keyboard('{Alt>}r{/Alt}')
+    const clear = screen.getByRole('button', { name: /^Clear/ })
+    expect(within(grid()).queryByRole('button', { name: /^Clear/ })).toBeNull()
+
+    await user.click(clear)
+
+    const rows = within(grid()).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.textContent).toContain('not saved')
+    expect(screen.getByText('0 entered · 0.00 TMT out')).toBeTruthy()
+    expect(stored.rows).toHaveLength(2)
+  })
+
   it('keeps the month the list was browsed to when a line leaves just entered', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -4856,7 +4906,7 @@ describe('a refund', () => {
     const flows = within(screen.getByRole('region', { name: 'Month flows' }))
     expect(flows.getByText('Inflow').nextSibling?.textContent).toBe('0.00')
     expect(flows.getByText('Outflow').nextSibling?.textContent).toBe('−8.00')
-    expect(screen.getByText('8.00 TMT out')).toBeTruthy()
+    expect(screen.getByText(/ entered · 8\.00 TMT out$/)).toBeTruthy()
   })
 
   it('stays in the line with the reason when the category is of income', async () => {
@@ -5049,9 +5099,7 @@ describe('a debt transaction', () => {
     expect(within(grid()).getByText('@Ali')).toBeTruthy()
     // The taxi and the day's total.
     expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
-    expect(screen.getByText('2', { selector: 'b' }).parentElement?.textContent).toContain(
-      '20.00 TMT out',
-    )
+    expect(screen.getByText('2 entered · 20.00 TMT out')).toBeTruthy()
 
     await user.selectOptions(wallets(), 'cash')
     expect(within(day(today)).getByText('−520.00 TMT')).toBeTruthy()
@@ -6231,8 +6279,7 @@ describe('a transfer in the grid', () => {
       /−100\.00 USD\+1,950\.00 TMTfee 5\.00 USD$/,
     )
     // The taxi alone: the fee is in another currency.
-    expect(screen.getByText('20.00 TMT out')).toBeTruthy()
-    expect(screen.getByText('1 in another currency, not counted')).toBeTruthy()
+    expect(screen.getByText(/ entered · 20\.00 TMT out · 1 in another currency$/)).toBeTruthy()
   })
 
   it('has the keys pass over what cannot be edited, sideways and up and down', async () => {
@@ -6679,8 +6726,6 @@ describe('the place of the undo message', () => {
   })
 })
 
-const dateField = () => screen.getByLabelText('Date for all')
-
 const badges = () =>
   screen
     .queryAllByText(/^[123]$/, { selector: '[data-pane] > span' })
@@ -6705,7 +6750,7 @@ describe('panes', () => {
     await prefix(user, '1')
     expect(focusedButton()).toBe('transaction-a')
     await prefix(user, '2')
-    expect(dateField().matches(':focus')).toBe(true)
+    expect(dateButton().matches(':focus')).toBe(true)
     await prefix(user, '3')
     expect(quickLine().matches(':focus')).toBe(true)
     expect(quickLine()).toHaveProperty('value', 'bread')
@@ -6772,11 +6817,11 @@ describe('panes', () => {
     await prefix(user, '{Tab}')
     expect(focusedButton()).toBe('transaction-a')
     await prefix(user, '{Tab}')
-    expect(dateField().matches(':focus')).toBe(true)
+    expect(dateButton().matches(':focus')).toBe(true)
     await prefix(user, '{Tab}')
     expect(quickLine().matches(':focus')).toBe(true)
     await prefix(user, '{Shift>}{Tab}{/Shift}')
-    expect(dateField().matches(':focus')).toBe(true)
+    expect(dateButton().matches(':focus')).toBe(true)
     await prefix(user, '{Shift>}{Tab}{/Shift}')
     await prefix(user, '{Shift>}{Tab}{/Shift}')
     expect(quickLine().matches(':focus')).toBe(true)
@@ -6867,11 +6912,11 @@ describe('panes', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
 
-    await user.click(screen.getByText('Just entered'))
+    await user.click(screen.getByText('0 entered · 0.00 TMT out'))
     expect(quickLine().matches(':focus')).toBe(false)
     await user.keyboard('x')
 
-    expect(dateField().matches(':focus')).toBe(true)
+    expect(dateButton().matches(':focus')).toBe(true)
   })
 
   it('puts the keyboard in the list when the open transaction goes away', async () => {
@@ -7051,7 +7096,7 @@ describe('deleting and undoing with the prefix', () => {
 
     await prefix(user, 'x')
     expect(screen.getByText('Nothing entered yet')).toBeTruthy()
-    expect(dateField().matches(':focus')).toBe(true)
+    expect(dateButton().matches(':focus')).toBe(true)
   })
 
   it('deletes nothing from the quick line, and types nothing', async () => {
@@ -7107,7 +7152,7 @@ describe('Tab in a pane', () => {
     expect(focusedButton()).toBe('transaction-a')
   })
 
-  it('walks the date controls and the grid in pane 2 while adding, the grid as one stop, wrapping both ways', async () => {
+  it('walks the top row and the grid in pane 2 while adding, the grid as one stop, wrapping both ways', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
@@ -7115,8 +7160,10 @@ describe('Tab in a pane', () => {
 
     await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('button', { name: 'Previous day' }))).toBe(true)
-    await user.keyboard('{Tab}{Tab}')
-    expect(hasFocus(dateField())).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(dateButton())).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Next day' }))).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('button', { name: /Clear/ }))).toBe(true)
     await user.keyboard('{Tab}')
@@ -7211,7 +7258,8 @@ describe('a receipt', () => {
     expect(hasFocus(field('Edit shop name'))).toBe(true)
     expect(field('Date')).toHaveProperty('value', '2026-12-18')
     expect(field('Wallet')).toHaveProperty('value', 'Cash')
-    expect(screen.queryByLabelText('Date for all')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Date for all/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Clear/ })).toBeNull()
 
     await prefix(user, 'r')
     await prefix(user, '1')
@@ -7402,11 +7450,11 @@ describe('a receipt', () => {
     expect(field('Edit shop name')).toHaveProperty('value', 'Bereket bazaar')
   })
 
-  it('closes with the same key, back on the date field when a header field had the keyboard', async () => {
+  it('closes with the same key, back on the date button when a header field had the keyboard', async () => {
     const user = await startReceiptByKey()
     await prefix(user, 'r')
     expect(screen.queryByRole('complementary', { name: 'Receipt' })).toBeNull()
-    expect(hasFocus(screen.getByLabelText('Date for all'))).toBe(true)
+    expect(hasFocus(dateButton())).toBe(true)
   })
 
   it('leaves the keyboard and the text in the quick line, and the date and wallet for single lines', async () => {
@@ -7446,14 +7494,14 @@ describe('a receipt', () => {
     expect(stored.rows).toHaveLength(2)
   })
 
-  it('goes to the date field when the selected line leaves the grid', async () => {
+  it('goes to the date button when the selected line leaves the grid', async () => {
     const user = await startReceiptByKey()
     await prefix(user, '3')
     await user.keyboard('potato 20{Enter}')
     await prefix(user, '2')
     act(() => within(grid()).getAllByRole('gridcell')[0]!.focus())
     await prefix(user, 'r')
-    expect(hasFocus(screen.getByLabelText('Date for all'))).toBe(true)
+    expect(hasFocus(dateButton())).toBe(true)
     expect(useGrid.getState().selected).toBeUndefined()
   })
 
@@ -8420,7 +8468,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
     await prefix(user, 'x')
     await prefix(user, 'r')
-    expect(screen.getByLabelText('Date for all')).toBeTruthy()
+    expect(dateButton()).toBeTruthy()
     restoreMany.mockResolvedValue('r2')
     await user.type(quickLine(), 'potato 20')
     await prefix(user, 'u')

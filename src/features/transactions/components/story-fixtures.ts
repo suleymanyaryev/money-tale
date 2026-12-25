@@ -1,3 +1,4 @@
+import type { GridRow } from '../logic/cell-value'
 import type { Purchase } from '../logic/last-price'
 import type { RateList } from '@/shared/money/list-rate'
 
@@ -36,5 +37,36 @@ export const bought = (extra: Partial<Purchase> & { itemId?: string } = {}) => (
   shopId: 'ak-gaya',
   date: '2026-12-12',
   createdAt: '2026-12-12T10:00:00.000Z',
+  ...extra,
+})
+
+/** A saved taxi ride for 20.00. */
+export const row = (id: string, extra: Partial<GridRow>): GridRow => ({
+  id,
+  saved: true,
+  date: '2026-12-18',
+  itemId: 'ride',
+  productId: null,
+  amount: -2000,
+  categoryId: 'taxi',
+  walletId: 'cash',
+  personIds: [],
+  tagIds: [],
+  eventId: null,
+  shopId: null,
+  note: 'airport',
+  toFinish: false,
+  priceBeforeDiscount: null,
+  refund: false,
+  rate: 1,
+  rateTyped: false,
+  quantity: null,
+  unitId: null,
+  sizeQuantity: null,
+  sizeUnitId: null,
+  periodStart: null,
+  periodEnd: null,
+  originalAmount: null,
+  originalCurrency: null,
   ...extra,
 })
