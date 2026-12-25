@@ -8,7 +8,7 @@ import { Kbd } from '@/shared/ui/kbd'
 import { Select } from '@/shared/ui/select'
 import { useList } from '../stores/list'
 import { chooseWallet } from '../utils/add-pane-settings'
-import { shownWalletId } from '../utils/wallet-select'
+import { walletSelectId } from '../utils/wallet-select'
 import { AddButton } from './add-button'
 
 interface ListHeaderProps {
@@ -41,7 +41,7 @@ export function ListHeader({
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 grow font-semibold">
           <Select
-            id={shownWalletId}
+            id={walletSelectId}
             label="Wallet shown"
             hideLabel
             value={walletId ?? ''}

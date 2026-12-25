@@ -16,7 +16,7 @@ import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from '
 import { isRepeatable } from './logic/grid-rows'
 import { addFilters, baseFilters, toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
-import { shownWalletId } from './utils/wallet-select'
+import { walletSelectId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -53,7 +53,7 @@ export function useTransactionsCommands() {
   const date = remembered?.date ?? today
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
-  const shownWallet = wallets?.find(({ id }) => id === remembered?.listWalletId)?.id
+  const shownWalletId = wallets?.find(({ id }) => id === remembered?.listWalletId)?.id
   const receipt = useTransactions(openReceiptQuery)?.[0]
   const onReceipt = receipt !== undefined
   const switching = useReceiptSwitch((state) => state.to !== undefined)
@@ -139,7 +139,7 @@ export function useTransactionsCommands() {
         run: () => {
           openToFinish()
           // A search of its own, also in place of one that is on.
-          const filters = addFilters(baseFilters([], false, shownWallet), [toFinishFilter])
+          const filters = addFilters(baseFilters([], false, shownWalletId), [toFinishFilter])
           void applyFilters(navigate, filters, { draft: '', replace: onPage })
         },
       },
@@ -235,7 +235,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix v',
         shortcutPage: '/',
         usable: onPage,
-        run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
+        run: () => document.querySelector<HTMLElement>(`#${walletSelectId}`)?.focus(),
       },
       {
         id: 'clear-entered',
@@ -363,7 +363,7 @@ export function useTransactionsCommands() {
     searchFormOpen,
     searching,
     selecting,
-    shownWallet,
+    shownWalletId,
     switching,
     today,
     walletId,
