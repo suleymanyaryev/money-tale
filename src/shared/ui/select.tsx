@@ -61,6 +61,16 @@ function DesktopSelect({
         <Base.Label className="cursor-default">{label}</Base.Label>
         <Base.Trigger
           ref={controlRef}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') {
+              return
+            }
+            // As the browser's own select does in Chrome. A button would open the list.
+            event.preventDefault()
+            event.currentTarget.form
+              ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+              ?.click()
+          }}
           className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-ui border border-field bg-surface px-3 text-left outline-offset-1 outline-accent data-popup-open:outline-2 disabled:opacity-60 aria-invalid:border-danger"
           {...props}
         >

@@ -134,6 +134,46 @@ describe.each([
     expect(focused()).toBe(control())
   })
 
+  it.each([
+    ['saves the form around it', false, 1],
+    ['does nothing while the form cannot be saved', true, 0],
+  ])('%s with Enter on the closed control', async (_name, disabled, saves) => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSave()
+        }}
+      >
+        <Control label="Wallet" options={options} value="cash" onChange={() => {}} />
+        <button type="button">Cancel</button>
+        <button type="submit" disabled={disabled}>
+          Save
+        </button>
+      </form>,
+    )
+    control().focus()
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect(highlighted()).toBeTruthy())
+    await user.keyboard('{Enter}')
+    expect(popup()).toBeNull()
+    expect(onSave).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(popup()).toBeNull()
+    expect(onSave).toHaveBeenCalledTimes(saves)
+  })
+
+  it('does nothing with Enter on the closed control outside a form', async () => {
+    const user = userEvent.setup()
+    render(<Form />)
+    control().focus()
+    await user.keyboard('{Enter}')
+    expect(popup()).toBeNull()
+    expect(focused()).toBe(control())
+  })
+
   it('takes a clicked option', async () => {
     const user = userEvent.setup()
     render(<Form />)

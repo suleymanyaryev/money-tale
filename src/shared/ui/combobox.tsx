@@ -84,10 +84,9 @@ function DesktopCombobox({
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                // A text field would save the form around it.
+              if (open && event.key === 'Enter') {
+                // With nothing to take, the browser would save the form around it.
                 event.preventDefault()
-                setOpen(true)
               } else if (!open && event.key === 'Escape') {
                 // Base UI would take the value away.
                 event.preventBaseUIHandler()

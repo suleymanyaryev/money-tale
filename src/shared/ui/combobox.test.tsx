@@ -72,7 +72,7 @@ it('replaces the chosen text when the keyboard comes in and types', async () => 
 
 it('shows the whole list, without marks, before anything is typed', async () => {
   const user = start('Potato')
-  await user.keyboard('{Enter}')
+  await user.keyboard('{ArrowDown}')
   expect(offered()).toEqual(names)
   // eslint-disable-next-line testing-library/no-node-access
   expect(document.querySelector('mark')).toBeNull()
@@ -92,7 +92,9 @@ it('says so when nothing matches, and takes nothing', async () => {
   const user = start('Potato')
   await user.keyboard('xyz')
   expect(screen.getByText(/^Nothing matches “xyz”\./)).toBeTruthy()
-  await user.keyboard('{Escape}')
+  await user.keyboard('{Enter}')
+  expect(onSave).not.toHaveBeenCalled()
+  await user.keyboard('{Backspace}xyz{Escape}')
   expect(onBack).not.toHaveBeenCalled()
   expect(field().value).toBe('Potato')
 

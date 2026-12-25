@@ -52,21 +52,7 @@ export function ForgiveForm({
       <p className="text-muted">
         Closes the debt and counts it as {debt > 0 ? 'an expense' : 'income'}. No wallet changes.
       </p>
-      <div
-        onKeyDown={(event) => {
-          if (
-            event.key !== 'Enter' ||
-            !(event.target as HTMLElement).matches('select, [role="combobox"]')
-          ) {
-            return
-          }
-          // The form starts here, and its Enter saves. Ours would open, and not every browser
-          // submits a form from its own select.
-          event.preventDefault()
-          event.currentTarget.closest('form')!.requestSubmit()
-        }}
-        className="grid gap-3 sm:grid-cols-2"
-      >
+      <div className="grid gap-3 sm:grid-cols-2">
         <Controller
           control={form.control}
           name="categoryId"
