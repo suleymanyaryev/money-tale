@@ -53,7 +53,7 @@ const meta = preview.meta({
         { id: 'home-ag', name: 'home-ag' },
         { id: 'gift', name: 'gift' },
       ],
-      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
       shops: [
         { id: 'ak-gaya', name: 'Ak gaya' },
         { id: 'bereket', name: 'Bereket bazaar' },

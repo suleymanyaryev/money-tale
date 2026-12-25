@@ -32,7 +32,7 @@ const meta = preview.meta({
     names: {
       people: [{ id: 'wife', name: 'Wife' }],
       tags: [{ id: 'home-ag', name: 'home-ag' }],
-      events: [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }],
+      events: [{ id: 'ramadan', name: 'Ramadan 2026' }],
       shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
       units,
       products,

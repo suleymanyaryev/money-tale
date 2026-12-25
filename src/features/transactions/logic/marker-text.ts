@@ -7,7 +7,7 @@ type Named = { id: string; name: string }[]
 export interface MarkerNames {
   people: Named
   tags: Named
-  events: { id: string; name: string; startDate: string | null; endDate: string | null }[]
+  events: Named
   shops: Named
   units: Named
   products: Product[]

@@ -7,7 +7,7 @@ import { isDebt } from './is-debt'
 export function shownAmount(
   row: { amount: number; categoryId: string | null },
   currency: CurrencyCode,
-  place: 'cell' | 'details' | 'stored',
+  place: 'cell' | 'stored',
 ) {
   if (isDebt(row)) {
     return place === 'cell'

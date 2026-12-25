@@ -191,10 +191,7 @@ function joinToLists(
       ...names,
       people: [...names.people, ...of('person')],
       tags: [...names.tags, ...of('tag')],
-      events: [
-        ...names.events,
-        ...of('event').map((event) => ({ ...event, startDate: null, endDate: null })),
-      ],
+      events: [...names.events, ...of('event')],
       shops: [...names.shops, ...of('shop')],
     },
   }

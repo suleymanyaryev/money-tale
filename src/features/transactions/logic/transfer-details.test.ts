@@ -5,7 +5,6 @@ import {
   shownTransferValue,
   transferAsQuickLine,
   transferOf,
-  transferStoredAs,
   transferText,
   type TransferField,
   type TypedTransferField,
@@ -60,33 +59,16 @@ describe('what a field starts from', () => {
 
 describe('what a field shows', () => {
   it.each<[TransferField, string]>([
-    ['amount out', '100.00 USD'],
-    ['amount in', '1,950.00 TMT'],
+    ['amount out', '−100.00 USD'],
+    ['amount in', '+1,950.00 TMT'],
     ['transfer rate', '1 USD = 19.5 TMT'],
-    ['fee', '5.00 USD'],
-  ])('of an exchange names the currency of %s', (field, shown) => {
+    ['fee', '−5.00 USD'],
+  ])('of an exchange has the sign and the currency of %s', (field, shown) => {
     expect(shownTransferValue(exchange, field, { ...lists, mainCurrency: 'TMT' })).toBe(shown)
   })
 
   it('is empty for a fee there is none of', () => {
     expect(shownTransferValue(transfer, 'fee', { ...lists, mainCurrency: 'TMT' })).toBe('')
-  })
-})
-
-describe('what is stored', () => {
-  it.each<[TransferField, string, string]>([
-    ['from', 'lost 520.00 TMT', 'lost 100.00 USD'],
-    ['to', 'gained 520.00 TMT', 'gained 1,950.00 TMT'],
-    ['amount out', '−520.00 and +520.00 TMT', '−100.00 USD'],
-    ['amount in', '+520.00 TMT', '+1,950.00 TMT'],
-    ['transfer rate', 'worked out, not kept', 'worked out, not kept'],
-    ['fee', 'none', '−5.00 USD, Commission'],
-    ['tags', '2 linked', '2 linked'],
-    ['date', '2026-12-18', '2026-12-18'],
-    ['note', 'kept as typed, 7 characters', 'kept as typed, 7 characters'],
-  ])('is said in words for %s', (field, ofTransfer, ofExchange) => {
-    expect(transferStoredAs(transfer, field, lists.wallets)).toBe(ofTransfer)
-    expect(transferStoredAs(exchange, field, lists.wallets)).toBe(ofExchange)
   })
 })
 
