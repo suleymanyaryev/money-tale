@@ -17,7 +17,7 @@ export function DebtTotalsLink({ totals, mainCurrency }: DebtTotalsLinkProps) {
     <>
       <Link
         to="/debts"
-        className="-mx-2 mt-1.5 flex items-center justify-between gap-2 rounded-ui px-2 py-1 hover:bg-tint"
+        className="-mx-1 mt-1.5 flex items-center justify-between gap-2 rounded-ui px-1 py-1 hover:bg-tint"
       >
         <dl className="grid grid-cols-[auto_auto] gap-x-6 text-sm">
           <dt className="text-muted">Owed to you</dt>

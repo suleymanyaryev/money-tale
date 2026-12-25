@@ -67,17 +67,24 @@ export const TallContent = meta.story({
   },
 })
 
-/** The browser alone would stop at the edge of the button, with the outline around it cut. */
+/**
+ * The browser alone would stop at the edge of the button, with the outline around it cut. In a pane
+ * the outline also stays clear of the border.
+ */
 export const TabToALineBelow = meta.story({
   args: { children: buttons },
   play: async ({ canvas, userEvent, step }) => {
     const area = canvas.getByRole('region').getBoundingClientRect()
+    // The outline, and what the border of a pane covers. The browser scrolls by whole pixels.
+    const clear = 3 + 4
     await step('down', async () => {
       for (const line of lines.slice(0, 20)) {
         await userEvent.tab()
         const button = canvas.getByRole('button', { name: line })
         await expect(button).toHaveFocus()
-        await expect(area.bottom - button.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(3)
+        await expect(area.bottom - button.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+          clear,
+        )
       }
     })
     await step('and back up', async () => {
@@ -85,7 +92,7 @@ export const TabToALineBelow = meta.story({
         await userEvent.tab({ shift: true })
         const button = canvas.getByRole('button', { name: line })
         await expect(button).toHaveFocus()
-        await expect(button.getBoundingClientRect().top - area.top).toBeGreaterThanOrEqual(6)
+        await expect(button.getBoundingClientRect().top - area.top).toBeGreaterThanOrEqual(clear)
       }
     })
   },
