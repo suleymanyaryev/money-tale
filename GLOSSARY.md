@@ -167,6 +167,14 @@ _Avoid_: Shorthand, one-liner, command
 The **Transactions** entered since the app started or since they were last cleared, in the order typed. They are shown together so that they can be fixed in place and their sum checked against paper. Each is saved the moment it is entered, so clearing them deletes nothing.
 _Avoid_: Batch, session, draft
 
+**Shown wallet**:
+What the list of transactions of a month is limited to: one **Wallet**, or all wallets. A search is not limited by it.
+_Avoid_: List wallet, current wallet, active wallet
+
+**Remembered wallet**:
+The last single **Wallet** chosen as the **Shown wallet**. A new **Transaction** goes there unless its **Quick line** names another. Choosing all wallets leaves it as it was.
+_Avoid_: Default wallet, entering wallet
+
 **Filter**:
 One field and one value that a **Transaction** is searched by, such as the **Tag** home-ag or an amount of at least 50. Filters of different fields must all match, and of several in one field any may.
 _Avoid_: Condition, criterion, query
