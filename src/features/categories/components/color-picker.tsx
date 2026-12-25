@@ -20,7 +20,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
             key={color}
             title={color}
             className={cn(
-              'size-8 rounded-full border-3 border-page has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
+              'relative size-8 rounded-full border-3 border-page has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
               color === value && 'ring-2 ring-ink',
             )}
             style={categoryColorStyle(color)}
@@ -29,7 +29,8 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
               type="radio"
               name="category-color"
               aria-label={color}
-              className="sr-only"
+              // Over the whole label, so that all of it scrolls into view with the focus.
+              className="absolute inset-0 size-full cursor-pointer appearance-none outline-none"
               checked={color === value}
               onChange={() => onChange(color)}
             />

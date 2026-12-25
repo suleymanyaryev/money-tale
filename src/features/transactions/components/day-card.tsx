@@ -110,7 +110,7 @@ export function DayCard({
           {formatAmount(card.total, currency)} {currency}
         </span>
       </div>
-      <ul className="pb-1">
+      <ul className="rounded-b-[inherit] pb-1">
         {card.entries.map((entry) => {
           if (entry.kind === 'transaction') {
             return transactionRow(entry.row)

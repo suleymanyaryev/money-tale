@@ -73,7 +73,8 @@ export function GridCell({
         field === 'people' && 'text-(--color-cat-teal)',
         field === 'tags' && 'text-(--color-cat-amber)',
         field === 'event' && 'text-(--color-cat-purple)',
-        selected && 'bg-tint ring-2 ring-accent ring-inset',
+        // The editor has a mark of its own.
+        selected && 'bg-tint ring-accent ring-inset not-has-[input]:ring-2',
         rejection && 'bg-danger-soft text-danger',
       )}
     >

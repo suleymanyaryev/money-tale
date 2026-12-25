@@ -145,6 +145,25 @@ export const SavedRows = meta.story({
   },
 })
 
+export const ArrowUpInATallBatch = meta.story({
+  args: { rows: Array.from({ length: 30 }, (_, at) => row(`row-${at}`, {})) },
+  beforeEach: () => {
+    useGrid.setState({ selected: { rowId: 'row-29', col: 0 } })
+  },
+  decorators: [(Story) => <div className="grid h-80">{Story()}</div>],
+  play: async ({ canvas }) => {
+    const head = canvas.getAllByRole('rowgroup')[0]!
+    for (let step = 0; step < 29; step++) {
+      await userEvent.keyboard('{ArrowUp}')
+      const cell = canvas.getByRole('gridcell', { selected: true })
+      await expect(cell).toHaveFocus()
+      await expect(cell.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        head.getBoundingClientRect().bottom,
+      )
+    }
+  },
+})
+
 export const WithPeople = meta.story({
   args: { rows: [row('a', { personIds: ['wife', 'my-son'] })] },
   play: async ({ canvas }) => {

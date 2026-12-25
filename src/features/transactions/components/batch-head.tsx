@@ -30,7 +30,7 @@ interface BatchHeadProps {
 export function BatchHead({ columns, folded }: BatchHeadProps) {
   return (
     <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
-      <tr>
+      <tr className="h-12">
         {columns.map(({ field, beforeLast }) => (
           <Fragment key={field}>
             <th
@@ -47,7 +47,7 @@ export function BatchHead({ columns, folded }: BatchHeadProps) {
           </Fragment>
         ))}
         <th scope="col" className={cn('px-1 py-1.5 font-normal', storedLook)}>
-          <span className="flex flex-wrap items-center justify-end gap-x-2 overflow-hidden">
+          <span className="flex flex-wrap items-center justify-end gap-x-2">
             Stored
             <button
               type="button"

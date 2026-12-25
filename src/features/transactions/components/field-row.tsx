@@ -51,7 +51,7 @@ export function FieldRow({
         onFocus={() => !current && useDetails.setState({ field })}
         className={cn(
           'border-x border-edge px-2 outline-none',
-          current && 'ring-2 ring-accent ring-inset',
+          current && !editor && 'ring-2 ring-accent ring-inset',
           rejection && 'bg-danger-soft text-danger',
         )}
       >

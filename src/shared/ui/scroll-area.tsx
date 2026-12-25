@@ -54,7 +54,7 @@ export function ScrollArea({
             {...baseProps}
             onKeyDown={onKeyDown}
             data-scroll-viewport
-            className="peer relative min-h-0 flex-auto overflow-auto rounded-[inherit] lg:scrollbar-none"
+            className="peer relative min-h-0 flex-auto overflow-auto rounded-[inherit] -outline-offset-2 lg:scrollbar-none"
           />
         )}
       >

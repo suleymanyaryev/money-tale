@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 09 (the rule for controls at a scrolling edge lives in the scroll area)
 
@@ -83,15 +83,15 @@ Listed above under "What the browser pass found".
 
 **Acceptance criteria:**
 
-- [ ] On Wallets, Categories, Items, each Lists tab, Debts, the first-start currencies and the day cards of Transactions, the outline of the first and of the last row follows the card's corners and no part of it is cut. Checked in a browser, in both themes.
-- [ ] The same holds for a card with one row, where the row is both first and last.
-- [ ] The outline of "Clear" and of the palette's list shows on all four sides.
-- [ ] With the icon picker scrolled to the top, arrowing to an icon below the box scrolls it into view.
-- [ ] Tab to any control below the fold in Settings shows its whole outline.
-- [ ] With a batch taller than the grid, Arrow Up from a lower row never hides the selected cell under the head.
-- [ ] A grid cell being edited shows one mark.
-- [ ] The places the browser pass did not reach (transfers, archived wallets and categories, the merge form of Lists) are checked in a browser, and anything found is fixed or listed in the hand-over.
-- [ ] `pnpm check` passes, with the stories of the changed components.
+- [x] On Wallets, Categories, Items, each Lists tab, Debts, the first-start currencies and the day cards of Transactions, the outline of the first and of the last row follows the card's corners and no part of it is cut. Checked in a browser, in both themes.
+- [x] The same holds for a card with one row, where the row is both first and last.
+- [x] The outline of "Clear" and of the palette's list shows on all four sides.
+- [x] With the icon picker scrolled to the top, arrowing to an icon below the box scrolls it into view.
+- [x] Tab to any control below the fold in Settings shows its whole outline.
+- [x] With a batch taller than the grid, Arrow Up from a lower row never hides the selected cell under the head.
+- [x] A grid cell being edited shows one mark.
+- [x] The places the browser pass did not reach (transfers, archived wallets and categories, the merge form of Lists) are checked in a browser, and anything found is fixed or listed in the hand-over.
+- [x] `pnpm check` passes, with the stories of the changed components.
 
 **Out of scope:**
 
@@ -100,3 +100,11 @@ Listed above under "What the browser pass found".
 - The cell editor's 1px border as its focus mark.
 - The colour of the outline: ticket 07.
 - Drawing the focus of rows another way (an inset shadow, or a frame in every row).
+
+## Answer
+
+The first and the last row of each rounded card take the card's corners, so their outline follows it: `currency-options.tsx`, `wallet-row.tsx`, `category-list-item.tsx`, `item-list.tsx`, `entry-list.tsx`, `person-row.tsx`, and the rows of the day cards (`day-card.tsx`, `selectable-row.tsx`, `list-row.tsx`, `receipt-row.tsx`). The global `:focus-visible` rule in `src/styles.css` has a scroll margin of 4px, and 7px at the top, where the line of the active pane covers 3px more. A radio button inside a label has 24px. A focused scroll area draws its outline inside itself, which shows the one of the palette's list. The add grid has a scroll padding as high as its head, "Clear" is no longer clipped, and a cell being edited drops its ring, as does a field of the details pane. The hidden radios of the icon and colour pickers now cover their labels, so the focused one scrolls into view. The heading on Debts has rounded corners and room around the name.
+
+Stories test the icon picker (`ArrowsToAnIconBelow`), Arrow Up in a tall batch (`ArrowUpInATallBatch`) and the scroll margin in the shared scroll area (`TabToALineBelow`), but not in Settings itself. The rest has no automated test and rests on the author's measurements in Chrome, in both themes: the corners of the cards, also with one row, the outlines of "Clear" and the palette's list, the controls of Settings, the single mark of an edited cell, and the places the first browser pass did not reach.
+
+The update message and the restore dialog were not opened in a browser.

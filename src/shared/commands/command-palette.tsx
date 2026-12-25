@@ -86,7 +86,12 @@ function PaletteBody({
         onKeyDown={onKeyDown}
         className="h-12 w-full border-b border-edge bg-transparent px-4 text-base outline-none placeholder:text-muted"
       />
-      <ScrollArea id="palette-list" role="listbox" aria-label="Commands" className="max-h-80">
+      <ScrollArea
+        id="palette-list"
+        role="listbox"
+        aria-label="Commands"
+        className="max-h-80 rounded-b-xl"
+      >
         {found.map((command, index) => (
           <div
             key={command.id}

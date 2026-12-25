@@ -34,7 +34,13 @@ export function ItemList({ items, products }: ItemListProps) {
   return (
     <ul className="overflow-hidden rounded-xl border border-edge bg-surface">
       {items.map(({ id, name, parentId }, index) => (
-        <li key={id} className={cn(!parentId && 'border-t border-edge first:border-0')}>
+        <li
+          key={id}
+          className={cn(
+            'first:rounded-t-[inherit] last:rounded-b-[inherit]',
+            !parentId && 'border-t border-edge first:border-0',
+          )}
+        >
           <button
             id={`item-${id}`}
             type="button"
@@ -47,7 +53,7 @@ export function ItemList({ items, products }: ItemListProps) {
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'flex min-h-9 w-full items-center px-3 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
+              'flex min-h-9 w-full items-center rounded-[inherit] px-3 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
               parentId ? 'pl-9' : 'min-h-11 font-semibold',
             )}
           >

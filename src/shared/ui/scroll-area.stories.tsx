@@ -67,6 +67,30 @@ export const TallContent = meta.story({
   },
 })
 
+/** The browser alone would stop at the edge of the button, with the outline around it cut. */
+export const TabToALineBelow = meta.story({
+  args: { children: buttons },
+  play: async ({ canvas, userEvent, step }) => {
+    const area = canvas.getByRole('region').getBoundingClientRect()
+    await step('down', async () => {
+      for (const line of lines.slice(0, 20)) {
+        await userEvent.tab()
+        const button = canvas.getByRole('button', { name: line })
+        await expect(button).toHaveFocus()
+        await expect(area.bottom - button.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(3)
+      }
+    })
+    await step('and back up', async () => {
+      for (const line of lines.slice(0, 19).toReversed()) {
+        await userEvent.tab({ shift: true })
+        const button = canvas.getByRole('button', { name: line })
+        await expect(button).toHaveFocus()
+        await expect(button.getBoundingClientRect().top - area.top).toBeGreaterThanOrEqual(6)
+      }
+    })
+  },
+})
+
 export const WideContent = meta.story({
   args: {
     children: (

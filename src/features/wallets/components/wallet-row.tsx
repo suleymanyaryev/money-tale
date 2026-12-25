@@ -29,7 +29,7 @@ export function WalletRow({
   const chosen = useChosenWallet((state) => state.chosen === id)
 
   return (
-    <li className="border-b border-edge last:border-0">
+    <li className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0">
       <button
         id={`wallet-${id}`}
         type="button"
@@ -41,7 +41,7 @@ export function WalletRow({
           useChosenWallet.setState({ chosen: id })
         }}
         onKeyDown={onKeyDown}
-        className="flex min-h-13 w-full items-center gap-3 px-4 py-1 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+        className="flex min-h-13 w-full items-center gap-3 rounded-[inherit] px-4 py-1 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
       >
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <span className="text-right">
