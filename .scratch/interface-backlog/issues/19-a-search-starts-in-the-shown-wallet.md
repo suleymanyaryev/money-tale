@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 06 (the wallet select stays above the list during a search)
 
@@ -43,15 +43,27 @@ A search covers all dates and all wallets until a filter narrows it, whatever th
 
 **Acceptance criteria:**
 
-- [ ] With wallet A shown, typing a first search word and Enter gives two chips, A and the word, and only matches in A
-- [ ] With "All wallets" shown, the same gives one chip and matches in every wallet
-- [ ] Removing the chip of A shows matches in every wallet, and adding another filter does not bring it back
-- [ ] After clearing the search and starting a new one, the chip of A is there again
-- [ ] Choosing wallet B in the select during a search changes no chip and no match
-- [ ] A search started from the advanced search form gets the same first filter
-- [ ] Unit tests cover the rule for the first filter, and `pnpm check` passes
+- [x] With wallet A shown, typing a first search word and Enter gives two chips, A and the word, and only matches in A
+- [x] With "All wallets" shown, the same gives one chip and matches in every wallet
+- [x] Removing the chip of A shows matches in every wallet, and adding another filter does not bring it back
+- [x] After clearing the search and starting a new one, the chip of A is there again
+- [x] Choosing wallet B in the select during a search changes no chip and no match
+- [x] A search started from the advanced search form gets the same first filter
+- [x] Unit tests cover the rule for the first filter, and `pnpm check` passes
 
 **Out of scope:**
 
 - The select adding, changing or removing a filter after the search has started
 - A search narrowed by date from the month shown
+
+## Answer
+
+Built in `f102313` and `a3cf374`. The search line, the advanced search form and `prefix q` start with `startingFilters` of the **Shown wallet**. Filters that come with the URL are left as they are.
+
+The code review found that a removed chip came back when the only filter left was retyped. Fixed in `b3b1744`: a search ends when it is cleared, or when it has no filters and the keyboard is in neither the search line nor the form.
+
+Where the brief is silent:
+
+- The chip comes with the first typed letter of text, since matches replace the month from then on. Erasing that text leaves the chip.
+- A wallet typed as the first filter joins the chip, so matches are from either wallet. With Shift+Enter only the typed one stays.
+- Each press of `prefix q` is a new search, so it has the chip again.

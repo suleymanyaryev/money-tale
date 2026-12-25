@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 04 (the wallet select is the Base UI one)
 
@@ -121,20 +121,20 @@ During a search:
 
 **Acceptance criteria:**
 
-- [ ] No raw `<select>` is left in the transactions feature, and the lint exception for it is gone
-- [ ] At the desktop width the closed select shows only the wallet's name, and the open list shows each wallet's balance on the right and none for "All wallets"
-- [ ] Below the desktop width the select is the browser's own, with names only
-- [ ] The select has no visible label and is found by the name "Wallet shown"; `prefix v` still focuses it
-- [ ] The order above the list is wallet and Add, search box, reserved line, chips, balance, month buttons
-- [ ] At the desktop width, focusing and leaving the search box does not change the position of anything below it; neither does a one-line reason appearing
-- [ ] With two unreadable words, only the first one's reason is shown
-- [ ] Below the desktop width there is no hint and no reserved line
-- [ ] Starting a search removes and adds nothing above the list: the select, Add, the balance and the month buttons are all still there
-- [ ] During a search the month buttons are disabled, the month come from is still marked, and `[` and `]` do nothing
-- [ ] During a search, choosing a wallet in the select leaves the matches as they are, and after the search is cleared the list shows that wallet
-- [ ] The count of the matches, CSV and "Total of the matches" scroll with the list, and there is one Add on the page
-- [ ] The stories of the search line and of what stands above the list cover: no focus, focus with the hint, a reason, chips, and a search on; they pass in both themes with the accessibility checks
-- [ ] `pnpm check` passes
+- [x] No raw `<select>` is left in the transactions feature, and the lint exception for it is gone
+- [x] At the desktop width the closed select shows only the wallet's name, and the open list shows each wallet's balance on the right and none for "All wallets"
+- [x] Below the desktop width the select is the browser's own, with names only
+- [x] The select has no visible label and is found by the name "Wallet shown"; `prefix v` still focuses it
+- [x] The order above the list is wallet and Add, search box, reserved line, chips, balance, month buttons
+- [x] At the desktop width, focusing and leaving the search box does not change the position of anything below it; neither does a one-line reason appearing
+- [x] With two unreadable words, only the first one's reason is shown
+- [x] Below the desktop width there is no hint and no reserved line
+- [x] Starting a search removes and adds nothing above the list: the select, Add, the balance and the month buttons are all still there
+- [x] During a search the month buttons are disabled, the month come from is still marked, and `[` and `]` do nothing
+- [x] During a search, choosing a wallet in the select leaves the matches as they are, and after the search is cleared the list shows that wallet
+- [x] The count of the matches, CSV and "Total of the matches" scroll with the list, and there is one Add on the page
+- [x] The stories of the search line and of what stands above the list cover: no focus, focus with the hint, a reason, chips, and a search on; they pass in both themes with the accessibility checks
+- [x] `pnpm check` passes
 
 **Out of scope:**
 
@@ -143,3 +143,15 @@ During a search:
 - The top row of the add pane (ticket 15, done)
 - A label that says the select also decides the wallet of a new entry: decided against
 - A figure beside "All wallets" in the open list: decided against
+
+## Answer
+
+Built in `c6c5f95`, `67551a8`, `58acb85` and `4b194c5`. The wallet select, Add, the search box with its reserved line, the chips, the balance and the months stand above the list with and without a search. The shared `Select` takes an `id` and `hideLabel`. The matches' count, CSV and total scroll with the list.
+
+Beyond the brief:
+
+- `prefix v` works during a search too; it was switched off there.
+- The list ignores its own keys while the new select has the focus.
+- The key pills of the select and Add are at their left corners, where Add's does not meet the pane number, and CSV's is on its right.
+
+Positions were measured in Chrome at 1024, 1280, 1023 and 375. The e2e tests were run in Chrome only: WebKit was not installed.
