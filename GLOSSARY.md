@@ -168,7 +168,7 @@ The **Transactions** entered since the app started or since they were last clear
 _Avoid_: Batch, session, draft
 
 **Shown wallet**:
-What the list of transactions of a month is limited to: one **Wallet**, or all wallets. A search is not limited by it.
+What the list of transactions of a month is limited to: one **Wallet**, or all wallets. A search that starts while it is one wallet has that wallet as its first **Filter**, and is not limited by it otherwise.
 _Avoid_: List wallet, current wallet, active wallet
 
 **Remembered wallet**:
