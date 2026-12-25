@@ -51,6 +51,8 @@ export const OnButtons = meta.story({
     </div>
   ),
   play: async ({ canvas }) => {
+    // The font changes the widths once it has loaded.
+    await document.fonts.ready
     const armed = boxes(canvas.getAllByRole('button'))
     await expect(canvas.getAllByText('X')).toHaveLength(3)
     useCommandStore.setState({ armed: false })
