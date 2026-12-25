@@ -8,7 +8,7 @@
 
 **Blocked by:** None
 
-This ticket was "Controls: selects, calendar, scrollbars and focus outlines". Triage split it: the calendar is 08, the scrollbars are 09 and the focus outlines are 10. All three share one rule with this one: ours from the desktop width up, the native ones on phones.
+This ticket was "Controls: selects, calendar, scrollbars and focus outlines". Triage split it: the calendar is 12, the scrollbars are 09 and the focus outlines are 10. All three share one rule with this one: ours from the desktop width up, the native ones on phones.
 
 **The note (2026-12-25):** No native browser select boxes anywhere. Use the Base UI ones, which do more and are easier to use.
 
@@ -67,7 +67,7 @@ Every select in the app is the browser's own, through the shared `Select` primit
 - The two raw selects in the transactions list header and the batch cards: tickets 06 and 05 redesign both.
 - A third form for phones, or filtering on phones.
 - Creating a new option from the combobox.
-- The calendar (08), the scrollbars (09) and the focus outlines (10).
+- The calendar (12), the scrollbars (09) and the focus outlines (10).
 
 ## Answer
 
