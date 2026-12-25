@@ -163,6 +163,10 @@ _Avoid_: Description, comment
 One typed line that fills the fields of one **Transaction** or **Transfer** at once. Only the fields are kept, never the typed text.
 _Avoid_: Shorthand, one-liner, command
 
+**Just entered**:
+The **Transactions** entered since the app started or since they were last cleared, in the order typed. They are shown together so that they can be fixed in place and their sum checked against paper. Each is saved the moment it is entered, so clearing them deletes nothing.
+_Avoid_: Batch, session, draft
+
 **Filter**:
 One field and one value that a **Transaction** is searched by, such as the **Tag** home-ag or an amount of at least 50. Filters of different fields must all match, and of several in one field any may.
 _Avoid_: Condition, criterion, query
