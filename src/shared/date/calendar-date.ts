@@ -5,11 +5,10 @@ export function calendarDate(moment: Date) {
   return `${moment.getFullYear()}-${month}-${day}`
 }
 
-/** Midnight of the day on the device, or undefined when the text is not a real day as `2026-12-20`. */
 export function readCalendarDate(text: string) {
   const [year, month, day] = text.split('-').map(Number)
   const moment = new Date(year!, month! - 1, day)
-  return calendarDate(moment) === text ? moment : undefined
+  return /^\d{4}-/.test(text) && calendarDate(moment) === text ? moment : undefined
 }
 
 export const whyNotDate = (text: string) =>

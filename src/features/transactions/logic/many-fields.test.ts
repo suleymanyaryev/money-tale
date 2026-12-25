@@ -56,6 +56,7 @@ describe('reading the change of many', () => {
     ['category', 'transfer'],
     ['wallet', 'old card'],
     ['date', '2026-02-30'],
+    ['date', '20260-12-18'],
     ['note', '  '],
     ['finish', ''],
     ['period', ''],

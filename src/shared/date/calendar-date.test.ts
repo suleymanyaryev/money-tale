@@ -36,6 +36,9 @@ describe('reading a typed day', () => {
     '2026-12-1',
     '26-12-18',
     '0026-12-18',
+    '202-12-18',
+    '20260-12-18',
+    '202612-12-18',
     '2026-12-18 ',
   ])('refuses %j', (text) => {
     expect(readCalendarDate(text)).toBeUndefined()
