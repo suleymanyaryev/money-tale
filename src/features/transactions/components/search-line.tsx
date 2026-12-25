@@ -164,7 +164,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           className="absolute inset-y-px right-px grid w-11 place-content-center rounded-r-ui border-l border-edge text-muted hover:bg-tint aria-expanded:bg-tint aria-expanded:text-anchor lg:w-9"
         >
           <SlidersHorizontal size={15} aria-hidden />
-          <KeyPill command="advanced-search" />
+          <KeyPill command="advanced-search" place="leftCorner" />
         </button>
         {suggestions.length > 0 && (
           <SuggestionPopover

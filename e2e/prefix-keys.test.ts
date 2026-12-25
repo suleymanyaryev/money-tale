@@ -12,31 +12,55 @@ const loaded = {
 }
 
 const pill = '.pointer-events-none.absolute.z-40'
+const paneNumber = '.pointer-events-none.absolute.z-30.min-w-6'
 
-/** The buttons, tabs and fields of the page, and the pills that a box around them cuts off. */
+/** The buttons, tabs and fields of the page, and the pills that are cut off or cover a pane number. */
 const measured = (page: Page) =>
-  page.evaluate((pillSelector) => {
-    const main = document.querySelector('main')!
-    const boxes = [...main.querySelectorAll('button, a, select, input, summary')].map((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return [x, y, width, height].map((side) => Math.round(side)).join(' ')
-    })
-    const pills = [...main.querySelectorAll(pillSelector)]
-    const cut = pills.filter((pill) => {
-      const inner = pill.getBoundingClientRect()
-      for (let box = pill.parentElement; box; box = box.parentElement) {
-        const outer = box.getBoundingClientRect()
-        if (
-          globalThis.getComputedStyle(box).overflowX !== 'visible' &&
-          (inner.left < outer.left || inner.right > outer.right || inner.top < outer.top)
-        ) {
-          return true
+  page.evaluate(
+    ([pillSelector, numberSelector]) => {
+      const main = document.querySelector('main')!
+      const boxes = [...main.querySelectorAll('button, a, select, input, summary')].map(
+        (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, height].map((side) => Math.round(side)).join(' ')
+        },
+      )
+      const pills = [...main.querySelectorAll(pillSelector)]
+      const cut = pills.filter((pill) => {
+        const inner = pill.getBoundingClientRect()
+        for (let box = pill.parentElement; box; box = box.parentElement) {
+          const outer = box.getBoundingClientRect()
+          if (
+            globalThis.getComputedStyle(box).overflowX !== 'visible' &&
+            (inner.left < outer.left || inner.right > outer.right || inner.top < outer.top)
+          ) {
+            return true
+          }
         }
+        return false
+      })
+      const numbers = [...main.querySelectorAll(numberSelector)]
+      const overNumber = pills.filter((pill) => {
+        const inner = pill.getBoundingClientRect()
+        return numbers.some((number) => {
+          const outer = number.getBoundingClientRect()
+          return (
+            inner.left < outer.right &&
+            inner.right > outer.left &&
+            inner.top < outer.bottom &&
+            inner.bottom > outer.top
+          )
+        })
+      })
+      return {
+        boxes,
+        pills: pills.length,
+        cut: cut.map((pill) => pill.parentElement!.textContent),
+        overNumber: overNumber.map((pill) => pill.textContent),
       }
-      return false
-    })
-    return { boxes, pills: pills.length, cut: cut.map((pill) => pill.parentElement!.textContent) }
-  }, pill)
+    },
+    [pill, paneNumber] as const,
+  )
 
 async function startWithWallet(page: Page, url: string) {
   await page.goto(url)
@@ -87,7 +111,10 @@ test('the prefix keys of the panes reach their tabs, fields and months', async (
   await expect(page.getByLabel('Wallet shown')).toBeFocused()
 })
 
-test('arming the app moves nothing and cuts no key off', async ({ page, app }) => {
+test('arming the app moves nothing, cuts no key off and covers no pane number', async ({
+  page,
+  app,
+}) => {
   await startWithWallet(page, app.url)
 
   for (const [key, text] of Object.entries(loaded)) {
@@ -102,5 +129,6 @@ test('arming the app moves nothing and cuts no key off', async ({ page, app }) =
     expect(before.pills).toBe(0)
     expect(armed.boxes).toEqual(before.boxes)
     expect(armed.cut).toEqual([])
+    expect(armed.overNumber).toEqual([])
   }
 })

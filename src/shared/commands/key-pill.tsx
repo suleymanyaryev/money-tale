@@ -4,6 +4,8 @@ import { prefixKey, shortcutLabel } from './shortcut'
 
 const places = {
   corner: '-top-1.75 -right-1.75',
+  // For a button at the top right of a pane, where the number of the pane is.
+  leftCorner: '-top-1.75 -left-1.75',
   top: '-top-2.25 right-1/2 translate-x-1/2',
   left: 'top-1/2 -left-3 -translate-y-1/2',
   right: 'top-1/2 -right-3 -translate-y-1/2',

@@ -67,7 +67,8 @@ export function WalletsPage() {
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Wallets</h1>
               <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
-                <Plus size={14} aria-hidden /> New <KeyPill command="new-wallet" />
+                <Plus size={14} aria-hidden /> New{' '}
+                <KeyPill command="new-wallet" place="leftCorner" />
               </Button>
             </div>
             <p className="mt-3 text-2xl font-bold" aria-label="Total">

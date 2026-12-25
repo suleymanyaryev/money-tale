@@ -58,7 +58,8 @@ export function CategoriesPage() {
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Categories</h1>
               <Button onClick={() => startNewCategory(categories)}>
-                <Plus size={14} aria-hidden /> New <KeyPill command="new-category" />
+                <Plus size={14} aria-hidden /> New{' '}
+                <KeyPill command="new-category" place="leftCorner" />
               </Button>
             </div>
             <CategoryTabs />
