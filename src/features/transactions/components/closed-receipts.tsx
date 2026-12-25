@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { useReceipts } from '../hooks/use-receipts'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { ClosedReceiptButton } from './closed-receipt-button'
 
 interface ClosedReceiptsProps {
@@ -9,7 +9,7 @@ interface ClosedReceiptsProps {
 }
 
 export function ClosedReceipts({ shops, wallets }: ClosedReceiptsProps) {
-  const receipts = useReceipts(useBatch((state) => state.receipts))
+  const receipts = useReceipts(useEntered((state) => state.receipts))
   if (receipts.length === 0) {
     return null
   }

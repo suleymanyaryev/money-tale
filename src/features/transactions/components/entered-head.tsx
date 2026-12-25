@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn'
 import { Kbd } from '@/shared/ui/kbd'
 import type { GridColumn, GridField } from '../logic/cell-value'
 import { columnLook, lastLook, storedLook } from '../logic/column-looks'
-import { clearBatch } from '../utils/batch-actions'
+import { clearEntered } from '../utils/entered-actions'
 
 const titles: Record<GridField, string> = {
   item: 'Item',
@@ -21,13 +21,13 @@ const titles: Record<GridField, string> = {
   more: 'More',
 }
 
-interface BatchHeadProps {
+interface EnteredHeadProps {
   /** Those the grid has room for. */
   columns: GridColumn[]
   folded: boolean
 }
 
-export function BatchHead({ columns, folded }: BatchHeadProps) {
+export function EnteredHead({ columns, folded }: EnteredHeadProps) {
   return (
     <thead className="sticky top-0 z-10 bg-page text-xs text-muted">
       <tr className="h-12">
@@ -51,7 +51,7 @@ export function BatchHead({ columns, folded }: BatchHeadProps) {
             Stored
             <button
               type="button"
-              onClick={clearBatch}
+              onClick={clearEntered}
               className="flex items-center gap-1 rounded-ui px-1 text-ink hover:bg-tint"
             >
               Clear <Kbd shortcut="alt+c" />

@@ -1,8 +1,8 @@
 import { deleteMany, restoreMany } from '@/db/many-transactions'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
-import { useBatch } from '../stores/batch'
-import { leaveBatch, returnToBatch } from './batch-actions'
+import { useEntered } from '../stores/entered'
+import { leaveEntered, returnToEntered } from './entered-actions'
 import { setReceiptUnfolded } from './fold-receipt'
 import { returnLine } from './receipt-actions'
 
@@ -14,8 +14,10 @@ export async function deleteRows(ids: string[]) {
     ...transactions.map(({ row }) => row.id),
     ...transfers.flatMap(({ rows }) => rows.map(({ id }) => id)),
   ])
-  const places = useBatch.getState().ids.flatMap((id, place) => (gone.has(id) ? { id, place } : []))
-  leaveBatch([...gone])
+  const places = useEntered
+    .getState()
+    .ids.flatMap((id, place) => (gone.has(id) ? { id, place } : []))
+  leaveEntered([...gone])
   const openReceipt = transactions.find(({ receipt }) => receipt?.wasOpen)?.receipt
   showMessage(deletedMessage(transactions.length, transfers.length), () =>
     undo(async () => {
@@ -29,7 +31,7 @@ export async function deleteRows(ids: string[]) {
         }
       }
       for (const { id, place } of places) {
-        returnToBatch(id, place)
+        returnToEntered(id, place)
       }
     }),
   )

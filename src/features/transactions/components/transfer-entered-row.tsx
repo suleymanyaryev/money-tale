@@ -7,15 +7,15 @@ import { signedAmount } from '@/shared/money/amount-text'
 import { transferCells, transferCellText } from '../logic/transfer-cells'
 import { walletsOf, type Transfer } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
-import type { BatchRow } from './batch-row'
+import type { EnteredRow } from './entered-row'
 import { GridCell } from './grid-cell'
 
-interface TransferBatchRowProps extends Omit<ComponentProps<typeof BatchRow>, 'look'> {
+interface TransferEnteredRowProps extends Omit<ComponentProps<typeof EnteredRow>, 'look'> {
   row: GridRow & { transfer: Transfer }
 }
 
 /** The same columns as any row, with the two wallets over those from the item to Last. */
-export function TransferBatchRow({
+export function TransferEnteredRow({
   row,
   columns,
   folded,
@@ -24,7 +24,7 @@ export function TransferBatchRow({
   editorLists,
   onEnd,
   focusRef,
-}: TransferBatchRowProps) {
+}: TransferEnteredRowProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)

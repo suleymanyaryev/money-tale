@@ -11,21 +11,21 @@ import type { RateList } from '@/shared/money/list-rate'
 import type { LastUsed } from '../logic/filled-by-name'
 import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { swapSavedRows } from '../utils/edit-cell'
-import { focusBatch, focusQuickLine } from '../utils/grid-selection'
+import { focusEntered, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
 import { settleReceipt } from '../utils/receipt-actions'
 import { runWaitingKeys } from '../utils/run-waiting-keys'
-import { BatchCards } from './batch-cards'
-import { BatchGrid } from './batch-grid'
+import { EnteredCards } from './entered-cards'
+import { EnteredGrid } from './entered-grid'
 import { ClosedReceipts } from './closed-receipts'
 import { QuickLine } from './quick-line'
 import { Slip } from './slip'
 
 interface AddPaneProps {
-  /** Every wallet, archived ones too, because a batch row may sit in one. */
+  /** Every wallet, archived ones too, because an entered row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
   categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
   items: { id: string; name: string }[]
@@ -61,8 +61,8 @@ export function AddPane({
   const switchTo = useReceiptSwitch((state) => state.to)
   const headerChanges = useReceiptSwitch((state) => state.header)
   useEffect(() => settleReceipt(receipt), [headerChanges, receipt, switchTo])
-  const ids = useBatch((state) => state.ids)
-  const empty = useBatch((state) => state.empty)
+  const ids = useEntered((state) => state.ids)
+  const empty = useEntered((state) => state.empty)
   const found = useTransactions(
     transactionsWithTransferPartsQuery(
       ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
@@ -86,7 +86,7 @@ export function AddPane({
       <Pane
         number={2}
         usable={adding}
-        start={focusBatch}
+        start={focusEntered}
         className={cn(
           'grid sm:min-h-0',
           receipt
@@ -105,7 +105,7 @@ export function AddPane({
           />
         ) : (
           <div>
-            <BatchCards
+            <EnteredCards
               wallets={wallets}
               date={date}
               walletId={walletId}
@@ -115,7 +115,7 @@ export function AddPane({
           </div>
         )}
 
-        <BatchGrid
+        <EnteredGrid
           today={today}
           date={top.date}
           onReceipt={receipt !== undefined}

@@ -26,7 +26,7 @@ export function focusFirstField() {
 }
 
 const gridRowIds = () =>
-  [...document.querySelectorAll<HTMLElement>('[aria-label="Batch"] [data-row]')].map(
+  [...document.querySelectorAll<HTMLElement>('[aria-label="Just entered"] [data-row]')].map(
     ({ dataset }) => dataset.row!,
   )
 
@@ -47,7 +47,7 @@ export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number })
   }
 }
 
-export function focusBatch(pane: HTMLElement) {
-  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Batch"] [tabindex="0"]')
+export function focusEntered(pane: HTMLElement) {
+  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Just entered"] [tabindex="0"]')
   ;(cell ?? pane.querySelector<HTMLElement>(firstField))?.focus()
 }

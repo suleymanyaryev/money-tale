@@ -42,7 +42,7 @@ import { useReceipts } from '../hooks/use-receipts'
 import { useSelected } from '../hooks/use-selected'
 import { useTransactionSearch } from '../hooks/use-transaction-search'
 import { useTransactions, withLinkIds } from '../hooks/use-transactions'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { leaveEnteringPlace } from '../utils/entering-visit'
@@ -77,8 +77,8 @@ export function TransactionsPage() {
   const unfolded = useList((state) => state.unfolded)
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const paneOpen = useList((state) => state.paneOpen)
-  const newSingleId = useBatch((state) => state.ids.at(-1))
-  const newLineId = useBatch((state) => state.newLine)
+  const newSingleId = useEntered((state) => state.ids.at(-1))
+  const newLineId = useEntered((state) => state.newLine)
   const newId = receipt ? newLineId : newSingleId
   const month = listMonth ?? enteringDate.slice(0, 7)
   const shownWallet = wallets?.find(({ id, archived }) => id === listWallet && !archived)

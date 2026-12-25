@@ -17,7 +17,7 @@ const lists = {
   currency: 'TMT' as const,
   rates: { main: 'TMT' as const, entries: [] },
   today: '2026-12-21',
-  batchDate: '2026-12-18',
+  enteredDate: '2026-12-18',
   wallets: [{ id: 'cash', name: 'Cash', currency: 'TMT' as const }],
   tags: [{ id: 'gift', name: 'gift' }],
   items: [],
@@ -39,7 +39,7 @@ describe('what More of a debt row holds', () => {
 
   it('is the original amount, and the day when it is not the one at the top', () => {
     expect(cellText(lent, 'more', lists)).toBe('')
-    expect(cellText(inDollars, 'more', { ...lists, batchDate: '2026-12-19' })).toBe(
+    expect(cellText(inDollars, 'more', { ...lists, enteredDate: '2026-12-19' })).toBe(
       'orig:100.00usd date:2026-12-18',
     )
   })
@@ -49,7 +49,7 @@ describe('what More of a debt row holds', () => {
   })
 
   it('reads back to what is stored', () => {
-    const text = cellText(inDollars, 'more', { ...folded, batchDate: '2026-12-19' })
+    const text = cellText(inDollars, 'more', { ...folded, enteredDate: '2026-12-19' })
     expect(read(text, folded)).toEqual({
       ok: true,
       change: {

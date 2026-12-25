@@ -87,7 +87,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await enter(page, '/food 4')
   await enter(page, 'bread /food 3')
 
-  await expect(page.getByRole('grid', { name: 'Batch' }).getByRole('row')).toHaveCount(11)
+  await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(11)
   await expect(wallets()).toContainText('Cash · 995.86 TMT')
   await expect(wallets()).toContainText('Card · 488.00 TMT')
   // A line with no category is money out and waits to be finished. Income raises the balance.

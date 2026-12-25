@@ -16,7 +16,7 @@ const lists = {
   currency: 'TMT' as const,
   rates: { main: 'TMT' as const, entries: [] },
   today: '2026-12-21',
-  batchDate: '2026-12-18',
+  enteredDate: '2026-12-18',
   wallets: [
     { id: 'cash', name: 'Cash', currency: 'TMT' as const },
     { id: 'home', name: 'Home balance', currency: 'TMT' as const },
@@ -41,7 +41,7 @@ describe('what More holds', () => {
   })
 
   it('has the day when it is not the one at the top', () => {
-    expect(transferCellText(transfer, 'more', { ...lists, batchDate: '2026-12-19' })).toBe(
+    expect(transferCellText(transfer, 'more', { ...lists, enteredDate: '2026-12-19' })).toBe(
       '> $Home_balance date:2026-12-18',
     )
   })
@@ -51,7 +51,7 @@ describe('what More holds', () => {
   })
 
   it('reads back to what is stored', () => {
-    const text = transferCellText(exchange, 'more', { ...folded, batchDate: '2026-12-19' })
+    const text = transferCellText(exchange, 'more', { ...folded, enteredDate: '2026-12-19' })
     expect(readTransferCell(exchange, 'more', text, folded)).toEqual({
       ok: true,
       change: {

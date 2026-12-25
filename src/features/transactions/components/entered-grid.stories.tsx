@@ -6,7 +6,7 @@ import { gridFields, type GridRow } from '../logic/cell-value'
 import { transferRow } from '../logic/grid-rows'
 import { outHalf } from '../logic/transfer-fixture'
 import { useGrid } from '../stores/grid'
-import { BatchGrid } from './batch-grid'
+import { EnteredGrid } from './entered-grid'
 import { bought, products, rates, units } from './story-fixtures'
 
 const looks = new Map<string, CategoryLook>([
@@ -75,7 +75,7 @@ const neverSideways = async (grid: HTMLElement) => {
 }
 
 const meta = preview.meta({
-  component: BatchGrid,
+  component: EnteredGrid,
   args: {
     today: '2026-12-21',
     date: '2026-12-18',
@@ -126,7 +126,7 @@ const meta = preview.meta({
 export const Empty = meta.story({
   args: { rows: [] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Nothing in this batch yet')).toBeVisible()
+    await expect(canvas.getByText('Nothing entered yet')).toBeVisible()
   },
 })
 
@@ -145,7 +145,7 @@ export const SavedRows = meta.story({
   },
 })
 
-export const ArrowUpInATallBatch = meta.story({
+export const ArrowUpInATallGrid = meta.story({
   args: { rows: Array.from({ length: 30 }, (_, at) => row(`row-${at}`, {})) },
   beforeEach: () => {
     useGrid.setState({ selected: { rowId: 'row-29', col: 0 } })

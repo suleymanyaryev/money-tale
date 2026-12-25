@@ -1,15 +1,15 @@
 import { offerBackup } from '@/features/backup'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 
-export const noteRowsEntered = () => useBatch.setState({ rowsEntered: true })
+export const noteRowsEntered = () => useEntered.setState({ rowsEntered: true })
 
 export async function leaveEnteringPlace() {
   // Tapping away from a cell stores it only now.
   await useGrid.getState().keeping?.change
-  if (!useBatch.getState().rowsEntered) {
+  if (!useEntered.getState().rowsEntered) {
     return
   }
-  useBatch.setState({ rowsEntered: false })
+  useEntered.setState({ rowsEntered: false })
   await offerBackup()
 }

@@ -25,7 +25,7 @@ import { GridCell } from './grid-cell'
 import { LastCell } from './last-cell'
 import { RefundMark } from './refund-mark'
 
-interface BatchRowProps {
+interface EnteredRowProps {
   row: GridRow
   /** Those the grid has room for. */
   columns: GridColumn[]
@@ -40,7 +40,7 @@ interface BatchRowProps {
   focusRef: RefObject<HTMLTableCellElement | null>
 }
 
-export function BatchRow({
+export function EnteredRow({
   row,
   columns,
   folded,
@@ -50,7 +50,7 @@ export function BatchRow({
   editorLists,
   onEnd,
   focusRef,
-}: BatchRowProps) {
+}: EnteredRowProps) {
   const selected = useGrid((state) => state.selected)
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)

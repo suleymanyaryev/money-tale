@@ -4,11 +4,11 @@ import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { CellChange } from '../logic/cell-value'
 import { headerRowId, headerShows, type OpenReceipt } from '../logic/slip'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { useNextFocus } from '../stores/next-focus'
 import { useReceiptSwitch } from '../stores/receipt-switch'
-import { leaveBatch } from './batch-actions'
+import { leaveEntered } from './entered-actions'
 import { unfoldOpenReceipt } from './fold-receipt'
 import { clearSelection } from './grid-selection'
 import { showLimit } from './header-changes'
@@ -49,9 +49,9 @@ export async function returnLine(
       useReceiptSwitch.setState({ to: undefined })
       return
     }
-    const { ids, empty } = useBatch.getState()
+    const { ids, empty } = useEntered.getState()
     const rowId = useGrid.getState().selected?.rowId
-    // The rows of the batch leave the grid if the slip was closed since.
+    // The rows just entered leave the grid if the slip was closed since.
     if (rowId && ids.includes(rowId) && !empty[rowId]?.onReceipt) {
       clearSelection()
     }
@@ -102,7 +102,7 @@ export async function startReceipt(top: { date: string; walletId: string }) {
       note: '',
       printedTotal: null,
     })
-    // The rows of the batch leave the grid while the receipt is open.
+    // The rows just entered leave the grid while the receipt is open.
     clearSelection()
     useNextFocus.setState({ part: 'slip' })
   })
@@ -113,11 +113,12 @@ type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
 function leaveReceipt(left: Left) {
   useReceiptSwitch.setState({ header: [] })
   clearSelection()
-  const { ids, empty } = useBatch.getState()
-  leaveBatch([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
-  useBatch.setState((batch) => ({
+  const { ids, empty } = useEntered.getState()
+  leaveEntered([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
+  useEntered.setState((entered) => ({
     newLine: undefined,
-    receipts: left && 'id' in left ? [...new Set([...batch.receipts, left.id])] : batch.receipts,
+    receipts:
+      left && 'id' in left ? [...new Set([...entered.receipts, left.id])] : entered.receipts,
   }))
 }
 

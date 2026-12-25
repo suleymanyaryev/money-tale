@@ -82,7 +82,7 @@ export type CellField =
 export type MarkField = 'refund' | 'finish'
 
 /**
- * A row of the batch grid: a saved transaction, or an empty row that is not saved yet, whose unit may
+ * A row of the grid: a saved transaction, or an empty row that is not saved yet, whose unit may
  * wait for its quantity.
  */
 export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
@@ -124,7 +124,7 @@ interface NamedLists {
   /** Reads a date typed without its year. */
   today: string
   /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
-  batchDate?: string
+  enteredDate?: string
   /** The row is a line of a receipt, which sets the date and the shop. */
   onReceipt?: boolean
   /** The More cell holds the event and the note too, as the grid has no room for their columns. */
@@ -634,7 +634,7 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
 }
 
 function moreText(row: GridRow, lists: NamedLists) {
-  const date = lists.onReceipt || row.date === lists.batchDate ? '' : `date:${row.date}`
+  const date = lists.onReceipt || row.date === lists.enteredDate ? '' : `date:${row.date}`
   const shop = lists.onReceipt ? '' : shopText(row.shopId, lists.shops)
   const price = beforeDiscountText(row, lists.currency)
   const period = periodText(row)

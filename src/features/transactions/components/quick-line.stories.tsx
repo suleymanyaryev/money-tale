@@ -2,7 +2,7 @@ import { expect, mocked, screen, userEvent } from 'storybook/test'
 import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { Purchase } from '../logic/last-price'
-import { useBatch } from '../stores/batch'
+import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { QuickLine } from './quick-line'
 import { bought, products, rates, units } from './story-fixtures'
@@ -46,7 +46,7 @@ const meta = preview.meta({
   },
   beforeEach: () => {
     mocked(useLiveQuery).mockReturnValue([])
-    useBatch.setState({ ids: [], empty: {} })
+    useEntered.setState({ ids: [], empty: {} })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
   // At the foot, as on the page, with room above for the suggestions. Wide enough for the quick
@@ -76,7 +76,7 @@ async function expectSideBySide() {
   await expect(readsAs.scrollHeight).toBe(readsAs.clientHeight)
 }
 
-export const EmptyBatch = meta.story({
+export const NothingEntered = meta.story({
   play: async ({ canvas }) => {
     await expectSideBySide()
     await expect(canvas.queryByRole('list', { name: 'Example lines' })).toBeNull()

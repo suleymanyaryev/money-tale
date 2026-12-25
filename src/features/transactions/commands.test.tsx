@@ -52,7 +52,7 @@ vi.mock('@/db/use-live-query', () => ({
 vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
 vi.mock('./utils/move-line', () => ({ addIn: vi.fn(), takeOut: vi.fn() }))
 const repeatRow = vi.hoisted(() => vi.fn())
-vi.mock('./utils/batch-actions', () => ({ addEmptyRow: vi.fn(), clearBatch: vi.fn() }))
+vi.mock('./utils/entered-actions', () => ({ addEmptyRow: vi.fn(), clearEntered: vi.fn() }))
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))
 const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
 vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
@@ -129,9 +129,9 @@ describe('transactions commands', () => {
   })
 })
 
-describe('the batch commands', () => {
-  it('has Alt+C to clear the batch and Alt+R for an empty row, working in the quick line', () => {
-    expect(command('Add pane: clear the batch')).toMatchObject({
+describe('the commands of just entered', () => {
+  it('has Alt+C to clear just entered and Alt+R for an empty row, working in the quick line', () => {
+    expect(command('Add pane: clear just entered')).toMatchObject({
       shortcut: 'alt+c',
       shortcutPage: '/',
       worksWhileTyping: true,
@@ -222,12 +222,12 @@ describe('prefix x', () => {
     expect(shortcuts).not.toContain('prefix d')
   })
 
-  it('deletes the selected row while the batch grid is active', () => {
+  it('deletes the selected row while the grid is active', () => {
     useGrid.setState({ selected: { rowId: 't1', col: 0 } })
     usePaneStore.setState({ activeNumber: 2 })
     renderHook(() => useTransactionsCommands())
     const [found] = deleting()
-    expect(found?.title).toBe('Batch: delete the row')
+    expect(found?.title).toBe('Just entered: delete the row')
     found!.run()
     expect(deleteSelectedRow).toHaveBeenCalled()
   })
@@ -265,7 +265,7 @@ describe('prefix x', () => {
     expect(listed).toEqual([
       'Transaction: delete',
       'Selected transactions: delete',
-      'Batch: delete the row',
+      'Just entered: delete the row',
     ])
   })
 })
@@ -370,7 +370,7 @@ describe('the keys of the page', () => {
     }
   })
 
-  it('go to the wallet of the batch in the add pane with v, and to the wallet shown elsewhere', () => {
+  it('go to the wallet of the add pane with v, and to the wallet shown elsewhere', () => {
     for (const [activeNumber, title] of [
       [1, 'List: choose the wallet'],
       [2, 'Add pane: choose the wallet'],

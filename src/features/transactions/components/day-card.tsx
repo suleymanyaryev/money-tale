@@ -24,7 +24,7 @@ interface DayCardProps {
   showWallet: boolean
   chosenId: string | undefined
   newId: string | undefined
-  /** The row selected in the batch grid. */
+  /** The row selected in the grid. */
   gridRowId: string | undefined
   /** The element id of the row that Tab stops on. */
   tabbableStop: string | undefined

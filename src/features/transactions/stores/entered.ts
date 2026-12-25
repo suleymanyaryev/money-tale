@@ -6,12 +6,12 @@ import type { EmptyRow } from '../logic/grid-rows'
  * A transfer is here as its out half. An empty row has an id here too, and its fields in `empty`, until it is saved under a new id.
  * The lines of a receipt are not here: the grid reads them from the database.
  */
-export const useBatch = create<{
+export const useEntered = create<{
   ids: string[]
   empty: Record<string, EmptyRow>
   /** The new ids of empty rows that were saved and swapped, by the old ones, which an edit under way may still hold. */
   swapped: Record<string, string>
-  /** The receipts closed in this batch, in closing order. */
+  /** The receipts closed since the last clear, in closing order. */
   receipts: string[]
   /** The receipt line just entered, for the list to show. */
   newLine: string | undefined

@@ -6,7 +6,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   const wallets = page.getByLabel('Wallet shown')
   const food = page.getByRole('button', { name: /^Food Cash −8.00 TMT/ })
   const lastAmount = page
-    .getByRole('grid', { name: 'Batch' })
+    .getByRole('grid', { name: 'Just entered' })
     .getByRole('gridcell', { name: '13.00', exact: true })
   const tabs = context.pages().length
   await page.goto(app.url)
@@ -42,7 +42,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(wallets).toContainText('Cash · 80.00 TMT')
 
   // Enter on the last cell of the grid keeps the edit and stays in the grid.
-  const grid = page.getByRole('grid', { name: 'Batch' })
+  const grid = page.getByRole('grid', { name: 'Just entered' })
   await expect(grid.getByRole('row')).toHaveCount(3)
   await prefix(page, '2')
   await page.keyboard.press('j')

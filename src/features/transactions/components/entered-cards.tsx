@@ -6,23 +6,23 @@ import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
 import type { GridRow } from '../logic/cell-value'
 import { dayHeading, shiftDay } from '../logic/days'
-import { batchWalletId } from '../utils/wallet-selects'
+import { enteredWalletId } from '../utils/wallet-selects'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
 import { dateFieldId } from '../utils/grid-selection'
 import { isDebt } from '../logic/is-debt'
 
-interface BatchCardsProps {
-  /** Every wallet, archived ones too, because a batch row may sit in one. */
+interface EnteredCardsProps {
+  /** Every wallet, archived ones too, because an entered row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
   date: string
   walletId: string
-  /** The saved rows of the batch. */
+  /** The entered rows that are saved. */
   rows: GridRow[]
 }
 
 const card = 'rounded-xl border border-edge bg-surface px-3.5 py-2.5'
 
-export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
+export function EnteredCards({ wallets, date, walletId, rows }: EnteredCardsProps) {
   useTakeFocus('cards', dateFieldId)
   const wallet = wallets.find(({ id }) => id === walletId)!
   // As in the totals of the list, a debt is no spending, and of a transfer only the fee is.
@@ -81,13 +81,13 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
       </div>
 
       <div className={card}>
-        <label htmlFor={batchWalletId} className="text-xs text-muted">
+        <label htmlFor={enteredWalletId} className="text-xs text-muted">
           Wallet, unless changed on a line
         </label>
         <div className="relative mt-1">
           {/* eslint-disable-next-line no-restricted-syntax -- Ticket 05 of the interface backlog replaces it. */}
           <select
-            id={batchWalletId}
+            id={enteredWalletId}
             value={walletId}
             onChange={(event) => void setWalletId(event.target.value)}
             className="block w-full bg-transparent text-lg font-bold"
@@ -100,7 +100,7 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
                 </option>
               ))}
           </select>
-          <KeyPill command="batch-wallet" />
+          <KeyPill command="entered-wallet" />
         </div>
         <p className="mt-1 tabular-nums">
           Balance {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
@@ -108,7 +108,7 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
       </div>
 
       <div className="grid min-w-32 content-between rounded-xl border border-dashed border-field px-3.5 py-2.5">
-        <span className="text-xs text-muted">This batch</span>
+        <span className="text-xs text-muted">Just entered</span>
         <b className="text-lg">
           {rows.length}{' '}
           <span className="text-sm font-normal text-muted">

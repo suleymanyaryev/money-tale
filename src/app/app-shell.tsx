@@ -12,7 +12,7 @@ import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
-import { forgetBatch, useTransactionsCommands } from '@/features/transactions'
+import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // The data was replaced under the page, so what its fields hold and what was entered is of before.
   function startOver() {
-    forgetBatch()
+    forgetEntered()
     setRestores((count) => count + 1)
   }
 

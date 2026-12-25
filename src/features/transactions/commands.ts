@@ -16,7 +16,7 @@ import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from '
 import { isRepeatable } from './logic/grid-rows'
 import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
-import { batchWalletId, shownWalletId } from './utils/wallet-selects'
+import { enteredWalletId, shownWalletId } from './utils/wallet-selects'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -24,7 +24,7 @@ import { useSearchLine } from './stores/search-line'
 import { useSelection } from './stores/selection'
 import { stepDate } from './utils/add-pane-settings'
 import { applyFilters } from './utils/apply-filters'
-import { addEmptyRow, clearBatch } from './utils/batch-actions'
+import { addEmptyRow, clearEntered } from './utils/entered-actions'
 import { deleteSelection } from './utils/delete-selection'
 import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
@@ -86,7 +86,7 @@ export function useTransactionsCommands() {
   const shownId = currentId ?? (inGrid ? gridRowId : undefined)
   const targetId = isCovered ? undefined : shownId
   const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
-  const toBatchWallet = inGrid && !onReceipt && walletId !== undefined
+  const toEnteredWallet = inGrid && !onReceipt && walletId !== undefined
   const commands = useMemo<Command[]>(() => {
     // A navigation to the open page would drop the filters from its URL.
     const goToList = () => {
@@ -233,24 +233,24 @@ export function useTransactionsCommands() {
         title: 'List: choose the wallet',
         shortcut: 'prefix v',
         shortcutPage: '/',
-        usable: onPage && !isSearchOn && !toBatchWallet,
+        usable: onPage && !isSearchOn && !toEnteredWallet,
         run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
       },
       {
-        id: 'batch-wallet',
+        id: 'entered-wallet',
         title: 'Add pane: choose the wallet',
         shortcut: 'prefix v',
         shortcutPage: '/',
-        usable: toBatchWallet,
-        run: () => document.querySelector<HTMLElement>(`#${batchWalletId}`)?.focus(),
+        usable: toEnteredWallet,
+        run: () => document.querySelector<HTMLElement>(`#${enteredWalletId}`)?.focus(),
       },
       {
-        id: 'clear-batch',
-        title: 'Add pane: clear the batch',
+        id: 'clear-entered',
+        title: 'Add pane: clear just entered',
         shortcut: 'alt+c',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: clearBatch,
+        run: clearEntered,
       },
       {
         id: 'date-back',
@@ -332,8 +332,8 @@ export function useTransactionsCommands() {
         run: () => void deleteSelection(),
       },
       {
-        id: 'delete-batch-row',
-        title: 'Batch: delete the row',
+        id: 'delete-entered-row',
+        title: 'Just entered: delete the row',
         shortcut: 'prefix x',
         shortcutPage: '/',
         usable: inGrid && gridRowId !== undefined,
@@ -371,7 +371,7 @@ export function useTransactionsCommands() {
     searching,
     selecting,
     switching,
-    toBatchWallet,
+    toEnteredWallet,
     today,
     walletId,
   ])

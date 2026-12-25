@@ -80,7 +80,7 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   }
   await enter(page, '$card /taxi 20')
   await enter(page, '#-home-ag /tickets 30')
-  await expect(page.getByRole('grid', { name: 'Batch' }).getByRole('row')).toHaveCount(21)
+  await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(21)
   await expect(slip(page)).toContainText('20 lines')
   await expect(slip(page)).toContainText('221.00')
   await expect(wallets(page)).toContainText('Cash · 799.00 TMT')

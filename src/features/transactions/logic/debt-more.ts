@@ -6,14 +6,14 @@ import { originalAmountWord } from './original-amount'
 interface Lists {
   currency: CurrencyCode
   today: string
-  batchDate?: string
+  enteredDate?: string
   folded?: boolean
 }
 
-export const debtMoreText = (row: GridRow, { batchDate, folded }: Lists) =>
+export const debtMoreText = (row: GridRow, { enteredDate, folded }: Lists) =>
   [
     originalAmountWord(row),
-    row.date !== batchDate && `date:${row.date}`,
+    row.date !== enteredDate && `date:${row.date}`,
     folded && row.note && `; ${row.note}`,
   ]
     .filter(Boolean)

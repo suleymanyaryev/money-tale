@@ -23,7 +23,7 @@ export const transferCells: Partial<Record<GridField, TransferCell>> = {
   more: 'more',
 }
 
-type TextLists = Parameters<typeof transferText>[2] & { batchDate?: string; folded?: boolean }
+type TextLists = Parameters<typeof transferText>[2] & { enteredDate?: string; folded?: boolean }
 
 export function transferCellText(transfer: Transfer, cell: TransferCell, lists: TextLists) {
   if (cell !== 'more') {
@@ -35,7 +35,7 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
     `> $${oneWord(to.name)}`,
     isExchange && `= ${transferText(transfer, 'amount in', lists)}`,
     fee && `fee:${transferText(transfer, 'fee', lists)}`,
-    out.date !== lists.batchDate && `date:${out.date}`,
+    out.date !== lists.enteredDate && `date:${out.date}`,
     lists.folded && out.note && `; ${out.note}`,
   ]
     .filter(Boolean)

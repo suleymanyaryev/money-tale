@@ -756,7 +756,7 @@ describe('the text of a cell', () => {
   })
 
   it('shows the date in More only when the row is on another day than the add pane', () => {
-    const same = { ...lists, batchDate: '2026-12-18' }
+    const same = { ...lists, enteredDate: '2026-12-18' }
     const plain = { ...row, shopId: null }
     expect(cellText(plain, 'more', same)).toBe('')
     expect(cellText({ ...plain, toFinish: true }, 'more', same)).toBe('?')
@@ -821,7 +821,7 @@ describe('the refund mark in the More cell', () => {
       refund: true,
       toFinish: true,
     }
-    const text = cellText(row, 'more', { ...lists, batchDate: row.date })
+    const text = cellText(row, 'more', { ...lists, enteredDate: row.date })
 
     expect(text).toBe('was:15.00 !refund ?')
     expect(readCell('more', text, lists)).toMatchObject({
@@ -848,7 +848,7 @@ describe('the refund mark in the More cell', () => {
 })
 
 describe('the rate of a row', () => {
-  const inDollars = { ...lists, currency: 'USD' as const, batchDate: '2026-12-18' }
+  const inDollars = { ...lists, currency: 'USD' as const, enteredDate: '2026-12-18' }
   const typed = { ...baseRow, rate: 19.5, rateTyped: true }
 
   it('is written in More only when it was typed, also when it equals the list', () => {
@@ -926,7 +926,7 @@ describe('the More cell of a receipt line', () => {
       priceBeforeDiscount: -500,
       toFinish: true,
     }
-    expect(cellText(row, 'more', { ...onReceipt, batchDate: '2026-12-18' })).toBe('was:5.00 ?')
+    expect(cellText(row, 'more', { ...onReceipt, enteredDate: '2026-12-18' })).toBe('was:5.00 ?')
   })
 
   it('leaves the shop alone when it is changed', () => {
