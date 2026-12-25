@@ -22,6 +22,7 @@ const meta = preview.meta({
       wallet: [{ id: 'cash', name: 'Cash TMT' }],
     },
     edit: fn(),
+    clear: fn(),
   },
   beforeEach: () => useSearchLine.setState({ draft: '', focus: false }),
   decorators: [

@@ -495,7 +495,7 @@ Stories:
 Rules:
 
 - The **Filters**: text, date range, wallet, category, item, person, event, tag, shop, amount range, period and the "to finish" mark. A search covers all dates, and all wallets until a filter narrows it.
-- A search that starts from no filters while one wallet is shown above the list gets that wallet as its first filter. The list of the lines "to finish" starts so each time it is opened. The filter is removed like any other and does not come back during that search. After the start the wallet shown and the filters do not follow each other.
+- A search that starts from no filters while one wallet is shown above the list gets that wallet as its first filter. The list of the lines "to finish" starts so each time it is opened. The filter is removed like any other and does not come back during that search. When the first typed text is erased before anything else was added, the filter goes with it and the month is back. After the start the wallet shown and the filters do not follow each other.
 - Different fields must all match. Several values of one field match when any of them does. The two ends of the date range and of the amount range, and the period, hold one value each.
 - The text search looks in the note, the item's name and the product's name, taken together: every word of one text must be found somewhere in them. Letter case never matters, in Turkmen and Russian too.
 - A parent category or a parent item also finds its children. Both ends of a range are included. An amount is compared without its sign, in the currency of the transaction's own wallet. A period finds the transactions whose period shares a month with it.

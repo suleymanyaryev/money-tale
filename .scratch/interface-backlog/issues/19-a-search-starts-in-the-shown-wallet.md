@@ -64,6 +64,6 @@ The code review found that a removed chip came back when the only filter left wa
 
 Where the brief is silent:
 
-- The chip comes with the first typed letter of text, since matches replace the month from then on. Erasing that text leaves the chip.
+- The chip comes with the first typed letter of text, since matches replace the month from then on. Erasing that text, before anything else was added, takes the chip away and brings the month back (decided by the user after the build).
 - A wallet typed as the first filter joins the chip, so matches are from either wallet. With Shift+Enter only the typed one stays.
 - Each press of `prefix q` is a new search, so it has the chip again.

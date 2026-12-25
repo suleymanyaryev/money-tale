@@ -41,7 +41,7 @@ export const limitMarkers: Record<LimitField, string> = {
 
 export const isLimit = (field: string): field is LimitField => Object.hasOwn(limitMarkers, field)
 
-const isSameFilter = (a: Filter, b: Filter) => a.field === b.field && a.value === b.value
+export const isSameFilter = (a: Filter, b: Filter) => a.field === b.field && a.value === b.value
 
 /** The same value is held once, and a new limit takes the place of the old one. */
 export function addFilters(filters: Filter[], added: Filter[]) {

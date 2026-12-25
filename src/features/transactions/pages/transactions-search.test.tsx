@@ -502,6 +502,36 @@ describe('a search with one wallet shown', () => {
     expect(chipTexts()).toEqual(['$Cash'])
   })
 
+  it.each([
+    ['Backspace', '{Backspace}{Backspace}'],
+    ['Esc', '{Escape}'],
+  ])('is over when its first text is erased with %s, and can start again', async (_name, keys) => {
+    const { user } = await search('ai')
+    expect(chipTexts()).toEqual(['$Cash'])
+    await user.keyboard(keys)
+    expect(chipTexts()).toEqual([])
+    expect(months().some(({ disabled }) => disabled)).toBe(false)
+    await user.keyboard('station')
+    expect(chipTexts()).toEqual(['$Cash'])
+  })
+
+  it('keeps the chip when text is erased after another filter was entered and removed', async () => {
+    const { user } = await search('airport{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove “airport”' }))
+    await user.click(line())
+    await user.keyboard('x{Backspace}')
+    expect(chipTexts()).toEqual(['$Cash'])
+  })
+
+  it('keeps a filter typed after the chip was removed when the text is erased', async () => {
+    const { user } = await search('ai')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    await user.click(line())
+    await user.keyboard('{End} /taxi ')
+    await user.clear(line())
+    expect(chipTexts()).toEqual(['/Taxi'])
+  })
+
   it('gets the chip again when the next search starts', async () => {
     const { user } = await search('airport{Enter}')
     await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))

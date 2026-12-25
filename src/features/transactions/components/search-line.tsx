@@ -8,6 +8,7 @@ import { Kbd } from '@/shared/ui/kbd'
 import {
   addFilters,
   filterText,
+  isSameFilter,
   namesOf,
   removeFilter,
   type Filter,
@@ -32,12 +33,16 @@ interface SearchLineProps {
   lists: FilterLists
   /** Takes all filters, and what stays in the line. */
   edit: (filters: Filter[], draft?: string) => void
+  /** Ends the search. */
+  clear: () => void
 }
 
-export function SearchLine({ filters, starting, lists, edit }: SearchLineProps) {
+export function SearchLine({ filters, starting, lists, edit, clear }: SearchLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // The filters typed since the keyboard came here, which Shift+Enter keeps alone.
   const typedRef = useRef<Filter[]>([])
+  // The filter that came with typed text, and goes with it when the text is erased.
+  const withTextRef = useRef<Filter>(undefined)
   const draft = useSearchLine((state) => state.draft)
   const focus = useSearchLine((state) => state.focus)
   const formOpen = useList((state) => state.searchFormOpen)
@@ -62,11 +67,21 @@ export function SearchLine({ filters, starting, lists, edit }: SearchLineProps) 
     setMoved(undefined)
     setRefused(false)
     const read = readSearchLine(line, lists, false)
+    const [first, ...others] = filters
+    const hasOnlyWithText =
+      first &&
+      others.length === 0 &&
+      withTextRef.current &&
+      isSameFilter(first, withTextRef.current)
     if (read.filters.length > 0) {
+      withTextRef.current = undefined
       typedRef.current = addFilters(typedRef.current, read.filters)
       edit(addFilters(base, read.filters), read.left)
     } else if (read.text && starting.length > 0) {
+      withTextRef.current = starting[0]
       edit(starting, line)
+    } else if (line === '' && hasOnlyWithText) {
+      clear()
     } else {
       useSearchLine.setState({ draft: line })
     }
@@ -79,6 +94,7 @@ export function SearchLine({ filters, starting, lists, edit }: SearchLineProps) 
     const left = read.unreadable.map(({ word }) => word).join(' ')
     const all = typed.length > 0 ? addFilters(base, typed) : filters
     typedRef.current = typed
+    withTextRef.current = undefined
     setMoved(undefined)
     setRefused(left !== '')
     if (left) {

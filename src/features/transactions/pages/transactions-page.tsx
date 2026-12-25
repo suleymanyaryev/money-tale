@@ -195,6 +195,7 @@ export function TransactionsPage() {
                       starting={starting}
                       lists={lists}
                       edit={(next, left) => void edit(next, left)}
+                      clear={clear}
                     />
                   }
                   isSearching={matches !== undefined}
