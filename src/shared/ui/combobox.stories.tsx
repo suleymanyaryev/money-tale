@@ -59,6 +59,25 @@ export const NothingMatches = meta.story({
   },
 })
 
+export const MoreOptionsThanFit = meta.story({
+  args: {
+    options: Array.from({ length: 40 }, (_, at) => ({ value: String(at), label: `Item ${at}` })),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('combobox'), 'item')
+    const list = await screen.findByRole('listbox')
+    await expect(getComputedStyle(list).scrollbarWidth).toBe('none')
+    await userEvent.keyboard('{ArrowDown>15/}')
+    const highlighted = screen.getByRole('option', { name: 'Item 15' })
+    await waitFor(() => expect(highlighted).toHaveAttribute('data-highlighted'))
+    await waitFor(() =>
+      expect(highlighted.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        list.getBoundingClientRect().bottom,
+      ),
+    )
+  },
+})
+
 export const Disabled = meta.story({ args: { value: 'Bread', disabled: true } })
 
 export const Invalid = meta.story({ args: { 'aria-invalid': true } })

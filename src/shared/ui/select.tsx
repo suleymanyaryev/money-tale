@@ -5,10 +5,10 @@ import { cn } from '@/shared/lib/cn'
 import { NativeSelect } from './native-select'
 import type { SelectControl, SelectGroup, SelectOption } from './options'
 import {
-  listClass,
   optionClass,
   OptionContent,
   popupClass,
+  popupList,
   PopupKeys,
   takeHighlighted,
 } from './popup-parts'
@@ -90,7 +90,7 @@ function DesktopSelect({
               className={popupClass}
             >
               {/* Base UI keeps the closed list in the page, where it would share its name with the control. */}
-              <Base.List aria-label={open ? label : undefined} className={listClass}>
+              <Base.List aria-label={open ? label : undefined} render={popupList}>
                 {options.map((option) =>
                   'options' in option ? (
                     <Base.Group key={option.label}>

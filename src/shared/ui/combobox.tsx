@@ -5,10 +5,10 @@ import { MatchedText } from './matched-text'
 import { NativeSelect } from './native-select'
 import type { SelectControl, SelectOption } from './options'
 import {
-  listClass,
   optionClass,
   OptionContent,
   popupClass,
+  popupList,
   PopupKeys,
   takeHighlighted,
 } from './popup-parts'
@@ -111,7 +111,7 @@ function DesktopCombobox({
               <Base.Empty>
                 <p className="px-3 py-2 text-muted">Nothing matches “{typed}”.</p>
               </Base.Empty>
-              <Base.List aria-label={label} className={listClass}>
+              <Base.List aria-label={label} render={popupList}>
                 {(option: SelectOption) => (
                   <Base.Item key={option.value} value={option} className={optionClass}>
                     <OptionContent detail={option.detail}>

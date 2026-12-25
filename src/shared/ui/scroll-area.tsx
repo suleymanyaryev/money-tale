@@ -1,8 +1,8 @@
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area'
-import { useRef, type ComponentProps } from 'react'
+import { useRef, useState, type ComponentProps } from 'react'
 import { cn } from '@/shared/lib/cn'
 
-interface ScrollAreaProps extends Omit<ComponentProps<'div'>, 'style' | 'onScroll' | 'onKeyDown'> {
+interface ScrollAreaProps extends Omit<ComponentProps<'div'>, 'style' | 'onScroll'> {
   /** Of the box in its place on the page: its size, border and background. */
   className?: string
   /** Of the content inside: its padding and layout. */
@@ -10,25 +10,35 @@ interface ScrollAreaProps extends Omit<ComponentProps<'div'>, 'style' | 'onScrol
 }
 
 /** The ref and every other prop go to the element that scrolls. */
-export function ScrollArea({ className, contentClassName, children, ...props }: ScrollAreaProps) {
+export function ScrollArea({
+  className,
+  contentClassName,
+  onKeyDown,
+  children,
+  ...props
+}: ScrollAreaProps) {
+  const [isHovered, setIsHovered] = useState(false)
   const barsRef = useRef<HTMLDivElement>(null)
-  const shownRef = useRef<Animation>(undefined)
+  const fadeRef = useRef<Animation>(undefined)
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   // Base UI marks only the scrolling that the user does, and the bar also shows when code scrolls.
-  // An animation needs no render, so a list that scrolls stays fast.
+  // An animation needs no render, so a list that scrolls stays fast. It is paused while the bar
+  // shows: one that runs makes every key wait for the next frame of the screen.
   function showBars() {
-    shownRef.current?.cancel()
-    shownRef.current = barsRef.current!.animate(
-      [
-        { opacity: 1, offset: 0 },
-        { opacity: 1, offset: 0.75 },
-      ],
-      800,
-    )
+    fadeRef.current ??= barsRef.current!.animate([{ opacity: 1, offset: 0 }], 200)
+    fadeRef.current.pause()
+    fadeRef.current.currentTime = 0
+    clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => fadeRef.current!.play(), 600)
   }
 
   return (
-    <BaseScrollArea.Root className={cn('flex min-h-0 min-w-0 flex-col', className)}>
+    <BaseScrollArea.Root
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      className={cn('flex min-h-0 min-w-0 flex-col', className)}
+    >
       <BaseScrollArea.Viewport
         // Base UI would make the area a Tab stop.
         tabIndex={undefined}
@@ -36,20 +46,26 @@ export function ScrollArea({ className, contentClassName, children, ...props }: 
         // Base UI sets `scroll`, which keeps a bar below the desktop width when the content fits.
         style={{ overflow: undefined }}
         onScroll={showBars}
-        // Base UI would render the area twice for every scroll by keyboard, for a mark not used here.
-        onKeyDown={(event) => event.preventBaseUIHandler()}
-        // Leaves out the class of Base UI, which hides the browser's bar on a phone too.
+        // Leaves out the class of Base UI, which hides the browser's bar on a phone too, and its key
+        // handler, which would render the area twice for every scroll by keyboard, for a mark not
+        // used here.
         render={(baseProps) => (
           <div
             {...baseProps}
+            onKeyDown={onKeyDown}
             data-scroll-viewport
             className="peer relative min-h-0 flex-auto overflow-auto rounded-[inherit] lg:scrollbar-none"
           />
         )}
       >
-        <BaseScrollArea.Content style={{ minWidth: undefined }} className={contentClassName}>
+        <div className={cn('relative', contentClassName)}>
           {children}
-        </BaseScrollArea.Content>
+          {/* Base UI draws the bar again when this changes its size. Around the content it would do
+              so for a hidden bar too, and slow the keys that change what a pane shows. */}
+          {isHovered && (
+            <BaseScrollArea.Content className="pointer-events-none invisible absolute inset-0" />
+          )}
+        </div>
       </BaseScrollArea.Viewport>
       <div
         ref={barsRef}

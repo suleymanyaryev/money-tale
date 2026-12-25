@@ -97,6 +97,15 @@ export const MoreOptionsThanFit = meta.story({
         screen.getByRole('listbox').getBoundingClientRect().bottom,
       ),
     )
+    await expect(getComputedStyle(screen.getByRole('listbox')).scrollbarWidth).toBe('none')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+    const highlighted = screen.getByRole('option', { name: 'Wallet 33' })
+    await waitFor(() => expect(highlighted).toHaveFocus())
+    await waitFor(() =>
+      expect(highlighted.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        screen.getByRole('listbox').getBoundingClientRect().bottom,
+      ),
+    )
   },
 })
 

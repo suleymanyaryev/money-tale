@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { expect, waitFor } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { ScrollArea } from './scroll-area'
@@ -53,6 +54,9 @@ export const TallContent = meta.story({
     await step('shows while code scrolls it, then goes', async () => {
       scroller.scrollTop = 200
       await waitFor(() => expect(opacityOf(scroller)).toBe(1))
+      // One that runs would slow every key down.
+      const [shown] = scroller.nextElementSibling!.getAnimations()
+      await expect(shown!.playState).toBe('paused')
       await expect(line.getBoundingClientRect().width).toBe(width)
       await waitFor(() => expect(opacityOf(scroller)).toBe(0), { timeout: 3000 })
     })
@@ -78,6 +82,42 @@ export const WideContent = meta.story({
     const thumb = barsOf(scroller).horizontal!.getBoundingClientRect()
     await expect(thumb.height).toBe(6)
     await expect(scroller.getBoundingClientRect().bottom - thumb.bottom).toBe(2)
+  },
+})
+
+/** The bar follows what comes while the pointer rests on the area, and is right when it comes back. */
+export const ContentThatGrows = meta.story({
+  render: function Growing(args) {
+    const [shown, setShown] = useState(1)
+    return (
+      <>
+        <button type="button" onClick={() => setShown(shown + 20)}>
+          More
+        </button>
+        <ScrollArea {...args}>
+          {Array.from({ length: shown }, (_, at) => (
+            <button
+              key={at}
+              type="button"
+              onClick={() => setShown(shown + 20)}
+              className="block"
+            >
+              Line {at + 1}
+            </button>
+          ))}
+        </ScrollArea>
+      </>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scroller = canvas.getByRole('region')
+    const thumbHeight = () => barsOf(scroller).vertical!.getBoundingClientRect().height
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
+    await userEvent.hover(canvas.getByRole('button', { name: 'Line 1' }))
+    await waitFor(() => expect(barsOf(scroller).vertical).toBeInTheDocument())
+    const { height } = barsOf(scroller).vertical!.getBoundingClientRect()
+    await userEvent.click(canvas.getByRole('button', { name: 'Line 1' }))
+    await waitFor(() => expect(thumbHeight()).toBeLessThan(height))
   },
 })
 
