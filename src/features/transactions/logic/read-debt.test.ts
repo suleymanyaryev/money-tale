@@ -38,6 +38,9 @@ const unreadable = (text: string, receipt?: ReceiptValues) =>
     .pieces.filter((piece) => piece.kind === 'unreadable')
     .map(({ start, end, reason }) => ({ word: text.slice(start, end), reason }))
 
+const noWord = (word: string) =>
+  `“${word}” is not an amount, and each word of a new item needs a letter.`
+
 describe('a debt line', () => {
   it('reads minus as money out to the person, and plus as money in from them', () => {
     const lent = read('/debt @ali -500')
@@ -177,10 +180,21 @@ describe('a debt line', () => {
   })
 
   it('keeps the reasons of a line for what it may have', () => {
-    expect(unreadable('/debt @nobody -500')[0]!.reason).toContain('No person “nobody”.')
+    expect(unreadable('/debt @ali -500 $nowhere')[0]!.reason).toContain('No wallet “nowhere”.')
     expect(unreadable('/debt @ali -500 orig:5tmt')[0]!.reason).toContain('cannot be in TMT')
     expect(unreadable('/debt @ali -500 +20')[0]!.reason).toBe('A line has one amount.')
     expect(unreadable('/debt @ali -500 colour:red')[0]!.reason).toBe('“colour:” is not a field.')
+  })
+
+  it.each([
+    ['20.', noWord('20.')],
+    ['1,84,5', noWord('1,84,5')],
+    // Also read as what a debt never has, which says so first.
+    ['10%', 'A debt transaction has no item.'],
+  ])('cannot read %s, so it is never ready to save', (word, reason) => {
+    expect(unreadable(`/debt @ali -500 ${word}`)).toEqual([{ word, reason }])
+    expect(read(`/debt @ali -500 ${word}`)).toMatchObject({ cannotSave: reason })
+    expect(read(`/debt @ali -500 ${word}`).draft).toBeUndefined()
   })
 
   it('is refused while a receipt is open, on its category only', () => {

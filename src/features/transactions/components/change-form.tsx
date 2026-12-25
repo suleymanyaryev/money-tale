@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ManyChange, Refusal } from '@/db/many-transactions'
+import type { WithNewNames } from '@/db/new-names'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { Button } from '@/shared/ui/button'
@@ -55,7 +56,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
     setRefusals([])
   }
 
-  async function change(given: ManyChange, messages: typeof texts) {
+  async function change(given: ManyChange & WithNewNames, messages: typeof texts) {
     setIsBusy(true)
     const refused = await changeSelection(
       rows.map(({ id }) => id),
@@ -104,7 +105,8 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           noun={named.list}
           names={pickableNames(named.list, lists)}
           text={value.text}
-          isRead={read !== undefined}
+          isRead={read?.change !== undefined}
+          reason={read?.reason}
           onText={write}
         />
       )}

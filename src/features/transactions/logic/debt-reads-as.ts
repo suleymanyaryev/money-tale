@@ -2,12 +2,13 @@ import { debtCategory } from '@/shared/category/built-in-categories'
 import { formatAmount } from '@/shared/money/money'
 import type { RateList } from '@/shared/money/list-rate'
 import { peopleText, type MarkerNames } from './marker-text'
-import { shownOriginalAmount } from './original-amount'
 import type { QuickLineReading } from './quick-line'
 import {
   dateRow,
   missingRateRows,
   noteRow,
+  originalAmountRow,
+  originOf,
   readsAsSources,
   tagsRow,
   type ReadsAsField,
@@ -27,13 +28,14 @@ function debtAmountRow(
   }
   const value = `${formatAmount(amount, currency)} ${currency}`
   if (!direction) {
-    return { field: 'Amount', value, source: 'needs a sign, + or -', warn: true }
+    return { field: 'Amount', value, source: 'needs a sign, + or -', origin: 'typed', warn: true }
   }
   const { field, side } = directionTexts[direction]
   return {
     field: personName ? `${field} ${side} ${personName}` : field,
     value,
     source: 'typed',
+    origin: 'typed',
   }
 }
 
@@ -51,11 +53,13 @@ export function debtRows(
   const [person, second] = personIds.map((wanted) => people.find(({ id }) => id === wanted)?.name)
   const personSource = person ? 'typed' : ''
   return [
-    { field: 'Category', value: debtCategory.name, source: 'typed' },
+    { field: 'Category', value: debtCategory.name, source: 'typed', origin: 'typed' },
     {
       field: 'Person',
       value: peopleText(personIds, people) || 'needed',
       source: second ? 'only one' : personSource,
+      origin: person ? 'typed' : undefined,
+      list: 'person',
       warn: !person || second !== undefined,
     },
     debtAmountRow(fields, second ? undefined : person),
@@ -63,11 +67,10 @@ export function debtRows(
       field: 'Wallet',
       value: wallets.find(({ id }) => id === walletId)?.name ?? '—',
       source: walletSource === 'typed' ? 'typed, this line' : readsAsSources[walletSource],
+      origin: originOf(walletSource),
     },
     ...missingRateRows([currency], date, rates),
-    ...(originalAmount === null
-      ? []
-      : [{ field: 'Original amount', value: shownOriginalAmount(fields.values), source: 'typed' }]),
+    ...(originalAmount === null ? [] : [originalAmountRow(fields.values)]),
     tagsRow(tagIds, tags),
     dateRow(date, dateSource),
     noteRow(note),

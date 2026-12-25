@@ -3,6 +3,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertAllExist, tagLinks } from './links'
 import type { WriteTx } from './migrations'
+import { makeNewNames, type WithNewNames } from './new-names'
 import type { Database } from './schema'
 import { personIdsColumn, tagIdsColumn, transactionColumns } from './transaction-queries'
 import {
@@ -57,8 +58,9 @@ const unequalReason = (currency: string) =>
   `Both wallets are in ${currency}, so the two amounts must be equal.`
 
 /** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
-export const addTransfer = (draft: TransferDraft) =>
+export const addTransfer = (given: TransferDraft & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
+    const draft = await makeNewNames(tx, given)
     // A missing amount in has its own reason below.
     assertNotEmptied({ ...draft, amountIn: undefined })
     if (draft.fromWalletId === draft.toWalletId) {
@@ -122,8 +124,10 @@ export interface TransferChange extends Partial<Omit<TransferDraft, 'amountIn' |
 }
 
 /** Changes every row that a value stands in, so the halves and the fee never drift apart. */
-export const changeTransfer = (transferId: string, changes: TransferChange) =>
-  powerSync.writeTransaction((tx) => updateTransfer(tx, transferId, changes))
+export const changeTransfer = (transferId: string, changes: TransferChange & WithNewNames) =>
+  powerSync.writeTransaction(async (tx) =>
+    updateTransfer(tx, transferId, await makeNewNames(tx, changes)),
+  )
 
 /** Changes inside a write that does more. */
 export async function updateTransfer(tx: WriteTx, transferId: string, changes: TransferChange) {

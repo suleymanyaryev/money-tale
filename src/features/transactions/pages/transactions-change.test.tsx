@@ -157,6 +157,24 @@ describe('changing the selection', () => {
     expect(stored.changeMany).not.toHaveBeenCalled()
   })
 
+  it('gives a new event to Enter when no name is highlighted, and says what it made', async () => {
+    stored.changeMany.mockResolvedValue({
+      refusals: [],
+      changed: [{ after: { row: { id: 'a', transfer_id: null } } }],
+    })
+    const user = await openChange()
+    await choose(user, 'Event')
+    await user.keyboard('Eid{Enter}')
+
+    expect(stored.changeMany).toHaveBeenCalledWith(['a', 'b', 'c'], {
+      eventId: 'new:event:eid',
+      newNames: [{ list: 'event', name: 'Eid', id: 'new:event:eid' }],
+    })
+    expect(useUndoStore.getState().message?.text).toBe(
+      'Event changed on 1 transaction. New event Eid',
+    )
+  })
+
   it('leaves the keys to an input method that is composing a name', async () => {
     await openChange('fo')
     fireEvent.keyDown(category(), { key: 'Enter', isComposing: true })
@@ -487,17 +505,17 @@ describe('two categories of the same name in the change form', () => {
     expect(lastChange()).toEqual([['a'], { categoryId: 'other-in' }])
   })
 
-  it('are not given by the bare name', async () => {
+  it('are not given by the bare name, which is refused with both', async () => {
     const user = await openChange('other{Escape}')
-    expect(within(selection()).getByText('Pick the category from the list.')).toBeTruthy()
-    expect(button('Change 1')).toHaveProperty('disabled', true)
+    const reason = 'other is Other (expense) or Other (income).'
+    expect(within(selection()).getByText(reason)).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(stored.changeMany).not.toHaveBeenCalled()
   })
 
   it('leave nothing of the picked one when the text is changed', async () => {
     const user = await openChange('other{ArrowDown}{Enter}')
-    await user.keyboard('{Backspace}{Escape}')
+    await user.keyboard('x{Escape}')
     expect(button('Change 1')).toHaveProperty('disabled', true)
   })
 })

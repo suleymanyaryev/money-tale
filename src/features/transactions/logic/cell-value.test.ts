@@ -72,6 +72,12 @@ const baseRow: GridRow = {
   originalCurrency: null,
 }
 
+const made = (list: string, name: string) => ({
+  list,
+  name,
+  id: `new:${list}:${name.toLowerCase()}`,
+})
+
 /** A saved row with a category, so a missing `?` in More clears "to finish". */
 const filed = {
   saved: true,
@@ -142,11 +148,63 @@ describe('reading a cell', () => {
     expect(readCell('category', '', lists)).toEqual({ ok: true, change: { categoryId: null } })
   })
 
-  it('names the reason when the name is not known', () => {
-    expect(readCell('item', 'mango', lists)).toEqual({
-      ok: false,
-      reason: 'No item or product “mango”. Pick one, or choose Create …',
+  it('reads an unknown item as new, in the case it is typed', () => {
+    const mango = { list: 'item', name: 'Mango', id: 'new:item:mango' }
+    expect(readCell('item', ' Mango ', lists)).toEqual({
+      ok: true,
+      change: { itemId: mango.id, newNames: [mango] },
     })
+    expect(readCell('item', 'pota', lists)).toMatchObject({
+      change: { itemId: 'new:item:pota' },
+    })
+  })
+
+  it.each([
+    ['-', 'An item name needs a letter.'],
+    ['5', 'An item name needs a letter.'],
+    ['olive_oil', 'An item name cannot have _ in it. Use a space.'],
+  ])('makes no item of “%s”', (text, reason) => {
+    expect(readCell('item', text, lists)).toEqual({ ok: false, reason })
+  })
+
+  it('takes a new item with a number beside its letters, and a known one whatever is in it', () => {
+    expect(readCell('item', 'Omega 3', lists)).toMatchObject({
+      change: { itemId: 'new:item:omega 3' },
+    })
+    const old = { ...lists, items: [...lists.items, { id: 'old', name: 'old_one' }] }
+    expect(readCell('item', 'old_one', old)).toMatchObject({ change: { itemId: 'old' } })
+  })
+
+  it('finds a category and a wallet by a start that fits only one', () => {
+    expect(readCell('category', 'tax', lists)).toEqual({
+      ok: true,
+      change: { categoryId: 'taxi' },
+    })
+    expect(readCell('wallet', 'cas', lists)).toEqual({ ok: true, change: { walletId: 'cash' } })
+  })
+
+  it('refuses a start that fits two, and names both', () => {
+    expect(readCell('wallet', 'ca', lists)).toEqual({ ok: false, reason: 'ca is Cash or Card.' })
+    const two = { ...lists, categories: [...lists.categories, { id: 'tax', name: 'Taxes' }] }
+    expect(readCell('category', 'tax', two)).toEqual({
+      ok: false,
+      reason: 'tax is Taxi or Taxes.',
+    })
+  })
+
+  it('finds no built-in category by a start, and no archived one', () => {
+    const others = {
+      ...lists,
+      categories: [
+        { id: 'debt', name: 'Debt' },
+        { id: 'old', name: 'Old', archived: 1 },
+      ],
+    }
+    expect(readCell('category', 'deb', others)).toMatchObject({ ok: false })
+    expect(readCell('category', 'ol', others)).toMatchObject({ ok: false })
+  })
+
+  it('never makes a category or a wallet', () => {
     expect(readCell('category', 'fun', lists)).toEqual({
       ok: false,
       reason: 'No category “fun”. Categories are added on the Categories page.',
@@ -163,6 +221,10 @@ describe('reading a cell', () => {
 
   it('reads an amount as unsigned minor units, with sums and either decimal mark', () => {
     expect(readCell('amount', '20+15,5', lists)).toEqual({ ok: true, change: { amount: 3550 } })
+  })
+
+  it.each(['1,840.50', '1,000+840.50'])('reads the grouped amount "%s"', (text) => {
+    expect(readCell('amount', text, lists)).toEqual({ ok: true, change: { amount: 184_050 } })
   })
 
   const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
@@ -314,28 +376,48 @@ describe('reading a cell', () => {
     })
   })
 
-  it("refuses an unknown name with the reader's own reason", () => {
-    expect(readCell('people', '@wife @ali', lists)).toEqual({
-      ok: false,
-      reason: 'No person “ali”. Pick one, or choose Create …',
+  it('reads an unknown person, tag, event and shop as new', () => {
+    expect(readCell('people', '@wife @Ali_B @ali_b', lists)).toEqual({
+      ok: true,
+      change: { personIds: ['wife', 'new:person:ali b'], newNames: [made('person', 'Ali B')] },
     })
+    expect(readCell('tags', '#work', lists)).toEqual({
+      ok: true,
+      change: { tagIds: ['new:tag:work'], newNames: [made('tag', 'work')] },
+    })
+    expect(readCell('event', '^Eid', lists)).toEqual({
+      ok: true,
+      change: { eventId: 'new:event:eid', newNames: [made('event', 'Eid')] },
+    })
+    expect(readCell('shop', 'shop:bereket', lists)).toEqual({
+      ok: true,
+      change: { shopId: 'new:shop:bereket', newNames: [made('shop', 'bereket')] },
+    })
+  })
+
+  it.each([
+    ['tags', '#-', 'Only a quick line of an open receipt can drop a tag.'],
+    ['people', '@.', 'A person name needs a letter or a digit.'],
+    ['event', '^-eid', 'No event “-eid”, and a new event name cannot start with -.'],
+    ['shop', 'shop:!', 'A shop name needs a letter or a digit.'],
+    ['shop name', '-', 'No shop “-”, and a new shop name cannot start with -.'],
+    ['shop name', '...', 'A shop name needs a letter or a digit.'],
+  ] as const)('makes no name in the %s cell of “%s”', (field, text, reason) => {
+    expect(readCell(field, text, lists)).toEqual({ ok: false, reason })
+  })
+
+  it('makes a name of digits', () => {
+    expect(readCell('tags', '#2026', lists)).toMatchObject({
+      change: { tagIds: ['new:tag:2026'] },
+    })
+  })
+
+  it("refuses with the reader's own reason", () => {
     expect(readCell('tags', '#-home-ag', lists)).toEqual({
       ok: false,
       reason: 'Only a quick line of an open receipt can drop a tag.',
     })
     expect(typedName('tags', '#-ho', lists)).toBeUndefined()
-    expect(readCell('tags', '#work', lists)).toEqual({
-      ok: false,
-      reason: 'No tag “work”. Pick one, or choose Create …',
-    })
-    expect(readCell('event', '^eid', lists)).toEqual({
-      ok: false,
-      reason: 'No event “eid”. Pick one, or choose Create …',
-    })
-    expect(readCell('shop', 'shop:bereket', lists)).toEqual({
-      ok: false,
-      reason: 'No shop “bereket”. Pick one, or choose Create …',
-    })
     expect(readCell('people', '@', lists)).toMatchObject({ ok: false })
   })
 
@@ -536,11 +618,7 @@ describe('reading a cell', () => {
     })
   })
 
-  it('refuses an unknown shop, or two different shops, in the More cell', () => {
-    expect(readCell('more', 'shop:bereket', lists)).toEqual({
-      ok: false,
-      reason: 'No shop “bereket”. Pick one, or choose Create …',
-    })
+  it('refuses two different shops in the More cell', () => {
     const two = { ...lists, shops: [...lists.shops, { id: 'bereket', name: 'Bereket' }] }
     expect(readCell('more', 'shop:ak_gaya shop:bereket', two)).toEqual({
       ok: false,
@@ -963,11 +1041,24 @@ describe('the More cell with Event and Note folded into it', () => {
     })
   })
 
-  it.each([
-    ['^eid', 'No event “eid”. Pick one, or choose Create …'],
-    ['#home-ag', 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'],
-  ])('refuses %s', (text, reason) => {
-    expect(readCell('more', text, folded)).toEqual({ ok: false, reason })
+  it('reads an unknown event and shop as new', () => {
+    expect(readCell('more', '^Eid shop:Bereket', folded, filed)).toEqual({
+      ok: true,
+      change: {
+        ...nothing,
+        eventId: 'new:event:eid',
+        shopId: 'new:shop:bereket',
+        newNames: [
+          { list: 'shop', name: 'Bereket', id: 'new:shop:bereket' },
+          { list: 'event', name: 'Eid', id: 'new:event:eid' },
+        ],
+      },
+    })
+  })
+
+  it('refuses what has no place in it', () => {
+    const reason = 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
+    expect(readCell('more', '#home-ag', folded)).toEqual({ ok: false, reason })
   })
 
   it('refuses two events, and what does not go on a receipt line', () => {
@@ -1020,10 +1111,13 @@ describe('a shop by its plain name, as on the slip', () => {
     expect(cellText(baseRow, 'shop name', lists)).toBe('')
   })
 
-  it('says how to make an unknown one', () => {
-    expect(readCell('shop name', 'bazaar', lists)).toEqual({
-      ok: false,
-      reason: 'No shop “bazaar”. Pick one, or choose Create “bazaar”.',
+  it('reads an unknown one as new', () => {
+    expect(readCell('shop name', 'Ak bazaar', lists)).toEqual({
+      ok: true,
+      change: {
+        shopId: 'new:shop:ak bazaar',
+        newNames: [{ list: 'shop', name: 'Ak bazaar', id: 'new:shop:ak bazaar' }],
+      },
     })
   })
 

@@ -4,6 +4,7 @@ import { powerSync } from './database'
 import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks, type Links } from './links'
 import type { WriteTx } from './migrations'
+import { makeNewNames, type WithNewNames } from './new-names'
 import type { LinkRow } from './named-lists'
 import type { Database } from './schema'
 import { insertLink, readTransaction, readWallet, writeRow } from './transaction-rows'
@@ -118,10 +119,12 @@ class Refused extends Error {
  */
 export async function changeMany(
   ids: string[],
-  change: ManyChange,
+  change: ManyChange & WithNewNames,
 ): Promise<{ refusals: Refusal[]; changed: ChangedMany }> {
   try {
-    const changed = await powerSync.writeTransaction((tx) => writeMany(tx, ids, change))
+    const changed = await powerSync.writeTransaction(async (tx) =>
+      writeMany(tx, ids, await makeNewNames(tx, change)),
+    )
     return { refusals: [], changed }
   } catch (error) {
     if (error instanceof Refused) {

@@ -69,12 +69,20 @@ describe('typing in More', () => {
   it.each([
     ['> $home_balance fee:2+3', { toWalletId: 'home', fee: 500 }],
     ['date:12-17 fee:5 > $dollars', { toWalletId: 'dollars', fee: 500, date: '2026-12-17' }],
+    ['>$dollars fee:5', { toWalletId: 'dollars', fee: 500 }],
   ])('takes “%s”', (text, change) => {
     expect(readTransferCell(transfer, 'more', text, lists)).toEqual({ ok: true, change })
   })
 
   it('removes the fee with no fee:, and keeps the day with no date:', () => {
     expect(readTransferCell(exchange, 'more', '> $Cash = 1900+50', lists)).toEqual({
+      ok: true,
+      change: { toWalletId: 'cash', amountIn: 195_000, fee: null },
+    })
+  })
+
+  it('needs no space around > and =', () => {
+    expect(readTransferCell(exchange, 'more', '>$Cash =1,950', lists)).toEqual({
       ok: true,
       change: { toWalletId: 'cash', amountIn: 195_000, fee: null },
     })
@@ -102,7 +110,6 @@ describe('typing in More', () => {
     ['', 'Type > and the wallet it goes to, such as > $home.'],
     ['fee:5', 'Type > and the wallet it goes to, such as > $home.'],
     ['> fee:5', 'Type > and the wallet it goes to, such as > $home.'],
-    ['>$cash', 'Put a space on each side of >.'],
     ['> $nowhere', 'No wallet “nowhere”.'],
     ['> $home_balance = 520', 'Both wallets are in TMT, so what leaves is what arrives.'],
     ['> $home_balance fee:0', 'A fee must be above zero.'],
@@ -123,7 +130,6 @@ describe('typing in More', () => {
   it.each([
     ['> $cash', 'Add what arrived, such as = 1950.'],
     ['> $cash = 0', 'Add what arrived, such as = 1950.'],
-    ['> $cash =1950', 'Put a space on each side of =.'],
   ])('refuses “%s” of an exchange', (text, reason) => {
     expect(readTransferCell(exchange, 'more', text, lists)).toEqual({ ok: false, reason })
   })

@@ -68,7 +68,7 @@ describe('a cell editor', () => {
     const { onEnd, input } = open('item', '')
     await user.type(input, 'cheese')
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(onEnd).toHaveBeenCalledWith({ text: 'cheese', create: 'item' }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: 'cheese' }, expect.anything())
   })
 
   it('completes the name typed at the end of a People cell and keeps the pieces before it', async () => {
@@ -98,7 +98,7 @@ describe('a cell editor', () => {
     const { onEnd, input } = open('tags', '')
     await user.type(input, '#work')
     await user.keyboard('{Tab}')
-    expect(onEnd).toHaveBeenCalledWith({ text: '#work', create: 'tag' }, expect.anything())
+    expect(onEnd).toHaveBeenCalledWith({ text: '#work' }, expect.anything())
   })
 
   it('suggests only the shops in the More cell', async () => {

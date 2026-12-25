@@ -142,6 +142,8 @@ vi.mock('@/db/transaction-queries', () => ({
   lastUnitOfItemsQuery: none,
   purchasesQuery: () => none,
 }))
+// Loaded with the cells, which these pages do not give new names.
+vi.mock('@/db/new-names', () => ({ resolveNewNames: vi.fn() }))
 vi.mock('@/db/transactions', () => ({
   addTransaction: vi.fn(),
   changeTransaction: (id: string, change: Partial<Row>) => {

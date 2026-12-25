@@ -31,7 +31,6 @@ export const latestTransactionsOfTagQuery = (tagId: string) =>
     .innerJoin('transaction_tags as link', 'link.transaction_id', 't.id')
     .where('link.tag_id', '=', tagId)
 
-/** Made only by choosing "Create …" in the suggestions. */
 export const addTag = (name: string) => addNamed(tags, name)
 
 export const saveTag = ({ id, name }: { id: string; name: string }) => saveNamed(tags, id, name)
