@@ -118,6 +118,7 @@ export function AddPane({
         <EnteredGrid
           today={today}
           date={top.date}
+          walletId={top.walletId}
           onReceipt={receipt !== undefined}
           rows={rows}
           looks={looks}

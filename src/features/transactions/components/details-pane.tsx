@@ -18,12 +18,14 @@ import {
   pricePerUnitText,
   type DetailField,
 } from '../logic/details'
+import { lastBoughtText } from '../logic/last-price'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
 import type { RateList } from '@/shared/money/list-rate'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useDetailsFields } from '../hooks/use-details-fields'
+import { useLastPrice } from '../hooks/use-last-price'
 import { useDetails } from '../stores/details'
 import { editCell, editStart, switchMark } from '../utils/edit-cell'
 import { continueReceipt } from '../utils/receipt-actions'
@@ -61,10 +63,13 @@ export function DetailsPane({
   const wallet = wallets.find(({ id }) => id === row.walletId)!
   const category = categories.find(({ id }) => id === row.categoryId)
   const onDebt = isDebt(row)
+  const saved = savedRow(row)
+  const last = useLastPrice(saved, wallet.currency)
   const ordinaryFields = detailFields.filter(
     (field) =>
       (field !== 'product' || row.productId !== null) &&
       (field !== 'price per unit' || row.quantity !== null) &&
+      (field !== 'last price' || last !== undefined) &&
       (field !== 'implied rate' || row.originalAmount !== null) &&
       (field !== 'refund' || category?.kind === 'expense') &&
       (field !== 'rate' || wallet.currency !== rates.main),
@@ -75,7 +80,6 @@ export function DetailsPane({
     fields,
   )
   const productName = names.products.find(({ id }) => id === row.productId)?.name
-  const saved = savedRow(row)
   const lists = {
     currency: wallet.currency,
     rates,
@@ -147,6 +151,9 @@ export function DetailsPane({
           shown={{
             product: productName ?? '',
             'price per unit': pricePerUnitText(row, names.units, wallet.currency),
+            'last price': last
+              ? lastBoughtText(last, names, { currency: wallet.currency, date: row.date })
+              : '',
             'implied rate': impliedRateText(row, wallet.currency),
             receipt: check
               ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`

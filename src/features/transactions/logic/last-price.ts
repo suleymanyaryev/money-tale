@@ -104,7 +104,7 @@ export function lastPrice(purchases: Purchase[], line: PricedLine): LastPrice | 
 }
 
 /** A change below half a percent is still not equal. */
-export function changeText({ than, percent }: NonNullable<LastPrice['change']>) {
+function changeText({ than, percent }: NonNullable<LastPrice['change']>) {
   if (than === 'equal') {
     return '='
   }
@@ -127,7 +127,7 @@ function priceText({ price, unitId }: LastPrice, units: Names['units'], currency
   return unit ? `${amount}/${unit.name}` : amount
 }
 
-/** All of what the Last cell shows, which a narrow grid cuts, and where and when it was. */
+/** With how the price of the line compares, and where and when the last one was. */
 export function lastBoughtText(
   last: LastPrice,
   { units, shops }: Names,

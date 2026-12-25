@@ -1,4 +1,4 @@
-import { Fragment, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import { editableAmount } from '@/shared/money/money'
@@ -13,17 +13,14 @@ import {
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
-import { columnLook, storedLook } from '../logic/column-looks'
+import { columnLook } from '../logic/column-looks'
 import { editableColumns } from '../logic/editable-columns'
 import { gridKey } from '../logic/grid-keys'
 import { isDebt } from '../logic/is-debt'
-import { shownAmount } from '../logic/shown-amount'
 import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
-import { FinishMark } from './finish-mark'
 import { GridCell } from './grid-cell'
-import { LastCell } from './last-cell'
-import { RefundMark } from './refund-mark'
+import { RowMarks } from './row-marks'
 
 interface EnteredRowProps {
   row: GridRow
@@ -61,65 +58,40 @@ export function EnteredRow({
   return (
     <tr data-row={row.id} className="h-10 border-b border-edge">
       {columns.map((column) => {
-        const { field, col, beforeLast } = column
+        const { field, col } = column
         const isSelected = selected?.rowId === row.id && selected.col === col
-        return (
-          <Fragment key={field}>
-            {editable.includes(column) ? (
-              <GridCell
-                row={row}
-                field={field}
-                col={col}
-                folded={folded}
-                tabbable={selected ? isSelected : first && column === editable[0]}
-                selected={isSelected}
-                editing={isSelected ? editing : undefined}
-                rejection={rejected[rejectionKey(row.id, field)]}
-                text={cellText(row, field, lists)}
-                look={look}
-                currency={lists.currency}
-                lists={{ ...editorLists, noNamesInMore: onDebt }}
-                proposal={
-                  field === 'amount' && last?.proposal
-                    ? editableAmount(last.proposal, lists.currency)
-                    : undefined
-                }
-                onEnd={(end, key) => onEnd(field, end, key)}
-                focusRef={focusRef}
-              />
-            ) : (
-              <td role="gridcell" className={cn('px-1', columnLook(field, folded))}>
-                {field === 'category' && (
-                  <span className="block truncate font-semibold">{debtCategory.name}</span>
-                )}
-              </td>
+        return editable.includes(column) ? (
+          <GridCell
+            key={field}
+            row={row}
+            field={field}
+            col={col}
+            folded={folded}
+            tabbable={selected ? isSelected : first && column === editable[0]}
+            selected={isSelected}
+            editing={isSelected ? editing : undefined}
+            rejection={rejected[rejectionKey(row.id, field)]}
+            text={cellText(row, field, lists)}
+            look={look}
+            currency={lists.currency}
+            lists={{ ...editorLists, onlyWalletInMore: onDebt }}
+            proposal={
+              field === 'amount' && last?.proposal
+                ? editableAmount(last.proposal, lists.currency)
+                : undefined
+            }
+            onEnd={(end, key) => onEnd(field, end, key)}
+            focusRef={focusRef}
+          />
+        ) : (
+          <td key={field} role="gridcell" className={cn('px-1', columnLook(field, folded))}>
+            {field === 'category' && (
+              <span className="block truncate font-semibold">{debtCategory.name}</span>
             )}
-            {beforeLast && (
-              <LastCell row={row} last={last} names={lists} currency={lists.currency} />
-            )}
-          </Fragment>
+          </td>
         )
       })}
-      <td className={cn('px-1', storedLook)}>
-        <span className="flex items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap">
-          {refused && (
-            <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
-          )}
-          {row.saved ? (
-            <>
-              {row.toFinish && <FinishMark />}
-              {row.refund && <RefundMark />}
-              <span
-                className={cn('truncate tabular-nums', !onDebt && row.amount! > 0 && 'text-good')}
-              >
-                {shownAmount({ ...row, amount: row.amount! }, lists.currency, 'stored')}
-              </span>
-            </>
-          ) : (
-            <span className="rounded-sm bg-tint px-1 text-xs text-muted">not saved</span>
-          )}
-        </span>
-      </td>
+      <RowMarks row={row} refused={refused} />
     </tr>
   )
 }

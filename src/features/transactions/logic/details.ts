@@ -21,6 +21,7 @@ export const detailFields = [
   'amount',
   'quantity',
   'price per unit',
+  'last price',
   'before discount',
   'period',
   'original amount',
@@ -49,7 +50,13 @@ export const debtDetailFields = [
   'note',
 ] satisfies DetailField[]
 
-const shownOnlyFields = ['product', 'price per unit', 'implied rate', 'receipt'] as const
+const shownOnlyFields = [
+  'product',
+  'price per unit',
+  'last price',
+  'implied rate',
+  'receipt',
+] as const
 export type ShownOnlyField = (typeof shownOnlyFields)[number]
 
 export const isShownOnly = (field: string): field is ShownOnlyField =>

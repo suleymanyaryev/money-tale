@@ -16,7 +16,6 @@ import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
 import type { OpenReceipt } from '../logic/slip'
-import { gridFields } from '../logic/cell-value'
 import { useEntered } from '../stores/entered'
 import { forgetEntered } from '../utils/entered-actions'
 import { useDetails } from '../stores/details'
@@ -2450,7 +2449,7 @@ describe('a product', () => {
         sizeUnitId: 'kg',
       }),
     )
-    expect(screen.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeTruthy()
+    expect(screen.getByRole('gridcell', { name: 'Washing powder Persil 3kg' })).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: /^Persil 3kg 1 pack/ }))
     expect(screen.getByRole('row', { name: /^Item Washing powder/ })).toBeTruthy()
@@ -2547,11 +2546,11 @@ describe('a product', () => {
     expect(options()).toContain('Create product “pers” of …')
 
     await user.keyboard('{Tab}')
-    expect(quantityCells()).toEqual(['', 'pack', '3 kg', ''])
+    expect(quantityCells()).toEqual(['', 'pack'])
     expect(within(grid()).getByText('Household')).toBeTruthy()
     expect(addTransaction).not.toHaveBeenCalled()
 
-    await user.keyboard('2{Tab}lll370{Enter}')
+    await user.keyboard('2{Tab}l370{Enter}')
     expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         amount: 37_000,
@@ -2573,12 +2572,12 @@ describe('a product', () => {
     render(<WithCommands />)
     const filled = { productId: 'ariel', quantity: 2000, unitId: 'kg', unitFilled: true }
 
-    await user.keyboard('{Alt>}r{/Alt}{Enter}potato{Tab}h{Enter}ariel{Tab}2{Tab}lll370{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}{Enter}potato{Tab}h{Enter}ariel{Tab}2{Tab}l370{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(expect.objectContaining(filled))
-    await user.keyboard('{Alt>}a{/Alt}2{Tab}lll370{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}l370{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(expect.objectContaining(filled))
 
-    await user.keyboard('{Alt>}a{/Alt}2{Tab}{Enter}pack{Tab}ll370{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}{Enter}pack{Tab}370{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ ...filled, unitId: 'unit-pack', unitFilled: false }),
     )
@@ -2628,15 +2627,15 @@ describe('a product', () => {
     await prefix(user, '2')
 
     await user.keyboard('{Enter}persil 3kg{Enter}')
-    expect(quantityCells()).toEqual(['2', 'pack', '3 kg', '185.00'])
+    expect(quantityCells()).toEqual(['2', 'pack'])
     expect(stored.rows![0]!.amount).toBe(-37_000)
   })
 
   it('fills a category whose cell holds a refused text, which goes', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
-    await user.keyboard('{Alt>}r{/Alt}llllll{Enter}fun{Enter}')
-    await user.keyboard('hhhhhh{Enter}persil 3kg{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}llll{Enter}fun{Enter}')
+    await user.keyboard('hhhh{Enter}persil 3kg{Enter}')
     expect(within(grid()).queryByText('fun')).toBeNull()
     expect(within(grid()).getByText('Household')).toBeTruthy()
   })
@@ -2727,7 +2726,7 @@ describe('a product', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'persil 3kg x1 185{Enter}')
-    await user.keyboard('{Alt>}a{/Alt}2{Tab}lll370{Enter}')
+    await user.keyboard('{Alt>}a{/Alt}2{Tab}l370{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ itemId: 'powder', productId: 'persil', quantity: 2000 }),
     )
@@ -2925,13 +2924,13 @@ describe('the quantity', () => {
     render(<TransactionsPage />)
 
     await user.type(quickLine(), 'potato x1.21 kg 11.64{Enter}')
-    await user.click(screen.getByRole('gridcell', { name: '11.64' }))
+    await user.click(screen.getByRole('gridcell', { name: '−11.64 TMT' }))
     await user.keyboard('12{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 1200 })
   })
 
-  it('fills the Qty, Unit and Size cells from the whole text in Qty, and is cleared with it', async () => {
+  it('sets the number, the unit and the size from the whole text in Qty, and is cleared with it', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 300{Enter}')
@@ -2944,45 +2943,57 @@ describe('the quantity', () => {
       sizeQuantity: 40_000,
       sizeUnitId: 'kg',
     })
-    expect(quantityCells()).toEqual(['2', 'pack', '40 kg', '150.00'])
+    expect(quantityCells()).toEqual(['2', 'pack'])
     expect(selectedCell().textContent).toBe('pack')
 
     await user.keyboard('h{Backspace}{Tab}')
-    expect(quantityCells()).toEqual(['', '', '', ''])
-    expect(stored.rows![0]!.amount).toBe(-30_000)
+    expect(quantityCells()).toEqual(['', ''])
+    expect(stored.rows![0]).toMatchObject({ amount: -30_000, sizeQuantity: null })
   })
 
-  it('stores the amount of a price typed in Per unit, which a later quantity leaves as it is', async () => {
+  it('leaves the amount as it is when the quantity changes', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
-    await user.type(quickLine(), 'potato x1.21 kg 5{Enter}')
+    await user.type(quickLine(), 'potato x1.21 kg *9.62{Enter}')
     await prefix(user, '2')
 
-    await user.keyboard('llll9.62{Enter}')
-    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 1164 })
-    await user.keyboard('hhh2{Enter}')
-    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { quantity: 2000 })
-    expect(quantityCells()).toEqual(['2', 'kg', '', '5.82'])
+    await user.keyboard('l2{Enter}')
+    expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { quantity: 2000 })
+    expect(quantityCells()).toEqual(['2', 'kg'])
+    expect(amountCell().textContent).toBe('−11.64 TMT')
   })
 
-  it('keeps a unit, size or price out of a row with no quantity, and makes no unit for it', async () => {
+  it('works out the amount from a price per unit typed after it, in place of a refused amount', async () => {
+    const user = await gridWithQuantity()
+    await retype(user, 'lll', '0')
+    expect(amountCell().textContent).toBe('0')
+
+    await retype(user, 'hh', '2 kg *9')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ quantity: 2000, unitId: 'kg', amount: 1800 }),
+    )
+    expect(amountCell().textContent).toBe('−18.00 TMT')
+  })
+
+  it('keeps a unit out of a row with no quantity, and makes no unit for it', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20{Enter}')
     await prefix(user, '2')
 
-    await user.keyboard('ll{Enter}bag{Tab}{Enter}3 bag{Tab}9{Enter}')
+    await user.keyboard('ll{Enter}bag{Tab}')
     expect(addUnit).not.toHaveBeenCalled()
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(quantityCells()).toEqual(['', 'bag', '3 bag', '9'])
-    expect(screen.getAllByTitle('Type a quantity on the row first.')).toHaveLength(2)
+    expect(quantityCells()).toEqual(['', 'bag'])
+    expect(screen.getByTitle('Type a quantity on the row first.')).toBeTruthy()
 
-    // The whole text sets the unit and the size too, so what they refused goes.
-    await user.keyboard('hhh{Enter}2 kg{Enter}')
-    expect(quantityCells().slice(0, 3)).toEqual(['2', 'kg', ''])
+    // The whole text sets the unit too, so what that refused goes.
+    await user.keyboard('hh{Enter}2 kg{Enter}')
+    expect(quantityCells()).toEqual(['2', 'kg'])
   })
 
-  it('makes the unit that "Create unit …" offers in the Unit and the Size cell', async () => {
+  it('makes the unit that "Create unit …" offers in the Unit cell and in the size', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato x2 300{Enter}')
@@ -2990,10 +3001,16 @@ describe('the quantity', () => {
 
     await user.keyboard('ll{Enter}{Control>}a{/Control}bag')
     expect(options()).toEqual(['Create unit “bag”'])
-    await user.keyboard('{Tab}{Enter}40 item{Tab}')
+    await user.keyboard('{Tab}hh{Enter}{Control>}a{/Control}2 bag (40 item{Tab}')
 
     expect(addUnit.mock.calls).toEqual([['bag'], ['item']])
-    expect(quantityCells()).toEqual(['2', 'bag', '40 item', '150.00'])
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      quantity: 2000,
+      unitId: 'new-bag',
+      sizeQuantity: 40_000,
+      sizeUnitId: 'new-item',
+    })
+    expect(quantityCells()).toEqual(['2', 'bag'])
   })
 
   it('takes a unit typed before the screen shows the quantity', async () => {
@@ -3018,7 +3035,7 @@ describe('the quantity', () => {
     render(<WithCommands />)
     await user.keyboard('{Alt>}r{/Alt}')
 
-    await user.keyboard('l2{Tab}{Enter}pack{Tab}{Enter}3 kg{Tab}150{Enter}')
+    await user.keyboard('l{Enter}2 pack (3 kg){Tab}l300{Enter}')
 
     expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -3037,7 +3054,7 @@ describe('the quantity', () => {
     await user.type(quickLine(), 'potato x2 pack (3 kg) 300{Enter}')
     await user.keyboard('{Alt>}a{/Alt}')
     expect(hasFocus(screen.getByLabelText('Edit qty'))).toBe(true)
-    await user.keyboard('4{Tab}lll500{Enter}')
+    await user.keyboard('4{Tab}l500{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({
         amount: 50_000,
@@ -3049,7 +3066,7 @@ describe('the quantity', () => {
     )
 
     await user.keyboard('{Alt>}a{/Alt}')
-    await user.keyboard('{Tab}lll20{Enter}')
+    await user.keyboard('{Tab}l20{Enter}')
     expect(addTransaction).toHaveBeenCalledTimes(3)
     expect(addTransaction.mock.lastCall![0]).not.toHaveProperty('unitId')
   })
@@ -3078,17 +3095,14 @@ describe('the quantity', () => {
   })
 })
 
-/** The Qty, Unit, Size and Per unit cells of the first row. */
+/** The Qty and Unit cells of the first row. */
 const quantityCells = () =>
   within(within(grid()).getAllByRole('row')[1]!)
     .getAllByRole('gridcell')
-    .slice(1, 5)
+    .slice(1, 3)
     .map(({ textContent }) => textContent)
 
 const twoPacks = { itemId: 'potato', quantity: 2000, unitId: 'unit-pack' }
-const lastCell = (row: number) =>
-  within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')[5]!
-
 const amountField = () => screen.getByRole('textbox', { name: 'Edit amount' })
 async function editAmount() {
   useEntered.setState({
@@ -3097,12 +3111,12 @@ async function editAmount() {
   })
   const user = userEvent.setup()
   render(<TransactionsPage />)
-  act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+  act(() => within(grid()).getAllByRole('gridcell')[2]!.focus())
   await user.keyboard('l{Enter}')
   return user
 }
 
-describe('the Last column', () => {
+describe('the last price of a row', () => {
   const potatoPacks = {
     itemId: 'potato',
     productId: null,
@@ -3120,53 +3134,24 @@ describe('the Last column', () => {
     stored.purchases = [potatoPacks]
   })
 
-  it('compares each row with the purchases before it, and is empty with nothing to compare', () => {
-    const second = { ...twoPacks, createdAt: '2026-12-18T11:00:00.000Z' }
-    stored.rows = [
-      entry('a', '2026-12-18', 'cash', -33_000, {
-        ...twoPacks,
-        createdAt: '2026-12-18T10:00:00.000Z',
-      }),
-      entry('b', '2026-12-18', 'cash', -33_000, second),
-      entry('c', '2026-12-18', 'cash', -33_000, { itemId: 'potato' }),
-      entry('d', '2026-12-18', 'cash', -33_000, { ...twoPacks, unitId: 'kg' }),
-    ]
-    stored.purchases = [
-      { ...potatoPacks, ...second, amount: -33_000, date: '2026-12-18' },
-      {
-        ...potatoPacks,
-        amount: -33_000,
-        date: '2026-12-18',
-        createdAt: '2026-12-18T10:00:00.000Z',
-      },
-      potatoPacks,
-    ]
-    useEntered.setState({ ids: ['a', 'b', 'c', 'd'] })
-    render(<TransactionsPage />)
-
-    expect(titles().slice(4, 7)).toEqual(['Per unit', 'Last', 'Amount'])
-    expect(lastCell(1).textContent).toBe('150.00 ▲ 10 %')
-    expect(lastCell(1).title).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
-    expect(lastCell(2).textContent).toBe('165.00 =')
-    expect(lastCell(3).textContent).toBe('')
-    expect(lastCell(4).textContent).toBe('')
-  })
-
-  it('is passed over by the keys, and its shop and date show under the grid', async () => {
-    stored.rows = [entry('a', '2026-12-18', 'cash', -30_000, twoPacks)]
+  it('is nowhere in the grid of a saved row, and is compared with in the details', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -33_000, { ...twoPacks, categoryId: 'taxi' })]
     useEntered.setState({ ids: ['a'] })
     const user = userEvent.setup()
     render(<TransactionsPage />)
-    expect(screen.queryByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeNull()
+    await user.click(within(grid()).getAllByRole('gridcell')[0]!)
+    expect(screen.queryByText(/150\.00/)).toBeNull()
 
-    act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
-    expect(screen.getByText('Last bought: 150.00/pack =, Ak gaya, 12 Dec')).toBeTruthy()
-    await user.keyboard('l')
-    expect(selectedCell().textContent).toBe('300.00')
-    await user.keyboard('{ArrowLeft}')
-    expect(selectedCell().textContent).toBe('150.00')
-    await user.keyboard('{Enter}{Tab}')
-    expect(selectedCell().textContent).toBe('300.00')
+    await choose(user, /Potato/)
+    expect(valueOf('Last price').textContent).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
+  })
+
+  it('has no field in the details with nothing to compare', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -33_000, { ...twoPacks, unitId: 'kg' })]
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await choose(user, /Potato/)
+    expect(fieldRow('Last price')).toBeUndefined()
   })
 
   describe('an empty amount', () => {
@@ -3552,10 +3537,6 @@ const grid = () => screen.getByRole('grid', { name: 'Just entered' })
 const colorOf = (cellName: string) =>
   within(grid()).getByRole('gridcell', { name: cellName }).className
 const selectedCell = () => within(grid()).getByRole('gridcell', { selected: true })
-const walletCell = () =>
-  within(grid())
-    .getAllByRole('gridcell')
-    .find(({ dataset }) => dataset.col === String(gridFields.indexOf('wallet')))!
 const selectedRow = () =>
   within(grid())
     .getAllByRole('row')
@@ -3636,7 +3617,7 @@ describe('a narrow grid', () => {
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     resize(900)
-    act(() => within(grid()).getAllByRole('gridcell')[10]!.focus())
+    act(() => within(grid()).getAllByRole('gridcell')[6]!.focus())
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('l{Enter}{Control>}a{/Control}^ram{Enter} ; home{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
@@ -3656,7 +3637,7 @@ describe('a narrow grid', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[12]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[8]!)
     await user.keyboard('{Enter}airport')
     resize(900)
     expect(await within(grid()).findByText('; airport')).toBeTruthy()
@@ -3703,7 +3684,7 @@ describe('a narrow grid', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[12]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[8]!)
     await user.click(quickLine())
     resize(900)
     expect(hasFocus(quickLine())).toBe(true)
@@ -3711,13 +3692,100 @@ describe('a narrow grid', () => {
 })
 
 describe('the grid', () => {
+  it('has these columns, and a last one with no title for the marks', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await enterTwo(user)
+    expect(titles()).toEqual([
+      'Item',
+      'Qty',
+      'Unit',
+      'Amount',
+      'Category',
+      'People',
+      'Tags',
+      'Event',
+      'Note',
+      'More',
+    ])
+    const [head] = within(grid()).getAllByRole('row')
+    expect(within(head!).getByRole('cell').textContent).toBe('')
+  })
+
+  it('shows the wallet of a row in More only when it is not the one in use, and moves the row there', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}/taxi 30 $card{Enter}')
+    expect(
+      within(grid())
+        .getAllByText(/\$/)
+        .map(({ textContent }) => textContent),
+    ).toEqual(['$Card'])
+
+    await user.click(moreCell())
+    await user.keyboard('{Enter}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't2',
+      expect.objectContaining({ walletId: 'cash' }),
+    )
+    expect(moreCell().textContent).toBe('')
+
+    await user.keyboard('{Enter}$ca')
+    expect(options()).toEqual(['Cash', 'Card'])
+    await user.keyboard('rd{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't2',
+      expect.objectContaining({ walletId: 'card' }),
+    )
+    expect(moreCell().textContent).toBe('$Card')
+  })
+
+  it('leaves a row in its wallet when what More refused is fixed after another wallet is in use', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}was:x{Enter}')
+    act(() => void saveSetting('add-pane-wallet', 'card'))
+
+    await user.keyboard('{Enter}{Control>}a{/Control}was:25{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.not.objectContaining({ walletId: expect.anything() as unknown }),
+    )
+    expect(moreCell().textContent).toBe('$Cash was:25.00')
+  })
+
+  it('keeps a wallet and its rate typed together in More of a row that is not saved', async () => {
+    stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}$dollars rate:19.5{Enter}')
+    expect(moreCell().textContent).toBe('$Dollars rate:19.5')
+    await user.keyboard('hhhhhh5{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ walletId: 'usd', amount: 500, rate: 19.5 }),
+    )
+  })
+
+  it('has a row that is not saved go on in the wallet in use after a word is typed in More', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}?{Enter}')
+    act(() => void saveSetting('add-pane-wallet', 'card'))
+    await user.keyboard('hhhhhh5{Enter}')
+    expect(addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ walletId: 'card', toFinish: true }),
+    )
+  })
+
   it('moves one cell with the arrows and h j k l, and the list follows the row', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllll')
+    await user.keyboard('jllll')
     expect(selectedCell().textContent).toContain('Salary')
     await user.keyboard('k')
     expect(selectedCell().textContent).toContain('Taxi')
@@ -3745,7 +3813,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('llllll{Enter}')
+    await user.keyboard('llll{Enter}')
     await user.keyboard('{Control>}b{/Control}z')
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
   })
@@ -3756,7 +3824,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('llllll{Enter}')
+    await user.keyboard('llll{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
     await user.keyboard('sal')
     expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy()
@@ -3780,7 +3848,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('lllll')
+    await user.keyboard('lll')
     await user.keyboard('7.5{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 750 })
 
@@ -3799,7 +3867,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('lllll{Enter}99{Escape}')
+    await user.keyboard('lll{Enter}99{Escape}')
     expect(selectedCell().textContent).toContain('20.00')
     await user.keyboard('{Enter}{Enter}')
 
@@ -3812,7 +3880,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('lllll{Enter}5{Tab}')
+    await user.keyboard('lll{Enter}5{Tab}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 500 })
     expect(selectedRow().textContent).toContain('Taxi')
@@ -3859,7 +3927,7 @@ describe('the grid', () => {
     expect(within(grid()).getByText('Mango')).toBeTruthy()
     expect(useUndoStore.getState().message?.text).toBe('New item Mango')
 
-    await user.keyboard('lllll5{Enter}')
+    await user.keyboard('lll5{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ itemId: 'new-Mango', amount: 500 }),
     )
@@ -3886,7 +3954,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('llllll{Enter}mango{Enter}')
+    await user.keyboard('llll{Enter}mango{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
     const reason = 'No category “mango”. Categories are added on the Categories page.'
@@ -3908,7 +3976,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('lllll{Backspace}{Enter}')
+    await user.keyboard('lll{Backspace}{Enter}')
     expect(screen.queryByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeNull()
     await user.keyboard('{ArrowUp}')
 
@@ -3923,7 +3991,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('llll{ArrowRight}{ArrowRight}{ArrowRight}{Enter}Card{Enter}')
+    await user.keyboard('lllllll{ArrowRight}{ArrowRight}{Enter}$Card{Enter}')
 
     expect(screen.getByTitle('No USD rate on 18 Dec')).toBeTruthy()
     expect(within(grid()).getAllByText('not kept')).toHaveLength(1)
@@ -3940,7 +4008,7 @@ describe('the grid', () => {
     expect(within(grid()).getByText('not saved')).toBeTruthy()
     expect(selectedCell().matches(':focus')).toBe(true)
     expect(selectedRow().textContent).toContain('not saved')
-    await user.keyboard('llll{ArrowRight}{ArrowRight}{ArrowRight}{Enter}card{Enter}')
+    await user.keyboard('lllllllll{Enter}$card{Enter}')
     expect(addTransaction).toHaveBeenCalledTimes(1)
     expect(within(grid()).getByText('not saved')).toBeTruthy()
     // The live query sees a new row after the write has finished, not with it.
@@ -3954,7 +4022,7 @@ describe('the grid', () => {
       return Promise.resolve({ id: row.id })
     })
 
-    await user.keyboard('{ArrowLeft}{ArrowLeft}5{Enter}')
+    await user.keyboard('hhhhhh5{Enter}')
     act(() => showSaved!())
 
     expect(addTransaction).toHaveBeenLastCalledWith({
@@ -3988,8 +4056,8 @@ describe('the grid', () => {
   it('keeps a row that is not saved when its wallet is deleted, for another one to be chosen', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<WithCommands />)
-    await user.keyboard('{Alt>}r{/Alt}llllll{ArrowRight}{Enter}card{Enter}')
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}lunch{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}$card{Enter}')
+    await user.keyboard('h{Enter}lunch{Enter}')
     // Deleted on the Wallets page.
     unmount()
     stored.wallets = [wallet('cash', 'Cash', 100_000)]
@@ -3998,9 +4066,9 @@ describe('the grid', () => {
 
     expect(within(grid()).getByText('not saved')).toBeTruthy()
     expect(within(grid()).getByTitle('lunch')).toBeTruthy()
-    await user.click(walletCell())
-    await user.keyboard('{Enter}cash{Enter}')
-    await user.keyboard('{ArrowLeft}{ArrowLeft}5{Enter}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}$cash{Enter}')
+    await user.keyboard('hhhhhh5{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ walletId: 'cash', amount: 500, note: 'lunch' }),
     )
@@ -4010,14 +4078,13 @@ describe('the grid', () => {
     stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
     const user = userEvent.setup()
     const { unmount } = render(<WithCommands />)
-    await user.keyboard('{Alt>}r{/Alt}llllll{ArrowRight}{Enter}dollars{Enter}')
-    await user.keyboard('lllll{Enter}rate:19.5{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}$dollars rate:19.5{Enter}')
     unmount()
     stored.wallets = stored.wallets.slice(0, 2)
 
     render(<WithCommands />)
-    await user.click(walletCell())
-    await user.keyboard('{Enter}cash{Enter}{ArrowLeft}{ArrowLeft}5{Enter}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}$cash{Enter}hhhhhh5{Enter}')
 
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ walletId: 'cash', rate: null }),
@@ -4226,7 +4293,7 @@ describe('the grid', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[6]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[3]!)
     await user.keyboard('1x{Alt>}r{/Alt}')
     expect(selectedCell().textContent).toContain('1x')
     expect(screen.getByText(/^Not kept\./)).toBeTruthy()
@@ -4239,7 +4306,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllll{Enter}{Control>}a{/Control}{Backspace}{Enter}')
+    await user.keyboard('jllll{Enter}{Control>}a{/Control}{Backspace}{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t2', { categoryId: null })
   })
@@ -4250,7 +4317,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllllllllll')
+    await user.keyboard('jlllllllll')
     expect(selectedCell().textContent).toBe('')
     await user.keyboard('{Enter}date:12-17 ?{Enter}')
 
@@ -4273,7 +4340,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllllll{Enter}@wife @my_son{Enter}')
+    await user.keyboard('jlllll{Enter}@wife @my_son{Enter}')
     expect(changeTransaction).toHaveBeenCalledWith('t2', { personIds: ['wife', 'my-son'] })
     expect(grid().textContent).toContain('@My_son')
 
@@ -4302,7 +4369,7 @@ describe('the grid', () => {
     await user.type(quickLine(), '#gift #home-ag /taxi 20{Enter}')
 
     await prefix(user, '2')
-    await user.keyboard('lllllllll')
+    await user.keyboard('llllll')
     expect(selectedCell().textContent).toBe('#gift #home-ag')
     await user.keyboard('{Enter}{Backspace}{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { tagIds: [] })
@@ -4321,7 +4388,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllllll{Enter}@wife #gift{Enter}')
+    await user.keyboard('jlllll{Enter}@wife #gift{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(screen.getByTitle('Only @ people go here.').textContent).toBe('@wife #gift')
@@ -4333,7 +4400,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jlllllllll{Enter}#Nothing{Enter}')
+    await user.keyboard('jllllll{Enter}#Nothing{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t2', {
       tagIds: ['new:tag:nothing'],
@@ -4349,7 +4416,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllllll{Enter}@wife @aunt_zara{Tab}')
+    await user.keyboard('jlllll{Enter}@wife @aunt_zara{Tab}')
 
     expect(changeTransaction).toHaveBeenCalledWith('t2', {
       personIds: ['wife', 'new:person:aunt zara'],
@@ -4363,7 +4430,7 @@ describe('the grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await user.keyboard('jllllllllllll{Enter}shop:ak_gaya{Enter}')
+    await user.keyboard('jlllllllll{Enter}shop:ak_gaya{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t2', {
       toFinish: false,
       shopId: 'ak-gaya',
@@ -4400,7 +4467,7 @@ describe('the grid', () => {
     expect(grid().textContent).toContain('was:300.00')
 
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}{Backspace}{Enter}')
+    await user.keyboard('lllllllll{Enter}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
       toFinish: false,
       shopId: null,
@@ -4425,7 +4492,7 @@ describe('the grid', () => {
     expect(rowOf('Today 18 December 2026', /Salary/).textContent).toContain('Jun – Nov 2026')
 
     await prefix(user, '2')
-    await user.keyboard('llllllllllll')
+    await user.keyboard('lllllllll')
     expect(selectedCell().textContent).toBe('period:2026-06..2026-11')
     await user.keyboard('{Enter}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
@@ -4439,8 +4506,8 @@ describe('the grid', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('llllllllllll{Enter}period:2026-10{Enter}')
-    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+    await user.keyboard('lllllllll{Enter}period:2026-10{Enter}')
+    await user.keyboard('hhhhhh{Enter}20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 2000, periodStart: '2026-10', periodEnd: '2026-10' }),
@@ -4463,7 +4530,7 @@ describe('the grid', () => {
     expect(grid().textContent).toContain('orig:50.00usd')
 
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}{Backspace}orig:40eur{Enter}')
+    await user.keyboard('lllllllll{Enter}{Backspace}orig:40eur{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
       't1',
       expect.objectContaining({ originalAmount: 4000, originalCurrency: 'EUR' }),
@@ -4480,8 +4547,8 @@ describe('the grid', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('llllllllllll{Enter}orig:50usd{Enter}')
-    await user.keyboard('hhhhhhh{Enter}900{Enter}')
+    await user.keyboard('lllllllll{Enter}orig:50usd{Enter}')
+    await user.keyboard('hhhhhh{Enter}900{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 90_000, originalAmount: 5000, originalCurrency: 'USD' }),
@@ -4492,9 +4559,9 @@ describe('the grid', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('llllllllllll{Enter}was:25{Enter}')
+    await user.keyboard('lllllllll{Enter}was:25{Enter}')
     expect(addTransaction).not.toHaveBeenCalled()
-    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+    await user.keyboard('hhhhhh{Enter}20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 2000, priceBeforeDiscount: 2500 }),
@@ -4534,7 +4601,7 @@ async function saveNewRow() {
   render(<WithCommands />)
   const save = holdSave()
   await user.keyboard('{Alt>}r{/Alt}')
-  await user.keyboard('lllll5{Enter}')
+  await user.keyboard('lll5{Enter}')
   return { user, save }
 }
 
@@ -4543,7 +4610,7 @@ describe('a new row of the grid while it is saved', () => {
     const { user, save } = await saveNewRow()
     await save.finish()
 
-    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await user.keyboard('hhh{Enter}potato{Tab}')
     save.show()
 
     expect(addTransaction).toHaveBeenCalledTimes(1)
@@ -4555,7 +4622,7 @@ describe('a new row of the grid while it is saved', () => {
   it('keeps a second cell typed while the row is still being written', async () => {
     const { user, save } = await saveNewRow()
 
-    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await user.keyboard('hhh{Enter}potato{Tab}')
     await save.finish()
     save.show()
 
@@ -4567,7 +4634,7 @@ describe('a new row of the grid while it is saved', () => {
   it('keeps what is being typed in a second cell when the saved row takes the place of the new one', async () => {
     const { user, save } = await saveNewRow()
 
-    await user.keyboard('llllll{Enter}for ')
+    await user.keyboard('lllll{Enter}for ')
     await save.finish()
     save.show()
     await user.keyboard('guests{Tab}')
@@ -4584,7 +4651,7 @@ describe('a new row of the grid while it is saved', () => {
     const writing = Promise.withResolvers<object>()
     changeTransaction.mockReturnValueOnce(writing.promise)
 
-    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await user.keyboard('hhh{Enter}potato{Tab}')
     save.show()
     await act(() => Promise.resolve(writing.resolve({})))
 
@@ -4615,7 +4682,7 @@ describe('a new row of the grid while it is saved', () => {
   ])('keeps %s typed in More while a row with no category is written', async (typed, kept) => {
     const { user, save } = await saveNewRow()
 
-    await user.keyboard('lllllll{Enter}')
+    await user.keyboard('llllll{Enter}')
     await user.keyboard(typed)
     await user.keyboard('{Tab}')
     await save.finish()
@@ -4632,7 +4699,7 @@ describe('a new row of the grid while it is saved', () => {
   it('keeps what More held open over the swap of a row with no category', async () => {
     const { user, save } = await saveNewRow()
 
-    await user.keyboard('lllllll{Enter}was:30')
+    await user.keyboard('llllll{Enter}was:30')
     await save.finish()
     save.show()
     await user.keyboard('{Tab}')
@@ -4655,9 +4722,9 @@ describe('a new row of the grid while it is saved', () => {
     const save = holdSave()
     await user.keyboard('{Alt>}r{/Alt}')
     await user.keyboard('{Enter}potato{Tab}')
-    await user.keyboard('llll{Enter}5{Enter}')
+    await user.keyboard('ll{Enter}5{Enter}')
 
-    await user.keyboard('hhhh{Enter}2{Tab}')
+    await user.keyboard('hh{Enter}2{Tab}')
     await save.finish()
     save.show()
 
@@ -4676,7 +4743,7 @@ describe('a new row of the grid while it is saved', () => {
     await user.keyboard('{Alt>}r{/Alt}')
     await user.keyboard('l{Enter}two{Tab}')
 
-    await user.keyboard('lll5{Enter}')
+    await user.keyboard('l5{Enter}')
 
     expect(useEntered.getState()).toMatchObject({ ids: ['t1'], empty: {} })
     expect(screen.getByTitle(reason).textContent).toBe('two')
@@ -4689,7 +4756,7 @@ describe('a new row of the grid while it is saved', () => {
     const writing = Promise.withResolvers<object>()
     changeTransaction.mockReturnValueOnce(writing.promise)
 
-    await user.keyboard('hhhhh{Enter}potato{Tab}')
+    await user.keyboard('hhh{Enter}potato{Tab}')
     save.show()
     await act(() => Promise.resolve(writing.reject(new IntegrityError('The item is gone.'))))
 
@@ -4701,7 +4768,7 @@ describe('a new row of the grid while it is saved', () => {
     await user.keyboard('{Alt>}r{/Alt}')
     await user.keyboard('l{Enter}two{Tab}')
 
-    await user.keyboard('lll12{Tab}')
+    await user.keyboard('l12{Tab}')
 
     expect(receipts.addReceiptLine).toHaveBeenCalledTimes(1)
     expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
@@ -4752,12 +4819,13 @@ describe('what More refused', () => {
     ['Original amount', '1 usd', 'orig:1.00usd'],
     ['Shop', 'shop:Ak_gaya', 'shop:Ak_gaya'],
     ['Date', '12-17', 'date:2026-12-17'],
+    ['Wallet', 'card', '$Card'],
   ])('gives way to %s kept in the details', async (name, typed, inMore) => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+    await user.keyboard('lllllllll{Enter}was:x{Enter}')
     expect(selectedCell().textContent).toBe('was:x')
 
     await user.click(rowOf('Today 18 December 2026', /Taxi/))
@@ -4779,7 +4847,7 @@ describe('what More refused', () => {
     render(<WithCommands />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+    await user.keyboard('lllllllll{Enter}was:x{Enter}')
 
     await user.click(rowOf('Today 18 December 2026', /Taxi/))
     await user.click(valueOf('Rate'))
@@ -4793,7 +4861,7 @@ describe('what More refused', () => {
     render(<WithCommands />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}was:x{Enter}')
+    await user.keyboard('lllllllll{Enter}was:x{Enter}')
 
     await user.click(rowOf('Today 18 December 2026', /Taxi/))
     await user.click(valueOf('Event'))
@@ -4809,7 +4877,7 @@ describe('what More refused', () => {
     render(<WithCommands />)
     await user.type(quickLine(), '/taxi 20{Enter}')
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}was:x{Enter}hhhhhhh{Enter}30{Enter}')
+    await user.keyboard('lllllllll{Enter}was:x{Enter}hhhhhh{Enter}30{Enter}')
     expect(moreCell().textContent).toBe('was:x')
   })
 })
@@ -4833,28 +4901,9 @@ async function gridWithQuantity() {
   return user
 }
 
-/** After the Last column, which the keys pass over. */
-const amountCell = () => within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')[6]!
+const amountCell = () => within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')[3]!
 
 describe('a refused value', () => {
-  it('of the amount goes once the price per unit sets the amount', async () => {
-    const user = await gridWithQuantity()
-    await retype(user, 'lllll', '0')
-    expect(amountCell().textContent).toBe('0')
-
-    await retype(user, 'h', '9')
-    expect(amountCell().textContent).toBe('18.00')
-  })
-
-  it('of the price per unit goes once an amount is kept', async () => {
-    const user = await gridWithQuantity()
-    await retype(user, 'llll', '0')
-    expect(quantityCells()[3]).toBe('0')
-
-    await retype(user, 'l', '20')
-    expect(quantityCells()[3]).toBe('10.00')
-  })
-
   it('of the quantity cell goes once the details keep the quantity', async () => {
     const user = await gridWithQuantity()
     await retype(user, 'l', 'x')
@@ -4869,9 +4918,9 @@ describe('a refused value', () => {
 
   it('stays when what is kept has nothing to do with it', async () => {
     const user = await gridWithQuantity()
-    await retype(user, 'llllll', 'nope')
-    await retype(user, 'hh', '9')
-    await retype(user, 'hhh', '3')
+    await retype(user, 'llll', 'nope')
+    await retype(user, 'h', '9')
+    await retype(user, 'hh', '3')
     expect(quantityCells()[0]).toBe('3')
     expect(within(grid()).getAllByRole('row')[1]!.textContent).toContain('nope')
   })
@@ -4950,7 +4999,7 @@ describe('a refund', () => {
     await user.type(quickLine(), '/taxi 20{Enter}')
 
     await prefix(user, '2')
-    await user.keyboard('llllllllllll{Enter}!refund{Enter}')
+    await user.keyboard('lllllllll{Enter}!refund{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
       't1',
       expect.objectContaining({ refund: true }),
@@ -4969,8 +5018,8 @@ describe('a refund', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('llllllllllll{Enter}!refund{Enter}')
-    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+    await user.keyboard('lllllllll{Enter}!refund{Enter}')
+    await user.keyboard('hhhhhh{Enter}20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 2000, refund: true }),
@@ -5205,7 +5254,7 @@ describe('the built-in categories', () => {
     render(<WithCommands />)
     await user.type(quickLine(), '/transport 5{Enter}')
     await prefix(user, '2')
-    await user.keyboard('llllll{Enter}')
+    await user.keyboard('llll{Enter}')
     await user.clear(screen.getByLabelText('Edit category'))
     await user.keyboard('n')
     expect(offeredNames()).toEqual(['Transport', 'Commission'])
@@ -5386,7 +5435,7 @@ describe('the rate of one transaction', () => {
     expect(grid().textContent).not.toContain('rate:19 ')
 
     await prefix(user, '2')
-    await user.keyboard('jllllllllllll{Enter}{Backspace}{Enter}')
+    await user.keyboard('jlllllllll{Enter}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith(
       'typed',
       expect.objectContaining({ rate: null }),
@@ -5397,11 +5446,11 @@ describe('the rate of one transaction', () => {
     const user = userEvent.setup()
     stored.settings = { 'add-pane-wallet': 'usd' }
     render(<WithCommands />)
-    await user.keyboard('{Alt>}r{/Alt}llllllllllll{Enter}rate:19.5{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}rate:19.5{Enter}')
 
-    await user.keyboard('hhhhh{Enter}{Control>}a{/Control}cash{Enter}')
+    await user.keyboard('{Enter}{Control>}a{/Control}$cash{Enter}')
     expect(grid().textContent).not.toContain('rate:')
-    await user.keyboard('hh{Enter}20{Enter}')
+    await user.keyboard('hhhhhh{Enter}20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ walletId: 'cash', amount: 2000, rate: null }),
@@ -5412,11 +5461,11 @@ describe('the rate of one transaction', () => {
     const user = userEvent.setup()
     stored.settings = { 'add-pane-wallet': 'usd' }
     render(<WithCommands />)
-    await user.keyboard('{Alt>}r{/Alt}llllllllllll{Enter}rate:19.5{Enter}')
+    await user.keyboard('{Alt>}r{/Alt}lllllllll{Enter}rate:19.5{Enter}')
     expect(grid().textContent).toContain('rate:19.5')
 
     act(() => void saveSetting('add-pane-wallet', 'cash'))
-    await user.keyboard('hhhhhhh{Enter}20{Enter}')
+    await user.keyboard('hhhhhh{Enter}20{Enter}')
 
     expect(addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ walletId: 'usd', amount: 2000, rate: 19.5 }),
@@ -6235,10 +6284,10 @@ const columnAt = (name: string) =>
   within(grid())
     .getAllByRole('columnheader')
     .findIndex((header) => header.textContent === name)
-/** The cell of a transfer in the first row, whose first cell spans up to Last. */
+/** The cell of a transfer in the first row, whose first cell spans up to the amount. */
 const transferCell = (name: string) =>
   within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')[
-    columnAt(name) - columnAt('Last')
+    columnAt(name) - columnAt('Amount') + 1
   ]!
 
 describe('a transfer in the grid', () => {
@@ -6266,18 +6315,14 @@ describe('a transfer in the grid', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]).toEqual([
       'Transfer Dollars → Cash',
-      '100.00',
+      '−100.00 USD+1,950.00 TMT',
       '',
-      'Dollars',
       '',
       '#gift',
       '',
       'bazaar',
-      '> $Cash = 1950.00 fee:5.00 date:2026-12-17',
+      '$Dollars > $Cash = 1950.00 fee:5.00 date:2026-12-17',
     ])
-    expect(within(grid()).getAllByRole('row')[2]!.textContent).toMatch(
-      /−100\.00 USD\+1,950\.00 TMTfee 5\.00 USD$/,
-    )
     // The taxi alone: the fee is in another currency.
     expect(screen.getByText(/ entered · 20\.00 TMT out · 1 in another currency$/)).toBeTruthy()
   })
@@ -6288,15 +6333,15 @@ describe('a transfer in the grid', () => {
     await prefix(user, '2')
     await user.keyboard('j')
     expect(selectedRow().textContent).toContain('−7.00')
-    await user.keyboard('klllllj')
+    await user.keyboard('klllj')
     const row = selectedRow()
     expect(row.textContent).toContain('Cash → Card')
     const walked = [selectedCell().textContent]
-    for (let step = 0; step < 4; step++) {
+    for (let step = 0; step < 3; step++) {
       await user.keyboard('l')
       walked.push(selectedCell().textContent)
     }
-    expect(walked).toEqual(['520.00', 'Cash', '#gift', 'savings', '> $Card'])
+    expect(walked).toEqual(['−520.00 TMT', '#gift', 'savings', '> $Card'])
     expect(selectedRow()).toBe(row)
     expect(inGrid()).toEqual([rowOf(today, /Cash → Card/).id])
   })
@@ -6305,14 +6350,13 @@ describe('a transfer in the grid', () => {
     const user = await entered('$cash > $card 520')
     await prefix(user, '2')
 
-    await user.keyboard('{Enter}530{Tab}{Enter}Safe{Tab}{Enter}#gift{Tab}{Enter}rent{Tab}')
-    await user.keyboard('{Enter}> $cash fee:5 date:12-17{Enter}')
+    await user.keyboard('{Enter}530{Tab}{Enter}#gift{Tab}{Enter}rent{Tab}')
+    await user.keyboard('{Enter}$safe > $cash fee:5 date:12-17{Enter}')
     expect(changeTransfer.mock.calls).toEqual([
       ['transfer-1', { amountOut: 53_000 }],
-      ['transfer-1', { fromWalletId: 'safe' }],
       ['transfer-1', { tagIds: ['gift'] }],
       ['transfer-1', { note: 'rent' }],
-      ['transfer-1', { toWalletId: 'cash', fee: 500, date: '2026-12-17' }],
+      ['transfer-1', { fromWalletId: 'safe', toWalletId: 'cash', fee: 500, date: '2026-12-17' }],
     ])
     expect(changeTransaction).not.toHaveBeenCalled()
 
@@ -6325,25 +6369,25 @@ describe('a transfer in the grid', () => {
     await edit(user, 'Fee')
     await user.keyboard('7{Enter}')
     await prefix(user, 'n')
-    expect(transferCell('More').textContent).toBe('> $Cash fee:7.00 date:2026-12-17')
+    expect(transferCell('More').textContent).toBe('$Safe > $Cash fee:7.00 date:2026-12-17')
   })
 
   it('keeps what is refused in the cell with the reason, until the details change the same', async () => {
     const user = await entered('$cash > $card 520 fee:5')
     await prefix(user, '2')
 
-    await user.keyboard('l{Enter}Card{Enter}')
-    expect(selectedCell().textContent).toBe('Card')
+    await user.keyboard('lll{Enter}> $cash{Enter}')
+    expect(selectedCell().textContent).toBe('> $Cash')
     expect(screen.getByText('Not kept. A transfer is between two different wallets.')).toBeTruthy()
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('textbox', { name: 'Edit wallet' })).toHaveProperty('value', 'Card')
-    await user.keyboard('Safe{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Edit more' })).toHaveProperty('value', '> $Cash')
+    await user.keyboard('$safe > $card fee:5{Enter}')
     expect(screen.queryByText(/^Not kept/)).toBeNull()
 
-    await user.keyboard('lll{Enter}> $card shop:Ak_gaya{Enter}')
-    expect(selectedCell().textContent).toBe('> $card shop:Ak_gaya')
+    await user.keyboard('{Enter}$safe > $card shop:Ak_gaya{Enter}')
+    expect(selectedCell().textContent).toBe('$safe > $card shop:Ak_gaya')
     expect(
-      screen.getByText('Not kept. Only > and a wallet, =, fee: and date: go in More.'),
+      screen.getByText('Not kept. Only the two wallets, =, fee: and date: go in More.'),
     ).toBeTruthy()
 
     await user.click(rowOf(today, /Safe → Card/))
@@ -6351,14 +6395,14 @@ describe('a transfer in the grid', () => {
     await edit(user, 'Fee')
     await user.keyboard('{Backspace}{Enter}')
     await prefix(user, 'n')
-    expect(transferCell('More').textContent).toBe('> $Card')
+    expect(transferCell('More').textContent).toBe('$Safe > $Card')
   })
 
   it('gives up what a folded More refused once the details keep the note', async () => {
     const user = await entered('$cash > $card 520 fee:5 ; old')
     act(() => useGrid.setState({ folded: true }))
     await prefix(user, '2')
-    await user.keyboard('llll{Enter}{Control>}a{/Control}> $card fee:x ; old{Enter}')
+    await user.keyboard('lll{Enter}{Control>}a{/Control}> $card fee:x ; old{Enter}')
     expect(transferCell('More').textContent).toBe('> $card fee:x ; old')
 
     await user.click(rowOf(today, /Cash → Card/))
@@ -6385,6 +6429,7 @@ describe('a transfer in the grid', () => {
   }
 
   it.each([
+    ['From', '$cash > $card 520', /Cash → Card/, 'Safe', '$Safe > $Card'],
     ['To', '$cash > $card 520', /Cash → Card/, 'Safe', '> $Safe'],
     ['Amount in', '$cash > $dollars 1950 = 100', /Cash → Dollars/, '110', '> $Dollars = 110.00'],
     ['Date', '$cash > $card 520', /Cash → Card/, '12-18{Backspace}7', '> $Card'],
@@ -6393,7 +6438,7 @@ describe('a transfer in the grid', () => {
     async (name, line, row, typed, inMore) => {
       const user = await entered(line)
       await prefix(user, '2')
-      await retype(user, 'llll', 'nope')
+      await retype(user, 'lll', 'nope')
       expect(transferCell('More').textContent).toBe('nope')
 
       await editDetails(user, row, name, typed)
@@ -6441,7 +6486,7 @@ describe('a transfer in the grid', () => {
   it('keeps what More refused when the note has a column, and what More does not hold', async () => {
     const user = await entered('$cash > $card 520')
     await prefix(user, '2')
-    await retype(user, 'llll', 'nope')
+    await retype(user, 'lll', 'nope')
     await editDetails(user, /Cash → Card/, 'Note', 'new')
     await editDetails(user, /Cash → Card/, 'Tags', '@nope')
     expect(transferCell('More').textContent).toBe('nope')
@@ -6462,21 +6507,21 @@ describe('a transfer in the grid', () => {
 
     await user.keyboard('{Enter}530{Alt>}r{/Alt}')
     await waitFor(() => expect(gridTexts()).toHaveLength(2))
-    expect(transferCell('Amount').textContent).toBe('530.00')
+    expect(transferCell('Amount').textContent).toBe('−530.00 TMT')
   })
 
   it('offers the rate when an amount of an exchange changes, and not for the rest of More', async () => {
     const user = await entered('$dollars > $cash 100 = 1920')
     await prefix(user, '2')
 
-    await user.keyboard('llll{Enter}> $cash = 1920 fee:5{Enter}')
+    await user.keyboard('lll{Enter}$dollars > $cash = 1920 fee:5{Enter}')
     expect(changeTransfer).toHaveBeenCalledOnce()
     expect(useUndoStore.getState().message).toBeUndefined()
 
-    await user.keyboard('{Enter}> $cash = 1950 fee:5{Enter}')
+    await user.keyboard('{Enter}$dollars > $cash = 1950 fee:5{Enter}')
     expect(undoNow().text).toBe('1 USD = 19.5 TMT (your rate: 19.2). Make it the current rate?')
 
-    await user.keyboard('hhhh{Enter}97.5{Enter}')
+    await user.keyboard('hhh{Enter}97.5{Enter}')
     expect(undoNow().text).toContain('1 USD = 20 TMT')
   })
 
@@ -6484,7 +6529,7 @@ describe('a transfer in the grid', () => {
     const user = await entered('/taxi 20', '$cash > $card 520 fee:5', '/taxi 7')
     const before = gridTexts()
     await prefix(user, '2')
-    await user.keyboard('lllllj')
+    await user.keyboard('lllj')
 
     await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledOnce()
@@ -6498,8 +6543,8 @@ describe('a transfer in the grid', () => {
 
   it('leaves the grid when it is deleted in the list of the to wallet, and undo puts it back', async () => {
     const user = await entered('/taxi 20', '$cash > $card 520 fee:5', '/taxi 7')
-    const before = gridTexts()
     await user.selectOptions(wallets(), 'card')
+    const before = gridTexts()
     await user.click(rowOf(today, /From Cash/))
 
     await prefix(user, 'x')
@@ -6566,7 +6611,7 @@ describe('a transfer in the grid', () => {
     const emptyRow = within(grid()).getAllByRole('row')[2]!
     await user.click(within(emptyRow).getAllByRole('gridcell').at(-1)!)
     await user.keyboard('{Enter}> $card{Enter}')
-    expect(screen.getByText(/^Not kept\. Only \?, date:/)).toBeTruthy()
+    expect(screen.getByText(/^Not kept\. Only \$, \?, date:/)).toBeTruthy()
     expect(addTransfer).toHaveBeenCalledOnce()
   })
 })
@@ -6587,15 +6632,16 @@ describe('a debt transaction in the grid', () => {
 
     expect(gridTexts()).toEqual([
       [
-        ...Array.from({ length: 6 }, () => ''),
-        '+200.00',
+        '',
+        '',
+        '',
+        '+200.00 TMT',
         'Debt',
-        'Card',
         '@Ali',
         '#gift',
         '',
         '',
-        'orig:10.00usd date:2026-12-17',
+        '$Card orig:10.00usd date:2026-12-17',
       ],
     ])
     expect(within(grid()).getByText('+200.00 TMT').className).not.toContain('text-good')
@@ -6607,20 +6653,20 @@ describe('a debt transaction in the grid', () => {
     await user.keyboard('j')
     expect(selectedRow().textContent).toContain('−7.00')
 
-    await user.keyboard('klllllj')
+    await user.keyboard('klllj')
     const walked = [selectedCell().textContent]
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 5; step++) {
       await user.keyboard('l')
       walked.push(selectedCell().textContent)
     }
-    const cells = ['−500.00', 'Cash', '@Ali', '#gift', '', 'orig:10.00usd', 'orig:10.00usd']
+    const cells = ['−500.00 TMT', '@Ali', '#gift', '', 'orig:10.00usd', 'orig:10.00usd']
     expect(walked).toEqual(cells)
   })
 
   it('is where Tab enters the grid when it is the first row', async () => {
     const user = await entered('/debt @ali -500')
     await prefix(user, '2')
-    expect(selectedCell().textContent).toBe('−500.00')
+    expect(selectedCell().textContent).toBe('−500.00 TMT')
   })
 
   it('is fixed cell by cell, and never loses its sign or its person', async () => {
@@ -6637,9 +6683,9 @@ describe('a debt transaction in the grid', () => {
     await user.keyboard('+600{Enter}')
     expect(screen.queryByText(/^Not kept/)).toBeNull()
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { amount: 60_000, direction: 'in' })
-    expect(selectedCell().textContent).toBe('+600.00')
+    expect(selectedCell().textContent).toBe('+600.00 TMT')
 
-    await user.keyboard('ll{Enter}{Control>}a{/Control}@ali @wife {Enter}')
+    await user.keyboard('l{Enter}{Control>}a{/Control}@ali @wife {Enter}')
     expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
     await user.keyboard('{Backspace}{Enter}')
     expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
@@ -6649,7 +6695,7 @@ describe('a debt transaction in the grid', () => {
 
     await user.keyboard('{Enter}#gift {Tab}{Enter}for the car{Tab}{Enter}shop:Ak_gaya {Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { note: 'for the car' })
-    expect(screen.getByText('Not kept. Only orig: and date: go in More.')).toBeTruthy()
+    expect(screen.getByText('Not kept. Only $, orig: and date: go in More.')).toBeTruthy()
     await user.keyboard('{Backspace}orig:5usd date:12-17{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
       originalAmount: 500,
@@ -6657,10 +6703,11 @@ describe('a debt transaction in the grid', () => {
       date: '2026-12-17',
     })
     expect(gridTexts()[0]).toEqual([
-      ...Array.from({ length: 6 }, () => ''),
-      '+600.00',
+      '',
+      '',
+      '',
+      '+600.00 TMT',
       'Debt',
-      'Cash',
       '@Wife',
       '#gift',
       '',
@@ -6698,7 +6745,7 @@ describe('a debt transaction in the grid', () => {
     const user = await entered('/taxi 20', '/debt @ali -500', '/taxi 7')
     const before = gridTexts()
     await prefix(user, '2')
-    await user.keyboard('lllllj')
+    await user.keyboard('lllj')
 
     await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t2'])
@@ -6764,7 +6811,7 @@ describe('panes', () => {
     await prefix(user, '2')
     expect(selectedCell().matches(':focus')).toBe(true)
     expect(selectedRow().textContent).toContain('20.00')
-    await user.keyboard('jlllll')
+    await user.keyboard('jlll')
     await prefix(user, '1')
     await prefix(user, '2')
     expect(selectedCell().matches(':focus')).toBe(true)
@@ -6847,7 +6894,7 @@ describe('panes', () => {
     await enterTwo(user)
     await prefix(user, '2')
 
-    await user.keyboard('lllll{Enter}{Control>}a{/Control}35')
+    await user.keyboard('lll{Enter}{Control>}a{/Control}35')
     await prefix(user, '3')
 
     expect(quickLine().matches(':focus')).toBe(true)
@@ -6880,7 +6927,7 @@ describe('panes', () => {
     await enterTwo(user)
     await prefix(user, '2')
 
-    await user.keyboard('lllll{Enter}{Control>}a{/Control}35')
+    await user.keyboard('lll{Enter}{Control>}a{/Control}35')
     await user.click(screen.getByLabelText('Wallet shown'))
     expect(changeTransaction).not.toHaveBeenCalled()
   })
@@ -7006,7 +7053,7 @@ describe('keys without the prefix', () => {
     expect(selectedRow().textContent).toContain('9,000.00')
     expect(selectedCell().matches(':focus')).toBe(true)
 
-    await user.keyboard('lllll{Enter}{Control>}a{/Control}90{Enter}')
+    await user.keyboard('lll{Enter}{Control>}a{/Control}90{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t2', { amount: 9000 })
     expect(selectedCell().matches(':focus')).toBe(true)
     expect(selectedCell().textContent).toContain('90.00')
@@ -7200,7 +7247,7 @@ describe('Tab in a pane', () => {
     await enterTwo(user)
     await prefix(user, '2')
 
-    await user.keyboard('lllll{Enter}{Control>}a{/Control}35{Tab}')
+    await user.keyboard('lll{Enter}{Control>}a{/Control}35{Tab}')
     expect(changeTransaction).toHaveBeenCalledWith('t1', { amount: 3500 })
     expect(within(selectedCell()).getByText('Taxi')).toBeTruthy()
 
@@ -7381,7 +7428,7 @@ describe('a receipt', () => {
     await user.keyboard('#gift{Tab}')
     await user.keyboard('{Alt>}r{/Alt}')
     expect(grid().textContent).toContain('#gift')
-    await user.keyboard('lllll12{Tab}')
+    await user.keyboard('lll12{Tab}')
     expect(receipts.addReceiptLine).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 1200, tagIds: ['gift'] }),
     )
@@ -7508,7 +7555,7 @@ describe('a receipt', () => {
   it('makes an empty row its line, and discards one that is not saved when it closes', async () => {
     const user = await startReceiptByKey()
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('lllll12{Tab}')
+    await user.keyboard('lll12{Tab}')
     expect(receipts.addReceiptLine).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 1200, walletId: 'cash' }),
     )
@@ -7525,7 +7572,7 @@ describe('a receipt', () => {
   it('leaves no row behind in just entered when a line filled in the grid closes with it', async () => {
     const user = await startReceiptByKey()
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('lllll12{Tab}')
+    await user.keyboard('lll12{Tab}')
     await prefix(user, '3')
     await user.keyboard('potato 20{Enter}')
     expect(receiptLines()).toHaveLength(2)
@@ -7538,7 +7585,7 @@ describe('a receipt', () => {
     const user = await startReceiptByKey()
     await prefix(user, '3')
     await user.keyboard('potato 20{Enter}')
-    await user.click(within(grid()).getAllByRole('gridcell')[13]!)
+    await user.click(within(grid()).getAllByRole('gridcell')[9]!)
     await user.keyboard('{Enter}shop:bereket_bazaar{Enter}')
     expect(screen.getByText('Not kept. The shop is set on the receipt.')).toBeTruthy()
     expect(changeTransaction).not.toHaveBeenCalled()
@@ -7661,11 +7708,11 @@ describe('a receipt', () => {
     expect(totalCheck().textContent).toContain('2 lines, paid28.00')
     expect(check.getByText('3.00 too much')).toBeTruthy()
 
-    await user.click(within(receiptLines()[1]!).getAllByRole('gridcell')[6]!)
+    await user.click(within(receiptLines()[1]!).getAllByRole('gridcell')[3]!)
     await user.keyboard('5{Enter}')
     expect(check.getByText('matches')).toBeTruthy()
 
-    act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[6]!.focus())
+    act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[3]!.focus())
     await prefix(user, 'x')
     expect(check.getByText('5.00 missing')).toBeTruthy()
 
@@ -7785,7 +7832,7 @@ describe('repeating the last row', () => {
     expect(screen.getByText('not saved')).toBeTruthy()
     expect(addTransaction).toHaveBeenCalledTimes(1)
 
-    await user.keyboard('{Tab}lll12{Enter}')
+    await user.keyboard('{Tab}l12{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith({
       date: '2026-12-10',
       walletId: 'card',
@@ -7808,12 +7855,12 @@ describe('repeating the last row', () => {
       rate: null,
     })
     expect(screen.queryByText('not saved')).toBeNull()
-    expect(useGrid.getState().selected).toEqual({ rowId: 't2', col: 5 })
-    expect(selectedCell().textContent).toBe('12.00')
+    expect(useGrid.getState().selected).toEqual({ rowId: 't2', col: 3 })
+    expect(selectedCell().textContent).toBe('−12.00 TMT')
     expect(hasFocus(selectedCell())).toBe(true)
 
     await user.keyboard('{Alt>}a{/Alt}')
-    await user.keyboard('{Tab}lll13{Enter}')
+    await user.keyboard('{Tab}l13{Enter}')
     expect(addTransaction).toHaveBeenCalledTimes(3)
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ amount: 1300, itemId: 'potato', date: '2026-12-10' }),
@@ -7828,11 +7875,11 @@ describe('repeating the last row', () => {
       await user.click(quickLine())
       await user.keyboard('potato 20{Enter}')
       await user.keyboard('{Alt>}a{/Alt}')
-      await user.keyboard('{Tab}lll12{Alt>}a{/Alt}')
+      await user.keyboard('{Tab}l12{Alt>}a{/Alt}')
       expect(hasFocus(screen.getByLabelText('Edit qty'))).toBe(true)
       expect(add).toHaveBeenCalledTimes(2)
-      await user.keyboard('{Tab}lll13{Alt>}a{/Alt}')
-      await user.keyboard('{Tab}lll14{Enter}')
+      await user.keyboard('{Tab}l13{Alt>}a{/Alt}')
+      await user.keyboard('{Tab}l14{Enter}')
       expect(add.mock.calls.map(([draft]) => (draft as { amount: number }).amount)).toEqual([
         2000, 1200, 1300, 1400,
       ])
@@ -7850,7 +7897,7 @@ describe('repeating the last row', () => {
     await user.click(within(grid()).getAllByRole('gridcell')[0]!)
     await user.keyboard('{Enter}{Control>}a{/Control}bread{Alt>}a{/Alt}')
     expect(changeTransaction).toHaveBeenCalledWith('t1', { itemId: 'bread' })
-    await user.keyboard('{Tab}lll12{Enter}')
+    await user.keyboard('{Tab}l12{Enter}')
     expect(addTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ itemId: 'bread', amount: 1200 }),
     )
@@ -7861,7 +7908,7 @@ describe('repeating the last row', () => {
     render(<WithCommands />)
     await user.type(quickLine(), 'potato 20{Enter}')
     await user.keyboard('{Alt>}a{/Alt}')
-    await user.keyboard('{Tab}lll1x{Alt>}a{/Alt}')
+    await user.keyboard('{Tab}l1x{Alt>}a{/Alt}')
     expect(selectedCell().textContent).toContain('1x')
     expect(screen.getByText(/^Not kept\./)).toBeTruthy()
     expect(useEntered.getState().ids).toHaveLength(2)
@@ -7888,7 +7935,7 @@ describe('repeating the last row', () => {
     await user.keyboard('potato 20 $card #-gift{Enter}')
     await user.keyboard('{Alt>}a{/Alt}')
     expect(hasFocus(screen.getByLabelText('Edit qty'))).toBe(true)
-    await user.keyboard('{Tab}lll12{Enter}')
+    await user.keyboard('{Tab}l12{Enter}')
 
     expect(addTransaction).not.toHaveBeenCalled()
     expect(receipts.addReceiptLine).toHaveBeenCalledTimes(2)
@@ -7919,7 +7966,7 @@ describe('repeating the last row', () => {
     await user.keyboard('{Control>}a{/Control}@my_son{Tab}')
     await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
     act(() => selectedCell().focus())
-    await user.keyboard('llll5{Enter}')
+    await user.keyboard('ll5{Enter}')
 
     expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -7940,7 +7987,7 @@ describe('repeating the last row', () => {
     ]
     const user = await startReceiptByKey()
     await user.keyboard('{Alt>}r{/Alt}')
-    await user.keyboard('llllllllllll{Enter}rate:19.5{Enter}')
+    await user.keyboard('lllllllll{Enter}rate:19.5{Enter}')
     async function takeWallet(name: string) {
       act(() => field('Wallet').focus())
       await user.keyboard('{Control>}a{/Control}')
@@ -7954,7 +8001,7 @@ describe('repeating the last row', () => {
     await takeWallet('Euros')
     expect(selectedCell().textContent).toBe('')
 
-    await user.keyboard('hhhhhhh{Enter}10{Enter}')
+    await user.keyboard('hhhhhh{Enter}10{Enter}')
     expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
       expect.objectContaining({ amount: 1000, walletId: 'eur', rate: null }),
     )
@@ -7968,7 +8015,7 @@ describe('repeating the last row', () => {
     act(() => field('Event').focus())
     await user.keyboard('{Control>}a{/Control}^Ramadan_2026{Tab}')
     act(() => selectedCell().focus())
-    await user.keyboard('llll5{Enter}')
+    await user.keyboard('ll5{Enter}')
 
     expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
       expect.objectContaining({ amount: 500, walletId: 'card', eventId: 'renovation' }),
@@ -7984,7 +8031,7 @@ describe('repeating the last row', () => {
     act(() => field('Wallet').focus())
     await user.keyboard('{Control>}a{/Control}card{Tab}')
     act(() => selectedCell().focus())
-    await user.keyboard('llll5{Enter}')
+    await user.keyboard('ll5{Enter}')
 
     expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
       expect.objectContaining({ amount: 500, walletId: 'cash' }),
@@ -7997,7 +8044,7 @@ describe('repeating the last row', () => {
     await user.keyboard('potato 20{Enter}')
     act(() => field('Wallet').focus())
     await user.keyboard('{Control>}a{/Control}card{Alt>}a{/Alt}')
-    await user.keyboard('{Tab}lll5{Enter}')
+    await user.keyboard('{Tab}l5{Enter}')
 
     expect(receipts.changeReceiptHeader).toHaveBeenCalledWith({ walletId: 'card' })
     expect(receipts.addReceiptLine).toHaveBeenLastCalledWith(
@@ -8739,7 +8786,7 @@ describe('a line entered before the screen shows a change of the header', () => 
     await changeField('Tags', '#home-ag', user)
     await user.keyboard(`{Alt>}${key}{/Alt}`)
     await waitFor(() => expect(hasFocus(quickLine())).toBe(false))
-    await user.keyboard(key === 'r' ? 'lllll' : '{Tab}lll')
+    await user.keyboard(key === 'r' ? 'lll' : '{Tab}l')
     await user.keyboard('5{Enter}')
     await waitFor(() =>
       expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
@@ -8756,7 +8803,7 @@ describe('a line entered before the screen shows a change of the header', () => 
     await changeField('Wallet', 'home', user)
     await user.keyboard('{Alt>}a{/Alt}')
     await waitFor(() => expect(hasFocus(quickLine())).toBe(false))
-    await user.keyboard('{Tab}lll5{Enter}')
+    await user.keyboard('{Tab}l5{Enter}')
     await waitFor(() =>
       expect(receipts.addReceiptLine).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ walletId: 'home' }),
@@ -9018,7 +9065,7 @@ describe('the backup offer on leaving the entering place', () => {
     await closeAddPane(user)
     expect(readLastBackup).not.toHaveBeenCalled()
 
-    act(() => within(grid()).getAllByRole('gridcell')[4]!.focus())
+    act(() => within(grid()).getAllByRole('gridcell')[2]!.focus())
     await user.keyboard('l{Enter}3{Enter}')
     expect(addTransaction).toHaveBeenCalled()
     await closeAddPane(user)

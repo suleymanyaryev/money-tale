@@ -24,6 +24,7 @@ const titles: Record<DetailField, string> = {
   amount: 'Amount',
   quantity: 'Quantity',
   'price per unit': 'Price per unit',
+  'last price': 'Last price',
   'before discount': 'Before discount',
   period: 'Period',
   'original amount': 'Original amount',

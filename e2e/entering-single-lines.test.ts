@@ -110,7 +110,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   for (let row = 0; row < 11; row++) {
     await page.keyboard.press('j')
   }
-  for (let cell = 0; cell < 5; cell++) {
+  for (let cell = 0; cell < 3; cell++) {
     await page.keyboard.press('ArrowRight')
   }
   await page.keyboard.press('Backspace')

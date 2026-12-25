@@ -553,9 +553,9 @@ describe('reading a cell', () => {
     ['was:210.123', 'Use at most 2 decimals.'],
     [
       'was:210 was:220',
-      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
     ],
-    ['-10%', 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'],
+    ['-10%', 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
   })
@@ -586,7 +586,7 @@ describe('reading a cell', () => {
     ['orig:50tmt', 'The original amount cannot be in TMT, the currency of the wallet.'],
     [
       'orig:50usd orig:40eur',
-      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
     ],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
@@ -703,7 +703,7 @@ describe('the period of a row', () => {
     expect(readCell('more', `period:${backwards}`, lists)).toEqual({ ok: false, reason })
     expect(readCell('more', 'period:2026-10 period:2026-11', lists)).toEqual({
       ok: false,
-      reason: 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      reason: 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
     })
   })
 })
@@ -811,7 +811,7 @@ describe('the text of a cell', () => {
 })
 
 describe('the refund mark in the More cell', () => {
-  const only = 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+  const only = 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
 
   it('is written after the price before discount, and read back', () => {
     const row = {
@@ -842,7 +842,7 @@ describe('the refund mark in the More cell', () => {
     expect(readCell('more', '!refund', onReceipt)).toMatchObject({ change: { refund: true } })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only ?, was:, period:, orig:, !refund and rate: go in More.',
+      reason: 'Only $, ?, was:, period:, orig:, !refund and rate: go in More.',
     })
   })
 })
@@ -879,7 +879,7 @@ describe('the rate of a row', () => {
     ['rate:x', 'Type a number, such as 19.5.'],
     [
       'rate:19.5 rate:20',
-      'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
     ],
   ])('is refused as %s in More', (text, reason) => {
     expect(readCell('more', text, inDollars)).toEqual({ ok: false, reason })
@@ -1057,7 +1057,8 @@ describe('the More cell with Event and Note folded into it', () => {
   })
 
   it('refuses what has no place in it', () => {
-    const reason = 'Only ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
+    const reason =
+      'Only $, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
     expect(readCell('more', '#home-ag', folded)).toEqual({ ok: false, reason })
   })
 
@@ -1069,7 +1070,7 @@ describe('the More cell with Event and Note folded into it', () => {
     })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
+      reason: 'Only $, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
     })
   })
 
@@ -1084,10 +1085,92 @@ describe('the More cell with Event and Note folded into it', () => {
   })
 
   it('takes neither while they are columns', () => {
-    const reason = 'Only ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+    const reason = 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
     expect(readCell('more', '^ramadan_2026', lists)).toEqual({ ok: false, reason })
     expect(readCell('more', '; x', lists)).toEqual({ ok: false, reason })
     expect(typedName('more', '^ram', lists)).toBeUndefined()
+  })
+})
+
+describe('the wallet in the More cell', () => {
+  const inUse = {
+    ...lists,
+    wallets: [
+      ...lists.wallets,
+      { id: 'home', name: 'Home balance', currency: 'TMT' as const },
+      { id: 'dollars', name: 'Dollars', currency: 'USD' as const },
+      { id: 'old', name: 'Old card', currency: 'TMT' as const, archived: 1 },
+    ],
+    enteredDate: '2026-12-18',
+    walletInUseId: 'cash',
+  }
+  const inCash = { ...baseRow, categoryId: 'taxi' }
+  const inHome = { ...inCash, walletId: 'home' }
+  const read = (text: string, row = inCash) => readCell('more', text, inUse, row)
+
+  it('shows only when it is not the one in use', () => {
+    expect(cellText(inCash, 'more', inUse)).toBe('')
+    expect(cellText({ ...inHome, toFinish: true }, 'more', inUse)).toBe('$Home_balance ?')
+    expect(cellText(inHome, 'more', { ...inUse, walletInUseId: 'home' })).toBe('')
+  })
+
+  it('is read by its name or a start of it, in any place', () => {
+    expect(read('? $home_balance')).toMatchObject({ change: { walletId: 'home', toFinish: true } })
+    expect(read('$dol')).toMatchObject({ change: { walletId: 'dollars' } })
+  })
+
+  it('is the one in use when it is missing, and is no change to a row that is in it', () => {
+    expect(read('?', inHome)).toMatchObject({ change: { walletId: 'cash' } })
+    const reading = read('?')
+    expect(reading.ok && reading.change).not.toHaveProperty('walletId')
+  })
+
+  it.each([
+    ['$nowhere', 'No wallet “nowhere”.'],
+    ['$old_card', 'No wallet “old card”.'],
+    ['$ca', '$ca is Cash or Card.'],
+    ['$', 'Type a wallet name after $.'],
+    ['$cash $home', 'Only one wallet goes here.'],
+  ])('refuses %s', (text, reason) => {
+    expect(read(text)).toEqual({ ok: false, reason })
+  })
+
+  it('stays an archived one that the row has', () => {
+    const inOld = { ...inCash, walletId: 'old' }
+    expect(read(`${cellText(inOld, 'more', inUse)} ?`, inOld)).toMatchObject({
+      change: { walletId: 'old', toFinish: true },
+    })
+  })
+
+  it('gives the other words its currency', () => {
+    expect(read('rate:19.5 $dollars')).toMatchObject({
+      change: { walletId: 'dollars', rate: 19.5 },
+    })
+    expect(read('orig:5usd $dollars')).toEqual({
+      ok: false,
+      reason: 'The original amount cannot be in USD, the currency of the wallet.',
+    })
+  })
+
+  it('goes on a receipt line, and beside the event and the note of a folded grid', () => {
+    const onReceipt = { ...inUse, onReceipt: true }
+    expect(readCell('more', '$home', onReceipt, inCash)).toMatchObject({
+      change: { walletId: 'home' },
+    })
+    const folded = { ...inUse, folded: true }
+    const row = { ...inHome, eventId: 'ramadan', note: 'paid $5' }
+    const text = cellText(row, 'more', folded)
+    expect(text).toBe('$Home_balance ^Ramadan_2026 ; paid $5')
+    expect(readCell('more', text, folded, row)).toMatchObject({
+      change: { walletId: 'home', eventId: 'ramadan', note: 'paid $5' },
+    })
+  })
+
+  it('is suggested, on a debt row too', () => {
+    const typed = typedName('more', '? $home_b', inUse)!
+    expect(typed).toMatchObject({ list: 'wallet', text: 'home b' })
+    expect(typed.completed('Home balance')).toBe('? $Home_balance')
+    expect(typedName('more', '$ca', { ...inUse, onlyWalletInMore: true })?.list).toBe('wallet')
   })
 })
 
@@ -1314,8 +1397,8 @@ describe('the quantity cells', () => {
   }
   const kilos = { ...nothing, quantity: 1210, unitId: 'kg' }
   const texts = (row: object) =>
-    (['qty', 'unit', 'size', 'per unit', 'quantity'] as const).map((field) =>
-      cellText({ ...baseRow, amount: -30_000, ...row }, field, withUnits),
+    (['qty', 'unit', 'quantity'] as const).map((field) =>
+      cellText({ ...baseRow, ...row }, field, withUnits),
     )
   const read = (field: Parameters<typeof readCell>[0], text: string, row = nothing as object) =>
     readCell(field, text, withUnits, { ...baseRow, ...row })
@@ -1345,7 +1428,7 @@ describe('the quantity cells', () => {
     ['1.2345', 'Use at most 3 decimals.'],
     ['abc', 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'],
     ['2 bag', 'No unit “bag”. Pick one, or choose Create unit …'],
-    ['2 pack soon', 'Only a quantity goes here, such as 2 pack (40 item).'],
+    ['2 pack soon', 'Only a quantity and a price per unit go here, such as 2 pack (40 item) *150.'],
     ['2 kg (40 item)', 'kg is a measure, and only a counted unit has a size.'],
   ])('refuses "%s" in Qty', (text, reason) => {
     expect(read('qty', text)).toEqual(refused(reason))
@@ -1452,50 +1535,31 @@ describe('the quantity cells', () => {
     expect(read('unit', 'kg')).toEqual(refused('Type a quantity on the row first.'))
   })
 
-  it('reads a size as a number and a unit, with or without the brackets', () => {
-    const size = kept({ sizeQuantity: 3000, sizeUnitId: 'kg' })
-    expect(read('size', '3 kg', packs)).toEqual(size)
-    expect(read('size', '(3kg)', packs)).toEqual(size)
-    expect(read('size', '', packs)).toEqual(kept({ sizeQuantity: null, sizeUnitId: null }))
-  })
+  it.each(['qty', 'quantity'] as const)(
+    'works out the amount in %s from a price per unit after the quantity',
+    (field) => {
+      expect(read(field, '1.21 kg *9.62')).toEqual(kept({ ...kilos, amount: 1164 }))
+      expect(read(field, '2 *100+50', packs)).toEqual(kept({ quantity: 2000, amount: 30_000 }))
+      expect(read(field, '2 pack (40 item) *150')).toEqual(kept({ ...packs, amount: 30_000 }))
+    },
+  )
 
-  it('refuses half a size, and any size on a row with no counted unit', () => {
-    expect(read('size', '40', packs)).toEqual(
-      refused('The size needs its own unit, such as (40 item).'),
-    )
-    expect(read('size', '40 bag', packs)).toEqual(
-      refused('No unit “bag”. Pick one, or choose Create unit …'),
-    )
-    const reason = 'A size needs a counted unit on the row, such as pack.'
-    expect(read('size', '40 item', kilos)).toEqual(refused(reason))
-    expect(read('size', '40 item', { ...nothing, quantity: 2000 })).toEqual(refused(reason))
-  })
-
-  it('works out the amount from a price in Per unit', () => {
-    expect(read('per unit', '9.62', kilos)).toEqual(kept({ amount: 1164 }))
-    expect(read('per unit', '100+50', packs)).toEqual(kept({ amount: 30_000 }))
-  })
-
-  it('refuses a price it cannot read, one that gives no amount, and any on a row with no quantity', () => {
-    expect(read('per unit', 'abc', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
-    expect(read('per unit', '0', kilos)).toEqual(
-      refused('Type a price that gives an amount above zero.'),
-    )
-    expect(read('per unit', '9.62')).toEqual(refused('Type a quantity on the row first.'))
-  })
-
-  it('stores nothing for an emptied Per unit, which is only worked out', () => {
-    expect(read('per unit', '', kilos)).toEqual(kept({}))
+  it.each([
+    ['2 kg *abc', 'Type a number, such as 1840.50.'],
+    ['2 kg *0', 'Type a price that gives an amount above zero.'],
+    ['2 kg *5 *6', 'Only a quantity and a price per unit go here, such as 2 pack (40 item) *150.'],
+  ])('refuses “%s” in Qty', (text, reason) => {
+    expect(read('qty', text)).toEqual(refused(reason))
   })
 
   it('does not take a price per unit in the amount', () => {
     expect(read('amount', '*9.62', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
   })
 
-  it('shows each part in its own cell, and the whole in the details', () => {
-    expect(texts(packs)).toEqual(['2', 'pack', '40 item', '150.00', '2 pack (40 item)'])
-    expect(texts(nothing)).toEqual(['', '', '', '', ''])
-    expect(texts({ ...kilos, amount: null })).toEqual(['1.21', 'kg', '', '', '1.21 kg'])
+  it('shows the number and the unit in their cells, and the whole in the details', () => {
+    expect(texts(packs)).toEqual(['2', 'pack', '2 pack (40 item)'])
+    expect(texts(nothing)).toEqual(['', '', ''])
+    expect(texts(kilos)).toEqual(['1.21', 'kg', '1.21 kg'])
   })
 
   it.each([
@@ -1505,8 +1569,6 @@ describe('the quantity cells', () => {
     ['qty', '2 box (40 it)', 'it', '2 box (40 pack)'],
     ['quantity', '2 pa', 'pa', '2 pack'],
     ['unit', 'pa', 'pa', 'pack'],
-    ['size', '40 pa', 'pa', '40 pack'],
-    ['size', '(40 pa', 'pa', '(40 pack)'],
   ] as const)('suggests units in %s for "%s"', (field, text, name, completed) => {
     const typed = typedName(field, text, withUnits)
     expect(typed).toMatchObject({ list: 'unit', text: name })
@@ -1517,8 +1579,6 @@ describe('the quantity cells', () => {
     ['qty', '2'],
     ['qty', 'pa'],
     ['qty', '2 kg pa'],
-    ['size', '40'],
-    ['per unit', '9'],
   ] as const)('suggests nothing in %s for "%s"', (field, text) => {
     expect(typedName(field, text, withUnits)).toBeUndefined()
   })
@@ -1554,8 +1614,8 @@ describe('the cells of a debt transaction', () => {
 
   it('suggest no shop and no event in More', () => {
     const folded = { ...lists, folded: true }
-    expect(typedName('more', '^ram', { ...folded, noNamesInMore: true })).toBeUndefined()
-    expect(typedName('more', 'shop:ak', { ...folded, noNamesInMore: true })).toBeUndefined()
+    expect(typedName('more', '^ram', { ...folded, onlyWalletInMore: true })).toBeUndefined()
+    expect(typedName('more', 'shop:ak', { ...folded, onlyWalletInMore: true })).toBeUndefined()
   })
 
   it('hold exactly one person', () => {

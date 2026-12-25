@@ -1,20 +1,18 @@
 import type { ComponentProps } from 'react'
-import { cn } from '@/shared/lib/cn'
-import { formatAmount } from '@/shared/money/money'
 import { rejectionKey, type GridRow } from '../logic/cell-value'
-import { storedLook } from '../logic/column-looks'
 import { signedAmount } from '@/shared/money/amount-text'
 import { transferCells, transferCellText } from '../logic/transfer-cells'
 import { walletsOf, type Transfer } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
 import type { EnteredRow } from './entered-row'
 import { GridCell } from './grid-cell'
+import { RowMarks } from './row-marks'
 
 interface TransferEnteredRowProps extends Omit<ComponentProps<typeof EnteredRow>, 'look'> {
   row: GridRow & { transfer: Transfer }
 }
 
-/** The same columns as any row, with the two wallets over those from the item to Last. */
+/** The same columns as any row, with the two wallets over those before the amount. */
 export function TransferEnteredRow({
   row,
   columns,
@@ -29,24 +27,20 @@ export function TransferEnteredRow({
   const editing = useGrid((state) => state.editing)
   const rejected = useGrid((state) => state.rejected)
   const { transfer } = row
-  const { out, into, fee } = transfer
-  const { from, to } = walletsOf(transfer, lists.wallets)
+  const { from, to, isExchange } = walletsOf(transfer, lists.wallets)
   const refused = Object.values(transferCells).some((cell) => rejected[rejectionKey(row.id, cell)])
   const beforeAmount = columns.findIndex(({ field }) => field === 'amount')
   return (
     <tr data-row={row.id} className="h-10 border-b border-edge">
       <td
         role="gridcell"
-        // One more for Last.
-        colSpan={beforeAmount + 1}
+        colSpan={beforeAmount}
         title={`Transfer ${from.name} → ${to.name}`}
         className="border-r border-edge px-1 lg:max-w-0"
       >
-        <span className="block truncate">
-          <span className="font-semibold">Transfer</span>{' '}
-          <span className="text-muted">
-            {from.name} → {to.name}
-          </span>
+        <span className="block truncate leading-4 font-semibold">Transfer</span>{' '}
+        <span className="block truncate text-xs leading-4 text-muted">
+          {from.name} → {to.name}
         </span>
       </td>
       {columns.slice(beforeAmount).map(({ field, col }) => {
@@ -67,33 +61,21 @@ export function TransferEnteredRow({
             editing={isSelected ? editing : undefined}
             rejection={rejected[rejectionKey(row.id, cell)]}
             text={transferCellText(transfer, cell, lists)}
+            below={
+              field === 'amount' && isExchange
+                ? signedAmount(transfer.into.amount, to.currency)
+                : undefined
+            }
             look={undefined}
             currency={from.currency}
-            lists={{ ...editorLists, noNamesInMore: true }}
+            lists={{ ...editorLists, onlyWalletInMore: true }}
             proposal={undefined}
             onEnd={(end, key) => onEnd(field, end, key)}
             focusRef={focusRef}
           />
         )
       })}
-      <td className={cn('px-1', storedLook)}>
-        <span className="flex items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap">
-          {refused && (
-            <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
-          )}
-          <span className="min-w-0 py-0.5 text-right leading-4 tabular-nums">
-            <span className="block truncate">{signedAmount(out.amount, from.currency)}</span>
-            <span className="block truncate text-good">
-              {signedAmount(into.amount, to.currency)}
-            </span>
-            {fee && (
-              <span className="block truncate text-xs text-muted">
-                fee {formatAmount(-fee.amount, from.currency)} {from.currency}
-              </span>
-            )}
-          </span>
-        </span>
-      </td>
+      <RowMarks row={row} refused={refused} />
     </tr>
   )
 }

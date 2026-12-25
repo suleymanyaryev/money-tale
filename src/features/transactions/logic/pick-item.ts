@@ -15,6 +15,7 @@ export interface RowValues extends Pick<QuantityOrNone, 'quantity' | 'unitId'> {
   itemId: string | null
   productId: string | null
   categoryId: string | null
+  walletId?: string
   /** Of a saved row, whether its rate was typed. */
   rateTyped?: boolean
 }

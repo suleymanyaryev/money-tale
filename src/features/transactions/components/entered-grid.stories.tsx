@@ -1,4 +1,4 @@
-import { expect, mocked, userEvent } from 'storybook/test'
+import { expect, mocked, userEvent, within } from 'storybook/test'
 import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { CategoryLook } from '../logic/category-looks'
@@ -45,11 +45,32 @@ const neverSideways = async (grid: HTMLElement) => {
   await expect(scroller.scrollWidth).toBe(scroller.clientWidth)
 }
 
+/** The last named column of each row stands under its head, whatever the row spans. */
+async function linesUp(grid: HTMLElement) {
+  const head = within(grid).getByRole('columnheader', { name: 'More' }).getBoundingClientRect()
+  for (const one of within(grid).getAllByRole('row').slice(1)) {
+    const { left, right } = within(one).getAllByRole('gridcell').at(-1)!.getBoundingClientRect()
+    await expect([left, right]).toEqual([head.left, head.right])
+  }
+}
+
+async function isWhole(shown: HTMLElement) {
+  const box = shown.closest('.truncate')!
+  await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth)
+}
+
+async function rowsAreEven(grid: HTMLElement) {
+  for (const one of within(grid).getAllByRole('row').slice(1)) {
+    await expect(one.getBoundingClientRect().height).toBe(40)
+  }
+}
+
 const meta = preview.meta({
   component: EnteredGrid,
   args: {
     today: '2026-12-21',
     date: '2026-12-18',
+    walletId: 'cash',
     rows: [
       row('a', {}),
       row('b', { amount: 900_000, categoryId: 'salary', itemId: null, note: '' }),
@@ -113,6 +134,7 @@ export const SavedRows = meta.story({
     await expect(canvas.getByText('date:2026-12-17 ?')).toBeVisible()
     await expect(canvas.queryByText('date:2026-12-18')).toBeNull()
     await expect(canvas.getByText('to finish')).toBeVisible()
+    await expect(canvas.getAllByText('−20.00 TMT')).toHaveLength(2)
   },
 })
 
@@ -174,7 +196,7 @@ export const ATransfer = meta.story({
     ).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '> $Home_balance' })).toBeVisible()
     await expect(canvas.getByText('−520.00 TMT')).toBeVisible()
-    await expect(canvas.getByText('+520.00 TMT')).toBeVisible()
+    await linesUp(canvas.getByRole('grid'))
     await neverSideways(canvas.getByRole('grid'))
   },
 })
@@ -182,10 +204,12 @@ export const ATransfer = meta.story({
 export const AnExchangeWithAFee = meta.story({
   args: { rows: [exchange, row('a', {})] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('gridcell', { name: '> $Cash = 1950.00 fee:5.00' })).toBeVisible()
+    await expect(
+      canvas.getByRole('gridcell', { name: '$Dollars > $Cash = 1950.00 fee:5.00' }),
+    ).toBeVisible()
     await expect(canvas.getByText('−100.00 USD')).toBeVisible()
     await expect(canvas.getByText('+1,950.00 TMT')).toBeVisible()
-    await expect(canvas.getByText('fee 5.00 USD')).toBeVisible()
+    await rowsAreEven(canvas.getByRole('grid'))
     await neverSideways(canvas.getByRole('grid'))
   },
 })
@@ -233,9 +257,10 @@ export const DebtTransactions = meta.story({
   args: { rows: [lent, gotBack, row('a', { ...packs, amount: -30_000 })] },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('gridcell', { name: 'Debt' })).toHaveLength(2)
-    await expect(canvas.getByRole('gridcell', { name: '−500.00' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '−500.00 TMT' })).toBeVisible()
     await expect(canvas.getByText('+1,950.00 TMT')).toBeVisible()
     await expect(canvas.getByText('orig:100.00usd date:2026-12-17')).toBeVisible()
+    await linesUp(canvas.getByRole('grid'))
     await neverSideways(canvas.getByRole('grid'))
   },
 })
@@ -301,9 +326,56 @@ export const EditingWithSuggestions = meta.story({
 })
 
 export const WithAProduct = meta.story({
-  args: { rows: [row('a', { itemId: 'powder', productId: 'persil' })] },
+  args: {
+    rows: [row('a', { itemId: 'powder', productId: 'persil' }), row('b', { itemId: 'powder' })],
+  },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('gridcell', { name: 'Persil 3kg Washing powder' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: 'Washing powder Persil 3kg' })).toBeVisible()
+    const item = canvas.getAllByText('Washing powder')[0]!.getBoundingClientRect()
+    const product = canvas.getByText('Persil 3kg').getBoundingClientRect()
+    await expect(product.top).toBeGreaterThanOrEqual(item.bottom)
+    await rowsAreEven(canvas.getByRole('grid'))
+  },
+})
+
+export const InAnotherWallet = meta.story({
+  args: { rows: [row('a', { walletId: 'home', toFinish: true }), row('b', {})] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('gridcell', { name: /^\$Home_balance \?/ })).toBeVisible()
+    await expect(canvas.getAllByText(/\$/)).toHaveLength(1)
+  },
+})
+
+export const EveryMark = meta.story({
+  args: {
+    rows: [
+      row('saved', {}),
+      row('to finish', { toFinish: true }),
+      row('refund', { amount: 1200, refund: true }),
+      row('not kept', {}),
+      row('not saved', { saved: false, amount: null }),
+      row('three', { amount: 1200, refund: true, toFinish: true }),
+      row('two', { saved: false, amount: null }),
+    ],
+  },
+  beforeEach: () => {
+    const refused = { text: '1.234', reason: 'Use at most 2 decimals.' }
+    useGrid.setState({
+      rejected: { 'not kept:amount': refused, 'three:amount': refused, 'two:amount': refused },
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByText('to finish')).toHaveLength(2)
+    await expect(canvas.getAllByText('refund')).toHaveLength(2)
+    await expect(canvas.getAllByText('not kept')).toHaveLength(3)
+    await expect(canvas.getAllByText('not saved')).toHaveLength(2)
+    const marks = canvas.getAllByRole('row').map((one) => one.lastElementChild!)
+    await expect(marks[1]!.textContent).toBe('')
+    // Those of a new row with a refused value, which are the widest pair.
+    const pair = marks.at(-1)!
+    await expect(pair.firstElementChild!.scrollHeight).toBe(pair.firstElementChild!.clientHeight)
+    await rowsAreEven(canvas.getByRole('grid'))
+    await neverSideways(canvas.getByRole('grid'))
   },
 })
 
@@ -345,36 +417,9 @@ export const WithQuantities = meta.story({
     ],
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByRole('gridcell', { name: '40 item' })).toHaveLength(2)
-    await expect(canvas.getByRole('gridcell', { name: '150.00' })).toBeVisible()
-    await expect(canvas.getByRole('gridcell', { name: '9.62' })).toBeVisible()
-  },
-})
-
-const kilo = { quantity: 1000, unitId: 'kg' }
-
-export const DearerCheaperAndNothingToCompare = meta.story({
-  args: {
-    rows: [
-      row('dearer', { ...kilo, amount: -966 }),
-      row('cheaper', { ...kilo, amount: -828 }),
-      row('equal', { ...kilo, amount: -920 }),
-      row('grams', { quantity: 500_000, unitId: 'g', amount: -506 }),
-      row('packs', { ...packs, amount: -30_000 }),
-      row('no quantity', {}),
-    ],
-  },
-  beforeEach: () => {
-    mocked(useLiveQuery).mockReturnValue([bought()])
-    useGrid.setState({ selected: { rowId: 'dearer', col: gridFields.indexOf('amount') } })
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('gridcell', { name: '9.20 ▲ 5 %' })).toBeVisible()
-    await expect(canvas.getByRole('gridcell', { name: '9.20 ▼ 10 %' })).toBeVisible()
-    await expect(canvas.getByRole('gridcell', { name: '9.20 =' })).toBeVisible()
-    await expect(canvas.getByRole('gridcell', { name: '9.20/kg ▲ 10 %' })).toBeVisible()
-    await expect(canvas.getAllByTitle(/, Ak gaya, 12 Dec$/)).toHaveLength(4)
-    await expect(canvas.getByText('Last bought: 9.20/kg ▲ 5 %, Ak gaya, 12 Dec')).toBeVisible()
+    await expect(canvas.getAllByRole('gridcell', { name: 'pack' })).toHaveLength(2)
+    await expect(canvas.getByRole('gridcell', { name: '1.21' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '−11.64 TMT' })).toBeVisible()
   },
 })
 
@@ -418,13 +463,6 @@ const full = {
   toFinish: true,
 }
 
-const longPrices = () => {
-  mocked(useLiveQuery).mockReturnValue([
-    bought({ ...packs, itemId: 'long', amount: -50_000_000 }),
-    bought(),
-  ])
-}
-
 export const ANarrowPane = meta.story({
   args: {
     rows: [
@@ -437,7 +475,6 @@ export const ANarrowPane = meta.story({
       { id: 'long', name: 'Labneh cheese with olive oil and herbs' },
     ],
   },
-  beforeEach: longPrices,
   decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('columnheader', { name: 'Event' })).toBeNull()
@@ -445,20 +482,29 @@ export const ANarrowPane = meta.story({
     await expect(
       canvas.getByText('^Ramadan_2026 shop:Ak_gaya ? ; for the guests who come on Friday'),
     ).toBeVisible()
-    await expect(canvas.getByText(/^250,000\.00/)).toBeVisible()
+    await isWhole(canvas.getByText('−1,234,567.89 TMT'))
     await neverSideways(canvas.getByRole('grid'))
   },
 })
 
 export const ANarrowPaneOnAReceipt = meta.story({
   args: { ...ANarrowPane.input.args, onReceipt: true },
-  beforeEach: longPrices,
   decorators: [(Story) => <div className="w-[456px]">{Story()}</div>],
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^250,000\.00/)).toBeVisible()
+    await isWhole(canvas.getByText('−1,234,567.89 TMT'))
     await neverSideways(canvas.getByRole('grid'))
   },
 })
+
+const narrow = {
+  decorators: [(Story: () => React.JSX.Element) => <div className="w-[600px]">{Story()}</div>],
+}
+
+export const InAnotherWalletInANarrowPane = InAnotherWallet.extend(narrow)
+
+export const EveryMarkInANarrowPane = EveryMark.extend(narrow)
+
+export const WithAProductInANarrowPane = WithAProduct.extend(narrow)
 
 export const TransfersInANarrowPane = meta.story({
   args: {
@@ -476,7 +522,7 @@ export const TransfersInANarrowPane = meta.story({
   },
   decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^> .* ; exchanged at the bazaar$/)).toBeVisible()
+    await expect(canvas.getByText(/^\$Dollars > .* ; exchanged at the bazaar$/)).toBeVisible()
     await neverSideways(canvas.getByRole('grid'))
   },
 })

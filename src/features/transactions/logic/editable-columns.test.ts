@@ -12,8 +12,8 @@ const walked = (isFolded: boolean) =>
 
 describe('the cells of a debt row', () => {
   it('are those a debt transaction has, and the keys pass over the others', () => {
-    expect(walked(false)).toEqual(['amount', 'wallet', 'people', 'tags', 'note', 'more'])
-    expect(walked(true)).toEqual(['amount', 'wallet', 'people', 'tags', 'more'])
+    expect(walked(false)).toEqual(['amount', 'people', 'tags', 'note', 'more'])
+    expect(walked(true)).toEqual(['amount', 'people', 'tags', 'more'])
   })
 
   it('are all there on an ordinary row, and fewer on a transfer', () => {
@@ -22,7 +22,6 @@ describe('the cells of a debt row', () => {
     const transfer = transferRow(transferOf([outHalf, { ...outHalf, id: 'into', amount: 52_000 }]))
     expect(editableColumns(transfer, columns).map(({ field }) => field)).toEqual([
       'amount',
-      'wallet',
       'tags',
       'note',
       'more',

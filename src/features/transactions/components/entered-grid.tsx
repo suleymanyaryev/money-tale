@@ -25,13 +25,14 @@ import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { EnteredHead } from './entered-head'
 import { EnteredRow } from './entered-row'
-import { LastBought } from './last-bought'
 import { TransferEnteredRow } from './transfer-entered-row'
 
 interface EnteredGridProps {
   today: string
   /** The date of the add pane, or of the open receipt. */
   date: string
+  /** The wallet of a new entry, or of the open receipt. */
+  walletId: string
   /** The rows are those of the open receipt. */
   onReceipt?: boolean
   rows: GridRow[]
@@ -48,6 +49,7 @@ interface EnteredGridProps {
 export function EnteredGrid({
   today,
   date,
+  walletId,
   onReceipt = false,
   rows,
   looks,
@@ -132,6 +134,7 @@ export function EnteredGrid({
       rates,
       today,
       enteredDate: date,
+      walletInUseId: walletId,
       onReceipt,
       folded,
       items,
@@ -226,16 +229,6 @@ export function EnteredGrid({
           </tbody>
         </table>
       </ScrollArea>
-      {/* It keeps its place with nothing to say, so the grid keeps its height. */}
-      <p className="min-h-5 px-5 pt-1 text-xs text-muted">
-        {selectedRow !== -1 && (
-          <LastBought
-            row={rows[selectedRow]!}
-            names={names}
-            currency={listsFor(rows[selectedRow]!).currency}
-          />
-        )}
-      </p>
       {reason && (
         <p role="status" className="px-5 pt-1 text-xs font-semibold text-danger">
           Not kept. {reason}

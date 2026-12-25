@@ -7,7 +7,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   const food = page.getByRole('button', { name: /^Food Cash −8.00 TMT/ })
   const lastAmount = page
     .getByRole('grid', { name: 'Just entered' })
-    .getByRole('gridcell', { name: '13.00', exact: true })
+    .getByRole('gridcell', { name: '−13.00 TMT', exact: true })
   const tabs = context.pages().length
   await page.goto(app.url)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
@@ -46,10 +46,10 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(grid.getByRole('row')).toHaveCount(3)
   await prefix(page, '2')
   await page.keyboard.press('j')
-  for (let cell = 0; cell < 5; cell++) {
+  for (let cell = 0; cell < 3; cell++) {
     await page.keyboard.press('ArrowRight')
   }
-  await expect(grid.getByRole('gridcell', { name: '12.00', exact: true })).toBeFocused()
+  await expect(grid.getByRole('gridcell', { name: '−12.00 TMT', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Edit amount')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')

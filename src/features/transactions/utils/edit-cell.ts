@@ -221,8 +221,8 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     ...(typed.unitId !== undefined && { unitFilled }),
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
     // goes with a wallet of another currency.
-    ...(typed.rate && { walletId: row.walletId }),
-    ...(wallet && wallet.currency !== currencyBefore && { rate: null }),
+    ...(typed.rate && { walletId }),
+    ...(!typed.rate && wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {
     useEntered.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
