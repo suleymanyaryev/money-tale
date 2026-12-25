@@ -7,7 +7,9 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
 } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { shortcutLabel } from '@/shared/commands/shortcut'
+import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
@@ -16,6 +18,7 @@ import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestion
 import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
 import { dayHeading } from '../logic/days'
+import { examplesKey } from '../logic/form-keys'
 import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
@@ -90,6 +93,7 @@ export function QuickLine({
   const [examplesOpen, setExamplesOpen] = useState(false)
   const batchIsEmpty = useBatch((state) => state.ids.length === 0)
   const offersExamples = batchIsEmpty && !receipt && text === ''
+  const examplesRef = useButtonCommand<HTMLButtonElement>(examplesKey, offersExamples)
   const read = (line: string) =>
     readQuickLine({
       text: line,
@@ -418,12 +422,13 @@ export function QuickLine({
             </p>
             {offersExamples && (
               <button
+                ref={examplesRef}
                 type="button"
                 aria-expanded={examplesOpen}
                 onClick={() => setExamplesOpen(!examplesOpen)}
-                className="shrink-0 text-xs text-anchor underline"
+                className="relative shrink-0 pr-1.5 text-xs text-anchor underline"
               >
-                Examples
+                Examples <KeyPill command={examplesKey.id} place="right" />
               </button>
             )}
           </div>

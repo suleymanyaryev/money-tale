@@ -359,7 +359,7 @@ describe('the keys of the page', () => {
         ({ shortcut, shortcutPage }) => shortcut?.startsWith('prefix') && shortcutPage === '/',
       )
       .map(({ shortcut }) => shortcut!.slice('prefix '.length))
-    expect(keys.join(' ')).toBe('y n r k o p v v [ ] a x e x x z h g z')
+    expect(keys.join(' ')).toBe('y n r k o p v v [ ] a x e x x z h g z h')
   })
 
   it('step the month with [ and ] from any pane', () => {

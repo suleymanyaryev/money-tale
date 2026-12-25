@@ -12,7 +12,7 @@ import { useReceiptTargets } from './hooks/use-receipt-targets'
 import { useTransactions } from './hooks/use-transactions'
 import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
-import { clearSearchKey, deselectRefusedKey, emptyFieldKey } from './logic/form-keys'
+import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
 import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
@@ -347,7 +347,9 @@ export function useTransactionsCommands() {
         usable: onPage && selecting && !searchFormOpen,
         run: leaveSelection,
       },
-      ...[emptyFieldKey, deselectRefusedKey, clearSearchKey].map((key) => onlyListed(key)),
+      ...[emptyFieldKey, deselectRefusedKey, clearSearchKey, examplesKey].map((key) =>
+        onlyListed(key),
+      ),
     ]
   }, [
     addableId,

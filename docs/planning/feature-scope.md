@@ -247,7 +247,7 @@ Rules:
 
 ## Moving by keyboard
 
-- Every **Page** is split into numbered **Panes**. One pane is always the active one, and it is marked.
+- Every **Page** is split into numbered **Panes**. One pane is always the active one. A border marks it while two or more panes can take the keyboard.
 - The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. Every action of a pane has such a key, except submitting or cancelling a form. While the app is armed it lists the keys that work and shows each one on its button.
 - The prefix works the same while typing in a field.
 - A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
@@ -314,7 +314,7 @@ Suggestions:
 - Products and items are suggested together, in groups, a product with its item and its usual unit and size.
 - The last price shows inside the quick line, after the typed text. Tab takes the proposed amount when no suggestions are open; an empty amount cell suggests it too.
 - In the quick line, Enter saves every line and Shift+Enter breaks the line at the cursor, also while suggestions are open.
-- "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed.
+- "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed. `prefix h` shows and hides them.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
 - A grid cell, the "More" cell, the header fields of a receipt and the change form of a **Selection** follow the name rules of the quick line: keeping an unknown item, person, tag, event or shop creates it, and a message says what was created; while a name is highlighted, Enter takes it and creates nothing; a category or a wallet is also found by a start of its name that fits only one. In the change form, removing a tag or a person creates nothing. The search creates nothing.

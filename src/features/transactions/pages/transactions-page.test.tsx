@@ -3447,6 +3447,19 @@ describe('the example lines', () => {
     expect(examples()).toBeNull()
   })
 
+  it('open and close with prefix h from the quick line, which keeps the keyboard', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(quickLine())
+
+    await user.keyboard('{Control>}b{/Control}h')
+    expect(examples()).toBeTruthy()
+    expect(quickLine().matches(':focus')).toBe(true)
+
+    await user.keyboard('{Control>}b{/Control}h')
+    expect(examples()).toBeNull()
+  })
+
   it('go away once something is typed, and stay closed once it is deleted', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
