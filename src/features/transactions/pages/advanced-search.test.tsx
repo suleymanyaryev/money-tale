@@ -1,4 +1,5 @@
 import {
+  type User,
   comeBack,
   field,
   focused,
@@ -350,6 +351,44 @@ describe('a search from the form with one wallet shown', () => {
     await user.click(within(form()!).getByRole('button', { name: 'Remove Cash' }))
     await user.type(field('Text'), 'airport')
     expect(lineChips()).toEqual(['to finish', '“airport”'])
+  })
+
+  it.each([
+    ['Date from', '2026-10', '{Backspace}', '1', 'from:2026-11'],
+    ['Amount from', '5', '{Backspace}', '7', '>7'],
+    ['Text', 'a', '{ArrowLeft}{Backspace}', 'b', '“b”'],
+  ])(
+    'does not get the removed chip back while the only filter, %s, is retyped',
+    async (name, typed, erased, retyped, chip) => {
+      const { user } = await openForm(name)
+      await user.keyboard(typed)
+      await user.click(within(form()!).getByRole('button', { name: 'Remove Cash' }))
+      await user.click(field(name))
+      await user.keyboard(erased)
+      expect(lineChips()).toEqual([])
+      await user.keyboard(retyped)
+      expect(lineChips()).toEqual([chip])
+    },
+  )
+
+  it.each([
+    ['"Clear all"', (user: User) => user.click(screen.getByRole('button', { name: 'Clear all' }))],
+    [
+      'leaving it with no filters',
+      async (user: User) => {
+        await user.keyboard('{ArrowLeft}{Backspace}{Escape}')
+        await user.keyboard(`${prefix}\\`)
+      },
+    ],
+  ])('gets the removed chip again after %s', async (_name, end) => {
+    const { user } = await openForm()
+    await user.keyboard('airport')
+    await user.click(within(form()!).getByRole('button', { name: 'Remove Cash' }))
+    await user.click(field('Text'))
+    await end(user)
+    expect(lineChips()).toEqual([])
+    await user.type(field('Text'), 'station')
+    expect(lineChips()).toEqual(['$Cash', '“station”'])
   })
 
   it('starts there again after "Clear all", and not with what is no filter', async () => {

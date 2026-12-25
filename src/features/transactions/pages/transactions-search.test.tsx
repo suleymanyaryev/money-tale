@@ -491,6 +491,17 @@ describe('a search with one wallet shown', () => {
     expect(listed()).toEqual(['hotel'])
   })
 
+  it('does not get the removed chip back while the only word is retyped, but after the line is left', async () => {
+    const { user } = await search('airport')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    await user.clear(line())
+    await user.keyboard('station')
+    expect(chipTexts()).toEqual([])
+    await user.keyboard('{Escape}{Escape}')
+    await comeBack(user, 'station')
+    expect(chipTexts()).toEqual(['$Cash'])
+  })
+
   it('gets the chip again when the next search starts', async () => {
     const { user } = await search('airport{Enter}')
     await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
@@ -500,6 +511,16 @@ describe('a search with one wallet shown', () => {
     expect(chipTexts()).toEqual([])
     await comeBack(user, 'station{Enter}')
     expect(chipTexts()).toEqual(['$Cash', '“station”'])
+  })
+
+  it('gets the chip again after a link to the page has dropped the filters', async () => {
+    const { user, router } = await search('airport{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    await user.keyboard('{Escape}{Escape}')
+    await act(() => router.navigate({ to: '/' }))
+    expect(chipTexts()).toEqual([])
+    await comeBack(user, 'station')
+    expect(chipTexts()).toEqual(['$Cash'])
   })
 
   it.each(['airport', '/taxi ', '/taxi', '>5'])(

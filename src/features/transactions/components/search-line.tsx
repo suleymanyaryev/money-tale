@@ -17,7 +17,12 @@ import { readSearchLine, withName } from '../logic/search-line'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
 import { focusLastChip } from '../utils/chip-keys'
-import { closeAdvancedSearch, leaveSearch, openAdvancedSearch } from '../utils/open-search'
+import {
+  closeAdvancedSearch,
+  endEmptySearch,
+  leaveSearch,
+  openAdvancedSearch,
+} from '../utils/open-search'
 import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
@@ -130,10 +135,11 @@ export function SearchLine({ filters, base, lists, edit }: SearchLineProps) {
     if (!line.contains(event.relatedTarget) && !line.contains(document.activeElement)) {
       typedRef.current = []
     }
+    endEmptySearch(event)
   }
 
   return (
-    <search data-chips onBlur={onLeave} className="group/search relative grid gap-1.5">
+    <search data-search data-chips onBlur={onLeave} className="group/search relative grid gap-1.5">
       <div className="relative">
         <Search
           size={15}

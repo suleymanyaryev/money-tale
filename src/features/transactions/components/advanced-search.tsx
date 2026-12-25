@@ -11,7 +11,7 @@ import {
   type NamedField,
 } from '../logic/filters'
 import { clearSearchKey } from '../logic/form-keys'
-import { closeAdvancedSearch } from '../utils/open-search'
+import { closeAdvancedSearch, endEmptySearch } from '../utils/open-search'
 import { FormRow } from './form-row'
 import { LimitFilter } from './limit-filter'
 import { NameFilter } from './name-filter'
@@ -42,6 +42,7 @@ export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearch
 
   return (
     <form
+      data-search
       onSubmit={(event) => {
         event.preventDefault()
         closeAdvancedSearch()
@@ -54,6 +55,7 @@ export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearch
         event.preventDefault()
         closeAdvancedSearch()
       }}
+      onBlur={endEmptySearch}
       className="grid max-w-[640px] gap-2.5 text-[13px]"
     >
       <div className="border-b border-edge pb-2">

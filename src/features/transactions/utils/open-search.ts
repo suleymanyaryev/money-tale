@@ -1,3 +1,4 @@
+import type { FocusEvent } from 'react'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
@@ -15,6 +16,18 @@ export function openSearch() {
 export function leaveSearch() {
   focusListBox()
   useSearchLine.setState({ toList: true })
+}
+
+/** `[data-search]` is around the line, and around the advanced search. */
+export const isInSearch = (element: Element | null) =>
+  element !== null && element.matches('[data-search] *')
+
+export function endEmptySearch({ relatedTarget }: FocusEvent) {
+  // A window losing the focus leaves the field the active element.
+  const goesTo = relatedTarget ?? document.activeElement
+  if (useSearchLine.getState().applied.length === 0 && !isInSearch(goesTo)) {
+    useSearchLine.setState({ started: false })
+  }
 }
 
 export function openAdvancedSearch() {

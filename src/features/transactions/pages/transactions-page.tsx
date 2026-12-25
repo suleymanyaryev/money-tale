@@ -98,7 +98,7 @@ export function TransactionsPage() {
     shop: shops ?? [],
     wallet: wallets ?? [],
   }
-  const { matches, filters, base, edit, applied, editApplied } = useTransactionSearch(
+  const { matches, filters, base, edit, applied, editApplied, clear } = useTransactionSearch(
     lists,
     shownWallet?.id,
   )
@@ -209,7 +209,7 @@ export function TransactionsPage() {
               isSettled={listed.isSettled}
               selection={new Set(selected.map(({ id }) => id))}
               onClearSearch={() => {
-                void edit([])
+                clear()
                 leaveSearch()
               }}
               allWallets={walletsById}
@@ -272,7 +272,7 @@ export function TransactionsPage() {
             filters={applied}
             lists={lists}
             edit={(next) => void editApplied(next)}
-            onClear={() => void edit([])}
+            onClear={clear}
           />
         )}
         {shows === 'selection' && (
