@@ -1,4 +1,5 @@
 import { useId, type Ref } from 'react'
+import { cn } from '@/shared/lib/cn'
 import type { SelectOption, SelectProps } from './options'
 
 const nativeOption = ({ value, label }: SelectOption) => (
@@ -8,20 +9,25 @@ const nativeOption = ({ value, label }: SelectOption) => (
 )
 
 export function NativeSelect({
+  id,
   label,
+  hideLabel,
   options,
   placeholder,
   onChange,
   ref,
   ...props
 }: SelectProps) {
-  const id = useId()
+  const ownId = useId()
+  const controlId = id ?? ownId
   return (
     <div className="grid gap-1">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={controlId} className={cn(hideLabel && 'sr-only')}>
+        {label}
+      </label>
       {/* eslint-disable-next-line no-restricted-syntax -- The one place that draws the select of a phone. */}
       <select
-        id={id}
+        id={controlId}
         ref={ref as Ref<HTMLSelectElement>}
         onChange={(event) => onChange(event.target.value)}
         className="min-h-11 min-w-0 rounded-ui border border-field bg-surface px-2 aria-invalid:border-danger"

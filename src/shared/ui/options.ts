@@ -28,5 +28,8 @@ export interface SelectControl {
 }
 
 export interface SelectProps extends SelectControl {
+  id?: string
+  /** The label then only names the control. */
+  hideLabel?: boolean
   options: (SelectOption | SelectGroup)[]
 }

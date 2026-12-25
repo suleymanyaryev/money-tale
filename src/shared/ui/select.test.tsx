@@ -273,3 +273,23 @@ it('shows the second text of an option of a Select', async () => {
   const card = await screen.findByRole('option', { name: /Card/ })
   expect(card.textContent).toBe('Card 8,615.50 TMT')
 })
+
+it.each(['desktop', 'phone'])(
+  'is found by its id and by a label that is not drawn, on a %s',
+  (width) => {
+    if (width === 'phone') {
+      asPhone()
+    }
+    render(
+      <Select
+        id="wallet"
+        label="Wallet"
+        hideLabel
+        options={options}
+        value=""
+        onChange={() => {}}
+      />,
+    )
+    expect(screen.getByRole('combobox', { name: 'Wallet' }).id).toBe('wallet')
+  },
+)
