@@ -32,7 +32,7 @@ const tags = [
   { id: 'home-ag', name: 'home-ag' },
   { id: 'my-tag', name: 'My tag' },
 ]
-const events = [{ id: 'ramadan', name: 'Ramadan 2026', startDate: null, endDate: null }]
+const events = [{ id: 'ramadan', name: 'Ramadan 2026' }]
 const shops = [{ id: 'ak-gaya', name: 'Ak gaya' }]
 const units = [
   { id: 'kg', name: 'kg' },
