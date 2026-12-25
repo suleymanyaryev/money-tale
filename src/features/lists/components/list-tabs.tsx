@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { useTabRow } from '../stores/tab-row'
 import { listTabs, type List } from '../utils/lists'
 
@@ -31,19 +32,22 @@ export function ListTabs({ openTab }: { openTab: List['to'] }) {
     <nav
       aria-label="Lists"
       onKeyDown={openNeighbour}
-      className="mt-3 grid grid-cols-5 rounded-ui border border-field bg-surface p-0.5 text-center"
+      className="relative mt-3 grid grid-cols-5 rounded-ui border border-field bg-surface p-0.5 text-center"
     >
-      {listTabs.map(({ to, title }) => (
+      {listTabs.map(({ to, title, commandId }) => (
         <Link
           key={to}
           to={to}
           tabIndex={to === openTab ? 0 : -1}
           onClick={(event) => keepKeyboardOnRow(event, to)}
-          className="rounded-md py-1 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
+          className="relative rounded-md py-1 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent"
         >
           {title}
+          <KeyPill command={commandId} place="top" />
         </Link>
       ))}
+      <KeyPill command="previous-list" place="left" />
+      <KeyPill command="next-list" place="right" />
     </nav>
   )
 }

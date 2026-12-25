@@ -1,10 +1,11 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { allCommands, usableCommands, useCommandStore } from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
 import { useMergeSelect } from './stores/merge-select'
+import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
 const stored = vi.hoisted(() => ({ items: [] as unknown[] }))
@@ -37,24 +38,29 @@ beforeEach(() => {
   useUndoStore.setState({ message: undefined })
   useMergeSelect.setState({ itemId: undefined, focusRequest: 0 })
   useChosenItem.setState({ chosen: undefined })
+  useFocusedProduct.setState({ focused: undefined })
 })
 
 const find = (title: string) => {
   renderHook(() => useItemCommands())
-  return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
+  return usableCommands(useCommandStore.getState().groups).find(
+    (command) => command.title === title,
+  )
 }
 
 it('opens the Merge into select of the chosen item with Merge item', () => {
   useChosenItem.setState({ chosen: 'apple' })
   const command = find('Merge item')
-  expect(command?.shortcut).toBeUndefined()
+  expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/items' })
   command?.run()
   expect(useMergeSelect.getState().itemId).toBe('apple')
 })
 
 it('deletes the chosen item with Delete item, and offers Undo', async () => {
   useChosenItem.setState({ chosen: 'apple' })
-  find('Delete item')?.run()
+  const command = find('Delete item')
+  expect(command).toMatchObject({ shortcut: 'prefix x', shortcutPage: '/items' })
+  command?.run()
   expect(deleteItem).toHaveBeenCalledWith('apple')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Item deleted.'))
 })
@@ -83,4 +89,17 @@ it('does not offer Merge when there is no other item to merge into', () => {
   useChosenItem.setState({ chosen: 'apple' })
   expect(find('Merge item')).toBeUndefined()
   expect(find('Delete item')).toBeDefined()
+})
+
+it('offers neither while the keyboard is in the row of a product, which has the keys then', () => {
+  useChosenItem.setState({ chosen: 'apple' })
+  useFocusedProduct.setState({ focused: 'cider' })
+  expect(find('Merge item')).toBeUndefined()
+  expect(find('Delete item')).toBeUndefined()
+})
+
+it('lists every key of the page, whatever is chosen', () => {
+  renderHook(() => useItemCommands())
+  const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
+  expect(keys).toEqual(['prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
 })

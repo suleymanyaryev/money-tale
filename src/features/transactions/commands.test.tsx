@@ -5,6 +5,8 @@ import { shortcutLabel } from '@/shared/commands/shortcut'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
+import { useSearchLine } from './stores/search-line'
+import { useSelection } from './stores/selection'
 import { useTransactionsCommands } from './commands'
 
 const remembered = vi.hoisted(() => ({
@@ -87,8 +89,11 @@ beforeEach(() => {
     chosenHasLeft: false,
     focusedRow: undefined,
     receiptRow: undefined,
+    searchFormOpen: false,
   })
   useGrid.setState({ selected: undefined })
+  useSelection.setState({ ids: [] })
+  useSearchLine.setState({ applied: [] })
   usePaneStore.setState({ activeNumber: 1 })
 })
 afterEach(cleanup)
@@ -178,10 +183,10 @@ describe('the list commands', () => {
 
 const deleting = () =>
   usableCommands(useCommandStore.getState().groups).filter(
-    ({ shortcut }) => shortcut === 'prefix d',
+    ({ shortcut }) => shortcut === 'prefix x',
   )
 
-describe('prefix d', () => {
+describe('prefix x', () => {
   it('deletes the chosen transaction while the list or the details is active', () => {
     useList.setState({ chosen: 'a' })
     for (const pane of [1, 2]) {
@@ -208,6 +213,13 @@ describe('prefix d', () => {
     useList.setState({ chosen: 'a', chosenHasLeft: true })
     renderHook(() => useTransactionsCommands())
     expect(deleting()).toEqual([])
+  })
+
+  it('leaves prefix d to the Debts page', () => {
+    useList.setState({ chosen: 'a' })
+    renderHook(() => useTransactionsCommands())
+    const shortcuts = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
+    expect(shortcuts).not.toContain('prefix d')
   })
 
   it('deletes the selected row while the batch grid is active', () => {
@@ -248,7 +260,7 @@ describe('prefix d', () => {
     usePaneStore.setState({ activeNumber: 3 })
     renderHook(() => useTransactionsCommands())
     const listed = allCommands(useCommandStore.getState().groups)
-      .filter(({ shortcut }) => shortcut === 'prefix d')
+      .filter(({ shortcut }) => shortcut === 'prefix x')
       .map(({ title }) => title)
     expect(listed).toEqual([
       'Transaction: delete',
@@ -288,12 +300,14 @@ const offered = () => {
 }
 
 describe('continuing a receipt', () => {
-  it('is offered while the row of a receipt has the keyboard', () => {
+  it('is offered from any pane for the row of a receipt that is current in the list', () => {
     useList.setState({ receiptRow: 'r1' })
     command('Receipt: continue').run()
     expect(continueReceipt).toHaveBeenCalledWith('r1')
-    usePaneStore.setState({ activeNumber: 3 })
-    expect(offered()).toBe(false)
+    for (const activeNumber of [2, 3]) {
+      usePaneStore.setState({ activeNumber })
+      expect(offered()).toBe(true)
+    }
   })
 
   it('is offered for a receipt line chosen in the list or the grid, and no other', () => {
@@ -325,5 +339,88 @@ describe('continuing a receipt', () => {
     rows.stored = [{ id: 'a', receiptId: null }]
     renderHook(() => useTransactionsCommands())
     expect(titles()).toContain(title)
+  })
+})
+
+const withKey = (key: string) => {
+  cleanup()
+  renderHook(() => useTransactionsCommands())
+  return usableCommands(useCommandStore.getState().groups)
+    .filter(({ shortcut }) => shortcut === `prefix ${key}`)
+    .map(({ title }) => title)
+}
+
+describe('the keys of the page', () => {
+  it('are listed at all times, each on this page alone', () => {
+    page.pathname = '/settings'
+    renderHook(() => useTransactionsCommands())
+    const keys = allCommands(useCommandStore.getState().groups)
+      .filter(
+        ({ shortcut, shortcutPage }) => shortcut?.startsWith('prefix') && shortcutPage === '/',
+      )
+      .map(({ shortcut }) => shortcut!.slice('prefix '.length))
+    expect(keys.join(' ')).toBe('y n r k o p v v [ ] a x e x x z h g z')
+  })
+
+  it('step the month with [ and ] from any pane', () => {
+    for (const activeNumber of [1, 2, 3]) {
+      usePaneStore.setState({ activeNumber })
+      expect(withKey('[')).toEqual(['List: previous month'])
+      expect(withKey(']')).toEqual(['List: next month'])
+    }
+  })
+
+  it('go to the wallet of the batch in the add pane with v, and to the wallet shown elsewhere', () => {
+    for (const [activeNumber, title] of [
+      [1, 'List: choose the wallet'],
+      [2, 'Add pane: choose the wallet'],
+      [3, 'List: choose the wallet'],
+    ] as const) {
+      usePaneStore.setState({ activeNumber })
+      expect(withKey('v')).toEqual([title])
+    }
+    // The slip of a receipt stands in the place of the cards.
+    usePaneStore.setState({ activeNumber: 2 })
+    open.rows = [{ date: '2026-03-04', personIds: '[]', tagIds: '[]' }]
+    expect(withKey('v')).toEqual(['List: choose the wallet'])
+  })
+
+  it('have no wallet to go to in the list, but the CSV file, while searching', () => {
+    expect(withKey('y')).toEqual([])
+    useSearchLine.setState({ applied: [{ field: 'text', value: 'taxi' }] })
+    expect(withKey('v')).toEqual([])
+    expect(withKey('y')).toEqual(['Export the matches as CSV'])
+  })
+
+  it('take a line out with o or put it on the open receipt with p, and continue its receipt with k', () => {
+    useList.setState({ chosen: 'a' })
+    rows.stored = [{ id: 'a', receiptId: 'r1' }]
+    expect([withKey('o'), withKey('p'), withKey('k')].flat()).toEqual([
+      'Transaction: take out of the receipt',
+      'Receipt: continue',
+    ])
+    rows.stored = [{ id: 'a', receiptId: null }]
+    open.rows = [{ date: '2026-12-18', personIds: '[]', tagIds: '[]' }]
+    expect([withKey('o'), withKey('p'), withKey('k')].flat()).toEqual([
+      'Transaction: add to the open receipt',
+    ])
+  })
+
+  it('leave a chosen transaction alone while the selection or the search form covers it', () => {
+    useList.setState({ chosen: 'a', searchFormOpen: true })
+    usePaneStore.setState({ activeNumber: 2 })
+    rows.stored = [{ id: 'a', receiptId: 'r1' }]
+    expect([withKey('o'), withKey('k')].flat()).toEqual([])
+    useList.setState({ searchFormOpen: false })
+    useSelection.setState({ ids: ['b'] })
+    expect([withKey('o'), withKey('k')].flat()).toEqual([])
+  })
+
+  it('clear the selection with z, except under the search form', () => {
+    expect(withKey('z')).toEqual([])
+    useSelection.setState({ ids: ['a'] })
+    expect(withKey('z')).toEqual(['Selected transactions: clear the selection'])
+    useList.setState({ searchFormOpen: true })
+    expect(withKey('z')).toEqual([])
   })
 })

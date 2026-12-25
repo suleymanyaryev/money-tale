@@ -1,11 +1,10 @@
 import { HandCoins, HeartHandshake } from 'lucide-react'
 import { useRef } from 'react'
 import type { StoredCategory } from '@/features/categories'
-import { useCommandStore } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import { unsignedAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
-import { Kbd } from '@/shared/ui/kbd'
 import { activeWalletsOf, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import type { ForgiveValues } from '../logic/forgive-form'
@@ -37,7 +36,6 @@ export function BalanceLine({
   onForgive,
 }: BalanceLineProps) {
   const { currency, debt } = balance
-  const armed = useCommandStore((state) => state.armed)
   const activeWallets = activeWalletsOf(currency, wallets)
   const askedForm = useOpenForm(({ open }) =>
     open?.personId === person.id && open.currency === currency ? open.form : undefined,
@@ -63,11 +61,11 @@ export function BalanceLine({
             onClick={() => openSettle(person.id, balance, wallets)}
           >
             <HandCoins size={14} aria-hidden /> Settle{' '}
-            {armed && hasKeys && <Kbd shortcut="prefix p" />}
+            {hasKeys && <KeyPill command="settle-debt" />}
           </Button>
           <Button ref={forgiveRef} onClick={() => openForgive(person.id, currency, wallets)}>
             <HeartHandshake size={14} aria-hidden /> Forgive the rest{' '}
-            {armed && hasKeys && <Kbd shortcut="prefix f" />}
+            {hasKeys && <KeyPill command="forgive-debt" />}
           </Button>
         </div>
       </div>

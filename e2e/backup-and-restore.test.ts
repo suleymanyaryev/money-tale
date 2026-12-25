@@ -127,7 +127,7 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   await page.keyboard.press('Enter')
   await expect(rows(page, /ride to the airport/)).toContainText('−75.00 TMT')
   await rows(page, /dinner/).focus()
-  await prefix(page, 'd')
+  await prefix(page, 'x')
   await expect(rows(page, /dinner/)).toHaveCount(0)
   await expect(wallet(page)).toContainText('cash · 885.00 TMT')
 

@@ -90,7 +90,7 @@ describe('the prefix', () => {
   it.each([
     ['Esc', () => press('Escape', { code: 'Escape' })],
     ['a second prefix', () => press('b', { ctrlKey: true })],
-    ['a key with no meaning', () => press('x')],
+    ['a key with no meaning', () => press('z')],
   ])('disarms on %s, and passes no key on', (_, disarm) => {
     render(
       <>
@@ -145,6 +145,21 @@ describe('the prefix', () => {
       </>,
     )
     pressAfterPrefix('g', { ctrlKey: true })
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs the command on b without Ctrl, and only disarms on a second prefix', () => {
+    render(
+      <>
+        <Listener />
+        <Group commands={[{ id: 'fold', title: 'Fold', shortcut: 'prefix b', run: first }]} />
+      </>,
+    )
+    pressAfterPrefix('b', { ctrlKey: true })
+    expect(first).not.toHaveBeenCalled()
+    expect(armed()).toBe(false)
+
+    pressAfterPrefix('b')
     expect(first).toHaveBeenCalledTimes(1)
   })
 

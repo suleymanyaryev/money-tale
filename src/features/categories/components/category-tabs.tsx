@@ -1,3 +1,4 @@
+import { KeyPill } from '@/shared/commands/key-pill'
 import { categoryKinds, kindTitles } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
 
@@ -8,7 +9,7 @@ export function CategoryTabs() {
   return (
     <fieldset
       aria-label="Category kind"
-      className="mt-3 grid grid-cols-2 rounded-ui border border-field bg-surface p-0.5"
+      className="relative mt-3 grid grid-cols-2 rounded-ui border border-field bg-surface p-0.5"
     >
       {categoryKinds.map((kind) => (
         <label
@@ -25,6 +26,8 @@ export function CategoryTabs() {
           {kindTitles[kind]}
         </label>
       ))}
+      <KeyPill command="previous-category-tab" place="left" />
+      <KeyPill command="next-category-tab" place="right" />
     </fieldset>
   )
 }

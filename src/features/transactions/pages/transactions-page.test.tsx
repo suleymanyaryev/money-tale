@@ -1592,7 +1592,7 @@ describe('a transfer', () => {
     ['the from wallet', 'cash', /To Card/],
     ['the to wallet', 'card', /From Cash/],
   ])(
-    'is deleted whole with prefix d and comes back with prefix u in the list of %s',
+    'is deleted whole with prefix x and comes back with prefix u in the list of %s',
     async (_name, walletId, title) => {
       const user = userEvent.setup()
       render(<WithCommands />)
@@ -1609,7 +1609,7 @@ describe('a transfer', () => {
       const before = listed()
       await user.click(rowOf(today, title))
 
-      await prefix(user, 'd')
+      await prefix(user, 'x')
       expect(deleteMany).toHaveBeenCalledOnce()
       expect(undoNow().text).toBe('Transfer deleted.')
       expect(listed()).toEqual(before.slice(1))
@@ -1632,7 +1632,7 @@ describe('a transfer', () => {
     await user.type(quickLine(), '$cash > $card 520{Enter}')
     await user.click(rowOf(today, /Cash → Card/))
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await prefix(user, 'u')
     expect(undoNow().text).toBe('Not undone. “Card” is archived. Bring it back to use it.')
   })
@@ -3558,7 +3558,7 @@ describe('the batch grid', () => {
 
     await prefix(user, '2')
     await user.keyboard('llllll{Enter}')
-    await user.keyboard('{Control>}b{/Control}x')
+    await user.keyboard('{Control>}b{/Control}z')
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'Taxi')
   })
 
@@ -3788,13 +3788,13 @@ describe('the batch grid', () => {
     )
   })
 
-  it('deletes the selected row at once with prefix d and brings it back with prefix u, in the grid and the list', async () => {
+  it('deletes the selected row at once with prefix x and brings it back with prefix u, in the grid and the list', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await enterTwo(user)
 
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(deleteMany).toHaveBeenCalledWith(['t1'])
     expect(within(grid()).getAllByRole('row')).toHaveLength(2)
@@ -3816,7 +3816,7 @@ describe('the batch grid', () => {
     render(<WithCommands />)
     await enterTwo(user)
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     await act(() => undoNow().action!())
 
@@ -3828,7 +3828,7 @@ describe('the batch grid', () => {
     render(<WithCommands />)
     await enterTwo(user)
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     await user.click(screen.getByRole('button', { name: 'Undo' }))
 
@@ -3845,7 +3845,7 @@ describe('the batch grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await prefix(user, 'u')
 
     expect(undoNow().text).toBe('Not undone. “Cash” is archived. Bring it back to use it.')
@@ -3859,7 +3859,7 @@ describe('the batch grid', () => {
     await enterTwo(user)
 
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(undoNow()).toMatchObject({ text: 'The transaction no longer exists.' })
   })
@@ -4724,7 +4724,7 @@ describe('deleting from the list', () => {
     render(<WithCommands />)
 
     await user.click(rowOf('Today 18 December 2026', /Taxi/))
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(screen.queryByRole('region', { name: 'Transaction' })).toBeNull()
     expect(quickLine()).toBeTruthy()
@@ -4740,7 +4740,7 @@ describe('deleting from the list', () => {
     )
     expect(useBatch.getState().ids).toEqual(['t1', 't2'])
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(useBatch.getState().ids).toEqual(['t1'])
     expect(within(grid()).getAllByRole('row')).toHaveLength(2)
@@ -4748,11 +4748,11 @@ describe('deleting from the list', () => {
     expect(useBatch.getState().ids).toHaveLength(2)
   })
 
-  it('has prefix d delete the row with the keyboard when no transaction is chosen', async () => {
+  it('has prefix x delete the row with the keyboard when no transaction is chosen', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).not.toHaveBeenCalled()
 
     await prefix(user, '1')
@@ -4760,7 +4760,7 @@ describe('deleting from the list', () => {
       .getAllByRole('button')
       .find((button) => button.matches(':focus'))!
       .id.replace('transaction-', '')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith([id])
   })
@@ -5512,14 +5512,14 @@ describe('the details pane', () => {
     expect(storedOf('To finish')).toBe('not kept')
   })
 
-  it('deletes with prefix d and brings it back with prefix u, in the list and the batch', async () => {
+  it('deletes with prefix x and brings it back with prefix u, in the list and the batch', async () => {
     const user = userEvent.setup()
     useBatch.setState({ ids: ['a'] })
     render(<WithCommands />)
     await choose(user, /airport/)
 
     await user.keyboard('{Enter}')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(focusedButton()).toBe('transaction-b')
@@ -6206,7 +6206,7 @@ describe('a transfer in the batch grid', () => {
     await prefix(user, '2')
     await user.keyboard('lllllj')
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledOnce()
     expect(undoNow().text).toBe('Transfer deleted.')
     expect(gridTexts()).toEqual([before[0], before[2]])
@@ -6222,7 +6222,7 @@ describe('a transfer in the batch grid', () => {
     await user.selectOptions(wallets(), 'card')
     await user.click(rowOf(today, /From Cash/))
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(useBatch.getState().ids).toHaveLength(2)
 
     await prefix(user, 'u')
@@ -6269,7 +6269,7 @@ describe('a transfer in the batch grid', () => {
   it('gets a cell it has when the row above it is deleted', async () => {
     const user = await entered('/taxi 20', '$cash > $card 520')
     await prefix(user, '2')
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(selectedCell()).toBe(transferCell('Amount'))
     expect(hasFocus(selectedCell())).toBe(true)
@@ -6420,7 +6420,7 @@ describe('a debt transaction in the batch grid', () => {
     await prefix(user, '2')
     await user.keyboard('lllllj')
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t2'])
     expect(gridTexts()).toEqual([before[0], before[2]])
 
@@ -6689,7 +6689,7 @@ describe('keys without the prefix', () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await choose(user, /Taxi/)
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await choose(user, /Salary/)
 
     await user.keyboard('undo the dates now')
@@ -6783,7 +6783,7 @@ describe('deleting and undoing with the prefix', () => {
     render(<WithCommands />)
     await choose(user, /Taxi/)
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(chosen()).toEqual(['transaction-b'])
     expect(focusedButton()).toBe('transaction-b')
@@ -6799,7 +6799,7 @@ describe('deleting and undoing with the prefix', () => {
     await choose(user, /Taxi/)
     await user.keyboard('{Enter}')
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(deleteMany).toHaveBeenCalledWith(['a'])
     expect(focusedButton()).toBe('transaction-b')
@@ -6811,12 +6811,12 @@ describe('deleting and undoing with the prefix', () => {
     await enterTwo(user)
     await prefix(user, '2')
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).toHaveBeenCalledWith(['t1'])
     expect(selectedRow().textContent).toContain('9,000.00')
     expect(selectedCell().matches(':focus')).toBe(true)
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(screen.getByText('Nothing in this batch yet')).toBeTruthy()
     expect(dateField().matches(':focus')).toBe(true)
   })
@@ -6826,7 +6826,7 @@ describe('deleting and undoing with the prefix', () => {
     render(<WithCommands />)
     await enterTwo(user)
 
-    await prefix(user, 'd')
+    await prefix(user, 'x')
 
     expect(deleteMany).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '')
@@ -7398,7 +7398,7 @@ describe('a receipt', () => {
     expect(check.getByText('matches')).toBeTruthy()
 
     act(() => within(receiptLines()[1]!).getAllByRole('gridcell')[6]!.focus())
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(check.getByText('5.00 missing')).toBeTruthy()
 
     await prefix(user, 'r')
@@ -7805,7 +7805,7 @@ describe('a saved receipt', () => {
     expect(isUnfolded()).toBe('false')
   })
 
-  it('shows the add pane while its row has the keyboard, and is not deleted by prefix d', async () => {
+  it('shows the add pane while its row has the keyboard, and is not deleted by prefix x', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.click(rowOf(todayCard, /5.00/))
@@ -7816,7 +7816,7 @@ describe('a saved receipt', () => {
     expect(quickLine()).toBeTruthy()
     // The list stays where it is.
     expect(scrollIntoView).not.toHaveBeenCalled()
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     expect(deleteMany).not.toHaveBeenCalled()
     await user.click(receiptRow())
     expect(isUnfolded()).toBe('true')
@@ -7837,7 +7837,7 @@ describe('a saved receipt', () => {
     render(<WithCommands />)
     await user.click(receiptRow())
     await user.click(rowOf(todayCard, /Card/))
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await user.click(receiptRow())
     expect(isUnfolded()).toBe('false')
     await prefix(user, 'u')
@@ -7966,8 +7966,8 @@ describe('moving a line out of and into a receipt', () => {
     ]
   })
 
-  const takeOut = 'Transaction: take out of the receipt'
-  const putIn = 'Transaction: add to the open receipt'
+  const takeOut = 'Transaction: take out of the receiptCtrl+B O'
+  const putIn = 'Transaction: add to the open receiptCtrl+B P'
 
   it('is offered only where it can happen', async () => {
     const user = startWithPalette()
@@ -8198,7 +8198,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await prefix(user, 'r')
     expect(screen.getByLabelText('Date for all')).toBeTruthy()
     restoreMany.mockResolvedValue('r2')
@@ -8219,7 +8219,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await prefix(user, 'r')
     const undoing = Promise.withResolvers<string>()
     restoreMany.mockReturnValue(undoing.promise)
@@ -8235,7 +8235,7 @@ describe('a line entered before the screen shows the receipt opened or closed', 
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.click(within(receiptLines()[0]!).getAllByRole('gridcell')[0]!)
-    await prefix(user, 'd')
+    await prefix(user, 'x')
     await prefix(user, 'r')
     restoreMany.mockResolvedValue(undefined)
     await user.type(quickLine(), 'potato 20')
@@ -8847,5 +8847,18 @@ describe('the backup offer on leaving the entering place', () => {
     unmount()
 
     await waitFor(() => expect(undoNow()?.label).toBe('Back up now'))
+  })
+})
+
+describe('prefix v', () => {
+  it('puts the keyboard in the wallet shown, and from the add pane in that of the batch', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Control>}b{/Control}v')
+    expect(hasFocus(wallets())).toBe(true)
+    await user.keyboard('{Control>}b{/Control}2{Control>}b{/Control}v')
+    expect(
+      hasFocus(screen.getByRole('combobox', { name: 'Wallet, unless changed on a line' })),
+    ).toBe(true)
   })
 })

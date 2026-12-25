@@ -68,7 +68,7 @@ export function DetailsFrame({
         <Kbd shortcut="h" /> list ·{' '}
         {/* In muted text a key cap longer than one letter is too faint to read. */}
         <span className="text-ink">
-          <Kbd shortcut="prefix d" />
+          <Kbd shortcut="prefix x" />
         </span>{' '}
         delete
       </p>

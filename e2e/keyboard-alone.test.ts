@@ -79,7 +79,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await expect(food).toBeFocused()
 
   // Delete and undo, with the prefix.
-  await prefix(page, 'd')
+  await prefix(page, 'x')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
   await expect(wallets).toContainText('Cash · 87.00 TMT')
   await prefix(page, 'u')
@@ -108,4 +108,15 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
   await prefix(page, 'w')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Cash/ })).toBeFocused()
+
+  // The key of Debts deletes nothing, also with a transaction chosen.
+  await prefix(page, 't')
+  await food.focus()
+  await page.keyboard.press('Enter')
+  await expect(details.getByRole('gridcell', { selected: true })).toBeFocused()
+  await prefix(page, 'd')
+  await expect(page.getByRole('heading', { name: 'Debts' })).toBeVisible()
+  await prefix(page, 't')
+  await expect(wallets).toContainText('Cash · 79.00 TMT')
+  await expect(food).toBeVisible()
 })

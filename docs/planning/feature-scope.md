@@ -248,7 +248,7 @@ Rules:
 ## Moving by keyboard
 
 - Every **Page** is split into numbered **Panes**. One pane is always the active one, and it is marked.
-- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. While the app is armed it shows which keys do what.
+- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. Every action of a pane has such a key, except submitting or cancelling a form. While the app is armed it lists the keys that work and shows each one on its button.
 - The prefix works the same while typing in a field.
 - A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
 - A key pressed without the prefix never moves to another pane, with these exceptions: Enter on a row of a list moves into the pane of that row, `h` in the details of a transaction moves back to the list, and so do Esc in the pane of a **Selection** and Enter or Esc in the advanced search.

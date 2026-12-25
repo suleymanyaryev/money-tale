@@ -1,0 +1,23 @@
+import type { ListedCommand } from '@/shared/commands/commands'
+
+const shortcutPage = '/items'
+
+/** Registered by the row of the product that has the keyboard. */
+export const productMergeKey: ListedCommand = {
+  id: 'merge-product',
+  title: 'Merge product',
+  shortcut: 'prefix m',
+  shortcutPage,
+}
+export const productDeleteKey: ListedCommand = {
+  id: 'delete-product',
+  title: 'Delete product',
+  shortcut: 'prefix x',
+  shortcutPage,
+}
+export const productMoveKey: ListedCommand = {
+  id: 'move-product',
+  title: 'Move product',
+  shortcut: 'prefix v',
+  shortcutPage,
+}

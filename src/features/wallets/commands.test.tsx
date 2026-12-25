@@ -1,6 +1,6 @@
 import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { allCommands, usableCommands, useCommandStore } from '@/shared/commands/commands'
 import { useWalletCommands } from './commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from './stores/chosen-wallet'
@@ -145,16 +145,19 @@ describe('counting the chosen wallet', () => {
   })
 })
 
-const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
 describe('archiving, bringing back and deleting the chosen wallet', () => {
-  it('offers Archive and Delete for a wallet in the list, and no shortcut for either', () => {
+  it('offers Archive on prefix a and Delete on prefix x for a wallet in the list', () => {
     useChosenWallet.setState({ chosen: 'a' })
     renderHook(() => useWalletCommands())
     expect(titles()).toEqual(expect.arrayContaining(['Archive wallet', 'Delete wallet']))
     expect(titles()).not.toContain('Bring wallet back')
-    expect(find('Archive wallet')?.shortcut).toBeUndefined()
-    expect(find('Delete wallet')?.shortcut).toBeUndefined()
+    expect(find('Archive wallet')).toMatchObject({
+      shortcut: 'prefix a',
+      shortcutPage: '/wallets',
+    })
+    expect(find('Delete wallet')).toMatchObject({ shortcut: 'prefix x', shortcutPage: '/wallets' })
   })
 
   it.each([['a'], ['z']])('offers none of them on other pages, for the wallet %s', (chosen) => {
@@ -201,5 +204,46 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
     useChosenWallet.setState({ chosen: 'z' })
     find('Bring wallet back')?.run()
     await vi.waitFor(() => expect(unarchiveWallet).toHaveBeenCalledWith('z'))
+  })
+})
+
+it('lists every key of the page on other pages too', () => {
+  route.pathname = '/settings'
+  renderHook(() => useWalletCommands())
+  const keys = allCommands(useCommandStore.getState().groups)
+    .filter(({ shortcutPage }) => shortcutPage === '/wallets')
+    .map(({ shortcut }) => shortcut)
+  expect(keys).toEqual(['n', 'm', 'a', 'a', 'x', 'h'].map((key) => `prefix ${key}`))
+})
+
+describe('showing and hiding the archived wallets', () => {
+  const title = 'Show or hide the archived wallets'
+
+  it('opens the folded list with prefix h, and closes it with the keyboard on its title', () => {
+    render(
+      <details id="archived-wallets">
+        <summary>Archived (1)</summary>
+        <button type="button">Old card</button>
+      </details>,
+    )
+    const details = screen.getByRole<HTMLDetailsElement>('group')
+    const command = find(title)
+    expect(command).toMatchObject({ shortcut: 'prefix h', shortcutPage: '/wallets', usable: true })
+    command?.run()
+    expect(details.open).toBe(true)
+
+    screen.getByRole('button', { name: 'Old card' }).focus()
+    command?.run()
+    expect(details.open).toBe(false)
+    expect(screen.getByText('Archived (1)').matches(':focus')).toBe(true)
+  })
+
+  it('cannot be used with no archived wallet, or on other pages', () => {
+    stored.wallets = [{ id: 'a', archived: 0 }]
+    expect(find(title)?.usable).toBe(false)
+    cleanup()
+    stored.wallets = [{ id: 'z', archived: 1 }]
+    route.pathname = '/settings'
+    expect(find(title)?.usable).toBe(false)
   })
 })

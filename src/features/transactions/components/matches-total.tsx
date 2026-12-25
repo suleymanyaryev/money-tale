@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { exportMatches } from '../utils/export-matches'
@@ -25,7 +26,7 @@ export function MatchesTotal({ count, ...flows }: MatchesTotalProps) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void exportMatches()}
         >
-          <Download size={14} aria-hidden /> CSV
+          <Download size={14} aria-hidden /> CSV <KeyPill command="export-matches" />
         </Button>
         <AddButton />
       </div>
