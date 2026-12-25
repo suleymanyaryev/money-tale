@@ -143,9 +143,7 @@ export function DetailsPane({
           lists={lists}
           editorLists={active}
           look={looks.get(row.categoryId ?? '')}
-          categoryKind={category?.kind}
           itemName={items.find(({ id }) => id === row.itemId)?.name}
-          productName={productName}
           shown={{
             product: productName ?? '',
             'price per unit': pricePerUnitText(row, names.units, wallet.currency),
@@ -154,7 +152,6 @@ export function DetailsPane({
               ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
               : '',
           }}
-          event={names.events.find(({ id }) => id === row.eventId)}
           onEnd={onEnd}
           focusRef={focusRef}
         />

@@ -622,6 +622,9 @@ beforeEach(() => {
       const original = typeof change.originalAmount === 'number' && {
         originalAmount: sign * change.originalAmount,
       }
+      const beforeDiscount = typeof change.priceBeforeDiscount === 'number' && {
+        priceBeforeDiscount: sign * change.priceBeforeDiscount,
+      }
       const rate = change.rate === undefined ? row.rate : ((change.rate as number | null) ?? 1)
       return {
         ...row,
@@ -629,6 +632,7 @@ beforeEach(() => {
         amount,
         refund: refund ? 1 : 0,
         ...original,
+        ...beforeDiscount,
         rate,
         ...toFinish,
         ...links,
@@ -1282,7 +1286,7 @@ describe('the list', () => {
 
       await user.keyboard('j')
       expect(chosen()).toEqual(['transaction-b'])
-      expect(within(pane).getByText('+9,000.00 TMT')).toBeTruthy()
+      expect(valueOf('Amount').textContent).toBe('+9,000.00 TMT')
       await user.keyboard('{ArrowDown}')
       expect(chosen()).toEqual(['transaction-c'])
       expect(within(pane).getByText('lunch')).toBeTruthy()
@@ -2096,7 +2100,6 @@ describe('people', () => {
     ).toBeTruthy()
 
     await user.click(within(card).getByRole('button'))
-    expect(storedOf('People')).toBe('2 linked')
     expect(within(valueOf('People')).getByText('@Wife @My_son')).toBeTruthy()
     expect(within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son date:2026-12-18')).toBeTruthy()
   })
@@ -2188,7 +2191,6 @@ describe('tags', () => {
     ).toBeTruthy()
 
     await user.click(within(card).getByRole('button'))
-    expect(storedOf('Tags')).toBe('2 linked')
     expect(within(valueOf('Tags')).getByText('#home-ag #gift')).toBeTruthy()
     expect(
       within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son #home-ag #gift date:2026-12-18'),
@@ -2315,9 +2317,7 @@ describe('events and shops', () => {
     expect(grid.getByText('shop:Ak_gaya')).toBeTruthy()
 
     await user.click(within(card).getByRole('button'))
-    expect(storedOf('Event')).toBe('from 2026-02-18')
     expect(within(valueOf('Event')).getByText('^Ramadan_2026')).toBeTruthy()
-    expect(storedOf('Shop')).toBe('linked')
     expect(within(valueOf('Shop')).getByText('shop:Ak_gaya')).toBeTruthy()
     expect(
       within(pane()).getByText('20.00 /Taxi $Cash ^Ramadan_2026 shop:Ak_gaya date:2026-12-18'),
@@ -4901,12 +4901,12 @@ describe('a refund', () => {
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
 
-    expect(storedOf('Refund')).toBe('none')
+    expect(valueOf('Refund').textContent).toBe('no')
     await user.click(valueOf('Refund'))
     await user.keyboard('{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { refund: true })
     expect(valueOf('Refund').textContent).toBe('yes')
-    expect(storedOf('Amount')).toBe('+20.00 TMT, money in')
+    expect(valueOf('Amount').textContent).toBe('+20.00 TMT')
     await user.keyboard('{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { refund: false })
     expect(valueOf('Refund').textContent).toBe('no')
@@ -5078,7 +5078,6 @@ const fieldRow = (name: string) =>
     .getAllByRole('row')
     .find((row) => within(row).queryByRole('rowheader', { name }))!
 const valueOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[0]!
-const storedOf = (name: string) => within(fieldRow(name)).getAllByRole('gridcell')[1]!.textContent
 const current = () => within(fields()).getByRole('gridcell', { selected: true })
 const choose = (
   user: ReturnType<typeof userEvent.setup>,
@@ -5281,10 +5280,12 @@ describe('the rate of one transaction', () => {
     expect(fieldRow('Rate')).toBeUndefined()
 
     await choose(user, /lunch/)
-    expect(valueOf('Rate').textContent).toBe('19.5')
+    expect(valueOf('Rate').textContent).toBe('1 USD = 19.5 TMT')
     expect(within(pane()).getByText(/10\.00 rate:19\.5 \$Dollars/)).toBeTruthy()
     await user.click(valueOf('Rate'))
-    await user.keyboard('{Enter}{Control>}a{/Control}20,5{Enter}')
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText('Edit rate')).toHaveProperty('value', '19.5')
+    await user.keyboard('{Control>}a{/Control}20,5{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('typed', { rate: 20.5 })
     await user.keyboard('{Enter}{Control>}a{/Control}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('typed', { rate: null })
@@ -5357,7 +5358,7 @@ describe('the details pane', () => {
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
   })
 
-  it('shows the transaction as a title, a table of field, value and what is stored, and a quick line', async () => {
+  it('shows the transaction as a title, a table of field and value, and a quick line', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
@@ -5365,12 +5366,13 @@ describe('the details pane', () => {
 
     expect(within(pane()).getByRole('heading', { name: 'Transaction' })).toBeTruthy()
     expect(within(pane()).getByText(/Fri,? 18 Dec 2026 · Cash/)).toBeTruthy()
-    expect(within(pane()).getByText('−20.00 TMT')).toBeTruthy()
+    // Beside the title and in the Amount row.
+    expect(within(pane()).getAllByText('−20.00 TMT')).toHaveLength(2)
     expect(
       within(fields())
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
-    ).toEqual(['Field', 'Value', 'Stored as'])
+    ).toEqual(['Field', 'Value'])
     expect(
       within(fields())
         .getAllByRole('rowheader')
@@ -5394,17 +5396,8 @@ describe('the details pane', () => {
       'To finish',
       'Receipt',
     ])
-    expect(storedOf('Item')).toBe('none')
-    expect(storedOf('Category')).toBe('expense category')
-    expect(storedOf('Amount')).toBe('−20.00 TMT, money out')
-    expect(storedOf('Wallet')).toBe('TMT')
-    expect(storedOf('People')).toBe('none')
-    expect(storedOf('Tags')).toBe('none')
-    expect(storedOf('Event')).toBe('none')
-    expect(storedOf('Shop')).toBe('none')
-    expect(storedOf('Date')).toBe('2026-12-18')
-    expect(storedOf('Note')).toBe('kept as typed, 7 characters')
-    expect(storedOf('To finish')).toBe('to finish: no')
+    expect(valueOf('Amount').textContent).toBe('−20.00 TMT')
+    expect(valueOf('To finish').textContent).toBe('no')
     expect(within(pane()).getByText('20.00 /Taxi $Cash date:2026-12-18 ; airport')).toBeTruthy()
   })
 
@@ -5414,10 +5407,7 @@ describe('the details pane', () => {
 
     await choose(user, /lunch/, 'Yesterday 17 December 2026')
 
-    expect(storedOf('Wallet')).toBe('USD')
-    expect(storedOf('Rate')).toBe('1 USD = 19.5 TMT')
-    expect(storedOf('Category')).toBe('none, counts as money out')
-    expect(storedOf('To finish')).toBe('to finish: yes')
+    expect(valueOf('Rate').textContent).toBe('1 USD = 19.5 TMT')
     expect(valueOf('To finish').textContent).toBe('yes')
   })
 
@@ -5491,8 +5481,8 @@ describe('the details pane', () => {
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { categoryId: 'salary' })
     expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
-    expect(storedOf('Category')).toBe('income category')
-    expect(storedOf('Amount')).toBe('+20.00 TMT, money in')
+    expect(valueOf('Category').textContent).toBe('Salary')
+    expect(valueOf('Amount').textContent).toBe('+20.00 TMT')
     expect(current()).toBe(valueOf('Category'))
     expect(current().matches(':focus')).toBe(true)
   })
@@ -5516,7 +5506,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjjjjjjj{Enter}12-17{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('a', { date: '2026-12-17' })
-    expect(storedOf('Date')).toBe('2026-12-17')
+    expect(valueOf('Date').textContent).toMatch(/Thu,? 17 Dec 2026/)
   })
 
   it('keeps nothing when editing is cancelled with Esc or the text is unchanged', async () => {
@@ -5526,7 +5516,7 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}jj{Enter}99{Escape}')
     expect(current()).toBe(valueOf('Amount'))
-    expect(valueOf('Amount').textContent).toBe('20.00')
+    expect(valueOf('Amount').textContent).toBe('−20.00 TMT')
     await user.keyboard('{Enter}{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
@@ -5542,7 +5532,6 @@ describe('the details pane', () => {
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('Wallet').textContent).toBe('bank · No wallet “bank”.')
     expect(valueOf('Wallet').getAttribute('aria-invalid')).toBe('true')
-    expect(storedOf('Wallet')).toBe('not kept')
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit wallet' })).toHaveProperty('value', 'bank')
   })
@@ -5556,8 +5545,6 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjj{Enter}Dollars{Enter}')
 
     expect(valueOf('Wallet').textContent).toBe('Dollars · No USD rate on 18 Dec')
-    expect(storedOf('Wallet')).toBe('not kept')
-    expect(storedOf('Wallet')).not.toBe('USD, rate 1')
   })
 
   it('takes "Create …" for an item, makes the item and puts it on the transaction', async () => {
@@ -5580,7 +5567,6 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}jjjjjjjjj{Enter}@wife @my_son{Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { personIds: ['wife', 'my-son'] })
-    expect(storedOf('People')).toBe('2 linked')
     expect(current()).toBe(valueOf('Tags'))
 
     await user.keyboard('{Enter}#gift{Tab}')
@@ -5589,7 +5575,7 @@ describe('the details pane', () => {
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { eventId: 'renovation' })
   })
 
-  it('sets the period, shows it for reading and stored in words, and clears it', async () => {
+  it('sets the period, shows it for reading, and clears it', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Taxi/)
@@ -5600,7 +5586,6 @@ describe('the details pane', () => {
       periodEnd: '2026-11',
     })
     expect(valueOf('Period').textContent).toBe('Jun – Nov 2026')
-    expect(storedOf('Period')).toBe('from 2026-06 to 2026-11')
 
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit period' })).toHaveProperty(
@@ -5619,7 +5604,7 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}jjjj{Enter}25.5{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { priceBeforeDiscount: 2550 })
-    expect(valueOf('Before discount').textContent).toBe('25.50')
+    expect(valueOf('Before discount').textContent).toBe('−25.50 TMT')
 
     await user.keyboard('{Enter}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { priceBeforeDiscount: null })
@@ -5636,10 +5621,14 @@ describe('the details pane', () => {
       originalAmount: 100,
       originalCurrency: 'USD',
     })
-    expect(valueOf('Original amount').textContent).toBe('1.00 USD')
-    expect(storedOf('Original amount')).toBe('−1.00 USD')
+    expect(valueOf('Original amount').textContent).toBe('−1.00 USD')
     expect(valueOf('Implied rate').textContent).toBe('1 USD = 20 TMT')
-    expect(storedOf('Implied rate')).toBe('worked out, not kept')
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText('Edit original amount')).toHaveProperty('value', '1.00 USD')
+    await user.keyboard('{Escape}j{Enter}')
+    expect(current()).toBe(valueOf('Implied rate'))
+    expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
+    await user.keyboard('k')
 
     await user.keyboard('{Enter}{Backspace}{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', {
@@ -5683,7 +5672,6 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
-    expect(storedOf('People')).toBe('not kept')
 
     await user.keyboard('j{Enter}#bribe{Tab}')
     expect(changeTransaction).toHaveBeenCalledWith('a', {
@@ -5703,10 +5691,10 @@ describe('the details pane', () => {
 
     expect(screen.queryByRole('textbox', { name: /^Edit/ })).toBeNull()
     expect(changeTransaction).toHaveBeenCalledWith('a', { toFinish: true })
-    expect(storedOf('To finish')).toBe('to finish: yes')
+    expect(valueOf('To finish').textContent).toBe('yes')
     await user.keyboard('{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { toFinish: false })
-    expect(storedOf('To finish')).toBe('to finish: no')
+    expect(valueOf('To finish').textContent).toBe('no')
   })
 
   it('shows why "to finish" cannot be cleared when there is no category', async () => {
@@ -5722,7 +5710,6 @@ describe('the details pane', () => {
     expect(valueOf('To finish').textContent).toBe(
       'no · “To finish” can be cleared only with a category.',
     )
-    expect(storedOf('To finish')).toBe('not kept')
   })
 
   it('deletes with prefix x and brings it back with prefix u, in the list and just entered', async () => {
@@ -5794,15 +5781,15 @@ describe('the details of a debt transaction', () => {
     expect(
       within(fields())
         .getAllByRole('rowheader')
-        .map(({ textContent: name }) => [name, text(name), storedOf(name)]),
+        .map(({ textContent: name }) => [name, text(name)]),
     ).toEqual([
-      ['Person', '@Ali', '1 linked'],
-      ['Amount', '−500.00 TMT', '−500.00 TMT, money out'],
-      ['Wallet', 'Cash', 'TMT'],
-      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/), '2026-12-18'],
-      ['Original amount', 'none', 'none'],
-      ['Tags', 'none', 'none'],
-      ['Note', 'for the car', 'kept as typed, 11 characters'],
+      ['Person', '@Ali'],
+      ['Amount', '−500.00 TMT'],
+      ['Wallet', 'Cash'],
+      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/)],
+      ['Original amount', 'none'],
+      ['Tags', 'none'],
+      ['Note', 'for the car'],
     ])
     expect(current()).toBe(valueOf('Person'))
     expect(
@@ -5817,7 +5804,6 @@ describe('the details of a debt transaction', () => {
     expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '-500.00')
     await user.keyboard('200{Enter}')
     expect(text('Amount')).toBe('200 · Add a sign: -500 is money out, +500 is money in.')
-    expect(storedOf('Amount')).toBe('not kept')
     expect(changeTransaction).not.toHaveBeenCalled()
 
     // The edit starts again from what was refused.
@@ -5827,7 +5813,6 @@ describe('the details of a debt transaction', () => {
       direction: 'in',
     })
     expect(text('Amount')).toBe('+200.00 TMT')
-    expect(storedOf('Amount')).toBe('+200.00 TMT, money in')
   })
 
   it('take exactly one person', async () => {
@@ -5912,7 +5897,7 @@ describe('the details of a correction', () => {
     await choose(user, /Correction/)
 
     expect(valueOf('Category').textContent).toBe('Correction')
-    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(valueOf('Amount').textContent).toBe('−12.50 TMT')
     expect(fieldTitles()).toEqual([
       'Item',
       'Category',
@@ -5949,7 +5934,7 @@ describe('the details of a correction', () => {
     await user.keyboard('Taxi{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('missing', { categoryId: 'taxi' })
     expect(valueOf('Category').textContent).toBe('Taxi')
-    expect(storedOf('Amount')).toBe('−12.50 TMT, money out')
+    expect(valueOf('Amount').textContent).toBe('−12.50 TMT')
     expect(fieldTitles()).toContain('Refund')
     expect(within(pane()).getByText('12.50 /Taxi $Cash date:2026-12-18')).toBeTruthy()
   })
@@ -5960,7 +5945,7 @@ describe('the details of a correction', () => {
     await choose(user, /Correction/, 'Yesterday 17 December 2026')
     await user.keyboard('{Enter}j{Enter}Taxi{Enter}')
 
-    expect(storedOf('Amount')).toBe('+7.00 TMT, money in')
+    expect(valueOf('Amount').textContent).toBe('+7.00 TMT')
     expect(valueOf('Refund').textContent).toBe('yes')
   })
 
@@ -5968,11 +5953,12 @@ describe('the details of a correction', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Correction/)
-    expect(valueOf('Amount').textContent).toBe('12.50')
-    await user.keyboard('{Enter}jj{Enter}9{Enter}')
+    await user.keyboard('{Enter}jj{Enter}')
+    expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '12.50')
+    await user.keyboard('{Control>}a{/Control}9{Enter}')
 
     expect(changeTransaction).toHaveBeenCalledWith('missing', { amount: 900 })
-    expect(storedOf('Amount')).toBe('−9.00 TMT, money out')
+    expect(valueOf('Amount').textContent).toBe('−9.00 TMT')
   })
 })
 
@@ -6005,28 +5991,24 @@ describe('the details of a transfer', () => {
     await user.keyboard('{Enter}')
     return user
   }
-  it('are a field for every fact, with what each wallet lost and gained', async () => {
+  it('are a field for every fact, with the sign of what each wallet lost and gained', async () => {
     await opened('$dollars > $cash 100 = 1950 fee:5 #gift ; bazaar', /Dollars → Cash/)
 
     expect(within(pane()).getByRole('heading', { name: 'Transfer' })).toBeTruthy()
     expect(
       within(fields())
         .getAllByRole('rowheader')
-        .map((header) => [
-          header.textContent,
-          text(header.textContent),
-          storedOf(header.textContent),
-        ]),
+        .map(({ textContent: name }) => [name, text(name)]),
     ).toEqual([
-      ['From', 'Dollars', 'lost 100.00 USD'],
-      ['To', 'Cash', 'gained 1,950.00 TMT'],
-      ['Amount out', '100.00 USD', '−100.00 USD'],
-      ['Amount in', '1,950.00 TMT', '+1,950.00 TMT'],
-      ['Rate', '1 USD = 19.5 TMT', 'worked out, not kept'],
-      ['Fee', '5.00 USD', '−5.00 USD, Commission'],
-      ['Tags', '#gift', '1 linked'],
-      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/), '2026-12-18'],
-      ['Note', 'bazaar', 'kept as typed, 6 characters'],
+      ['From', 'Dollars'],
+      ['To', 'Cash'],
+      ['Amount out', '−100.00 USD'],
+      ['Amount in', '+1,950.00 TMT'],
+      ['Rate', '1 USD = 19.5 TMT'],
+      ['Fee', '−5.00 USD'],
+      ['Tags', '#gift'],
+      ['Date', expect.stringMatching(/Fri,? 18 Dec 2026/)],
+      ['Note', 'bazaar'],
     ])
     expect(
       within(pane()).getByText(
@@ -6084,7 +6066,6 @@ describe('the details of a transfer', () => {
 
     await user.keyboard('{Enter}Cash{Enter}')
     expect(text('To')).toBe('Cash · A transfer is between two different wallets.')
-    expect(storedOf('To')).toBe('not kept')
     expect(current()).toBe(valueOf('To'))
     // Editing it again starts from what was refused.
     await user.keyboard('{Enter}')
@@ -6099,7 +6080,7 @@ describe('the details of a transfer', () => {
 
     await edit(user, 'Fee')
     await user.keyboard('5{Enter}')
-    expect(text('Fee')).toBe('5.00 TMT')
+    expect(text('Fee')).toBe('−5.00 TMT')
     expect(rowOf(today, /Cash → Card/).textContent).toContain('fee 5.00 TMT')
 
     await user.keyboard('{Enter}0{Enter}')
@@ -6253,8 +6234,8 @@ describe('a transfer in the grid', () => {
     expect(changeTransaction).not.toHaveBeenCalled()
 
     await user.click(rowOf('Yesterday 17 December 2026', /Safe → Cash/))
-    expect(text('Amount out')).toBe('530.00 TMT')
-    expect(text('Fee')).toBe('5.00 TMT')
+    expect(text('Amount out')).toBe('−530.00 TMT')
+    expect(text('Fee')).toBe('−5.00 TMT')
     expect(text('Note')).toBe('rent')
 
     await user.keyboard('{Enter}')
@@ -6354,8 +6335,8 @@ describe('a transfer in the grid', () => {
     await user.click(rowOf(today, row))
     expect(['To', 'Amount in', 'Fee', 'Date'].map((name) => text(name))).toEqual([
       'Dollars',
-      '120.00 USD',
-      '7.00 TMT',
+      '+120.00 USD',
+      '−7.00 TMT',
       'Fri, 18 Dec 2026',
     ])
   })

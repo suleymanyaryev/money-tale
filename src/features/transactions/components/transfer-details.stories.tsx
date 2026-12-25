@@ -44,8 +44,7 @@ export const OneCurrency = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('heading', { name: 'Transfer' })).toBeVisible()
     await expect(canvas.queryByRole('rowheader', { name: 'Amount in' })).toBeNull()
-    await expect(canvas.getByText('lost 520.00 TMT')).toBeVisible()
-    await expect(canvas.getByText('gained 520.00 TMT')).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '−520.00 TMT' })).toBeVisible()
     await expect(
       canvas.getByText('$Cash > $Home_Balance 520.00 #gift date:2026-12-18 ; savings'),
     ).toBeVisible()
@@ -55,10 +54,10 @@ export const OneCurrency = meta.story({
 export const AnExchangeWithAFee = meta.story({
   args: { transfer: exchange },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('lost 100.00 USD')).toBeVisible()
-    await expect(canvas.getByText('gained 1,950.00 TMT')).toBeVisible()
-    await expect(canvas.getByText('1 USD = 19.5 TMT')).toBeVisible()
-    await expect(canvas.getByText('−5.00 USD, Commission')).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '−100.00 USD' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '+1,950.00 TMT' })).toBeVisible()
+    await expect(canvas.getByText('1 USD = 19.5 TMT')).toHaveClass('text-muted')
+    await expect(canvas.getByRole('gridcell', { name: '−5.00 USD' })).toBeVisible()
     await expect(
       canvas.getByText(
         '$Dollars > $Cash 100.00 = 1950.00 fee:5.00 #gift date:2026-12-18 ; savings',
@@ -91,6 +90,5 @@ export const ARefusedWallet = meta.story({
     await expect(
       canvas.getByText('Home Balance · A transfer is between two different wallets.'),
     ).toBeVisible()
-    await expect(canvas.getByText('not kept')).toBeVisible()
   },
 })

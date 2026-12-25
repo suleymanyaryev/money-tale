@@ -122,7 +122,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await expect(details.getByRole('gridcell').first()).toBeFocused()
   await page.keyboard.press('j')
   await page.keyboard.press('j')
-  await expect(details.getByRole('gridcell', { name: '55.00', exact: true })).toBeFocused()
+  await expect(details.getByRole('gridcell', { name: '−55.00 TMT' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Edit amount')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')

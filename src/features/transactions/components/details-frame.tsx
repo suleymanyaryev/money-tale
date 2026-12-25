@@ -44,9 +44,6 @@ export function DetailsFrame({
             <th scope="col" className="px-2 py-1">
               Value
             </th>
-            <th scope="col" className="w-52 px-2 py-1 max-sm:hidden">
-              Stored as
-            </th>
           </tr>
         </thead>
         <tbody>{children}</tbody>
