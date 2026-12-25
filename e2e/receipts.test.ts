@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test'
-import { prefix } from './keys'
+import { expectWallets, prefix } from './keys'
 import { expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const slip = (page: Page) => page.getByRole('complementary', { name: 'Receipt' })
-const wallets = (page: Page) => page.getByLabel('Wallet shown')
 
 async function addWallet(page: Page, name: string, opening: string) {
   await prefix(page, 'n')
@@ -83,8 +82,7 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(21)
   await expect(slip(page)).toContainText('20 lines')
   await expect(slip(page)).toContainText('221.00')
-  await expect(wallets(page)).toContainText('Cash · 799.00 TMT')
-  await expect(wallets(page)).toContainText('Card · 480.00 TMT')
+  await expectWallets(page, ['Cash 799.00 TMT', 'Card 480.00 TMT', 'Home 2,000.00 TMT'])
 
   await prefix(page, '2')
   await tabThrough(page, ['event', 'note', 'discount', 'printed total'])
@@ -107,10 +105,9 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Home')
   await tabThrough(page, ['tags'])
-  await expect(wallets(page)).toContainText('Cash · 1,000.00 TMT')
-  await expect(wallets(page)).toContainText('Card · 480.00 TMT')
-  await expect(wallets(page)).toContainText('Home · 1,799.00 TMT')
+  await expectWallets(page, ['Cash 1,000.00 TMT', 'Card 480.00 TMT', 'Home 1,799.00 TMT'])
 
+  await prefix(page, '2')
   await tabThrough(page, ['people', 'event', 'note', 'discount'])
   await page.keyboard.type('10%')
   await page.keyboard.press('Enter')
@@ -121,12 +118,10 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   // It closes while the sums differ, and the next line is a single one again.
   await prefix(page, 'r')
   await expect(slip(page)).toBeHidden()
-  await expect(wallets(page)).toContainText('Cash · 1,000.00 TMT')
-  await expect(wallets(page)).toContainText('Card · 482.00 TMT')
-  await expect(wallets(page)).toContainText('Home · 1,819.10 TMT')
+  await expectWallets(page, ['Cash 1,000.00 TMT', 'Card 482.00 TMT', 'Home 1,819.10 TMT'])
   await prefix(page, '3')
   await enter(page, '/taxi 7')
-  await expect(wallets(page)).toContainText('Cash · 993.00 TMT')
+  await expectWallets(page, ['Cash 993.00 TMT', 'Card 482.00 TMT', 'Home 1,819.10 TMT'])
 
   // One row in the day, which unfolds to its lines.
   const receipt = page.getByRole('button', { name: /^Ak gaya 20 lines −198.90 TMT/ })

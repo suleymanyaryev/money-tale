@@ -3,7 +3,7 @@ import { prefix } from './keys'
 import { expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
-const wallets = (page: Page) => page.getByLabel('Wallet shown')
+const balance = (page: Page) => page.getByLabel('Balance shown')
 const cash = (page: Page) => page.getByRole('button', { name: /^cash/ })
 const ali = (page: Page) => page.getByRole('button', { name: /^ali/ })
 
@@ -51,7 +51,7 @@ test('records a debt, settles it, counts a wallet and gives the correction a cat
   await page.keyboard.type('/debt @ali +200')
   await page.keyboard.press('Enter')
   await expect(quickLine(page)).toHaveValue('')
-  await expect(wallets(page)).toContainText('cash · 700.00 TMT')
+  await expect(balance(page)).toHaveText('700.00 TMT')
 
   await prefix(page, 'w')
   const totals = page.getByRole('link', { name: /Owed to you/ })
@@ -87,7 +87,7 @@ test('records a debt, settles it, counts a wallet and gives the correction a cat
   page = context.pages()[0]!
   await page.goto(app.url)
   await expect(quickLine(page)).toBeFocused()
-  await expect(wallets(page)).toContainText('cash · 987.50 TMT')
+  await expect(balance(page)).toHaveText('987.50 TMT')
   await prefix(page, '1')
   const correction = page.getByRole('button', { name: /^Correction/ })
   await expect(async () => {
@@ -112,6 +112,6 @@ test('records a debt, settles it, counts a wallet and gives the correction a cat
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: /^Taxi.*−12.50 TMT/ })).toBeVisible()
   await expect(correction).toBeHidden()
-  await expect(wallets(page)).toContainText('cash · 987.50 TMT')
+  await expect(balance(page)).toHaveText('987.50 TMT')
   await context.close()
 })

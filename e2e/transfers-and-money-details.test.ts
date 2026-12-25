@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test'
-import { prefix } from './keys'
+import { expectWallets, prefix } from './keys'
 import { expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
-const wallets = (page: Page) => page.getByLabel('Wallet shown')
 const transfer = (page: Page) => page.getByRole('button', { name: /^usd → cash/ })
 const day = (page: Page, name: RegExp) => page.getByRole('region', { name })
 
@@ -140,8 +139,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   await prefix(page, 'x')
   await expect(page.getByText('Transfer deleted.')).toBeVisible()
   await expect(transfer(page)).toBeHidden()
-  await expect(wallets(page)).toContainText('usd · 500.00 USD')
-  await expect(wallets(page)).toContainText('cash · 112.00 TMT')
+  await expectWallets(page, ['usd 500.00 USD', 'cash 112.00 TMT'])
   await prefix(page, 'u')
   await expect(newDay).toHaveCount(1)
   await expect(transfer(page)).toContainText('fee 5.00 USD')

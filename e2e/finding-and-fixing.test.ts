@@ -125,7 +125,7 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
 
   // Back to the month, then delete several and undo.
   await page.keyboard.press('Escape')
-  await expect(page.getByLabel('Wallet shown')).toContainText('cash · 749.00 TMT')
+  await expect(page.getByLabel('Balance shown')).toHaveText('749.00 TMT')
   await expect(rows(page, /TMT/)).toHaveCount(6)
   await prefix(page, '1')
   // The list goes on from the finished line, the last but one.
@@ -139,6 +139,6 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await expect(rows(page, /TMT/)).toHaveCount(3)
   await prefix(page, 'u')
   await expect(rows(page, /TMT/)).toHaveCount(6)
-  await expect(page.getByLabel('Wallet shown')).toContainText('cash · 749.00 TMT')
+  await expect(page.getByLabel('Balance shown')).toHaveText('749.00 TMT')
   await context.close()
 })
