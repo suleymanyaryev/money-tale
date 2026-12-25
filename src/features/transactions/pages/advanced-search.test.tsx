@@ -326,6 +326,44 @@ describe('the fields of the advanced search', () => {
   })
 })
 
+describe('a search from the form with one wallet shown', () => {
+  beforeEach(() => {
+    stored.settings = { 'list-wallet': 'cash' }
+  })
+
+  it.each([
+    ['Text', 'airport', '“airport”'],
+    ['Category', 'taxi{Enter}', '/Taxi'],
+    ['Amount from', '5', '>5'],
+    ['Wallet', 'old{Enter}', '$Old card'],
+  ])('starts in that wallet from the field %s', async (name, typed, chip) => {
+    const { user } = await openForm(name)
+    await user.keyboard(typed)
+    expect(lineChips()).toEqual(['$Cash', chip])
+    expect(formChips()).toContain('Cash')
+  })
+
+  it('starts there from the mark, and does not get the chip back once it is removed', async () => {
+    const { user } = await openForm()
+    await user.click(within(form()!).getByRole('checkbox'))
+    expect(lineChips()).toEqual(['$Cash', 'to finish'])
+    await user.click(within(form()!).getByRole('button', { name: 'Remove Cash' }))
+    await user.type(field('Text'), 'airport')
+    expect(lineChips()).toEqual(['to finish', '“airport”'])
+  })
+
+  it('starts there again after "Clear all", and not with what is no filter', async () => {
+    const { user } = await openForm()
+    await user.keyboard('airport')
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(lineChips()).toEqual([])
+    await user.type(field('Date from'), '2026-1')
+    expect(lineChips()).toEqual([])
+    await user.keyboard('0')
+    expect(lineChips()).toEqual(['$Cash', 'from:2026-10'])
+  })
+})
+
 describe('leaving the advanced search', () => {
   it('goes to the matches with Enter when there is nothing to take', async () => {
     const { user } = await openForm()

@@ -362,7 +362,7 @@ describe('above the list', () => {
     expect(balance).toBe('0.00 USD')
     await user.keyboard(`${prefix}/`)
     await user.keyboard('airport')
-    expect(listed()).toEqual(['airport', 'gym'])
+    expect(screen.getByText('0 matches')).toBeTruthy()
     expect(shownIn(walletShown())).toBe('Dollars')
     expect(screen.getByLabelText('Balance shown').textContent).toBe(balance)
     expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1)
@@ -439,6 +439,98 @@ describe('above the list', () => {
       await user.keyboard(key)
       expectListUntouched()
     }
+  })
+})
+
+describe('a search with one wallet shown', () => {
+  beforeEach(() => {
+    stored.settings = { 'list-wallet': 'cash' }
+    stored.rows.splice(2, 0, row('hotel', '2026-09-16', 'Airport hotel', { walletId: 'usd' }))
+  })
+
+  it('starts in that wallet, from the first typed letter on', async () => {
+    const { user } = await search('airport')
+    expect(chipTexts()).toEqual(['$Cash'])
+    expect(listed()).toEqual(['airport'])
+    await user.keyboard('{Enter}')
+    expect(chipTexts()).toEqual(['$Cash', '“airport”'])
+    expect(listed()).toEqual(['airport'])
+  })
+
+  it.each([
+    ['a name and a space', '/taxi ', ['$Cash', '/Taxi']],
+    ['a name and Enter', '/taxi{Enter}', ['$Cash', '/Taxi']],
+    ['a limit and Enter', '>5{Enter}', ['$Cash', '>5']],
+    ['another wallet', '$dollars ', ['$Cash', '$Dollars']],
+    ['the same wallet', '$cash ', ['$Cash']],
+  ])('starts there with %s', async (_name, typed, expected) => {
+    await search(typed)
+    expect(chipTexts()).toEqual(expected)
+  })
+
+  it.each(['{Enter}', '/taksi{Enter}', '/taksi '])('does not start with %s', async (typed) => {
+    await search(typed)
+    expect(chipTexts()).toEqual([])
+    expect(listed()).toEqual(['now'])
+  })
+
+  it('is of every wallet once the chip is removed, which no other filter brings back', async () => {
+    const { user } = await search('airport{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    expect(listed()).toEqual(['airport', 'hotel', 'gym'])
+    await comeBack(user, '/taxi {Enter}')
+    expect(chipTexts()).toEqual(['“airport”', '/Taxi'])
+    expect(listed()).toEqual(['airport', 'hotel'])
+  })
+
+  it('does not get the chip back when it is removed before the text is entered', async () => {
+    const { user } = await search('airport')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    await comeBack(user, ' h{Enter}')
+    expect(chipTexts()).toEqual(['“airport h”'])
+    expect(listed()).toEqual(['hotel'])
+  })
+
+  it('gets the chip again when the next search starts', async () => {
+    const { user } = await search('airport{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    await user.keyboard('{Escape}')
+    await comeBack(user, '{Escape}')
+    await user.keyboard('{Escape}')
+    expect(chipTexts()).toEqual([])
+    await comeBack(user, 'station{Enter}')
+    expect(chipTexts()).toEqual(['$Cash', '“station”'])
+  })
+
+  it.each(['airport', '/taxi ', '/taxi', '>5'])(
+    'has only what was typed after %s and Shift+Enter',
+    async (typed) => {
+      const { user } = await search(typed)
+      await user.keyboard('{Shift>}{Enter}{/Shift}')
+      expect(chipTexts()).toHaveLength(1)
+      expect(chipTexts()).not.toContain('$Cash')
+    },
+  )
+
+  it('has the same chips and matches when another wallet is chosen above the list', async () => {
+    const { user } = await search('airport{Enter}')
+    await pick(user, walletShown(), /Dollars/)
+    expect(chipTexts()).toEqual(['$Cash', '“airport”'])
+    expect(listed()).toEqual(['airport'])
+    await user.click(screen.getByRole('button', { name: 'Remove $Cash' }))
+    expect(shownIn(walletShown())).toBe('Dollars')
+  })
+
+  it('is of every wallet with all wallets shown', async () => {
+    stored.settings = { 'list-wallet': '' }
+    await search('airport{Enter}')
+    expect(chipTexts()).toEqual(['“airport”'])
+    expect(listed()).toEqual(['airport', 'hotel', 'gym'])
+  })
+
+  it('is left as it is in the URL that it is opened with', async () => {
+    await open('/?text=airport')
+    expect(chipTexts()).toEqual(['“airport”'])
   })
 })
 
@@ -731,6 +823,19 @@ describe('the "to finish" list', () => {
     await user.keyboard(`${prefix}q`)
     expect(focused()).toBe('transaction-a')
     expect(useList.getState().chosen).toBeUndefined()
+  })
+
+  it('starts in the wallet shown, also from another page and in place of another search', async () => {
+    stored.settings = { 'list-wallet': 'cash' }
+    stored.rows = [...stored.rows, marked('e', '2025-01-01', { walletId: 'usd' })]
+    const { user } = await open('/wallets')
+    await user.keyboard(`${prefix}q`)
+    await waitFor(() => expect(chipTexts()).toEqual(['$Cash', 'to finish']))
+    expect(listed()).toEqual(['a', 'b', 'c', 'd'])
+    await comeBack(user, '/taxi {Shift>}{Enter}{/Shift}')
+    expect(chipTexts()).toEqual(['/Taxi'])
+    await user.keyboard(`${prefix}q`)
+    expect(chipTexts()).toEqual(['$Cash', 'to finish'])
   })
 
   it('comes from any other page', async () => {

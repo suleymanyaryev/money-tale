@@ -22,12 +22,14 @@ import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
   filters: Filter[]
+  /** What a typed filter is added to. */
+  base: Filter[]
   lists: FilterLists
   /** Takes all filters, and what stays in the line. */
   edit: (filters: Filter[], draft?: string) => void
 }
 
-export function SearchLine({ filters, lists, edit }: SearchLineProps) {
+export function SearchLine({ filters, base, lists, edit }: SearchLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // The filters typed since the keyboard came here, which Shift+Enter keeps alone.
   const typedRef = useRef<Filter[]>([])
@@ -56,7 +58,9 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     const read = readSearchLine(line, lists, false)
     if (read.filters.length > 0) {
       typedRef.current = addFilters(typedRef.current, read.filters)
-      edit(addFilters(filters, read.filters), read.left)
+      edit(addFilters(base, read.filters), read.left)
+    } else if (read.text && base.length > filters.length) {
+      edit(base, line)
     } else {
       useSearchLine.setState({ draft: line })
     }
@@ -67,14 +71,15 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
     const text: Filter[] = read.text ? [{ field: 'text', value: read.text }] : []
     const typed = addFilters(typedRef.current, [...read.filters, ...text])
     const left = read.unreadable.map(({ word }) => word).join(' ')
+    const all = typed.length > 0 ? addFilters(base, typed) : filters
     typedRef.current = typed
     setMoved(undefined)
     setRefused(left !== '')
     if (left) {
-      edit(addFilters(filters, typed), left)
+      edit(all, left)
       return
     }
-    edit(replaces && typed.length > 0 ? typed : addFilters(filters, typed))
+    edit(replaces && typed.length > 0 ? typed : all)
     leaveSearch()
   }
 

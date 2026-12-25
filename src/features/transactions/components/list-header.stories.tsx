@@ -16,7 +16,9 @@ const lists: ComponentProps<typeof SearchLine>['lists'] = {
   wallet: [],
 }
 
-const searchLine = (filters: Filter[]) => <SearchLine filters={filters} lists={lists} edit={fn()} />
+const searchLine = (filters: Filter[]) => (
+  <SearchLine filters={filters} base={filters} lists={lists} edit={fn()} />
+)
 
 const meta = preview.meta({
   component: ListHeader,

@@ -7,6 +7,7 @@ const meta = preview.meta({
   component: SearchLine,
   args: {
     filters: [],
+    base: [],
     lists: {
       category: [
         { id: 'taxi', name: 'Taxi', kind: 'expense', parent_id: null },

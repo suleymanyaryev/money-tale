@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { filterParams, readFilters } from './filter-params'
 import {
   addFilters,
+  baseFilters,
   filterText,
   knownFilters,
   removeFilter,
@@ -48,6 +49,19 @@ describe('editing filters', () => {
       { field: 'from', value: '2026-03' },
     ]
     expect(addFilters(old, added)).toEqual([...added.toReversed(), taxi])
+  })
+
+  it('starts a search in the wallet shown', () => {
+    expect(baseFilters([], false, 'w1')).toEqual([{ field: 'wallet', value: 'w1' }])
+  })
+
+  it('starts a search from nothing with all wallets shown', () => {
+    expect(baseFilters([], false)).toEqual([])
+  })
+
+  it('adds no wallet to a search that is on, also when only its typed text is', () => {
+    expect(baseFilters([taxi], true, 'w1')).toEqual([taxi])
+    expect(baseFilters([], true, 'w1')).toEqual([])
   })
 
   it('removes one value of a field', () => {

@@ -98,7 +98,10 @@ export function TransactionsPage() {
     shop: shops ?? [],
     wallet: wallets ?? [],
   }
-  const { matches, filters, edit, applied, editApplied } = useTransactionSearch(lists)
+  const { matches, filters, base, edit, applied, editApplied } = useTransactionSearch(
+    lists,
+    shownWallet?.id,
+  )
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
   const listed = {
@@ -189,6 +192,7 @@ export function TransactionsPage() {
                   searchLine={
                     <SearchLine
                       filters={filters}
+                      base={base}
                       lists={lists}
                       edit={(next, left) => void edit(next, left)}
                     />
