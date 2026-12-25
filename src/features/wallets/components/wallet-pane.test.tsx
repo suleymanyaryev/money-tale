@@ -69,7 +69,7 @@ describe('a wallet form that is refused', () => {
     const user = userEvent.setup()
     render(pane(0, 'TMT', onSave))
     await user.clear(field('Opening balance'))
-    await user.type(field('Opening balance'), '1,840')
+    await user.type(field('Opening balance'), '1.840')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const reason = screen.getByText('Use at most 2 decimals.')

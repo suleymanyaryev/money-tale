@@ -1,8 +1,10 @@
+import type { NewName } from '@/shared/names/new-name'
 import { untypedCategories } from './category-by-name'
 import { isRealDay } from './days'
 import type { FilterLists, NamedField } from './filters'
 import { readPeriod } from './period'
 import { toldApart, type PlacedCategory } from './told-apart'
+import { byName, byNameOrStart, newName, newNameRefusal } from './typed-name'
 
 /** What can be changed for many, in the order it is offered. */
 export type ManyField =
@@ -39,8 +41,11 @@ type NameKey =
 
 interface FieldOfMany extends ChangeTexts {
   label: string
-  /** For a field that takes a name: the list it is in, and what is given its id. */
-  named?: { list: NamedField; key: NameKey }
+  /**
+   * For a field that takes a name: the list it is in, what is given its id, and what an unknown
+   * name is made as. Without `makes` the name must be there.
+   */
+  named?: { list: NamedField; key: NameKey; makes?: NewName['list'] }
   /** For a field that can be emptied. */
   empty?: ChangeTexts & {
     label: string
@@ -68,7 +73,7 @@ export const manyFields: Record<ManyField, FieldOfMany> = {
   },
   item: {
     label: 'Item',
-    named: { list: 'item', key: 'itemId' },
+    named: { list: 'item', key: 'itemId', makes: 'item' },
     done: 'Item changed on',
     already: 'They have this item already.',
     empty: {
@@ -85,7 +90,7 @@ export const manyFields: Record<ManyField, FieldOfMany> = {
   },
   event: {
     label: 'Event',
-    named: { list: 'event', key: 'eventId' },
+    named: { list: 'event', key: 'eventId', makes: 'event' },
     done: 'Event changed on',
     already: 'They have this event already.',
     empty: {
@@ -97,7 +102,7 @@ export const manyFields: Record<ManyField, FieldOfMany> = {
   },
   shop: {
     label: 'Shop',
-    named: { list: 'shop', key: 'shopId' },
+    named: { list: 'shop', key: 'shopId', makes: 'shop' },
     done: 'Shop changed on',
     already: 'They have this shop already.',
     empty: {
@@ -136,7 +141,7 @@ export const manyFields: Record<ManyField, FieldOfMany> = {
   },
   'add tag': {
     label: 'Add a tag',
-    named: { list: 'tag', key: 'addTagId' },
+    named: { list: 'tag', key: 'addTagId', makes: 'tag' },
     done: 'Tag added to',
     already: 'They have this tag already.',
   },
@@ -148,7 +153,7 @@ export const manyFields: Record<ManyField, FieldOfMany> = {
   },
   'add person': {
     label: 'Add a person',
-    named: { list: 'person', key: 'addPersonId' },
+    named: { list: 'person', key: 'addPersonId', makes: 'person' },
     done: 'Person added to',
     already: 'They have this person already.',
   },
@@ -191,17 +196,39 @@ export interface TypedValue {
 }
 
 type Given =
-  | Partial<Record<NameKey, string>>
+  | (Partial<Record<NameKey, string>> & { newNames?: NewName[] })
   | { date: string }
   | { periodStart: string; periodEnd: string }
   | { note: string }
   | { toFinish: boolean }
 type ManyReading = { change: Given; reason?: undefined } | { change?: undefined; reason: string }
 
-/** Undefined for no name, and for one that two have. */
-function idOfName(names: { id: string; name: string }[], typed: string) {
-  const named = names.filter(({ name }) => name.toLowerCase() === typed.toLowerCase())
-  return named.length === 1 ? named[0]?.id : undefined
+/** Undefined for a name that is not there and that the field does not make. */
+function readName(
+  { list, key, makes }: NonNullable<FieldOfMany['named']>,
+  typed: string,
+  lists: ManyLists,
+): ManyReading | undefined {
+  const names = pickableNames(list, lists)
+  const { found, reason } =
+    list === 'category' || list === 'wallet'
+      ? byNameOrStart(names, typed, typed)
+      : { found: byName(names, typed), reason: undefined }
+  if (found) {
+    return { change: { [key]: found.id } }
+  }
+  if (reason) {
+    return { reason }
+  }
+  if (!makes) {
+    return
+  }
+  const refusal = newNameRefusal(makes, typed)
+  if (refusal) {
+    return { reason: refusal }
+  }
+  const made = newName(makes, typed)
+  return { change: { [key]: made.id, newNames: [made] } }
 }
 
 /** Undefined while the text is no value yet. */
@@ -216,8 +243,7 @@ export function readManyChange(
     return
   }
   if (named) {
-    const id = pickedId ?? idOfName(pickableNames(named.list, lists), typed)
-    return id === undefined ? undefined : { change: { [named.key]: id } }
+    return pickedId ? { change: { [named.key]: pickedId } } : readName(named, typed, lists)
   }
   if (field === 'date') {
     return isRealDay(typed) ? { change: { date: typed } } : undefined

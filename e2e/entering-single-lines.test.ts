@@ -20,7 +20,7 @@ async function enter(page: Page, line: string) {
 async function createItem(page: Page, name: string) {
   await quickLine(page).pressSequentially(name)
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('region', { name: 'Reads as' })).not.toContainText('No item')
+  await expect(page.getByRole('region', { name: 'Reads as' }).getByTitle('new')).toHaveCount(0)
 }
 
 async function addWallet(page: Page, name: string, opening: string) {
@@ -65,10 +65,12 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   const place = await quickLine(page).boundingBox()
   await quickLine(page).pressSequentially('/fo')
   await expect(suggestions).toBeVisible()
-  expect(await quickLine(page).boundingBox()).toEqual(place)
+  // The reason under the hint text moves the quick line up, which is not the popover's doing.
+  const open = await quickLine(page).boundingBox()
+  expect(open).toMatchObject({ width: place!.width, height: place!.height })
   await page.keyboard.press('Escape')
   await expect(suggestions).toBeHidden()
-  expect(await quickLine(page).boundingBox()).toEqual(place)
+  expect(await quickLine(page).boundingBox()).toEqual(open)
   await page.keyboard.press('Escape')
   await expect(quickLine(page)).toHaveValue('')
 
@@ -132,7 +134,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('d')
   await expect(page.getByRole('button', { name: /^Taxi Cash −50.00 TMT/ })).toBeFocused()
   await page.keyboard.press('Control+b')
-  await page.keyboard.press('d')
+  await page.keyboard.press('x')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
   await expect(wallets()).toContainText('Cash · 1,050.61 TMT')
   await page.keyboard.press('Control+b')
@@ -145,7 +147,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await page.keyboard.press('Enter')
   await expect(details.getByRole('gridcell', { selected: true })).toBeFocused()
   await page.keyboard.press('Control+b')
-  await page.keyboard.press('d')
+  await page.keyboard.press('x')
   await expect(page.getByText('Transaction deleted.')).toBeVisible()
   await page.keyboard.press('Control+b')
   await page.keyboard.press('u')

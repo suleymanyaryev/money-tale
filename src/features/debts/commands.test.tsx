@@ -7,7 +7,10 @@ import { useOpenForm } from './stores/open-form'
 
 const route = vi.hoisted(() => ({ pathname: '/debts' }))
 const debtBalancesQuery = vi.hoisted(() => ({}))
+const peopleQuery = vi.hoisted(() => ({}))
+const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
   useRouterState: ({
     select,
   }: {
@@ -19,11 +22,18 @@ const balances = [
   { personId: 'guests', name: 'Guests', currency: 'TMT', debt: 100 },
   { personId: 'guests', name: 'Guests', currency: 'USD', debt: -200 },
 ]
+const people = [{ id: 'ali' }, { id: 'guests' }, { id: 'settled' }]
 const wallets = [{ id: 'cash', name: 'Cash', currency: 'TMT', archived: 0 }]
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: (query: unknown) => (query === debtBalancesQuery ? balances : wallets),
+  useLiveQuery: (query: unknown) => {
+    if (query === peopleQuery) {
+      return people
+    }
+    return query === debtBalancesQuery ? balances : wallets
+  },
 }))
 vi.mock('@/db/debts', () => ({ debtBalancesQuery }))
+vi.mock('@/db/people', () => ({ peopleQuery }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: {} }))
 
 beforeEach(() => {
@@ -33,12 +43,11 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const forgiveCommand = () => {
+const find = (name: string) => {
   renderHook(() => useDebtsCommands())
-  return allCommands(useCommandStore.getState().groups).find(
-    ({ title }) => title === 'Forgive the rest',
-  )
+  return allCommands(useCommandStore.getState().groups).find(({ title }) => title === name)
 }
+const forgiveCommand = () => find('Forgive the rest')
 
 it('forgives the first balance of the chosen person on the f key', () => {
   useChosenPerson.setState({ chosen: 'guests' })
@@ -65,4 +74,27 @@ it('cannot be used on other pages', () => {
   route.pathname = '/settings'
   useChosenPerson.setState({ chosen: 'ali' })
   expect(forgiveCommand()?.usable).toBe(false)
+})
+
+it('opens the chosen person in People on the j key, also one who owes nothing now', () => {
+  useChosenPerson.setState({ chosen: 'settled' })
+  const command = find('Open the person in People')
+  expect(command).toMatchObject({ shortcut: 'prefix j', shortcutPage: '/debts', usable: true })
+  command?.run()
+  expect(navigate).toHaveBeenCalledWith({ to: '/lists/people', search: { person: 'settled' } })
+})
+
+it('has nobody to open in People without a chosen person who is there', () => {
+  expect(find('Open the person in People')?.usable).toBe(false)
+  cleanup()
+  useChosenPerson.setState({ chosen: 'gone' })
+  expect(find('Open the person in People')?.usable).toBe(false)
+})
+
+it('lists the key that opens the debts of a person on the People tab', () => {
+  expect(find('Open the debts of the person')).toMatchObject({
+    shortcut: 'prefix j',
+    shortcutPage: '/lists/people',
+    usable: false,
+  })
 })

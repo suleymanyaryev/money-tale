@@ -1,5 +1,6 @@
 import { lastBackupQuery } from '@/db/backup'
 import { useLiveQuery } from '@/db/use-live-query'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { dateTimeText } from '@/shared/date/calendar-date'
 import { Button } from '@/shared/ui/button'
 import { SettingGroup } from '@/shared/ui/setting-group'
@@ -21,9 +22,11 @@ export function BackupSettings() {
       </SettingRow>
       <div className="flex flex-wrap gap-2">
         <Button primary onClick={() => void backUpNow()}>
-          Back up now
+          Back up now <KeyPill command="back-up-now" />
         </Button>
-        <Button onClick={chooseBackup}>Restore a backup</Button>
+        <Button onClick={chooseBackup}>
+          Restore a backup <KeyPill command="restore-backup" />
+        </Button>
       </div>
     </SettingGroup>
   )

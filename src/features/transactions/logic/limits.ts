@@ -1,5 +1,5 @@
 import { currencies } from '@/shared/money/currencies'
-import { parseAmount } from '@/shared/money/money'
+import { numberPattern, parseAmount } from '@/shared/money/money'
 import { periodProblem } from '@/shared/date/period'
 import { isRealDay } from './days'
 import { limitMarkers, type Filter, type LimitField } from './filters'
@@ -78,7 +78,7 @@ const smallerFirst = 'Type the smaller amount first'
 // The line names no wallet, so an amount may have as many decimals as any currency has.
 const finest = currencies.toSorted((a, b) => b.decimals - a.decimals)[0]!.code
 
+const unsignedNumber = new RegExp(`^${numberPattern}$`)
+
 const readUnsigned = (typed: string, help = '') =>
-  /^\d+(?:[.,]\d+)?$/.test(typed)
-    ? parseAmount(typed, finest)
-    : { ok: false as const, reason: help }
+  unsignedNumber.test(typed) ? parseAmount(typed, finest) : { ok: false as const, reason: help }

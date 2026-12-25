@@ -78,21 +78,47 @@ const meta = preview.meta({
   component: ReadsAs,
   args: args(''),
   parameters: { layout: 'padded' },
+  // Three columns, as from a tablet up.
+  globals: { viewport: { value: 'desktop' } },
+  // As wide as beside the quick line.
   decorators: [
     (Story) => (
-      <div className="w-72 pt-24">
+      <div className="w-fit">
         <Story />
       </div>
     ),
   ],
 })
 
-export const Empty = meta.story()
+export const Empty = meta.story({
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term')).toHaveLength(13)
+    await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
+    await expect(canvas.queryByText('cannot be read')).toBeNull()
+  },
+})
 
 export const Read = meta.story({
   args: args('/taxi 20+15 $card date:12-17 ; at the door'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+    await expect(canvas.getByText('Card')).not.toHaveClass('text-anchor')
+    // A sum of typed numbers is typed.
+    await expect(canvas.getByText('35.00 TMT')).not.toHaveClass('text-anchor')
+  },
+})
+
+export const EveryOptionalField = meta.story({
+  args: args(
+    '$dollars persil 3kg x2 /taxi 185 was:210 period:2026-06..2026-11 orig:100try !refund rate:19.5 ^ramadan_2026 shop:ak_gaya @wife #home-ag ; a long note that does not fit in one cell',
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('term')).toHaveLength(18)
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
+    const note = canvas.getByText(/^a long note/)
+    await expect(note.scrollWidth).toBeGreaterThan(note.clientWidth)
+    const box = canvas.getByRole('region', { name: 'Reads as' })
+    await expect(box.scrollHeight).toBe(box.clientHeight)
   },
 })
 
@@ -107,9 +133,9 @@ export const WithAPriceBeforeDiscount = meta.story({
 export const WithAPercentOff = meta.story({
   args: args('potato 300 -10%'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('270.00 TMT')).toBeVisible()
-    await expect(canvas.getByText('10% off')).toBeVisible()
-    await expect(canvas.getByText('300.00 TMT')).toBeVisible()
+    await expect(canvas.getByText('270.00 TMT')).not.toHaveClass('text-anchor')
+    await expect(canvas.getByTitle('10% off')).toBeVisible()
+    await expect(canvas.getByText('300.00 TMT')).not.toHaveClass('text-anchor')
   },
 })
 
@@ -141,15 +167,15 @@ export const ARefund = meta.story({
 export const ARefundOfIncome = meta.story({
   args: args('/salary 12 !refund'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/A refund needs an expense category/)).toBeVisible()
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
   },
 })
 
 export const ARateFromTheList = meta.story({
   args: args('$dollars potato 5'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('19.2')).toBeVisible()
-    await expect(canvas.getByText('from your rates')).toBeVisible()
+    await expect(canvas.getByText('19.2')).toHaveClass('text-anchor')
+    await expect(canvas.getByTitle('from your rates')).toBeVisible()
   },
 })
 
@@ -157,7 +183,7 @@ export const ATypedRate = meta.story({
   args: args('$dollars potato 5 rate:19.5'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('19.5')).toBeVisible()
-    await expect(canvas.queryByText('from your rates')).toBeNull()
+    await expect(canvas.queryByTitle('from your rates')).toBeNull()
   },
 })
 
@@ -214,8 +240,8 @@ export const ADebtWithAnOriginalAmount = meta.story({
 export const ADebtWithNoSignAndTwoPeople = meta.story({
   args: args('/debt @wife @my_son 500'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('needs a sign, + or -')).toBeVisible()
-    await expect(canvas.getByText('only one')).toBeVisible()
+    await expect(canvas.getByTitle('needs a sign, + or -')).toBeVisible()
+    await expect(canvas.getByTitle('only one')).toBeVisible()
     await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
   },
 })
@@ -234,16 +260,24 @@ export const AnExchangeFromTheAmountIn = meta.story({
       'Date',
       'Note',
     ])
-    await expect(canvas.getByText('1,950.00 TMT').nextSibling).toHaveTextContent('typed')
-    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('worked out')
+    await expect(canvas.getByText('1,950.00 TMT').parentElement).toHaveAttribute('title', 'typed')
+    // Worked out from the two typed amounts.
+    await expect(canvas.getByText('1 USD = 19.5 TMT')).not.toHaveClass('text-anchor')
   },
 })
 
 export const AnExchangeFromTheRate = meta.story({
   args: args('$cash > $dollars 1950 rate:19.5'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('100.00 USD').nextSibling).toHaveTextContent('worked out')
-    await expect(canvas.getByText('1 USD = 19.5 TMT').nextSibling).toHaveTextContent('typed')
+    await expect(canvas.getByText('100.00 USD')).not.toHaveClass('text-anchor')
+    await expect(canvas.getByText('100.00 USD').parentElement).toHaveAttribute(
+      'title',
+      'worked out',
+    )
+    await expect(canvas.getByText('1 USD = 19.5 TMT').parentElement).toHaveAttribute(
+      'title',
+      'typed',
+    )
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })
@@ -274,7 +308,7 @@ export const AnExchangeWithNoRateForTheDay = meta.story({
 export const AnUnfinishedTransfer = meta.story({
   args: args('$cash >'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/Type \$ and a wallet after >/)).toBeVisible()
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
     await expect(canvas.getAllByText('needed')).toHaveLength(2)
   },
 })
@@ -282,7 +316,11 @@ export const AnUnfinishedTransfer = meta.story({
 export const FilledFromTheItem = meta.story({
   args: args('potato 11.64'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('last with Potato')).toBeVisible()
+    await expect(canvas.getByTitle('last with Potato')).toBeVisible()
+    await expect(canvas.getByText('Taxi')).toHaveClass('text-anchor')
+    // The wallet at the top.
+    await expect(canvas.getByText('Cash')).toHaveClass('text-anchor')
+    await expect(canvas.getByText('Potato')).not.toHaveClass('text-anchor')
   },
 })
 
@@ -297,7 +335,7 @@ export const AUnitFilledFromTheItem = meta.story({
   args: args('potato x1.21 11.64'),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('1.21 kg')).toBeVisible()
-    await expect(canvas.getByText('unit last with Potato')).toBeVisible()
+    await expect(canvas.getByTitle('unit last with Potato')).toBeVisible()
   },
 })
 
@@ -306,42 +344,42 @@ export const FilledFromAProduct = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Persil 3kg')).toBeVisible()
     await expect(canvas.getByText('Washing powder')).toBeVisible()
-    await expect(canvas.getByText('of the product')).toBeVisible()
+    await expect(canvas.getByTitle('of the product')).toBeVisible()
     await expect(canvas.getByText('1 pack (3 kg)')).toBeVisible()
-    await expect(canvas.getByText('usual unit')).toBeVisible()
-    await expect(canvas.getByText('last with Persil 3kg')).toBeVisible()
+    await expect(canvas.getByTitle('usual unit')).toBeVisible()
+    await expect(canvas.getByTitle('last with Persil 3kg')).toBeVisible()
   },
 })
 
 export const WithAPricePerUnit = meta.story({
   args: args('potato x1.21 kg *9.62'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
-    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).not.toHaveClass('text-anchor')
+    await expect(canvas.getByTitle('1.21 × 9.62')).toBeVisible()
   },
 })
 
 export const APricePerUnitWithAPercentOff = meta.story({
   args: args('potato x1.21 kg *9.62 -10%'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('10.48 TMT')).toBeVisible()
-    await expect(canvas.getByText('10% off')).toBeVisible()
-    await expect(canvas.getByText('11.64 TMT')).toBeVisible()
-    await expect(canvas.getByText('1.21 × 9.62')).toBeVisible()
+    await expect(canvas.getByText('10.48 TMT')).not.toHaveClass('text-anchor')
+    await expect(canvas.getByTitle('10% off')).toBeVisible()
+    await expect(canvas.getByText('11.64 TMT')).not.toHaveClass('text-anchor')
+    await expect(canvas.getByTitle('1.21 × 9.62')).toBeVisible()
   },
 })
 
 export const APricePerUnitWithNoQuantity = meta.story({
   args: args('potato *9.62'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/needs a quantity on the line/)).toBeVisible()
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
   },
 })
 
 export const AnUnreadableQuantity = meta.story({
   args: args('potato x2 kg (40 item) 300'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/only a counted unit has a size/)).toBeVisible()
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
   },
 })
 
@@ -359,7 +397,6 @@ export const WithPeople = meta.story({
 export const APersonTypedTwice = meta.story({
   args: args('@wife @Wife 20'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('@Wife twice, kept once')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })
@@ -374,7 +411,6 @@ export const WithTags = meta.story({
 export const ATagTypedTwice = meta.story({
   args: args('#home-ag #Home-Ag 20'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('#Home-Ag twice, kept once')).toBeVisible()
     await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })
@@ -397,8 +433,8 @@ const receipt = {
 export const OnAReceipt = meta.story({
   args: args('$card potato 40', receipt),
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByText('receipt')).toHaveLength(5)
-    await expect(canvas.getByText('typed, this line')).toBeVisible()
+    await expect(canvas.getAllByTitle('receipt')).toHaveLength(5)
+    await expect(canvas.getByTitle('typed, this line')).toBeVisible()
   },
 })
 
@@ -407,14 +443,26 @@ export const ADroppedTagAndAnAddedPerson = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
     await expect(canvas.queryByText('#home-ag')).toBeNull()
-    await expect(canvas.getAllByText('receipt')).toHaveLength(4)
+    await expect(canvas.getAllByTitle('receipt')).toHaveLength(4)
+  },
+})
+
+export const NewNames = meta.story({
+  args: args('mango 20 @Ali #trip ^Eid_2027 shop:Kopetdag'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('mango')).toHaveClass('text-caution', 'font-semibold')
+    await expect(canvas.getByText('@Ali')).toBeVisible()
+    await expect(canvas.getByText('^Eid_2027')).toBeVisible()
+    await expect(canvas.getAllByTitle('new')).toHaveLength(5)
+    await expect(canvas.getByText('ready, Enter saves')).toBeVisible()
   },
 })
 
 export const Unreadable = meta.story({
-  args: args('mango 20 @ali'),
+  args: args('/mango 20 $bank'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('mango')).toBeVisible()
-    await expect(canvas.getByText(/No person “ali”. Pick one, or choose Create/)).toBeVisible()
+    await expect(canvas.getByText('cannot be read')).toBeVisible()
+    await expect(canvas.queryByText('ready, Enter saves')).toBeNull()
+    await expect(canvas.getByRole('region', { name: 'Reads as' })).toHaveClass('border-danger-edge')
   },
 })

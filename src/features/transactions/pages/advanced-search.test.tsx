@@ -368,6 +368,17 @@ describe('leaving the advanced search', () => {
     expect(form()).toBeNull()
   })
 
+  it('does not come from "Clear all" with prefix z either, also over a selection', async () => {
+    const { user } = await search('/taxi airp')
+    await user.keyboard(`${prefix}a`)
+    await user.keyboard(`${prefix}\\`)
+    act(() => field('Date from').focus())
+    await user.keyboard(`2026-1x${prefix}z`)
+    expect(lineChips()).toEqual([])
+    expect(field('Date from').value).toBe('')
+    expect(form()).toBeTruthy()
+  })
+
   it('does not come from "Clear all", which removes every filter and what was typed', async () => {
     const { user } = await search('/taxi airp')
     await user.keyboard(`${prefix}\\`)
@@ -416,7 +427,7 @@ describe('the right pane with the advanced search', () => {
   it('does not delete the transaction that it covers', async () => {
     const { user } = await search('station{Enter}{ArrowDown}')
     expect(useList.getState().chosen).toBe('station')
-    await user.keyboard(`${prefix}\\${prefix}d`)
+    await user.keyboard(`${prefix}\\${prefix}x`)
     expect(stored.deleteMany).not.toHaveBeenCalled()
     expect(form()).toBeTruthy()
   })

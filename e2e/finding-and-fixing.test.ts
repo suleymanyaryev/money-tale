@@ -134,7 +134,7 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Shift+ArrowUp')
   await expect(selection(page)).toContainText('3 selected')
-  await prefix(page, 'd')
+  await prefix(page, 'x')
   await expect(page.getByText('3 transactions deleted.')).toBeVisible()
   await expect(rows(page, /TMT/)).toHaveCount(3)
   await prefix(page, 'u')

@@ -1,10 +1,10 @@
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
+import type { NewName } from '@/shared/names/new-name'
 import { editableAmount, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import { parseRate, type ParsedRate } from '@/shared/money/rate'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
-import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
@@ -20,7 +20,8 @@ import { isQuantityField, quantityFieldText, readQuantityField, typedUnit } from
 import type { LastUsed } from './filled-by-name'
 import { rateWord, readRate, readWas, setOnReceipt, type Product } from './read-pieces'
 import { readSignedAmount, editableSignedAmount } from './signed-amount'
-import { takenText, type CreatableList, type ListName } from './suggestions'
+import { takenText, type ListName } from './suggestions'
+import { byName, newName, newNameRefusal, newNamesField, typedCategoryOrWallet } from './typed-name'
 import { sumAmount } from '@/shared/money/sum-amount'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
@@ -147,8 +148,11 @@ interface NamedLists {
 /** What an edit ended with. */
 export interface CellEnd {
   text: string
-  /** The name at the end of the text is new, and is made in this list first. */
-  create?: CreatableList
+  /**
+   * "Create …" was taken for a unit, which is made first, or for a product that was then not
+   * finished. Any other name is made with the change, from the text alone.
+   */
+  create?: 'unit' | 'product'
   /** The product just made, which the lists may not have yet. */
   product?: Product
 }
@@ -176,6 +180,8 @@ export interface CellChange extends Partial<QuantityOrNone & PeriodOrNone & Orig
   printedTotal?: number | null
   /** Spread over the lines of the receipt, not stored. None when its field is emptied. */
   discount?: Discount | null
+  /** Made with the change. Until then their ids stand in the fields above. */
+  newNames?: NewName[]
 }
 
 export type CellReading =
@@ -198,8 +204,6 @@ export function readCell(
   row: RowValues = noValues,
 ): CellReading {
   const typed = text.trim()
-  const named = (list: { id: string; name: string; archived?: number }[]) =>
-    list.find(({ name, archived }) => !archived && name.toLowerCase() === typed.toLowerCase())
 
   if (isQuantityField(field)) {
     return readQuantityField(field, typed, lists, row)
@@ -209,39 +213,16 @@ export function readCell(
       return readItem(typed, lists, row)
     }
     case 'category': {
-      const category = categoryByName(
-        lists.categories.filter(({ archived }) => !archived),
-        typed,
-      )
-      const refusal = category && untypedCategories[category.id]
-      if (refusal) {
-        return { ok: false, reason: refusal }
-      }
-      return !typed || category
-        ? { ok: true, change: { categoryId: category?.id ?? null } }
-        : {
-            ok: false,
-            reason: `No category “${typed}”. Categories are added on the Categories page.`,
-          }
+      return readCategory(typed, lists.categories)
     }
     case 'wallet': {
-      const wallet = named(lists.wallets)
-      if (wallet) {
-        return { ok: true, change: { walletId: wallet.id } }
-      }
-      return {
-        ok: false,
-        reason: typed ? `No wallet “${typed}”.` : 'A transaction needs a wallet.',
-      }
+      return readWallet(typed, lists.wallets)
     }
     case 'amount': {
       return readAmount(typed, lists.currency, row)
     }
     case 'shop name': {
-      const shop = named(lists.shops)
-      return !typed || shop
-        ? { ok: true, change: { shopId: shop?.id ?? null } }
-        : { ok: false, reason: `No shop “${typed}”. Pick one, or choose Create “${typed}”.` }
+      return readShopName(typed, lists.shops)
     }
     case 'people': {
       return readPeople(typed, lists, row)
@@ -279,6 +260,40 @@ export function readCell(
       return readMore(typed, lists, row)
     }
   }
+}
+
+function readCategory(typed: string, categories: NamedLists['categories']): CellReading {
+  if (!typed) {
+    return { ok: true, change: { categoryId: null } }
+  }
+  const active = categories.filter(({ archived }) => !archived)
+  const { id, reason } = typedCategoryOrWallet('category', active, typed, typed)
+  return id === undefined ? { ok: false, reason } : { ok: true, change: { categoryId: id } }
+}
+
+function readWallet(typed: string, wallets: Wallet[]): CellReading {
+  if (!typed) {
+    return { ok: false, reason: 'A transaction needs a wallet.' }
+  }
+  const active = wallets.filter(({ archived }) => !archived)
+  const { id, reason } = typedCategoryOrWallet('wallet', active, typed, typed)
+  return id === undefined ? { ok: false, reason } : { ok: true, change: { walletId: id } }
+}
+
+function readShopName(typed: string, shops: NamedLists['shops']): CellReading {
+  if (!typed) {
+    return { ok: true, change: { shopId: null } }
+  }
+  const shop = byName(shops, typed)
+  if (shop) {
+    return { ok: true, change: { shopId: shop.id } }
+  }
+  const refusal = newNameRefusal('shop', typed)
+  if (refusal) {
+    return { ok: false, reason: refusal }
+  }
+  const made = newName('shop', typed)
+  return { ok: true, change: { shopId: made.id, newNames: [made] } }
 }
 
 function readAmount(typed: string, currency: CurrencyCode, row: RowValues): CellReading {
@@ -362,8 +377,10 @@ function readPeople(typed: string, lists: NamedLists, row: RowValues): CellReadi
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
   const marker = markerOfField[field]!
-  const { ids, reason } = readMarkerCell(typed, marker, lists)
-  return reason ? { ok: false, reason } : { ok: true, change: changeOf[marker](ids) }
+  const { ids, newNames, reason } = readMarkerCell(typed, marker, lists)
+  return reason
+    ? { ok: false, reason }
+    : { ok: true, change: { ...changeOf[marker](ids), ...newNamesField(newNames) } }
 }
 
 /**
@@ -405,6 +422,7 @@ function readOrdinaryMore(typed: string, lists: NamedLists, row: RowValues): Cel
       ...reading.change,
       shopId: shop.ids[0] ?? null,
       ...(lists.folded && { eventId: event.ids[0] ?? null }),
+      ...newNamesField([...shop.newNames, ...event.newNames]),
     },
   }
 }

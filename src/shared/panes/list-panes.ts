@@ -4,9 +4,11 @@ import { moveToPane, moveToPaneOnceShown } from './pane-moves'
 // A page with a list in pane 1 and the form of the chosen row in pane 2.
 
 export function focusChosenRow(pane: HTMLElement) {
-  const row =
-    pane.querySelector<HTMLElement>('[aria-pressed="true"]') ??
-    pane.querySelector<HTMLElement>('[aria-pressed]')
+  // The chosen row may be in a folded list, where it cannot take the keyboard.
+  const rows = [...pane.querySelectorAll<HTMLElement>('[aria-pressed]')].filter((row) =>
+    row.checkVisibility(),
+  )
+  const row = rows.find((shown) => shown.matches('[aria-pressed="true"]')) ?? rows[0]
   ;(row ?? firstControl(pane))?.focus()
 }
 

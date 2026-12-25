@@ -1,10 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
 import type { GridRow } from '../logic/cell-value'
 import { dayHeading, shiftDay } from '../logic/days'
+import { batchWalletId } from '../utils/wallet-selects'
 import { setDate, setWalletId } from '../utils/add-pane-settings'
 import { dateFieldId } from '../utils/grid-selection'
 import { isDebt } from '../logic/is-debt'
@@ -78,23 +80,26 @@ export function BatchCards({ wallets, date, walletId, rows }: BatchCardsProps) {
       </div>
 
       <div className={card}>
-        <label htmlFor="wallet-for-all" className="text-xs text-muted">
+        <label htmlFor={batchWalletId} className="text-xs text-muted">
           Wallet, unless changed on a line
         </label>
-        <select
-          id="wallet-for-all"
-          value={walletId}
-          onChange={(event) => void setWalletId(event.target.value)}
-          className="mt-1 block w-full bg-transparent text-lg font-bold"
-        >
-          {wallets
-            .filter(({ archived }) => !archived)
-            .map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-        </select>
+        <div className="relative mt-1">
+          <select
+            id={batchWalletId}
+            value={walletId}
+            onChange={(event) => void setWalletId(event.target.value)}
+            className="block w-full bg-transparent text-lg font-bold"
+          >
+            {wallets
+              .filter(({ archived }) => !archived)
+              .map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+          </select>
+          <KeyPill command="batch-wallet" />
+        </div>
         <p className="mt-1 tabular-nums">
           Balance {formatAmount(wallet.balance, wallet.currency)} {wallet.currency}
         </p>

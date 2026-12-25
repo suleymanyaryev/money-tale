@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { orderProblem } from './limits'
+import { orderProblem, readAmountRange, readLimit } from './limits'
 
 describe('two limits', () => {
   it.each([
@@ -25,5 +25,18 @@ describe('two limits', () => {
     {},
   ])('take %j', (values) => {
     expect(orderProblem(values)).toBeUndefined()
+  })
+})
+
+describe('an amount limit', () => {
+  it('takes a grouped number', () => {
+    expect(readLimit('min', '1,840.50')).toEqual({ value: '1,840.50' })
+    expect(readAmountRange('1,000..1,840.50')).toEqual({
+      filters: [
+        { field: 'min', value: '1,000' },
+        { field: 'max', value: '1,840.50' },
+      ],
+    })
+    expect(orderProblem({ min: '1,000', max: '999' })).toBe('Type the smaller amount first.')
   })
 })

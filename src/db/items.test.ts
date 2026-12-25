@@ -38,6 +38,13 @@ describe('adding an item', () => {
     expect(await stored()).toEqual([])
   })
 
+  it('refuses _ in a new name, as the other lists do', async () => {
+    await expect(addItem('olive_oil')).rejects.toThrow(
+      'An item name cannot have _ in it. Use a space.',
+    )
+    expect(await stored()).toEqual([])
+  })
+
   it.each(['potato', 'POTATO', ' Potato '])('refuses %j when Potato exists', async (name) => {
     await addItem('Potato')
 

@@ -1,4 +1,5 @@
 import { transferCategory } from '@/shared/category/built-in-categories'
+import type { NewName } from '@/shared/names/new-name'
 import { oneWord } from '@/shared/names/one-word'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount, formatAmount } from '@/shared/money/money'
@@ -186,6 +187,8 @@ export interface TransferFieldChange {
   tagIds?: string[]
   date?: string
   note?: string
+  /** New tags, which are made with the change. */
+  newNames?: NewName[]
 }
 
 /** The lists are for the from wallet, whose currency only the amount in is not in. */
@@ -203,14 +206,14 @@ export function readTransferField(
   if (!reading.ok) {
     return reading
   }
-  const { walletId, amount, tagIds, date, note } = reading.change
+  const { walletId, amount, tagIds, date, note, newNames } = reading.change
   const changes: Record<TypedTransferField, TransferFieldChange> = {
     from: { fromWalletId: walletId },
     to: { toWalletId: walletId },
     'amount out': { amountOut: amount },
     'amount in': { amountIn: amount },
     fee: { fee: amount },
-    tags: { tagIds },
+    tags: { tagIds, newNames },
     date: { date },
     note: { note },
   }

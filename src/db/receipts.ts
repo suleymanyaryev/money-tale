@@ -6,6 +6,7 @@ import { openKey } from './header-uses'
 import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks } from './links'
 import type { WriteTx } from './migrations'
+import { makeNewNames, type WithNewNames } from './new-names'
 import {
   assertNamesExist,
   changeHeaderLinks,
@@ -108,8 +109,11 @@ export const continueReceipt = (id: string) =>
     return was
   })
 
-export const changeReceiptHeader = (changes: Partial<ReceiptHeader>) =>
-  powerSync.writeTransaction((tx) => changeOpen(tx, () => changes))
+export const changeReceiptHeader = (given: Partial<ReceiptHeader> & WithNewNames) =>
+  powerSync.writeTransaction(async (tx) => {
+    const changes = await makeNewNames(tx, given)
+    await changeOpen(tx, () => changes)
+  })
 
 /** Steps from the stored date, so a key pressed again before the screen has caught up still counts. */
 export const stepReceiptDate = (step: (date: string) => string) =>
@@ -188,7 +192,7 @@ async function changeLine(
   }
 }
 
-export const addReceiptLine = (draft: TransactionDraft) =>
+export const addReceiptLine = (draft: TransactionDraft & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
     const { place, date, shopId } = await placeAtEnd(tx)
     return insertTransaction(tx, { ...draft, date, shopId }, place)

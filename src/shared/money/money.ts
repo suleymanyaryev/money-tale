@@ -5,6 +5,15 @@ const decimalsOf = (code: CurrencyCode) =>
 
 export type ParsedAmount = { ok: true; minor: number } | { ok: false; reason: string }
 
+/**
+ * A typed number without a sign: its whole part and its decimals. A comma before exactly three
+ * digits groups thousands. Any other comma is the decimal mark, as a dot always is.
+ */
+export const numberPattern = String.raw`([1-9]\d{0,2}(?:,\d{3})+|\d+)(?:[.,](\d+))?`
+
+// A copied amount has the minus sign that formatAmount writes.
+const signedNumber = new RegExp(`^([-−]?)${numberPattern}$`)
+
 /** Reads typed text into whole minor units from its digits, never by multiplying a decimal number. */
 export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
   const decimals = decimalsOf(code)
@@ -13,8 +22,7 @@ export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
     return { ok: true, minor: 0 }
   }
 
-  // A copied amount has the minus sign that formatAmount writes.
-  const match = /^([-−]?)(\d+)(?:[.,](\d+))?$/.exec(typed)
+  const match = signedNumber.exec(typed)
   if (!match) {
     return { ok: false, reason: 'Type a number, such as 1840.50.' }
   }
@@ -23,7 +31,7 @@ export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
     return { ok: false, reason: `Use at most ${decimals} decimals.` }
   }
 
-  const minor = Number(whole + fraction.padEnd(decimals, '0'))
+  const minor = Number(whole!.replaceAll(',', '') + fraction.padEnd(decimals, '0'))
   if (!Number.isSafeInteger(minor)) {
     return { ok: false, reason: 'That amount is too large.' }
   }

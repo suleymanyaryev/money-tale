@@ -1,0 +1,41 @@
+import { cn } from '@/shared/lib/cn'
+import { usableCommands, useCommandStore } from './commands'
+import { prefixKey, shortcutLabel } from './shortcut'
+
+const places = {
+  corner: '-top-1.75 -right-1.75',
+  // For a button at the top right of a pane, where the number of the pane is.
+  leftCorner: '-top-1.75 -left-1.75',
+  top: '-top-2.25 right-1/2 translate-x-1/2',
+  left: 'top-1/2 -left-3 -translate-y-1/2',
+  right: 'top-1/2 -right-3 -translate-y-1/2',
+}
+
+interface KeyPillProps {
+  /** The id of the command that the button runs. */
+  command: string
+  place?: keyof typeof places
+}
+
+/**
+ * The prefix key of a button, on its corner while the app is armed and the key works. The button
+ * has to be `relative`. Hidden from its accessible name.
+ */
+export function KeyPill({ command, place = 'corner' }: KeyPillProps) {
+  const shortcut = useCommandStore(({ armed, groups }) =>
+    armed ? usableCommands(groups).find(({ id }) => id === command)?.shortcut : undefined,
+  )
+  return (
+    shortcut && (
+      <span
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute z-40 h-4 min-w-4 rounded-lg bg-accent px-1 text-center text-[10px] leading-4 font-bold text-on-accent ring-[1.5px] ring-surface',
+          places[place],
+        )}
+      >
+        {shortcutLabel(prefixKey(shortcut)!)}
+      </span>
+    )
+  )
+}

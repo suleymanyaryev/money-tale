@@ -56,7 +56,7 @@ test('records a debt, settles it, counts a wallet and gives the correction a cat
   await prefix(page, 'w')
   const totals = page.getByRole('link', { name: /Owed to you/ })
   await expect(totals).toContainText('300.00 TMT')
-  await prefix(page, 'b')
+  await prefix(page, 'd')
   await expect(ali(page)).toBeFocused()
   await expect(ali(page)).toContainText('owes you 300.00 TMT')
   await page.keyboard.press('Enter')
