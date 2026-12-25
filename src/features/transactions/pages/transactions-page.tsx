@@ -98,7 +98,7 @@ export function TransactionsPage() {
     shop: shops ?? [],
     wallet: wallets ?? [],
   }
-  const { matches, filters, base, edit, applied, editApplied, clear } = useTransactionSearch(
+  const { matches, filters, starting, edit, applied, editApplied, clear } = useTransactionSearch(
     lists,
     shownWallet?.id,
   )
@@ -192,7 +192,7 @@ export function TransactionsPage() {
                   searchLine={
                     <SearchLine
                       filters={filters}
-                      base={base}
+                      starting={starting}
                       lists={lists}
                       edit={(next, left) => void edit(next, left)}
                     />

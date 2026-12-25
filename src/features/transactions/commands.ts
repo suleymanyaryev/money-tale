@@ -14,7 +14,7 @@ import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
 import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
-import { addFilters, baseFilters, toFinishFilter } from './logic/filters'
+import { addFilters, startingFilters, toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
 import { walletSelectId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
@@ -139,7 +139,7 @@ export function useTransactionsCommands() {
         run: () => {
           openToFinish()
           // A search of its own, also in place of one that is on.
-          const filters = addFilters(baseFilters([], false, shownWalletId), [toFinishFilter])
+          const filters = addFilters(startingFilters(shownWalletId), [toFinishFilter])
           void applyFilters(navigate, filters, { draft: '', replace: onPage })
         },
       },

@@ -55,9 +55,8 @@ export function addFilters(filters: Filter[], added: Filter[]) {
   return all
 }
 
-/** What a filter is added to. A search that starts from none starts in the wallet shown. */
-export const baseFilters = (filters: Filter[], isSearching: boolean, shownWalletId?: string) =>
-  isSearching || !shownWalletId ? filters : [{ field: 'wallet' as const, value: shownWalletId }]
+export const startingFilters = (shownWalletId: string | undefined): Filter[] =>
+  shownWalletId ? [{ field: 'wallet', value: shownWalletId }] : []
 
 export const removeFilter = (filters: Filter[], removed: Filter) =>
   filters.filter((filter) => !isSameFilter(filter, removed))

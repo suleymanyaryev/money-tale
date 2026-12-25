@@ -17,7 +17,7 @@ const lists: ComponentProps<typeof SearchLine>['lists'] = {
 }
 
 const searchLine = (filters: Filter[]) => (
-  <SearchLine filters={filters} base={filters} lists={lists} edit={fn()} />
+  <SearchLine filters={filters} starting={[]} lists={lists} edit={fn()} />
 )
 
 const meta = preview.meta({

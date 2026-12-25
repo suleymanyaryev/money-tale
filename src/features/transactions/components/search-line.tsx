@@ -27,14 +27,14 @@ import { FilterChip } from './filter-chip'
 
 interface SearchLineProps {
   filters: Filter[]
-  /** What a typed filter is added to. */
-  base: Filter[]
+  /** What a search has before its first typed filter. None while a search is on. */
+  starting: Filter[]
   lists: FilterLists
   /** Takes all filters, and what stays in the line. */
   edit: (filters: Filter[], draft?: string) => void
 }
 
-export function SearchLine({ filters, base, lists, edit }: SearchLineProps) {
+export function SearchLine({ filters, starting, lists, edit }: SearchLineProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // The filters typed since the keyboard came here, which Shift+Enter keeps alone.
   const typedRef = useRef<Filter[]>([])
@@ -46,6 +46,7 @@ export function SearchLine({ filters, base, lists, edit }: SearchLineProps) {
   const [moved, setMoved] = useState<number>()
   // Enter was pressed on a word that cannot be read, so the last word has its reason too.
   const [refused, setRefused] = useState(false)
+  const base = [...starting, ...filters]
   const { typing } = readSearchLine(draft, lists, false)
   const [firstUnreadable] = readSearchLine(draft, lists, refused).unreadable
   const suggestions = typing ? matching(namesOf(lists[typing.field]), typing.name) : []
@@ -64,8 +65,8 @@ export function SearchLine({ filters, base, lists, edit }: SearchLineProps) {
     if (read.filters.length > 0) {
       typedRef.current = addFilters(typedRef.current, read.filters)
       edit(addFilters(base, read.filters), read.left)
-    } else if (read.text && base.length > filters.length) {
-      edit(base, line)
+    } else if (read.text && starting.length > 0) {
+      edit(starting, line)
     } else {
       useSearchLine.setState({ draft: line })
     }
