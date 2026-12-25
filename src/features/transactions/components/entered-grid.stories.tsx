@@ -371,9 +371,10 @@ export const EveryMark = meta.story({
     await expect(canvas.getAllByText('not saved')).toHaveLength(2)
     const marks = canvas.getAllByRole('row').map((one) => one.lastElementChild!)
     await expect(marks[1]!.textContent).toBe('')
-    // Those of a new row with a refused value, which are the widest pair.
-    const pair = marks.at(-1)!
-    await expect(pair.firstElementChild!.scrollHeight).toBe(pair.firstElementChild!.clientHeight)
+    for (const [at, cell] of marks.slice(1).entries()) {
+      const { scrollWidth, clientWidth, scrollHeight, clientHeight } = cell.firstElementChild!
+      await expect([at, scrollWidth, scrollHeight]).toEqual([at, clientWidth, clientHeight])
+    }
     await rowsAreEven(canvas.getByRole('grid'))
     await neverSideways(canvas.getByRole('grid'))
   },
@@ -503,6 +504,11 @@ const narrow = {
 export const InAnotherWalletInANarrowPane = InAnotherWallet.extend(narrow)
 
 export const EveryMarkInANarrowPane = EveryMark.extend(narrow)
+
+export const EveryMarkOnAReceipt = EveryMark.extend({
+  args: { onReceipt: true },
+  decorators: [(Story: () => React.JSX.Element) => <div className="w-[456px]">{Story()}</div>],
+})
 
 export const WithAProductInANarrowPane = WithAProduct.extend(narrow)
 

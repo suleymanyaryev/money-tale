@@ -134,6 +134,25 @@ describe('typing in More', () => {
     })
   })
 
+  it('reads back the same wallets when a name has _, also beside one with a space there', () => {
+    const spaced = { id: 'spaced', name: 'my safe', currency: 'TMT' as const }
+    const joined = { id: 'joined', name: 'my_safe', currency: 'TMT' as const }
+    const both = { ...lists, wallets: [...lists.wallets, spaced, joined] }
+    const between = transferOf([
+      { ...row, walletId: 'spaced' },
+      { ...into, walletId: 'joined' },
+    ])
+    const text = transferCellText(between, 'more', both)
+    expect(text).toBe('$my_safe > $my_safe')
+    expect(readTransferCell(between, 'more', text, both)).toMatchObject({
+      change: { fromWalletId: 'spaced', toWalletId: 'joined' },
+    })
+    expect(readTransferCell(transfer, 'more', '> $my_safe', both)).toEqual({
+      ok: false,
+      reason: '$my_safe is my safe or my_safe.',
+    })
+  })
+
   const only = 'Only the two wallets, =, fee: and date: go in More.'
   it.each([
     ['', 'Type > and the wallet it goes to, such as > $home.'],

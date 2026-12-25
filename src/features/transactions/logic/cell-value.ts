@@ -115,19 +115,26 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   printedTotal?: number | null
 }
 
-interface NamedLists {
+/** What decides which words a row has in its More cell. */
+export interface ShownInMore {
+  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
+  enteredDate?: string
+  /**
+   * The one at the top, or of the open receipt. The More cell shows `$name` only for a row in
+   * another. With none, a wallet is neither shown nor missing.
+   */
+  walletInUseId?: string
+  /** The More cell holds the event and the note too, as the grid has no room for their columns. */
+  folded?: boolean
+}
+
+interface NamedLists extends ShownInMore {
   currency: CurrencyCode
   rates: RateList
   /** Reads a date typed without its year. */
   today: string
-  /** The date of the add pane. The More cell shows `date:` only for a row on another day. */
-  enteredDate?: string
-  /** The one at the top, or of the open receipt. The More cell shows `$name` only for a row in another. */
-  walletInUseId?: string
   /** The row is a line of a receipt, which sets the date and the shop. */
   onReceipt?: boolean
-  /** The More cell holds the event and the note too, as the grid has no room for their columns. */
-  folded?: boolean
   /** The row is a debt transaction or a transfer, which has no shop and no event. */
   onlyWalletInMore?: boolean
   items: { id: string; name: string }[]

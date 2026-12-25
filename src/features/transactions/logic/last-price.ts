@@ -127,7 +127,6 @@ function priceText({ price, unitId }: LastPrice, units: Names['units'], currency
   return unit ? `${amount}/${unit.name}` : amount
 }
 
-/** With how the price of the line compares, and where and when the last one was. */
 export function lastBoughtText(
   last: LastPrice,
   { units, shops }: Names,

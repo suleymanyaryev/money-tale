@@ -9,12 +9,11 @@ interface RowMarksProps {
   refused: boolean
 }
 
-/** The last cell of a row, empty for an ordinary saved one. */
 export function RowMarks({ row, refused }: RowMarksProps) {
   return (
     <td className={marksLook}>
-      {/* Two lines of marks fit in the height of a row. */}
-      <span className="flex max-h-8 flex-wrap items-center gap-x-1.5 overflow-hidden leading-4 whitespace-nowrap">
+      {/* Three lines of marks fit in the height of a row. */}
+      <span className="flex max-h-[39px] flex-wrap items-center gap-x-1.5 overflow-hidden whitespace-nowrap *:text-[11px] *:leading-[13px]">
         {refused && (
           <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
         )}

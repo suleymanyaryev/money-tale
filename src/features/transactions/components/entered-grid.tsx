@@ -20,7 +20,7 @@ import type { LastUsed } from '../logic/filled-by-name'
 import { useFolded } from '../hooks/use-folded'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
-import { gridEditStart, keepGridCell } from '../utils/grid-cell-edit'
+import { keepGridCell, startGridEdit } from '../utils/grid-cell-edit'
 import { selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { EnteredHead } from './entered-head'
@@ -31,7 +31,7 @@ interface EnteredGridProps {
   today: string
   /** The date of the add pane, or of the open receipt. */
   date: string
-  /** The wallet of a new entry, or of the open receipt. */
+  /** The wallet of a new transaction or receipt, or of the open receipt. */
   walletId: string
   /** The rows are those of the open receipt. */
   onReceipt?: boolean
@@ -158,8 +158,7 @@ export function EnteredGrid({
     if (action.kind === 'select') {
       selectCell(rows[action.to.row]!.id, action.to.col)
     } else if (action.kind === 'edit') {
-      const start = gridEditStart(row, gridFields[selected.col]!, listsFor(row))
-      useGrid.setState({ editing: action.text ?? start })
+      startGridEdit(row, gridFields[selected.col]!, action.text, listsFor(row))
     }
   }
 

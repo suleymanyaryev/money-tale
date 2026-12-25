@@ -33,4 +33,4 @@ const foldedLooks: Partial<Record<GridField, string>> = {
 export const columnLook = (field: GridField, folded: boolean) =>
   (folded && foldedLooks[field]) || looks[field]
 
-export const marksLook = 'px-1 lg:max-w-[14cqw]'
+export const marksLook = 'px-1 lg:max-w-[16cqw]'

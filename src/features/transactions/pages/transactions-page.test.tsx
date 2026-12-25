@@ -928,7 +928,7 @@ describe('remembering', () => {
 const enteredIn = () =>
   addTransaction.mock.calls.map(([input]) => (input as { walletId: string }).walletId)
 
-describe('the wallet of a new entry', () => {
+describe('the wallet of a new transaction or receipt', () => {
   it('is the single wallet last chosen above the list, also with all wallets shown', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<TransactionsPage />)
@@ -3756,6 +3756,49 @@ describe('the grid', () => {
     expect(moreCell().textContent).toBe('$Cash was:25.00')
   })
 
+  it.each([
+    ['/taxi 20', '{Enter}', ''],
+    ['/taxi 20', '?{Enter}', '?'],
+    ['/debt @ali -500', '{Enter}', ''],
+    ['/debt @ali -500', 'orig:10usd{Enter}', 'orig:10.00usd'],
+  ])(
+    'leaves %s in its wallet when another is chosen above the list while More is edited, and %s ends it',
+    async (line, typed, more) => {
+      stored.people = [...stored.people, { id: 'ali', name: 'ali' }]
+      stored.categories = [...stored.categories, category('debt', 'Debt')]
+      const user = userEvent.setup()
+      render(<WithCommands />)
+      await user.type(quickLine(), line)
+      await user.keyboard('{Enter}')
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      await user.selectOptions(wallets(), 'card')
+      await user.click(screen.getByRole('textbox', { name: 'Edit more' }))
+      await user.keyboard(typed)
+      expect(changeTransaction.mock.calls.flat()).not.toContainEqual(
+        expect.objectContaining({ walletId: expect.anything() as unknown }),
+      )
+      expect(moreCell().textContent).toBe(['$Cash', more].filter(Boolean).join(' '))
+    },
+  )
+
+  it('puts a row in the wallet in use when its wallet went with a refused text, which is then cleared', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), '/taxi 20 $card{Enter}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}zzz{Enter}')
+    await user.keyboard('{Enter}{Control>}a{/Control}yyy{Enter}')
+    expect(moreCell().textContent).toBe('yyy')
+
+    await user.keyboard('{Enter}{Control>}a{/Control}{Backspace}{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith(
+      't1',
+      expect.objectContaining({ walletId: 'cash' }),
+    )
+    expect(moreCell().textContent).toBe('')
+  })
+
   it('keeps a wallet and its rate typed together in More of a row that is not saved', async () => {
     stored.wallets = [...stored.wallets, wallet('usd', 'Dollars', 10_000, { currency: 'USD' })]
     const user = userEvent.setup()
@@ -6371,6 +6414,22 @@ describe('a transfer in the grid', () => {
     await prefix(user, 'n')
     expect(transferCell('More').textContent).toBe('$Safe > $Cash fee:7.00 date:2026-12-17')
   })
+
+  it.each(['{Enter}', '{End} fee:5{Enter}'])(
+    'stays between its wallets when another is chosen above the list while More is edited, and %s ends it',
+    async (typed) => {
+      const user = await entered('$cash > $card 520')
+      await prefix(user, '2')
+      await user.keyboard('lll{Enter}')
+      await user.selectOptions(wallets(), 'safe')
+      await user.click(screen.getByRole('textbox', { name: 'Edit more' }))
+      await user.keyboard(typed)
+      expect(changeTransfer.mock.calls.flat()).not.toContainEqual(
+        expect.objectContaining({ fromWalletId: expect.anything() as unknown }),
+      )
+      expect(transferCell('More').textContent).toContain('$Cash > $Card')
+    },
+  )
 
   it('keeps what is refused in the cell with the reason, until the details change the same', async () => {
     const user = await entered('$cash > $card 520 fee:5')

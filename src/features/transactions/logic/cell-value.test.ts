@@ -1142,6 +1142,26 @@ describe('the wallet in the More cell', () => {
     })
   })
 
+  it('reads back as the same wallet when its name has _, also beside one with a space there', () => {
+    const spaced = { id: 'spaced', name: 'my safe', currency: 'TMT' as const }
+    const joined = { id: 'joined', name: 'my_safe', currency: 'TMT' as const }
+    const only = { ...inUse, wallets: [...inUse.wallets, joined] }
+    expect(readCell('more', '$My_safe', only, inCash)).toMatchObject({
+      change: { walletId: 'joined' },
+    })
+    const both = { ...inUse, wallets: [...inUse.wallets, spaced, joined] }
+    for (const walletId of ['spaced', 'joined']) {
+      const row = { ...inCash, walletId }
+      expect(readCell('more', `${cellText(row, 'more', both)} ?`, both, row)).toMatchObject({
+        change: { walletId, toFinish: true },
+      })
+    }
+    expect(readCell('more', '$my_safe', both, inCash)).toEqual({
+      ok: false,
+      reason: '$my_safe is my safe or my_safe.',
+    })
+  })
+
   it('gives the other words its currency', () => {
     expect(read('rate:19.5 $dollars')).toMatchObject({
       change: { walletId: 'dollars', rate: 19.5 },

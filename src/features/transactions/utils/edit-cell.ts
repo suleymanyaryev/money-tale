@@ -34,7 +34,7 @@ type Edit = [field: CellField, end: CellEnd, lists: Lists]
 const newRowKeeps = new Map<string, Promise<unknown>>()
 
 /** A keep that started on a new row may end after the row was swapped. */
-const keptUnder = (rowId: string, field: KeptField) =>
+export const keptUnder = (rowId: string, field: KeptField) =>
   rejectionKey(useEntered.getState().swapped[rowId] ?? rowId, field)
 
 export function reject(rowId: string, field: KeptField, text: string, reason: string) {

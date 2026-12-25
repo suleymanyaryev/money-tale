@@ -33,7 +33,7 @@ export function CellContent({
       return <CategoryLabel look={look} size={24} />
     }
     if (field === 'amount' && row.amount !== null) {
-      return <StoredAmount row={{ ...row, amount: row.amount }} currency={currency} />
+      return <AmountWithCurrency row={{ ...row, amount: row.amount }} currency={currency} />
     }
     return text
   }
@@ -51,7 +51,7 @@ export function CellContent({
   )
 }
 
-function StoredAmount({
+function AmountWithCurrency({
   row,
   currency,
 }: {

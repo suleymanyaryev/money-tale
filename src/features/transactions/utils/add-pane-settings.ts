@@ -17,7 +17,7 @@ export function stepDate(days: number, today: string) {
   return changeSetting(dateKey, (date = today) => shiftDay(date, days))
 }
 
-/** An empty id shows all wallets, and new entries stay in the wallet chosen before. */
+/** An empty id shows all wallets, and new transactions and receipts stay in the wallet chosen before. */
 export async function chooseWallet(walletId: string) {
   // Both writes are queued at once, so those of a quick second choice come after them.
   await Promise.all([

@@ -17,7 +17,7 @@ interface TopRowProps {
   /** Every wallet, archived ones too, because an entered row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   date: string
-  /** Where a new entry goes. The total is in its currency. */
+  /** Where a new transaction or receipt goes. The total is in its currency. */
   walletId: string
   /** The entered rows that are saved. */
   rows: GridRow[]

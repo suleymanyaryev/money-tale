@@ -1,12 +1,11 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { oneWord } from '@/shared/names/one-word'
+import type { ShownInMore } from './cell-value'
 import { typedCategoryOrWallet } from './typed-name'
 import type { Wallet } from './wallet'
 
-interface Lists {
+interface Lists extends Pick<ShownInMore, 'walletInUseId'> {
   wallets: Wallet[]
-  /** With none, a wallet is neither shown nor missing. */
-  walletInUseId?: string
 }
 
 /** The wallet of a row in its More cell. Empty for the wallet in use, and for one deleted since. */
@@ -31,9 +30,36 @@ type WalletReading =
  * A missing wallet is the one in use. It is no change to a row that is in it, so that an unsaved row
  * goes on following the wallet at the top.
  */
+export const missingWallet = (walletId: string | undefined, { walletInUseId }: Lists) =>
+  walletInUseId === walletId ? undefined : walletInUseId
+
+/**
+ * Two names may differ only in `_` and a space, and then both are the same word. It is the wallet
+ * that the row has, as the More cell wrote it.
+ */
+export function readWalletName(
+  typed: string,
+  wallets: Wallet[],
+  ownId: string | undefined,
+): { id: string; reason?: undefined } | { id?: undefined; reason: string } {
+  if (typed === '$') {
+    return { reason: 'Type a wallet name after $.' }
+  }
+  const same = wallets.filter(
+    ({ name }) => `$${oneWord(name)}`.toLowerCase() === typed.toLowerCase(),
+  )
+  const found = same.find(({ id }) => id === ownId) ?? same[0]
+  if (same.length > 1 && found!.id !== ownId) {
+    return { reason: `${typed} is ${same.map(({ name }) => name).join(' or ')}.` }
+  }
+  return found
+    ? { id: found.id }
+    : typedCategoryOrWallet('wallet', wallets, typed.slice(1).replaceAll('_', ' '), typed)
+}
+
 export function readWalletWord(
   text: string,
-  { currency, wallets, walletInUseId }: Lists & { currency: CurrencyCode },
+  lists: Lists & { currency: CurrencyCode },
   row: { walletId?: string },
 ): WalletReading {
   const words = text.split(/\s+/).filter(Boolean)
@@ -41,19 +67,12 @@ export function readWalletWord(
   if (second) {
     return { ok: false, reason: 'Only one wallet goes here.' }
   }
-  if (typed === '$') {
-    return { ok: false, reason: 'Type a wallet name after $.' }
-  }
-  let walletId = walletInUseId === row.walletId ? undefined : walletInUseId
+  const { currency, wallets } = lists
+  let walletId = missingWallet(row.walletId, lists)
   if (typed) {
     // The row may keep a wallet that is archived.
     const known = wallets.filter(({ id, archived }) => !archived || id === row.walletId)
-    const { id, reason } = typedCategoryOrWallet(
-      'wallet',
-      known,
-      typed.slice(1).replaceAll('_', ' '),
-      typed,
-    )
+    const { id, reason } = readWalletName(typed, known, row.walletId)
     if (id === undefined) {
       return { ok: false, reason }
     }

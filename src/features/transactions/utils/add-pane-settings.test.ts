@@ -68,7 +68,7 @@ describe('add pane settings', () => {
 })
 
 describe('chooseWallet', () => {
-  it('stores a single wallet for the list and for new entries', async () => {
+  it('stores a single wallet for the list and for new transactions and receipts', async () => {
     await chooseWallet('card')
     expect(await read('list-wallet')).toBe('card')
     expect(await read('add-pane-wallet')).toBe('card')

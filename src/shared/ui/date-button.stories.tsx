@@ -33,3 +33,11 @@ export const Open = meta.story({
     await expect(screen.getByRole('dialog', { name: 'Calendar' })).toBeVisible()
   },
 })
+
+export const OnAPhone = meta.story({
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByLabelText('Date for all')).toHaveValue('2026-12-24')
+    await expect(canvas.queryByRole('button')).toBeNull()
+  },
+})

@@ -1,5 +1,5 @@
 import { oneWord } from '@/shared/names/one-word'
-import type { GridField } from './cell-value'
+import type { GridField, ShownInMore } from './cell-value'
 import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
@@ -11,7 +11,7 @@ import {
   type TypedTransferField,
 } from './transfer-details'
 import type { Wallet } from './wallet'
-import { walletWord } from './wallet-word'
+import { missingWallet, readWalletName, walletWord } from './wallet-word'
 
 export type TransferCell = TypedTransferField | 'more'
 
@@ -23,11 +23,7 @@ export const transferCells: Partial<Record<GridField, TransferCell>> = {
   more: 'more',
 }
 
-type TextLists = Parameters<typeof transferText>[2] & {
-  enteredDate?: string
-  walletInUseId?: string
-  folded?: boolean
-}
+type TextLists = Parameters<typeof transferText>[2] & ShownInMore
 
 export function transferCellText(transfer: Transfer, cell: TransferCell, lists: TextLists) {
   if (cell !== 'more') {
@@ -68,7 +64,7 @@ type Found = { [K in Piece['kind']]?: Extract<Piece, { kind: K }> } & {
   from?: Extract<Piece, { kind: 'wallet' }>
 }
 
-/** Read as the quick line reads it, so the cell and the line never disagree. */
+/** Read as the quick line reads it, but the name of a wallet as in the More cell of any row. */
 function findInMore(
   { from, to }: ReturnType<typeof walletsOf>,
   text: string,
@@ -77,12 +73,13 @@ function findInMore(
   const only = folded
     ? 'Only the two wallets, =, fee:, date: and ; go in More.'
     : 'Only the two wallets, =, fee: and date: go in More.'
+  // The transfer may keep a wallet that is archived.
+  const known = wallets.filter(({ id, archived }) => !archived || id === from.id || id === to.id)
   const { slots } = readSlots(
     text,
     wordsOf(text),
     {
-      // The transfer may keep a wallet that is archived.
-      wallets: wallets.filter(({ id, archived }) => !archived || id === from.id || id === to.id),
+      wallets: known,
       categories: [],
       items: [],
       products: [],
@@ -94,18 +91,30 @@ function findInMore(
     },
     today,
   )
-  const pieces = slots.flatMap((slot) =>
-    'text' in slot
-      ? readNumber(slot, {
-          currency: from.currency,
-          toCurrency: to.currency,
-          mainCurrency: rates.main,
-          quantity: undefined,
-          onTransfer: true,
-          onDebt: false,
-        })
-      : slot,
-  )
+  const pieces = slots
+    .flatMap((slot) =>
+      'text' in slot
+        ? readNumber(slot, {
+            currency: from.currency,
+            toCurrency: to.currency,
+            mainCurrency: rates.main,
+            quantity: undefined,
+            onTransfer: true,
+            onDebt: false,
+          })
+        : slot,
+    )
+    .map((piece, at, all): Piece => {
+      const { start, end } = piece
+      if (text[start] !== '$') {
+        return piece
+      }
+      const own = all[at - 1]?.kind === 'arrow' ? to : from
+      const { id, reason } = readWalletName(text.slice(start, end), known, own.id)
+      return id === undefined
+        ? { kind: 'unreadable', start, end, reason }
+        : { kind: 'wallet', start, end, id }
+    })
   const allowed = new Set<Piece['kind']>(['arrow', 'wallet', 'amount in', 'fee', 'date'])
   if (folded) {
     allowed.add('note')
@@ -130,7 +139,7 @@ function findInMore(
   return { found }
 }
 
-/** A missing from wallet is the one in use, a missing `fee:` removes the fee, and a missing date keeps the day. */
+/** A missing `fee:` removes the fee, and a missing date keeps the day. */
 function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   const sides = walletsOf(transfer, lists.wallets)
   const read = findInMore(sides, text, lists)
@@ -143,8 +152,7 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   }
   const { from, to, isExchange } = sides
   const { currency } = lists.wallets.find(({ id }) => id === wallet.id)!
-  const inUse = lists.walletInUseId === from.id ? undefined : lists.walletInUseId
-  const fromWalletId = typedFrom?.id ?? inUse
+  const fromWalletId = typedFrom?.id ?? missingWallet(from.id, lists)
   // The database refuses a wallet of another currency, whatever the amount after `=` is.
   const isSameCurrency = currency === to.currency
   if (isSameCurrency && amountIn && !isExchange) {

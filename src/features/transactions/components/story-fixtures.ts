@@ -40,7 +40,6 @@ export const bought = (extra: Partial<Purchase> & { itemId?: string } = {}) => (
   ...extra,
 })
 
-/** A saved taxi ride for 20.00. */
 export const row = (id: string, extra: Partial<GridRow>): GridRow => ({
   id,
   saved: true,
