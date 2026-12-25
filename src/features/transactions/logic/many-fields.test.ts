@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { whyNotDate } from '@/shared/date/calendar-date'
 import { pickableNames, readManyChange, type ManyField, type ManyLists } from './many-fields'
 
 const category = (id: string, name: string, extra: object = {}) => ({
@@ -97,13 +98,16 @@ describe('reading the change of many', () => {
     ['remove person', 'ali'],
     ['category', 'transfer'],
     ['wallet', 'old card'],
-    ['date', '2026-02-30'],
-    ['date', '20260-12-18'],
+    ['date', ''],
     ['note', '  '],
     ['finish', ''],
     ['period', ''],
   ])('has nothing to give for %s “%s”', (field, text) => {
     expect(readManyChange(field, { text }, lists)).toBeUndefined()
+  })
+
+  it.each(['2026-02-30', '20260-12-18', '18.12.2026'])('says why %s is no date', (text) => {
+    expect(readManyChange('date', { text }, lists)).toEqual({ reason: whyNotDate(text) })
   })
 
   it('says why a period cannot be read', () => {

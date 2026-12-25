@@ -48,6 +48,8 @@ async function openChange(typed = '', path?: string) {
   return user
 }
 
+const dateError = () => within(selection()).queryByText('Type a date, such as 2026-12-18.')
+
 /** In the suggestions of the change form. */
 const suggested = () =>
   within(within(selection()).getByRole('listbox', { name: 'Suggestions' }))
@@ -349,6 +351,29 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ note: '' })
   })
 
+  it('closes an open list or calendar with the prefix, shows the keys, and then runs one', async () => {
+    const user = await openChange()
+    await choose(user, 'Note')
+    within(selection()).getByRole('combobox', { name: 'Field' }).focus()
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('listbox', { name: 'Field' })
+    await user.keyboard(prefix)
+    expect(screen.queryByRole('listbox', { name: 'Field' })).toBeNull()
+    expect(within(button('Empty the note')).getByText('H')).toBeTruthy()
+    await user.keyboard('h')
+    expect(lastChange()?.[1]).toEqual({ note: '' })
+
+    await user.keyboard(`${prefix}e`)
+    await choose(user, 'Date')
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('dialog', { name: 'Calendar' })
+    await user.keyboard(prefix)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(button('Clear selection')).getByText('Z')).toBeTruthy()
+    await user.keyboard('z')
+    expect(selected()).toBeUndefined()
+  })
+
   it('gives a date and the mark', async () => {
     const user = await openChange()
     await choose(user, 'Date')
@@ -362,6 +387,22 @@ describe('changing the selection', () => {
     await pick(user, within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
     await user.click(button('Change 3'))
     expect(lastChange()?.[1]).toEqual({ toFinish: false })
+  })
+
+  it('says that a text is no date only when it is entered or left', async () => {
+    const user = await openChange()
+    await choose(user, 'Date')
+    await user.keyboard('2026-12-32')
+    expect(dateError()).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(dateError()).toBeTruthy()
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('{Backspace}')
+    expect(dateError()).toBeNull()
+    await user.keyboard('{Tab}')
+    expect(dateError()).toBeTruthy()
+    await user.keyboard('{Shift>}{Tab}{/Shift}2026-12-03{Enter}')
+    expect(lastChange()?.[1]).toEqual({ date: '2026-12-03' })
   })
 
   it('takes the date from the calendar, where Esc only closes it', async () => {

@@ -32,7 +32,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
   const valueRef = useRef<HTMLInputElement>(null)
   const [field, setField] = useState<ManyField>('category')
   const [value, setValue] = useState<TypedValue>({ text: '' })
-  // A period is not refused while it is still being typed.
+  // A date or a period is not refused while it is still being typed.
   const [isLeft, setIsLeft] = useState(false)
   const [refusals, setRefusals] = useState<Refusal[]>([])
   const [isBusy, setIsBusy] = useState(false)
@@ -123,7 +123,14 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
         />
       )}
       {field === 'date' && (
-        <DateField ref={valueRef} label={label} value={value.text} onChange={write} />
+        <DateField
+          ref={valueRef}
+          label={label}
+          error={isLeft ? read?.reason : undefined}
+          value={value.text}
+          onChange={write}
+          onBlur={() => setIsLeft(true)}
+        />
       )}
       {(field === 'period' || field === 'note') && (
         <TextField

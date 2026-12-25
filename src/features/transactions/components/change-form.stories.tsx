@@ -112,6 +112,14 @@ export const ADate = meta.story({
   },
 })
 
+export const NoRealDate = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Date')
+    await userEvent.type(canvas.getByLabelText('Date'), '2026-12-32{Enter}')
+    await expect(canvas.getByText('Type a date, such as 2026-12-18.')).toBeVisible()
+  },
+})
+
 export const UnreadablePeriod = meta.story({
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Period')
