@@ -1,4 +1,4 @@
-export function Logo() {
+export function Logo({ markOnly }: { markOnly: boolean }) {
   return (
     <div className="flex items-center gap-2 px-1.5 text-[17px] font-bold">
       <svg viewBox="12 8 74 84" width="22" height="26" aria-hidden="true">
@@ -11,7 +11,7 @@ export function Logo() {
           <path stroke="#FFB224" d="M27 50H40M69 50H71" />
         </g>
       </svg>
-      Money Tale
+      {!markOnly && 'Money Tale'}
     </div>
   )
 }

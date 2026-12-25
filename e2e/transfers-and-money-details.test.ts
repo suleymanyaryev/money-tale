@@ -137,7 +137,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   await expect(newDay).toContainText('usd → cash')
   await expect(day(page, /^Today/).getByRole('listitem')).toHaveCount(1)
 
-  await prefix(page, 'd')
+  await prefix(page, 'x')
   await expect(page.getByText('Transfer deleted.')).toBeVisible()
   await expect(transfer(page)).toBeHidden()
   await expect(wallets(page)).toContainText('usd · 500.00 USD')

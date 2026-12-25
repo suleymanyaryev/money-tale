@@ -4,7 +4,7 @@ import { forgetUnlisted, type ListedPart } from '../utils/choose-transaction'
 
 /**
  * Lets go of the chosen transaction when the list becomes another one, by its `key`, that does not
- * have it. Otherwise `prefix d` would delete it while the keyboard is on a row of the new list. One
+ * have it. Otherwise `prefix x` would delete it while the keyboard is on a row of the new list. One
  * that an edit takes out of its list stays chosen. `chosen` is undefined until it is read.
  */
 export function useForgetChosen(

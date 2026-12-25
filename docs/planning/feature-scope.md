@@ -211,7 +211,7 @@ Rules:
 - **Tags** are flat, with no parent. A tag should not repeat the category, item, person, event or shop; this is advice to the user, and the app does not refuse such a tag.
 - The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
 - A **Shop** is a name only. Two branches are two shops only if the user names them so.
-- A new item, product, person, event, tag, shop or counted unit is created only by choosing "Create ..." in the suggestions. "Create product ..." also asks for its item.
+- A new item, person, event, tag or shop is created by keeping its name, or by choosing "Create ..." in the suggestions. A product or a counted unit is created only by "Create ...", and "Create product ..." also asks for its item.
 - A merge moves every transaction to the kept entry. An entry can be deleted only when nothing uses it.
 
 ## Receipts
@@ -247,8 +247,8 @@ Rules:
 
 ## Moving by keyboard
 
-- Every **Page** is split into numbered **Panes**. One pane is always the active one, and it is marked.
-- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. While the app is armed it shows which keys do what.
+- Every **Page** is split into numbered **Panes**. One pane is always the active one. A border marks it while two or more panes can take the keyboard.
+- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. Every action of a pane has such a key, except submitting or cancelling a form. While the app is armed it lists the keys that work and shows each one on its button.
 - The prefix works the same while typing in a field.
 - A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
 - A key pressed without the prefix never moves to another pane, with these exceptions: Enter on a row of a list moves into the pane of that row, `h` in the details of a transaction moves back to the list, and so do Esc in the pane of a **Selection** and Enter or Esc in the advanced search.
@@ -275,6 +275,8 @@ Layout:
 
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
+- Beside the quick line, "Reads as" shows a cell per field in three columns, and the two are as tall as each other; the quick line scrolls its own text. Where the quick line would be too narrow, "Reads as" drops below it, and on a phone it has two columns.
+- The colour of a value in "Reads as" says whether it was typed, filled in or is new, and its tooltip says from where. What is worked out only from typed values (a price per unit times a quantity, a percent off, a sum, the rate of two amounts) counts as typed; what comes from the item, the top of the pane, the receipt or the rate list is filled in. Warnings and reasons stand under the hint text below the two.
 - A row's fields: item or product, quantity, unit, size, price per unit, amount, category, wallet, people, tags, event, note, and one "More" field.
 - The quantity is three cells: Qty, Unit and Size. Qty also takes the whole text of the quick line (`2 pack (40 item)`) and fills all three. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
 - Beside them, Per unit shows the amount divided by the quantity, and a price typed there gives the amount. Last shows the last price before that row and how much this one is above or below it. It cannot be edited, and the keys pass over it. The shop and date it comes from show under the grid.
@@ -311,8 +313,11 @@ Suggestions:
 - Suggestions show while typing, in the quick line, in a cell and in the header fields of a receipt. They open in a popover, so nothing on the page moves. Up and Down choose; Tab or Enter takes the chosen one; Esc closes them and keeps the text.
 - Products and items are suggested together, in groups, a product with its item and its usual unit and size.
 - The last price shows inside the quick line, after the typed text. Tab takes the proposed amount when no suggestions are open; an empty amount cell suggests it too.
+- In the quick line, Enter saves every line and Shift+Enter breaks the line at the cursor, also while suggestions are open.
+- "Examples" beside the hint text shows example lines. It is there while the batch is empty, no receipt is open and nothing is typed. `prefix h` shows and hides them.
 - In the quick line, Enter on a suggestion that already equals the typed text takes it and enters the line in one press.
 - Enter never takes "Create ..." unless the user moved onto it. Tab takes it directly.
+- A grid cell, the "More" cell, the header fields of a receipt and the change form of a **Selection** follow the name rules of the quick line: keeping an unknown item, person, tag, event or shop creates it, and a message says what was created; while a name is highlighted, Enter takes it and creates nothing; a category or a wallet is also found by a start of its name that fits only one. In the change form, removing a tag or a person creates nothing. The search creates nothing.
 
 Saving:
 
@@ -350,13 +355,16 @@ There is no separator between fields. A marker's name is one word, and the bare 
 Names:
 
 - A marker's name (`/`, `$`, `@`, `#`, `^`, `shop:`) is one word, and `_` in it stands for a space, as in Tailwind's arbitrary values: `^Ramadan_2026` is the event "Ramadan 2026", `/fruits_&_veggies` the category "Fruits & veggies". So `@wife potato 5` is the person Wife and the item Potato. Names never contain `_`.
-- Names are found ignoring letter case. "Create …" keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
+- Names are found ignoring letter case. A new name keeps the case as typed, so `^Ramadan_2026` creates "Ramadan 2026".
+- An unknown item, person, tag, event or shop is created when its line is entered, and "Reads as" marks it "new". While the suggestions highlight an existing name, Enter takes that name and creates nothing. A unit, a product and a wallet are never created this way.
+- Not every text is a new name. In the quick line a new item needs a letter, of any script, in each of its words, except for a lone `&` between two of them (`fish & chips`); any other word without one (`5.`, `10%`, `-`) cannot be read. In an item field, where the whole text is the name, one letter is enough (`Omega 3`). A new person, tag, event or shop needs a letter or a digit, and an event or a shop that starts with `-` is never new. An existing name is found whatever is in it.
 - Picking a suggestion writes the name with `_` for its spaces.
 - The item has no marker and runs until the next marker or number, so `labneh cheese x1 pack 32` needs no quotes or dashes.
 - A known product or item is found first by its whole name, the longest one, even with a number or a unit in it: with the product "Persil 3 kg", `persil 3 kg x1 185` is that product for 185.
 - The same person, tag, event or shop typed twice is kept once, with a warning. Two different events or shops on one line cannot be read.
 - The bare text searches items and products together.
 - A category can only be picked, never created from the line.
+- A category or a wallet is also found by a start of its name that fits only one: `/tax` is Taxi. The whole name wins over a start, and a start that fits two is refused with both names.
 
 Order and what may be left out:
 
@@ -366,7 +374,7 @@ Order and what may be left out:
 Quantity and amount:
 
 - Quantity: `x`, a number, an optional unit, an optional size in brackets: `x2`, `x1.21 kg`, `x2 pack (40 item)`, `x1 bottle (20 l)`. A number with no `x` is never a quantity. A unit's name is one word.
-- Amount: a bare number with `.` or `,` as the decimal mark and no thousands separator. A sum works (`20+15+20`); only the total is stored.
+- Amount: a bare number with `.` or `,` as the decimal mark. A comma before exactly three digits groups thousands: `1,840.50`, and `1,840` is 1840. A sum works (`20+15+20`); only the total is stored.
 - `*` in front of the number means price per unit, multiplied by the quantity: `potato x1.21 kg *9.62` stores 11.64. It needs a quantity on the line.
 - Discount on one line: `was:25` gives the price before discount. `-10%` after the amount means the typed amount is the price before discount.
 - `!refund` needs an expense category, typed or filled in: it is refused with an income category and with none.
@@ -375,7 +383,7 @@ Quantity and amount:
 Debt and transfer:
 
 - Debt: `/debt @ali -500` is money out to Ali, `/debt @ali +500` is money in from Ali. This is the only place a sign is typed. Exactly one person is required.
-- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. Only `date:`, tags and a note may follow. On an exchange `rate:` is the main currency per one unit of the other currency, whichever of the two leaves, and it is refused when neither wallet holds the main currency. On any other line it is the rate of that one transaction.
+- Transfer: `>` between two wallets, `$cash > $home 520`. For an exchange add the amount in or the rate: `$usd > $cash 100 = 1950` or `$usd > $cash 100 rate:19.5`. A fee is `fee:5`. The spaces around `>` and `=` may be left out. Only `date:`, tags and a note may follow. On an exchange `rate:` is the main currency per one unit of the other currency, whichever of the two leaves, and it is refused when neither wallet holds the main currency. On any other line it is the rate of that one transaction.
 
 On a receipt line:
 
@@ -384,8 +392,8 @@ On a receipt line:
 
 A line the app cannot read:
 
-- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed. Nothing is guessed, and unknown text is never pushed into the note.
-- Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line.
+- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed; Enter selects that piece. An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
+- Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line. New names in them are created, and the message counts them.
 
 Receipt lines (header: Home Balance, Ak gaya, home-ag):
 

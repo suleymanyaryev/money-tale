@@ -6,6 +6,7 @@ import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { dateTimeText } from '@/shared/date/calendar-date'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
@@ -23,7 +24,9 @@ export function SettingsPage() {
   const persisted = useStorage((state) => state.persisted)
   const offlineReady = usePwa((state) => state.offlineReady)
   const groups = useCommandStore((state) => state.groups)
-  const shortcuts = allCommands(groups).filter((command) => command.shortcut)
+  // A command that a part of this page registers is also in the list of its feature.
+  const byId = new Map(allCommands(groups).map((command) => [command.id, command]))
+  const shortcuts = [...byId.values()].filter((command) => command.shortcut)
   const pageRef = useRef<HTMLElement>(null)
 
   return (
@@ -121,7 +124,9 @@ function PersistedStatus({ persisted }: { persisted: boolean | undefined }) {
   return (
     <span className="flex flex-wrap items-center gap-3">
       <span className="text-caution">No, the browser may clear it</span>
-      <Button onClick={() => void requestPersistentStorage()}>Ask again</Button>
+      <Button onClick={() => void requestPersistentStorage()}>
+        Ask again <KeyPill command="ask-storage" />
+      </Button>
     </span>
   )
 }

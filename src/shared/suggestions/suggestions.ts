@@ -34,8 +34,8 @@ export const matching = <T extends { name: string }>(list: T[], typed: string) =
 
 /**
  * What Enter would take: the best match for the typed text, in whichever group it is. `moved` is
- * where the arrows put it. Without arrows "Create …" is never chosen, so a typo does not become an
- * item.
+ * where the arrows put it. Without arrows "Create …" is never chosen: it makes the name at once,
+ * while an unknown name in the quick line is made only when its line is entered.
  */
 export function highlighted(suggestions: Suggestion[], moved?: number, typed = '') {
   if (moved !== undefined) {

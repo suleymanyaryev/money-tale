@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { runAction, useUndoStore } from './undo-store'
@@ -50,6 +51,7 @@ export function UndoMessage() {
           {action && (
             <Button onClick={() => void runAction(action)}>
               {label ?? 'Undo'} {label && !noKey && <Kbd shortcut="prefix u" />}
+              <KeyPill command="undo" />
             </Button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useRef } from 'react'
 import type { StoredCategory } from '@/features/categories'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import type { DebtTransaction } from '../logic/debt-history'
@@ -57,9 +58,9 @@ export function PersonDebts({
         <Link
           to="/lists/people"
           search={{ person: id }}
-          className="shrink-0 text-sm text-anchor underline"
+          className="relative shrink-0 text-sm text-anchor underline"
         >
-          Open in People
+          Open in People <KeyPill command="open-in-people" />
         </Link>
       </div>
       {balances.length === 0 ? (

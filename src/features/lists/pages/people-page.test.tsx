@@ -43,7 +43,11 @@ vi.mock('@/db/debts', () => ({
 const search = vi.hoisted((): { person?: string } => ({}))
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => search,
-  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, tabIndex, children }: { to: string; tabIndex: number; children: ReactNode }) => (
+    <a href={to} tabIndex={tabIndex}>
+      {children}
+    </a>
+  ),
 }))
 const savePerson = vi.hoisted(() => vi.fn())
 const mergePerson = vi.hoisted(() => vi.fn())
@@ -107,10 +111,10 @@ const entry = (label: string) =>
 const choose = (user: ReturnType<typeof userEvent.setup>, label: string) => user.click(entry(label))
 
 describe('the list', () => {
-  it('shows nothing until the database has answered', () => {
+  it('shows only the title and the tabs until the database has answered', () => {
     stored.people = undefined
     const { container } = render(<PeoplePage />)
-    expect(container.textContent).toBe('')
+    expect(container.textContent).toBe('ListsPeopleEventsTagsShopsUnits')
   })
 
   it('shows each person as typed in the quick line, with the number of transactions', () => {
@@ -411,17 +415,20 @@ describe('panes', () => {
     expect(hasFocus(nameField())).toBe(true)
   })
 
-  it('makes the list one Tab stop, which the arrows move through', async () => {
+  it('makes the list one Tab stop and the tab row another, and the arrows move through the list', async () => {
     const user = userEvent.setup()
     render(<WithPaneKeys />)
+    const openTab = screen.getByRole('link', { name: 'People' })
 
+    await user.tab()
+    expect(hasFocus(openTab)).toBe(true)
     await user.tab()
     expect(hasFocus(entry('@Mom'))).toBe(true)
     await user.keyboard('{ArrowDown}')
     await user.tab()
-    expect(hasFocus(entry('@Mom'))).toBe(false)
+    expect(hasFocus(openTab)).toBe(true)
     await user.tab({ shift: true })
-    expect(hasFocus(entry('@Mom'))).toBe(false)
+    expect(hasFocus(entry('@Mother'))).toBe(true)
   })
 
   it('moves between the list and the form with prefix 1 and prefix 2', async () => {

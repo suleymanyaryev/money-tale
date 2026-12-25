@@ -1,5 +1,6 @@
 import { GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Combobox } from '@/shared/ui/combobox'
 import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
@@ -32,11 +33,11 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
     <div className="grid gap-3 border-t border-edge pt-5">
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => openMergeSelect(entry.id)}>
-          <GitMerge size={14} aria-hidden /> Merge
+          <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-entry" />
         </Button>
         {!keptBecause && (
           <Button onClick={onDelete}>
-            <Trash2 size={14} aria-hidden /> Delete
+            <Trash2 size={14} aria-hidden /> Delete <KeyPill command="delete-entry" />
           </Button>
         )}
       </div>

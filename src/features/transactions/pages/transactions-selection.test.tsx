@@ -181,6 +181,15 @@ describe('selecting', () => {
     expect(focused()).toBe('transaction-a')
   })
 
+  it('is cleared with prefix z, from the list and from the change form', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}a${prefix}z`)
+    expect(selected()).toBeUndefined()
+    await user.keyboard(`${prefix}a${prefix}e${prefix}z`)
+    expect(selected()).toBeUndefined()
+    expect(focused()).toBe('transaction-a')
+  })
+
   it('has Enter go to the selection and Esc back to the list, which clears nothing', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
@@ -340,13 +349,13 @@ describe('selecting with the advanced search open', () => {
     expect(rightPane()).toEqual(['Selection'])
   })
 
-  it('has the form over the selection, where prefix d deletes nothing', async () => {
+  it('has the form over the selection, where prefix x deletes nothing', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
     await user.keyboard(`${prefix}\\`)
     await waitFor(() => expect(hasFocus(field('Text'))).toBe(true))
     expect(rightPane()).toEqual([])
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(rightPane()).toEqual(['Selection'])
@@ -395,11 +404,11 @@ describe('deleting the selection', () => {
     })
   })
 
-  it('has prefix d and one undo, and the keyboard goes to the row after them', async () => {
+  it('has prefix x and one undo, and the keyboard goes to the row after them', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}1`)
     await user.keyboard('{ArrowDown}{Shift>}{ArrowDown}{/Shift}')
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['b', 'c'])
     expect(listed()).toEqual(['a', 'd'])
     expect(focused()).toBe('transaction-d')
@@ -414,7 +423,7 @@ describe('deleting the selection', () => {
     const { user } = await open()
     await user.keyboard(`${prefix}1`)
     await user.keyboard('{ArrowDown}{ArrowDown}{Shift>}{ArrowDown}{/Shift}')
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(focused()).toBe('transaction-b')
   })
 
@@ -431,7 +440,7 @@ describe('deleting the selection', () => {
     stored.rows = Array.from({ length: 1234 }, (_, at) => row(`t${at}`, '2026-12-18', 'ride'))
     const { user } = await open('/?text=ride')
     await user.keyboard(`${prefix}a`)
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(useUndoStore.getState().message?.text).toBe('1,234 transactions deleted.')
   })
 
@@ -451,7 +460,7 @@ describe('deleting the selection', () => {
     const { user } = await open()
     expect(listed()).toEqual([])
     await user.keyboard(`${prefix}a`)
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     await act(() => useUndoStore.getState().message!.action!())
     expect(listed()).toEqual(['tea', 'milk', 'soap'])
   })
@@ -465,7 +474,7 @@ describe('deleting the selection', () => {
     })
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(messageText()).toBe('Transfer deleted.')
   })
 
@@ -473,7 +482,7 @@ describe('deleting the selection', () => {
     stored.deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(useUndoStore.getState().message?.text).toBe('The transaction no longer exists.')
     expect(selected()).toEqual(['a', 'b', 'c', 'd'])
   })
@@ -486,7 +495,7 @@ describe('a delete that is still running', () => {
   })
 
   it.each<[string, (user: User) => Promise<void>]>([
-    ['prefix d', (user) => user.keyboard(`${prefix}d`)],
+    ['prefix x', (user) => user.keyboard(`${prefix}x`)],
     ['the button', (user) => user.click(button('Delete'))],
     ['the palette', (user) => user.keyboard('{Meta>}k{/Meta}transactions: delete{Enter}')],
     [
@@ -497,10 +506,10 @@ describe('a delete that is still running', () => {
       },
     ],
     [
-      'prefix d on one of them',
+      'prefix x on one of them',
       async (user) => {
         await user.keyboard('{Escape}')
-        await user.keyboard(`${prefix}d`)
+        await user.keyboard(`${prefix}x`)
       },
     ],
   ])('is not run over by %s, and its undo stays', async (_name, again) => {
@@ -512,7 +521,7 @@ describe('a delete that is still running', () => {
     const { user } = await open()
     await user.click(ride('a'))
     await user.keyboard(`${prefix}a`)
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     await again(user)
     await first.answer(gone('a', 'b'))
     expect(useUndoStore.getState().message).toMatchObject({
@@ -530,7 +539,7 @@ describe('a delete that is still running', () => {
     stored.deleteMany.mockRejectedValue(new IntegrityError('The transaction no longer exists.'))
     const { user } = await open()
     await user.click(ride('a'))
-    await user.keyboard(`${prefix}d${prefix}d`)
+    await user.keyboard(`${prefix}x${prefix}x`)
     await first.answer(gone('a'))
     expect(stored.deleteMany).toHaveBeenCalledOnce()
     expect(useUndoStore.getState().message).toMatchObject({
@@ -543,9 +552,9 @@ describe('a delete that is still running', () => {
     stored.deleteMany.mockRejectedValueOnce(new IntegrityError('No.'))
     stored.deleteMany.mockImplementation((ids: string[]) => Promise.resolve(gone(...ids)))
     const { user } = await open()
-    await user.keyboard(`${prefix}a${prefix}d`)
+    await user.keyboard(`${prefix}a${prefix}x`)
     expect(messageText()).toBe('No.')
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(messageText()).toBe('2 transactions deleted.')
   })
 
@@ -555,7 +564,7 @@ describe('a delete that is still running', () => {
     stored.deleteMany.mockReturnValue(first.promise)
     const { user } = await open()
     await user.click(ride('a'))
-    await user.keyboard(`x${prefix}d`)
+    await user.keyboard(`x${prefix}x`)
     await user.keyboard('[[')
     expect(listed()).toEqual(['old'])
     await user.keyboard('x')

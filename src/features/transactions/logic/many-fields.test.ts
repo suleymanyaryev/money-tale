@@ -50,9 +50,51 @@ describe('reading the change of many', () => {
     expect(readManyChange(field, { text }, lists)).toEqual({ change })
   })
 
+  it.each<[ManyField, string, string, object]>([
+    ['item', 'Pota', 'item', { itemId: 'new:item:pota' }],
+    ['event', 'Eid', 'event', { eventId: 'new:event:eid' }],
+    ['shop', 'Bereket', 'shop', { shopId: 'new:shop:bereket' }],
+    ['add tag', 'Work', 'tag', { addTagId: 'new:tag:work' }],
+    ['add person', 'Ali', 'person', { addPersonId: 'new:person:ali' }],
+  ])('makes a new name for %s “%s”', (field, text, list, change) => {
+    const made = { list, name: text, id: `new:${list}:${text.toLowerCase()}` }
+    expect(readManyChange(field, { text }, lists)).toEqual({
+      change: { ...change, newNames: [made] },
+    })
+  })
+
+  it.each<[ManyField, string, string]>([
+    ['item', '5', 'An item name needs a letter.'],
+    ['item', 'olive_oil', 'An item name cannot have _ in it. Use a space.'],
+    ['add tag', '-', 'A tag name needs a letter or a digit.'],
+    ['add person', '?', 'A person name needs a letter or a digit.'],
+    ['event', '-eid', 'No event “-eid”, and a new event name cannot start with -.'],
+    ['shop', '-bereket', 'No shop “-bereket”, and a new shop name cannot start with -.'],
+  ])('makes no name for %s “%s”, and says why', (field, text, reason) => {
+    expect(readManyChange(field, { text }, lists)).toEqual({ reason })
+  })
+
+  it('finds a category and a wallet by a start of the name', () => {
+    expect(readManyChange('category', { text: 'foo' }, lists)).toEqual({
+      change: { categoryId: 'food' },
+    })
+    expect(readManyChange('wallet', { text: 'ca' }, lists)).toEqual({
+      change: { walletId: 'cash' },
+    })
+  })
+
+  it('takes a known item by its whole name only', () => {
+    expect(readManyChange('item', { text: 'te' }, lists)).toMatchObject({
+      change: { itemId: 'new:item:te' },
+    })
+  })
+
   it.each<[ManyField, string]>([
-    ['category', 'foo'],
+    ['category', 'fun'],
     ['category', 'gym'],
+    ['wallet', 'bank'],
+    ['remove tag', 'work'],
+    ['remove person', 'ali'],
     ['category', 'transfer'],
     ['wallet', 'old card'],
     ['date', '2026-02-30'],
@@ -101,9 +143,13 @@ describe('categories of the same name', () => {
     ])
   })
 
-  it('are never chosen by the bare name', () => {
-    expect(readManyChange('category', { text: 'Other' }, others)).toBeUndefined()
-    expect(readManyChange('category', { text: 'Commission' }, others)).toBeUndefined()
+  it('are never chosen by the bare name, which is refused with their names', () => {
+    expect(readManyChange('category', { text: 'Other' }, others)).toEqual({
+      reason: 'Other is Other (expense), other (income) or Other (Food, expense).',
+    })
+    expect(readManyChange('category', { text: 'Commission' }, others)).toEqual({
+      reason: 'Commission is Commission (built in) or Commission (expense).',
+    })
   })
 
   it('are read by the one that was picked, whatever its text', () => {

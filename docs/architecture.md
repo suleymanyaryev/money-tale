@@ -26,7 +26,7 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | Feature | Holds |
 |---|---|
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
-| `pwa` | The service worker, the update prompt, persistent storage |
+| `pwa` | The service worker, the update prompt, persistent storage and the command that asks for it again |
 | `settings` | The settings page, which mounts sections from other features |
 | `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, and "Restore a backup" for the first start screen |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, wallet, batch grid with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
@@ -35,7 +35,7 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | `categories` | The Categories page: the tree with its Expense and Income tabs, the chosen category in the pane, and the read-only Built in group |
 | `items` | The Items page: the list of items with the chosen one in the pane (name, parent and its products, which are renamed, moved, merged and deleted there), Merge and Delete, and the item commands |
 | `lists` | The Lists page: the People, Events, Tags, Shops and Units tabs, the chosen one in the pane (name, an event's dates and timeline, a person's debts, latest transactions), Merge and Delete, and the list commands |
-| `currencies` | The first start question, which mounts the restore of the `backup` feature, the main currency in Settings, and the rate cards in Settings |
+| `currencies` | The first start question, which mounts the restore of the `backup` feature, the main currency in Settings, the rate cards in Settings, and the commands of the rates |
 
 Every feature uses the same folders. A folder exists only when it has a file.
 
@@ -88,15 +88,18 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 
+`new-names.ts` makes the names that a typed line or field has and its list does not, inside the write of whatever uses them, so `transactions.ts`, `transfers.ts`, `receipts.ts` and `many-transactions.ts` call it.
+
 The SQL that moves a product to another item is in `items.ts`, not in `products.ts`: merging two items moves their products too, and `products.ts` already imports `items.ts`.
 
 ## What `shared` is
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, other primitives with their stories
-- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, and the command palette
+- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, other primitives with their stories
+- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, the pill that shows the key of a button, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
+- `shared/names`: a name that was typed and that its list does not have yet, and a name written as one word with `_`
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)

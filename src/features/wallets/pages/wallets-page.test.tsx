@@ -298,7 +298,7 @@ describe('the form for a new wallet', () => {
     expect(saveWallet).not.toHaveBeenCalled()
   })
 
-  it.each(['1,840', 'abc'])('refuses the balance %j and keeps it in the field', async (text) => {
+  it.each(['1.840', 'abc'])('refuses the balance %j and keeps it in the field', async (text) => {
     const user = await openNewForm()
     await user.type(screen.getByLabelText('Name'), 'Cash')
     await user.type(screen.getByLabelText('Opening balance'), text + '{Enter}')
@@ -730,7 +730,7 @@ describe('panes', () => {
     expect(screen.getByRole('button', { name: /New/ }).textContent).toBe(' New ')
 
     await user.keyboard('{Control>}b{/Control}')
-    expect(screen.getByRole('button', { name: /New/ }).textContent).toContain('Ctrl+B N')
+    expect(screen.getByRole('button', { name: /New/ }).textContent).toBe(' New N')
     act(() => useCommandStore.setState({ armed: false }))
   })
 })

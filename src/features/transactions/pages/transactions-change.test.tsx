@@ -158,6 +158,24 @@ describe('changing the selection', () => {
     expect(stored.changeMany).not.toHaveBeenCalled()
   })
 
+  it('gives a new event to Enter when no name is highlighted, and says what it made', async () => {
+    stored.changeMany.mockResolvedValue({
+      refusals: [],
+      changed: [{ after: { row: { id: 'a', transfer_id: null } } }],
+    })
+    const user = await openChange()
+    await choose(user, 'Event')
+    await user.keyboard('Eid{Enter}')
+
+    expect(stored.changeMany).toHaveBeenCalledWith(['a', 'b', 'c'], {
+      eventId: 'new:event:eid',
+      newNames: [{ list: 'event', name: 'Eid', id: 'new:event:eid' }],
+    })
+    expect(useUndoStore.getState().message?.text).toBe(
+      'Event changed on 1 transaction. New event Eid',
+    )
+  })
+
   it('leaves the keys to an input method that is composing a name', async () => {
     await openChange('fo')
     fireEvent.keyDown(category(), { key: 'Enter', isComposing: true })
@@ -200,6 +218,16 @@ describe('changing the selection', () => {
     expect(hasFocus(category())).toBe(true)
     await user.keyboard('{Enter}')
     expect(stored.changeMany).toHaveBeenLastCalledWith(['b', 'c'], { categoryId: 'food' })
+  })
+
+  it('deselects those that refused with prefix g, which does nothing before', async () => {
+    stored.changeMany.mockResolvedValueOnce({ refusals: [refusal('a', 'No.')], changed: [] })
+    const user = await openChange(`${prefix}g`)
+    expect(selected()).toEqual(['a', 'b', 'c'])
+    await user.keyboard('fo{Enter}{Enter}')
+    await user.keyboard(`${prefix}g`)
+    expect(selected()).toEqual(['b', 'c'])
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('goes back to the list when all of them refuse and are deselected', async () => {
@@ -312,6 +340,15 @@ describe('changing the selection', () => {
     expect(messageText()).toBe('Note emptied on 3 transactions.')
   })
 
+  it('empties the field with prefix h, where it can be empty', async () => {
+    const user = await openChange()
+    await user.keyboard(`${prefix}h`)
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await choose(user, 'Note')
+    await user.keyboard(`${prefix}h`)
+    expect(lastChange()?.[1]).toEqual({ note: '' })
+  })
+
   it('gives a date and the mark', async () => {
     const user = await openChange()
     await choose(user, 'Date')
@@ -405,13 +442,13 @@ describe('the selection that an undo brings back', () => {
     })
   })
 
-  it('has no row that has left the list since, so prefix d deletes only what shows', async () => {
+  it('has no row that has left the list since, so prefix x deletes only what shows', async () => {
     const user = await openChange('fo{Enter}{Enter}')
     await user.keyboard('{Escape}')
     change('a', { date: '2026-10-01' })
     await undoIt()
     expect(summary().count).toBe('2 selected')
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).toHaveBeenCalledExactlyOnceWith(['b', 'c'])
   })
 
@@ -424,7 +461,7 @@ describe('the selection that an undo brings back', () => {
     expect(selected()).toEqual(['b', 'c'])
   })
 
-  it('has nothing while none of its rows is listed, and then prefix d deletes nothing', async () => {
+  it('has nothing while none of its rows is listed, and then prefix x deletes nothing', async () => {
     const user = await openChange('fo{Enter}{Enter}')
     await user.keyboard('{Escape}')
     act(() => {
@@ -433,7 +470,7 @@ describe('the selection that an undo brings back', () => {
     })
     await undoIt()
     expect(useSelection.getState().ids).toEqual([])
-    await user.keyboard(`${prefix}d`)
+    await user.keyboard(`${prefix}x`)
     expect(stored.deleteMany).not.toHaveBeenCalled()
   })
 
@@ -461,7 +498,7 @@ it('a change that is still running is not run over by a delete', async () => {
   stored.changeMany.mockReset()
   stored.changeMany.mockReturnValue(first.promise)
   const user = await openChange('fo{Enter}{Enter}')
-  await user.keyboard(`${prefix}d`)
+  await user.keyboard(`${prefix}x`)
   await user.click(button('Delete'))
   expect(stored.deleteMany).not.toHaveBeenCalled()
   await first.answer({
@@ -499,17 +536,17 @@ describe('two categories of the same name in the change form', () => {
     expect(lastChange()).toEqual([['a'], { categoryId: 'other-in' }])
   })
 
-  it('are not given by the bare name', async () => {
+  it('are not given by the bare name, which is refused with both', async () => {
     const user = await openChange('other{Escape}')
-    expect(within(selection()).getByText('Pick the category from the list.')).toBeTruthy()
-    expect(button('Change 1')).toHaveProperty('disabled', true)
+    const reason = 'other is Other (expense) or Other (income).'
+    expect(within(selection()).getByText(reason)).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(stored.changeMany).not.toHaveBeenCalled()
   })
 
   it('leave nothing of the picked one when the text is changed', async () => {
     const user = await openChange('other{ArrowDown}{Enter}')
-    await user.keyboard('{Backspace}{Escape}')
+    await user.keyboard('x{Escape}')
     expect(button('Change 1')).toHaveProperty('disabled', true)
   })
 })

@@ -1,20 +1,22 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { openReceiptQuery } from '@/db/receipts'
-import { transactionsByIdsQuery } from '@/db/transaction-queries'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
-import { correctionCategory } from '@/shared/category/built-in-categories'
-import { useCommands, type Command } from '@/shared/commands/commands'
+import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
+import { useReceiptTargets } from './hooks/use-receipt-targets'
 import { useTransactions } from './hooks/use-transactions'
+import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
+import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
 import { toFinishFilter } from './logic/filters'
 import { shiftMonth } from './logic/months'
+import { batchWalletId, shownWalletId } from './utils/wallet-selects'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
@@ -33,8 +35,7 @@ import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
-import { askForAll, askForChange } from './utils/select-rows'
-import { isDebt } from './logic/is-debt'
+import { askForAll, askForChange, leaveSelection } from './utils/select-rows'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -67,7 +68,12 @@ export function useTransactionsCommands() {
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
   const inForm = activePane === 2 && searchFormOpen
-  const inGrid = onPage && activePane === 2 && !searchFormOpen && !selecting && !chosenId
+  const shows = rightPane({
+    searchFormOpen,
+    isSelecting: selecting,
+    hasChosen: chosenId !== undefined,
+  })
+  const inGrid = onPage && activePane === 2 && shows === 'add'
   // In the list it is the row with the keyboard, which is another one once the chosen one has left.
   const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
   const currentId = onPage && activePane === 1 ? idInList : chosenId
@@ -75,23 +81,13 @@ export function useTransactionsCommands() {
   // may leave it out.
   const canDeleteCurrent =
     onPage && currentId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
-  const targetId = currentId ?? (inGrid ? gridRowId : undefined)
-  const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
-    ({ id }) => id === targetId,
-  )
-  const receiptRow = useList((state) => state.receiptRow)
-  // An id and not the row, which is new on every render and would offer the commands without end.
-  const continuable = (activePane === 1 ? receiptRow : undefined) ?? target?.receiptId
-  const inReceiptId = target?.receiptId ? target.id : undefined
-  const isAddable =
-    target &&
-    !target.receiptId &&
-    !target.transferId &&
-    !isDebt(target) &&
-    target.categoryId !== correctionCategory.id
-  const addableId = onReceipt && isAddable ? target.id : undefined
+  // In pane 2 the form or the selection covers the details of the chosen one.
+  const isCovered = activePane === 2 && ['advanced search', 'selection'].includes(shows)
+  const shownId = currentId ?? (inGrid ? gridRowId : undefined)
+  const targetId = isCovered ? undefined : shownId
+  const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
+  const toBatchWallet = inGrid && !onReceipt && walletId !== undefined
   const commands = useMemo<Command[]>(() => {
-    // Offered only for what can happen, so the palette never offers what cannot.
     // A navigation to the open page would drop the filters from its URL.
     const goToList = () => {
       if (!onPage) {
@@ -148,6 +144,8 @@ export function useTransactionsCommands() {
       {
         id: 'export-matches',
         title: 'Export the matches as CSV',
+        shortcut: 'prefix y',
+        shortcutPage: '/',
         usable: isSearchOn,
         run: () => void exportMatches(),
       },
@@ -195,43 +193,57 @@ export function useTransactionsCommands() {
           void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
         },
       },
-      ...(continuable
-        ? [
-            {
-              id: 'continue-receipt',
-              title: 'Receipt: continue',
-              run: () => {
-                goToList()
-                void continueReceipt(continuable)
-              },
-            },
-          ]
-        : []),
-      ...(inReceiptId
-        ? [
-            {
-              id: 'take-out',
-              title: 'Transaction: take out of the receipt',
-              run: () => {
-                goToList()
-                // With no current transaction, the line is the one selected in the grid.
-                void takeOut(inReceiptId, currentId === undefined)
-              },
-            },
-          ]
-        : []),
-      ...(addableId
-        ? [
-            {
-              id: 'add-in',
-              title: 'Transaction: add to the open receipt',
-              run: () => {
-                goToList()
-                void addIn(addableId)
-              },
-            },
-          ]
-        : []),
+      {
+        id: 'continue-receipt',
+        title: 'Receipt: continue',
+        shortcut: 'prefix k',
+        shortcutPage: '/',
+        usable: Boolean(continuable),
+        run: () => {
+          goToList()
+          void continueReceipt(continuable!)
+        },
+      },
+      {
+        id: 'take-out',
+        title: 'Transaction: take out of the receipt',
+        shortcut: 'prefix o',
+        shortcutPage: '/',
+        usable: inReceiptId !== undefined,
+        run: () => {
+          goToList()
+          // With no current transaction, the line is the one selected in the grid.
+          void takeOut(inReceiptId!, currentId === undefined)
+        },
+      },
+      {
+        id: 'add-in',
+        title: 'Transaction: add to the open receipt',
+        shortcut: 'prefix p',
+        shortcutPage: '/',
+        usable: addableId !== undefined,
+        run: () => {
+          goToList()
+          void addIn(addableId!)
+        },
+      },
+      // By the active pane too: both are on the page while adding.
+      {
+        id: 'list-wallet',
+        title: 'List: choose the wallet',
+        shortcut: 'prefix v',
+        shortcutPage: '/',
+        usable: onPage && !isSearchOn && !toBatchWallet,
+        run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
+      },
+      {
+        id: 'batch-wallet',
+        title: 'Add pane: choose the wallet',
+        shortcut: 'prefix v',
+        shortcutPage: '/',
+        usable: toBatchWallet,
+        run: () => document.querySelector<HTMLElement>(`#${batchWalletId}`)?.focus(),
+      },
       {
         id: 'clear-batch',
         title: 'Add pane: clear the batch',
@@ -259,10 +271,19 @@ export function useTransactionsCommands() {
       {
         id: 'previous-month',
         title: 'List: previous month',
+        shortcut: 'prefix [',
+        shortcutPage: '/',
         usable: !searching,
         run: () => stepMonth(-1),
       },
-      { id: 'next-month', title: 'List: next month', usable: !searching, run: () => stepMonth(1) },
+      {
+        id: 'next-month',
+        title: 'List: next month',
+        shortcut: 'prefix ]',
+        shortcutPage: '/',
+        usable: !searching,
+        run: () => stepMonth(1),
+      },
       {
         id: 'select-all',
         title: 'List: select all',
@@ -289,7 +310,7 @@ export function useTransactionsCommands() {
       {
         id: 'delete-transaction',
         title: 'Transaction: delete',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: canDeleteCurrent,
         run: () => deleteCurrent(currentId!),
@@ -305,7 +326,7 @@ export function useTransactionsCommands() {
       {
         id: 'delete-selection',
         title: 'Selected transactions: delete',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: selecting && !inForm,
         run: () => void deleteSelection(),
@@ -313,11 +334,22 @@ export function useTransactionsCommands() {
       {
         id: 'delete-batch-row',
         title: 'Batch: delete the row',
-        shortcut: 'prefix d',
+        shortcut: 'prefix x',
         shortcutPage: '/',
         usable: inGrid && gridRowId !== undefined,
         run: deleteSelectedRow,
       },
+      {
+        id: 'clear-selection',
+        title: 'Selected transactions: clear the selection',
+        shortcut: 'prefix z',
+        shortcutPage: '/',
+        usable: onPage && selecting && !searchFormOpen,
+        run: leaveSelection,
+      },
+      ...[emptyFieldKey, deselectRefusedKey, clearSearchKey, examplesKey].map((key) =>
+        onlyListed(key),
+      ),
     ]
   }, [
     addableId,
@@ -335,9 +367,11 @@ export function useTransactionsCommands() {
     navigate,
     onPage,
     onReceipt,
+    searchFormOpen,
     searching,
     selecting,
     switching,
+    toBatchWallet,
     today,
     walletId,
   ])

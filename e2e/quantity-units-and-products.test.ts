@@ -23,7 +23,8 @@ async function takeCreate(page: Page, left: string) {
   await page.keyboard.press('Tab')
   await expect(quickLine(page)).toHaveValue(left)
   await expect(quickLine(page)).toBeFocused()
-  await expect(readsAs(page)).not.toContainText(/No (item|unit)/)
+  await expect(page.getByText(/No unit/)).toHaveCount(0)
+  await expect(readsAs(page).getByTitle('new', { exact: true })).toHaveCount(0)
 }
 
 /** Presses Enter, then waits until the line is saved and the input is empty. */

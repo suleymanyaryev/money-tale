@@ -12,7 +12,7 @@ import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
-import { useCommandStore } from '@/shared/commands/commands'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Amount } from '../components/amount'
 import { ArchivedWallets } from '../components/archived-wallets'
@@ -39,7 +39,6 @@ export function WalletsPage() {
   const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
-  const armed = useCommandStore((state) => state.armed)
   if (!wallets || !debts || !listedRates || !main) {
     return null
   }
@@ -71,7 +70,8 @@ export function WalletsPage() {
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Wallets</h1>
               <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
-                <Plus size={14} aria-hidden /> New {armed && <Kbd shortcut="prefix n" />}
+                <Plus size={14} aria-hidden /> New{' '}
+                <KeyPill command="new-wallet" place="leftCorner" />
               </Button>
             </div>
             <p className="mt-3 text-2xl font-bold" aria-label="Total">

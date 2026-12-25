@@ -9,7 +9,8 @@ import {
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { create } from 'zustand'
 import { useCommandStore, type Command } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
@@ -27,20 +28,43 @@ vi.mock('@/features/backup', () => ({
   ),
 }))
 vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
+vi.mock('@/features/currencies', () => ({ useCurrencyCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetBatch = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetBatch }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
-vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null }))
+vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
 vi.mock('@/features/theme', () => ({
   saveTheme: () => {},
   ThemeError: () => null,
   useApplyTheme: () => {},
 }))
 
-beforeEach(() => useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false }))
+/** The rows of the settings table. Undefined until the database answers. */
+const useStored = create<{ settings: Record<string, string> | undefined }>(() => ({ settings: {} }))
+vi.mock('@/db/settings', () => ({
+  settingQuery: (key: string) => ({ key }),
+  changeSetting: (key: string, change: (old: string | undefined) => string) => {
+    useStored.setState(({ settings }) => ({
+      settings: { ...settings, [key]: change(settings?.[key]) },
+    }))
+    return Promise.resolve()
+  },
+}))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: ({ key }: { key: string }) => {
+    const settings = useStored((state) => state.settings)
+    const value = settings?.[key]
+    return settings && (value === undefined ? [] : [{ value }])
+  },
+}))
+
+beforeEach(() => {
+  useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
+  useStored.setState({ settings: {} })
+})
 afterEach(cleanup)
 
 /** A page whose pane 1 starts on a button, and two more panes beside it. */
@@ -111,7 +135,7 @@ it('puts Debts after Wallets and opens it with its letter', async () => {
     .map((link) => link.textContent)
   expect(titles.indexOf('Debts')).toBe(titles.indexOf('Wallets') + 1)
 
-  await user.keyboard('{Control>}b{/Control}b')
+  await user.keyboard('{Control>}b{/Control}d')
   expect(router.state.location.pathname).toBe('/debts')
 })
 
@@ -261,4 +285,83 @@ it('starts the page over after a restore, and forgets the batch that was entered
 
   expect(field().value).toBe('')
   expect(forgetBatch).toHaveBeenCalledOnce()
+})
+
+const isFolded = () => screen.queryByText('Money Tale') === null
+
+describe('the folded sidebar', () => {
+  it('folds and unfolds with the prefix and b, also from inside a text field', async () => {
+    const user = userEvent.setup()
+    await open('/items')
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Typed' })
+    await user.click(field)
+
+    await user.keyboard('{Control>}b{/Control}b')
+    expect(isFolded()).toBe(true)
+    await user.keyboard('{Control>}b{/Control}b')
+    expect(isFolded()).toBe(false)
+    expect(field.value).toBe('')
+    expect(field.matches(':focus')).toBe(true)
+  })
+
+  it('folds and unfolds with its button, which says what it will do', async () => {
+    const user = userEvent.setup()
+    await open('/')
+    await user.click(sidebar().getByRole('button', { name: 'Fold sidebar' }))
+    expect(isFolded()).toBe(true)
+    await user.click(sidebar().getByRole('button', { name: 'Unfold sidebar' }))
+    expect(isFolded()).toBe(false)
+  })
+
+  it('stays as it is when the prefix is pressed twice', async () => {
+    const user = userEvent.setup()
+    const router = await open('/items')
+    await user.keyboard('{Control>}bb{/Control}')
+    expect(isFolded()).toBe(false)
+    expect(strip()).toBeNull()
+    expect(router.state.location.pathname).toBe('/items')
+  })
+
+  it('is as it was left, and unfolded until the database answers', async () => {
+    useStored.setState({ settings: undefined })
+    await open('/')
+    expect(isFolded()).toBe(false)
+    act(() => useStored.setState({ settings: { 'sidebar-folded': '1' } }))
+    expect(isFolded()).toBe(true)
+  })
+
+  it('opens every page by its icon, which has the name of the page', async () => {
+    useStored.setState({ settings: { 'sidebar-folded': '1' } })
+    const user = userEvent.setup()
+    const router = await open('/')
+    const links = sidebar().getAllByRole('link')
+    expect(links.map((link) => link.title)).toEqual([
+      'Transactions',
+      'Wallets',
+      'Debts',
+      'Categories',
+      'Items',
+      'Lists',
+      'Settings',
+    ])
+    await user.click(sidebar().getByRole('link', { name: 'Debts' }))
+    expect(router.state.location.pathname).toBe('/debts')
+    expect(current()).toEqual(['Debts', 'Debts'])
+
+    await user.click(sidebar().getByRole('button', { name: 'Commands' }))
+    expect(screen.getByRole('dialog', { name: 'Commands' })).toBeTruthy()
+  })
+
+  it('shows the letters and the strip while armed, and keeps the names of the pages', async () => {
+    useStored.setState({ settings: { 'sidebar-folded': '1' } })
+    await open('/')
+    register(pageCommands)
+    act(() => useCommandStore.setState({ armed: true }))
+
+    expect(sidebar().getByRole('link', { name: 'Debts' }).textContent).toBe('DebtsD')
+    expect(sidebar().getByRole('button', { name: 'Unfold sidebar' }).textContent).toBe(
+      'Unfold sidebarB',
+    )
+    expect(within(strip()!).getByText('Add transactions')).toBeTruthy()
+  })
 })

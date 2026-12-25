@@ -29,8 +29,21 @@ const meta = preview.meta({
   ],
 })
 
-/** Shown from the desktop width up: the line along the top marks where the keys go. */
+/** Shown from the desktop width up: the border marks which of the panes the keys go to. */
 export const Active = meta.story({
+  render: (args) => (
+    <div className="flex gap-3">
+      <Pane {...args} number={1} />
+      <Pane {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getAllByRole('button')[0]!)
+  },
+})
+
+/** With no other pane to go to, the pane that has the keys shows no border. */
+export const ActiveAlone = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button'))
   },

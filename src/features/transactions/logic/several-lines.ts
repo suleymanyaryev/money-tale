@@ -1,6 +1,7 @@
 import type { QuickLineReading } from './quick-line'
 import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
+import { createdSentence, createdTexts } from './typed-name'
 
 export function lineAt(text: string, cursor: number) {
   const start = text.slice(0, cursor).lastIndexOf('\n') + 1
@@ -32,4 +33,23 @@ export async function enterLines(
     }
   }
   return { saved, left }
+}
+
+/** What the quick line says after an entering. Nothing for one saved line with nothing to tell. */
+export function enteredResult({ saved, left }: Awaited<ReturnType<typeof enterLines>>) {
+  const several = saved.length + left.length > 1
+  const [firstLeft] = left
+  if (several) {
+    const counts = [
+      `${saved.length} saved`,
+      ...(firstLeft ? [`${left.length} left`] : []),
+      ...createdTexts(saved, true),
+    ].join(', ')
+    return { text: firstLeft ? `${counts}. ${firstLeft.reason}` : counts, refused: left.length > 0 }
+  }
+  if (firstLeft) {
+    return { text: `Nothing saved. ${firstLeft.reason}`, refused: true }
+  }
+  const created = createdSentence(saved)
+  return created ? { text: `Saved. ${created}`, refused: false } : undefined
 }

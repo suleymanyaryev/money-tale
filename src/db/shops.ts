@@ -29,7 +29,6 @@ export const shopsUsesQuery = db
 export const latestTransactionsOfShopQuery = (shopId: string) =>
   latestTransactions().where('t.shop_id', '=', shopId)
 
-/** Made only by choosing "Create …" in the suggestions. */
 export const addShop = (name: string) => addNamed(shops, name)
 
 export const saveShop = ({ id, name }: { id: string; name: string }) => saveNamed(shops, id, name)

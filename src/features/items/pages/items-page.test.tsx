@@ -8,9 +8,14 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { useMergeSelect } from '../stores/merge-select'
+import { useItemCommands } from '../commands'
 import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
+vi.mock('@tanstack/react-router', () => ({
+  useRouterState: ({ select }: { select: (state: object) => unknown }) =>
+    select({ location: { pathname: '/items' } }),
+}))
 // The live query needs the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   items: undefined as unknown[] | undefined,
@@ -551,5 +556,82 @@ describe('panes', () => {
     expect(badge('2').className).toContain('border-dashed')
     await user.keyboard('2')
     expect(hasFocus(screen.getByRole('button', { name: 'Apple' }))).toBe(true)
+  })
+})
+
+function WithItemKeys() {
+  useItemCommands()
+  useShortcutListener('/items')
+  return <ItemsPage />
+}
+
+const lettersOf = (name: string) =>
+  screen.getByRole('button', { name }).textContent.replace(/^ *(Move|Merge|Delete) */, '')
+
+describe('the keys of a product and of its item', () => {
+  beforeEach(() => {
+    stored.products = [product('lays', 'Lays', 'apple', 2), product('laus', 'Laus', 'apple')]
+    useChosenItem.setState({ chosen: 'apple' })
+    deleteProduct.mockResolvedValue({ id: 'laus', name: 'Laus' })
+    deleteItem.mockResolvedValue({ id: 'apple', name: 'Apple' })
+  })
+
+  it('prefix x deletes the product while the keyboard is in its row, and the item otherwise', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.click(textbox('Name of Laus'))
+    await prefix(user, 'x')
+    expect(deleteProduct).toHaveBeenCalledExactlyOnceWith('laus')
+    expect(deleteItem).not.toHaveBeenCalled()
+
+    await user.click(nameField())
+    await prefix(user, 'x')
+    expect(deleteItem).toHaveBeenCalledExactlyOnceWith('apple')
+    expect(deleteProduct).toHaveBeenCalledOnce()
+  })
+
+  it('prefix x in the row of a used product deletes nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.click(textbox('Name of Lays'))
+    await prefix(user, 'x')
+    expect(deleteProduct).not.toHaveBeenCalled()
+    expect(deleteItem).not.toHaveBeenCalled()
+  })
+
+  it('prefix v and prefix m open the target of the product, one in place of the other', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.click(textbox('Name of Lays'))
+    await prefix(user, 'v')
+    expect(hasFocus(textbox('Move “Lays” to'))).toBe(true)
+    await prefix(user, 'm')
+    expect(hasFocus(textbox('Merge “Lays” into'))).toBe(true)
+    // The keyboard is still in the row of the product, so this is no Delete of the item.
+    await prefix(user, 'x')
+    expect(deleteItem).not.toHaveBeenCalled()
+
+    await user.click(nameField())
+    await prefix(user, 'm')
+    expect(hasFocus(screen.getByLabelText('Merge into'))).toBe(true)
+  })
+
+  it('shows the keys on the buttons of that product alone, or on those of the item', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.click(textbox('Name of Laus'))
+    await user.keyboard('{Control>}b{/Control}')
+    expect(['Move Laus', 'Merge Laus', 'Delete Laus'].map((name) => lettersOf(name))).toEqual([
+      'V',
+      'M',
+      'X',
+    ])
+    expect(['Move Lays', 'Merge', 'Delete'].map((name) => lettersOf(name))).toEqual(['', '', ''])
+    await user.keyboard('{Escape}')
+
+    await user.click(nameField())
+    await user.keyboard('{Control>}b{/Control}')
+    expect(['Move Laus', 'Merge', 'Delete'].map((name) => lettersOf(name))).toEqual(['', 'M', 'X'])
+    await user.keyboard('{Escape}')
   })
 })

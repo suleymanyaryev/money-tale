@@ -1,5 +1,6 @@
 import { ArchiveRestore } from 'lucide-react'
 import { CategoryIcon } from '@/shared/category/category-icon'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import type { TreeRow } from '../logic/category-tree'
 import { CategoryForm, type CategoryFormProps } from './category-form'
@@ -34,7 +35,8 @@ function ArchivedCategory({
       <p className="text-muted">Archived. It keeps its name and history.</p>
       <div>
         <Button primary onClick={onBringBack}>
-          <ArchiveRestore size={14} aria-hidden /> Bring back
+          <ArchiveRestore size={14} aria-hidden /> Bring back{' '}
+          <KeyPill command="bring-category-back" />
         </Button>
       </div>
     </div>

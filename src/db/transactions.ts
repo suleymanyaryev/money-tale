@@ -9,6 +9,7 @@ import { assertExists } from './integrity'
 import { assertAllExist, personLinks, tagLinks } from './links'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
+import { makeNewNames, type WithNewNames } from './new-names'
 import { readProduct, takeUsualUnit } from './products'
 import { removeIfEmpty, reopenPlace, type Place, type RemovedReceipt } from './receipt-rows'
 import type { Database } from './schema'
@@ -65,11 +66,16 @@ export interface TransactionDraft {
   periodEnd?: string | null
 }
 
-export const addTransaction = (draft: TransactionDraft) =>
+export const addTransaction = (draft: TransactionDraft & WithNewNames) =>
   powerSync.writeTransaction((tx) => insertTransaction(tx, draft))
 
 /** Adds inside a write that does more. `place` is the line's place in its receipt. */
-export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, place?: Place) {
+export async function insertTransaction(
+  tx: WriteTx,
+  given: TransactionDraft & WithNewNames,
+  place?: Place,
+) {
+  const draft = await makeNewNames(tx, given)
   if (!draft.date) {
     throw new IntegrityError('A transaction needs a date')
   }
@@ -164,8 +170,9 @@ export async function insertTransaction(tx: WriteTx, draft: TransactionDraft, pl
  * A change keeps the rules of adding, but a wallet or category the row already has may be archived.
  * People and tags are the whole new set: only the links that left or came are written.
  */
-export const changeTransaction = (id: string, changes: Partial<TransactionDraft>) =>
+export const changeTransaction = (id: string, given: Partial<TransactionDraft> & WithNewNames) =>
   powerSync.writeTransaction(async (tx) => {
+    const changes = await makeNewNames(tx, given)
     const old = await readTransaction(tx, id)
     if (old.transfer_id) {
       throw new IntegrityError(

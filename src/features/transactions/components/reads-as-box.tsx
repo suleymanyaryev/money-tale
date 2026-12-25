@@ -1,48 +1,43 @@
 import { cn } from '@/shared/lib/cn'
 import type { QuickLineReading } from '../logic/quick-line'
-import type { ReadsAsField } from '../logic/reads-as-rows'
-import { ReadsAsRow } from './reads-as-row'
+import { newNamesOf } from '../logic/read-pieces'
+import { markNewRows, type ReadsAsField } from '../logic/reads-as-rows'
+import { ReadsAsCell } from './reads-as-cell'
 
 interface ReadsAsBoxProps {
-  text: string
   reading: QuickLineReading
   rows: ReadsAsField[]
 }
 
-export function ReadsAsBox({ text, reading, rows }: ReadsAsBoxProps) {
-  const unreadable = reading.pieces.filter((piece) => piece.kind === 'unreadable')
+export function ReadsAsBox({ reading, rows }: ReadsAsBoxProps) {
+  const unreadable = reading.pieces.some((piece) => piece.kind === 'unreadable')
   return (
     <section
       aria-label="Reads as"
       className={cn(
-        'relative rounded-xl border bg-surface px-3 py-2 text-[13px]',
-        unreadable.length > 0 ? 'border-danger-edge' : 'border-edge',
+        // At least as tall as five lines of the quick line.
+        'relative min-h-35 min-w-0 rounded-xl border border-dashed px-3 py-2 text-[13px]',
+        unreadable ? 'border-danger-edge' : 'border-edge',
       )}
     >
-      <h2 className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
-        Reads as
-        {(reading.draft ?? reading.transferDraft) && (
-          <span className="font-normal text-good">ready, Enter saves</span>
+      <p className="absolute top-0 right-3 flex gap-2 text-[11px]">
+        {unreadable ? (
+          <span className="text-danger">cannot be read</span>
+        ) : (
+          (reading.draft ?? reading.transferDraft) && (
+            <span className="text-good">ready, Enter saves</span>
+          )
         )}
-      </h2>
-      <dl>
-        {rows.map((row) => (
-          <ReadsAsRow key={row.field} {...row} />
+        <span>typed</span>
+        <span className="text-anchor">filled in</span>
+        <span className="font-semibold text-caution">new</span>
+      </p>
+      {/* The columns give way only where the box cannot have its width. */}
+      <dl className="grid grid-cols-2 gap-x-3 pt-2 leading-6 sm:grid-cols-[repeat(3,minmax(0,11rem))]">
+        {markNewRows(rows, newNamesOf(reading.pieces)).map((row) => (
+          <ReadsAsCell key={row.field} {...row} />
         ))}
       </dl>
-      {/* Outside the flow where the panel sits beside the quick line, which a taller panel would push up. */}
-      <div className="grid gap-1 max-sm:mt-1 sm:absolute sm:inset-x-0 sm:bottom-full sm:z-30 sm:mb-1 sm:*:shadow-lg">
-        {reading.warnings.map((warning) => (
-          <p key={warning} className="rounded-ui bg-notice-soft px-2 py-1 text-xs text-caution">
-            {warning}
-          </p>
-        ))}
-        {unreadable.map((piece) => (
-          <p key={piece.start} className="rounded-ui bg-danger-soft px-2 py-1 text-xs text-danger">
-            <b>{text.slice(piece.start, piece.end)}</b> cannot be read: {piece.reason}
-          </p>
-        ))}
-      </div>
     </section>
   )
 }

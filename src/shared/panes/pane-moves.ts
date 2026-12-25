@@ -24,14 +24,28 @@ export const usePaneStore = create<{
   pending: number | undefined
   /** The pane the open page starts in. */
   entry: number
-}>(() => ({ active: undefined, activeNumber: undefined, pending: undefined, entry: 1 }))
+  /** How many mounted panes can take the keyboard. The active one is marked only from two up. */
+  usableCount: number
+}>(() => ({
+  active: undefined,
+  activeNumber: undefined,
+  pending: undefined,
+  entry: 1,
+  usableCount: 0,
+}))
+
+const countUsable = () =>
+  usePaneStore.setState({ usableCount: [...panes.values()].filter((pane) => pane.usable).length })
 
 function takeKeyboard(id: string) {
   const pane = panes.get(id)!
   const place = places.get(id)
   const back = [place?.last, place?.holder].find(
     (element): element is HTMLElement =>
-      element instanceof HTMLElement && element.isConnected && pane.element.contains(element),
+      element instanceof HTMLElement &&
+      element.isConnected &&
+      pane.element.contains(element) &&
+      element.checkVisibility(),
   )
   if (back) {
     back.focus()
@@ -62,6 +76,16 @@ export function moveToPane(number: number) {
  */
 export function moveToPaneOnceShown(number: number) {
   usePaneStore.setState({ pending: number })
+}
+
+/** The same, for a pane about to hold something else: where the keyboard was in it no longer counts. */
+export function startPaneOnceShown(number: number) {
+  for (const [id, pane] of panes) {
+    if (pane.number === number) {
+      places.delete(id)
+    }
+  }
+  moveToPaneOnceShown(number)
 }
 
 export function stepPane(by: 1 | -1) {
@@ -105,6 +129,7 @@ export function noteFocus(id: string, number: number, target: HTMLElement) {
 export function registerPane(id: string, pane: MountedPane) {
   const was = panes.get(id)
   panes.set(id, pane)
+  countUsable()
   const { active, pending } = usePaneStore.getState()
   if (pane.usable && pending === pane.number) {
     takeKeyboard(id)
@@ -116,6 +141,7 @@ export function registerPane(id: string, pane: MountedPane) {
 export function forgetPane(id: string) {
   panes.delete(id)
   places.delete(id)
+  countUsable()
   const { active, pending } = usePaneStore.getState()
   if (active !== id) {
     return

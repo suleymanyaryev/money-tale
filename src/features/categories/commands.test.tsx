@@ -2,7 +2,12 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUndoStore } from '@/shared/undo/undo-store'
-import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
+import {
+  allCommands,
+  usableCommands,
+  useCommandStore,
+  useShortcutListener,
+} from '@/shared/commands/commands'
 import { CategoryTabs } from './components/category-tabs'
 import { useCategoryCommands } from './commands'
 import { useChosenCategory } from './stores/chosen-category'
@@ -96,7 +101,7 @@ it('works while a tab has the focus', async () => {
   expect(useChosenCategory.getState().chosen).toBe('new')
 })
 
-const titles = () => allCommands(useCommandStore.getState().groups).map(({ title }) => title)
+const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
 describe('archiving and bringing back the chosen category', () => {
   beforeEach(() => {
@@ -109,12 +114,15 @@ describe('archiving and bringing back the chosen category', () => {
     ]
   })
 
-  it('offers Archive, with no shortcut, for a category in the list', () => {
+  it('offers Archive on prefix a for a category in the list', () => {
     useChosenCategory.setState({ chosen: 'bread' })
     renderHook(() => useCategoryCommands())
     expect(titles()).toContain('Archive category')
     expect(titles()).not.toContain('Bring category back')
-    expect(find('Archive category')?.shortcut).toBeUndefined()
+    expect(find('Archive category')).toMatchObject({
+      shortcut: 'prefix a',
+      shortcutPage: '/categories',
+    })
   })
 
   it('offers only Bring back for an archived category', () => {
@@ -166,18 +174,24 @@ describe('archiving and bringing back the chosen category', () => {
 
 const find = (title: string) => {
   renderHook(() => useCategoryCommands())
-  return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
+  return usableCommands(useCommandStore.getState().groups).find(
+    (command) => command.title === title,
+  )
 }
 
 it('opens the Merge into select of the chosen category with Merge category', () => {
   useChosenCategory.setState({ chosen: 'bread' })
-  find('Merge category')?.run()
+  const command = find('Merge category')
+  expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/categories' })
+  command?.run()
   expect(useMergeSelect.getState().categoryId).toBe('bread')
 })
 
 it('deletes the chosen category with Delete category, and offers Undo', async () => {
   useChosenCategory.setState({ chosen: 'bread' })
-  find('Delete category')?.run()
+  const command = find('Delete category')
+  expect(command).toMatchObject({ shortcut: 'prefix x', shortcutPage: '/categories' })
+  command?.run()
   expect(deleteCategory).toHaveBeenCalledWith('bread')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Category deleted.'))
 })
@@ -214,4 +228,31 @@ it('does not offer Merge or Delete without a chosen, active category on the Cate
   useChosenCategory.setState({ chosen: 'bread' })
   route.pathname = '/settings'
   expect(find('Delete category')).toBeUndefined()
+})
+
+it('lists every key of the page on other pages too', () => {
+  route.pathname = '/settings'
+  renderHook(() => useCategoryCommands())
+  const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
+  expect(keys).toEqual(['n', '[', ']', 'h', 'm', 'a', 'a', 'x'].map((key) => `prefix ${key}`))
+})
+
+it('steps through Expense and Income with prefix [ and ], around both ends', async () => {
+  const user = userEvent.setup()
+  render(<Page />)
+  useChosenCategory.setState({ chosen: 'food' })
+  await user.keyboard('{Control>}b{/Control}[[')
+  expect(useChosenCategory.getState()).toMatchObject({ tab: 'income', chosen: undefined })
+  await user.keyboard('{Control>}b{/Control}[[')
+  expect(useChosenCategory.getState().tab).toBe('expense')
+  await user.keyboard('{Control>}b{/Control}]')
+  expect(useChosenCategory.getState().tab).toBe('income')
+})
+
+it('shows and hides the archived categories only where the open tab has some', () => {
+  const title = 'Show or hide the archived categories'
+  expect(find(title)).toMatchObject({ shortcut: 'prefix h', shortcutPage: '/categories' })
+  cleanup()
+  useChosenCategory.setState({ tab: 'income' })
+  expect(find(title)).toBeUndefined()
 })

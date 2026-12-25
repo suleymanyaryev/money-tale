@@ -1,8 +1,10 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { convertMinor, divideMinor } from '@/shared/money/money'
+import type { NewName } from '@/shared/names/new-name'
 import { transferRate, type TransferRate } from './transfer-rate'
 import { meantAs } from './meant-as'
-import type { Piece, TypingName } from './read-pieces'
+import { newNamesOf, type Piece, type TypingName } from './read-pieces'
+import { newNamesField } from './typed-name'
 
 export interface TransferLine {
   kind: 'transfer'
@@ -19,6 +21,8 @@ export interface TransferLine {
   fee?: number
   tagIds: string[]
   note: string
+  /** As on a transaction line. Only tags can be new here. */
+  newNames?: NewName[]
 }
 
 export interface TransferFields {
@@ -211,6 +215,7 @@ export function readTransfer({
       fee,
       tagIds: tags.ids,
       note,
+      ...newNamesField(newNamesOf(pieces)),
     },
   }
 }

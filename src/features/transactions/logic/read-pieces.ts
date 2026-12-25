@@ -1,10 +1,9 @@
-import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
-import { parseAmount, type ParsedAmount } from '@/shared/money/money'
+import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
+import type { NewName } from '@/shared/names/new-name'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
-import { categoryByName, untypedCategories } from './category-by-name'
 import { readDay } from './days'
 import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
@@ -12,9 +11,17 @@ import { readPeriod } from './period'
 import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
 import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
+import { byName, hasLetter, newName, newNameRefusal, typedCategoryOrWallet } from './typed-name'
 
 type Marked<Kind extends string> = Kind extends unknown
-  ? { kind: Kind; start: number; end: number; id: string }
+  ? {
+      kind: Kind
+      start: number
+      end: number
+      id: string
+      /** Only when the list does not have the name yet. */
+      newName?: NewName
+    }
   : never
 
 export type Piece =
@@ -80,7 +87,8 @@ export interface Product extends UnitAndSize {
   itemId: string
 }
 
-const amountWord = /^\d+(?:[.,]\d+)?(?:\+\d+(?:[.,]\d+)?)*$/
+const sum = String.raw`${numberPattern}(?:\+${numberPattern})*`
+const amountWord = new RegExp(`^${sum}$`)
 /** With whatever is added to it, so that a sum after a sign is refused as one word. */
 const signedWord = /^[+\-−]\d[\d.,+\-−]*$/
 const quantityWord = /^x\d/i
@@ -119,11 +127,12 @@ export function setOnReceipt(word: string) {
  */
 export function readSlots(
   text: string,
-  words: Word[],
+  typed: Word[],
   lists: Lists,
   today: string,
   receipt?: ReceiptValues,
 ) {
+  const words = typed.flatMap((word) => unglued(word, lists.wallets))
   const slots: (Piece[] | Word)[] = []
   let typing: TypingName | undefined
   for (let i = 0; i < words.length;) {
@@ -189,13 +198,42 @@ function readOneWord(word: Word, today: string): Piece | undefined {
   if (word.text.startsWith('!')) {
     return readRefund(word)
   }
-  if (word.text.startsWith('>')) {
-    return readArrow(word)
+  if (word.text === '>') {
+    return { kind: 'arrow', start: word.start, end: word.end }
   }
   if (word.text.startsWith('date:')) {
     return readDate(word, today)
   }
   return word.text.startsWith('period:') ? readPeriodPiece(word) : undefined
+}
+
+const gluedEquals = new RegExp(`^(?:${sum})?=(?:${sum})?$`)
+
+/** `>` and `=` need no space. In a longer name, also a wallet's own, they are letters of it. */
+function unglued(word: Word, wallets: Named[]): Word[] {
+  let { start } = word
+  const parts: Word[] = []
+  for (const text of partsOf(word.text, wallets)) {
+    parts.push({ text, start, end: start + text.length })
+    start += text.length
+  }
+  return parts
+}
+
+function partsOf(text: string, wallets: Named[]): string[] {
+  if (gluedEquals.test(text)) {
+    return text.split(/(=)/).filter(Boolean)
+  }
+  const spaced = text.replaceAll('_', ' ').toLowerCase()
+  if (wallets.some(({ name }) => `$${name}`.toLowerCase() === spaced)) {
+    return [text]
+  }
+  // Any word splits at a `>` before a wallet, so that a mistyped transfer is no expense.
+  const parts = text.split(/^[$>]/.test(text) ? /(>)/ : /(>)(?=\$)/).filter(Boolean)
+  if (parts.length > 1) {
+    return parts.flatMap((part) => partsOf(part, wallets))
+  }
+  return text.startsWith('$') ? text.split(/(=)(?=\d)/).filter(Boolean) : [text]
 }
 
 /** `=` with the amount after it, if there is one. */
@@ -357,22 +395,14 @@ function readAmountIn(
   if (!onTransfer) {
     return unreadable('Only a transfer has =, such as $usd > $cash 100 = 1950.')
   }
-  if (text === '=') {
-    return unreadable('Type what arrived after =, such as = 1950.')
-  }
   if (!text.startsWith('= ')) {
-    return unreadable('Put a space on each side of =.')
+    return unreadable('Type what arrived after =, such as = 1950.')
   }
   const parsed = sumAmount(text.slice('= '.length), currency)
   return parsed.ok
     ? { kind: 'amount in', start, end, minor: parsed.minor }
     : unreadable(parsed.reason)
 }
-
-const readArrow = (word: Word): Piece =>
-  word.text === '>'
-    ? { kind: 'arrow', start: word.start, end: word.end }
-    : unread([word], 'Put a space on each side of >.')
 
 function readNote(text: string, start: number): Piece {
   const note = text.slice(start + 1).trim()
@@ -487,7 +517,7 @@ function readRun(
   if (named) {
     return (named.kind === 'person' || named.kind === 'tag') && isDrop(first, lists[named.list])
       ? readDrop(run, lists[named.list], named.kind, lists, receipt)
-      : readName(run, lists[named.list], named.kind, named.prefix, lists)
+      : readName(run, lists[named.list], named.kind, named.prefix, lists, receipt !== undefined)
   }
   const unknownField = /^\w+:/.exec(first)
   if (unknownField) {
@@ -508,30 +538,71 @@ const unread = (run: Word[], reason: string): Piece => ({
 })
 
 /** The whole run is the name of an item or a product, so the first words of a longer name never stand for it. */
-function readItem(run: Word[], { items, products }: Lists): ReadRun {
+function readItem(run: Word[], lists: Lists): ReadRun {
   const typed = run.map((word) => word.text).join(' ')
   const named = ({ name }: Named) => joined(wordsOf(name)) === joined(run)
-  const product = products.find((candidate) => named(candidate))
-  const found = product ?? items.find((candidate) => named(candidate))
+  const product = lists.products.find((candidate) => named(candidate))
+  const found = product ?? lists.items.find((candidate) => named(candidate))
   const typing: TypingName = {
     list: 'item',
     start: run[0]!.start,
     end: run.at(-1)!.end,
     text: typed,
   }
-  const piece: Piece = found
-    ? { kind: product ? 'product' : 'item', start: typing.start, end: typing.end, id: found.id }
-    : unread(run, `No item or product “${typed}”. Pick one, or choose Create …`)
-  return { pieces: [piece], typing }
+  if (found) {
+    const kind = product ? 'product' : 'item'
+    return { pieces: [{ kind, start: typing.start, end: typing.end, id: found.id }], typing }
+  }
+  const wordless = run.findIndex((_, index) => !isNameWord(run, index))
+  if (wordless !== -1) {
+    return { pieces: readAroundWordless(run, wordless, lists), typing }
+  }
+  const refusal = newNameRefusal('item', typed)
+  return { pieces: [refusal ? unread(run, refusal) : newPiece('item', typed, typing)], typing }
 }
 
-/** The word after a quantity with no unit is the unit while it is typed, and starts the item once it is not. */
+/** A word with a letter, or the `&` of a name such as "fish & chips". */
+function isNameWord(run: Word[], index: number) {
+  const lettered = (at: number) => hasLetter(run[at]?.text ?? '')
+  return lettered(index) || (run[index]!.text === '&' && lettered(index - 1) && lettered(index + 1))
+}
+
+/** Words without a letter are a mistyped number or a stray mark, never a name. */
+function readAroundWordless(run: Word[], from: number, lists: Lists): Piece[] {
+  let to = from + 1
+  while (to < run.length && !hasLetter(run[to]!.text)) {
+    to++
+  }
+  const wordless = run.slice(from, to)
+  const text = wordless.map((word) => word.text).join(' ')
+  const before = run.slice(0, from)
+  const after = run.slice(to)
+  return [
+    ...(before.length > 0 ? readItem(before, lists).pieces : []),
+    unread(wordless, `“${text}” is not an amount, and each word of a new item needs a letter.`),
+    ...(after.length > 0 ? readItem(after, lists).pieces : []),
+  ]
+}
+
+function newPiece(
+  kind: NewName['list'],
+  name: string,
+  { start, end }: { start: number; end: number },
+): Piece {
+  const made = newName(kind, name)
+  return { kind, start, end, id: made.id, newName: made }
+}
+
+/**
+ * The word after a quantity with no unit is the unit while it is typed, and starts the item once it
+ * is not. It is never a new item, which a mistyped unit would become.
+ */
 function readAfterQuantity(run: Word[], lists: Lists): ReadRun {
   const { pieces, typing } = readItem(run, lists)
   const word = run[0]!
   return {
     pieces: pieces.map((piece) =>
-      piece.kind === 'unreadable'
+      'newName' in piece
         ? unread(run, `No unit “${word.text}” and no item “${typing!.text}”. ${pickUnitHelp}`)
         : piece,
     ),
@@ -584,38 +655,57 @@ function readName(
   kind: (typeof namedMarkers)[number]['kind'],
   prefix: string,
   lists: Lists,
+  onReceipt: boolean,
 ): ReadRun {
   const marker = run[0]!
   const nameStart = marker.start + prefix.length
-  const name = marker.text.slice(prefix.length).replaceAll('_', ' ')
+  const text = marker.text.slice(prefix.length).replaceAll('_', ' ')
+  const name = text.trim()
   const rest = run.length > 1 ? readItem(run.slice(1), lists) : undefined
-  const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text: name }
+  const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text }
 
   if (!name) {
     const reason = `Type ${kind === 'event' ? 'an' : 'a'} ${kind} name after ${prefix}.`
     return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
   }
-  const found =
-    kind === 'category'
-      ? categoryByName(list, name)
-      : list.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
-  const refusal =
-    kind === 'category' && found && found.id !== debtCategory.id && untypedCategories[found.id]
-  if (refusal) {
-    return { pieces: [unread([marker], refusal), ...(rest?.pieces ?? [])], typing }
-  }
-  const unknown = {
-    category: `No category “${name}”. Categories are added on the Categories page.`,
-    wallet: `No wallet “${name}”.`,
-    person: `No person “${name}”. Pick one, or choose Create …`,
-    event: `No event “${name}”. Pick one, or choose Create …`,
-    shop: `No shop “${name}”. Pick one, or choose Create …`,
-    tag: `No tag “${name}”. Pick one, or choose Create …`,
-  }[kind]
-  const piece: Piece = found
-    ? { kind, start: marker.start, end: marker.end, id: found.id }
-    : unread([marker], unknown)
+  const piece =
+    kind === 'category' || kind === 'wallet'
+      ? readCategoryOrWallet(marker, list, kind, name, onReceipt)
+      : readListName(marker, list, kind, name)
   return { pieces: [piece, ...(rest?.pieces ?? [])], typing }
+}
+
+function readCategoryOrWallet(
+  marker: Word,
+  list: Named[],
+  kind: 'category' | 'wallet',
+  name: string,
+  onReceipt: boolean,
+): Piece {
+  const { start, end } = marker
+  const debt = { byStart: !onReceipt }
+  const { id, reason } = typedCategoryOrWallet(kind, list, name, marker.text, debt)
+  return id === undefined ? unread([marker], reason) : { kind, start, end, id }
+}
+
+function readListName(
+  marker: Word,
+  list: Named[],
+  kind: 'person' | 'tag' | 'event' | 'shop',
+  name: string,
+): Piece {
+  const found = byName(list, name)
+  if (found) {
+    return { kind, start: marker.start, end: marker.end, id: found.id }
+  }
+  const refusal = newNameRefusal(kind, name)
+  return refusal ? unread([marker], refusal) : newPiece(kind, name, marker)
+}
+
+/** Each once, as first typed. */
+export function newNamesOf(pieces: Piece[]) {
+  const names = pieces.flatMap((piece) => ('newName' in piece ? (piece.newName ?? []) : []))
+  return names.filter((name, index) => names.findIndex(({ id }) => id === name.id) === index)
 }
 
 export function keepOnce(text: string, pieces: Piece[], kind: 'person' | 'tag') {

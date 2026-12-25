@@ -23,7 +23,7 @@ describe('checkWalletForm', () => {
   })
 
   it('refuses an amount with a reason, and names both problems at once', () => {
-    expect(form('Cash', '1,840')).toEqual({
+    expect(form('Cash', '1.840')).toEqual({
       ok: false,
       errors: { balance: 'Use at most 2 decimals.' },
     })

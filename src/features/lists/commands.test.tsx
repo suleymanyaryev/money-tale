@@ -1,6 +1,11 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { prefixCommands, useCommandStore, usableCommands } from '@/shared/commands/commands'
+import {
+  allCommands,
+  prefixCommands,
+  useCommandStore,
+  usableCommands,
+} from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useListsCommands } from './commands'
 import { useChosenEntry } from './stores/chosen-entry'
@@ -109,14 +114,16 @@ it.each([
 it('opens the Merge into select of the chosen person with Merge person', () => {
   useChosenEntry.setState({ chosen: 'wife' })
   const command = find('Merge person')
-  expect(command?.shortcut).toBeUndefined()
+  expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/lists' })
   command?.run()
   expect(useMergeSelect.getState().entryId).toBe('wife')
 })
 
 it('deletes a person no transaction uses with Delete person, and offers Undo', async () => {
   useChosenEntry.setState({ chosen: 'mom' })
-  find('Delete person')?.run()
+  const command = find('Delete person')
+  expect(command).toMatchObject({ shortcut: 'prefix x', shortcutPage: '/lists' })
+  command?.run()
   expect(deletePerson).toHaveBeenCalledWith('mom')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Person deleted.'))
 })
@@ -207,4 +214,24 @@ describe('on the Units tab', () => {
     find('Delete unit')?.run()
     expect(deleteUnit).toHaveBeenCalledWith('pack')
   })
+})
+
+it.each([
+  ['Lists: previous tab', '[', '/lists/events', '/lists/people'],
+  ['Lists: previous tab', '[', '/lists/people', '/lists/units'],
+  ['Lists: next tab', ']', '/lists/people', '/lists/events'],
+  ['Lists: next tab', ']', '/lists/units', '/lists/people'],
+])('has %s on prefix %s, from %s to %s', (title, key, from, to) => {
+  route.pathname = from
+  const command = find(title)
+  expect(command).toMatchObject({ shortcut: `prefix ${key}`, shortcutPage: '/lists' })
+  command?.run()
+  expect(route.navigate).toHaveBeenCalledWith({ to })
+})
+
+it('lists every key of the page on other pages too', () => {
+  route.pathname = '/settings'
+  renderHook(() => useListsCommands())
+  const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
+  expect(keys).toEqual(['p', 'e', 'g', 'o', 'n', '[', ']', 'm', 'x'].map((key) => `prefix ${key}`))
 })

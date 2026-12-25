@@ -50,7 +50,7 @@ export function RatesSettings() {
         use the rate valid today.
       </p>
       <div className="grid gap-3">
-        {shown.map((code) => (
+        {shown.map((code, index) => (
           <RateCard
             key={code}
             currency={code}
@@ -58,6 +58,7 @@ export function RatesSettings() {
             rates={rates.filter(({ currency }) => currency === code)}
             today={today}
             focusRate={opened.includes(code)}
+            hasKey={index === 0}
             onDelete={(id) => void deleteRateWithUndo(id)}
             onSave={saveRate}
           />

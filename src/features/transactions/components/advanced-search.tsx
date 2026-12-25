@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
+import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { Button } from '@/shared/ui/button'
 import {
   addFilters,
@@ -8,6 +10,7 @@ import {
   type FilterLists,
   type NamedField,
 } from '../logic/filters'
+import { clearSearchKey } from '../logic/form-keys'
 import { closeAdvancedSearch } from '../utils/open-search'
 import { FormRow } from './form-row'
 import { LimitFilter } from './limit-filter'
@@ -34,6 +37,7 @@ const names: { field: NamedField; label: string }[] = [
 export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearchProps) {
   // New fields each time, without what was typed in them and is no filter.
   const [cleared, setCleared] = useState(0)
+  const clearRef = useButtonCommand<HTMLButtonElement>(clearSearchKey, true)
   const onlyToFinish = filters.some(({ field }) => field === 'finish')
 
   return (
@@ -117,12 +121,13 @@ export function AdvancedSearch({ filters, lists, edit, onClear }: AdvancedSearch
           Go to the matches
         </Button>
         <Button
+          ref={clearRef}
           onClick={() => {
             setCleared(cleared + 1)
             onClear()
           }}
         >
-          Clear all
+          Clear all <KeyPill command={clearSearchKey.id} />
         </Button>
         <p className="text-xs text-muted">The list follows as you type. Enter or Esc goes to it.</p>
       </div>

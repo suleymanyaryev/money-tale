@@ -45,9 +45,23 @@ describe('parseAmount', () => {
     expect(value('4111 1111 1111 1111')).toEqual({ ok: false, reason: 'That amount is too large.' })
   })
 
-  it.each(['1,840', '1.840', '0.001'])('refuses %j for having more than two decimals', (text) => {
-    expect(value(text)).toEqual({ ok: false, reason: 'Use at most 2 decimals.' })
+  it.each([
+    ['1,840', 184_000],
+    ['1,840.50', 184_050],
+    ['1,234,567.89', 123_456_789],
+    ['−1,840.50', -184_050],
+    ['1,84', 184],
+    ['0,5', 50],
+  ])('reads %j, where a comma before three digits groups thousands', (text, minor) => {
+    expect(value(text)).toEqual({ ok: true, minor })
   })
+
+  it.each(['1.840', '0.001', '0,500', '1840,500', '1,234.567'])(
+    'refuses %j for having more than two decimals',
+    (text) => {
+      expect(value(text)).toEqual({ ok: false, reason: 'Use at most 2 decimals.' })
+    },
+  )
 
   it.each([
     'abc',
@@ -55,6 +69,8 @@ describe('parseAmount', () => {
     '1.2.3',
     '1,2,3',
     '1.2,3',
+    '1,84,5',
+    '1.840,50',
     '--5',
     '5-',
     '+5',

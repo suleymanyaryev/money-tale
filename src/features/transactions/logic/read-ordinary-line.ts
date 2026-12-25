@@ -2,6 +2,7 @@ import { debtCategory } from '@/shared/category/built-in-categories'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
+import type { NewName } from '@/shared/names/new-name'
 import type { Quantity, QuantityOrNone } from '@/shared/quantity/quantity'
 import { filledByName, usualUnitWithSize, type FilledByName, type LastUsed } from './filled-by-name'
 import { takePercentOff } from './percent-off'
@@ -9,12 +10,14 @@ import { missingOnDebt, readDebt } from './read-debt'
 import {
   first,
   keepOnce,
+  newNamesOf,
   repeats,
   type Piece,
   type Product,
   type ReceiptValues,
   type TypingName,
 } from './read-pieces'
+import { newNamesField } from './typed-name'
 import type { Wallet } from './wallet'
 
 export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
@@ -44,6 +47,8 @@ export interface TransactionLine extends QuantityOrNone, PeriodOrNone {
   refund: boolean
   /** None when it is the one of the rate list. */
   rate: number | null
+  /** Those that entering makes. Their ids stand above until then. */
+  newNames?: NewName[]
 }
 
 /** What the line says so far. */
@@ -207,7 +212,9 @@ export function readOrdinaryLine({
   const cannotSave =
     problem?.reason ?? archivedReason(values.walletId, topWallet) ?? missingOn(values)
   const draft =
-    cannotSave || values.amount === undefined ? undefined : { ...values, amount: values.amount }
+    cannotSave || values.amount === undefined
+      ? undefined
+      : { ...values, amount: values.amount, ...newNamesField(newNamesOf(pieces)) }
   return { pieces, typing, fields, draft, cannotSave, warnings }
 }
 

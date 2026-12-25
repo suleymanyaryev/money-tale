@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
@@ -80,7 +81,7 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
         )
       })}
       <Button ref={closeRef} className="mt-auto justify-center" onClick={() => void closeReceipt()}>
-        Close receipt <Kbd shortcut="prefix r" />
+        Close receipt <Kbd shortcut="prefix r" /> <KeyPill command="receipt" />
       </Button>
     </ScrollArea>
   )
