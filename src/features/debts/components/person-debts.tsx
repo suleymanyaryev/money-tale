@@ -48,7 +48,11 @@ export function PersonDebts({
     <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
       <div className="flex items-baseline justify-between gap-3">
         {/* The pane starts here and not on the link, where a second Enter would leave the page. */}
-        <h2 ref={headingRef} tabIndex={-1} className="min-w-0 text-lg font-bold wrap-anywhere">
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="-mx-1.5 -my-0.5 min-w-0 rounded-ui px-1.5 py-0.5 text-lg font-bold wrap-anywhere"
+        >
           {name}
         </h2>
         <Link

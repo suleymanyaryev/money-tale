@@ -30,6 +30,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { offered, pick } from '@/shared/ui/test-pick'
 
 beforeEach(setUpPage)
 afterEach(tearDownPage)
@@ -47,6 +48,8 @@ async function openChange(typed = '', path?: string) {
   return user
 }
 
+const dateError = () => within(selection()).queryByText('Type a date, such as 2026-12-18.')
+
 /** In the suggestions of the change form. */
 const suggested = () =>
   within(within(selection()).getByRole('listbox', { name: 'Suggestions' }))
@@ -54,7 +57,7 @@ const suggested = () =>
     .map(({ textContent }) => textContent)
 
 const choose = async (user: Awaited<ReturnType<typeof openChange>>, name: string) => {
-  await user.selectOptions(within(selection()).getByRole('combobox', { name: 'Field' }), name)
+  await pick(user, within(selection()).getByRole('combobox', { name: 'Field' }), name)
   await user.keyboard('{Tab}')
 }
 
@@ -258,10 +261,8 @@ describe('changing the selection', () => {
   })
 
   it('offers every field that many can take', async () => {
-    await openChange()
-    const names = within(within(selection()).getByRole('combobox', { name: 'Field' }))
-      .getAllByRole('option')
-      .map(({ textContent }) => textContent)
+    const user = await openChange()
+    const names = await offered(user, within(selection()).getByRole('combobox', { name: 'Field' }))
     expect(names).toEqual([
       'Category',
       'Wallet',
@@ -277,6 +278,18 @@ describe('changing the selection', () => {
       'Add a person',
       'Remove a person',
     ])
+  })
+
+  it('goes back to the list with Esc only when the list of fields is closed', async () => {
+    const user = await openChange()
+    const field = within(selection()).getByRole('combobox', { name: 'Field' })
+    field.focus()
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('listbox', { name: 'Field' })
+    await user.keyboard('{Escape}')
+    expect(hasFocus(field)).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-a')
   })
 
   it('has the suggestions of the chosen field, without what is archived', async () => {
@@ -338,6 +351,29 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ note: '' })
   })
 
+  it('closes an open list or calendar with the prefix, shows the keys, and then runs one', async () => {
+    const user = await openChange()
+    await choose(user, 'Note')
+    within(selection()).getByRole('combobox', { name: 'Field' }).focus()
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('listbox', { name: 'Field' })
+    await user.keyboard(prefix)
+    expect(screen.queryByRole('listbox', { name: 'Field' })).toBeNull()
+    expect(within(button('Empty the note')).getByText('H')).toBeTruthy()
+    await user.keyboard('h')
+    expect(lastChange()?.[1]).toEqual({ note: '' })
+
+    await user.keyboard(`${prefix}e`)
+    await choose(user, 'Date')
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('dialog', { name: 'Calendar' })
+    await user.keyboard(prefix)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(button('Clear selection')).getByText('Z')).toBeTruthy()
+    await user.keyboard('z')
+    expect(selected()).toBeUndefined()
+  })
+
   it('gives a date and the mark', async () => {
     const user = await openChange()
     await choose(user, 'Date')
@@ -348,9 +384,45 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ date: '2026-12-03' })
     await choose(user, 'To finish')
     expect(button('Change 3')).toHaveProperty('disabled', true)
-    await user.selectOptions(within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
+    await pick(user, within(selection()).getByRole('combobox', { name: 'To finish' }), 'No')
     await user.click(button('Change 3'))
     expect(lastChange()?.[1]).toEqual({ toFinish: false })
+  })
+
+  it('says that a text is no date only when it is entered or left', async () => {
+    const user = await openChange()
+    await choose(user, 'Date')
+    await user.keyboard('2026-12-32')
+    expect(dateError()).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(dateError()).toBeTruthy()
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('{Backspace}')
+    expect(dateError()).toBeNull()
+    await user.keyboard('{Tab}')
+    expect(dateError()).toBeTruthy()
+    await user.keyboard('{Shift>}{Tab}{/Shift}2026-12-03{Enter}')
+    expect(lastChange()?.[1]).toEqual({ date: '2026-12-03' })
+  })
+
+  it('takes the date from the calendar, where Esc only closes it', async () => {
+    const user = await openChange()
+    await choose(user, 'Date')
+    await user.keyboard('2026-12-18{ArrowDown}')
+    const calendar = await screen.findByRole('dialog', { name: 'Calendar' })
+    const day = (name: RegExp) => within(calendar).getByRole('button', { name })
+    await waitFor(() => expect(hasFocus(day(/^18 Dec/))).toBe(true))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const input = within(selection()).getByLabelText('Date')
+    expect(hasFocus(input)).toBe(true)
+
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('dialog', { name: 'Calendar' })
+    await user.click(screen.getByRole('button', { name: /^3 Dec 2026/ }))
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(lastChange()).toEqual([['a', 'b', 'c'], { date: '2026-12-03' }])
   })
 
   it('keeps the keyboard in the list when all rows go to another day together', async () => {

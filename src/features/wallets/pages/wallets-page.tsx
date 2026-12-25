@@ -13,6 +13,7 @@ import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Amount } from '../components/amount'
 import { ArchivedWallets } from '../components/archived-wallets'
 import { DebtTotalsLink } from '../components/debt-totals-link'
@@ -60,9 +61,11 @@ export function WalletsPage() {
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', chosen && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Wallets"
-            className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+            className="h-full border-edge bg-sunk lg:border-r"
+            contentClassName="p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Wallets</h1>
@@ -86,7 +89,7 @@ export function WalletsPage() {
               </div>
             )}
             {folded.length > 0 && <ArchivedWallets wallets={folded} mainCurrency={main.code} />}
-          </section>
+          </ScrollArea>
         </Pane>
 
         <Pane
@@ -95,11 +98,13 @@ export function WalletsPage() {
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !chosen && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Wallet"
-            className={cn(
-              'h-full overflow-auto p-5 lg:p-8',
-              !chosen && 'grid place-content-center text-muted',
+            className="h-full"
+            contentClassName={cn(
+              'p-5 lg:p-8',
+              !chosen && 'grid min-h-full place-content-center text-muted',
             )}
           >
             {chosen ? (
@@ -137,7 +142,7 @@ export function WalletsPage() {
                 Choose a wallet, or press <Kbd shortcut="prefix n" /> to add one.
               </p>
             )}
-          </section>
+          </ScrollArea>
         </Pane>
       </div>
     </Panes>

@@ -11,7 +11,7 @@ const loaded = {
   s: 'Add a rate for:',
 }
 
-const pill = '.pointer-events-none.absolute.z-40'
+const pill = '.pointer-events-none.absolute.z-22'
 const paneNumber = '.pointer-events-none.absolute.z-30.min-w-6'
 
 /** The buttons, tabs and fields of the page, and the pills that are cut off or cover a pane number. */

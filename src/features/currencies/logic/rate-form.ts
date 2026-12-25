@@ -1,3 +1,4 @@
+import { whyNotDate } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { parseRate } from '@/shared/money/rate'
 
@@ -18,14 +19,15 @@ export type RateFormResult =
 
 export function checkRateForm({ currency, rate, startDate }: RateValues): RateFormResult {
   const typed = parseRate(rate)
-  if (startDate && typed.ok) {
+  const refusedDate = startDate ? whyNotDate(startDate) : 'Pick the day the rate starts.'
+  if (!refusedDate && typed.ok) {
     return { ok: true, draft: { currency, rate: typed.rate, startDate } }
   }
   return {
     ok: false,
     errors: {
       rate: typed.ok ? undefined : typed.reason,
-      startDate: startDate ? undefined : 'Pick the day the rate starts.',
+      startDate: refusedDate,
     },
   }
 }

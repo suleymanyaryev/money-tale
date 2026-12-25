@@ -15,6 +15,7 @@ import { gridKey } from '../logic/grid-keys'
 import { editableColumns } from '../logic/editable-columns'
 import { transferCells } from '../logic/transfer-cells'
 import type { RateList } from '@/shared/money/list-rate'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useFolded } from '../hooks/use-folded'
 import { useBatch } from '../stores/batch'
@@ -182,9 +183,15 @@ export function BatchGrid({
 
   return (
     <div className={cn('grid min-h-0 content-start', onReceipt && 'pt-3')}>
-      <div
+      <ScrollArea
         ref={watchWidth}
-        className={cn('min-h-0 overflow-auto lg:@container', onReceipt ? 'px-3' : 'px-5')}
+        // As high as the head, which would cover a cell that the keys scroll to.
+        className="*:data-scroll-viewport:scroll-pt-12"
+        contentClassName={cn(
+          // Below the desktop width the table is wider than the pane, and its padding goes with it.
+          'min-w-fit lg:@container lg:min-w-0',
+          onReceipt ? 'px-3' : 'px-5',
+        )}
       >
         <table
           role="grid"
@@ -218,7 +225,7 @@ export function BatchGrid({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       {/* It keeps its place with nothing to say, so the grid keeps its height. */}
       <p className="min-h-5 px-5 pt-1 text-xs text-muted">
         {selectedRow !== -1 && (

@@ -104,5 +104,9 @@ export function isTyping(target: EventTarget | null) {
   if (target instanceof HTMLInputElement) {
     return !/^(radio|checkbox|button)$/.test(target.type)
   }
+  // A select of ours, the options of its popup, and a calendar.
+  if (target.closest('[role="combobox"], [role="listbox"], [role="dialog"]')) {
+    return true
+  }
   return target.isContentEditable || /^(TEXTAREA|SELECT)$/.test(target.tagName)
 }

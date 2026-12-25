@@ -3,6 +3,7 @@ import { NameTakenError } from '@/shared/errors/integrity-error'
 import preview from '../../../../.storybook/preview'
 import type { ItemRow } from '../logic/item-tree'
 import { ItemPane } from './item-pane'
+import { pick } from '@/shared/ui/test-pick'
 
 const cheese: ItemRow = { id: 'cheese', name: 'Cheese', parentId: null }
 const labneh: ItemRow = { id: 'labneh', name: 'Labneh cheese', parentId: 'cheese' }
@@ -30,7 +31,7 @@ export const ParentWithChildren = meta.story({ args: { item: cheese } })
 export const Merging = meta.story({
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Merge' }))
-    await userEvent.selectOptions(canvas.getByLabelText('Merge into'), 'labneh')
+    await pick(userEvent, canvas.getByLabelText('Merge into'), 'Cheese / Labneh cheese')
     await userEvent.click(
       await canvas.findByRole('button', { name: 'Merge into Cheese / Labneh cheese' }),
     )

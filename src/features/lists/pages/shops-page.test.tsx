@@ -6,6 +6,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 import { ShopsPage } from './shops-page'
+import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({
   entries: [
@@ -83,7 +84,7 @@ it('merges into the kept shop and offers Undo that restores the link changes', a
   render(<ShopsPage />)
   await choose(user, 'shop:Beta')
   await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-  await user.selectOptions(within(pane()).getByLabelText('Merge into'), 'Alpha one')
+  await pick(user, within(pane()).getByLabelText('Merge into'), 'Alpha one')
   await user.click(within(pane()).getByRole('button', { name: 'Merge into Alpha one' }))
 
   expect(merge).toHaveBeenCalledWith('b', 'a')

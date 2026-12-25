@@ -10,7 +10,7 @@ export function MoreMatches({ onReach }: { onReach: () => void }) {
           onReach()
         }
       },
-      { root: end.parentElement, rootMargin: '600px' },
+      { root: end.closest('[data-scroll-viewport]'), rootMargin: '600px' },
     )
     observer.observe(end)
     return () => observer.disconnect()

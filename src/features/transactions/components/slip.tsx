@@ -6,6 +6,7 @@ import { Kbd } from '@/shared/ui/kbd'
 import { useTakeFocus } from '../hooks/use-take-focus'
 import { rejectionKey } from '../logic/cell-value'
 import type { RateList } from '@/shared/money/list-rate'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { MarkerNames } from '../logic/marker-text'
 import { headerRow, headerRowId, slipFields, type OpenReceipt } from '../logic/slip'
 import { totalCheck } from '../logic/total-check'
@@ -59,9 +60,11 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
       ))
 
   return (
-    <aside
+    <ScrollArea
+      role="complementary"
       aria-label="Receipt"
-      className="flex flex-col gap-2 border-b border-edge bg-surface px-4 py-4 sm:min-h-0 sm:overflow-auto sm:border-r sm:border-b-0"
+      className="border-b border-edge bg-surface sm:border-r sm:border-b-0"
+      contentClassName="flex min-h-full flex-col gap-2 px-4 py-4"
     >
       {fieldsOf(false)}
       <TotalCheckPanel check={totalCheck(lines, receipt, wallets)} currency={currency}>
@@ -80,6 +83,6 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
       <Button ref={closeRef} className="mt-auto justify-center" onClick={() => void closeReceipt()}>
         Close receipt <Kbd shortcut="prefix r" /> <KeyPill command="receipt" />
       </Button>
-    </aside>
+    </ScrollArea>
   )
 }

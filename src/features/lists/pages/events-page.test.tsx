@@ -8,6 +8,7 @@ import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useMergeSelect } from '../stores/merge-select'
 import { EventsPage } from './events-page'
+import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({ events: [] as unknown[] }))
 // The tab row is links, which need a router.
@@ -160,6 +161,30 @@ describe('saving', () => {
     expect(saveEvent).not.toHaveBeenCalled()
   })
 
+  it('refuses a text that is not a date under its field, until a day is picked', async () => {
+    render(<EventsPage />)
+    await choose(user, '\\^Wedding')
+    await user.type(within(pane()).getByLabelText('Start'), '18.12.2026{Enter}')
+    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(saveEvent).not.toHaveBeenCalled()
+
+    await user.keyboard('{ArrowDown}')
+    await user.click(await screen.findByRole('button', { name: /18 Dec 2026/ }))
+    expect(screen.queryByText('Type a date, such as 2026-12-18.')).toBeNull()
+    expect(within(pane()).getByLabelText('Start')).toHaveProperty('value', '2026-12-18')
+  })
+
+  it('does not offer the days before the start for the end', async () => {
+    render(<EventsPage />)
+    await choose(user, '\\^Renovation')
+    await user.type(within(pane()).getByLabelText('End'), '2026-11-05{ArrowDown}')
+    expect(await screen.findByRole('button', { name: '1 Nov 2026' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(screen.getByRole('button', { name: '2 Nov 2026' })).toHaveProperty('disabled', false)
+  })
+
   it('shows a refusal of the database as an alert', async () => {
     saveEvent.mockRejectedValue(new IntegrityError('The event no longer exists.'))
     render(<EventsPage />)
@@ -180,7 +205,7 @@ describe('merging and deleting', () => {
     render(<EventsPage />)
     await choose(user, '\\^Wedding')
     await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-    await user.selectOptions(within(pane()).getByLabelText('Merge into'), 'Renovation')
+    await pick(user, within(pane()).getByLabelText('Merge into'), 'Renovation')
     await user.click(within(pane()).getByRole('button', { name: 'Merge into Renovation' }))
 
     expect(mergeEvent).toHaveBeenCalledWith('wed', 'reno')

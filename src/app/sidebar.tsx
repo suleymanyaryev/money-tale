@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn'
 import { paneCommands } from '@/shared/panes/pane-commands'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { KeyBadge } from './key-badge'
 import { sections } from './sections'
 
@@ -28,12 +29,31 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
   // Folded, the label is still the accessible name.
   const label = folded ? 'sr-only' : 'flex-1'
 
+  const strip = armed && (
+    <PrefixStrip
+      commands={prefixCommands(groups, openPath).filter(
+        // The page letters, the fold button and the pane numbers have their own hints.
+        (command) =>
+          command.shortcut !== foldShortcut &&
+          sections.every((section) => section.shortcut !== command.shortcut) &&
+          !paneCommands.includes(command),
+      )}
+      // The pointer is level with "Go by key".
+      className={
+        folded
+          ? 'absolute bottom-9 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface'
+          : undefined
+      }
+    />
+  )
+
   return (
     <nav aria-label="Main" className="relative hidden min-h-0 lg:block">
-      <div
-        className={cn(
-          'flex h-full flex-col gap-4 overflow-auto border-r border-edge py-3.5',
-          folded ? 'w-13 items-center' : 'w-51 px-2.5',
+      <ScrollArea
+        className={cn('h-full border-r border-edge', folded ? 'w-13' : 'w-51')}
+        contentClassName={cn(
+          'flex min-h-full flex-col gap-4 py-3.5',
+          folded ? 'items-center' : 'px-2.5',
         )}
       >
         <Logo markOnly={folded} />
@@ -56,24 +76,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
             </li>
           ))}
         </ul>
-        {armed && (
-          <PrefixStrip
-            commands={prefixCommands(groups, openPath).filter(
-              // The page letters, the fold button and the pane numbers have their own hints.
-              (command) =>
-                command.shortcut !== foldShortcut &&
-                sections.every((section) => section.shortcut !== command.shortcut) &&
-                !paneCommands.includes(command),
-            )}
-            // Placed by the nav: a scrolling bar that is `relative` itself would clip it. The pointer
-            // is level with "Go by key".
-            className={
-              folded
-                ? 'absolute bottom-9 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface'
-                : undefined
-            }
-          />
-        )}
+        {!folded && strip}
         <div className="mt-auto grid gap-px">
           <button
             type="button"
@@ -101,7 +104,9 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
             {!folded && <Kbd shortcut="mod+k" />}
           </button>
         </div>
-      </div>
+      </ScrollArea>
+      {/* Outside the scroll area, which would clip it. */}
+      {folded && strip}
     </nav>
   )
 }

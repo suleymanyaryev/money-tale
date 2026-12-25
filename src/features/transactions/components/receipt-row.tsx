@@ -49,7 +49,13 @@ export function ReceiptRow({
       stop={receiptStop(id)}
       checked={selected}
       onSelect={onSelect}
-      below={unfolded && <ul className="ml-7 border-l-2 border-dashed border-field">{children}</ul>}
+      below={
+        unfolded && (
+          <ul className="ml-7 rounded-br-[inherit] border-l-2 border-dashed border-field">
+            {children}
+          </ul>
+        )
+      }
     >
       <button
         type="button"
@@ -66,7 +72,7 @@ export function ReceiptRow({
           // Safari does not focus a button when it is clicked.
           event.currentTarget.focus()
         }}
-        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint"
+        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-2 rounded-br-[inherit] px-3.5 py-1.5 text-left first:rounded-bl-[inherit] -outline-offset-2 hover:bg-tint"
       >
         <span className="grid size-8 place-content-center rounded-lg border border-field">
           <ReceiptText size={18} aria-hidden />

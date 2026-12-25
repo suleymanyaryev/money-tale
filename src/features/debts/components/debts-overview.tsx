@@ -1,5 +1,6 @@
 import { MissingRates, type debtTotals } from '@/features/wallets'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { PeopleList } from './people-list'
 import { TotalCard } from './total-card'
@@ -13,9 +14,11 @@ interface DebtsOverviewProps {
 export function DebtsOverview({ people, totals, mainCurrency }: DebtsOverviewProps) {
   const { owedToYou, owedByYou, missing } = totals
   return (
-    <section
+    <ScrollArea
+      role="region"
       aria-label="Debts"
-      className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+      className="h-full border-edge bg-sunk lg:border-r"
+      contentClassName="p-3.5"
     >
       <h1 className="text-xl font-bold">Debts</h1>
       <dl className="my-3 grid grid-cols-2 gap-2">
@@ -40,6 +43,6 @@ export function DebtsOverview({ people, totals, mainCurrency }: DebtsOverviewPro
       <p className="mt-3 text-xs text-muted">
         A debt starts with a line such as <code>/debt @ali -500</code> in Transactions.
       </p>
-    </section>
+    </ScrollArea>
   )
 }

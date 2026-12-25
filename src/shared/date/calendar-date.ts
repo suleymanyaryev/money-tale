@@ -5,6 +5,15 @@ export function calendarDate(moment: Date) {
   return `${moment.getFullYear()}-${month}-${day}`
 }
 
+export function readCalendarDate(text: string) {
+  const [year, month, day] = text.split('-').map(Number)
+  const moment = new Date(year!, month! - 1, day)
+  return /^\d{4}-/.test(text) && calendarDate(moment) === text ? moment : undefined
+}
+
+export const whyNotDate = (text: string) =>
+  readCalendarDate(text) ? undefined : 'Type a date, such as 2026-12-18.'
+
 export const dayText = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
     day: 'numeric',

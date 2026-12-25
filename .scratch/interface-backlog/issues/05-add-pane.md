@@ -4,7 +4,7 @@
 
 **Status:** needs-triage
 
-**Blocked by:** 04 (the date in the top row opens its calendar)
+**Blocked by:** 12 (the date in the top row opens its calendar)
 
 The Wallet column, the wallet card, the Stored column and the "Stored as" column of the details all go, which is one decision about where a line's wallet and stored values are shown. The name of "batch" decides the words of the top row. This is the largest ticket; the parts on "batch" and on "Stored as" can be split off if the grilling gets too long.
 
@@ -78,7 +78,7 @@ Overlaps `.scratch/grid-columns-in-a-narrow-window/issues/01-…`, which the par
 
 **Open for grilling**
 
-- What a click on the date opens (see the calendar in 04), and where the `alt+[` `alt+]` hints go.
+- What a click on the date opens (see the calendar in 12), and where the `alt+[` `alt+]` hints go.
 - Is the "out" total worth its place? It is for checking what was typed against a paper slip.
 - Where Clear goes while a receipt is open and the row is replaced by the slip.
 - The buttons of closed receipts sit between the cards and the grid today (`closed-receipts.tsx`).
@@ -125,3 +125,7 @@ Overlaps `.scratch/grid-columns-in-a-narrow-window/issues/01-…`, which the par
 - "Price per unit" and "Implied rate" are worked out and cannot be edited. Without "worked out, not kept", how does the row say so?
 - The table is at most 720px wide; does it get narrower or does Value take the room?
 - The same for transfers and debts.
+
+## Comments
+
+`isTyping` (`src/shared/commands/shortcut.ts`) counts the open calendar as typing, as it does an open select, so this ticket has nothing to do for that. The Alt shortcuts of the Transactions page (`alt+r`, `alt+a`, `alt+c`, `alt+[`, `alt+]`) are all marked `worksWhileTyping`, so they run in an open calendar as in every other field of the page. With the date of the top row in a calendar, decide whether `alt+[` and `alt+]` should still step it while that calendar is open.

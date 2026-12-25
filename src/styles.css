@@ -46,5 +46,14 @@
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 1px;
+    /*
+     * The browser scrolls a control only just into view. The outline takes 3px, and the border of the
+     * active pane lies up to 4px in from the edge.
+     */
+    scroll-margin: 8px;
+  }
+  /* The outline of these is around the label, which is larger than the radio button. */
+  label > input[type='radio']:focus-visible {
+    scroll-margin: 24px;
   }
 }

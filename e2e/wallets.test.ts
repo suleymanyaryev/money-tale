@@ -21,7 +21,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(page.getByLabel('Name')).toBeFocused()
-  await expect(page.getByLabel('Currency')).toHaveValue('TMT')
+  await expect(page.getByLabel('Currency')).toContainText('TMT')
   await page.keyboard.type('Cash')
   await page.getByLabel('Opening balance').fill('1840,5')
   await page.keyboard.press('Enter')
@@ -31,7 +31,8 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
-  await page.getByLabel('Currency').selectOption('USD')
+  await page.getByLabel('Currency').click()
+  await page.getByRole('option', { name: /^USD/ }).click()
   await page.getByLabel('Opening balance').fill('-20')
   await page.keyboard.press('Enter')
 

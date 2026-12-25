@@ -10,6 +10,7 @@ import { useMergeSelect } from '../stores/merge-select'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
 import { CategoriesPage } from './categories-page'
+import { offered, pick, shownIn } from '@/shared/ui/test-pick'
 
 // The live query needs the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({ categories: undefined as unknown[] | undefined }))
@@ -238,7 +239,7 @@ describe('choosing', () => {
 
 const pane = () => screen.getByRole('region', { name: 'Category' })
 
-const parentField = () => within(pane()).getByLabelText<HTMLSelectElement>('Parent')
+const parentField = () => within(pane()).getByLabelText<HTMLButtonElement>('Parent')
 
 describe('adding a category', () => {
   it("starts in a top-level category of the open tab's kind with the New button", async () => {
@@ -248,7 +249,7 @@ describe('adding a category', () => {
     await user.click(screen.getByRole('button', { name: /New/ }))
 
     expect(within(pane()).getByRole('heading', { name: 'New category' })).toBeTruthy()
-    expect(parentField().value).toBe('')
+    expect(shownIn(parentField())).toBe('None (top level)')
     expect(within(pane()).getByRole('radio', { name: 'Income' })).toHaveProperty('checked', true)
     expect(within(pane()).getByLabelText('Name').matches(':focus')).toBe(true)
   })
@@ -258,7 +259,7 @@ describe('adding a category', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Home' }))
     await user.click(screen.getByRole('button', { name: /New/ }))
-    expect(parentField().value).toBe('home')
+    expect(shownIn(parentField())).toBe('Home')
   })
 
   it('starts in the parent of the chosen category when that is a child', async () => {
@@ -266,7 +267,7 @@ describe('adding a category', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
     await user.click(screen.getByRole('button', { name: /New/ }))
-    expect(parentField().value).toBe('food')
+    expect(shownIn(parentField())).toBe('Food')
     expect(within(pane()).getByText('Expense and the colour come from Food.')).toBeTruthy()
     expect(within(pane()).queryByRole('radio', { name: 'green' })).toBeNull()
   })
@@ -276,10 +277,12 @@ describe('adding a category', () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: /New/ }))
-    const groups = within(parentField())
-      .getAllByRole('group')
-      .map((group) => [
-        group.getAttribute('label'),
+    await user.click(parentField())
+    const list = within(await screen.findByRole('listbox'))
+    const groups = ['Expense', 'Income']
+      .map((name) => list.getByRole('group', { name }))
+      .map((group, at) => [
+        ['Expense', 'Income'][at],
         within(group)
           .getAllByRole('option')
           .map((option) => option.textContent),
@@ -288,7 +291,7 @@ describe('adding a category', () => {
       ['Expense', ['Food', 'Home']],
       ['Income', ['Income']],
     ])
-    expect(parentField().options[0]?.textContent).toBe('None (top level)')
+    expect(list.getAllByRole('option')[0]?.textContent).toBe('None (top level)')
   })
 
   it('shows the kind and the colour for a top-level category only', async () => {
@@ -298,7 +301,7 @@ describe('adding a category', () => {
     expect(within(pane()).getByRole('radio', { name: 'green' })).toBeTruthy()
     expect(within(pane()).getByRole('radio', { name: 'Expense' })).toBeTruthy()
 
-    await user.selectOptions(parentField(), 'income')
+    await pick(user, parentField(), 'Income')
     expect(within(pane()).queryByRole('radio', { name: 'green' })).toBeNull()
     expect(within(pane()).queryByRole('radio', { name: 'Expense' })).toBeNull()
     expect(within(pane()).getByText('Income and the colour come from Income.')).toBeTruthy()
@@ -324,7 +327,7 @@ describe('adding a category', () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: /New/ }))
-    await user.selectOptions(parentField(), 'income')
+    await pick(user, parentField(), 'Income')
     await user.type(within(pane()).getByLabelText('Name'), 'Bonus{Enter}')
 
     await waitFor(() => expect(useChosenCategory.getState().chosen).toBe('bonus'))
@@ -406,23 +409,21 @@ describe('archiving and bringing back', () => {
   })
 })
 
-const options = () => [...parentField().options].map((option) => option.textContent)
-
 describe('moving a category', () => {
   it('offers a child the top level and the active parents of its kind, in its own group', async () => {
     stored.categories = [...stored.categories!, top('old', 'Old', 'blue', { archived: 1 })]
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
-    expect(options()).toEqual(['None (top level)', 'Food', 'Home'])
-    expect(parentField().value).toBe('food')
+    expect(await offered(user, parentField())).toEqual(['None (top level)', 'Food', 'Home'])
+    expect(shownIn(parentField())).toBe('Food')
   })
 
   it('offers a childless top-level category the parents of its kind, never itself', async () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Home' }))
-    expect(options()).toEqual(['None (top level)', 'Food'])
+    expect(await offered(user, parentField())).toEqual(['None (top level)', 'Food'])
     expect(parentField().disabled).toBe(false)
   })
 
@@ -430,7 +431,7 @@ describe('moving a category', () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
-    await user.selectOptions(parentField(), 'home')
+    await pick(user, parentField(), 'Home')
     await user.click(within(pane()).getByRole('button', { name: 'Save' }))
     expect(saveCategory).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'bread', parentId: 'home' }),
@@ -441,7 +442,7 @@ describe('moving a category', () => {
     const user = userEvent.setup()
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Bread' }))
-    await user.selectOptions(parentField(), '')
+    await pick(user, parentField(), 'None (top level)')
     expect(within(pane()).getByRole('radio', { name: 'green' })).toHaveProperty('checked', true)
     expect(within(pane()).queryByRole('radio', { name: 'Expense' })).toBeNull()
     await user.click(within(pane()).getByRole('button', { name: 'Save' }))
@@ -554,8 +555,7 @@ describe('deleting', () => {
 const merge = async (user: ReturnType<typeof userEvent.setup>, from: string, into: string) => {
   await user.click(screen.getByRole('button', { name: from }))
   await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
-  const select = within(pane()).getByLabelText('Merge into')
-  await user.selectOptions(select, within(select).getByRole('option', { name: into }))
+  await pick(user, within(pane()).getByLabelText('Merge into'), into)
   await user.click(within(pane()).getByRole('button', { name: `Merge into ${into}` }))
 }
 
@@ -573,6 +573,18 @@ describe('merging', () => {
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
     await useUndoStore.getState().message?.action?.()
     expect(restoreCategory).toHaveBeenCalledWith(removed, ['t1', 't2'])
+  })
+
+  it('merges with the keyboard alone, and Enter does not save the form around it', async () => {
+    mergeCategory.mockResolvedValue({ row: { id: 'apples', name: 'Apples' }, movedIds: [] })
+    const user = userEvent.setup()
+    render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Apples' }))
+    within(pane()).getByRole('button', { name: 'Merge' }).focus()
+    await user.keyboard('{Enter}hom{Enter}{Tab}{Enter}')
+
+    expect(mergeCategory).toHaveBeenCalledWith('apples', 'home')
+    expect(saveCategory).not.toHaveBeenCalled()
   })
 
   it('names a child by its parent in the select', async () => {
@@ -727,18 +739,9 @@ describe('the built-in categories', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Home' }))
     await user.click(screen.getByRole('button', { name: 'Merge' }))
-    const options = (label: string) =>
-      Array.from(
-        screen.getByLabelText<HTMLSelectElement>(label).options,
-        (option) => option.textContent,
-      )
-    expect(options('Parent')).toEqual(['None (top level)', 'Food'])
-    expect(options('Merge into')).toEqual([
-      'Choose a category',
-      'Food',
-      'Food / Apples',
-      'Food / Bread',
-    ])
+    const options = (label: string) => offered(user, screen.getByLabelText(label))
+    expect(await options('Parent')).toEqual(['None (top level)', 'Food'])
+    expect(await options('Merge into')).toEqual(['Food', 'Food / Apples', 'Food / Bread'])
   })
 
   it('leave a tab with no categories of the user empty', () => {

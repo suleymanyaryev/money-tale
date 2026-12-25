@@ -13,6 +13,8 @@ const storyProject = (theme: 'light' | 'dark') => ({
   test: {
     name: `stories-${theme}`,
     env: { STORYBOOK_THEME: theme },
+    // Several agents run the checks at once on one laptop, and each worker is a Chrome page of its own.
+    maxWorkers: 2,
     browser: {
       enabled: true,
       headless: true,
@@ -28,7 +30,13 @@ export default defineConfig({
     projects: [
       {
         extends: './vite.config.ts',
-        test: { name: 'unit', environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}'] },
+        test: {
+          name: 'unit',
+          environment: 'happy-dom',
+          include: ['src/**/*.test.{ts,tsx}'],
+          // More workers take more memory and are no faster.
+          maxWorkers: 4,
+        },
       },
       storyProject('light'),
       storyProject('dark'),

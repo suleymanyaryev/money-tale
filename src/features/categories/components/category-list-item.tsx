@@ -18,7 +18,12 @@ export function CategoryListItem({
   const chosen = useChosenCategory((state) => state.chosen === id)
 
   return (
-    <li className={cn(!parent_id && 'border-t border-edge first:border-0')}>
+    <li
+      className={cn(
+        'first:rounded-t-[inherit] last:rounded-b-[inherit]',
+        !parent_id && 'border-t border-edge first:border-0',
+      )}
+    >
       <button
         id={`category-${id}`}
         type="button"
@@ -31,7 +36,7 @@ export function CategoryListItem({
         }}
         onKeyDown={onKeyDown}
         className={cn(
-          'flex min-h-9 w-full items-center gap-2.5 px-3 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
+          'flex min-h-9 w-full items-center gap-2.5 rounded-[inherit] px-3 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
           parent_id ? 'pl-9' : 'min-h-11 font-semibold',
         )}
       >

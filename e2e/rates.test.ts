@@ -7,8 +7,9 @@ async function startWithDollarWallet(page: Page, url: string) {
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
-  await page.getByLabel('Currency').selectOption('USD')
-  await page.keyboard.press('Enter')
+  await page.getByLabel('Currency').click()
+  await page.getByRole('option', { name: /^USD/ }).click()
+  await page.getByRole('button', { name: 'Add wallet' }).click()
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()
   await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
@@ -56,14 +57,24 @@ test('keeps my own rates in Settings, locks the main currency, and keeps them af
   await page.reload()
   await expect(page.getByText('Changes to 19.9 on 1 Jan 2099.')).toBeVisible()
   await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
+
+  // Only a real browser moves the focus in the middle of the click that closes the calendar.
+  await page.getByRole('button', { name: 'Change rate' }).click()
+  const start = usd.getByLabel('Starts on')
+  await start.fill('2099-02-01')
+  await start.press('ArrowDown')
+  await expect(page.getByRole('button', { name: '1 Feb 2099', exact: true })).toBeFocused()
+  await usd.getByLabel('TMT for 1 USD').click()
+  await expect(page.getByRole('dialog', { name: 'Calendar' })).toBeHidden()
+  await expect(usd.getByLabel('TMT for 1 USD')).toBeFocused()
 })
 
 test('shows a currency that only has a later rate with its fields open, at phone width', async ({
   page,
   app,
 }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
   await startWithDollarWallet(page, app.url)
+  await page.setViewportSize({ width: 375, height: 700 })
   const usd = page.getByRole('form', { name: 'USD rate' })
   await usd.getByLabel('TMT for 1 USD').fill('20')
   await usd.getByLabel('Starts on').fill('2099-06-01')
@@ -94,7 +105,8 @@ test('totals the wallets at the rate valid today, also in another tab', async ({
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await page.keyboard.type('Dollars')
-  await page.getByLabel('Currency').selectOption('USD')
+  await page.getByLabel('Currency').click()
+  await page.getByRole('option', { name: /^USD/ }).click()
   await page.getByLabel('Opening balance').fill('312.40')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Dollars' })).toBeVisible()

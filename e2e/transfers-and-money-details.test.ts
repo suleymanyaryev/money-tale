@@ -18,8 +18,10 @@ async function addWallet(page: Page, name: string, currency: string, opening: st
   await prefix(page, 'n')
   await page.keyboard.type(name)
   await page.keyboard.press('Tab')
+  // The closed list mounts just after the focus, and a key before that finds nothing.
+  await expect(page.getByRole('listbox', { includeHidden: true })).toBeAttached()
   await page.keyboard.type(currency)
-  await expect(page.getByLabel('Currency')).toHaveValue(currency)
+  await expect(page.getByLabel('Currency')).toContainText(currency)
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Opening balance')).toBeFocused()
   await page.keyboard.type(opening)
@@ -76,11 +78,14 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   }).toPass({ intervals: [0] })
   await page.keyboard.type('19.2')
   await page.keyboard.press('Tab')
-  // Only the year, so that the list has a rate on the day the transfer moves to.
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.type('2020')
-  await expect(page.getByLabel('Starts on')).toHaveValue(/^2020-/)
+  // Long ago, so that the list has a rate on the day the transfer moves to.
+  await page.keyboard.type('2020-01-02')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('button', { name: '2 Jan 2020', exact: true })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Starts on')).toHaveValue('2020-01-01')
+  await expect(page.getByLabel('Starts on')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByText('1 USD = 19.2 TMT')).toBeVisible()
 

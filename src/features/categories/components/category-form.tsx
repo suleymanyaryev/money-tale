@@ -110,27 +110,32 @@ export function CategoryForm({
         {...register('name')}
       />
       <div className="grid gap-1">
-        {/* Without `defaultValue` the select reads as edited and keeps its first option on mount. */}
-        <Select
-          label="Parent"
-          defaultValue={stored.parentId}
-          disabled={hasChildren}
-          aria-describedby={hasChildren ? reasonId : undefined}
-          {...register('parentId')}
-        >
-          <option value="">None (top level)</option>
-          {parentChoices(categories, { kind: category?.kind, exceptId: category?.id }).map(
-            ({ kind: groupKind, parents }) => (
-              <optgroup key={groupKind} label={kindTitles[groupKind]}>
-                {parents.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            ),
+        <Controller
+          control={control}
+          name="parentId"
+          render={({ field: { onChange, ...field } }) => (
+            <Select
+              label="Parent"
+              options={[
+                { value: '', label: 'None (top level)' },
+                ...parentChoices(categories, {
+                  kind: category?.kind,
+                  exceptId: category?.id,
+                }).map(({ kind: groupKind, parents }) => ({
+                  label: kindTitles[groupKind],
+                  options: parents.map(({ id, name }) => ({ value: id, label: name })),
+                })),
+              ]}
+              onChange={(chosenId) => {
+                onChange(chosenId)
+                clearErrors(['name'])
+              }}
+              {...field}
+              disabled={hasChildren}
+              aria-describedby={hasChildren ? reasonId : undefined}
+            />
           )}
-        </Select>
+        />
         {hasChildren && (
           <p id={reasonId} className="text-sm text-muted">
             {category?.name} has categories under it, so it cannot go under another one.

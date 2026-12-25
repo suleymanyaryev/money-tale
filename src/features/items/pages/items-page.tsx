@@ -8,6 +8,7 @@ import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
 import { ProductsTable } from '../components/products-table'
@@ -46,9 +47,11 @@ export function ItemsPage() {
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', item && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Items"
-            className="h-full overflow-auto border-edge bg-sunk p-3.5 lg:border-r"
+            className="h-full border-edge bg-sunk lg:border-r"
+            contentClassName="p-3.5"
           >
             <h1 className="text-xl font-bold">Items</h1>
             {shown.length === 0 ? (
@@ -63,7 +66,7 @@ export function ItemsPage() {
                 <ItemList items={shown} products={products} />
               </div>
             )}
-          </section>
+          </ScrollArea>
         </Pane>
 
         <Pane
@@ -72,11 +75,13 @@ export function ItemsPage() {
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !item && 'hidden lg:block')}
         >
-          <section
+          <ScrollArea
+            role="region"
             aria-label="Item"
-            className={cn(
-              'h-full overflow-auto p-5 lg:p-8',
-              !item && 'grid place-content-center text-muted',
+            className="h-full"
+            contentClassName={cn(
+              'p-5 lg:p-8',
+              !item && 'grid min-h-full place-content-center text-muted',
             )}
           >
             {item ? (
@@ -111,7 +116,7 @@ export function ItemsPage() {
             ) : (
               'Choose an item.'
             )}
-          </section>
+          </ScrollArea>
         </Pane>
       </div>
     </Panes>

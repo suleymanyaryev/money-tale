@@ -4,6 +4,7 @@ import type { WithNewNames } from '@/db/new-names'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { Button } from '@/shared/ui/button'
+import { DateField } from '@/shared/ui/date-field'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { emptyFieldKey } from '../logic/form-keys'
@@ -28,10 +29,10 @@ interface ChangeFormProps {
 }
 
 export function ChangeForm({ rows, lists }: ChangeFormProps) {
-  const valueRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const valueRef = useRef<HTMLInputElement>(null)
   const [field, setField] = useState<ManyField>('category')
   const [value, setValue] = useState<TypedValue>({ text: '' })
-  // A period is not refused while it is still being typed.
+  // A date or a period is not refused while it is still being typed.
   const [isLeft, setIsLeft] = useState(false)
   const [refusals, setRefusals] = useState<Refusal[]>([])
   const [isBusy, setIsBusy] = useState(false)
@@ -86,17 +87,15 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
       <Select
         label="Field"
         value={field}
-        onChange={(event) => {
-          setField(event.target.value as ManyField)
+        options={Object.entries(manyFields).map(([key, offered]) => ({
+          value: key,
+          label: offered.label,
+        }))}
+        onChange={(chosen) => {
+          setField(chosen as ManyField)
           write('')
         }}
-      >
-        {Object.entries(manyFields).map(([key, offered]) => (
-          <option key={key} value={key}>
-            {offered.label}
-          </option>
-        ))}
-      </Select>
+      />
       {named && (
         <ManyName
           key={field}
@@ -115,19 +114,29 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           ref={valueRef}
           label={label}
           value={value.text}
-          onChange={(event) => write(event.target.value)}
-        >
-          <option value="">Choose</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </Select>
+          placeholder="Choose"
+          options={[
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+          ]}
+          onChange={write}
+        />
       )}
-      {!named && field !== 'finish' && (
+      {field === 'date' && (
+        <DateField
+          ref={valueRef}
+          label={label}
+          error={isLeft ? read?.reason : undefined}
+          value={value.text}
+          onChange={write}
+          onBlur={() => setIsLeft(true)}
+        />
+      )}
+      {(field === 'period' || field === 'note') && (
         <TextField
           key={field}
           ref={valueRef}
           label={label}
-          type={field === 'date' ? 'date' : 'text'}
           placeholder={field === 'period' ? '2026-06..2026-11' : undefined}
           autoComplete="off"
           error={isLeft ? read?.reason : undefined}

@@ -1,4 +1,4 @@
-import { calendarDate } from '@/shared/date/calendar-date'
+import { calendarDate, readCalendarDate } from '@/shared/date/calendar-date'
 
 /** A calendar day at local midnight, so the weekday and the day number are the typed ones. */
 export const dateOf = (date: string) => {
@@ -15,7 +15,7 @@ export function shiftDay(date: string, days: number) {
 export const dayHeading = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
-export const isRealDay = (date: string) => calendarDate(dateOf(date)) === date
+export const isRealDay = (date: string) => readCalendarDate(date) !== undefined
 
 /** `YYYY-MM-DD`, or `MM-DD` as the latest such day not after today. Undefined when it is no day. */
 export function readDay(typed: string, today: string) {

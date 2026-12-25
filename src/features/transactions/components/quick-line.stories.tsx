@@ -236,7 +236,8 @@ export const SuggestionsMoveNothing = meta.story({
     ] as const) {
       await userEvent.type(input, name)
       await expect(canvas.getByRole('option', { name: option })).toBeVisible()
-      const popover = canvas.getByRole('listbox').parentElement!.getBoundingClientRect()
+      const list = canvas.getByRole('listbox').parentElement!
+      const popover = list.parentElement!.getBoundingClientRect()
       const open = places()
       await expect(popover.width).toBe(open[0]!.width)
       await expect(popover.bottom).toBeLessThanOrEqual(open[0]!.y)

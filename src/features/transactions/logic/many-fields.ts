@@ -1,6 +1,6 @@
+import { whyNotDate } from '@/shared/date/calendar-date'
 import type { NewName } from '@/shared/names/new-name'
 import { untypedCategories } from './category-by-name'
-import { isRealDay } from './days'
 import type { FilterLists, NamedField } from './filters'
 import { readPeriod } from './period'
 import { toldApart, type PlacedCategory } from './told-apart'
@@ -246,7 +246,8 @@ export function readManyChange(
     return pickedId ? { change: { [named.key]: pickedId } } : readName(named, typed, lists)
   }
   if (field === 'date') {
-    return isRealDay(typed) ? { change: { date: typed } } : undefined
+    const reason = whyNotDate(typed)
+    return reason ? { reason } : { change: { date: typed } }
   }
   if (field === 'period') {
     const read = readPeriod(typed)

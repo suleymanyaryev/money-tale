@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RateCard } from './rate-card'
 
@@ -49,6 +50,24 @@ describe('RateCard when the day changes', () => {
 
     rerender(card('2026-12-21'))
     expect(screen.getByLabelText<HTMLInputElement>('Starts on').value).toBe('2027-01-01')
+  })
+})
+
+describe('RateCard start date', () => {
+  it('takes the day from the calendar, and refuses a text that is not a date', async () => {
+    const user = userEvent.setup()
+    render(card('2026-12-20'))
+    await user.click(screen.getByRole('button', { name: 'Change rate' }))
+    await user.type(screen.getByLabelText(/for 1 USD/), '19.9')
+    const start = screen.getByLabelText<HTMLInputElement>('Starts on')
+    await user.clear(start)
+    await user.type(start, '2026-12-32{Enter}')
+    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+
+    await user.clear(start)
+    await user.type(start, '2026-12-20{ArrowDown}')
+    await user.click(await screen.findByRole('button', { name: /24 Dec 2026/ }))
+    expect(start.value).toBe('2026-12-24')
   })
 })
 

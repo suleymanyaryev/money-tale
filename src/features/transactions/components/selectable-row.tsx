@@ -14,7 +14,7 @@ interface SelectableRowProps {
 
 export function SelectableRow({ stop, checked, onSelect, children, below }: SelectableRowProps) {
   return (
-    <li>
+    <li className="last:rounded-b-[inherit]">
       <div
         onMouseDown={(event) => {
           // Otherwise the browser selects the text from the last click to this one.
@@ -23,6 +23,8 @@ export function SelectableRow({ stop, checked, onSelect, children, below }: Sele
           }
         }}
         className={cn(
+          // The lines below it are what ends the card.
+          !below && 'rounded-b-[inherit]',
           checked !== undefined && 'grid grid-cols-[auto_minmax(0,1fr)]',
           checked === true && 'bg-notice-soft',
         )}

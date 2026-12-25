@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { WalletPane } from './wallet-pane'
+import { pick, shownIn } from '@/shared/ui/test-pick'
 
 afterEach(cleanup)
 
@@ -25,7 +26,7 @@ describe('a wallet changed in another tab while its pane is open', () => {
     const { rerender } = render(pane(10_000, 'TMT'))
     rerender(pane(25_000, 'USD'))
     expect(field('Opening balance').value).toBe('250.00')
-    expect(field('Currency').value).toBe('USD')
+    expect(shownIn(field('Currency'))).toBe('USD, US dollar')
   })
 
   it('saves the new opening balance when only the name was edited', async () => {
@@ -44,11 +45,11 @@ describe('a wallet changed in another tab while its pane is open', () => {
     const { rerender } = render(pane(10_000, 'TMT'))
     await user.clear(field('Opening balance'))
     await user.type(field('Opening balance'), '12,5')
-    await user.selectOptions(field('Currency'), 'EUR')
+    await pick(user, field('Currency'), /^EUR/)
 
     rerender(pane(25_000, 'USD'))
     expect(field('Opening balance').value).toBe('12,5')
-    expect(field('Currency').value).toBe('EUR')
+    expect(shownIn(field('Currency'))).toBe('EUR, Euro')
   })
 
   it('shows the stored values after a save', async () => {
@@ -95,7 +96,7 @@ describe('a wallet form that is refused', () => {
     const onSave = vi.fn().mockRejectedValue(new IntegrityError(reason))
     const user = userEvent.setup()
     render(pane(0, 'TMT', onSave))
-    await user.selectOptions(field('Currency'), 'USD')
+    await pick(user, field('Currency'), /^USD/)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(reason)

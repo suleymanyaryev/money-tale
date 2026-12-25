@@ -52,7 +52,7 @@ export function ListRow({
         tabIndex={tabbable ? 0 : -1}
         onClick={onClick}
         className={cn(
-          'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
+          'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-br-[inherit] px-3.5 py-1.5 text-left first:rounded-bl-[inherit] -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
           isNew && 'bg-notice-soft',
           inGrid && 'ring-2 ring-accent ring-inset',
         )}

@@ -79,6 +79,28 @@ export default defineConfig([
     settings: { 'better-tailwindcss': { entryPoint: 'src/styles.css' } },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      // The app draws its own controls from the desktop width up (see docs/architecture.md)
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: 'Use Select or Combobox from @/shared/ui, not the select of the browser.',
+        },
+        {
+          selector: "JSXAttribute[name.name='type'] Literal[value='date']",
+          message: 'Use DateField from @/shared/ui, not the date input of the browser.',
+        },
+        {
+          selector: String.raw`:matches(Literal[value=/\boverflow-([xy]-)?(auto|scroll)\b/], TemplateElement[value.raw=/\boverflow-([xy]-)?(auto|scroll)\b/])`,
+          message: 'Use ScrollArea from @/shared/ui, which hides the scrollbar of the browser.',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.test.{ts,tsx}'],
     extends: [warningsAsErrors(testingLibrary.configs['flat/react'])],
     rules: {

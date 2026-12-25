@@ -20,6 +20,12 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
 
+## When a skill says "resolve" or "close" a ticket
+
+Set `Status: resolved`, tick the acceptance criteria that hold, and say what was built under an `## Answer` heading.
+
+Tickets built in parallel do not see each other's code. After the last merge, check every criterion that says "every", "all" or "no" again, against the whole merged branch, before resolving its ticket.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
