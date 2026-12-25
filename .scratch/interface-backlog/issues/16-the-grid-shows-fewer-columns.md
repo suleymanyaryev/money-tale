@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 15
 
@@ -43,18 +43,30 @@ The columns are Item, Qty, Unit, Size, Per unit, Last, Amount, Category, Wallet,
 - The column looks: the widths are shared out again among the columns that stay.
 
 **Acceptance criteria:**
-- [ ] The grid's head reads Item, Qty, Unit, Amount, Category, People, Tags, Event, Note, More, and one untitled cell
-- [ ] A row with a product shows it under the item in a 40px row
-- [ ] A saved expense of 100 in a TMT wallet shows a negative amount with TMT in Amount
-- [ ] A row saved with `$card` while cash is in use shows `$card` in More; a row in the wallet in use shows no wallet
-- [ ] Typing `$card` in More moves the row to card; an unknown or archived wallet is refused as before
-- [ ] `2 pack (40 item)` typed in Qty still sets quantity, unit and size
-- [ ] The marks "not saved", "not kept", to finish and refund show in the last cell
-- [ ] Transfer and debt rows line up with the head
-- [ ] Keyboard movement across the cells skips nothing and lands on no removed column
-- [ ] The grid's stories cover the stacked product, a row in another wallet, and each mark, in a wide and a narrow window
+- [x] The grid's head reads Item, Qty, Unit, Amount, Category, People, Tags, Event, Note, More, and one untitled cell
+- [x] A row with a product shows it under the item in a 40px row
+- [x] A saved expense of 100 in a TMT wallet shows a negative amount with TMT in Amount
+- [x] A row saved with `$card` while cash is in use shows `$card` in More; a row in the wallet in use shows no wallet
+- [x] Typing `$card` in More moves the row to card; an unknown or archived wallet is refused as before
+- [x] `2 pack (40 item)` typed in Qty still sets quantity, unit and size
+- [x] The marks "not saved", "not kept", to finish and refund show in the last cell
+- [x] Transfer and debt rows line up with the head
+- [x] Keyboard movement across the cells skips nothing and lands on no removed column
+- [x] The grid's stories cover the stacked product, a row in another wallet, and each mark, in a wide and a narrow window
 
 **Out of scope:**
 - The top row and Clear (ticket 15)
 - The columns of the details (ticket 17)
 - The quick line's own reading
+
+## Answer
+
+Built in `bd1d293`, with fixes from the code review in `aa71a44`.
+
+- A transfer shows "Transfer" over its two wallets, which are changed in More (`$Dollars > $Cash`).
+- The details got a read-only row for the last price, as they had none.
+- An edit of More changes the wallet only when the wallet word it showed was changed or removed.
+- When both "my safe" and "my_safe" exist, `$my_safe` keeps the row's own wallet, and is refused on a row in any other wallet. The details can still choose either.
+- Three marks on one row fit in its 40px.
+
+Names in the 456px grid beside an open receipt are still cut: see `.scratch/grid-columns-in-a-narrow-window/issues/01-names-stay-readable-in-the-grid.md`.

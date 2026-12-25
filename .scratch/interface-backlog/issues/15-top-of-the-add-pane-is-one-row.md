@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 14
 
@@ -46,17 +46,25 @@ Above the grid there are cards: "Date for all" with a previous and a next button
 - The id that focus lands on at the top of the add pane.
 
 **Acceptance criteria:**
-- [ ] The top of the add pane without a receipt is one row with the parts above, and no cards
-- [ ] Clicking the date opens the calendar; picking a day sets the date for all and closes it
-- [ ] The arrows, `alt+[` and `alt+]` step the day, with the calendar open and closed
-- [ ] With three saved rows of 40, 60 and 5 USD in a TMT wallet, the row reads `3 entered · 100.00 TMT out · 1 in another currency`
-- [ ] Clear leaves a row that is not saved yet, and removes saved rows and closed-receipt buttons; no transaction is deleted
-- [ ] The grid's head has no Clear button
-- [ ] With a receipt open there is no top row and no Clear button, and `alt+c` still clears
-- [ ] Focus lands on the date button where it landed on the date field before
-- [ ] The row has a story for: empty, with a total, with another currency, and narrow; the stories pass in both themes
+- [x] The top of the add pane without a receipt is one row with the parts above, and no cards
+- [x] Clicking the date opens the calendar; picking a day sets the date for all and closes it
+- [x] The arrows, `alt+[` and `alt+]` step the day, with the calendar open and closed
+- [x] With three saved rows of 40, 60 and 5 USD in a TMT wallet, the row reads `3 entered · 100.00 TMT out · 1 in another currency`
+- [x] Clear leaves a row that is not saved yet, and removes saved rows and closed-receipt buttons; no transaction is deleted
+- [x] The grid's head has no Clear button
+- [x] With a receipt open there is no top row and no Clear button, and `alt+c` still clears
+- [x] Focus lands on the date button where it landed on the date field before
+- [x] The row has a story for: empty, with a total, with another currency, and narrow; the stories pass in both themes
 
 **Out of scope:**
 - The columns of the grid (ticket 16)
 - The slip of an open receipt
 - The select above the list (tickets 06 and 14)
+
+## Answer
+
+Built in `88c4120`: `TopRow`, and in the shared code `DateButton`, which shares its popover with the date field.
+
+- The triage comment was only partly right. `alt+[` and `alt+]` stepped the date while the calendar was open, but the calendar stayed on the old day. It follows now.
+- With nothing entered the row shows `0 entered · 0.00 TMT out` and Clear.
+- Money in counts as entered and not in the total, as before.

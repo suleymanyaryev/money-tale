@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -35,12 +35,18 @@ The transactions entered in the add pane since the app started are held by the s
 - The command list of the Transactions feature, for the two command titles.
 
 **Acceptance criteria:**
-- [ ] A search of `src` for "batch", in any letter case, finds nothing that means the just-entered transactions
-- [ ] The two commands and the heading read as above
-- [ ] No setting key, table or column is renamed
-- [ ] `pnpm check` passes with no test removed
+- [x] A search of `src` for "batch", in any letter case, finds nothing that means the just-entered transactions
+- [x] The two commands and the heading read as above
+- [x] No setting key, table or column is renamed
+- [x] `pnpm check` passes with no test removed
 
 **Out of scope:**
 - Any change to the layout of the add pane (tickets 14 to 16)
 - The life of the just-entered transactions
 - The word "batch" where it means something else, such as a batch of database writes
+
+## Answer
+
+Built in `5588ed5`. The store, the components, the actions, the tests and the e2e tests say `entered`, and the two commands read as asked. The empty grid says "Nothing entered yet". Only the database's `executeBatch` keeps the word.
+
+The heading "This batch" became "Just entered" here and went away in ticket 15, whose row says "3 entered".

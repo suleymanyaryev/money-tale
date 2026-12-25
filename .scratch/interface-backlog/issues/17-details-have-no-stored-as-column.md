@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -33,15 +33,19 @@ The details table has a third column, "Stored as", hidden on phones. Its texts c
 - The row components of the details lose the third cell.
 
 **Acceptance criteria:**
-- [ ] No "Stored as" heading or cell in the details of a transaction, a transfer or a debt
-- [ ] An expense of 100 TMT shows a negative amount in Value, and an income a positive one
-- [ ] A transaction with a rate shows it as `1 USD = 19.5 TMT` in Value
-- [ ] "Price per unit" and "Implied rate" are muted and pressing Enter on them opens no editor
-- [ ] Keyboard movement and editing of the other rows work as before
-- [ ] knip reports no export left over from the removed column
-- [ ] The details stories pass in both themes
+- [x] No "Stored as" heading or cell in the details of a transaction, a transfer or a debt
+- [x] An expense of 100 TMT shows a negative amount in Value, and an income a positive one
+- [x] A transaction with a rate shows it as `1 USD = 19.5 TMT` in Value
+- [x] "Price per unit" and "Implied rate" are muted and pressing Enter on them opens no editor
+- [x] Keyboard movement and editing of the other rows work as before
+- [x] knip reports no export left over from the removed column
+- [x] The details stories pass in both themes
 
 **Out of scope:**
 - Which fields the details list
 - The "As a quick line" box under the table
 - The grid of the add pane (ticket 16)
+
+## Answer
+
+Built in `72d9fa0` and `28e6c1e`. Every amount in Value shows its sign and its currency, and editors open with the plain number as before. A transfer within one currency shows only its Amount out. The Rate of a transfer is worked out as well, so it is muted like "Implied rate".

@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 13
 
@@ -44,17 +44,23 @@ Two selects. Above the list, the wallet whose transactions the list shows, "All 
 - `enteringWalletId` keeps its fallback.
 
 **Acceptance criteria:**
-- [ ] The add pane has no wallet select and no command focuses one
-- [ ] Choosing a wallet above the list, then reloading, shows that wallet's list again
-- [ ] After choosing wallet A above the list, a quick line with no `$` saves in A
-- [ ] After choosing A and then "All wallets", a quick line with no `$` still saves in A, and a reload shows "All wallets"
-- [ ] A quick line with `$B` saves in B, and the next one without `$` saves in A
-- [ ] With a receipt open in A, choosing B above the list leaves the receipt and new lines in A
-- [ ] A stored list wallet that was archived shows "All wallets"; an archived remembered wallet falls back to the first active one
-- [ ] A restore forgets both settings
-- [ ] Unit tests cover the rule for the entering wallet, and a test on real SQLite covers the stored choice
+- [x] The add pane has no wallet select and no command focuses one
+- [x] Choosing a wallet above the list, then reloading, shows that wallet's list again
+- [x] After choosing wallet A above the list, a quick line with no `$` saves in A
+- [x] After choosing A and then "All wallets", a quick line with no `$` still saves in A, and a reload shows "All wallets"
+- [x] A quick line with `$B` saves in B, and the next one without `$` saves in A
+- [x] With a receipt open in A, choosing B above the list leaves the receipt and new lines in A
+- [x] A stored list wallet that was archived shows "All wallets"; an archived remembered wallet falls back to the first active one
+- [x] A restore forgets both settings
+- [x] Unit tests cover the rule for the entering wallet, and a test on real SQLite covers the stored choice
 
 **Out of scope:**
 - The look, place and label of the select above the list (ticket 06)
 - The top row of the add pane and naming the wallet in it (ticket 15)
 - The Wallet column of the grid (ticket 16)
+
+## Answer
+
+Built in `c9c53c6`. The list's choice is the setting `list-wallet`, empty for "All wallets", and a restore forgets it. The select above the list writes it and, for a single wallet, the remembered wallet too. `prefix v` focuses that select from every pane.
+
+The code review found that choosing a wallet above the list while a row's More cell was open moved that row to the new wallet. Fixed in `aa71a44`.
