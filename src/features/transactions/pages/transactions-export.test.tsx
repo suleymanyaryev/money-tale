@@ -1,5 +1,5 @@
-import { hasFocus, line, open, search, setUpPage, stored, tearDownPage } from './search-page-setup'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { open, search, setUpPage, stored, tearDownPage } from './search-page-setup'
+import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCommandStore } from '@/shared/commands/commands'
 
@@ -57,24 +57,6 @@ describe('the CSV file of the matches', () => {
     expect(name).toMatch(/^money-tale-transactions-\d{4}-\d{2}-\d{2}\.csv$/)
     expect(text.split('\r\n', 2)[1]).toMatch(/^2026-10-05,Cash,-10\.00,TMT,.*,home-ag,,,Airport,/)
     expect(type).toBe('text/csv;charset=utf-8')
-  })
-
-  // The hint under the line goes when the line is left, which would move the button away mid-click.
-  it('leaves the cursor in the search line when the button is clicked', async () => {
-    const { user } = await search('airport')
-    await user.click(await screen.findByRole('button', { name: 'CSV' }))
-    expect(hasFocus(line())).toBe(true)
-  })
-
-  it('has Add beside it, which keeps the cursor in the search line until its click', async () => {
-    await search('airport')
-    const add = await screen.findByRole('button', { name: 'Add' })
-
-    // False is the press not moving the keyboard.
-    expect(fireEvent.mouseDown(add)).toBe(false)
-
-    add.focus()
-    expect(fireEvent.mouseDown(add)).toBe(true)
   })
 
   it('is downloaded by the command of the palette', async () => {

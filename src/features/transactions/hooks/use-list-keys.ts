@@ -127,7 +127,7 @@ export function useListKeys({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if ((event.target as HTMLElement).closest('select, search')) {
+    if ((event.target as HTMLElement).closest('select, search, [role="combobox"]')) {
       return
     }
     if (onArrow(event) || onRowKey(event) || onListKey(event)) {

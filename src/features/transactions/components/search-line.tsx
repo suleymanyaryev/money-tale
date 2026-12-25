@@ -40,7 +40,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
   // Enter was pressed on a word that cannot be read, so the last word has its reason too.
   const [refused, setRefused] = useState(false)
   const { typing } = readSearchLine(draft, lists, false)
-  const { unreadable } = readSearchLine(draft, lists, refused)
+  const [firstUnreadable] = readSearchLine(draft, lists, refused).unreadable
   const suggestions = typing ? matching(namesOf(lists[typing.field]), typing.name) : []
   const highlight = highlighted(suggestions, moved, typing?.name)
 
@@ -139,7 +139,7 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           ref={inputRef}
           type="text"
           aria-label="Search"
-          aria-invalid={unreadable.length > 0 || undefined}
+          aria-invalid={firstUnreadable ? 'true' : undefined}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -176,9 +176,14 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           />
         )}
       </div>
-      {unreadable.length > 0 && (
+      {firstUnreadable ? (
         <p role="status" className="text-xs font-semibold text-danger">
-          {unreadable.map(({ reason }) => reason).join(' ')}
+          {firstUnreadable.reason}
+        </p>
+      ) : (
+        // Keeps its line while it does not show, so nothing below it moves.
+        <p className="invisible hidden text-xs text-muted group-focus-within/search:visible lg:block">
+          Enter adds · ⇧ Enter replaces · ← filters · Esc list
         </p>
       )}
       {filters.length > 0 && (
@@ -196,9 +201,6 @@ export function SearchLine({ filters, lists, edit }: SearchLineProps) {
           ))}
         </ul>
       )}
-      <p className="hidden text-xs text-muted lg:group-focus-within/search:block">
-        Enter adds · ⇧ Enter replaces · ← filters · Esc list
-      </p>
     </search>
   )
 }

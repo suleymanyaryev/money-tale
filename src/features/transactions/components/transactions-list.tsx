@@ -7,7 +7,6 @@ import type { DayCard as DayCardData } from '../logic/day-cards'
 import { listedId, listStops, receiptStop, transactionStop } from '../logic/day-entries'
 import { matchesTotal } from '../logic/matches-total'
 import { monthFlows } from '../logic/month-flows'
-import { monthTabs } from '../logic/months'
 import { idsOfStop, stopsBetween } from '../logic/selection'
 import { useListKeys } from '../hooks/use-list-keys'
 import { useListScroll } from '../hooks/use-list-scroll'
@@ -20,12 +19,12 @@ import { noteFocus } from '../utils/focus-list'
 import { extendSelection, toggleSelected } from '../utils/select-rows'
 import { DayCard } from './day-card'
 import { FlowCard } from './flow-card'
-import { ListHeader } from './list-header'
 import { MatchesTotal } from './matches-total'
 import { MoreMatches } from './more-matches'
 
 interface TransactionsListProps {
-  searchLine: ReactNode
+  /** What stands fixed above the list. */
+  header: ReactNode
   /** Set while a search is on. The cards are then of the matches, and not of the month. */
   matches:
     | {
@@ -41,15 +40,10 @@ interface TransactionsListProps {
   isSettled: boolean
   selection: Set<string>
   onClearSearch: () => void
-  today: string
-  /** The wallets to choose from, active ones. */
-  wallets: { id: string; name: string; currency: CurrencyCode; balance: number }[]
   /** Every wallet, archived ones too, because a row may sit in one. */
   allWallets: Map<string, { name: string; currency: CurrencyCode }>
   /** The wallet the list shows, or all wallets when undefined. */
   walletId: string | undefined
-  balance: number
-  missingRates: string[]
   mainCurrency: CurrencyCode
   looks: Map<string, CategoryLook>
   itemNames: Map<string, string>
@@ -65,17 +59,13 @@ interface TransactionsListProps {
 }
 
 export function TransactionsList({
-  searchLine,
+  header,
   matches,
   isSettled,
   selection,
   onClearSearch,
-  today,
-  wallets,
   allWallets,
   walletId,
-  balance,
-  missingRates,
   mainCurrency,
   looks,
   itemNames,
@@ -156,24 +146,11 @@ export function TransactionsList({
       className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 outline-none"
     >
       <h1 className="sr-only">Transactions</h1>
-      <div className="grid gap-2.5 px-3.5">
-        {searchLine}
+      <div className="px-3.5">{header}</div>
+      <ScrollArea ref={boxRef} contentClassName="grid gap-2.5 px-3.5 pb-4">
         {matches?.found && (
           <MatchesTotal {...matchesTotal(matches.found, !walletId)} currency={currency} />
         )}
-        {!matches && (
-          <ListHeader
-            wallets={wallets}
-            walletId={walletId}
-            balance={balance}
-            currency={currency}
-            missingRates={missingRates}
-            months={monthTabs(today)}
-            month={month}
-          />
-        )}
-      </div>
-      <ScrollArea ref={boxRef} contentClassName="grid gap-2.5 px-3.5 pb-4">
         {!matches && (
           <FlowCard
             title="Month flows"

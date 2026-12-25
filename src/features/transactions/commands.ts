@@ -231,7 +231,7 @@ export function useTransactionsCommands() {
         title: 'List: choose the wallet',
         shortcut: 'prefix v',
         shortcutPage: '/',
-        usable: onPage && !isSearchOn,
+        usable: onPage,
         run: () => document.querySelector<HTMLElement>(`#${shownWalletId}`)?.focus(),
       },
       {

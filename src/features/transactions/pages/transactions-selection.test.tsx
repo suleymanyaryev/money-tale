@@ -33,6 +33,7 @@ import {
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
+import { pick } from '@/shared/ui/test-pick'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import userEvent from '@testing-library/user-event'
@@ -213,7 +214,7 @@ describe('selecting', () => {
     [
       'the wallet',
       (user: ReturnType<typeof userEvent.setup>) =>
-        user.selectOptions(screen.getByLabelText('Wallet shown'), 'cash'),
+        pick(user, screen.getByLabelText('Wallet shown'), /Cash/),
     ],
     ['the month', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('[[]')],
   ])('is cleared when %s changes', async (_name, make) => {

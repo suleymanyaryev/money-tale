@@ -10,6 +10,8 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
+import { asPhone } from '@/shared/ui/test-phone'
+import { offered, pick, shownIn } from '@/shared/ui/test-pick'
 import { useTransactionsCommands } from '../commands'
 import type { WithNewNames } from '@/db/new-names'
 import type { spreadDiscount } from '../logic/discount-spread'
@@ -840,7 +842,7 @@ describe('opening', () => {
 
     expect(quickLine().matches(':focus')).toBe(true)
     expect(dateButton().textContent).toBe('Fri 18 Dec')
-    expect(wallets()).toHaveProperty('value', '')
+    expect(shownIn(wallets())).toBe('All wallets')
     expect(within(screen.getByRole('region', { name: 'Add' })).queryByRole('combobox')).toBeNull()
     expect(screen.getByText('Nothing entered yet')).toBeTruthy()
     expect(screen.getByText('No transactions this month.')).toBeTruthy()
@@ -861,7 +863,7 @@ describe('opening', () => {
     stored.settings = { 'list-wallet': id }
     render(<TransactionsPage />)
 
-    expect(wallets()).toHaveProperty('value', '')
+    expect(shownIn(wallets())).toBe('All wallets')
     expect(screen.getByLabelText('Balance shown').textContent).toContain('50.00 TMT')
   })
 })
@@ -876,7 +878,7 @@ describe('remembering', () => {
     render(<TransactionsPage />)
 
     expect(dateButton().textContent).toBe('Thu 3 Dec')
-    expect(wallets()).toHaveProperty('value', 'card')
+    expect(shownIn(wallets())).toBe('Card')
     expect(quickLine()).toHaveProperty('value', '/taxi 20')
   })
 
@@ -933,15 +935,15 @@ describe('the wallet of a new transaction or receipt', () => {
     const user = userEvent.setup()
     const { unmount } = render(<TransactionsPage />)
 
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     await user.type(quickLine(), '/taxi 20{Enter}')
-    await user.selectOptions(wallets(), '')
+    await pick(user, wallets(), 'All wallets')
     await user.type(quickLine(), '/taxi 30{Enter}')
     expect(enteredIn()).toEqual(['card', 'card'])
 
     unmount()
     render(<TransactionsPage />)
-    expect(wallets()).toHaveProperty('value', '')
+    expect(shownIn(wallets())).toBe('All wallets')
     await user.type(quickLine(), '/taxi 40{Enter}')
     expect(enteredIn()).toEqual(['card', 'card', 'card'])
   })
@@ -950,21 +952,21 @@ describe('the wallet of a new transaction or receipt', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     await user.type(quickLine(), '/taxi 20 $cash{Enter}')
     await user.type(quickLine(), '/taxi 30{Enter}')
 
     expect(enteredIn()).toEqual(['cash', 'card'])
-    expect(wallets()).toHaveProperty('value', 'card')
+    expect(shownIn(wallets())).toBe('Card')
   })
 
   it('is that of the open receipt, whatever is chosen above the list', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     await prefix(user, 'r')
 
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     await user.type(quickLine(), '/taxi 20{Enter}')
 
     expect(stored.openReceipt).toMatchObject({ walletId: 'card' })
@@ -1193,17 +1195,36 @@ describe('the list', () => {
     Element.prototype.scrollIntoView = scrollIntoView
     useList.setState({ month: undefined, chosen: undefined, paneOpen: false })
   })
+  afterEach(() => vi.unstubAllGlobals())
 
-  it('offers all wallets and each active wallet with its balance', () => {
+  it('offers all wallets and each active wallet with its balance, and shows the name of the chosen one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    expect(await offered(user, wallets())).toEqual([
+      'All wallets',
+      'Cash 1,000.00 TMT',
+      'Card 50.00 TMT',
+      'Dollars 100.00 USD',
+    ])
+    await pick(user, wallets(), /Cash/)
+    expect(shownIn(wallets())).toBe('Cash')
+  })
+
+  it('offers only the names on a phone', async () => {
+    asPhone()
+    const user = userEvent.setup()
     render(<TransactionsPage />)
 
     const options = within(wallets()).getAllByRole('option')
-    expect(options.map((option) => option.textContent)).toEqual([
+    expect(options.map(({ textContent }) => textContent)).toEqual([
       'All wallets',
-      'Cash · 1,000.00 TMT',
-      'Card · 50.00 TMT',
-      'Dollars · 100.00 USD',
+      'Cash',
+      'Card',
+      'Dollars',
     ])
+    await user.selectOptions(wallets(), 'Card')
+    expect(screen.getByLabelText('Balance shown').textContent).toBe('50.00 TMT')
   })
 
   it('shows the balance of all wallets in the main currency at today’s rates', () => {
@@ -1226,7 +1247,7 @@ describe('the list', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+    await pick(user, wallets(), /Dollars/)
 
     expect(screen.getByLabelText('Balance shown').textContent).toContain('100.00 USD')
     expect(screen.queryByText(/no rate/)).toBeNull()
@@ -1242,7 +1263,7 @@ describe('the list', () => {
     expect(within(day('Today 18 December 2026')).getAllByText('8,980.00 TMT')).toHaveLength(1)
     expect(within(day('Yesterday 17 December 2026')).getAllByText('−195.00 TMT')).toHaveLength(1)
 
-    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+    await pick(user, wallets(), /Dollars/)
     expect(within(day('Yesterday 17 December 2026')).getAllByText('−10.00 USD')).toHaveLength(2)
   })
 
@@ -1284,7 +1305,7 @@ describe('the list', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.selectOptions(wallets(), 'Dollars · 100.00 USD')
+    await pick(user, wallets(), /Dollars/)
 
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getByText('0.00')).toBeTruthy()
@@ -1307,7 +1328,7 @@ describe('the list', () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
-    await user.selectOptions(wallets(), 'Cash · 1,000.00 TMT')
+    await pick(user, wallets(), /Cash/)
 
     const taxi = rowOf('Today 18 December 2026', /Taxi/)
     expect(taxi.textContent).toContain('airport')
@@ -1602,11 +1623,11 @@ describe('a transfer', () => {
     render(<TransactionsPage />)
     await user.type(quickLine(), '$cash > $card 520{Enter}')
 
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     expect(rowOf(today, /To Card/).textContent).toContain('−520.00 TMT')
     expect(within(day(today)).getAllByText('−520.00 TMT')).toHaveLength(2)
 
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     expect(rowOf(today, /From Cash/).textContent).toContain('+520.00 TMT')
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getAllByText('+520.00')).toHaveLength(2)
@@ -1634,9 +1655,9 @@ describe('a transfer', () => {
     // The taxi and the day's total.
     expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
 
-    await user.selectOptions(wallets(), 'usd')
+    await pick(user, wallets(), /Dollars/)
     expect(rowOf(today, /To Cash/).textContent).toContain('−100.00 USD')
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     expect(rowOf(today, /From Dollars/).textContent).toContain('+1,950.00 TMT')
   })
 
@@ -1654,11 +1675,11 @@ describe('a transfer', () => {
     const flows = screen.getByRole('region', { name: 'Month flows' })
     expect(within(flows).getAllByText('−5.00')).toHaveLength(2)
 
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     expect(rowOf(today, /To Card/).textContent).toContain('fee 5.00 TMT')
     expect(within(day(today)).getByText('−525.00 TMT')).toBeTruthy()
 
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     expect(rowOf(today, /From Cash/).textContent).not.toContain('fee')
     expect(within(day(today)).getAllByText('+520.00 TMT')).toHaveLength(1)
   })
@@ -1691,19 +1712,19 @@ describe('a transfer', () => {
   })
 
   it.each([
-    ['all wallets', undefined, /Cash → Card/],
-    ['the from wallet', 'cash', /To Card/],
-    ['the to wallet', 'card', /From Cash/],
+    ['all wallets', undefined, /Cash → Card/, /−20\.00/],
+    ['the from wallet', /Cash/, /To Card/, /−20\.00/],
+    ['the to wallet', /Card/, /From Cash/, /−30\.00/],
   ])(
     'is deleted whole with prefix x and comes back with prefix u in the list of %s',
-    async (_name, walletId, title) => {
+    async (_name, name, title, nextRow) => {
       const user = userEvent.setup()
       render(<WithCommands />)
       await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
       await user.type(quickLine(), '/taxi 20{Enter}')
       await user.type(quickLine(), '$card /taxi 30{Enter}')
-      if (walletId) {
-        await user.selectOptions(wallets(), walletId)
+      if (name) {
+        await pick(user, wallets(), name)
       }
       const listed = () =>
         within(day(today))
@@ -1716,7 +1737,7 @@ describe('a transfer', () => {
       expect(deleteMany).toHaveBeenCalledOnce()
       expect(undoNow().text).toBe('Transfer deleted.')
       expect(listed()).toEqual(before.slice(1))
-      const next = rowOf(today, walletId === 'card' ? /−30\.00/ : /−20\.00/).id
+      const next = rowOf(today, nextRow).id
       expect(chosen()).toEqual([next])
       expect(focusedButton()).toBe(next)
 
@@ -3772,7 +3793,7 @@ describe('the grid', () => {
       await user.keyboard('{Enter}')
       await user.click(moreCell())
       await user.keyboard('{Enter}')
-      await user.selectOptions(wallets(), 'card')
+      await pick(user, wallets(), /Card/)
       await user.click(screen.getByRole('textbox', { name: 'Edit more' }))
       await user.keyboard(typed)
       expect(changeTransaction.mock.calls.flat()).not.toContainEqual(
@@ -5193,7 +5214,7 @@ describe('a debt transaction', () => {
     expect(within(day(today)).getAllByText('−20.00 TMT')).toHaveLength(2)
     expect(screen.getByText('2 entered · 20.00 TMT out')).toBeTruthy()
 
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     expect(within(day(today)).getByText('−520.00 TMT')).toBeTruthy()
   })
 
@@ -6199,10 +6220,10 @@ describe('the details of a transfer', () => {
     expect(within(fields()).queryByRole('rowheader', { name: 'Amount in' })).toBeNull()
     expect(within(fields()).queryByRole('rowheader', { name: 'Rate' })).toBeNull()
 
-    await user.selectOptions(wallets(), 'cash')
+    await pick(user, wallets(), /Cash/)
     await user.click(rowOf(today, /To Card/))
     expect(pane().textContent).toBe(whole)
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     await user.click(rowOf(today, /From Cash/))
     expect(pane().textContent).toBe(whole)
   })
@@ -6421,7 +6442,7 @@ describe('a transfer in the grid', () => {
       const user = await entered('$cash > $card 520')
       await prefix(user, '2')
       await user.keyboard('lll{Enter}')
-      await user.selectOptions(wallets(), 'safe')
+      await pick(user, wallets(), /Safe/)
       await user.click(screen.getByRole('textbox', { name: 'Edit more' }))
       await user.keyboard(typed)
       expect(changeTransfer.mock.calls.flat()).not.toContainEqual(
@@ -6602,7 +6623,7 @@ describe('a transfer in the grid', () => {
 
   it('leaves the grid when it is deleted in the list of the to wallet, and undo puts it back', async () => {
     const user = await entered('/taxi 20', '$cash > $card 520 fee:5', '/taxi 7')
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     const before = gridTexts()
     await user.click(rowOf(today, /From Cash/))
 
@@ -6619,7 +6640,7 @@ describe('a transfer in the grid', () => {
     Element.prototype.scrollIntoView = scrolledTo
     const user = userEvent.setup()
     render(<WithCommands />)
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     scrolledTo.mockClear()
     await user.type(quickLine(), '$cash > $card 520 fee:5{Enter}')
 
@@ -6635,16 +6656,16 @@ describe('a transfer in the grid', () => {
   it('stays the chosen row when the list goes from one of its wallets to the other', async () => {
     const user = await entered('/taxi 20 $card', '$cash > $card 520', '/taxi 7 $card')
     await user.click(rowOf(today, /Cash → Card/))
-    for (const [walletId, title] of [
-      ['card', /From Cash/],
-      ['cash', /To Card/],
-      ['', /Cash → Card/],
+    for (const [name, title] of [
+      [/Card/, /From Cash/],
+      [/Cash/, /To Card/],
+      [/All/, /Cash → Card/],
     ] as const) {
-      await user.selectOptions(wallets(), walletId)
+      await pick(user, wallets(), name)
       expect(rowOf(today, title).getAttribute('aria-pressed')).toBe('true')
     }
 
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     act(() => rowOf(today, /From Cash/).focus())
     await user.keyboard('j')
     expect(rowOf(today, /7\.00/).getAttribute('aria-pressed')).toBe('true')
@@ -7232,19 +7253,19 @@ describe('Tab in a pane', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
-  it('walks the search line, the wallet filter, Add, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
+  it('walks the wallet shown, Add, the search line, the months and the list in pane 1, the list as one stop, wrapping both ways', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
     await prefix(user, '1')
 
     await user.keyboard('{Tab}')
-    expect(hasFocus(screen.getByRole('textbox', { name: 'Search' }))).toBe(true)
-    await user.keyboard('{Tab}')
-    expect(hasFocus(screen.getByRole('button', { name: 'Advanced search' }))).toBe(true)
-    await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Tab}')
     expect(hasFocus(screen.getByRole('button', { name: 'Add' }))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('textbox', { name: 'Search' }))).toBe(true)
+    await user.keyboard('{Tab}')
+    expect(hasFocus(screen.getByRole('button', { name: 'Advanced search' }))).toBe(true)
     await user.keyboard('{Tab}{Tab}{Tab}')
     expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
     await user.keyboard('{Tab}')
@@ -7252,9 +7273,9 @@ describe('Tab in a pane', () => {
 
     await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(hasFocus(monthButtons().at(-1)!)).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}{/Shift}')
     expect(hasFocus(wallets())).toBe(true)
-    await user.keyboard('{Shift>}{Tab}{Tab}{Tab}{/Shift}')
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(focusedButton()).toBe('transaction-a')
   })
 
@@ -7335,7 +7356,7 @@ describe('Tab in a pane', () => {
     act(() => showMessage('Deleted', () => Promise.resolve()))
     await prefix(user, '1')
 
-    await user.keyboard('{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}')
     expect(hasFocus(wallets())).toBe(true)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
   })
@@ -8200,9 +8221,9 @@ describe('a saved receipt', () => {
     stored.wallets = [...stored.wallets, wallet('empty', 'Empty', 0)]
     const user = userEvent.setup()
     render(<TransactionsPage />)
-    await user.selectOptions(wallets(), 'card')
+    await pick(user, wallets(), /Card/)
     expect(receiptRow().textContent).toMatch(/1 line\s*−10.00/)
-    await user.selectOptions(wallets(), 'empty')
+    await pick(user, wallets(), /Empty/)
     expect(screen.queryByRole('button', { name: /Ak gaya/ })).toBeNull()
   })
 
