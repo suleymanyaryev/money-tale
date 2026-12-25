@@ -128,4 +128,4 @@ Overlaps `.scratch/grid-columns-in-a-narrow-window/issues/01-…`, which the par
 
 ## Comments
 
-`isTyping` (`src/shared/commands/shortcut.ts`) does not count the open calendar as typing, so the Alt shortcuts of the Transactions page would fire while a calendar is open there. This ticket brings the date field to that page and has to handle it.
+`isTyping` (`src/shared/commands/shortcut.ts`) counts the open calendar as typing, as it does an open select, so this ticket has nothing to do for that. The Alt shortcuts of the Transactions page (`alt+r`, `alt+a`, `alt+c`, `alt+[`, `alt+]`) are all marked `worksWhileTyping`, so they run in an open calendar as in every other field of the page. With the date of the top row in a calendar, decide whether `alt+[` and `alt+]` should still step it while that calendar is open.

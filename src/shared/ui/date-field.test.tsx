@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
+import { useCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
@@ -11,12 +11,15 @@ import { DateField } from './date-field'
 
 const onBack = vi.fn()
 const onSave = vi.fn()
+const onAlt = vi.fn()
+const commands = [{ id: 'alt', title: 'Alt', shortcut: 'alt+r' as const, run: onAlt }]
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 25, 12) })
   useCommandStore.setState({ armed: false })
   onBack.mockReset()
   onSave.mockReset()
+  onAlt.mockReset()
 })
 afterEach(() => {
   cleanup()
@@ -27,6 +30,7 @@ afterEach(() => {
 function Form({ start = '', earliest }: { start?: string; earliest?: string }) {
   useShortcutListener('/')
   usePaneCommands()
+  useCommands(commands)
   const [value, setValue] = useState(start)
   return (
     <Panes entry={2}>
@@ -209,6 +213,15 @@ it('only closes with Esc, and the next Esc belongs to the pane', async () => {
   expect(onBack).not.toHaveBeenCalled()
   await user.keyboard('{Escape}')
   expect(onBack).toHaveBeenCalledTimes(1)
+})
+
+it('counts as typing while it is open, so an Alt shortcut of the page does not run', async () => {
+  const user = await open('2026-12-18')
+  await user.keyboard('{Alt>}r{/Alt}')
+  expect(onAlt).not.toHaveBeenCalled()
+  screen.getByRole('button', { name: 'Row' }).focus()
+  await user.keyboard('{Alt>}r{/Alt}')
+  expect(onAlt).toHaveBeenCalledTimes(1)
 })
 
 it('closes on a click on another field, which keeps the keyboard', async () => {

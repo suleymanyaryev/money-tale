@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ManyChange, Refusal } from '@/db/many-transactions'
 import { Button } from '@/shared/ui/button'
+import { DateField } from '@/shared/ui/date-field'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import {
@@ -115,12 +116,14 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
           onChange={write}
         />
       )}
-      {!named && field !== 'finish' && (
+      {field === 'date' && (
+        <DateField ref={valueRef} label={label} value={value.text} onChange={write} />
+      )}
+      {(field === 'period' || field === 'note') && (
         <TextField
           key={field}
           ref={valueRef}
           label={label}
-          type={field === 'date' ? 'date' : 'text'}
           placeholder={field === 'period' ? '2026-06..2026-11' : undefined}
           autoComplete="off"
           error={isLeft ? read?.reason : undefined}

@@ -25,6 +25,11 @@ Split from 04 during triage.
 
 The sketches the look was chosen from are in `.scratch/interface-backlog/prototype-controls.html`: variant 3A, the plain month.
 
+After the review (2026-12-25):
+
+- The calendar of an event's end opens on the month of the earliest day when the month this ticket asks for, that of the field or of today, would be before it. This is kept on purpose: every day of the earlier month would be disabled.
+- The inventory above missed the Change form of the Transactions page (`change-form.tsx`), whose value was a native date input for the field Date. It uses `DateField` now.
+
 ## Agent Brief
 
 **Category:** enhancement

@@ -327,6 +327,26 @@ describe('changing the selection', () => {
     expect(lastChange()?.[1]).toEqual({ toFinish: false })
   })
 
+  it('takes the date from the calendar, where Esc only closes it', async () => {
+    const user = await openChange()
+    await choose(user, 'Date')
+    await user.keyboard('2026-12-18{ArrowDown}')
+    const calendar = await screen.findByRole('dialog', { name: 'Calendar' })
+    const day = (name: RegExp) => within(calendar).getByRole('button', { name })
+    await waitFor(() => expect(hasFocus(day(/^18 Dec/))).toBe(true))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const input = within(selection()).getByLabelText('Date')
+    expect(hasFocus(input)).toBe(true)
+
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('dialog', { name: 'Calendar' })
+    await user.click(screen.getByRole('button', { name: /^3 Dec 2026/ }))
+    expect(stored.changeMany).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(lastChange()).toEqual([['a', 'b', 'c'], { date: '2026-12-03' }])
+  })
+
   it('keeps the keyboard in the list when all rows go to another day together', async () => {
     stored.rows = stored.rows.map((one) => ({ ...one, date: '2026-12-16' }))
     const user = await openChange()
