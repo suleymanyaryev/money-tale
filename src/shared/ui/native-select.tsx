@@ -1,10 +1,5 @@
 import { useId, type Ref } from 'react'
-import type { SelectControl, SelectGroup, SelectOption } from './options'
-
-interface NativeSelectProps extends SelectControl {
-  options: (SelectOption | SelectGroup)[]
-  ref?: Ref<HTMLElement>
-}
+import type { SelectOption, SelectProps } from './options'
 
 const nativeOption = ({ value, label }: SelectOption) => (
   <option key={value} value={value}>
@@ -12,7 +7,6 @@ const nativeOption = ({ value, label }: SelectOption) => (
   </option>
 )
 
-/** The browser's own select, which phones keep. */
 export function NativeSelect({
   label,
   options,
@@ -20,7 +14,7 @@ export function NativeSelect({
   onChange,
   ref,
   ...props
-}: NativeSelectProps) {
+}: SelectProps) {
   const id = useId()
   return (
     <div className="grid gap-1">

@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
 import { Button } from '@/shared/ui/button'
-import { DateField } from '@/shared/ui/date-field'
 import { TextField } from '@/shared/ui/text-field'
 import { whyNotDelete, type Entry, type LatestTransaction } from '../logic/entries'
 import type { EntryDraft, EntryFormResult, EntryValues } from '../logic/entry-form'
 import { EntryActionBar } from './entry-action-bar'
+import { EntryDate } from './entry-date'
 import { EventTimeline } from './event-timeline'
 import { LatestTransactions } from './latest-transactions'
 
@@ -96,38 +96,20 @@ export function EntryPane({
           <>
             <EventTimeline startDate={entry.startDate} endDate={entry.endDate ?? null} />
             <div className="grid grid-cols-2 items-start gap-3">
-              <Controller
+              <EntryDate
                 control={control}
                 name="startDate"
-                render={({ field: { onChange, ...field } }) => (
-                  <DateField
-                    label="Start"
-                    error={errors.startDate?.message}
-                    onChange={(date) => {
-                      onChange(date)
-                      // A day of the calendar sends no change event, which the form listens to.
-                      dropErrors()
-                    }}
-                    {...field}
-                  />
-                )}
+                label="Start"
+                error={errors.startDate?.message}
+                onEdit={dropErrors}
               />
-              <Controller
+              <EntryDate
                 control={control}
                 name="endDate"
-                render={({ field: { onChange, ...field } }) => (
-                  <DateField
-                    label="End"
-                    earliest={startDate}
-                    error={errors.endDate?.message}
-                    onChange={(date) => {
-                      onChange(date)
-                      // A day of the calendar sends no change event, which the form listens to.
-                      dropErrors()
-                    }}
-                    {...field}
-                  />
-                )}
+                label="End"
+                earliest={startDate}
+                error={errors.endDate?.message}
+                onEdit={dropErrors}
               />
             </div>
           </>

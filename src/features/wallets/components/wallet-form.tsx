@@ -96,7 +96,6 @@ export function WalletForm({
               }))}
               onChange={(code) => {
                 onChange(code)
-                // Ours sends no change event, which the form around it listens to.
                 clearErrors(['name', 'balance'])
               }}
               {...field}

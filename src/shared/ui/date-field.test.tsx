@@ -8,6 +8,7 @@ import { Pane } from '@/shared/panes/pane'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { Panes } from '@/shared/panes/panes'
 import { DateField } from './date-field'
+import { asPhone } from './test-phone'
 
 const onBack = vi.fn()
 const onSave = vi.fn()
@@ -86,11 +87,7 @@ it('is a text field with a calendar at the desktop width, and the browser’s be
   expect(screen.getByRole('button', { name: 'Open calendar' })).toBeTruthy()
   unmount()
 
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
+  asPhone()
   render(<Form start="2026-12-18" />)
   expect(field().type).toBe('date')
   expect(field().value).toBe('2026-12-18')

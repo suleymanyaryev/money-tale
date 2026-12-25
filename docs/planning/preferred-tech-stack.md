@@ -13,6 +13,7 @@ Build & tooling
 UI
 - react
 - @base-ui/react (for ui elements, styled with tailwindcss)
+- react-day-picker (the calendar of a date field, which Base UI does not have)
 - tailwindcss
 - clsx, tailwind-merge, class-variance-authority (class/variant helpers)
 - lucide-react (icons)

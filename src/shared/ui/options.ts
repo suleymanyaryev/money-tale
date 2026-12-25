@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+
 export interface SelectOption {
   value: string
   label: string
@@ -5,7 +7,7 @@ export interface SelectOption {
   detail?: string
 }
 
-export interface SelectGroup {
+interface SelectGroup {
   label: string
   options: SelectOption[]
 }
@@ -22,4 +24,9 @@ export interface SelectControl {
   disabled?: boolean
   'aria-invalid'?: boolean
   'aria-describedby'?: string
+  ref?: Ref<HTMLElement>
+}
+
+export interface SelectProps extends SelectControl {
+  options: (SelectOption | SelectGroup)[]
 }

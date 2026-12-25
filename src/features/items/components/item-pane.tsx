@@ -89,7 +89,6 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
                 ]}
                 onChange={(parentId) => {
                   onChange(parentId)
-                  // Ours sends no change event, which the form around it listens to.
                   clearErrors(['name'])
                 }}
                 {...field}

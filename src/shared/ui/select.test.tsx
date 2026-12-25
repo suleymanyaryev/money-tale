@@ -10,19 +10,14 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { Panes } from '@/shared/panes/panes'
 import { Combobox } from './combobox'
 import { Select } from './select'
+import { asPhone } from './test-phone'
+import { shownIn } from './test-pick'
 
 const options = [
   { value: 'cash', label: 'Cash', detail: '1,240.00 TMT' },
   { value: 'card', label: 'Card', detail: '8,615.50 TMT' },
   { value: 'usd', label: 'Dollars' },
 ]
-
-const asPhone = () =>
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
 
 beforeEach(() => useCommandStore.setState({ armed: false }))
 afterEach(() => {
@@ -35,9 +30,6 @@ const highlighted = () =>
   screen.queryAllByRole('option').find((option) => option.dataset.highlighted !== undefined)
     ?.textContent
 const popup = () => screen.queryByRole('listbox')
-// The rest of the page is hidden from the roles while a popup is open.
-const text = (element: HTMLElement) =>
-  element instanceof HTMLInputElement ? element.value : element.textContent
 // happy-dom does not match `:focus` on every control, so the document is asked instead.
 // eslint-disable-next-line testing-library/no-node-access
 const focused = () => document.activeElement
@@ -93,7 +85,7 @@ describe.each([
   it('is ours at the desktop width and the browser’s below it', () => {
     const { unmount } = render(<Form />)
     expect(control().tagName).not.toBe('SELECT')
-    expect(text(control())).toBe('Cash')
+    expect(shownIn(control())).toBe('Cash')
     unmount()
 
     asPhone()
@@ -119,10 +111,9 @@ describe.each([
     )
   })
 
-  it('marks the chosen option, and shows the second text of an option', async () => {
+  it('marks the chosen option', async () => {
     await openWithArrow()
     expect(screen.getByRole('option', { selected: true }).textContent).toContain('Cash')
-    expect(screen.getByRole('option', { name: /Card/ }).textContent).toBe('Card 8,615.50 TMT')
     expect(highlighted()).toContain('Cash')
   })
 
@@ -130,7 +121,7 @@ describe.each([
     const user = await openWithArrow()
     await user.keyboard('{ArrowDown}{Enter}')
     expect(popup()).toBeNull()
-    expect(text(control())).toBe('Card')
+    expect(shownIn(control())).toBe('Card')
     expect(focused()).toBe(control())
   })
 
@@ -179,7 +170,7 @@ describe.each([
     render(<Form />)
     await user.click(control())
     await user.click(await screen.findByRole('option', { name: /Dollars/ }))
-    expect(text(control())).toBe('Dollars')
+    expect(shownIn(control())).toBe('Dollars')
     expect(focused()).toBe(control())
   })
 
@@ -187,7 +178,7 @@ describe.each([
     const user = await openWithArrow()
     await user.keyboard('{ArrowDown}{Tab}')
     expect(popup()).toBeNull()
-    expect(text(control())).toBe('Card')
+    expect(shownIn(control())).toBe('Card')
     expect(focused()).toBe(screen.getByLabelText('Only for a card'))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(focused()).toBe(screen.getByLabelText('Only for a card'))
@@ -196,7 +187,7 @@ describe.each([
   it('takes it with Shift+Tab and lands on the stop before', async () => {
     const user = await openWithArrow()
     await user.keyboard('{ArrowDown}{Shift>}{Tab}{/Shift}')
-    expect(text(control())).toBe('Card')
+    expect(shownIn(control())).toBe('Card')
     expect(focused()).toBe(screen.getByLabelText('Before'))
   })
 
@@ -204,13 +195,13 @@ describe.each([
     const user = await openWithArrow()
     await user.keyboard('{ArrowDown}{Escape}')
     expect(popup()).toBeNull()
-    expect(text(control())).toBe('Cash')
+    expect(shownIn(control())).toBe('Cash')
     expect(focused()).toBe(control())
     expect(onBack).not.toHaveBeenCalled()
 
     await user.keyboard('{Escape}')
     expect(onBack).toHaveBeenCalledTimes(1)
-    expect(text(control())).toBe('Cash')
+    expect(shownIn(control())).toBe('Cash')
   })
 
   it('closes on the prefix, which arms, and the next key moves the keyboard', async () => {
@@ -219,7 +210,7 @@ describe.each([
     expect(popup()).toBeNull()
     expect(useCommandStore.getState().armed).toBe(true)
     expect(focused()).toBe(control())
-    expect(text(control())).toBe('Cash')
+    expect(shownIn(control())).toBe('Cash')
     await user.keyboard('1')
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(focused()).toBe(screen.getByRole('button', { name: 'Row' }))
@@ -265,7 +256,7 @@ describe.each([
       if (width === 'phone') {
         await user.selectOptions(control(), 'card')
       } else {
-        expect(text(control())).toBe('Dollars')
+        expect(shownIn(control())).toBe('Dollars')
         await user.click(control())
         await user.click(await screen.findByRole('option', { name: /Card/ }))
       }
@@ -273,4 +264,12 @@ describe.each([
       expect(onSave).toHaveBeenLastCalledWith({ wallet: 'card' })
     },
   )
+})
+
+it('shows the second text of an option of a Select', async () => {
+  const user = userEvent.setup()
+  render(<Select label="Wallet" options={options} value="cash" onChange={() => {}} />)
+  await user.click(control())
+  const card = await screen.findByRole('option', { name: /Card/ })
+  expect(card.textContent).toBe('Card 8,615.50 TMT')
 })

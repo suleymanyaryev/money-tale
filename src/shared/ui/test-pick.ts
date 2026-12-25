@@ -11,14 +11,12 @@ const closed = () =>
     }
   })
 
-/** For tests and stories: chooses an option of a `Select` or a `Combobox` as the desktop draws it. */
 export async function pick(user: User, control: HTMLElement, option: string | RegExp) {
   await user.click(control)
   await user.click(await screen.findByRole('option', { name: option }))
   await closed()
 }
 
-/** The options a `Select` or a `Combobox` offers. Leaves it closed. */
 export async function offered(
   user: User & { keyboard: (keys: string) => Promise<void> },
   control: HTMLElement,
@@ -32,6 +30,5 @@ export async function offered(
   return texts
 }
 
-/** What the closed control says. */
 export const shownIn = (control: HTMLElement) =>
   control instanceof HTMLInputElement ? control.value : control.textContent

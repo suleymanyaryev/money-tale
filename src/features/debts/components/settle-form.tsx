@@ -68,7 +68,6 @@ export function SettleForm({
               options={walletOptions(wallets)}
               onChange={(walletId) => {
                 onChange(walletId)
-                // Ours sends no change event, which the form around it listens to.
                 clearErrors()
               }}
               {...field}
@@ -91,7 +90,6 @@ export function SettleForm({
               error={errors.date?.message}
               onChange={(date) => {
                 onChange(date)
-                // Nor does a day of the calendar.
                 clearErrors()
               }}
               {...field}

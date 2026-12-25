@@ -128,7 +128,6 @@ export function CategoryForm({
               ]}
               onChange={(chosenId) => {
                 onChange(chosenId)
-                // Ours sends no change event, which the form around it listens to.
                 clearErrors(['name'])
               }}
               {...field}

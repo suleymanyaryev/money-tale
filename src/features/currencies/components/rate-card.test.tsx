@@ -53,7 +53,7 @@ describe('RateCard when the day changes', () => {
   })
 })
 
-describe('RateCard cancelling', () => {
+describe('RateCard start date', () => {
   it('takes the day from the calendar, and refuses a text that is not a date', async () => {
     const user = userEvent.setup()
     render(card('2026-12-20'))
@@ -69,7 +69,9 @@ describe('RateCard cancelling', () => {
     await user.click(await screen.findByRole('button', { name: /24 Dec 2026/ }))
     expect(start.value).toBe('2026-12-24')
   })
+})
 
+describe('RateCard cancelling', () => {
   it('starts fresh when Change rate is pressed again, with today and no text or errors', async () => {
     render(card('2026-12-20'))
     fireEvent.click(screen.getByRole('button', { name: 'Change rate' }))

@@ -84,7 +84,6 @@ export function RateForm({
             error={errors.startDate?.message}
             onChange={(startDate) => {
               onChange(startDate)
-              // A day of the calendar sends no change event, which the form listens to.
               clearErrors(['rate', 'startDate'])
             }}
             {...field}

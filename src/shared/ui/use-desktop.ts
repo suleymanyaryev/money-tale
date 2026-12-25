@@ -9,5 +9,4 @@ function subscribe(onChange: () => void) {
   return () => width.removeEventListener('change', onChange)
 }
 
-/** Whether the window has the desktop width, where a control is ours and not the browser's. */
 export const useDesktop = () => useSyncExternalStore(subscribe, () => matchMedia(query).matches)
