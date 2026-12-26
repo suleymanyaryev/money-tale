@@ -23,7 +23,7 @@ function stepTab(by: 1 | -1) {
 /** The panes the chosen category is acted on from. */
 const entryPanes = ['list', 'form']
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useCategoryCommands() {
   const navigate = useNavigate()
   const onCategoriesPage = useRouterState({
@@ -49,6 +49,7 @@ export function useCategoryCommands() {
         id: 'new-category',
         title: 'New category',
         shortcut: 'prefix n',
+        group: 'Categories',
         shortcutPage: '/categories',
         run: () => {
           if (!categories) {
@@ -64,6 +65,7 @@ export function useCategoryCommands() {
         id: 'previous-category-tab',
         title: 'Categories: previous tab',
         shortcut: 'prefix [',
+        group: 'Categories',
         shortcutPage: '/categories',
         usable: onCategoriesPage,
         run: () => stepTab(-1),
@@ -72,6 +74,7 @@ export function useCategoryCommands() {
         id: 'next-category-tab',
         title: 'Categories: next tab',
         shortcut: 'prefix ]',
+        group: 'Categories',
         shortcutPage: '/categories',
         usable: onCategoriesPage,
         run: () => stepTab(1),
@@ -80,6 +83,7 @@ export function useCategoryCommands() {
         id: 'archived-categories',
         title: 'Show or hide the archived categories',
         shortcut: 'prefix h',
+        group: 'Categories',
         shortcutPage: '/categories',
         usable: hasArchived,
         run: () => switchDetails('#archived-categories'),
@@ -88,6 +92,7 @@ export function useCategoryCommands() {
         id: 'merge-category',
         title: 'Merge category',
         shortcut: 'prefix m',
+        group: 'Categories',
         shortcutPage: '/categories',
         panes: entryPanes,
         usable: isActive && !hasChildren && hasMergeTarget,
@@ -97,6 +102,7 @@ export function useCategoryCommands() {
         id: 'archive-category',
         title: 'Archive category',
         shortcut: 'prefix a',
+        group: 'Categories',
         shortcutPage: '/categories',
         panes: entryPanes,
         usable: isActive,
@@ -106,6 +112,7 @@ export function useCategoryCommands() {
         id: 'bring-category-back',
         title: 'Bring category back',
         shortcut: 'prefix a',
+        group: 'Categories',
         shortcutPage: '/categories',
         panes: entryPanes,
         usable: Boolean(chosen?.archived) && !parentArchived,
@@ -115,6 +122,7 @@ export function useCategoryCommands() {
         id: 'delete-category',
         title: 'Delete category',
         shortcut: 'prefix x',
+        group: 'Categories',
         shortcutPage: '/categories',
         panes: entryPanes,
         usable: isActive && !hasChildren,

@@ -10,7 +10,7 @@ import { openMergeSelect } from './utils/open-merge-select'
 /** The panes the chosen entry is acted on from. */
 const entryPanes = ['list', 'form']
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useListsCommands() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -33,6 +33,7 @@ export function useListsCommands() {
         id: commandId,
         title,
         shortcut: key,
+        group: 'Lists',
         // The key opens the tab only where the tab row is on screen.
         shortcutPage: '/lists',
         run: () => void navigate({ to }),
@@ -41,6 +42,7 @@ export function useListsCommands() {
         id: 'previous-list',
         title: 'Lists: previous tab',
         shortcut: 'prefix [',
+        group: 'Lists',
         shortcutPage: '/lists',
         usable: openTab !== undefined,
         run: () => stepTab(-1),
@@ -49,6 +51,7 @@ export function useListsCommands() {
         id: 'next-list',
         title: 'Lists: next tab',
         shortcut: 'prefix ]',
+        group: 'Lists',
         shortcutPage: '/lists',
         usable: openTab !== undefined,
         run: () => stepTab(1),
@@ -57,6 +60,7 @@ export function useListsCommands() {
         id: 'merge-entry',
         title: `Merge ${noun}`,
         shortcut: 'prefix m',
+        group: 'Lists',
         shortcutPage: '/lists',
         panes: entryPanes,
         usable: hasMergeTarget,
@@ -66,6 +70,7 @@ export function useListsCommands() {
         id: 'delete-entry',
         title: `Delete ${noun}`,
         shortcut: 'prefix x',
+        group: 'Lists',
         shortcutPage: '/lists',
         panes: entryPanes,
         usable: chosen !== undefined && !whyNotDelete(chosen),

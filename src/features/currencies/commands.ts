@@ -6,7 +6,7 @@ import { onlyListed, useCommands, type Command } from '@/shared/commands/command
 import { switchDetails } from '@/shared/ui/switch-details'
 import { changeRateKey } from './logic/change-rate-key'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useCurrencyCommands() {
   const inSettings = useRouterState({ select: (state) => state.location.pathname === '/settings' })
   const hasRates = (useLiveQuery(ratesQuery)?.length ?? 0) > 0
@@ -16,6 +16,7 @@ export function useCurrencyCommands() {
         id: 'all-rates',
         title: 'Show or hide all rates',
         shortcut: 'prefix h',
+        group: 'Settings',
         shortcutPage: '/settings',
         usable: inSettings && hasRates,
         run: () => switchDetails('#rates details'),

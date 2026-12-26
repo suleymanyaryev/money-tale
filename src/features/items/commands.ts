@@ -12,7 +12,7 @@ import { openMergeSelect } from './utils/open-merge-select'
 /** The panes the chosen item is acted on from. */
 const entryPanes = ['list', 'form']
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useItemCommands() {
   const onItemsPage = useRouterState({ select: (state) => state.location.pathname === '/items' })
   // The chosen item is not visible on other pages.
@@ -29,6 +29,7 @@ export function useItemCommands() {
         id: 'merge-item',
         title: 'Merge item',
         shortcut: 'prefix m',
+        group: 'Items',
         shortcutPage: '/items',
         panes: entryPanes,
         usable: usable && hasMergeTarget,
@@ -38,6 +39,7 @@ export function useItemCommands() {
         id: 'delete-item',
         title: 'Delete item',
         shortcut: 'prefix x',
+        group: 'Items',
         shortcutPage: '/items',
         panes: entryPanes,
         usable,

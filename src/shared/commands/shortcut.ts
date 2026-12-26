@@ -2,7 +2,7 @@ type CharOf<Text extends string> = Text extends `${infer First}${infer Rest}`
   ? First | CharOf<Rest>
   : never
 type Key =
-  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/\\'>
+  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/\\?'>
   | 'enter'
   | 'escape'
   | 'tab'
@@ -30,10 +30,14 @@ type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'al
   Partial<Pick<KeyboardEvent, 'shiftKey'>>
 
 /** Letters and brackets are read by key position when the layout isn't Latin, so "t" also works in Russian. */
-function pressedKey({ key, code }: KeyInput) {
+function pressedKey({ key, code, shiftKey }: KeyInput) {
   const bracket = { BracketLeft: '[', BracketRight: ']' }[code]
   if (bracket) {
     return bracket
+  }
+  // Shift with the key of the slash types a comma in the Russian layout.
+  if (code === 'Slash' && shiftKey && !/^[a-z]$/i.test(key)) {
+    return '?'
   }
   // The key of the slash types a full stop in the Russian layout.
   if (code === 'Slash' && key === '.') {

@@ -5,5 +5,6 @@ export const changeRateKey: ListedCommand = {
   id: 'change-rate',
   title: 'Change the first rate',
   shortcut: 'prefix e',
+  group: 'Settings',
   shortcutPage: '/settings',
 }

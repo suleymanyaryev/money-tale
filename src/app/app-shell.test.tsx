@@ -366,6 +366,28 @@ it('says there are no actions only when neither heading has a key', async () => 
   expect(strip()!.textContent).toContain('No actions on this page')
 })
 
+it.each(['/', '/items'])(
+  'ends the strip with the key of all keys, under no heading, on %s',
+  async (path) => {
+    const user = userEvent.setup()
+    await open(path)
+    register(paneKeys)
+
+    await user.keyboard(arm)
+    expect(strip()!.textContent.endsWith('? all keys')).toBe(true)
+    expect(within(strip()!).queryByText('Keyboard shortcuts')).toBeNull()
+  },
+)
+
+it('keeps that line, and says there are no actions, where no key works', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+
+  await user.keyboard(arm)
+  expect(stripGroups()).toEqual([])
+  expect(strip()!.textContent).toMatch(/No actions on this page\? all keys$/)
+})
+
 it('follows the pane that is clicked while armed', async () => {
   const user = userEvent.setup()
   await open('/')

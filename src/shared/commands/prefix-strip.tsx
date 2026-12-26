@@ -6,20 +6,26 @@ import { prefixKey, shortcutLabel } from './shortcut'
 
 /** The keys that work after the prefix where the keyboard is, shown in the navigation while armed. */
 export function PrefixStrip({ commands, className }: { commands: Command[]; className?: string }) {
+  // The key of the list of all keys has the last line to itself.
+  const keys = commands.filter(({ shortcut }) => shortcut !== 'prefix ?')
+
   return (
     <aside
       aria-label="Keys after the prefix"
       className={cn('rounded-xl border border-edge bg-tint px-2.5 py-2', className)}
     >
       <p className="mb-1.5 text-xs text-muted">{shortcutLabel('prefix')}, then</p>
-      {commands.length === 0 ? (
+      {keys.length === 0 ? (
         <p className="text-[13px] text-muted">No actions on this page</p>
       ) : (
         <div className="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-2.5 text-[13px]">
-          <Keys title="This pane" commands={commands.filter(({ panes }) => panes)} />
-          <Keys title="This page" commands={commands.filter(({ panes }) => !panes)} />
+          <Keys title="This pane" commands={keys.filter(({ panes }) => panes)} />
+          <Keys title="This page" commands={keys.filter(({ panes }) => !panes)} />
         </div>
       )}
+      <p className="mt-2.5 text-xs text-muted [&_kbd]:text-ink">
+        <Kbd shortcut="?" /> all keys
+      </p>
     </aside>
   )
 }

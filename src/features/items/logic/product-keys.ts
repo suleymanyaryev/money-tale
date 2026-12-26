@@ -9,6 +9,7 @@ export const productMergeKey: ListedCommand = {
   id: 'merge-product',
   title: 'Merge product',
   shortcut: 'prefix m',
+  group: 'Items',
   shortcutPage,
   panes,
 }
@@ -16,6 +17,7 @@ export const productDeleteKey: ListedCommand = {
   id: 'delete-product',
   title: 'Delete product',
   shortcut: 'prefix x',
+  group: 'Items',
   shortcutPage,
   panes,
 }
@@ -23,6 +25,7 @@ export const productMoveKey: ListedCommand = {
   id: 'move-product',
   title: 'Move product',
   shortcut: 'prefix v',
+  group: 'Items',
   shortcutPage,
   panes,
 }

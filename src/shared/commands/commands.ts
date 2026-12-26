@@ -9,7 +9,7 @@ export interface Command {
   shortcut?: Shortcut
   /**
    * The path of the only page where the shortcut works, with the pages under it. The palette and
-   * Settings list it everywhere.
+   * the dialog of the keys list it everywhere.
    */
   shortcutPage?: string
   /**
@@ -17,11 +17,13 @@ export interface Command {
    * active pane. Missing for a page key. The palette offers the command from every pane.
    */
   panes?: readonly string[]
+  /** The heading over its key in the dialog of the keys. Every command with a key has one. */
+  group?: string
   /** Lets an Alt shortcut work inside a text field. Prefix and Cmd shortcuts always do. */
   worksWhileTyping?: boolean
   /**
-   * False while the command would do nothing. Settings still lists its shortcut, so every key can
-   * be looked up there; the palette, the strip and the key leave it out.
+   * False while the command would do nothing. The dialog of the keys still lists its shortcut, so
+   * every key can be looked up there; the palette, the strip and the key leave it out.
    */
   usable?: boolean
   run: () => void
@@ -31,6 +33,9 @@ interface CommandState {
   groups: ReadonlyMap<symbol, Command[]>
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
+  /** Here, so that a page can open the dialog of the keys, which the app shell mounts. */
+  shortcutsOpen: boolean
+  setShortcutsOpen: (open: boolean) => void
   /** True between the prefix and the key after it. */
   armed: boolean
   /** True while a dialog waits for an answer. See useHoldShortcuts. */
@@ -41,6 +46,8 @@ export const useCommandStore = create<CommandState>((set) => ({
   groups: new Map(),
   paletteOpen: false,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  shortcutsOpen: false,
+  setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   armed: false,
   held: false,
 }))
@@ -91,8 +98,8 @@ export function useCommands(commands: Command[]) {
 export type ListedCommand = Omit<Command, 'usable' | 'run'>
 
 /**
- * Settings lists every key at all times. This is the entry of a command that a part of a page
- * registers itself while it can run. See useButtonCommand.
+ * The dialog of the keys lists every key at all times. This is the entry of a command that a part
+ * of a page registers itself while it can run. See useButtonCommand.
  */
 export const onlyListed = (command: ListedCommand): Command => ({
   ...command,

@@ -13,7 +13,7 @@ import { openSettle } from './utils/open-settle'
 /** The panes the chosen person is acted on from. */
 const entryPanes = ['list', 'form']
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useDebtsCommands() {
   const navigate = useNavigate()
   // The chosen person is not visible on other pages.
@@ -30,6 +30,7 @@ export function useDebtsCommands() {
         id: 'settle-debt',
         title: 'Settle debt',
         shortcut: 'prefix p',
+        group: 'Debts',
         shortcutPage: '/debts',
         panes: entryPanes,
         usable: first !== undefined && wallets !== undefined,
@@ -39,6 +40,7 @@ export function useDebtsCommands() {
         id: 'forgive-debt',
         title: 'Forgive the rest',
         shortcut: 'prefix f',
+        group: 'Debts',
         shortcutPage: '/debts',
         panes: entryPanes,
         usable: first !== undefined && wallets !== undefined,
@@ -48,6 +50,7 @@ export function useDebtsCommands() {
         id: 'open-in-people',
         title: 'Open the person in People',
         shortcut: 'prefix j',
+        group: 'Debts',
         shortcutPage: '/debts',
         panes: entryPanes,
         usable: hasPerson,

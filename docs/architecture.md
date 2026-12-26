@@ -15,7 +15,7 @@ From top to bottom:
 A file imports only from its own layer or a lower one. `shared` imports nothing above it. `db` imports only `shared`. `features` import no `app`, `routes` or `main.tsx`.
 
 - `src/routes` holds thin files. A route mounts a page from a feature, checks the page's search params when it has any, and does nothing else.
-- `src/app` holds the app shell, the section list and the database gate: the code that wraps every page.
+- `src/app` holds the app shell, the section list, the dialog of all keyboard shortcuts and the database gate: the code that wraps every page.
 - `src/db` holds the schema, migrations and all SQL, one file per entity.
 - `src/shared` holds code that knows nothing about any feature.
 
