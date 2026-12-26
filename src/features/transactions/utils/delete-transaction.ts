@@ -6,21 +6,31 @@ import { useList } from '../stores/list'
 import { leaveEntered } from './entered-actions'
 import { chooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
+import { savedIdOfNewRow, swapSavedRows } from './edit-cell'
 import { focusListBox, listedIds, placeOfChosen, transactionOfRow } from './focus-list'
 import { leaveSelectedRow } from './grid-selection'
 import { unlessInProgress } from './in-progress'
 
-/** The same for the grid and the list. An empty row is only dropped. */
+/** The same for the grid and the list. A new row that was not saved is only dropped. */
 async function deleteWithUndo(id: string) {
-  if (Object.hasOwn(useEntered.getState().empty, id)) {
+  if (!Object.hasOwn(useEntered.getState().empty, id)) {
+    await deleteUnlessInProgress(id)
+    return
+  }
+  // The row may be saved by now, or be saved by a keep that is under way.
+  const savedAs = await savedIdOfNewRow(id)
+  if (!savedAs) {
     leaveEntered([id])
     return
   }
-
-  await unlessInProgress([id], () =>
-    attempt('Could not delete the transaction', () => deleteSaved(id)),
-  )
+  // The screen may not show the saved row yet. Swapped, it is deleted like any other, and undo
+  // brings it back to its place.
+  swapSavedRows([{ id: savedAs }])
+  await deleteUnlessInProgress(savedAs)
 }
+
+const deleteUnlessInProgress = (id: string) =>
+  unlessInProgress([id], () => attempt('Could not delete the transaction', () => deleteSaved(id)))
 
 async function deleteSaved(id: string) {
   const gone = await deleteRows([id])

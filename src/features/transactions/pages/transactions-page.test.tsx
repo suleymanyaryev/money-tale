@@ -4818,6 +4818,59 @@ describe('a new row of the grid while it is saved', () => {
     expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
   })
 
+  // The stored rows of the test get the new row only when the screen shows it.
+  const deletedNewRow = {
+    transactions: [{ row: { id: 't1', receipt_id: null } }],
+    transfers: [],
+  }
+
+  it('deletes the transaction of a row that is deleted while it is written', async () => {
+    const { user, save } = await saveNewRow()
+    deleteMany.mockResolvedValueOnce(deletedNewRow)
+
+    await prefix(user, 'x')
+    expect(deleteMany).not.toHaveBeenCalled()
+    await save.finish()
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t1'])
+    expect(undoNow().text).toBe('Transaction deleted.')
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+  })
+
+  it('deletes the transaction of a row that the screen does not show as saved yet, and undo brings it back', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    deleteMany.mockResolvedValueOnce(deletedNewRow)
+    restoreMany.mockResolvedValueOnce(undefined)
+
+    await prefix(user, 'x')
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t1'])
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+
+    await prefix(user, 'u')
+
+    expect(restoreMany).toHaveBeenCalledOnce()
+    expect(useEntered.getState().ids).toEqual(['t1'])
+  })
+
+  it('only drops a row whose saving is refused after it was deleted', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const writing = Promise.withResolvers<{ id: string }>()
+    addTransaction.mockReturnValueOnce(writing.promise)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('lll5{Enter}')
+
+    await prefix(user, 'x')
+    await act(() => Promise.resolve(writing.reject(new IntegrityError('No USD rate on 18 Dec'))))
+
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(useGrid.getState().rejected).toEqual({})
+    expect(useUndoStore.getState().message).toBeUndefined()
+  })
+
   const noOriginal = { originalAmount: null, originalCurrency: null }
 
   // The database refuses `toFinish: false` on a row with no category.
@@ -4839,6 +4892,35 @@ describe('a new row of the grid while it is saved', () => {
       shopId: null,
       refund: false,
     })
+  })
+
+  it('keeps both when More is edited again before the screen shows what it kept first', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('llllll{Enter}was:30{Tab}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}period:2026-10{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledTimes(2)
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
+    })
+  })
+
+  it('only drops a row that was never saved, with no undo', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('{Enter}potato{Enter}')
+
+    await prefix(user, 'x')
+
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 
   it('keeps what More held open over the swap of a row with no category', async () => {

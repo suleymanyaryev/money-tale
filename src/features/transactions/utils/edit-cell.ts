@@ -5,6 +5,7 @@ import { addTransaction, changeTransaction } from '@/db/transactions'
 import {
   cellText,
   readCell,
+  typedInMore,
   typedName,
   rejectionKey,
   type CellChange,
@@ -32,6 +33,13 @@ type Edit = [field: CellField, end: CellEnd, lists: Lists]
  * row that did not wait for the one before it could save the row a second time.
  */
 const newRowKeeps = new Map<string, Promise<unknown>>()
+
+/** What a new row is saved as, once its keeps under way have ended. None if it is not saved. */
+export async function savedIdOfNewRow(rowId: string) {
+  await newRowKeeps.get(rowId)
+  const { empty, swapped } = useEntered.getState()
+  return empty[rowId]?.savedAs ?? swapped[rowId]
+}
 
 /** A keep that started on a new row may end after the row was swapped. */
 export const keptUnder = (rowId: string, field: KeptField) =>
@@ -87,7 +95,9 @@ async function keepCell(
   if (!reading) {
     return
   }
-  const { change, unitFilled = false } = reading
+  const { unitFilled = false } = reading
+  const change =
+    field === 'more' ? typedInMore(reading.change, row, current, readFrom) : reading.change
 
   const kept = await keepOrReject(
     row.id,

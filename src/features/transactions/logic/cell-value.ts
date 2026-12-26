@@ -582,6 +582,30 @@ export function typedName(
   }
 }
 
+/**
+ * More is read whole, so a word that is missing clears its value. The screen may not show the last
+ * keep of the row yet, and what the text was shown without was not typed away.
+ */
+export function typedInMore(
+  change: CellChange,
+  shown: GridRow,
+  current: GridRow,
+  lists: NamedLists,
+) {
+  const shownText = cellText(shown, 'more', lists)
+  if (shownText === cellText(current, 'more', lists)) {
+    return change
+  }
+  const before = readCell('more', shownText, lists, shown)
+  if (!before.ok) {
+    return change
+  }
+  const shownValues = new Map<string, unknown>(Object.entries(before.change))
+  return Object.fromEntries(
+    Object.entries(change).filter(([key, value]) => value !== shownValues.get(key)),
+  ) as CellChange
+}
+
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   if (isQuantityField(field)) {
