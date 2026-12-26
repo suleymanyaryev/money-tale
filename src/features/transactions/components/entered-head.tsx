@@ -32,7 +32,7 @@ export function EnteredHead({ columns, folded }: EnteredHeadProps) {
             scope="col"
             className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
           >
-            <span className={cn(field === 'category' && '@max-[520px]:sr-only')}>
+            <span className={cn(field === 'category' && 'lg:@max-[520px]:sr-only')}>
               {titles[field]}
             </span>
           </th>

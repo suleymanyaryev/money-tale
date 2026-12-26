@@ -183,6 +183,9 @@ test('moves the slip with the width of the pane, and keeps what is typed', async
   await expect(grid.locator('[data-col="0"]')).toBeFocused()
   await expect(slip(page).getByLabel('Note')).toHaveValue('big shop')
   await expect(grid.getByText('#home-ag ^Ramadan ; for the guests')).toBeVisible()
+  const quickPane = await page.locator('[data-pane="3"]').boundingBox()
+  const roomForLines = quickPane!.y - (await grid.locator('tbody').boundingBox())!.y
+  expect(roomForLines).toBeGreaterThanOrEqual(8 * 40)
 
   // The sidebar gives its room to the pane, so the slip goes back beside the grid.
   await page.setViewportSize({ width: 1440, height: 800 })
@@ -217,6 +220,9 @@ test('fits a phone with a receipt open, in light and dark', async ({ page, app }
     await prefix(page, 't')
     await prefix(page, 'n')
     await expect(slip(page)).toBeInViewport()
+    // The grid scrolls here, so nothing in it is folded or shown as an icon alone.
+    const category = page.getByRole('grid').getByText('Food', { exact: true })
+    expect((await category.boundingBox())!.width).toBeGreaterThan(20)
     expect(await overflow()).toBe(0)
     await page.getByRole('button', { name: 'Back to the list' }).click()
     await expect(page.getByRole('button', { name: /^Receipt 1 line, open/ })).toBeVisible()

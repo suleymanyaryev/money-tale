@@ -95,11 +95,11 @@ export function EnteredRow({
             {field === 'category' && (
               <>
                 {look && (
-                  <span className="hidden @max-[520px]:block">
+                  <span className="hidden lg:@max-[520px]:block">
                     <CategoryIcon icon={look.icon} color={look.color} size={24} />
                   </span>
                 )}
-                <span className="block truncate font-semibold @max-[520px]:sr-only">
+                <span className="block truncate font-semibold lg:@max-[520px]:sr-only">
                   {debtCategory.name}
                 </span>
               </>

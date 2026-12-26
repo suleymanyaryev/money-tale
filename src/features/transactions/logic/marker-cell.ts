@@ -11,7 +11,7 @@ import {
 
 type Marker = 'person' | 'tag' | 'event' | 'shop'
 
-/** Those of one marker among the words of the More cell, where each name is one word, and the rest. */
+/** In the More cell each name is one word, so another kind may follow it. */
 export function takeMarked(
   text: string,
   marker: Marker,

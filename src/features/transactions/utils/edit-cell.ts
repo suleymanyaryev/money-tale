@@ -59,6 +59,12 @@ export function forgetRejected(rowId: string, ...fields: KeptField[]) {
   }
 }
 
+/** With what a refused More held when it was typed, as the grid may have columns for that again. */
+export function foldedInMore(rowId: string) {
+  const { rejected, folded } = useGrid.getState()
+  return [...folded, ...(rejected[keptUnder(rowId, 'more')]?.startedFolded ?? [])]
+}
+
 export function editStart(row: GridRow, field: CellField, lists: Lists) {
   return (
     useGrid.getState().rejected[rejectionKey(row.id, field)]?.text ?? cellText(row, field, lists)
@@ -111,7 +117,7 @@ async function keepCell(
   if (!kept) {
     return
   }
-  forgetRejected(row.id, ...replacedInRow(field, change, useGrid.getState().folded))
+  forgetRejected(row.id, ...replacedInRow(field, change, foldedInMore(row.id)))
   return sayAndMakeNewNames(change)
 }
 
@@ -190,7 +196,7 @@ export async function switchMark(row: GridRow, field: MarkField) {
     () => changeTransaction(row.id, field === 'refund' ? { refund: !isOn } : { toFinish: !isOn }),
   )
   if (isKept) {
-    forgetRejected(row.id, ...replacedInRow(field, {}, useGrid.getState().folded))
+    forgetRejected(row.id, ...replacedInRow(field, {}, foldedInMore(row.id)))
   }
 }
 

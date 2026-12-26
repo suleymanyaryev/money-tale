@@ -22,7 +22,7 @@ const looks: Record<GridField, string> = {
   more: 'lg:w-[14%] lg:max-w-0',
 }
 
-/** A folded grid has the least room, and who and what identify a row more than its tags do. */
+/** In every step who and what get the most, as they identify a row more than its tags do. */
 const notesFolded: Looks = {
   item: 'lg:w-[27%] lg:max-w-0',
   category: 'lg:w-[18%] lg:max-w-0',

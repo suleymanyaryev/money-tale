@@ -3895,6 +3895,50 @@ describe('a narrow grid', () => {
       },
     )
 
+    it.each([
+      ['Tags', 700, '#home-ag', { tagIds: '["home-ag"]' }],
+      ['People', 500, '@my_son', { personIds: '["my-son"]' }],
+    ])(
+      'loses what More refused once the %s cell, which has room again, is kept',
+      async (title, width, typed, kept) => {
+        openReceipt()
+        const user = userEvent.setup()
+        render(<TransactionsPage />)
+        resize(width)
+        await user.click(moreCell())
+        await user.keyboard('{Enter}{Home}was:x {Enter}')
+        expect(moreCell().textContent).toContain('was:x')
+
+        resize(1200)
+        await user.click(cellUnder(title))
+        await user.keyboard('{Enter}{Control>}a{/Control}')
+        await user.keyboard(typed)
+        await user.keyboard('{Enter}{Enter}')
+        await waitFor(() => expect(stored.rows![0]).toMatchObject(kept))
+        expect(moreCell().textContent).toBe('')
+        expect(within(grid()).getByText('to school')).toBeTruthy()
+      },
+    )
+
+    it('loses what More of a transfer refused once its Tags cell is kept', async () => {
+      stored.categories = [
+        ...stored.categories,
+        category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+      ]
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.type(quickLine(), '$cash > $card 520 #gift{Enter}')
+      resize(700)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{End} fee:x{Enter}')
+      expect(moreCell().textContent).toBe('> $Card #gift fee:x')
+
+      resize(1200)
+      await user.click(within(grid()).getByText('#gift'))
+      await user.keyboard('{Enter}{Control>}a{/Control}#home-ag{Enter}{Enter}')
+      await waitFor(() => expect(moreCell().textContent).toBe('> $Card'))
+    })
+
     it('loses the tags More refused once the details keep others', async () => {
       stored.rows = [filled]
       useEntered.setState({ ids: ['a'] })

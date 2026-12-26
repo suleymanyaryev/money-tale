@@ -444,7 +444,6 @@ function readerOfMore(row: RowValues, { onReceipt }: NamedLists) {
   return onReceipt ? readMoreOnReceipt : readOrdinaryMore
 }
 
-/** The names that have no column of their own, each kind with its marker, and the text without them. */
 function takeFoldedNames(typed: string, lists: NamedLists, row: RowValues) {
   const held = isDebt(row) ? (['tags'] as const) : (['people', 'tags', 'event'] as const)
   const kinds = held.filter((kind) => lists.folded?.includes(kind))
