@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
-import { enterLines, lineAt } from './several-lines'
+import { enterLines, lineAt, lineReader, marksOf, staysText } from './several-lines'
 
 const draft = (note: string): TransactionLine => ({
   kind: 'transaction',
@@ -98,5 +98,97 @@ describe('the line with the cursor', () => {
     [8, { start: 5, end: 8, text: 'two' }],
   ])('at %i', (cursor, line) => {
     expect(lineAt('one\n\ntwo', cursor)).toEqual(line)
+  })
+})
+
+/** `bad` is a piece that cannot be read, and a line with `lacks` or an empty one has nothing to save. */
+const readLine = (text: string) => {
+  const at = text.indexOf('bad')
+  if (at !== -1) {
+    const piece = { kind: 'unreadable' as const, start: at, end: at + 3, reason: 'No bad' }
+    return { text, reading: { pieces: [piece] } }
+  }
+  const nothing = text.includes('lacks') || text.trim() === ''
+  return { text, reading: { pieces: [], draft: nothing ? undefined : draft(text) } }
+}
+const linesOf = (text: string) => text.split('\n').map((line) => readLine(line))
+const said = (text: string, cursorLine: number) => {
+  const lines = linesOf(text)
+  return staysText(lines, marksOf(lines, cursorLine))
+}
+
+describe('the lines that are marked', () => {
+  it('are those with a piece that cannot be read, also the one with the cursor', () => {
+    expect(marksOf(linesOf('one\ntwo bad\nthree\nbad four'), 3)).toEqual([
+      { line: 1, text: 'two bad', pieces: [{ start: 4, end: 7 }] },
+      { line: 3, text: 'bad four', pieces: [{ start: 0, end: 3 }] },
+    ])
+  })
+
+  it('are those with nothing to save, but not the one with the cursor', () => {
+    const lines = linesOf('lacks one\ntwo\nlacks three')
+
+    expect(marksOf(lines, 2)).toEqual([{ line: 0, text: 'lacks one', pieces: [] }])
+    expect(marksOf(lines, 1)).toEqual([
+      { line: 0, text: 'lacks one', pieces: [] },
+      { line: 2, text: 'lacks three', pieces: [] },
+    ])
+  })
+
+  it('are never the empty ones', () => {
+    expect(marksOf(linesOf('lacks\n\n   \none'), 3)).toEqual([
+      { line: 0, text: 'lacks', pieces: [] },
+    ])
+  })
+})
+
+describe('the hint text for marked lines', () => {
+  it.each([
+    ['one\ntwo bad\nthree\nlacks four\nfive', 'Enter saves 3 lines · lines 2 and 4 will stay'],
+    ['one\n\nbad', 'Enter saves 1 line · line 3 will stay'],
+    ['bad\nbad\none\nbad\ntwo', 'Enter saves 2 lines · lines 1, 2 and 4 will stay'],
+    ['bad\nbad\none\nbad\nbad', 'Enter saves 1 line · 4 lines will stay'],
+    ['bad\nlacks', 'Enter saves no line · lines 1 and 2 will stay'],
+  ])('says how many lines Enter saves and which stay: %j', (text, hint) => {
+    expect(said(text, 99)).toBe(hint)
+  })
+
+  it('leaves the line being typed out of both', () => {
+    expect(said('one\nbad\nlacks', 2)).toBe('Enter saves 1 line · line 2 will stay')
+  })
+
+  it('is not there when no line is marked, or when there is one line only', () => {
+    expect(said('one\ntwo\nlacks', 2)).toBeUndefined()
+    expect(said('bad', 0)).toBeUndefined()
+    expect(said('\nbad\n', 0)).toBeUndefined()
+  })
+})
+
+describe('reading every line', () => {
+  it('gives each line with its reading, and reads a line again only when its text is new', () => {
+    const read = vi.fn((line: string) => line.toUpperCase())
+    const readAll = lineReader(read)
+
+    expect(readAll('one\ntwo\none')).toEqual([
+      { text: 'one', reading: 'ONE' },
+      { text: 'two', reading: 'TWO' },
+      { text: 'one', reading: 'ONE' },
+    ])
+    expect(readAll('one\ntwo!')).toEqual([
+      { text: 'one', reading: 'ONE' },
+      { text: 'two!', reading: 'TWO!' },
+    ])
+    expect(read.mock.calls.flat()).toEqual(['one', 'two', 'two!'])
+  })
+
+  it('forgets a line that is no longer in the text', () => {
+    const read = vi.fn((line: string) => line)
+    const readAll = lineReader(read)
+
+    readAll('one')
+    readAll('two')
+    readAll('one')
+
+    expect(read).toHaveBeenCalledTimes(3)
   })
 })

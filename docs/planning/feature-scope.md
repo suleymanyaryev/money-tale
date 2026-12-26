@@ -403,8 +403,10 @@ On a receipt line:
 
 A line the app cannot read:
 
-- The piece it cannot read is highlighted, with the reason, and Enter does not save until it is fixed or removed; Enter selects that piece. An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
+- The piece it cannot read is marked with a wavy line, with the reason under the hint text, and Enter does not save until it is fixed or removed; Enter selects that piece. An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
 - Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line. New names in them are created, and the message counts them.
+- Every line that Enter would leave is marked before Enter, wherever the cursor is: a sign at the left of the line, and a wavy line under each piece that cannot be read. A line that only lacks something, such as its amount, is marked once the cursor is on another line. An empty line is never marked, and neither is a line that is refused only when it is saved. The mark goes when the line is corrected, and its reason shows when the cursor is on the line.
+- While several lines are typed and some are marked, the hint text says how many Enter saves and which stay (`Enter saves 3 lines · lines 2 and 4 will stay`), with a count in place of the numbers from four marked lines on.
 
 Receipt lines (header: Home Balance, Ak gaya, home-ag):
 

@@ -2,6 +2,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -25,7 +26,14 @@ import type { MarkerNames } from '../logic/marker-text'
 import type { LastUsed } from '../logic/filled-by-name'
 import { readQuickLine } from '../logic/quick-line'
 import type { ReceiptValues } from '../logic/read-pieces'
-import { enteredResult, enterLines, lineAt } from '../logic/several-lines'
+import {
+  enteredResult,
+  enterLines,
+  lineAt,
+  lineReader,
+  marksOf,
+  staysText,
+} from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useEntered } from '../stores/entered'
 import { isUnsettled, useReceiptSwitch } from '../stores/receipt-switch'
@@ -37,6 +45,7 @@ import { offerRate } from '../utils/offer-rate'
 import { CreateProduct } from './create-product'
 import { ExampleLines } from './example-lines'
 import { LastPriceHint } from './last-price-hint'
+import { LineMarks } from './line-marks'
 import { LineNotices } from './line-notices'
 import { ReadsAs } from './reads-as'
 
@@ -80,7 +89,7 @@ export function QuickLine({
   const [result, setResult] = useState<{ text: string; refused: boolean }>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
-  const [scrolled, setScrolled] = useState(0)
+  const [scrolled, setScrolled] = useState({ top: 0, left: 0 })
   const [entering, setEntering] = useState(false)
   const enterWaits = useReceiptSwitch((state) => state.enterWaits)
   const busy = entering || enterWaits
@@ -94,22 +103,30 @@ export function QuickLine({
   const nothingEntered = useEntered((state) => state.ids.length === 0)
   const offersExamples = nothingEntered && !receipt && text === ''
   const examplesRef = useButtonCommand<HTMLButtonElement>(examplesKey, offersExamples)
-  const read = (line: string) =>
-    readQuickLine({
-      text: line,
-      categories,
-      wallets,
-      items,
-      ...names,
-      ...lastUsed,
-      date,
-      walletId,
-      receipt,
-      mainCurrency: rates.main,
-      today,
-    })
+  // Not for the speed of one render: the reader holds the readings from one render to the next,
+  // which the compiler does not keep for it. A list or a setting that changes gives a new one.
+  const { read, readAll } = useMemo(() => {
+    const readOne = (line: string) =>
+      readQuickLine({
+        text: line,
+        categories,
+        wallets,
+        items,
+        ...names,
+        ...lastUsed,
+        date,
+        walletId,
+        receipt,
+        mainCurrency: rates.main,
+        today,
+      })
+    return { read: readOne, readAll: lineReader(readOne) }
+  }, [categories, wallets, items, names, lastUsed, date, walletId, receipt, rates.main, today])
+  const lines = readAll(text)
   const line = lineAt(text, cursor)
-  const reading = read(line.text)
+  const linesAbove = text.slice(0, line.start).split('\n').length - 1
+  const { reading } = lines[linesAbove]!
+  const marks = marksOf(lines, linesAbove)
   const { typing, fields } = reading
   const priced = fields && { ...fields.values, currency: fields.currency }
   const purchases = usePurchases(priced?.itemId ?? null, priced?.productId ?? null)
@@ -375,19 +392,25 @@ export function QuickLine({
             onPaste={onPaste}
             onKeyDown={onKeyDown}
             onFocus={clearSelection}
-            onScroll={(event) => setScrolled(event.currentTarget.scrollTop)}
+            onScroll={(event) => {
+              const { scrollTop, scrollLeft } = event.currentTarget
+              setScrolled({ top: scrollTop, left: scrollLeft })
+            }}
             className={cn(
-              'h-full min-h-23 resize-none overflow-x-hidden lg:scrollbar-thin rounded-ui border border-field bg-surface px-3 py-[9px] text-[15px] leading-6 whitespace-pre shadow-sm',
-              // Room for the chip, so a long line is not typed under it. A browser scrolls the text into
-              // a padding, but not into a border. The hint draws the edge over it.
+              // The left edge is the gutter of the marks, always there so that the text never jumps. A
+              // browser scrolls the text into a padding, but not into a border. The marks draw the edge
+              // over it.
+              'h-full min-h-23 resize-none overflow-x-hidden lg:scrollbar-thin rounded-ui border border-l-[29px] border-field border-l-transparent bg-surface py-[9px] pr-3 pl-0 text-[15px] leading-6 whitespace-pre shadow-sm',
+              // Room for the chip, so a long line is not typed under it.
               proposal !== undefined && 'border-r-[8rem] border-r-transparent',
             )}
           />
+          <LineMarks marks={marks} scrolled={scrolled} />
           {priced && last && (
             <LastPriceHint
               typed={line.text}
-              linesAbove={text.slice(0, line.start).split('\n').length - 1}
-              scrolled={scrolled}
+              linesAbove={linesAbove}
+              scrolled={scrolled.top}
               text={lastPriceText(last, names, priced)}
               proposal={
                 proposal === undefined ? undefined : editableAmount(proposal, priced.currency)
@@ -418,7 +441,7 @@ export function QuickLine({
                 result?.refused ? 'font-semibold text-danger' : 'text-muted',
               )}
             >
-              {result?.text ?? hint}
+              {result?.text ?? staysText(lines, marks) ?? hint}
             </p>
             {offersExamples && (
               <button

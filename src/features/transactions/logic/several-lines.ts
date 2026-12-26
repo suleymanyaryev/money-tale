@@ -53,3 +53,50 @@ export function enteredResult({ saved, left }: Awaited<ReturnType<typeof enterLi
   const created = createdSentence(saved)
   return created ? { text: `Saved. ${created}`, refused: false } : undefined
 }
+
+interface ReadLine {
+  text: string
+  reading: Pick<QuickLineReading, 'pieces' | 'draft' | 'transferDraft'>
+}
+
+/** The lines that Enter would leave for what they say, by their place in the text. */
+export function marksOf(lines: ReadLine[], cursorLine: number) {
+  return lines.flatMap(({ text, reading }, line) => {
+    const pieces = reading.pieces.flatMap(({ kind, start, end }) =>
+      kind === 'unreadable' ? { start, end } : [],
+    )
+    // Nearly every line lacks its amount while it is typed.
+    const lacks =
+      line !== cursorLine && text.trim() !== '' && !reading.draft && !reading.transferDraft
+    return lacks || pieces.length > 0 ? { line, text, pieces } : []
+  })
+}
+
+/** What the hint text says while several lines are typed and some of them are marked. */
+export function staysText(lines: ReadLine[], marks: ReturnType<typeof marksOf>) {
+  if (marks.length === 0 || lines.filter(({ text }) => text.trim() !== '').length < 2) {
+    return undefined
+  }
+  const saves = lines.filter(({ reading }) => reading.draft ?? reading.transferDraft).length
+  const numbers = marks
+    .map(({ line }) => line + 1)
+    .join(', ')
+    .replace(/, (\d+)$/, ' and $1')
+  const named = marks.length > 1 ? `lines ${numbers}` : `line ${numbers}`
+  const stay = marks.length > 3 ? `${marks.length} lines` : named
+  return `Enter saves ${saves === 0 ? 'no' : saves} line${saves > 1 ? 's' : ''} · ${stay} will stay`
+}
+
+/** Reads every line of a text. A key press changes one line, so the readings of the others are kept from the call before. */
+export function lineReader<Reading>(read: (line: string) => Reading) {
+  let known = new Map<string, Reading>()
+  return (text: string) => {
+    const before = known
+    known = new Map()
+    return text.split('\n').map((line) => {
+      const reading = known.get(line) ?? before.get(line) ?? read(line)
+      known.set(line, reading)
+      return { text: line, reading }
+    })
+  }
+}
