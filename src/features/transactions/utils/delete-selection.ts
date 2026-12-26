@@ -6,7 +6,7 @@ import { chooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
 import { listedIds } from './focus-list'
 import { unlessInProgress } from './in-progress'
-import { leaveSelection } from './select-rows'
+import { bringSelectionBack, leaveSelection } from './select-rows'
 
 /** The row that the current one gives its place to when the selected ones go. */
 function rowAfter(ids: string[]) {
@@ -26,7 +26,11 @@ export async function deleteSelection() {
 async function deleteSelected(ids: string[]) {
   const { listNumber } = useSelection.getState()
   const next = rowAfter(ids)
-  const gone = await deleteRows(ids)
+  const gone = await deleteRows(ids, () => {
+    if (useSelection.getState().listNumber === listNumber) {
+      bringSelectionBack(ids, ids)
+    }
+  })
   // The list may have become another one meanwhile, with a selection of its own.
   const isSameList = useSelection.getState().listNumber === listNumber
   if (gone.has(useList.getState().chosen ?? '')) {

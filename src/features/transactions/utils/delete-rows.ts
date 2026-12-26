@@ -7,7 +7,7 @@ import { setReceiptUnfolded } from './fold-receipt'
 import { returnLine } from './receipt-actions'
 
 /** A transfer goes whole, so the ids it gives back may be more than the ids it was given. */
-export async function deleteRows(ids: string[]) {
+export async function deleteRows(ids: string[], onUndone?: () => void) {
   const deleted = await deleteMany(ids)
   const { transactions, transfers } = deleted
   const gone = new Set([
@@ -33,6 +33,7 @@ export async function deleteRows(ids: string[]) {
       for (const { id, place } of places) {
         returnToEntered(id, place)
       }
+      onUndone?.()
     }),
   )
   return gone

@@ -112,6 +112,8 @@ const meta = preview.meta({
     gridRowId: undefined,
     tabbableStop: 'transaction-a',
     selection: new Set<string>(),
+    isSelecting: false,
+    selectsOnTap: false,
     onSelect: fn(),
     adding: false,
     onFold: fn(),
@@ -447,6 +449,7 @@ export const Selected = meta.story({
     ),
     chosenId: 'a',
     selection: new Set(['a', 'tea']),
+    isSelecting: true,
   },
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByRole('checkbox', { name: /airport/ })).toBeChecked()

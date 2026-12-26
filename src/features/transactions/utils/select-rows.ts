@@ -1,11 +1,15 @@
-import { moveToPane } from '@/shared/panes/pane-moves'
+import { moveToPane, moveToPaneOnceShown } from '@/shared/panes/pane-moves'
 import { extended, selectedOf, toggled } from '../logic/selection'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusListBox } from './focus-list'
 
 export function selectIds(ids: string[]) {
-  useSelection.setState({ ids, awaited: [] })
+  useSelection.setState(({ selecting }) => ({
+    ids,
+    awaited: [],
+    selecting: selecting || ids.length > 0,
+  }))
   // The form would cover what is selected.
   useList.setState({ searchFormOpen: false })
 }
@@ -28,16 +32,23 @@ export function selectOnlyListed(listed: string[]) {
 export function bringSelectionBack(ids: string[], putBack: string[]) {
   const back = new Set(putBack)
   selectIds(ids.filter((id) => !back.has(id)))
-  useSelection.setState({ awaited: ids.filter((id) => back.has(id)) })
+  useSelection.setState({ awaited: ids.filter((id) => back.has(id)), selecting: true })
 }
 
-export const dropSelection = () => useSelection.setState({ ids: [], awaited: [] })
+export const dropSelection = () => useSelection.setState({ ids: [], awaited: [], selecting: false })
+
+/** The button that was tapped goes, and the list keeps the keyboard. */
+export function startSelecting() {
+  focusListBox()
+  useSelection.setState({ selecting: true })
+}
 
 /** For a list that gives its place to another. */
 export const leaveList = () =>
   useSelection.setState(({ listNumber }) => ({
     ids: [],
     awaited: [],
+    selecting: false,
     listNumber: listNumber + 1,
   }))
 
@@ -45,6 +56,18 @@ export const leaveList = () =>
 export function leaveSelection() {
   dropSelection()
   useList.setState({ paneOpen: false })
+}
+
+/** The button that was tapped goes, and the list keeps the keyboard. */
+export function leaveSelectionBar() {
+  focusListBox()
+  leaveSelection()
+}
+
+/** On a phone, from the list that it covers. */
+export function openSelection() {
+  useList.setState({ paneOpen: true })
+  moveToPaneOnceShown(2)
 }
 
 export function deselect(ids: string[]) {

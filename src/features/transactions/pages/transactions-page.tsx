@@ -31,6 +31,7 @@ import { BackToList } from '../components/back-to-list'
 import { ChosenPane } from '../components/chosen-pane'
 import { ListHeader } from '../components/list-header'
 import { SearchLine } from '../components/search-line'
+import { SelectionBar } from '../components/selection-bar'
 import { SelectionPane } from '../components/selection-pane'
 import { TransactionsList } from '../components/transactions-list'
 import { withPaths } from '../logic/told-apart'
@@ -206,6 +207,14 @@ export function TransactionsPage() {
                   missingRates={shownWallet ? [] : missing}
                   months={monthTabs(today)}
                   month={month}
+                />
+              }
+              selectionBar={
+                <SelectionBar
+                  rows={selected}
+                  walletId={list.walletId}
+                  wallets={walletsById}
+                  mainCurrency={main.code}
                 />
               }
               matches={matches}
