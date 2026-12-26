@@ -1,14 +1,17 @@
 import { Fragment } from 'react'
+import { cn } from '@/shared/lib/cn'
 import type { marksOf } from '../logic/several-lines'
 
 interface LineMarksProps {
   marks: ReturnType<typeof marksOf>
   /** How far the quick line is scrolled, in pixels. */
   scrolled: { top: number; left: number }
+  /** The quick line cuts its text 8rem earlier, for the chip of the last price. */
+  chipRoom: boolean
 }
 
 /** Lies over the quick line as the last-price hint does. A textarea cannot style one line. */
-export function LineMarks({ marks, scrolled }: LineMarksProps) {
+export function LineMarks({ marks, scrolled, chipRoom }: LineMarksProps) {
   return (
     <div
       aria-hidden
@@ -24,7 +27,7 @@ export function LineMarks({ marks, scrolled }: LineMarksProps) {
           <span className="mt-1 mr-1 ml-2 size-4 shrink-0 rounded-sm bg-danger text-center text-xs leading-4 font-bold text-surface">
             !
           </span>
-          <span className="min-w-0 flex-1 overflow-x-clip">
+          <span className={cn('min-w-0 flex-1 overflow-x-clip', chipRoom && 'mr-[calc(8rem-1px)]')}>
             <span
               className="block text-[15px] leading-6 whitespace-pre text-transparent"
               style={{ marginLeft: -scrolled.left }}

@@ -436,3 +436,18 @@ export const MarksFollowTheScrolling = meta.story({
     })
   },
 })
+
+export const MarksStopBeforeTheChip = meta.story({
+  args: {
+    initialText: 'a name that goes on well past the chip 11 /nosuch\npotato x2 pack ',
+  },
+  beforeEach: purchased({}),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Tab 300.00' })).toBeVisible()
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    const textEnds = input.getBoundingClientRect().left + input.clientLeft + input.clientWidth
+    // What cuts the wavy line, where the quick line cuts its text.
+    const cut = canvas.getByText('/nosuch').parentElement!.parentElement!.getBoundingClientRect()
+    await expect(cut.right).toBeLessThanOrEqual(textEnds)
+  },
+})

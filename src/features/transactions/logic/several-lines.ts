@@ -59,8 +59,8 @@ interface ReadLine {
   reading: Pick<QuickLineReading, 'pieces' | 'draft' | 'transferDraft'>
 }
 
-/** The lines that Enter would leave for what they say, by their place in the text. */
-export function marksOf(lines: ReadLine[], cursorLine: number) {
+/** The lines that Enter would leave for what they say, by their place in the text. No line is being typed in a text that an entering left. */
+export function marksOf(lines: ReadLine[], cursorLine: number | undefined) {
   return lines.flatMap(({ text, reading }, line) => {
     const pieces = reading.pieces.flatMap(({ kind, start, end }) =>
       kind === 'unreadable' ? { start, end } : [],

@@ -3281,6 +3281,22 @@ describe('several lines', () => {
     expect(statusText()).toBe('Enter saves 1 line · line 2 will stay')
   })
 
+  it('are all marked when an entering leaves them, also the one that gets the cursor', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    const newLine = '{Shift>}{Enter}{/Shift}'
+
+    await user.type(quickLine(), `/taxi${newLine}/taxi 1${newLine}/taxi`)
+    expect(screen.getAllByText('!')).toHaveLength(1)
+    await user.keyboard('{Enter}')
+
+    expect(textarea().value).toBe(joined('/taxi', '/taxi'))
+    expect(screen.getAllByText('!')).toHaveLength(2)
+    // Once it is typed in, the line with the cursor is one being typed again.
+    await user.keyboard(' ')
+    expect(screen.getAllByText('!')).toHaveLength(1)
+  })
+
   it('say how many were saved when none is left', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)

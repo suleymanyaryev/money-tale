@@ -103,8 +103,9 @@ export function QuickLine({
   const nothingEntered = useEntered((state) => state.ids.length === 0)
   const offersExamples = nothingEntered && !receipt && text === ''
   const examplesRef = useButtonCommand<HTMLButtonElement>(examplesKey, offersExamples)
-  // Not for the speed of one render: the reader holds the readings from one render to the next,
-  // which the compiler does not keep for it. A list or a setting that changes gives a new one.
+  // An exception to the rule on useMemo: the reader holds the readings from one render to the
+  // next, so that a key press reads one line and not all of them, and the compiler does not keep
+  // it. A list or a setting that changes gives a new one.
   const { read, readAll } = useMemo(() => {
     const readOne = (line: string) =>
       readQuickLine({
@@ -126,7 +127,7 @@ export function QuickLine({
   const line = lineAt(text, cursor)
   const linesAbove = text.slice(0, line.start).split('\n').length - 1
   const { reading } = lines[linesAbove]!
-  const marks = marksOf(lines, linesAbove)
+  const marks = marksOf(lines, isLeft ? undefined : linesAbove)
   const { typing, fields } = reading
   const priced = fields && { ...fields.values, currency: fields.currency }
   const purchases = usePurchases(priced?.itemId ?? null, priced?.productId ?? null)
@@ -405,7 +406,7 @@ export function QuickLine({
               proposal !== undefined && 'border-r-[8rem] border-r-transparent',
             )}
           />
-          <LineMarks marks={marks} scrolled={scrolled} />
+          <LineMarks marks={marks} scrolled={scrolled} chipRoom={proposal !== undefined} />
           {priced && last && (
             <LastPriceHint
               typed={line.text}
