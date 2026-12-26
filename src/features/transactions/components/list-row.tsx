@@ -12,9 +12,11 @@ export interface ListRowState {
   /** The row is selected in the grid. */
   inGrid: boolean
   tabbable: boolean
-  /** Whether it is one of the selected. Undefined while none is, and then it has no checkbox. */
+  /** Whether it is one of the selected. Undefined while not selecting, and then it has no checkbox. */
   selected: boolean | undefined
   onSelect: (isRange: boolean) => void
+  /** On a phone, while selecting: a tap opens nothing. */
+  selectsOnTap: boolean
 }
 
 interface ListRowProps extends ListRowState {
@@ -31,14 +33,17 @@ export function ListRow({
   tabbable,
   selected,
   onSelect,
+  selectsOnTap,
   children,
 }: ListRowProps) {
   function onClick(event: MouseEvent) {
     // First, as a range starts at the row that is current until now.
-    if (isSelectClick(event)) {
+    if (selectsOnTap || isSelectClick(event)) {
       onSelect(event.shiftKey)
     }
-    openTransaction(id)
+    if (!selectsOnTap) {
+      openTransaction(id)
+    }
   }
 
   return (

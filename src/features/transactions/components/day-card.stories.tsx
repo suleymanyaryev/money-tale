@@ -112,6 +112,8 @@ const meta = preview.meta({
     gridRowId: undefined,
     tabbableStop: 'transaction-a',
     selection: new Set<string>(),
+    isSelecting: false,
+    selectsOnTap: false,
     onSelect: fn(),
     adding: false,
     onFold: fn(),
@@ -447,6 +449,7 @@ export const Selected = meta.story({
     ),
     chosenId: 'a',
     selection: new Set(['a', 'tea']),
+    isSelecting: true,
   },
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByRole('checkbox', { name: /airport/ })).toBeChecked()
@@ -454,5 +457,13 @@ export const Selected = meta.story({
     await expect(canvas.getByRole('checkbox', { name: /2 lines/ })).toBePartiallyChecked()
     await userEvent.click(canvas.getByRole('checkbox', { name: /station/ }))
     await expect(args.onSelect).toHaveBeenCalledWith('transaction-b', false)
+  },
+})
+
+/** On a phone, right after Select. */
+export const NoneSelectedYet = meta.story({
+  args: { card: card(receiptLines, -4000, { unfolded: { r1: true } }), isSelecting: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('checkbox', { checked: false })).toHaveLength(3)
   },
 })

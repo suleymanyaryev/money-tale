@@ -4,10 +4,13 @@ import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
+import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { Select } from '@/shared/ui/select'
+import { useDesktop } from '@/shared/ui/use-desktop'
 import { useList } from '../stores/list'
 import { chooseWallet } from '../utils/add-pane-settings'
+import { startSelecting } from '../utils/select-rows'
 import { walletSelectId } from '../utils/wallet-select'
 import { AddButton } from './add-button'
 
@@ -35,6 +38,7 @@ export function ListHeader({
   months,
   month,
 }: ListHeaderProps) {
+  const isDesktop = useDesktop()
   return (
     // The column must not take its width from the longest name of a wallet.
     <header className="grid grid-cols-1 gap-2.5">
@@ -71,30 +75,40 @@ export function ListHeader({
         </p>
         {missingRates.length > 0 && <MissingRates currencies={missingRates} />}
       </div>
-      <div role="group" aria-label="Month" className="relative flex items-center gap-1">
-        {months.map((tab) => (
-          <button
-            key={tab.month}
-            type="button"
-            aria-pressed={tab.month === month}
-            disabled={isSearching}
-            onClick={() => useList.setState({ month: tab.month })}
+      <div className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label="Month" className="relative flex grow items-center gap-1">
+          {months.map((tab) => (
+            <button
+              key={tab.month}
+              type="button"
+              aria-pressed={tab.month === month}
+              disabled={isSearching}
+              onClick={() => useList.setState({ month: tab.month })}
+              className={cn(
+                'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap enabled:hover:bg-tint disabled:opacity-50 max-sm:px-2',
+                'aria-pressed:border-field aria-pressed:bg-surface aria-pressed:font-semibold',
+              )}
+            >
+              {tab.title}
+            </button>
+          ))}
+          <span
             className={cn(
-              'rounded-full border border-transparent px-3 py-1 text-[13px] whitespace-nowrap enabled:hover:bg-tint disabled:opacity-50 max-sm:px-2',
-              'aria-pressed:border-field aria-pressed:bg-surface aria-pressed:font-semibold',
+              'ml-auto flex gap-1 text-muted max-sm:hidden',
+              isSearching && 'opacity-50',
             )}
           >
-            {tab.title}
-          </button>
-        ))}
-        <span
-          className={cn('ml-auto flex gap-1 text-muted max-sm:hidden', isSearching && 'opacity-50')}
-        >
-          <Kbd shortcut="[" />
-          <Kbd shortcut="]" />
-        </span>
-        <KeyPill command="previous-month" place="left" />
-        <KeyPill command="next-month" place="right" />
+            <Kbd shortcut="[" />
+            <Kbd shortcut="]" />
+          </span>
+          <KeyPill command="previous-month" place="left" />
+          <KeyPill command="next-month" place="right" />
+        </div>
+        {!isDesktop && (
+          <Button className="ml-auto" onClick={startSelecting}>
+            Select
+          </Button>
+        )}
       </div>
     </header>
   )

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+import { useDesktop } from '@/shared/ui/use-desktop'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData } from '../logic/day-cards'
@@ -25,6 +26,8 @@ import { MoreMatches } from './more-matches'
 interface TransactionsListProps {
   /** What stands fixed above the list. */
   header: ReactNode
+  /** Takes the place of the header on a phone, while selecting. */
+  selectionBar: ReactNode
   /** Set while a search is on. The cards are then of the matches, and not of the month. */
   matches:
     | {
@@ -60,6 +63,7 @@ interface TransactionsListProps {
 
 export function TransactionsList({
   header,
+  selectionBar,
   matches,
   isSettled,
   selection,
@@ -76,6 +80,9 @@ export function TransactionsList({
   addingDate: dateOfAdding,
   newId: newRowId,
 }: TransactionsListProps) {
+  const isDesktop = useDesktop()
+  const selectsOnTap = useSelection((state) => state.selecting) && !isDesktop
+  const isSelecting = selection.size > 0 || selectsOnTap
   const rows = cards.flatMap((card) => card.rows)
   const entries = cards.flatMap((card) => card.entries)
   // The list may have another row of a transfer than the one that was entered or chosen.
@@ -104,7 +111,7 @@ export function TransactionsList({
     isSettled,
     current: { rowId: receiptRow ?? chosenTransferId ?? chosen, stop: currentStop },
     idsOf,
-    isSelecting: selection.size > 0,
+    isSelecting,
     month,
     search: matches && { drawMore: matches.drawMore, clear: onClearSearch },
   })
@@ -146,7 +153,7 @@ export function TransactionsList({
       className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5 border-edge bg-sunk pt-3.5 outline-none"
     >
       <h1 className="sr-only">Transactions</h1>
-      <div className="px-3.5">{header}</div>
+      <div className="px-3.5">{selectsOnTap ? selectionBar : header}</div>
       <ScrollArea ref={boxRef} contentClassName="grid gap-2.5 px-3.5 pb-4">
         {matches?.found && (
           <MatchesTotal {...matchesTotal(matches.found, !walletId)} currency={currency} />
@@ -179,6 +186,8 @@ export function TransactionsList({
             gridRowId={gridRowId}
             tabbableStop={tabbableStop}
             selection={selection}
+            isSelecting={isSelecting}
+            selectsOnTap={selectsOnTap}
             onSelect={select}
             adding={card.date === addingDate}
             onFold={matches?.setReceiptUnfolded ?? setReceiptUnfolded}

@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 interface SelectableRowProps {
   /** The element id of the row, whose text names the checkbox. */
   stop: string
-  /** Undefined while nothing is selected, and then there is no checkbox. */
+  /** Undefined while not selecting, and then there is no checkbox. */
   checked: boolean | 'some' | undefined
   /** A range goes to this row from the last one. */
   onSelect: (isRange: boolean) => void

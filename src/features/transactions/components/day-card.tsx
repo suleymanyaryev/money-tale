@@ -30,6 +30,10 @@ interface DayCardProps {
   tabbableStop: string | undefined
   /** The ids of the selected transactions. */
   selection: Set<string>
+  /** The rows have checkboxes. */
+  isSelecting: boolean
+  /** On a phone, while selecting. */
+  selectsOnTap: boolean
   onSelect: (stop: string, isRange: boolean) => void
   /** The day the add pane enters lines on. */
   adding: boolean
@@ -49,11 +53,12 @@ export function DayCard({
   gridRowId,
   tabbableStop,
   selection,
+  isSelecting,
+  selectsOnTap,
   onSelect,
   adding,
   onFold,
 }: DayCardProps) {
-  const isSelecting = selection.size > 0
   const stateOf = (id: string) => ({
     chosen: id === chosenId,
     isNew: id === newId,
@@ -61,6 +66,7 @@ export function DayCard({
     tabbable: transactionStop(id) === tabbableStop,
     selected: isSelecting ? selection.has(id) : undefined,
     onSelect: (isRange: boolean) => onSelect(transactionStop(id), isRange),
+    selectsOnTap,
   })
 
   function selectedOf(lines: ListedTransaction[]) {

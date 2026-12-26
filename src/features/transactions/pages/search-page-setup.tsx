@@ -335,6 +335,7 @@ export function setUpPage() {
   useSelection.setState({
     ids: [],
     awaited: [],
+    selecting: false,
     lastStop: undefined,
     allAsked: false,
     changeAsked: false,
