@@ -17,7 +17,7 @@ beforeAll(() => {
 })
 beforeEach(() => {
   document.head.innerHTML = `
-    <meta name="theme-color" content="#FFFBF2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#F6EFE1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1C1A1E" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="not a bar colour" />`
   delete document.documentElement.dataset.theme
@@ -43,13 +43,13 @@ describe('applyTheme', () => {
     applyTheme('dark')
     expect(metaColors()).toEqual(['#1C1A1E', '#1C1A1E'])
     applyTheme('light')
-    expect(metaColors()).toEqual(['#FFFBF2', '#FFFBF2'])
+    expect(metaColors()).toEqual(['#F6EFE1', '#F6EFE1'])
   })
 
   it('gives each bar colour back to its own scheme when following the system', () => {
     applyTheme('dark')
     applyTheme('system')
-    expect(metaColors()).toEqual(['#FFFBF2', '#1C1A1E'])
+    expect(metaColors()).toEqual(['#F6EFE1', '#1C1A1E'])
   })
 
   it('leaves other meta tags alone', () => {

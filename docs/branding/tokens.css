@@ -2,17 +2,17 @@
 /* color-scheme makes native inputs and scrollbars match */
 :root {
   color-scheme: light;
-  --color-bg: #FFFBF2;
-  --color-bg-tint: #FFF3DC;
-  --color-bg-sunk: #FFF3DC;     /* behind the cards in the list pane */
-  --color-card: #FFFFFF;
-  --color-line: #EBDDC6;
-  --color-field-border: #B9A3AE;
+  --color-bg: #F6EFE1;
+  --color-bg-tint: #EEE4D0;
+  --color-bg-sunk: #EEE4D0;     /* behind the cards in the list pane */
+  --color-card: #FDF8EE;
+  --color-line: #DDCDB2;
+  --color-field-border: #B89FA2;
   --color-text: #2B1530;
   --color-text-muted: #6B5468;
   --color-action: #EC5C12;      /* main button, current tab, focus */
   --color-on-action: #2B1530;   /* text on orange is ink, not white */
-  --color-link: #B83F08;
+  --color-link: #B33D08;
   --color-action-hover: #F2722F;
   --color-action-pressed: #E4580F;
   --color-income: var(--color-success-text);
@@ -23,35 +23,35 @@
   --color-info: #1D5C9E;
   --color-on-info: #FFFBF2;
   --color-info-text: #1D5C9E;
-  --color-info-soft: #E3EEF8;
-  --color-info-border: #9DBEDD;
+  --color-info-soft: #E1E7E7;
+  --color-info-border: #9CB9CE;
   --color-success: #0B6B57;
   --color-on-success: #FFFBF2;
   --color-success-text: #0B6B57;
-  --color-success-soft: #DDF1EA;
-  --color-success-border: #8CC7B5;
+  --color-success-soft: #DBEADA;
+  --color-success-border: #8BC2A9;
   --color-warning: #FFB224;
   --color-on-warning: #2B1530;
   --color-warning-text: #7A4B00;
-  --color-warning-soft: #FFEFC7;
-  --color-warning-border: #E5B552;
+  --color-warning-soft: #FDE8BA;
+  --color-warning-border: #E3B04D;
   --color-error: #B3203A;
   --color-on-error: #FFFBF2;
   --color-error-text: #B3203A;
-  --color-error-soft: #FBE3E6;
-  --color-error-border: #E3A0AB;
+  --color-error-soft: #F9DDD7;
+  --color-error-border: #E19CA0;
 
   /* category colours: the icon is light on them */
   --color-cat-on: #FFFBF2;
   --color-cat-green: #3B7A3A;
-  --color-cat-teal: #1F7A7A;
+  --color-cat-teal: #1C6F6F;
   --color-cat-blue: #2F6FA8;
   --color-cat-indigo: #4B55A8;
   --color-cat-purple: #7A4B9E;
   --color-cat-pink: #B03A74;
   --color-cat-red: #B0333F;
   --color-cat-orange: #C2500F;
-  --color-cat-amber: #8F6200;
+  --color-cat-amber: #875C00;
   --color-cat-brown: #7A4B2E;
   --color-cat-slate: #566273;
 

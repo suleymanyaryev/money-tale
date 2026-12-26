@@ -2,7 +2,7 @@
 
 **Type:** prototype, then grilling
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -24,6 +24,19 @@
 - How dim, and whether sunk areas are darker or lighter than the page.
 - Which status and category colours have to move to keep their contrast.
 - The theme colour of the installed app and the icons, if they follow the page colour.
+
+## Answer
+
+Decided with the user on 2026-12-26 from the sketch `.scratch/interface-backlog/sketches/dimmer-light-theme.html` (today beside four dimmer variants). GitHub issue 46.
+
+- **The pick:** variant A, mild cream. Page `#F6EFE1`, card `#FDF8EE`, sunk and tint `#EEE4D0`, line `#DDCDB2`. Every surface is dimmer, the hue stays cream, cards are lightest and sunk areas darkest.
+- **The focus outline stays orange.** Its contrast is now 3.0 on the page, 3.25 on a card and 2.7 on sunk areas. The user accepted this; the two outline findings in the comments below are still open for a later ticket.
+- **Foregrounds that moved:** link `#B33D08`, field border `#B89FA2`, category teal `#1C6F6F` and amber `#875C00`. Teal and amber colour people and tags as text in the grid and the slip, and fell under 4.5 on the dimmer surfaces.
+- **Soft status backgrounds and borders** are today's values multiplied by the card colour, as the sketch showed.
+- **Outside the page:** the browser bar and the installed app take the page colour `#F6EFE1` (`index.html`, the manifest in `vite.config.ts`, `apply-theme.ts`). The icons, the logo and the old mock-ups are unchanged.
+- **Unchanged:** the dark theme, the orange, muted and status text colours, the cream text on solid fills.
+
+`pnpm check` passes, with the story tests in both themes. The user reviews the running app before the commit and may still tune the values.
 
 ## Comments
 

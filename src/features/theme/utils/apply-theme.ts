@@ -1,6 +1,6 @@
 import type { Theme } from '../logic/theme'
 
-const barColor = { light: '#FFFBF2', dark: '#1C1A1E' }
+const barColor = { light: '#F6EFE1', dark: '#1C1A1E' }
 
 /** Shows the theme now and remembers it for the next first paint (see index.html). */
 export function applyTheme(theme: Theme) {
