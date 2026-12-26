@@ -1,12 +1,13 @@
 import { cn } from '@/shared/lib/cn'
 import type { QuickLineReading } from '../logic/quick-line'
+import type { EnteredResult } from '../logic/several-lines'
 
 interface LineStatusProps {
   /** The line that was read. */
   text: string
   reading: QuickLineReading
   /** What Enter did, until the text changes. */
-  result?: { text: string; why?: string; refused: boolean }
+  result?: EnteredResult
   /** Which lines will stay, or the hint. */
   otherwise: string
 }

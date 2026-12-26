@@ -20,8 +20,7 @@ function stepTab(by: 1 | -1) {
   useChosenCategory.setState({ tab: next, chosen: undefined })
 }
 
-/** The panes the chosen category is acted on from. */
-const entryPanes = ['list', 'form']
+const chosenCategoryPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useCategoryCommands() {
@@ -94,7 +93,7 @@ export function useCategoryCommands() {
         shortcut: 'prefix m',
         group: 'Categories',
         shortcutPage: '/categories',
-        panes: entryPanes,
+        panes: chosenCategoryPanes,
         usable: isActive && !hasChildren && hasMergeTarget,
         run: () => openMergeSelect(chosen!.id),
       },
@@ -104,7 +103,7 @@ export function useCategoryCommands() {
         shortcut: 'prefix a',
         group: 'Categories',
         shortcutPage: '/categories',
-        panes: entryPanes,
+        panes: chosenCategoryPanes,
         usable: isActive,
         run: () => void archiveWithUndo(chosen!.id),
       },
@@ -114,7 +113,7 @@ export function useCategoryCommands() {
         shortcut: 'prefix a',
         group: 'Categories',
         shortcutPage: '/categories',
-        panes: entryPanes,
+        panes: chosenCategoryPanes,
         usable: Boolean(chosen?.archived) && !parentArchived,
         run: () => void bringBack(chosen!.id),
       },
@@ -124,7 +123,7 @@ export function useCategoryCommands() {
         shortcut: 'prefix x',
         group: 'Categories',
         shortcutPage: '/categories',
-        panes: entryPanes,
+        panes: chosenCategoryPanes,
         usable: isActive && !hasChildren,
         run: () => void deleteWithUndo(chosen!.id),
       },

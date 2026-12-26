@@ -110,7 +110,7 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
     .toEqual(['Cash', 'Savings', 'Card', 'Jar'])
 })
 
-test('opens Wallets with the prefix and w, and lists its keys in the palette and Settings', async ({
+test('opens Wallets with the prefix and w, and lists its keys in the palette and the dialog', async ({
   page,
   app,
 }) => {
@@ -124,8 +124,12 @@ test('opens Wallets with the prefix and w, and lists its keys in the palette and
 
   await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
-  await expect(page.getByText('New wallet')).toBeVisible()
-  await expect(page.getByText('Choose the wallet above, in the list')).toBeVisible()
+  await page.getByRole('button', { name: 'Show' }).click()
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(shortcuts.getByText('New wallet')).toBeVisible()
+  await expect(shortcuts.getByText('Choose the wallet above, in the list')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shortcuts).toBeHidden()
   await page.keyboard.press('Control+b')
   await page.keyboard.press('n')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()

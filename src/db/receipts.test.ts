@@ -180,8 +180,8 @@ describe('the open receipt', () => {
   })
 
   it.each([
-    ['transfer', 'Transfer is only for'],
-    ['correction', 'Correction is only made by counting a wallet.'],
+    ['transfer', 'for a transfer, type $from > $to amount'],
+    ['correction', 'made only by counting a wallet'],
   ])('refuses a line in the category %s and stores nothing', async (categoryId, reason) => {
     await startReceipt(header)
     await expect(addReceiptLine(line({ categoryId }))).rejects.toThrow(reason)
@@ -638,11 +638,9 @@ describe('the lines of a receipt', () => {
     await startReceipt(header)
     const { id } = await addReceiptLine(line())
     await expect(changeTransaction(id, { date: '2026-12-11' })).rejects.toThrow(
-      'The receipt sets the date. Change it in the receipt’s header.',
+      'set on the receipt',
     )
-    await expect(changeTransaction(id, { shopId: null })).rejects.toThrow(
-      'The receipt sets the shop. Change it in the receipt’s header.',
-    )
+    await expect(changeTransaction(id, { shopId: null })).rejects.toThrow('set on the receipt')
     await changeTransaction(id, { date: header.date, shopId: header.shopId, walletId: 'card' })
     expect(await stored()).toMatchObject([
       { date: '2026-12-10', shop_id: 'ak-gaya', wallet_id: 'card', position: 1 },
@@ -846,7 +844,7 @@ describe('a line with an original amount', () => {
     ])
 
     await expect(changeReceiptHeader({ walletId: 'dollars' })).rejects.toThrow(
-      'The original amount cannot be in USD, the currency of the wallet.',
+      'the currency of the wallet',
     )
     expect(await everything()).toEqual(before)
   })

@@ -10,8 +10,7 @@ import { focusWallet } from './utils/focus-wallet'
 import { requestCount } from './utils/request-count'
 import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
 
-/** The panes the chosen wallet is acted on from. */
-const entryPanes = ['list', 'form']
+const chosenWalletPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useWalletCommands() {
@@ -68,7 +67,7 @@ export function useWalletCommands() {
         shortcut: 'prefix m',
         group: 'Wallets',
         shortcutPage: '/wallets',
-        panes: entryPanes,
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: requestCount,
       },
@@ -78,7 +77,7 @@ export function useWalletCommands() {
         shortcut: 'prefix a',
         group: 'Wallets',
         shortcutPage: '/wallets',
-        panes: entryPanes,
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: () => void archiveWithUndo(chosen!),
       },
@@ -88,7 +87,7 @@ export function useWalletCommands() {
         shortcut: 'prefix a',
         group: 'Wallets',
         shortcutPage: '/wallets',
-        panes: entryPanes,
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 1,
         run: () => void bringBack(chosen!),
       },
@@ -98,7 +97,7 @@ export function useWalletCommands() {
         shortcut: 'prefix x',
         group: 'Wallets',
         shortcutPage: '/wallets',
-        panes: entryPanes,
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: () => void deleteWithUndo(chosen!),
       },

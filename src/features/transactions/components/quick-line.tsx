@@ -33,6 +33,7 @@ import {
   lineReader,
   marksOf,
   staysText,
+  type EnteredResult,
 } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useEntered } from '../stores/entered'
@@ -86,7 +87,7 @@ export function QuickLine({
   // What to select, mostly just a cursor, once a text the user did not type is on the screen. On
   // opening too, as a browser puts the cursor of a filled textarea at its start.
   const [placed, setPlaced] = useState({ start: initialText.length, end: initialText.length })
-  const [result, setResult] = useState<{ text: string; why?: string; refused: boolean }>()
+  const [result, setResult] = useState<EnteredResult>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
   const [scrolled, setScrolled] = useState({ top: 0, left: 0 })

@@ -672,7 +672,7 @@ beforeEach(() => {
         amount: oneAmount ?? amountIn ?? into.amount,
       }
       if (left.walletId === came.walletId) {
-        return Promise.reject(new IntegrityError('A transfer is between two different wallets.'))
+        return Promise.reject(new IntegrityError('a transfer is between two different wallets'))
       }
       const shared = { ...(date && { date }), ...(note !== undefined && { note }) }
       const ofHalf = { ...shared, ...(tagIds && { tagIds: JSON.stringify(tagIds) }) }
@@ -1102,7 +1102,7 @@ describe('entering a line', () => {
 
     await user.type(quickLine(), '20{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain('Nothing saved. No USD rate on 18 Dec')
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved: No USD rate on 18 Dec')
     expect(quickLine()).toHaveProperty('value', '20')
   })
 
@@ -2124,6 +2124,20 @@ describe('suggestions', () => {
     expect(screen.getByRole('status').textContent).toContain('Another item already has this name.')
     expect(quickLine()).toHaveProperty('value', '5 mango')
   })
+
+  it('say so when creating the item fails', async () => {
+    addItem.mockRejectedValue(new Error('the disk is full'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Nothing saved: could not create the item',
+    )
+    expect(screen.getByRole('status').textContent).not.toContain('could not create the item.')
+  })
 })
 
 describe('people', () => {
@@ -2588,7 +2602,7 @@ describe('a product', () => {
     expect(hasFocus(itemField())).toBe(true)
     expect(itemField().value).toBe('')
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('alert').textContent).toBe('Type the item it belongs to.')
+    expect(screen.getByRole('alert').textContent).toBe('needs an item')
     await user.keyboard('wash')
     expect(options()).toEqual(['Washing powder', 'Create item “wash”'])
     await user.keyboard('{Enter}')
@@ -3484,7 +3498,7 @@ describe('several lines', () => {
     await user.keyboard('{Enter}')
 
     expect(textarea().value).toBe(joined('2 $card', '/mango 3 '))
-    expect(statusText()).toBe('1 saved, 2 left. No USD rate on 18 Dec')
+    expect(statusText()).toBe('1 saved, 2 left: No USD rate on 18 Dec')
   })
 
   it('select the piece of the first one that stayed, which "Reads as" follows', async () => {
@@ -6353,7 +6367,7 @@ describe('the details pane', () => {
 
   it('shows why "to finish" cannot be cleared when there is no category', async () => {
     changeTransaction.mockRejectedValue(
-      new IntegrityError('“To finish” can be cleared only with a category.'),
+      new IntegrityError('“to finish” can be cleared only with a category'),
     )
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -6362,7 +6376,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
-      'no · “To finish” can be cleared only with a category.',
+      'no · “to finish” can be cleared only with a category',
     )
   })
 
@@ -6572,7 +6586,7 @@ describe('the details of a correction', () => {
   })
 
   it('keep a refused category in the row, and take another one with the amount unchanged', async () => {
-    const reason = 'This correction is money out, so it needs an expense category.'
+    const reason = 'a correction of money out needs an expense category'
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Correction/)
@@ -6717,7 +6731,7 @@ describe('the details of a transfer', () => {
     expect(rowOf(today, /Cash → Safe/)).toBeTruthy()
 
     await user.keyboard('{Enter}Cash{Enter}')
-    expect(text('To')).toBe('Cash · A transfer is between two different wallets.')
+    expect(text('To')).toBe('Cash · a transfer is between two different wallets')
     expect(current()).toBe(valueOf('To'))
     // Editing it again starts from what was refused.
     await user.keyboard('{Enter}')
@@ -6913,7 +6927,7 @@ describe('a transfer in the grid', () => {
 
     await user.keyboard('lll{Enter}> $cash{Enter}')
     expect(selectedCell().textContent).toBe('> $Cash')
-    expect(screen.getByText('Not kept: A transfer is between two different wallets.')).toBeTruthy()
+    expect(screen.getByText('Not kept: a transfer is between two different wallets')).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit more' })).toHaveProperty('value', '> $Cash')
     await user.keyboard('$safe > $card fee:5{Enter}')
@@ -7002,6 +7016,17 @@ describe('a transfer in the grid', () => {
       '−7.00 TMT',
       'Fri, 18 Dec 2026',
     ])
+  })
+
+  it('says so when keeping a cell fails', async () => {
+    const user = await entered('$cash > $card 520')
+    await prefix(user, '2')
+    changeTransfer.mockRejectedValueOnce(new Error('the disk is full'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await user.keyboard('lll{Enter}> $safe{Enter}')
+
+    expect(screen.getByText('Not kept: could not save the change')).toBeTruthy()
   })
 
   it('gives up a note that the details refused once a folded More is kept', async () => {

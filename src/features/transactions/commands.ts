@@ -38,9 +38,7 @@ import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-act
 import { repeatRow } from './utils/repeat-row'
 import { askForAll, askForChange, dropSelection, leaveSelection } from './utils/select-rows'
 
-/** The panes that show the current transaction. */
-const transactionPanes = ['list', 'details', 'add']
-/** The panes a selection is acted on from. */
+const currentTransactionPanes = ['list', 'details', 'add']
 const selectionPanes = ['list', 'selection']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
@@ -71,26 +69,26 @@ export function useTransactionsCommands() {
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const selecting = useSelection((state) => state.ids.length > 0)
-  const activePane = usePaneStore((state) => state.activeNumber)
+  const activePaneNumber = usePaneStore((state) => state.activeNumber)
   const isDesktop = useDesktop()
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
-  const inForm = activePane === 2 && searchFormOpen
+  const inForm = activePaneNumber === 2 && searchFormOpen
   const shows = rightPane({
     searchFormOpen,
     isSelecting: selecting,
     hasChosen: chosenId !== undefined,
   })
-  const inGrid = onPage && activePane === 2 && shows === 'add'
+  const inGrid = onPage && activePaneNumber === 2 && shows === 'add'
   // In the list it is the row with the keyboard, which is another one once the chosen one has left.
   const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
-  const currentId = onPage && activePane === 1 ? idInList : chosenId
+  const currentId = onPage && activePaneNumber === 1 ? idInList : chosenId
   // The page shows what is current, but not while the list waits for the matches of a search, which
   // may leave it out.
   const canDeleteCurrent =
-    onPage && currentId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
+    onPage && currentId !== undefined && activePaneNumber !== 3 && !inForm && !selecting && !toList
   // In pane 2 the form or the selection covers the details of the chosen one.
-  const isCovered = activePane === 2 && ['advanced search', 'selection'].includes(shows)
+  const isCovered = activePaneNumber === 2 && ['advanced search', 'selection'].includes(shows)
   const shownId = currentId ?? (inGrid ? gridRowId : undefined)
   const targetId = isCovered ? undefined : shownId
   const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
@@ -221,7 +219,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix k',
         group: 'Transactions',
         shortcutPage: '/',
-        panes: transactionPanes,
+        panes: currentTransactionPanes,
         usable: Boolean(continuable),
         run: () => {
           goToList()
@@ -234,7 +232,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix o',
         group: 'Transactions',
         shortcutPage: '/',
-        panes: transactionPanes,
+        panes: currentTransactionPanes,
         usable: inReceiptId !== undefined,
         run: () => {
           goToList()
@@ -248,7 +246,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix p',
         group: 'Transactions',
         shortcutPage: '/',
-        panes: transactionPanes,
+        panes: currentTransactionPanes,
         usable: addableId !== undefined,
         run: () => {
           goToList()
@@ -339,7 +337,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix x',
         group: 'Transactions',
         shortcutPage: '/',
-        panes: transactionPanes,
+        panes: currentTransactionPanes,
         usable: canDeleteCurrent,
         run: () => deleteCurrent(currentId!),
       },

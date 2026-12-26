@@ -31,6 +31,10 @@ type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'al
 
 /** Letters and brackets are read by key position when the layout isn't Latin, so "t" also works in Russian. */
 function pressedKey({ key, code, shiftKey }: KeyInput) {
+  // French AZERTY types it on the key of M, and Dvorak on the key of the left bracket.
+  if (key === '?') {
+    return key
+  }
   const bracket = { BracketLeft: '[', BracketRight: ']' }[code]
   if (bracket) {
     return bracket

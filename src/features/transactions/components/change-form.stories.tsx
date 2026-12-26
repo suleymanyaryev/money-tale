@@ -79,13 +79,13 @@ export const UnknownName = meta.story({
 
 export const Refused = meta.story({
   beforeEach: () => {
-    const debt = 'A debt transaction stays in Debt. Delete it and type a new line.'
+    const debt = 'a debt transaction stays in Debt'
     mocked(changeMany).mockResolvedValue({
       changed: [],
       refusals: [
         { id: 'lent', reason: debt },
         { id: 'lent-more', reason: debt },
-        { id: 'out', reason: 'A transfer has no category to change.' },
+        { id: 'out', reason: 'a transfer has no category' },
       ],
     })
   },

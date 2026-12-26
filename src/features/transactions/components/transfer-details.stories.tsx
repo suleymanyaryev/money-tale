@@ -81,14 +81,14 @@ export const ARefusedWallet = meta.story({
       rejected: {
         'out:from': {
           text: 'Home Balance',
-          reason: 'A transfer is between two different wallets.',
+          reason: 'a transfer is between two different wallets',
         },
       },
     })
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByText('Home Balance · A transfer is between two different wallets.'),
+      canvas.getByText('Home Balance · a transfer is between two different wallets'),
     ).toBeVisible()
   },
 })

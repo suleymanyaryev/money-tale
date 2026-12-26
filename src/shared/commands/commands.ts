@@ -57,7 +57,6 @@ export const allCommands = (groups: CommandState['groups']) => [...groups.values
 export const usableCommands = (groups: CommandState['groups']) =>
   allCommands(groups).filter(({ usable }) => usable !== false)
 
-/** For the keys after the prefix: false for a pane key while none of its panes is the active one. */
 export const worksInPane = ({ panes }: Command, activePane: string | undefined) =>
   !panes || panes.some((pane) => pane === activePane)
 

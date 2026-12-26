@@ -250,13 +250,13 @@ export const ACorrectionWithALongReason = meta.story({
       rejected: {
         'a:category': {
           text: 'Salary',
-          reason: 'This correction is money out, so it needs an expense category.',
+          reason: 'a correction of money out needs an expense category',
         },
       },
     })
   },
   play: async ({ canvas }) => {
-    const refused = canvas.getByText(/^Salary · This correction/)
+    const refused = canvas.getByText(/^Salary · a correction/)
     await expect(refused).toBeVisible()
     await expect(refused.scrollWidth).toBe(refused.clientWidth)
   },

@@ -43,6 +43,6 @@ export const WithItemSuggestions = meta.story({
 export const NoItemTyped = meta.story({
   play: async ({ canvas }) => {
     await userEvent.type(canvas.getByRole('textbox'), '{Enter}')
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Type the item it belongs to.')
+    await expect(canvas.getByRole('alert')).toHaveTextContent('needs an item')
   },
 })

@@ -94,14 +94,9 @@ export const unitNamed = (units: Unit[], name: string) =>
 
 const sizeExample = 'such as (40 item)'
 
-/**
- * One space at most between the parts. With `help`, a unit that is not there is named and `help`
- * says what to do about it.
- */
 export function readSize(
   text: string,
   units: Unit[],
-  help?: string,
 ): { ok: true; size: Omit<UnitAndSize, 'unitId'> } | { ok: false; reason: string } {
   if (!text.endsWith(')')) {
     return { ok: false, reason: `needs a closing ), ${sizeExample}` }
@@ -120,7 +115,7 @@ export function readSize(
   const unit = unitNamed(units, name)
   return unit
     ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
-    : { ok: false, reason: help ? `No unit “${name}”. ${help}` : `no unit “${name}”` }
+    : { ok: false, reason: `no unit “${name}”` }
 }
 
 export const whyNoSize = ({ id }: Unit) =>

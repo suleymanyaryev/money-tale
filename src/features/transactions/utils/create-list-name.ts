@@ -35,6 +35,6 @@ async function createdOrRefused(
       return { refusal: error.message }
     }
     console.error(`Could not create the ${noun}`, error)
-    return { refusal: `Could not create the ${noun}.` }
+    return { refusal: `could not create the ${noun}` }
   }
 }

@@ -99,13 +99,13 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await command(page, 'delete category')
   await expect(row(page, 'Other expense')).toBeHidden()
 
-  // The page's key is listed in Settings, and the commands in the palette.
+  // The page's key is listed in the shortcuts dialog, and the commands in the palette.
   await page.keyboard.press('Control+b')
-  await page.keyboard.press('s')
-  await expect(page.getByText('New category')).toBeVisible()
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press('c')
-  await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
+  await page.keyboard.press('?')
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(shortcuts.getByText('New category')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shortcuts).toBeHidden()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('category')
   await expect(page.getByRole('option', { name: /New category/ })).toBeVisible()

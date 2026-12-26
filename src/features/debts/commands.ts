@@ -10,8 +10,7 @@ import { useChosenPerson } from './stores/chosen-person'
 import { openForgive } from './utils/open-forgive'
 import { openSettle } from './utils/open-settle'
 
-/** The panes the chosen person is acted on from. */
-const entryPanes = ['list', 'form']
+const chosenPersonPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useDebtsCommands() {
@@ -32,7 +31,7 @@ export function useDebtsCommands() {
         shortcut: 'prefix p',
         group: 'Debts',
         shortcutPage: '/debts',
-        panes: entryPanes,
+        panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
         run: () => first && wallets && openSettle(first.personId, first, wallets),
       },
@@ -42,7 +41,7 @@ export function useDebtsCommands() {
         shortcut: 'prefix f',
         group: 'Debts',
         shortcutPage: '/debts',
-        panes: entryPanes,
+        panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
         run: () => first && wallets && openForgive(first.personId, first.currency, wallets),
       },
@@ -52,7 +51,7 @@ export function useDebtsCommands() {
         shortcut: 'prefix j',
         group: 'Debts',
         shortcutPage: '/debts',
-        panes: entryPanes,
+        panes: chosenPersonPanes,
         usable: hasPerson,
         run: () => void navigate({ to: '/lists/people', search: { person: chosen } }),
       },

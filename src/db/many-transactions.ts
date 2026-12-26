@@ -205,13 +205,13 @@ async function changedSingle(
   change: ManyChange,
 ): Promise<ChangedSingle[]> {
   if (!old) {
-    throw new IntegrityError('The transaction no longer exists.')
+    throw new IntegrityError('the transaction no longer exists')
   }
   if (holds(old, change)) {
     return []
   }
   if (old.row.transfer_id) {
-    throw new IntegrityError('A fee follows its transfer.')
+    throw new IntegrityError('a fee follows its transfer')
   }
   assertAsReceiptSets(old.row, change)
   if (change.walletId) {
@@ -263,14 +263,14 @@ const withOne = (ids: string[], added: string | undefined, removed: string | und
   added ? [...ids, added] : ids.filter((id) => id !== removed)
 
 const neverOnTransfer: [keyof ManyChange, string][] = [
-  ['categoryId', 'A transfer has no category to change.'],
-  ['walletId', 'A transfer is between two wallets. Change them in its details.'],
-  ['itemId', 'A transfer has no item.'],
-  ['addPersonId', 'A transfer has no people.'],
-  ['eventId', 'A transfer has no event.'],
-  ['shopId', 'A transfer has no shop.'],
-  ['periodStart', 'A transfer has no period.'],
-  ['toFinish', 'A transfer has no “to finish” mark.'],
+  ['categoryId', 'a transfer has no category'],
+  ['walletId', 'a transfer is between two wallets'],
+  ['itemId', 'a transfer has no item'],
+  ['addPersonId', 'a transfer has no person'],
+  ['eventId', 'a transfer has no event'],
+  ['shopId', 'a transfer has no shop'],
+  ['periodStart', 'a transfer has no period'],
+  ['toFinish', 'a transfer has no ? mark'],
 ]
 
 function assertHeldByTransfer(change: ManyChange) {
@@ -286,7 +286,7 @@ async function assertSameCurrency(tx: WriteTx, oldId: string, id: string) {
   const wallet = await readWallet(tx, id)
   if (wallet.currency !== currency) {
     throw new IntegrityError(
-      `“${wallet.name}” is in ${wallet.currency}, and the amount is in ${currency}.`,
+      `“${wallet.name}” is in ${wallet.currency}, and the amount is in ${currency}`,
     )
   }
 }

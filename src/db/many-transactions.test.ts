@@ -304,11 +304,11 @@ describe('changing the category of many', () => {
     expect(await changeMany([taxi.id, out.id, into.id, lent.id], food)).toEqual({
       changed: [],
       refusals: [
-        { id: out.id, reason: 'A transfer has no category to change.' },
-        { id: into.id, reason: 'A transfer has no category to change.' },
+        { id: out.id, reason: 'a transfer has no category' },
+        { id: into.id, reason: 'a transfer has no category' },
         {
           id: lent.id,
-          reason: 'A debt transaction stays in Debt. Delete it and type a new line.',
+          reason: 'a debt transaction stays in Debt',
         },
       ],
     })
@@ -318,11 +318,11 @@ describe('changing the category of many', () => {
   it('has a fee refuse for its transfer when that is given, and for itself when it is alone', async () => {
     const { out, fee } = await withFee()
     expect(await refusalsOf([fee!.id])).toEqual([
-      { id: fee!.id, reason: 'A fee follows its transfer.' },
+      { id: fee!.id, reason: 'a fee follows its transfer' },
     ])
     expect(await refusalsOf([fee!.id, out.id])).toEqual([
-      { id: fee!.id, reason: 'A transfer has no category to change.' },
-      { id: out.id, reason: 'A transfer has no category to change.' },
+      { id: fee!.id, reason: 'a transfer has no category' },
+      { id: out.id, reason: 'a transfer has no category' },
     ])
   })
 
@@ -331,8 +331,8 @@ describe('changing the category of many', () => {
     const lost = await correction(-700)
     const refund = await addTransaction(draft('money back', { refund: true }))
     expect(await refusalsOf([found, lost, refund.id], 'salary')).toEqual([
-      { id: lost, reason: 'This correction is money out, so it needs an expense category.' },
-      { id: refund.id, reason: 'A refund needs an expense category.' },
+      { id: lost, reason: 'a correction of money out needs an expense category' },
+      { id: refund.id, reason: 'a refund needs an expense category' },
     ])
 
     expect(await refusalsOf([found, lost, refund.id])).toEqual([])
@@ -357,7 +357,7 @@ describe('changing the category of many', () => {
     await deleteMany([id])
     const [refusal] = await refusalsOf([id])
     expect(refusal!.id).toBe(id)
-    expect(refusal!.reason).toMatch(/^The transaction no longer exists/)
+    expect(refusal!.reason).toBe('the transaction no longer exists')
   })
 
   it('changes a line of a receipt', async () => {
@@ -515,7 +515,7 @@ describe('changing the other fields of many', () => {
     const marked = await addTransaction(draft('marked', { toFinish: true }))
     const bare = await addTransaction(draft('bare', { categoryId: null }))
     expect(await reasons([marked.id, bare.id], { toFinish: false })).toEqual([
-      '“To finish” can be cleared only with a category.',
+      '“to finish” can be cleared only with a category',
     ])
     expect(await reasons([marked.id], { toFinish: false })).toEqual([])
     expect(await rowsOf(marked.id)).toMatchObject([{ to_finish: 0 }])
@@ -553,7 +553,7 @@ describe('changing the other fields of many', () => {
   it('refuses a wallet of another currency, also for a debt', async () => {
     const { id } = await addTransaction(draft('fare'))
     const lent = await debt()
-    const reason = '“Dollars” is in USD, and the amount is in TMT.'
+    const reason = '“Dollars” is in USD, and the amount is in TMT'
     expect(await reasons([id, lent.id], { walletId: 'usd' })).toEqual([reason, reason])
   })
 
@@ -601,18 +601,14 @@ describe('changing the other fields of many', () => {
   })
 
   it.each<[string, ManyChange, string]>([
-    ['category', { categoryId: 'food' }, 'A transfer has no category to change.'],
-    [
-      'wallet',
-      { walletId: 'home' },
-      'A transfer is between two wallets. Change them in its details.',
-    ],
-    ['item', { itemId: 'tea' }, 'A transfer has no item.'],
-    ['people', { addPersonId: 'son' }, 'A transfer has no people.'],
-    ['event', { eventId: 'trip' }, 'A transfer has no event.'],
-    ['shop', { shopId: 'bazaar' }, 'A transfer has no shop.'],
-    ['period', { periodStart: '2026-10', periodEnd: '2026-10' }, 'A transfer has no period.'],
-    ['mark', { toFinish: true }, 'A transfer has no “to finish” mark.'],
+    ['category', { categoryId: 'food' }, 'a transfer has no category'],
+    ['wallet', { walletId: 'home' }, 'a transfer is between two wallets'],
+    ['item', { itemId: 'tea' }, 'a transfer has no item'],
+    ['people', { addPersonId: 'son' }, 'a transfer has no person'],
+    ['event', { eventId: 'trip' }, 'a transfer has no event'],
+    ['shop', { shopId: 'bazaar' }, 'a transfer has no shop'],
+    ['period', { periodStart: '2026-10', periodEnd: '2026-10' }, 'a transfer has no period'],
+    ['mark', { toFinish: true }, 'a transfer has no ? mark'],
   ])('refuses %s on a transfer, by any of its rows', async (_name, change, reason) => {
     const { out, into, fee } = await withFee()
     expect(await reasons([out.id], change)).toEqual([reason])
@@ -634,26 +630,22 @@ describe('changing the other fields of many', () => {
     { addPersonId: 'son' },
   ])('refuses %j on a fee found alone', async (change) => {
     const { fee } = await withFee()
-    expect(await reasons([fee!.id], change)).toEqual(['A fee follows its transfer.'])
+    expect(await reasons([fee!.id], change)).toEqual(['a fee follows its transfer'])
   })
 
   it.each<[string, ManyChange, string]>([
-    [
-      'category',
-      { categoryId: 'food' },
-      'A debt transaction stays in Debt. Delete it and type a new line.',
-    ],
-    ['item', { itemId: 'tea' }, 'A debt transaction has no item.'],
-    ['another person', { addPersonId: 'ali' }, 'A debt transaction has exactly one person.'],
-    ['no person', { removePersonId: 'son' }, 'A debt transaction has exactly one person.'],
-    ['event', { eventId: 'trip' }, 'A debt transaction has no event.'],
-    ['shop', { shopId: 'bazaar' }, 'A debt transaction has no shop.'],
+    ['category', { categoryId: 'food' }, 'a debt transaction stays in Debt'],
+    ['item', { itemId: 'tea' }, 'a debt transaction has no item'],
+    ['another person', { addPersonId: 'ali' }, 'a debt transaction has exactly one person'],
+    ['no person', { removePersonId: 'son' }, 'a debt transaction has exactly one person'],
+    ['event', { eventId: 'trip' }, 'a debt transaction has no event'],
+    ['shop', { shopId: 'bazaar' }, 'a debt transaction has no shop'],
     [
       'period',
       { periodStart: '2026-10', periodEnd: '2026-10' },
-      'A debt transaction has no period.',
+      'a debt transaction has no period',
     ],
-    ['mark', { toFinish: true }, 'A debt transaction has no “to finish” mark.'],
+    ['mark', { toFinish: true }, 'a debt transaction has no ? mark'],
   ])('refuses %s on a debt transaction', async (_name, change, reason) => {
     const { id } = await debt()
     expect(await reasons([id], change)).toEqual([reason])
@@ -676,13 +668,9 @@ describe('changing the other fields of many', () => {
   })
 
   it.each<[string, ManyChange, string]>([
-    [
-      'date',
-      { date: '2026-12-03' },
-      'The receipt sets the date. Change it in the receipt’s header.',
-    ],
-    ['shop', { shopId: 'bazaar' }, 'The receipt sets the shop. Change it in the receipt’s header.'],
-    ['no shop', { shopId: null }, 'The receipt sets the shop. Change it in the receipt’s header.'],
+    ['date', { date: '2026-12-03' }, 'set on the receipt'],
+    ['shop', { shopId: 'bazaar' }, 'set on the receipt'],
+    ['no shop', { shopId: null }, 'set on the receipt'],
   ])('refuses %s on a line of a receipt', async (_name, change, reason) => {
     const [line] = await receipt('tea')
     const { id } = await addTransaction(full('a'))
@@ -778,9 +766,7 @@ describe('changing the other fields of many', () => {
   it('keeps nothing of a transfer when another row refuses', async () => {
     const { out } = await withFee()
     const [line] = await receipt('tea')
-    expect(await reasons([out.id, line!], { date: '2026-12-03' })).toEqual([
-      'The receipt sets the date. Change it in the receipt’s header.',
-    ])
+    expect(await reasons([out.id, line!], { date: '2026-12-03' })).toEqual(['set on the receipt'])
   })
 
   it.each<[string, ManyChange, () => Promise<unknown>]>([

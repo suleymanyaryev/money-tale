@@ -78,12 +78,15 @@ describe('matchesShortcut', () => {
     expect(matchesShortcut(press('|', 'Backslash', { shiftKey: true }), '\\')).toBe(false)
   })
 
-  it('matches the question mark typed on a US or a Russian layout, and Shift with the slash key', () => {
+  it('matches a typed question mark on any layout, and Shift with the slash key in Russian', () => {
     expect(matchesShortcut(press('?', 'Slash', { shiftKey: true }), '?')).toBe(true)
     expect(matchesShortcut(press('?', 'Digit7', { shiftKey: true }), '?')).toBe(true)
     expect(matchesShortcut(press(',', 'Slash', { shiftKey: true }), '?')).toBe(true)
     expect(matchesShortcut(press('/', 'Slash'), '?')).toBe(false)
     expect(matchesShortcut(press('.', 'Slash'), '?')).toBe(false)
+    // French AZERTY types it on the key of M, and Dvorak on the key of the left bracket.
+    expect(matchesShortcut(press('?', 'KeyM', { shiftKey: true }), '?')).toBe(true)
+    expect(matchesShortcut(press('?', 'BracketLeft', { shiftKey: true }), '?')).toBe(true)
     // Dvorak has z on the slash key.
     expect(matchesShortcut(press('Z', 'Slash', { shiftKey: true }), '?')).toBe(false)
   })
