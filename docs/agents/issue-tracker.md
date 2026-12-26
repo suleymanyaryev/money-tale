@@ -10,6 +10,7 @@ The exception is the GitHub milestone `v1`, with one issue per file in `docs/mil
 - The spec is `.scratch/<feature-slug>/spec.md`
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file
+- Each acceptance criterion is walked through the code as it is today before the ticket is saved; one whose starting state cannot happen is rewritten
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 ## When a skill says "publish to the issue tracker"

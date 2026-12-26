@@ -103,9 +103,9 @@ export function QuickLine({
   const nothingEntered = useEntered((state) => state.ids.length === 0)
   const offersExamples = nothingEntered && !receipt && text === ''
   const examplesRef = useButtonCommand<HTMLButtonElement>(examplesKey, offersExamples)
-  // An exception to the rule on useMemo: the reader holds the readings from one render to the
-  // next, so that a key press reads one line and not all of them, and the compiler does not keep
-  // it. A list or a setting that changes gives a new one.
+  // The reader holds the readings from one render to the next, so that a key press reads one line
+  // and not all of them, and the compiler does not keep it. A list or a setting that changes gives
+  // a new one.
   const { read, readAll } = useMemo(() => {
     const readOne = (line: string) =>
       readQuickLine({

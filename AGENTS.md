@@ -27,7 +27,7 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 - Plain over clever; match the surrounding code.
 - No handling for rare edge cases the project ignores elsewhere.
 - No features, options or configurability the spec doesn't ask for.
-- React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, never for speed.
+- React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, or to keep an object that holds state from one render to the next (a cache); the compiler keeps neither. Never for speed alone.
 - Style with Tailwind utility classes. Write CSS by hand only when Tailwind has no way to do it.
 
 ## Comments
@@ -38,7 +38,7 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 
 ## Node and Bun
 
-Node and Bun are installed with mise, and `mise.toml` sets their versions. Other copies may come first on the `PATH`, so before the first `node`, `pnpm` or `bun` command of a session, check that `node --version` and `bun --version` match `mise.toml`. If one does not match or is not found, run commands through mise, for example `mise exec -- pnpm check`. If mise says a version is missing, run `mise install`.
+Node and Bun are installed with mise, and `mise.toml` sets their versions. Other copies may come first on the `PATH`, so before the first `node`, `pnpm` or `bun` command of a session, check that `node --version` and `bun --version` match `mise.toml`. If one does not match or is not found, run commands through mise, for example `mise exec -- pnpm check`. If mise says a version is missing, run `mise install`. A new worktree has no `node_modules`: run `pnpm install --frozen-lockfile` first.
 
 ## Checks
 
@@ -73,6 +73,8 @@ Write many unit tests, some integration tests on real SQLite (`src/db/test-db.ts
 
 Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual states. A feature component gets stories only when it has several visual states. Stories fail `pnpm check` on accessibility problems, so give icon-only buttons a name.
 
+Story tests pass on a screen that looks wrong. After changing how a component looks, run `pnpm story:shot <part of the story id> [width]` and read the light and dark pictures it prints the paths of.
+
 ## Data
 
 - Money is whole minor units, never floating point.
@@ -87,6 +89,10 @@ Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual s
 ### Issue tracker
 
 Issues and specs live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Grilling
+
+A grilling ends only after each acceptance criterion is walked through the settled decisions as one concrete scenario: what is typed, where the cursor is, what shows.
 
 ### Domain docs
 
