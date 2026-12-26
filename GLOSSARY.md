@@ -119,6 +119,10 @@ _Avoid_: Preference, option.
 A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
 _Avoid_: Preference, local setting.
 
+**Profile**:
+One separate set of data on a device, with a name and an optional password. Profiles share nothing; a **Wallet** belongs to one profile.
+_Avoid_: Account, user, workspace
+
 **Backup**:
 One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot

@@ -23,7 +23,7 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Search, edit, delete, change many at once | Automatic backup, a password on the backup |
 | Price history | Saved reports and the other report extras |
 | Reports | The iOS and desktop apps |
-| Backup, restore, CSV export | |
+| Backup, restore, CSV export | Profiles, each with an optional password |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
@@ -577,7 +577,7 @@ Stories:
 
 Rules:
 
-- A backup is one readable JSON file with every table and the data settings, named like `money-tale-2026-12-20.json`. It has no password.
+- A backup is one readable JSON file with every table and the data settings, named like `money-tale-2026-12-20.json`. It has no password, except the backup of a **Profile** that has one (see [Profiles](#profiles)).
 - It never holds the scanning key or receipt photos.
 - Restore replaces everything on the device. Nothing is merged.
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
@@ -691,6 +691,34 @@ Data settings travel in a backup and are restored. Device settings stay on the d
 - Restoring a laptop backup on the phone is the way to look at the data on the phone. It is a one-way copy that goes stale.
 - There is no phone quick add, no phone "to finish" inbox and no scanning on the phone in version 1. They come with sync.
 
+## Profiles
+
+Not in version 1.
+
+Stories:
+
+- I can keep separate sets of data on one device, such as my real money and a copy for trying things out.
+- I can put a password on a profile, so that someone who gets to my laptop cannot read it.
+- I can leave a profile with one button.
+
+Rules:
+
+- A **Profile** is one separate set of data: its own wallets, transactions, lists and settings. Profiles share nothing.
+- When the app opens, it shows the profiles to choose from. When there is none, it asks to create one.
+- A new profile takes a name, which is required, and a password, which is optional. Nothing else is asked.
+- After a profile is created the app opens as on a first start: it asks for the main currency or a backup to restore.
+- Data entered before profiles existed becomes a profile named "Main" with no password.
+- The password is typed twice and can be of any length. The app warns that a forgotten password loses the data: there is no way back in except a backup.
+- The data of a profile with a password is encrypted on the device at all times. The password only unlocks it while the profile is open. It is a guard against someone at the laptop, also one who looks into the browser's storage.
+- Choosing a profile with a password asks for the password. A wrong one opens nothing.
+- A password cannot be added, changed or removed later. To protect existing data, create a new profile with a password, restore a backup into it, and delete the old profile.
+- Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the choice of profiles. A tab that the browser reopens may come back unlocked; "Exit" is the sure way to lock.
+- "Exit" closes the profile and goes back to the choice of profiles, in every tab that has this profile open.
+- Two tabs can have different profiles open.
+- A profile is renamed and deleted where profiles are chosen, never from inside an open profile. Deleting asks for a typed confirmation.
+- The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
+- The backup of a profile with a password is protected by the same password, also the **Safety copy**. Restoring such a file asks for its password. The backup of a profile without a password stays a readable file.
+
 ## Later versions
 
 None of these changes what version 1 stores; each only adds to it.
@@ -702,7 +730,8 @@ None of these changes what version 1 stores; each only adds to it.
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
-| Backup | Automatic backup to a chosen folder, a password on the file, photos in the backup. |
+| Profiles | Separate sets of data on one device, each with an optional password. See [Profiles](#profiles). After that: unlocking with a passkey, locking after some idle minutes, adding or changing a password. |
+| Backup | Automatic backup to a chosen folder, a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |
 | Products | Barcode, shop article number, a brand list. |
