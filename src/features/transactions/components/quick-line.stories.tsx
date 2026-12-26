@@ -1,4 +1,4 @@
-import { expect, mocked, screen, userEvent } from 'storybook/test'
+import { expect, mocked, screen, userEvent, waitFor } from 'storybook/test'
 import { useLiveQuery } from '@/db/use-live-query'
 import preview from '../../../../.storybook/preview'
 import type { Purchase } from '../logic/last-price'
@@ -376,5 +376,78 @@ export const LastPriceOnTheSecondLine = meta.story({
     // Lines are 24px high.
     await expect(hint.top).toBeGreaterThan(top + 24)
     await expect(hint.bottom).toBeLessThan(top + 72)
+  },
+})
+
+const marked = 'potato 4\n/mango 12\n/taxi 20\npowder\n/taxi '
+
+/** The lines with a sign in the gutter, counted from 0. Lines are 24px high, under a 1px edge and 9px of padding. */
+const signedLines = (input: HTMLElement) =>
+  screen
+    .getAllByText('!')
+    .map((sign) =>
+      Math.floor((sign.getBoundingClientRect().top - input.getBoundingClientRect().top - 10) / 24),
+    )
+
+export const MarkedLines = meta.story({
+  args: { initialText: marked },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Enter saves 2 lines · lines 2 and 4 will stay',
+    )
+    // The last line has no amount either, but it is the one being typed.
+    await expect(signedLines(input)).toEqual([1, 3])
+    const piece = canvas.getByText('/mango').getBoundingClientRect()
+    await expect(piece.left).toBe(input.getBoundingClientRect().left + 29)
+  },
+})
+
+export const MarkedLinesOnAPhone = meta.story({
+  args: { initialText: marked },
+  globals: { viewport: { value: 'mobile2' } },
+  decorators: [(Story) => <div className="w-[390px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    await expect(signedLines(canvas.getByRole('textbox', { name: 'Quick line' }))).toEqual([1, 3])
+  },
+})
+
+export const MarksFollowTheScrolling = meta.story({
+  args: {
+    initialText: [
+      ...Array.from({ length: 10 }, (_, at) => `/taxi ${at + 1}`),
+      'a name that goes on well past the right edge of the quick line 11 /nosuch',
+      '/taxi 12',
+    ].join('\n'),
+  },
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'Quick line' })
+    input.scrollTo(input.scrollWidth, input.scrollHeight)
+    await expect(Math.min(input.scrollLeft, input.scrollTop)).toBeGreaterThan(0)
+    const field = input.getBoundingClientRect()
+    await waitFor(async () => {
+      // The last line but one, with the last at the foot of the quick line.
+      const fromFoot = field.bottom - canvas.getByText('!').getBoundingClientRect().top
+      await expect(fromFoot).toBeGreaterThan(24)
+      await expect(fromFoot).toBeLessThan(72)
+      const piece = canvas.getByText('/nosuch').getBoundingClientRect()
+      await expect(piece.right).toBeLessThanOrEqual(field.right)
+      await expect(piece.right).toBeGreaterThan(field.right - 40)
+    })
+  },
+})
+
+export const MarksStopBeforeTheChip = meta.story({
+  args: {
+    initialText: 'a name that goes on well past the chip 11 /nosuch\npotato x2 pack ',
+  },
+  beforeEach: purchased({}),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Tab 300.00' })).toBeVisible()
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    const textEnds = input.getBoundingClientRect().left + input.clientLeft + input.clientWidth
+    // What cuts the wavy line, where the quick line cuts its text.
+    const cut = canvas.getByText('/nosuch').parentElement!.parentElement!.getBoundingClientRect()
+    await expect(cut.right).toBeLessThanOrEqual(textEnds)
   },
 })

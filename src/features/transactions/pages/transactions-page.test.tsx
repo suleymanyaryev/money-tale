@@ -1485,10 +1485,11 @@ describe('the Reads as box', () => {
 
     await user.type(quickLine(), '/mango 20 $bank')
 
-    const mango = screen.getByText('/mango')
+    // The mark over the quick line holds the piece too, for its place.
+    const mango = screen.getByText('/mango', { selector: 'b' })
     expect(mango.parentElement?.textContent).toContain('No category “mango”')
     expect(mango.parentElement?.className).toContain('text-danger')
-    expect(screen.getByText('$bank')).toBeTruthy()
+    expect(screen.getByText('$bank', { selector: 'b' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Reads as' }).contains(mango)).toBe(false)
     expect(screen.getByRole('status').textContent).toContain('Enter saves')
     expect(box().getByText('cannot be read')).toBeTruthy()
@@ -3262,6 +3263,38 @@ describe('several lines', () => {
     expect(statusText()).toBe(
       'Nothing saved. No category “mango”. Categories are added on the Categories page.',
     )
+  })
+
+  it('say before Enter which of them will stay, and those are the ones left', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    const newLine = '{Shift>}{Enter}{/Shift}'
+
+    await user.type(quickLine(), `/taxi 1${newLine}/mango 2${newLine}/taxi${newLine}/taxi 4`)
+
+    expect(statusText()).toBe('Enter saves 2 lines · lines 2 and 3 will stay')
+    await user.keyboard('{Enter}')
+    expect(savedAmounts()).toEqual([100, 400])
+    expect(textarea().value).toBe(joined('/mango 2', '/taxi'))
+    // Enter selected the piece that cannot be read.
+    await user.keyboard('/taxi')
+    expect(statusText()).toBe('Enter saves 1 line · line 2 will stay')
+  })
+
+  it('are all marked when an entering leaves them, also the one that gets the cursor', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    const newLine = '{Shift>}{Enter}{/Shift}'
+
+    await user.type(quickLine(), `/taxi${newLine}/taxi 1${newLine}/taxi`)
+    expect(screen.getAllByText('!')).toHaveLength(1)
+    await user.keyboard('{Enter}')
+
+    expect(textarea().value).toBe(joined('/taxi', '/taxi'))
+    expect(screen.getAllByText('!')).toHaveLength(2)
+    // Once it is typed in, the line with the cursor is one being typed again.
+    await user.keyboard(' ')
+    expect(screen.getAllByText('!')).toHaveLength(1)
   })
 
   it('say how many were saved when none is left', async () => {

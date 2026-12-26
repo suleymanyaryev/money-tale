@@ -12,7 +12,7 @@ An issue is read later by someone with none of this chat. It carries the **what*
    - **Why**: the need behind it: what the user cannot do today, or what goes wrong, in their words where they gave them.
    - **Today**: how the app behaves now (with file paths), and links to related issues (`#N`) and the milestone it belongs to.
    - **Expected behaviour** (or **Scope** for a larger change): what the user sees and does, one bullet per page or case. A constraint the user stated themselves ("never converted automatically") belongs here, marked as theirs.
-   - **Acceptance criteria**: `- [ ]` lines, each something a person can observe in the running app.
+   - **Acceptance criteria**: `- [ ]` lines, each something a person can observe in the running app. Walk each one through the code as it is today: a criterion whose starting state cannot happen (text that is already entered, a field that is never shown) is rewritten.
    - **Open questions**: bold lead-in, then the question and the options seen so far, with none chosen.
 4. **Title.** Short, no prefix, no trailing period, in the app's words from `GLOSSARY.md`. Name the thing and the change ("Wallets: archive a wallet and bring it back"); put a key in the title when the key is the point.
 5. **Label.** Pick from `gh label list`: `enhancement` for new behaviour, `bug` for broken behaviour, `documentation` for docs, `accessibility` for a barrier to using the app.

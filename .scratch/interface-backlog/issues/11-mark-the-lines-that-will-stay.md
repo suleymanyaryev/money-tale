@@ -2,7 +2,7 @@
 
 **Type:** grilling
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Blocked by:** `.scratch/forgiving-quick-line/` (pull request #49)
 
@@ -18,17 +18,16 @@ GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/50
 - A line can also be refused only when it is saved, which reading it cannot tell.
 - A textarea cannot style single lines. `LastPriceHint` already lies over it with the same edge, padding and line height, and follows its scrolling.
 
-**Decided so far**
+## Answer
 
-- Every line that cannot be read is marked before Enter, not only the one with the cursor.
+Built on the branch `fix/mark-unreadable-lines`: `components/line-marks.tsx` lies over the quick line, and `marksOf`, `staysText` and `lineReader` in `logic/several-lines.ts` hold the rules.
 
-**Open for grilling**
+**Decided (grilling of 2026-12-26, in full in a comment on the GitHub issue)**
 
-- The look: a mark in a gutter at the left, a tinted row, a wavy line under the unreadable piece, or a mix. The quick line is only 18rem wide at its narrowest.
-- Does the line being typed get a mark at once, or only when the cursor leaves it? Nearly every line cannot be read until its amount is typed.
-- How the reason of a marked line is seen: only by moving the cursor there, on hover, or in a list under the quick line. What a phone and a screen reader get.
-- A marked line that is scrolled out of view: is a count needed too ("2 of 20 lines cannot be read")?
-- Do lines that will create a new name get a mark of their own? A typo in an item's name is readable and makes a new item.
-- With one line only, is a mark needed beside what "Reads as" says?
-- A layer over the textarea, or CodeMirror itself: its size, offline use, phones, and the suggestions, last-price hint and keys that would have to move.
-- How fast many pasted lines are read again on each key.
+- A paste of several lines is entered at once, so the marks serve the lines left by an entering and the lines typed with Shift+Enter.
+- Marked: a typed line with a piece that cannot be read, or with nothing to save, such as no amount. Never an empty line, a line refused only when it is saved, or a line that creates a new name.
+- A piece that cannot be read is marked at once. A line that only lacks something is marked once the cursor is on another line, and at once when an entering left it. One line alone follows the same rules.
+- The look: a sign in a gutter at the left, always 1rem wide, and a wavy line under the piece. A layer over the textarea, not CodeMirror.
+- The reason is seen by putting the cursor on the line.
+- The hint text says how many lines Enter saves and which stay, with a count from four marked lines on. It is the status text a screen reader hears.
+- A line is read again only when its own text changes.

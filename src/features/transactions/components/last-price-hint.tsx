@@ -21,7 +21,7 @@ export function LastPriceHint({
   onTake,
 }: LastPriceHintProps) {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-ui border border-field px-3 py-[9px] leading-6">
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-ui border border-field py-[9px] pr-3 pl-7 leading-6">
       <div
         className="flex gap-2 text-[13px] text-muted"
         style={{ marginTop: `calc(${linesAbove * 1.5}rem - ${scrolled}px)` }}
