@@ -131,7 +131,7 @@ Rules:
 - The colour belongs to the top-level category; its children share it.
 - There is no hand-made order. The picker ranks by what is typed and by how often a category is used. The categories page and reports sort by name or amount.
 - No category is named after a person. Father's medicine is category Pharmacy, person Father.
-- Add: only on the categories page, never while typing a line. A name is used once under the same parent, and once among top-level categories of the same kind. A name has no `/` in it.
+- Add: only on the categories page, never while typing a line. A name is used once under the same parent, and once among top-level categories of the same kind. A name has no `/` in it, and no category is named Expense or Income: both are kept for the paths below.
 - Move: a child can go to another parent of the same kind or become top-level. A category with children cannot become a child.
 - Merge: same kind only. Every transaction moves to the kept category.
 - Archive: hidden from the picker, kept on old transactions and in reports. Archiving a parent archives its children.
@@ -169,7 +169,7 @@ Starting list:
 | Family | Baby; Family support |
 | Giving | Gifts; Charity |
 | No group (expense) | Documents; Other expense |
-| Income | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
+| Earnings | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
 
 ## Items, products and quantity
 

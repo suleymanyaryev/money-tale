@@ -156,6 +156,9 @@ const sayNameTaken = (message: string) => (error: unknown) => {
 const isReserved = (name: string) =>
   builtInCategories.some((category) => category.name.toLowerCase() === name.toLowerCase())
 
+/** A top-level category of a shared name is typed by its kind, as /income/Other. */
+const kindWords = new Set(['expense', 'income'])
+
 function assertNotReserved(name: string) {
   if (isReserved(name)) {
     throw new NameTakenError('A built-in category has this name. Use another.')
@@ -163,6 +166,9 @@ function assertNotReserved(name: string) {
   // A typed line tells categories of one name apart by a path, such as /Food/Other.
   if (name.includes('/')) {
     throw new IntegrityError('A category name cannot have / in it.')
+  }
+  if (kindWords.has(name.toLowerCase())) {
+    throw new IntegrityError('A category cannot be named Expense or Income. Use another.')
   }
 }
 

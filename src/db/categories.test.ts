@@ -120,7 +120,7 @@ describe('adding a top-level category', () => {
 
 describe('adding a child', () => {
   it('takes the kind of its parent whatever was passed, and has no colour', async () => {
-    const salary = await add('Income', { kind: 'income', color: 'teal' })
+    const salary = await add('Earnings', { kind: 'income', color: 'teal' })
     const saved = await saveCategory(draft('Bonus', { parentId: salary, kind: 'expense' }))
     expect(saved.kind).toBe('income')
     expect(await read(saved.id)).toMatchObject({
@@ -337,7 +337,7 @@ describe('moving a category', () => {
   })
 
   it('keeps the kind of a child that becomes top-level, whatever was passed', async () => {
-    const income = await add('Income', { kind: 'income', color: 'teal' })
+    const income = await add('Earnings', { kind: 'income', color: 'teal' })
     const id = await add('Salary', { parentId: income })
     await saveCategory(draft('Salary', { id, kind: 'expense', color: 'teal' }))
     expect(await read(id)).toMatchObject({ parent_id: null, kind: 'income' })
@@ -351,7 +351,7 @@ describe('moving a category', () => {
   })
 
   it('refuses a parent of the other kind', async () => {
-    const income = await add('Income', { kind: 'income' })
+    const income = await add('Earnings', { kind: 'income' })
     const id = await add('Bread')
     await expect(saveCategory(draft('Bread', { id, parentId: income }))).rejects.toThrow(
       IntegrityError,
@@ -361,7 +361,7 @@ describe('moving a category', () => {
 
   it('refuses to move a child under a parent of the other kind', async () => {
     const food = await add('Food')
-    const income = await add('Income', { kind: 'income' })
+    const income = await add('Earnings', { kind: 'income' })
     const id = await add('Bread', { parentId: food })
     await expect(saveCategory(draft('Bread', { id, parentId: income }))).rejects.toThrow(
       IntegrityError,
@@ -840,6 +840,29 @@ describe('the built-in categories', () => {
     ]) {
       await expect(attempt).rejects.toThrow('A category name cannot have / in it.')
     }
+  })
+
+  // A top-level category of a shared name is typed by its kind, as /income/Other.
+  it.each(['expense', 'Income', ' INCOME '])(
+    'keep the name %j of a kind from a new category and from a renamed one',
+    async (name) => {
+      const pets = await add('Pets')
+      for (const attempt of [
+        saveCategory(draft(name)),
+        saveCategory(draft(name, { kind: 'income' })),
+        saveCategory(draft(name, { parentId: pets })),
+        saveCategory(draft(name, { id: pets })),
+      ]) {
+        await expect(attempt).rejects.toThrow(
+          'A category cannot be named Expense or Income. Use another.',
+        )
+      }
+    },
+  )
+
+  it('allow a name that only holds the word of a kind', async () => {
+    await expect(saveCategory(draft('Net income', { kind: 'income' }))).resolves.not.toThrow()
+    await expect(saveCategory(draft('Expense claims', { kind: 'income' }))).resolves.not.toThrow()
   })
 
   it.each(['Commission', 'Debt', 'Correction'])(
