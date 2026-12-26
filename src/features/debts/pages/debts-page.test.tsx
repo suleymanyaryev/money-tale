@@ -442,7 +442,7 @@ describe('settling a debt', () => {
     await user.clear(field('Date'))
     await user.type(field('Date'), text)
     await user.keyboard('{Enter}')
-    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(await screen.findByText('not a date, such as 2026-12-18')).toBeTruthy()
     expect(addTransaction).not.toHaveBeenCalled()
   })
 
@@ -510,8 +510,8 @@ describe('settling a debt', () => {
     ['0', 'Type an amount above zero.'],
     ['', 'Type an amount above zero.'],
     ['-5', 'Type an amount above zero.'],
-    ['12abc', 'Type a number, such as 1840.50.'],
-    ['1.234', 'Use at most 2 decimals.'],
+    ['12abc', 'not a number, such as 1840.50'],
+    ['1.234', 'at most 2 decimals'],
   ])('keeps an amount of "%s" in the field with the reason', async (text, reason) => {
     const user = await openSettle('ali')
     await user.keyboard('{Backspace}' + text + '{Enter}')

@@ -204,7 +204,7 @@ function refuseRepeats(pieces: Piece[], arrow: number | undefined) {
       const { start, end } = piece
       return repeats(before, piece)
         ? piece
-        : { kind: 'unreadable', start, end, reason: `A line has one ${label}.` }
+        : { kind: 'unreadable', start, end, reason: `a line has one ${label}` }
     }
     earlier.set(label, piece)
     return piece

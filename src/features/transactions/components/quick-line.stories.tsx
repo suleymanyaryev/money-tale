@@ -115,7 +115,7 @@ export const ALineThatIsRead = meta.story({
 export const ARefusedPiece = meta.story({
   args: { initialText: '/mango 20' },
   play: async ({ canvas }) => {
-    const reason = canvas.getByText(/No category “mango”/)
+    const reason = canvas.getByText(/cannot be read: no category/)
     await expect(reason).toBeVisible()
     await expect(reason.getBoundingClientRect().top).toBeGreaterThan(
       canvas.getByRole('status').getBoundingClientRect().bottom,
@@ -177,7 +177,7 @@ export const OnAPhone = meta.story({
     await expect(item!.top).toBe(product!.top)
     await expect(quantity!.top).toBeGreaterThan(product!.top)
     // The reason stays with the quick line, above "Reads as".
-    const reason = canvas.getByText(/No category/).getBoundingClientRect()
+    const reason = canvas.getByText(/cannot be read: no category/).getBoundingClientRect()
     await expect(reason.top).toBeGreaterThan(input.getBoundingClientRect().bottom)
     await expect(readsAs.getBoundingClientRect().top).toBeGreaterThan(reason.bottom)
   },
@@ -277,7 +277,7 @@ export const ARefusedPieceIsSelected = meta.story({
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
     await userEvent.click(input)
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^Nothing saved\./)).toBeVisible()
+    await expect(await canvas.findByText(/^Nothing saved:/)).toBeVisible()
     await userEvent.keyboard('/taxi')
     await expect(input).toHaveValue('20 /taxi')
   },
@@ -296,7 +296,7 @@ export const ARefusedPieceComesIntoView = meta.story({
     input.scrollTo(input.scrollWidth, input.scrollHeight)
     await expect(Math.min(input.scrollLeft, input.scrollTop)).toBeGreaterThan(0)
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^0 saved, 12 left\./)).toBeVisible()
+    await expect(await canvas.findByText(/^0 saved, 12 left:/)).toBeVisible()
     await expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe('/nosuch')
     await expect([input.scrollLeft, input.scrollTop]).toEqual([0, 0])
   },
@@ -307,7 +307,7 @@ export const SeveralLines = meta.story({
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Quick line' }))
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^0 saved, 3 left\./)).toBeVisible()
+    await expect(await canvas.findByText(/^0 saved, 3 left:/)).toBeVisible()
   },
 })
 

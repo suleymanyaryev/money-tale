@@ -222,13 +222,13 @@ export const ARefusedMoreOfATransfer = meta.story({
       rejected: {
         'exchange:more': {
           text: '> $Cash',
-          reason: 'Add what arrived, such as = 1950.',
+          reason: 'needs what arrived, such as = 1950',
         },
       },
     })
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Not kept. Add what arrived, such as = 1950.')).toBeVisible()
+    await expect(canvas.getByText('Not kept: needs what arrived, such as = 1950')).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '> $Cash' })).toBeInvalid()
     await neverSideways(canvas.getByRole('grid'))
   },
@@ -273,14 +273,14 @@ export const ARefusedDebtAmountWithNoSign = meta.story({
       rejected: {
         'lent:amount': {
           text: '500',
-          reason: 'Add a sign: -500 is money out, +500 is money in.',
+          reason: 'needs a sign: -500 is money out, +500 is money in',
         },
       },
     })
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByText('Not kept. Add a sign: -500 is money out, +500 is money in.'),
+      canvas.getByText('Not kept: needs a sign: -500 is money out, +500 is money in'),
     ).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '500' })).toBeInvalid()
     await neverSideways(canvas.getByRole('grid'))
@@ -302,11 +302,11 @@ export const ARefusedValue = meta.story({
   beforeEach: () => {
     useGrid.setState({
       selected: { rowId: 'a', col: gridFields.indexOf('amount') },
-      rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
+      rejected: { 'a:amount': { text: '1.234', reason: 'at most 2 decimals' } },
     })
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Not kept. Use at most 2 decimals.')).toBeVisible()
+    await expect(canvas.getByText('Not kept: at most 2 decimals')).toBeVisible()
     await expect(canvas.getByText('not kept')).toBeVisible()
   },
 })
@@ -359,7 +359,7 @@ export const EveryMark = meta.story({
     ],
   },
   beforeEach: () => {
-    const refused = { text: '1.234', reason: 'Use at most 2 decimals.' }
+    const refused = { text: '1.234', reason: 'at most 2 decimals' }
     useGrid.setState({
       rejected: { 'not kept:amount': refused, 'three:amount': refused, 'two:amount': refused },
     })
@@ -443,11 +443,11 @@ export const ARefusedQuantity = meta.story({
   beforeEach: () => {
     useGrid.setState({
       selected: { rowId: 'a', col: gridFields.indexOf('qty') },
-      rejected: { 'a:qty': { text: '1.2345', reason: 'Use at most 3 decimals.' } },
+      rejected: { 'a:qty': { text: '1.2345', reason: 'at most 3 decimals' } },
     })
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Not kept. Use at most 3 decimals.')).toBeVisible()
+    await expect(canvas.getByText('Not kept: at most 3 decimals')).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '1.2345' })).toBeInvalid()
   },
 })

@@ -216,7 +216,7 @@ export function QuickLine({
     setCursor(start)
     setPlaced({ start, end })
     setIsLeft(left.length > 0)
-    const said = enteredResult(outcome)
+    const said = enteredResult(outcome, unreadable !== undefined)
     if (said) {
       setResult(said)
     }
@@ -258,7 +258,7 @@ export function QuickLine({
       ? await createListName(suggestion.create, suggestion.name)
       : undefined
     if (created && 'refusal' in created) {
-      setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
+      setResult({ text: `Nothing saved: ${created.refusal}`, refused: true })
       return
     }
     write(suggestion.written ?? suggestion.name)

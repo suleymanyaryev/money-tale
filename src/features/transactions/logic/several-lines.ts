@@ -36,19 +36,24 @@ export async function enterLines(
 }
 
 /** What the quick line says after an entering. Nothing for one saved line with nothing to tell. */
-export function enteredResult({ saved, left }: Awaited<ReturnType<typeof enterLines>>) {
+export function enteredResult(
+  { saved, left }: Awaited<ReturnType<typeof enterLines>>,
+  /** The first line that stayed has a word that cannot be read, whose reason is no sentence. */
+  isOfWord: boolean,
+) {
   const several = saved.length + left.length > 1
   const [firstLeft] = left
+  const why = firstLeft && `${isOfWord ? ':' : '.'} ${firstLeft.reason}`
   if (several) {
     const counts = [
       `${saved.length} saved`,
       ...(firstLeft ? [`${left.length} left`] : []),
       ...createdTexts(saved, true),
     ].join(', ')
-    return { text: firstLeft ? `${counts}. ${firstLeft.reason}` : counts, refused: left.length > 0 }
+    return { text: firstLeft ? `${counts}${why}` : counts, refused: left.length > 0 }
   }
   if (firstLeft) {
-    return { text: `Nothing saved. ${firstLeft.reason}`, refused: true }
+    return { text: `Nothing saved${why}`, refused: true }
   }
   const created = createdSentence(saved)
   return created ? { text: `Saved. ${created}`, refused: false } : undefined

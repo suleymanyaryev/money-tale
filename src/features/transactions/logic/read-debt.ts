@@ -13,16 +13,14 @@ export function readDebt(
   function reasonAgainst(piece: Piece) {
     // The other pieces are fine once the receipt is closed, or their line has another category.
     if (onReceipt) {
-      return piece.kind === 'category'
-        ? 'A receipt holds only what was bought. Close it to type a debt.'
-        : undefined
+      return piece.kind === 'category' ? 'a receipt holds only what was bought' : undefined
     }
     const word = text.slice(piece.start, piece.end)
     if (/^[+\-−]$/.test(word)) {
-      return 'Put the sign straight before the amount, such as -500.'
+      return 'a sign goes right before the amount, such as -500'
     }
     const meant = meantAs(word)
-    return meant && !allowed.has(meant) ? `A debt transaction has no ${meant}.` : undefined
+    return meant && !allowed.has(meant) ? `a debt transaction has no ${meant}` : undefined
   }
   return {
     pieces: pieces.map((piece): Piece => {

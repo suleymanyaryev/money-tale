@@ -74,7 +74,7 @@ export const CountedUnitWithANameOfTwoWords = CountedUnit.extend({
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.type(canvas.getByLabelText('Name'), ' two')
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
-    await expect(await canvas.findByText(/A unit name is one word/)).toBeVisible()
+    await expect(await canvas.findByText(/must be one word/)).toBeVisible()
     await expect(args.onSave).not.toHaveBeenCalled()
   },
 })

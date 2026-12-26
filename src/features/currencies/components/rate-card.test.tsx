@@ -62,7 +62,7 @@ describe('RateCard start date', () => {
     const start = screen.getByLabelText<HTMLInputElement>('Starts on')
     await user.clear(start)
     await user.type(start, '2026-12-32{Enter}')
-    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(await screen.findByText('not a date, such as 2026-12-18')).toBeTruthy()
 
     await user.clear(start)
     await user.type(start, '2026-12-20{ArrowDown}')
@@ -78,13 +78,13 @@ describe('RateCard cancelling', () => {
     fireEvent.change(screen.getByLabelText('Starts on'), { target: { value: '2027-01-01' } })
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Type a number, such as 19.5.')).toBeTruthy()
+    expect(await screen.findByText('not a number, such as 19.5')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change rate' }))
     expect(screen.getByLabelText<HTMLInputElement>('TMT for 1 USD').value).toBe('')
     expect(screen.getByLabelText<HTMLInputElement>('Starts on').value).toBe('2026-12-20')
-    expect(screen.queryByText('Type a number, such as 19.5.')).toBeNull()
+    expect(screen.queryByText('not a number, such as 19.5')).toBeNull()
   })
 })
 
@@ -136,12 +136,12 @@ describe('RateCard saving', () => {
     fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    const reason = await screen.findByText('A rate must be above zero.')
+    const reason = await screen.findByText('a rate must be above zero')
     const input = screen.getByLabelText('TMT for 1 USD')
     expect(input.getAttribute('aria-describedby')).toBe(reason.id)
 
     fireEvent.change(input, { target: { value: '1' } })
-    expect(screen.queryByText('A rate must be above zero.')).toBeNull()
+    expect(screen.queryByText('a rate must be above zero')).toBeNull()
   })
 
   it('says a failed save failed, keeps the text and saves on the next try', async () => {

@@ -73,13 +73,13 @@ describe('a wallet form that is refused', () => {
     await user.type(field('Opening balance'), '1.840')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    const reason = screen.getByText('Use at most 2 decimals.')
+    const reason = screen.getByText('at most 2 decimals')
     expect(field('Opening balance').getAttribute('aria-describedby')).toBe(reason.id)
     expect(field('Opening balance').getAttribute('aria-invalid')).toBe('true')
     expect(onSave).not.toHaveBeenCalled()
 
     await user.type(field('Name'), 's')
-    expect(screen.queryByText('Use at most 2 decimals.')).toBeNull()
+    expect(screen.queryByText('at most 2 decimals')).toBeNull()
   })
 
   it('shows a used name at the name field', async () => {

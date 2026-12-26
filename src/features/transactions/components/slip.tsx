@@ -80,7 +80,7 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
             return (
               reason && (
                 <p key={field} role="status" className="text-xs font-semibold text-danger">
-                  Not kept. {reason}
+                  Not kept: {reason}
                 </p>
               )
             )

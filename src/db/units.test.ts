@@ -49,7 +49,7 @@ describe('adding a unit', () => {
   it.each(['big pack', 'pack(40', 'item)', '40', ';', 'pack:'])(
     'refuses %j, which the quick line could not read as one word',
     async (name) => {
-      await expect(addUnit(name)).rejects.toThrow('A unit name is one word')
+      await expect(addUnit(name)).rejects.toThrow('must be one word')
       expect(await listed()).toHaveLength(6)
     },
   )
@@ -210,9 +210,7 @@ describe('renaming a unit', () => {
 
   it('refuses a name of two words', async () => {
     const pack = await addUnit('pack')
-    await expect(saveUnit({ id: pack.id, name: 'big pack' })).rejects.toThrow(
-      'A unit name is one word',
-    )
+    await expect(saveUnit({ id: pack.id, name: 'big pack' })).rejects.toThrow('must be one word')
   })
 
   it('refuses a measure and a unit that is gone', async () => {

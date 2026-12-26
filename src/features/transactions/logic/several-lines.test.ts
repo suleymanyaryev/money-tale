@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
-import { enterLines, lineAt, lineReader, marksOf, staysText } from './several-lines'
+import { enteredResult, enterLines, lineAt, lineReader, marksOf, staysText } from './several-lines'
 
 const draft = (note: string): TransactionLine => ({
   kind: 'transaction',
@@ -86,6 +86,22 @@ describe('entering several lines', () => {
         { text: 'bad', reason: 'Cannot read bad' },
       ],
     })
+  })
+})
+
+const left = (...reasons: string[]) => ({
+  saved: [],
+  left: reasons.map((reason) => ({ text: 'tea', reason })),
+})
+
+describe('what is said after an entering', () => {
+  it.each([
+    [left('no category'), true, 'Nothing saved: no category'],
+    [left('Add an amount'), false, 'Nothing saved. Add an amount'],
+    [left('no category', 'Add an amount'), true, '0 saved, 2 left: no category'],
+    [left('Add an amount', 'no category'), false, '0 saved, 2 left. Add an amount'],
+  ])('joins the reason of the first line that stayed: %j', (outcome, ofWord, text) => {
+    expect(enteredResult(outcome, ofWord)).toEqual({ text, refused: true })
   })
 })
 

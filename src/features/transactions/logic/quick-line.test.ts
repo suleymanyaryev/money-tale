@@ -223,16 +223,16 @@ describe('reading an amount', () => {
     const reading = read('1.234')
     expect(reading.draft).toBeUndefined()
     expect(reading.pieces).toEqual([
-      { kind: 'unreadable', start: 0, end: 5, reason: 'Use at most 2 decimals.' },
+      { kind: 'unreadable', start: 0, end: 5, reason: 'at most 2 decimals' },
     ])
-    expect(reading.cannotSave).toBe('Use at most 2 decimals.')
+    expect(reading.cannotSave).toBe('at most 2 decimals')
   })
 
   it('reads a second amount as unreadable', () => {
     const reading = read('20 15')
     expect(reading.draft).toBeUndefined()
     expect(unreadable('20 15')).toEqual([
-      { kind: 'unreadable', start: 3, end: 5, reason: 'A line has one amount.' },
+      { kind: 'unreadable', start: 3, end: 5, reason: 'a line has one amount' },
     ])
   })
 
@@ -251,7 +251,7 @@ describe('reading an amount', () => {
     ['potato x2 *0', '*0'],
     ['$cash > $dollars 0 = 5', '0'],
   ])('refuses a zero amount: %s', (text, word) => {
-    const reason = 'Type an amount above zero.'
+    const reason = 'must be above zero'
     const start = text.indexOf(word)
     expect(unreadable(text)).toEqual([
       { kind: 'unreadable', start, end: start + word.length, reason },
@@ -318,7 +318,7 @@ describe('reading a category', () => {
       kind: 'unreadable',
       start: 0,
       end: 10,
-      reason: 'No category “groceries”. Categories are added on the Categories page.',
+      reason: 'no category',
     })
     expect(reading.draft).toBeUndefined()
   })
@@ -341,7 +341,7 @@ describe('reading a category', () => {
       kind: 'unreadable',
       start: 0,
       end: 9,
-      reason: 'For a transfer, type $from > $to amount in the quick line.',
+      reason: 'for a transfer, type $from > $to amount',
     })
     expect(reading.draft).toBeUndefined()
   })
@@ -354,7 +354,7 @@ describe('reading a category', () => {
     expect(reading.pieces[0]).toMatchObject({
       kind: 'unreadable',
       start: 0,
-      reason: 'For a correction, count the wallet on the Wallets page.',
+      reason: 'made only by counting a wallet',
     })
     expect(reading.draft).toBeUndefined()
   })
@@ -367,7 +367,7 @@ describe('reading a category', () => {
   })
 
   it('refuses an empty name after /', () => {
-    expect(unreadable('/ 20')[0]?.reason).toBe('Type a category name after /.')
+    expect(unreadable('/ 20')[0]?.reason).toBe('needs a category name')
   })
 })
 
@@ -396,7 +396,7 @@ describe('reading an item', () => {
   })
 
   it('reads a second item as unreadable', () => {
-    expect(unreadable('potato 5 kiwi')[0]?.reason).toBe('A line has one item.')
+    expect(unreadable('potato 5 kiwi')[0]?.reason).toBe('a line has one item')
   })
 
   it('reads a line with no item as no item', () => {
@@ -424,7 +424,7 @@ describe('reading a product', () => {
   it.each(['persil 3kg 185 potato', 'potato 185 persil 3kg', 'persil 3kg 185 ariel 4kg'])(
     'allows one item or product on a line: %s',
     (text) => {
-      expect(read(text).cannotSave).toBe('A line has one item.')
+      expect(read(text).cannotSave).toBe('a line has one item')
     },
   )
 
@@ -625,7 +625,7 @@ describe('reading a wallet', () => {
   })
 
   it('takes the decimals of the typed wallet, wherever in the line it stands', () => {
-    expect(read('1.234 $cash').cannotSave).toBe('Use at most 2 decimals.')
+    expect(read('1.234 $cash').cannotSave).toBe('at most 2 decimals')
     expect(read('20 $dollars').draft?.amount).toBe(2000)
   })
 
@@ -634,13 +634,13 @@ describe('reading a wallet', () => {
       kind: 'unreadable',
       start: 0,
       end: 5,
-      reason: 'No wallet “bank”.',
+      reason: 'no wallet',
     })
-    expect(unreadable('$ 20')[0]?.reason).toBe('Type a wallet name after $.')
+    expect(unreadable('$ 20')[0]?.reason).toBe('needs a wallet name')
   })
 
   it('reads a second wallet as unreadable', () => {
-    expect(unreadable('$cash $dollars 20')[0]?.reason).toBe('A line has one wallet.')
+    expect(unreadable('$cash $dollars 20')[0]?.reason).toBe('a line has one wallet')
   })
 })
 
@@ -686,7 +686,7 @@ describe('reading to finish', () => {
   })
 
   it('reads a second ? as unreadable', () => {
-    expect(unreadable('20 ? ?')[0]?.reason).toBe('A line has one ? mark.')
+    expect(unreadable('20 ? ?')[0]?.reason).toBe('a line has one ? mark')
   })
 })
 
@@ -744,13 +744,13 @@ describe('reading a date', () => {
         kind: 'unreadable',
         start: 3,
         end: 3 + word.length,
-        reason: 'Type a real day, such as date:12-18 or date:2026-12-18.',
+        reason: 'not a day, such as date:12-18',
       })
     },
   )
 
   it('reads a second date as unreadable', () => {
-    expect(unreadable('20 date:12-01 date:12-02')[0]?.reason).toBe('A line has one date.')
+    expect(unreadable('20 date:12-01 date:12-02')[0]?.reason).toBe('a line has one date')
   })
 })
 
@@ -786,7 +786,7 @@ describe('reading people', () => {
   })
 
   it('cannot read a bare @', () => {
-    expect(unreadable('@ 20')[0]?.reason).toBe('Type a person name after @.')
+    expect(unreadable('@ 20')[0]?.reason).toBe('needs a person name')
   })
 
   it('keeps a person typed twice once, warns, and still saves', () => {
@@ -852,7 +852,7 @@ describe('reading tags', () => {
   })
 
   it('cannot read a bare #', () => {
-    expect(unreadable('# 20')[0]?.reason).toBe('Type a tag name after #.')
+    expect(unreadable('# 20')[0]?.reason).toBe('needs a tag name')
   })
 
   it('warns once for a person typed three times, so that the warnings can be keys', () => {
@@ -912,13 +912,13 @@ describe('reading an event', () => {
   })
 
   it('cannot read a bare ^', () => {
-    expect(unreadable('^ 40')[0]?.reason).toBe('Type an event name after ^.')
+    expect(unreadable('^ 40')[0]?.reason).toBe('needs a event name')
   })
 
   it('cannot read two different events', () => {
     const reading = read('^renovation ^ramadan_2026 40')
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('A line has one event.')
+    expect(reading.cannotSave).toBe('a line has one event')
     expect(reading.fields?.values.eventId).toBe('renovation')
   })
 
@@ -962,13 +962,13 @@ describe('reading a shop', () => {
   })
 
   it('cannot read a bare shop:', () => {
-    expect(unreadable('shop: 40')[0]?.reason).toBe('Type a shop name after shop:.')
+    expect(unreadable('shop: 40')[0]?.reason).toBe('needs a shop name')
   })
 
   it('cannot read two different shops', () => {
     const reading = read('shop:ak_gaya shop:bereket_bazaar 40')
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('A line has one shop.')
+    expect(reading.cannotSave).toBe('a line has one shop')
     expect(reading.fields?.values.shopId).toBe('ak-gaya')
   })
 
@@ -1039,22 +1039,22 @@ describe('reading a discount', () => {
   })
 
   it.each([
-    ['185 was:185', 'was:185', 'The price before discount must be more than the amount.'],
-    ['185 was:25', 'was:25', 'The price before discount must be more than the amount.'],
-    ['was:25 185', 'was:25', 'The price before discount must be more than the amount.'],
-    ['185 was:', 'was:', 'Type the price before discount after was:.'],
-    ['185 was:cheap', 'was:cheap', 'Type a number, such as 1840.50.'],
-    ['185 was:200+10', 'was:200+10', 'Type a number, such as 1840.50.'],
-    ['185 was:210.123', 'was:210.123', 'Use at most 2 decimals.'],
-    ['300 -0%', '-0%', 'Type a percent above 0 and below 100.'],
-    ['300 -0.0%', '-0.0%', 'Type a percent above 0 and below 100.'],
-    ['300 -100%', '-100%', 'Type a percent above 0 and below 100.'],
-    ['300 -100.5%', '-100.5%', 'Type a percent above 0 and below 100.'],
-    ['potato -10%', '-10%', 'A percent needs an amount on the line.'],
-    ['185 was:210 -10%', '-10%', 'A line has one discount.'],
-    ['300 -10% was:310', 'was:310', 'A line has one discount.'],
-    ['0.01 -10%', '-10%', 'The amount is too small for this percent.'],
-    ['0.01 -99%', '-99%', 'The amount is too small for this percent.'],
+    ['185 was:185', 'was:185', 'the price before discount must be more than the amount'],
+    ['185 was:25', 'was:25', 'the price before discount must be more than the amount'],
+    ['was:25 185', 'was:25', 'the price before discount must be more than the amount'],
+    ['185 was:', 'was:', 'needs the price before discount'],
+    ['185 was:cheap', 'was:cheap', 'not a number, such as 1840.50'],
+    ['185 was:200+10', 'was:200+10', 'not a number, such as 1840.50'],
+    ['185 was:210.123', 'was:210.123', 'at most 2 decimals'],
+    ['300 -0%', '-0%', 'must be above 0 and below 100'],
+    ['300 -0.0%', '-0.0%', 'must be above 0 and below 100'],
+    ['300 -100%', '-100%', 'must be above 0 and below 100'],
+    ['300 -100.5%', '-100.5%', 'must be above 0 and below 100'],
+    ['potato -10%', '-10%', 'a percent needs an amount on the line'],
+    ['185 was:210 -10%', '-10%', 'a line has one discount'],
+    ['300 -10% was:310', 'was:310', 'a line has one discount'],
+    ['0.01 -10%', '-10%', 'the amount is too small for this percent'],
+    ['0.01 -99%', '-99%', 'the amount is too small for this percent'],
   ])('says why %s cannot be read', (text, piece, reason) => {
     const found = unreadable(text)
 
@@ -1091,7 +1091,7 @@ describe('reading a period', () => {
     })
   })
 
-  const form = 'Type months, such as 2026-10 or 2026-06..2026-11.'
+  const form = 'not a month, such as 2026-10 or 2026-06..2026-11'
   it.each([
     ['period:', form],
     ['period:10', form],
@@ -1099,14 +1099,11 @@ describe('reading a period', () => {
     ['period:2026-10-01', form],
     ['period:2026-06..2026-07..2026-08', form],
     ['period:..', form],
-    ['period:2026-13', `There is no month 2026-13. ${form}`],
-    ['period:2026-06..2026-00', `There is no month 2026-00. ${form}`],
-    ['period:2026-06..', 'A period needs both its months, such as 2026-06..2026-11.'],
-    ['period:..2026-11', 'A period needs both its months, such as 2026-06..2026-11.'],
-    [
-      'period:2026-11..2026-06',
-      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
-    ],
+    ['period:2026-13', form],
+    ['period:2026-06..2026-00', form],
+    ['period:2026-06..', 'needs both months, such as 2026-06..2026-11'],
+    ['period:..2026-11', 'needs both months, such as 2026-06..2026-11'],
+    ['period:2026-11..2026-06', 'the first month goes first, such as 2026-06..2026-11'],
   ])('cannot read %s', (piece, reason) => {
     const text = `20 ${piece} potato`
     expect(unreadable(text)).toEqual([
@@ -1117,7 +1114,7 @@ describe('reading a period', () => {
 
   it('refuses a second one', () => {
     expect(unreadable('20 period:2026-10 period:2026-10')).toEqual([
-      { kind: 'unreadable', start: 18, end: 32, reason: 'A line has one period.' },
+      { kind: 'unreadable', start: 18, end: 32, reason: 'a line has one period' },
     ])
   })
 })
@@ -1157,29 +1154,21 @@ describe('reading an original amount', () => {
     })
   })
 
-  const help = 'Type a number and its currency, such as 50usd.'
+  const help = 'needs a number and its currency, such as 50usd'
   it.each([
     ['900 orig:', 'orig:', help],
     ['900 orig:50', 'orig:50', help],
     ['900 orig:usd', 'orig:usd', help],
-    ['900 orig:50xyz', 'orig:50xyz', 'No currency “XYZ”.'],
-    ['900 orig:50usdt', 'orig:50usdt', 'No currency “USDT”.'],
-    [
-      '900 orig:50tmt',
-      'orig:50tmt',
-      'The original amount cannot be in TMT, the currency of the wallet.',
-    ],
-    [
-      'orig:50usd 900 $dollars',
-      'orig:50usd',
-      'The original amount cannot be in USD, the currency of the wallet.',
-    ],
-    ['900 orig:0usd', 'orig:0usd', 'Type an amount above zero.'],
-    ['900 orig:-50usd', 'orig:-50usd', 'Type an amount above zero.'],
-    ['900 orig:+50usd', 'orig:+50usd', 'Type a number, such as 1840.50.'],
-    ['900 orig:20+30usd', 'orig:20+30usd', 'Type a number, such as 1840.50.'],
-    ['900 orig:50.123usd', 'orig:50.123usd', 'Use at most 2 decimals.'],
-    ['900 orig:50usd orig:40eur', 'orig:40eur', 'A line has one original amount.'],
+    ['900 orig:50xyz', 'orig:50xyz', 'no currency'],
+    ['900 orig:50usdt', 'orig:50usdt', 'no currency'],
+    ['900 orig:50tmt', 'orig:50tmt', 'the currency of the wallet'],
+    ['orig:50usd 900 $dollars', 'orig:50usd', 'the currency of the wallet'],
+    ['900 orig:0usd', 'orig:0usd', 'must be above zero'],
+    ['900 orig:-50usd', 'orig:-50usd', 'must be above zero'],
+    ['900 orig:+50usd', 'orig:+50usd', 'not a number, such as 1840.50'],
+    ['900 orig:20+30usd', 'orig:20+30usd', 'not a number, such as 1840.50'],
+    ['900 orig:50.123usd', 'orig:50.123usd', 'at most 2 decimals'],
+    ['900 orig:50usd orig:40eur', 'orig:40eur', 'a line has one original amount'],
   ])('says why %s cannot be read', (text, piece, reason) => {
     const found = unreadable(text)
 
@@ -1213,12 +1202,12 @@ describe('reading a rate', () => {
   })
 
   it.each([
-    ['5 rate:19.5', 'rate:19.5', 'TMT is the main currency, so its rate is always 1.'],
-    ['$dollars 5 rate:0', 'rate:0', 'A rate must be above zero.'],
-    ['$dollars 5 rate:-2', 'rate:-2', 'A rate must be above zero.'],
-    ['$dollars 5 rate:abc', 'rate:abc', 'Type a number, such as 19.5.'],
-    ['$dollars 5 rate:', 'rate:', 'Type a number, such as 19.5.'],
-    ['$dollars 5 rate:19.5 rate:20', 'rate:20', 'A line has one rate.'],
+    ['5 rate:19.5', 'rate:19.5', 'TMT is the main currency, so its rate is always 1'],
+    ['$dollars 5 rate:0', 'rate:0', 'a rate must be above zero'],
+    ['$dollars 5 rate:-2', 'rate:-2', 'a rate must be above zero'],
+    ['$dollars 5 rate:abc', 'rate:abc', 'not a number, such as 19.5'],
+    ['$dollars 5 rate:', 'rate:', 'not a number, such as 19.5'],
+    ['$dollars 5 rate:19.5 rate:20', 'rate:20', 'a line has one rate'],
   ])('refuses %s', (text, piece, reason) => {
     const reading = read(text)
     const found = unreadable(text)
@@ -1236,7 +1225,7 @@ describe('a fee', () => {
   it.each(['fee:5', 'fee:'])(
     '%s on a line with no > is unreadable and names /commission',
     (piece) => {
-      const reason = 'Only a transfer has a fee. For a fee paid elsewhere, type /commission.'
+      const reason = 'only a transfer has a fee'
       expect(unreadable(`${piece} potato 20`)).toMatchObject([
         { start: 0, end: piece.length, reason },
       ])
@@ -1247,7 +1236,7 @@ describe('a fee', () => {
 
 describe('reading a word that is no piece', () => {
   it('says an unknown name: is not a field', () => {
-    expect(unreadable('20 colour:red')[0]?.reason).toBe('“colour:” is not a field.')
+    expect(unreadable('20 colour:red')[0]?.reason).toBe('not a field')
   })
 
   it('does not take a word that only starts with x for a quantity', () => {
@@ -1307,24 +1296,24 @@ describe('reading !refund', () => {
     const reading = read(text)
 
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('A refund needs an expense category.')
+    expect(reading.cannotSave).toBe('a refund needs an expense category')
     expect(unreadable(text)).toEqual([
       {
         kind: 'unreadable',
         start: text.indexOf('!'),
         end: text.length,
-        reason: 'A refund needs an expense category.',
+        reason: 'a refund needs an expense category',
       },
     ])
     expect(reading.fields?.values.refund).toBe(false)
   })
 
   it.each(['!', '!ref', '!refunds', '!paid'])('does not read %s', (word) => {
-    expect(unreadable(`/taxi 12 ${word}`)[0]?.reason).toBe('Only !refund goes after !.')
+    expect(unreadable(`/taxi 12 ${word}`)[0]?.reason).toBe('only !refund goes after !')
   })
 
   it('stands on a line once', () => {
-    expect(read('/taxi 12 !refund !refund').cannotSave).toBe('A line has one !refund mark.')
+    expect(read('/taxi 12 !refund !refund').cannotSave).toBe('a line has one !refund mark')
   })
 })
 
@@ -1392,9 +1381,9 @@ describe('a line of an open receipt', () => {
   })
 
   it.each([
-    ['shop:bereket_bazaar', 'The shop is set on the receipt.'],
-    ['shop:nowhere', 'The shop is set on the receipt.'],
-    ['date:12-09', 'The date is set on the receipt.'],
+    ['shop:bereket_bazaar', 'set on the receipt'],
+    ['shop:nowhere', 'set on the receipt'],
+    ['date:12-09', 'set on the receipt'],
   ])('cannot read %s, and still reads the item after it', (word, reason) => {
     const reading = onReceipt(`40 ${word} potato`)
     expect(reading.draft).toBeUndefined()
@@ -1464,12 +1453,12 @@ describe('a line of an open receipt', () => {
   })
 
   it.each([
-    ['#-gift', 'The receipt has no tag “gift”.'],
-    ['#-nowhere', 'The receipt has no tag “nowhere”.'],
-    ['@-son', 'The receipt has no person “son”.'],
-    ['#-', 'Type a tag name after #-.'],
-    ['@-', 'Type a person name after @-.'],
-    ['^-ramadan_2026', 'No event “-ramadan 2026”, and a new event name cannot start with -.'],
+    ['#-gift', 'not on the receipt'],
+    ['#-nowhere', 'not on the receipt'],
+    ['@-son', 'not on the receipt'],
+    ['#-', 'needs a tag name'],
+    ['@-', 'needs a person name'],
+    ['^-ramadan_2026', 'no event, and a new one cannot start with -'],
   ])('cannot read %s', (word, reason) => {
     const reading = onReceipt(`potato 40 ${word}`)
     expect(reading.draft).toBeUndefined()
@@ -1501,8 +1490,8 @@ it('names a typed shop as typed outside a receipt', () => {
 })
 
 it.each([
-  ['#-home-ag', 'Only a quick line of an open receipt can drop a tag.'],
-  ['@-wife', 'Only a quick line of an open receipt can drop a person.'],
+  ['#-home-ag', 'only a receipt line can drop a tag'],
+  ['@-wife', 'only a receipt line can drop a person'],
 ])('cannot read the drop %s with no receipt open, and suggests nothing for it', (word, reason) => {
   const reading = read(`40 ${word}`)
   expect(reading.draft).toBeUndefined()
@@ -1570,7 +1559,7 @@ describe('on a receipt whose wallet is archived', () => {
   })
 
   it('does not take the archived wallet typed on the line', () => {
-    expect(readOnOld('potato 20 $old').cannotSave).toBe('No wallet “old”.')
+    expect(readOnOld('potato 20 $old').cannotSave).toBe('no wallet')
   })
 })
 
@@ -1650,27 +1639,23 @@ describe('reading a quantity', () => {
     })
   })
 
-  const sizeHelp = 'Type a size as a number and a unit, such as (40 item).'
+  const sizeHelp = 'not a size, such as (40 item)'
   it.each([
-    ['x1.2345', 'x1.2345', 'Use at most 3 decimals.'],
-    ['x1.2345 kg', 'x1.2345 kg', 'Use at most 3 decimals.'],
-    ['x0 kg', 'x0 kg', 'Type a quantity above zero.'],
-    ['x1.2.3', 'x1.2.3', 'Type a number, such as 1.21.'],
-    ['x2 (40 item)', 'x2 (40 item)', 'A size needs a unit before it, such as x2 pack (40 item).'],
-    ['x2 kg (40 item)', 'x2 kg (40 item)', 'kg is a measure, and only a counted unit has a size.'],
-    ['x2 pack (40)', 'x2 pack (40)', 'The size needs its own unit, such as (40 item).'],
-    ['x2 pack (0 item)', 'x2 pack (0 item)', 'Type a quantity above zero.'],
-    ['x2 pack (1.2345 l)', 'x2 pack (1.2345 l)', 'Use at most 3 decimals.'],
+    ['x1.2345', 'x1.2345', 'at most 3 decimals'],
+    ['x1.2345 kg', 'x1.2345 kg', 'at most 3 decimals'],
+    ['x0 kg', 'x0 kg', 'must be above zero'],
+    ['x1.2.3', 'x1.2.3', 'not a number, such as 1.21'],
+    ['x2 (40 item)', 'x2 (40 item)', 'a size needs a unit before it, such as x2 pack (40 item)'],
+    ['x2 kg (40 item)', 'x2 kg (40 item)', 'only a counted unit has a size'],
+    ['x2 pack (40)', 'x2 pack (40)', 'the size needs its own unit, such as (40 item)'],
+    ['x2 pack (0 item)', 'x2 pack (0 item)', 'must be above zero'],
+    ['x2 pack (1.2345 l)', 'x2 pack (1.2345 l)', 'at most 3 decimals'],
     ['x2 pack (big)', 'x2 pack (big)', sizeHelp],
     ['x2 pack (40 big items)', 'x2 pack (40 big items)', sizeHelp],
-    ['x2 pack (40 pice)', 'x2 pack (40 pice)', 'No unit “pice”. Pick one, or choose Create unit …'],
-    ['x2pak', 'x2pak', 'No unit “pak”. Pick one, or choose Create unit …'],
-    ['x2 pak', 'pak', 'No unit “pak” and no item “pak”. Pick one, or choose Create unit …'],
-    [
-      'x2 pak potato',
-      'pak potato',
-      'No unit “pak” and no item “pak potato”. Pick one, or choose Create unit …',
-    ],
+    ['x2 pack (40 pice)', 'x2 pack (40 pice)', 'no unit'],
+    ['x2pak', 'x2pak', 'no unit'],
+    ['x2 pak', 'pak', 'no unit and no item'],
+    ['x2 pak potato', 'pak potato', 'no unit and no item'],
   ])('marks %s as unreadable, with the reason', (text, marked, reason) => {
     const line = `/taxi ${text} 20`
     expect(unreadable(line)).toEqual([
@@ -1690,14 +1675,14 @@ describe('reading a quantity', () => {
         kind: 'unreadable',
         start: 3,
         end: 19,
-        reason: 'Close the size with a ), such as (40 item).',
+        reason: 'needs a closing ), such as (40 item)',
       },
     ])
   })
 
   it('marks a second quantity', () => {
     expect(unreadable('x2 potato 20 x3 kg')).toEqual([
-      { kind: 'unreadable', start: 13, end: 18, reason: 'A line has one quantity.' },
+      { kind: 'unreadable', start: 13, end: 18, reason: 'a line has one quantity' },
     ])
   })
 
@@ -1777,18 +1762,18 @@ describe('reading a price per unit', () => {
       priceBeforeDiscount: 1200,
     })
     expect(unreadable('potato x1.21 kg *9.62 was:11')[0]?.reason).toBe(
-      'The price before discount must be more than the amount.',
+      'the price before discount must be more than the amount',
     )
   })
 
-  const priceHelp = 'Type the price of one unit straight after *, such as *9.62.'
+  const priceHelp = 'needs a price right after *, such as *9.62'
   it.each([
-    ['potato *9.62', '*9.62', 'A price per unit needs a quantity on the line, such as x1.21 kg.'],
+    ['potato *9.62', '*9.62', 'needs a quantity, such as x1.21 kg'],
     ['x2 potato *', '*', priceHelp],
     ['x2 potato *cheap', '*cheap', priceHelp],
     ['x2 potato *-5', '*-5', priceHelp],
-    ['x2 potato *9.625', '*9.625', 'Use at most 2 decimals.'],
-    ['x2 potato 20 *9.62', '*9.62', 'A line has one amount.'],
+    ['x2 potato *9.625', '*9.625', 'at most 2 decimals'],
+    ['x2 potato 20 *9.62', '*9.62', 'a line has one amount'],
   ])('says why %s cannot be read', (text, piece, reason) => {
     const found = unreadable(text)
     expect(found.map(({ start, end }) => text.slice(start, end))).toEqual([piece])
@@ -2196,9 +2181,7 @@ describe('reading a new name', () => {
       expect(read(text).draft, text).toBeUndefined()
       expect(unreadable(text), text).toHaveLength(1)
     }
-    expect(read('x2 pakc 30').cannotSave).toBe(
-      'No unit “pakc” and no item “pakc”. Pick one, or choose Create unit …',
-    )
+    expect(read('x2 pakc 30').cannotSave).toBe('no unit and no item')
   })
 })
 
@@ -2216,9 +2199,7 @@ describe('reading text that is no new name', () => {
     const reading = read(text)
     expect(refusedWords(text)).toEqual([word])
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe(
-      `“${word}” is not an amount, and each word of a new item needs a letter.`,
-    )
+    expect(reading.cannotSave).toBe('not an amount, and each word of a new item needs a letter')
   })
 
   it('takes a lone & between two words for a part of the name', () => {
@@ -2272,25 +2253,23 @@ describe('reading text that is no new name', () => {
   it('takes no new item with _ in it', () => {
     const reading = read('olive_oil 20')
     expect(refusedWords('olive_oil 20')).toEqual(['olive_oil'])
-    expect(reading.cannotSave).toBe('An item name cannot have _ in it. Use a space.')
+    expect(reading.cannotSave).toBe('use a space, not _')
   })
 
   it.each([
-    ['@. 20', 'A person name needs a letter or a digit.'],
-    ['#! 20', 'A tag name needs a letter or a digit.'],
-    ['^% 20', 'An event name needs a letter or a digit.'],
-    ['shop:& 20', 'A shop name needs a letter or a digit.'],
-    ['^-eid 20', 'No event “-eid”, and a new event name cannot start with -.'],
-    ['shop:-bazaar 20', 'No shop “-bazaar”, and a new shop name cannot start with -.'],
+    ['@. 20', 'needs a letter or a digit'],
+    ['#! 20', 'needs a letter or a digit'],
+    ['^% 20', 'needs a letter or a digit'],
+    ['shop:& 20', 'needs a letter or a digit'],
+    ['^-eid 20', 'no event, and a new one cannot start with -'],
+    ['shop:-bazaar 20', 'no shop, and a new one cannot start with -'],
   ])('takes no new name in %s', (text, reason) => {
     expect(read(text).cannotSave).toBe(reason)
     expect(read(text).draft).toBeUndefined()
   })
 
   it('takes a digit for a name of a person, tag, event or shop', () => {
-    expect(read('#2026 @7 ^-1x 20').cannotSave).toBe(
-      'No event “-1x”, and a new event name cannot start with -.',
-    )
+    expect(read('#2026 @7 ^-1x 20').cannotSave).toBe('no event, and a new one cannot start with -')
     expect(read('#2026 @7 20').draft).toMatchObject({
       tagIds: ['new:tag:2026'],
       personIds: ['new:person:7'],
@@ -2322,20 +2301,18 @@ describe('reading a start of a name', () => {
   it('cannot read a start of two or more names, and names them', () => {
     const reading = readStart('/ta 20')
     expect(reading.draft).toBeUndefined()
-    expect(reading.cannotSave).toBe('/ta is Taxi or Taxes.')
+    expect(reading.cannotSave).toBe('Taxi or Taxes')
     expect(readStart('/ta 20', [{ id: 'taco', name: 'Tacos', kind: 'expense' }]).cannotSave).toBe(
-      '/ta is Taxi, Taxes or Tacos.',
+      'Taxi, Taxes or Tacos',
     )
   })
 
   it('counts only the start of a name', () => {
-    expect(readStart('/out 20').cannotSave).toBe(
-      'No category “out”. Categories are added on the Categories page.',
-    )
+    expect(readStart('/out 20').cannotSave).toBe('no category')
   })
 
   it.each(['/trans 5', '/corr 5'])('does not find a built-in that refuses typing: %s', (text) => {
-    expect(readStart(text).cannotSave).toContain('No category')
+    expect(readStart(text).cannotSave).toContain('no category')
   })
 
   it('finds Debt, which the quick line can type, and Commission', () => {
@@ -2346,14 +2323,10 @@ describe('reading a start of a name', () => {
   it('finds no Debt by a start on a receipt, which holds none', () => {
     const desserts = [{ id: 'desserts', name: 'Desserts', kind: 'expense' as const }]
     expect(readOnReceipt('/de 5', desserts).draft?.categoryId).toBe('desserts')
-    expect(readOnReceipt('/de 5').cannotSave).toBe(
-      'No category “de”. Categories are added on the Categories page.',
-    )
-    expect(readOnReceipt('/debt 5').cannotSave).toBe(
-      'A receipt holds only what was bought. Close it to type a debt.',
-    )
+    expect(readOnReceipt('/de 5').cannotSave).toBe('no category')
+    expect(readOnReceipt('/debt 5').cannotSave).toBe('a receipt holds only what was bought')
     // Where a line can be a debt, Debt stands in the way of the start.
-    expect(readStart('/de 5', desserts).cannotSave).toBe('/de is Desserts or Debt.')
+    expect(readStart('/de 5', desserts).cannotSave).toBe('Desserts or Debt')
   })
 
   it('does not find by a start an item, person, tag, event or shop, which is new', () => {

@@ -136,7 +136,7 @@ export async function readTyped(
   lists: Lists,
 ) {
   if (create === 'product') {
-    reject(row.id, field, text, `No product “${text.trim()}”. Pick one, or choose Create product …`)
+    reject(row.id, field, text, 'no product')
     return
   }
   let readFrom = lists

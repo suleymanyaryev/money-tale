@@ -1119,12 +1119,16 @@ describe('the period', () => {
   })
 
   const refusals: [string, Record<string, unknown>, string][] = [
-    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'both its months'],
-    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'both its months'],
-    ['months in the wrong order', { periodStart: '2026-11', periodEnd: '2026-06' }, 'is before'],
-    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'There is no month 2026-13'],
-    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'Type months'],
-    ['empty text', { periodStart: '', periodEnd: '' }, 'Type months'],
+    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'needs both months'],
+    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'needs both months'],
+    [
+      'months in the wrong order',
+      { periodStart: '2026-11', periodEnd: '2026-06' },
+      'the first month goes first',
+    ],
+    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'not a month'],
+    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'not a month'],
+    ['empty text', { periodStart: '', periodEnd: '' }, 'not a month'],
   ]
 
   it.each(refusals)('refuses to add %s', async (_name, period, reason) => {

@@ -792,7 +792,7 @@ describe('counting a wallet', () => {
     await user.keyboard(text + '{Enter}')
     expect(countedField().value).toBe(text)
     expect(countedField().getAttribute('aria-invalid')).toBe('true')
-    expect(difference().textContent).toMatch(/^(Type a number|Use at most 2 decimals)/)
+    expect(difference().textContent).toMatch(/^(not a number|at most 2 decimals)/)
     expect(countWallet).not.toHaveBeenCalled()
   })
 

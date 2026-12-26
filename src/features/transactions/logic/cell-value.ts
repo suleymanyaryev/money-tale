@@ -278,7 +278,7 @@ function readCategory(typed: string, categories: NamedLists['categories']): Cell
 
 function readWallet(typed: string, wallets: Wallet[]): CellReading {
   if (!typed) {
-    return { ok: false, reason: 'A transaction needs a wallet.' }
+    return { ok: false, reason: 'a transaction needs a wallet' }
   }
   const active = wallets.filter(({ archived }) => !archived)
   const { id, reason } = typedCategoryOrWallet('wallet', active, typed, typed)
@@ -303,7 +303,7 @@ function readShopName(typed: string, shops: NamedLists['shops']): CellReading {
 
 function readAmount(typed: string, currency: CurrencyCode, row: RowValues): CellReading {
   if (!typed) {
-    return { ok: false, reason: 'A saved amount cannot be cleared.' }
+    return { ok: false, reason: 'a saved amount cannot be cleared' }
   }
   const read = isDebt(row) ? readSignedAmount : sumAmount
   const amount = read(typed, currency)
@@ -313,7 +313,7 @@ function readAmount(typed: string, currency: CurrencyCode, row: RowValues): Cell
   const { ok, minor, ...direction } = amount
   return minor > 0
     ? { ok, change: { amount: minor, ...direction } }
-    : { ok: false, reason: 'Type an amount above zero.' }
+    : { ok: false, reason: 'must be above zero' }
 }
 
 const readBeforeDiscount = (typed: string, currency: CurrencyCode): CellReading =>
@@ -352,7 +352,7 @@ function readPrintedTotal(typed: string, currency: CurrencyCode): CellReading {
   }
   return total.minor > 0
     ? { ok: true, change: { printedTotal: total.minor } }
-    : { ok: false, reason: 'Type an amount above zero.' }
+    : { ok: false, reason: 'must be above zero' }
 }
 
 function readDiscount(typed: string, currency: CurrencyCode): CellReading {
@@ -364,7 +364,7 @@ function readDiscount(typed: string, currency: CurrencyCode): CellReading {
     return { ok: true, change: { discount: { percent } } }
   }
   if (!/^[\d\s.,\-−]+$/.test(typed)) {
-    return { ok: false, reason: 'Type a percent, such as 10%, or the paid total.' }
+    return { ok: false, reason: 'not a percent or a paid total, such as 10%' }
   }
   const total = parseAmount(typed, currency)
   return total.ok ? { ok: true, change: { discount: { paidTotal: total.minor } } } : total
@@ -377,7 +377,7 @@ function readPeople(typed: string, lists: NamedLists, row: RowValues): CellReadi
   }
   return reading.change.personIds?.length === 1
     ? reading
-    : { ok: false, reason: 'A debt transaction has exactly one person.' }
+    : { ok: false, reason: 'a debt transaction has exactly one person' }
 }
 
 function readMarkerField(field: CellField, typed: string, lists: NamedLists): CellReading {
@@ -539,7 +539,7 @@ function readDate(typed: string, today: string): CellReading {
   }
   return {
     ok: false,
-    reason: typed ? 'Type a real day, such as 12-18 or 2026-12-18.' : 'A transaction needs a date.',
+    reason: typed ? 'not a day, such as 12-18' : 'a transaction needs a date',
   }
 }
 

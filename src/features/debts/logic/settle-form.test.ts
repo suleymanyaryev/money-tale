@@ -14,6 +14,6 @@ it('takes a real date', () => {
 it.each(['', '18.12.2026', '2026-12-32', '18'])('refuses %j as the date', (date) => {
   expect(check(date)).toEqual({
     ok: false,
-    errors: { date: 'Type a date, such as 2026-12-18.' },
+    errors: { date: 'not a date, such as 2026-12-18' },
   })
 })
