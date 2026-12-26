@@ -4,9 +4,11 @@
 
 Found by the UI check of milestone 9 on 2026-12-23. Ordinary rows are squeezed the same way; it hurts a debt row more, because the person is what identifies it. The day card beside the grid does show the name. How the columns share the width is a design question for the whole grid, so it was left out of milestone 9.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** `.scratch/interface-backlog/issues/18-resizing-while-more-is-edited-clears-event-and-note.md` (GitHub #53). Both change how the grid folds, and its branch `fix/more-new-rows-and-same-name-categories` was not merged on 2026-12-26.
 
-**Status:** needs-triage
+**Status:** ready-for-agent
+
+GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/22 (the slip leaves the grid too little width). It is one task with this ticket; the brief below covers both.
 
 - [ ] At 1280, a person's and a wallet's name of usual length can be read in the grid, in a debt row and in an ordinary row
 - [x] An amount in the millions is not cut in Amount or Stored
@@ -22,3 +24,75 @@ Ticket 16 of the interface backlog is built (2026-12-25). Amounts in the million
 
 - Without a receipt, short names are whole, and names like `@Ali_Orazow` are cut.
 - With a receipt open the grid is 456px wide. People shrinks to "@…", items to "po…", and category names give way to their icons. Sharing the widths again does not help. It needs a design choice, such as folding more columns.
+
+The design was chosen by the user on 2026-12-26 from three sketches: the slip above the grid shown whole (chosen), the slip above as one line that opens, and the slip kept beside the grid with more columns folded.
+
+Measured in the built app on 2026-12-26, Chrome, sidebar open, with `@Ali_Orazow`, item names of 20 to 35 letters and `−12,500,000.00 TMT`. The width is that of the table:
+
+| Window | No receipt | Receipt open |
+|---|---|---|
+| 1024 | 450px. Every name cut; People 46px | 216px. Every cell cut, Qty and Amount too |
+| 1280 | 666px. People 87px, `@Ali_Orazow` cut; Tags 47px, every tag cut | 432px. People 42px, Item 54px; Amount cut at 138px |
+| 1440 | 826px. People 117px, `@Ali_Orazow` whole; Tags 63px, cut | 592px. People 71px, cut; Amount whole at 143px |
+| 1920 | 1256px, not folded. Nothing cut but the longest items | 1022px, not folded. `@Ali_Orazow` whole at 113px |
+
+Qty, Unit and Amount take about 210px together, so the names share what is left. `@Ali_Orazow` needs a People cell of about 100px.
+
+## Agent Brief
+
+**Category:** enhancement
+**Summary:** In a narrow desktop window the slip of an open receipt stands above the grid, not beside it, and the grid folds Tags, then People on a receipt, into More, so that names, items and amounts can be read.
+
+**Current behavior:**
+The slip is 250px wide and stands to the left of the grid at every width from 640px up (`add-pane.tsx`, `slip.tsx`). The grid folds Event and Note into More when it is narrower than 1024px (`use-folded.ts`, `foldedFields` in `logic/cell-value.ts`, the shares in `logic/column-looks.ts`), which is so in every window narrower than about 1900px. Nothing else folds, so the cells are cut as the table above shows.
+
+**Desired behavior:**
+
+The slip:
+- The place of the slip follows the width of the add pane, not of the window, so a folded sidebar counts. From about 1000px of pane the slip stands beside the grid as today. Below that it stands above the grid, over the whole width of the pane. With the sidebar open that is above at 1440 and beside at 1920.
+- Above the grid the slip is shown whole, always: every header field, the total check with Discount and Printed total, the verdict and "Close receipt". Nothing is hidden behind a click or a key.
+- Above the grid the header fields stand in columns (three with room, else two) with the total check to their right, about 150px high at 1280. In a pane narrower than about 560px the total check goes under the fields, and the slip may be about 255px high.
+- The order of the fields, the keys and the Tab order are the same in both places: the slip's fields, then the grid. "Close receipt" keeps its key.
+- A resize that moves the slip keeps the focus where it was and keeps the text being typed in a slip field or a grid cell, with its suggestions closed or kept as they are after any other resize.
+
+The grid, with and without a receipt:
+- Event and Note fold first, as today.
+- Tags fold next, below about 800px of grid. This is so at 1280 with no receipt.
+- People fold after that, only while a receipt is open, below about 560px of grid. With no receipt People stays a column at every desktop width, because the person identifies a debt row.
+- Below about 520px of grid the Category cell shows only the category's icon, with the name as its accessible name and tooltip. It can still be edited.
+- What is folded is written in More as in the quick line (`@Ali_Orazow #home-ag ^ramadan ; note`) and is edited there, as Event and Note are today.
+- The shares of the columns are set again for each fold, so that the criteria below hold. People needs about 100px for `@Ali_Orazow`.
+- A selected or edited cell whose column folds goes on in More, as an Event or Note cell does today, and nothing typed is lost.
+- The pixel numbers here are estimates from a sketch. Set them so that the acceptance criteria hold; the criteria decide.
+
+**Key interfaces:**
+- `useFolded` and the `folded` flag of the grid store: one yes or no becomes which columns are folded.
+- `shownColumns`, `foldedFields` and `columnLook`: a fold has more than one step, and one step depends on whether a receipt is open.
+- The reading and the text of the More cell gain the people and the tags of a row.
+- `AddPane` chooses the place of the slip; `Slip` draws both places from the same fields.
+
+**Acceptance criteria:**
+
+Checked with the sidebar open, `@Ali_Orazow`, an item name of 20 letters and `−12,500,000.00 TMT`:
+- [ ] At 1280, 1440 and 1920, with a receipt open and without, `@Ali_Orazow` is whole wherever it shows (the People cell or More), in a debt row and in an ordinary row
+- [ ] At 1280, 1440 and 1920, with a receipt open and without, an item name of 20 letters and the amount are whole
+- [ ] At 1024, with a receipt open and without, the item's first 12 letters, the quantity, the unit and the amount of an ordinary line can be read; names may be cut
+- [ ] At 1920 with a receipt open the slip stands beside the grid as today, and the grid shows every column
+- [ ] At 1440 and below with a receipt open the slip stands above the grid and shows every field, the total check, the verdict and "Close receipt" without a click
+- [ ] With the sidebar folded the slip moves by the width of the pane, not of the window
+- [ ] The grid does not scroll sideways at any desktop width, with a receipt open or without
+- [ ] With the slip above, at 1280 and a window 800px high, at least 8 lines of the receipt show without scrolling the grid
+- [ ] By keyboard alone, in both places: Tab goes through the slip's fields in the same order and then to the grid, the pane keys reach the slip and the grid, and "Close receipt" works by its key
+- [ ] Tags folded into More can be read, changed and removed there, and so can People on a receipt
+- [ ] Making the window narrower or wider while a slip field is typed in keeps the text and the focus, across the move of the slip
+- [ ] Making the window narrower or wider while a Tags or People cell is typed in keeps the text, and the edit goes on in More
+- [ ] The stories of the slip cover it beside and above the grid, and those of the grid cover each step of the fold, with and without a receipt
+- [ ] `docs/planning/feature-scope.md` says what was built (the two rules are already changed with this ticket)
+
+**Out of scope:**
+- The width of the day-card list and of the sidebar; the sidebar is never folded by the app
+- A one-line or folded slip
+- Windows narrower than 1024px, where the grid scrolls and the slip stands above as today
+- Whatever ticket 18 of the interface backlog fixes
+
+**The sketch:** branch `prototype/grid-in-narrow-windows`, file `src/features/transactions/components/prototype-grid-in-narrow-windows.html`. Variant A is the chosen one. Its amounts have no sign or currency, so its Amount column is about 45px narrower than the real one.
