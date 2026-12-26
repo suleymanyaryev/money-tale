@@ -5,7 +5,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { backUpNow } from './utils/back-up-now'
 import { chooseBackup } from './utils/choose-backup'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useBackupCommands() {
   const inSettings = useRouterState({ select: (state) => state.location.pathname === '/settings' })
   // The message that offers a backup has a command of its own, with the same title but no key.
@@ -16,6 +16,7 @@ export function useBackupCommands() {
         id: 'back-up-now',
         title: 'Back up now',
         shortcut: 'prefix k',
+        group: 'Settings',
         shortcutPage: '/settings',
         usable: !offered || inSettings,
         run: () => void backUpNow(),
@@ -24,6 +25,7 @@ export function useBackupCommands() {
         id: 'restore-backup',
         title: 'Restore a backup',
         shortcut: 'prefix r',
+        group: 'Settings',
         shortcutPage: '/settings',
         run: chooseBackup,
       },

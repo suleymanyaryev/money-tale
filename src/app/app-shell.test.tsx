@@ -71,10 +71,18 @@ afterEach(cleanup)
 function PageWithPanes({ entry = 1 }: { entry?: number }) {
   return (
     <Panes entry={entry}>
-      <Pane number={1} start={() => screen.getByRole('button', { name: 'Start' }).focus()}>
+      <Pane
+        number={1}
+        name="list"
+        start={() => screen.getByRole('button', { name: 'Start' }).focus()}
+      >
         <button type="button">Start</button>
       </Pane>
-      <Pane number={2} start={() => screen.getByRole('button', { name: 'Other' }).focus()}>
+      <Pane
+        number={2}
+        name="form"
+        start={() => screen.getByRole('button', { name: 'Other' }).focus()}
+      >
         <button type="button">Other</button>
       </Pane>
       <Pane number={3} start={() => screen.getByRole('button', { name: 'Third' }).focus()}>
@@ -273,6 +281,121 @@ it('leaves out the keys of other pages on a page with no actions', async () => {
   await user.keyboard('{Control>}b{/Control}')
   expect(within(strip()!).queryAllByRole('term')).toEqual([])
   expect(strip()!.textContent).toContain('No actions on this page')
+})
+
+const paneKeys: Command[] = [
+  { id: 'add', title: 'Add transactions', shortcut: 'prefix n', run: () => {} },
+  {
+    id: 'delete',
+    title: 'Delete',
+    shortcut: 'prefix x',
+    panes: ['list', 'form'],
+    run: vi.fn(),
+  },
+  { id: 'examples', title: 'Examples', shortcut: 'prefix h', panes: ['form'], run: vi.fn() },
+  { id: 'undo', title: 'Undo', shortcut: 'prefix u', run: () => {} },
+]
+
+/** The headings of the strip in their order, each with what stands under it. */
+const stripGroups = () => {
+  const inStrip = within(strip()!)
+  return inStrip.queryAllByRole('group').map((group) => [
+    ['This pane', 'This page'].find((name) => inStrip.queryByRole('group', { name }) === group),
+    within(group)
+      .getAllByRole('definition')
+      .map((row) => row.textContent),
+  ])
+}
+
+const arm = '{Control>}b{/Control}'
+
+it('lists the keys of the active pane before those of the whole page', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(paneKeys)
+
+  await user.keyboard(arm)
+  expect(stripGroups()).toEqual([
+    ['This pane', ['Delete']],
+    ['This page', ['Add transactions', 'Undo']],
+  ])
+  await user.keyboard('{Escape}')
+
+  await user.keyboard(`${arm}2${arm}`)
+  expect(stripGroups()).toEqual([
+    ['This pane', ['Delete', 'Examples']],
+    ['This page', ['Add transactions', 'Undo']],
+  ])
+})
+
+it('does nothing with a key that the strip does not show', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(paneKeys)
+  const examples = paneKeys[2]!.run
+
+  await user.keyboard(`${arm}h`)
+  expect(examples).not.toHaveBeenCalled()
+  expect(strip()).toBeNull()
+  expect(screen.getByRole('button', { name: 'Start' }).matches(':focus')).toBe(true)
+
+  await user.keyboard(`${arm}2${arm}h`)
+  expect(examples).toHaveBeenCalledOnce()
+})
+
+it('leaves out the heading that has no keys', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(paneKeys)
+
+  await user.keyboard(`${arm}3${arm}`)
+  expect(stripGroups()).toEqual([['This page', ['Add transactions', 'Undo']]])
+})
+
+it('says there are no actions only when neither heading has a key', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register([paneKeys[1]!])
+
+  await user.keyboard(arm)
+  expect(stripGroups()).toEqual([['This pane', ['Delete']]])
+  await user.keyboard('{Escape}')
+
+  await user.keyboard(`${arm}3${arm}`)
+  expect(stripGroups()).toEqual([])
+  expect(strip()!.textContent).toContain('No actions on this page')
+})
+
+it.each(['/', '/items'])(
+  'ends the strip with the key of all keys, under no heading, on %s',
+  async (path) => {
+    const user = userEvent.setup()
+    await open(path)
+    register(paneKeys)
+
+    await user.keyboard(arm)
+    expect(strip()!.textContent.endsWith('? all keys')).toBe(true)
+    expect(within(strip()!).queryByText('Keyboard shortcuts')).toBeNull()
+  },
+)
+
+it('keeps that line, and says there are no actions, where no key works', async () => {
+  const user = userEvent.setup()
+  await open('/items')
+
+  await user.keyboard(arm)
+  expect(stripGroups()).toEqual([])
+  expect(strip()!.textContent).toMatch(/No actions on this page\? all keys$/)
+})
+
+it('follows the pane that is clicked while armed', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  register(paneKeys)
+
+  await user.keyboard(arm)
+  await user.click(screen.getByRole('button', { name: 'Other' }))
+  expect(stripGroups()[0]).toEqual(['This pane', ['Delete', 'Examples']])
 })
 
 it('starts the page over after a restore, and forgets what was just entered', async () => {

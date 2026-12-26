@@ -254,8 +254,8 @@ describe('a transaction in a built-in category', () => {
   })
 
   it.each([
-    ['transfer', 'Transfer is only for a transfer between two wallets.'],
-    ['correction', 'Correction is only made by counting a wallet.'],
+    ['transfer', 'for a transfer, type $from > $to amount'],
+    ['correction', 'made only by counting a wallet'],
   ])('is refused in %s, when it is added and when it is changed', async (categoryId, reason) => {
     const row = await addTransaction(draft())
     const add = addTransaction(draft({ categoryId }))
@@ -317,11 +317,11 @@ describe('a debt transaction', () => {
     ['a quantity', { quantity: 1000 }, 'no quantity'],
     ['a shop', { shopId: 'ak-gaya' }, 'no shop'],
     ['an event', { eventId: 'ramadan' }, 'no event'],
-    ['a price before discount', { priceBeforeDiscount: 9000 }, 'no price before discount'],
+    ['a price before discount', { priceBeforeDiscount: 9000 }, 'no discount'],
     ['a period', { periodStart: '2026-11', periodEnd: '2026-11' }, 'no period'],
-    ['a refund mark', { refund: true }, 'no refund mark'],
+    ['a refund mark', { refund: true }, 'no !refund mark'],
     ['a "to finish" mark', { toFinish: true }, 'no “to finish” mark'],
-    ['a typed rate', { walletId: seed.usdWallet, rate: 20 }, 'no rate of its own'],
+    ['a typed rate', { walletId: seed.usdWallet, rate: 20 }, 'no rate'],
   ])(
     'is refused with %s, when it is added and when it is changed',
     async (_name, extra, reason) => {
@@ -345,7 +345,7 @@ describe('a debt transaction', () => {
   })
 
   it('is the only one with a direction', async () => {
-    const reason = 'Only a debt transaction has a direction.'
+    const reason = 'only a debt transaction has a direction'
     await expect(addTransaction(draft({ direction: 'in' }))).rejects.toThrow(reason)
     await expect(addTransaction(draft({ categoryId: null, direction: 'in' }))).rejects.toThrow(
       reason,
@@ -379,13 +379,13 @@ describe('a debt transaction', () => {
     const lent = await addTransaction(debt())
     for (const categoryId of [seed.expense, null]) {
       await expect(changeTransaction(lent.id, { categoryId })).rejects.toThrow(
-        'A debt transaction stays in Debt.',
+        'a debt transaction stays in Debt',
       )
     }
     const taxi = await addTransaction(draft({ personIds: ['ali'] }))
     await expect(
       changeTransaction(taxi.id, { categoryId: 'debt', direction: 'out' }),
-    ).rejects.toThrow('Debt is only for money that you and a person owe each other.')
+    ).rejects.toThrow('for a debt, type /debt @ali -500')
   })
 
   it('is deleted and restored as any other', async () => {
@@ -450,10 +450,15 @@ describe('a correction', () => {
   )
 
   it.each([
-    ['income for a minus one', -1250, seed.income, 'needs an expense category'],
-    ['Debt', 1250, 'debt', 'Debt is only for'],
-    ['Transfer', -1250, 'transfer', 'Transfer is only for'],
-    ['no category', -1250, null, 'A correction needs an expense or income category'],
+    [
+      'income for a minus one',
+      -1250,
+      seed.income,
+      'a correction of money out needs an expense category',
+    ],
+    ['Debt', 1250, 'debt', 'for a debt, type /debt @ali -500'],
+    ['Transfer', -1250, 'transfer', 'for a transfer, type $from > $to amount'],
+    ['no category', -1250, null, 'a correction needs an expense or income category'],
   ])('is refused %s', async (_name, amount, categoryId, reason) => {
     await insertCategory('debt', null)
     await insertCategory('transfer', null)
@@ -487,7 +492,7 @@ describe('a correction', () => {
     })
     expect(await peopleOf(id)).toEqual(['wife'])
     await expect(changeTransaction(id, { categoryId: 'correction' })).rejects.toThrow(
-      'Correction is only made by counting a wallet.',
+      'made only by counting a wallet',
     )
   })
 
@@ -514,7 +519,7 @@ describe('a correction', () => {
   it('cannot be a refund', async () => {
     const id = await insertCorrection(1250)
     await expect(changeTransaction(id, { refund: true })).rejects.toThrow(
-      'A refund needs an expense category.',
+      'a refund needs an expense category',
     )
   })
 
@@ -912,9 +917,9 @@ describe('the rate of one transaction', () => {
   })
 
   it.each([
-    ['zero', seed.usdWallet, 0, 'A rate must be above zero.'],
-    ['below zero', seed.usdWallet, -1, 'A rate must be above zero.'],
-    ['not a number', seed.usdWallet, NaN, 'A rate must be above zero.'],
+    ['zero', seed.usdWallet, 0, 'a rate must be above zero'],
+    ['below zero', seed.usdWallet, -1, 'a rate must be above zero'],
+    ['not a number', seed.usdWallet, NaN, 'a rate must be above zero'],
     ['of a main currency wallet', seed.tmtWallet, 19.5, 'TMT is the main currency'],
   ])('is refused when it is %s', async (_name, walletId, rate, reason) => {
     await insertUsdRate(19.2, '2026-12-01')
@@ -1015,7 +1020,7 @@ describe('the rate of one transaction', () => {
 })
 
 describe('the price before discount', () => {
-  const tooLow = 'The price before discount must be more than the amount.'
+  const tooLow = 'the price before discount must be more than the amount'
 
   it('is stored with the sign of the amount, and is empty when none is given', async () => {
     const out = await addTransaction(draft({ priceBeforeDiscount: 2100 }))
@@ -1119,12 +1124,16 @@ describe('the period', () => {
   })
 
   const refusals: [string, Record<string, unknown>, string][] = [
-    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'both its months'],
-    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'both its months'],
-    ['months in the wrong order', { periodStart: '2026-11', periodEnd: '2026-06' }, 'is before'],
-    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'There is no month 2026-13'],
-    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'Type months'],
-    ['empty text', { periodStart: '', periodEnd: '' }, 'Type months'],
+    ['no last month', { periodStart: '2026-10', periodEnd: null }, 'needs both months'],
+    ['no first month', { periodStart: null, periodEnd: '2026-10' }, 'needs both months'],
+    [
+      'months in the wrong order',
+      { periodStart: '2026-11', periodEnd: '2026-06' },
+      'the first month goes first',
+    ],
+    ['a month 13', { periodStart: '2026-13', periodEnd: '2026-13' }, 'not a month'],
+    ['a day', { periodStart: '2026-10-01', periodEnd: '2026-10-01' }, 'not a month'],
+    ['empty text', { periodStart: '', periodEnd: '' }, 'not a month'],
   ]
 
   it.each(refusals)('refuses to add %s', async (_name, period, reason) => {
@@ -1192,15 +1201,23 @@ describe('the original amount', () => {
   })
 
   const refusals: [string, Record<string, unknown>, string][] = [
-    ['no currency', { originalAmount: 5000, originalCurrency: null }, 'both its number and its'],
-    ['no number', { originalAmount: null, originalCurrency: 'USD' }, 'both its number and its'],
-    ['a zero', { originalAmount: 0, originalCurrency: 'USD' }, 'is more than zero.'],
-    ['a sign', { originalAmount: -5000, originalCurrency: 'USD' }, 'is more than zero.'],
-    ['an unknown currency', { originalAmount: 5000, originalCurrency: 'XYZ' }, 'No currency “XYZ”'],
+    [
+      'no currency',
+      { originalAmount: 5000, originalCurrency: null },
+      'needs a number and its currency, such as 50usd',
+    ],
+    [
+      'no number',
+      { originalAmount: null, originalCurrency: 'USD' },
+      'needs a number and its currency, such as 50usd',
+    ],
+    ['a zero', { originalAmount: 0, originalCurrency: 'USD' }, 'must be above zero'],
+    ['a sign', { originalAmount: -5000, originalCurrency: 'USD' }, 'must be above zero'],
+    ['an unknown currency', { originalAmount: 5000, originalCurrency: 'XYZ' }, 'no currency'],
     [
       'the currency of the wallet',
       { originalAmount: 5000, originalCurrency: 'TMT' },
-      'The original amount cannot be in TMT, the currency of the wallet.',
+      'the currency of the wallet',
     ],
   ]
 
@@ -1250,7 +1267,7 @@ describe('the original amount', () => {
     const before = await stored(id)
 
     await expect(changeTransaction(id, { walletId: seed.usdWallet })).rejects.toThrow(
-      'The original amount cannot be in USD, the currency of the wallet.',
+      'the currency of the wallet',
     )
     expect(await stored(id)).toEqual(before)
   })
@@ -1268,7 +1285,7 @@ describe('the original amount', () => {
 const refunded = (extra = {}) => addTransaction(draft({ refund: true, ...extra }))
 
 describe('a refund', () => {
-  const needsExpense = 'A refund needs an expense category.'
+  const needsExpense = 'a refund needs an expense category'
 
   it('is a plus amount in an expense category, with the price before discount on its side', async () => {
     const { id } = await refunded({ priceBeforeDiscount: 2100, note: 'expired' })
@@ -1421,13 +1438,21 @@ describe('the quantity', () => {
   })
 
   const refusals: [string, Record<string, unknown>, string][] = [
-    ['a zero quantity', { quantity: 0 }, 'A quantity is more than zero.'],
-    ['a unit with no quantity', { quantity: null, unitId: 'kg' }, 'A unit needs a quantity.'],
-    ['a size on a measure', { ...sizedPack, unitId: 'kg' }, 'A size needs a counted unit'],
-    ['a size with no unit', { ...sizedPack, unitId: null }, 'A size needs a counted unit'],
-    ['a size with no number', { ...sizedPack, sizeQuantity: null }, 'both its number and its unit'],
-    ['a size with no unit of its own', { ...sizedPack, sizeUnitId: null }, 'both its number'],
-    ['a zero size', { ...sizedPack, sizeQuantity: 0 }, 'A size is more than zero.'],
+    ['a zero quantity', { quantity: 0 }, 'must be above zero'],
+    [
+      'a unit with no quantity',
+      { quantity: null, unitId: 'kg' },
+      'needs a quantity on the row first',
+    ],
+    ['a size on a measure', { ...sizedPack, unitId: 'kg' }, 'only a counted unit has a size'],
+    ['a size with no unit', { ...sizedPack, unitId: null }, 'only a counted unit has a size'],
+    ['a size with no number', { ...sizedPack, sizeQuantity: null }, 'the size needs its own unit'],
+    [
+      'a size with no unit of its own',
+      { ...sizedPack, sizeUnitId: null },
+      'the size needs its own unit',
+    ],
+    ['a zero size', { ...sizedPack, sizeQuantity: 0 }, 'must be above zero'],
     ['an unknown unit', { quantity: 1000, unitId: 'gone' }, 'The unit no longer exists'],
     [
       'an unknown unit of the size',

@@ -19,7 +19,7 @@ describe('checkRateForm', () => {
   })
 
   it.each(['0', '0.00', '-1', '-19.5'])('refuses %j as not above zero', (text) => {
-    expect(check(text)).toEqual({ ok: false, errors: { rate: 'A rate must be above zero.' } })
+    expect(check(text)).toEqual({ ok: false, errors: { rate: 'a rate must be above zero' } })
   })
 
   it.each(['', 'abc', '1.2.3', '19,5,1', '1e3', '.', '1.', '+5'])(
@@ -27,7 +27,7 @@ describe('checkRateForm', () => {
     (text) => {
       expect(check(text)).toEqual({
         ok: false,
-        errors: { rate: 'Type a number, such as 19.5.' },
+        errors: { rate: 'not a number, such as 19.5' },
       })
     },
   )
@@ -42,14 +42,14 @@ describe('checkRateForm', () => {
   it.each(['18.12.2026', '2026-12-32', '18'])('refuses %j as the start date', (text) => {
     expect(check('19.5', text)).toEqual({
       ok: false,
-      errors: { startDate: 'Type a date, such as 2026-12-18.' },
+      errors: { startDate: 'not a date, such as 2026-12-18' },
     })
   })
 
   it('names both problems at once', () => {
     expect(check('x', '')).toEqual({
       ok: false,
-      errors: { rate: 'Type a number, such as 19.5.', startDate: 'Pick the day the rate starts.' },
+      errors: { rate: 'not a number, such as 19.5', startDate: 'Pick the day the rate starts.' },
     })
   })
 })

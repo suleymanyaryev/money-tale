@@ -2,13 +2,14 @@ import { expect, fn } from 'storybook/test'
 import preview from '../../.storybook/preview'
 import { withRouter } from '../../.storybook/with-router'
 import { useCommandStore, useCommands, type Command } from '@/shared/commands/commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { Sidebar } from './sidebar'
 
 const run = () => {}
 const commands: Command[] = [
   { id: 'add', title: 'Add transactions', shortcut: 'prefix n', run },
   { id: 'search', title: 'Search transactions', shortcut: 'prefix /', run },
-  { id: 'delete', title: 'Transaction: delete', shortcut: 'prefix x', run },
+  { id: 'delete', title: 'Transaction: delete', shortcut: 'prefix x', panes: ['list'], run },
   { id: 'undo', title: 'Undo', shortcut: 'prefix u', run },
 ]
 
@@ -26,7 +27,11 @@ const meta = preview.meta({
 
 const arm = () => {
   useCommandStore.setState({ armed: true })
-  return () => useCommandStore.setState({ armed: false })
+  usePaneStore.setState({ activeName: 'list' })
+  return () => {
+    useCommandStore.setState({ armed: false })
+    usePaneStore.setState({ activeName: undefined })
+  }
 }
 
 const withPageCommands = (Story: () => React.ReactNode) => (

@@ -36,13 +36,13 @@ describe('parseAmount', () => {
   it('reads the largest amount that is exact and refuses the next one', () => {
     expect(value('90071992547409.91')).toEqual({ ok: true, minor: Number.MAX_SAFE_INTEGER })
     expect(value('-90071992547409.91')).toEqual({ ok: true, minor: -Number.MAX_SAFE_INTEGER })
-    expect(value('90071992547409.92')).toEqual({ ok: false, reason: 'That amount is too large.' })
-    expect(value('90071992547409.93')).toEqual({ ok: false, reason: 'That amount is too large.' })
-    expect(value('-90071992547409.93')).toEqual({ ok: false, reason: 'That amount is too large.' })
+    expect(value('90071992547409.92')).toEqual({ ok: false, reason: 'too large' })
+    expect(value('90071992547409.93')).toEqual({ ok: false, reason: 'too large' })
+    expect(value('-90071992547409.93')).toEqual({ ok: false, reason: 'too large' })
   })
 
   it('refuses a pasted card number', () => {
-    expect(value('4111 1111 1111 1111')).toEqual({ ok: false, reason: 'That amount is too large.' })
+    expect(value('4111 1111 1111 1111')).toEqual({ ok: false, reason: 'too large' })
   })
 
   it.each([
@@ -59,7 +59,7 @@ describe('parseAmount', () => {
   it.each(['1.840', '0.001', '0,500', '1840,500', '1,234.567'])(
     'refuses %j for having more than two decimals',
     (text) => {
-      expect(value(text)).toEqual({ ok: false, reason: 'Use at most 2 decimals.' })
+      expect(value(text)).toEqual({ ok: false, reason: 'at most 2 decimals' })
     },
   )
 
@@ -80,7 +80,7 @@ describe('parseAmount', () => {
     '-',
     '1.',
   ])('refuses %j as not a number', (text) => {
-    expect(value(text)).toEqual({ ok: false, reason: 'Type a number, such as 1840.50.' })
+    expect(value(text)).toEqual({ ok: false, reason: 'not a number, such as 1840.50' })
   })
 })
 

@@ -43,7 +43,7 @@ export const ChangeRate = meta.story({
 export const RefusedRate = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByLabelText('TMT for 1 USD'), '0{Enter}')
-    await expect(await canvas.findByText('A rate must be above zero.')).toBeVisible()
+    await expect(await canvas.findByText('a rate must be above zero')).toBeVisible()
   },
 })
 

@@ -672,7 +672,7 @@ beforeEach(() => {
         amount: oneAmount ?? amountIn ?? into.amount,
       }
       if (left.walletId === came.walletId) {
-        return Promise.reject(new IntegrityError('A transfer is between two different wallets.'))
+        return Promise.reject(new IntegrityError('a transfer is between two different wallets'))
       }
       const shared = { ...(date && { date }), ...(note !== undefined && { note }) }
       const ofHalf = { ...shared, ...(tagIds && { tagIds: JSON.stringify(tagIds) }) }
@@ -1090,9 +1090,7 @@ describe('entering a line', () => {
     expect(screen.getByRole('status').textContent).toContain('Nothing saved. Add an amount')
 
     await user.type(quickLine(), ' /groceries 20{Enter}')
-    expect(screen.getByRole('status').textContent).toContain(
-      'Categories are added on the Categories page',
-    )
+    expect(screen.getByRole('status').textContent).toBe('/groceries: no category · Nothing saved')
     expect(addTransaction).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '/taxi /groceries 20')
   })
@@ -1104,7 +1102,7 @@ describe('entering a line', () => {
 
     await user.type(quickLine(), '20{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain('Nothing saved. No USD rate on 18 Dec')
+    expect(screen.getByRole('status').textContent).toContain('Nothing saved: No USD rate on 18 Dec')
     expect(quickLine()).toHaveProperty('value', '20')
   })
 
@@ -1479,21 +1477,111 @@ describe('the Reads as box', () => {
     expect(box().queryByText('cannot be read')).toBeNull()
   })
 
-  it('marks a piece it cannot read in red with the reason, under the hint text', async () => {
+  it('says that a piece cannot be read, and leaves the reason to the line under the quick line', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
     await user.type(quickLine(), '/mango 20 $bank')
 
-    // The mark over the quick line holds the piece too, for its place.
-    const mango = screen.getByText('/mango', { selector: 'b' })
-    expect(mango.parentElement?.textContent).toContain('No category “mango”')
-    expect(mango.parentElement?.className).toContain('text-danger')
-    expect(screen.getByText('$bank', { selector: 'b' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Reads as' }).contains(mango)).toBe(false)
-    expect(screen.getByRole('status').textContent).toContain('Enter saves')
     expect(box().getByText('cannot be read')).toBeTruthy()
     expect(box().queryByText('ready, Enter saves')).toBeNull()
+    expect(box().queryByText(/no category/)).toBeNull()
+  })
+})
+
+describe('the line under the quick line', () => {
+  const hint = 'Enter saves · Shift+Enter a new line · Esc clears the line'
+
+  it('starts with the word that cannot be read and its reason, and goes on with the hint', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /another')
+
+    expect(statusText()).toBe(`/another: no category · ${hint}`)
+    expect(screen.queryByText(/cannot be read:/)).toBeNull()
+  })
+
+  it('shows the first of several such words and counts the others, then the next one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /mango $bank')
+    expect(statusText()).toBe(`/mango: no category +1 more · ${hint}`)
+
+    await user.clear(quickLine())
+    await user.type(quickLine(), 'tea 5 /taxi $bank')
+    expect(statusText()).toBe(`$bank: no wallet · ${hint}`)
+  })
+
+  it('starts with a warning, in the caution colour, only while no word is unreadable', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 #trip #trip')
+    expect(statusText()).toBe(`#trip twice, kept once · ${hint}`)
+    expect(screen.getByText('#trip twice, kept once').className).toContain('text-caution')
+
+    await user.type(quickLine(), ' ^renovation ^renovation')
+    expect(statusText()).toBe(`#trip twice, kept once +1 more · ${hint}`)
+
+    await user.type(quickLine(), ' /another')
+    expect(statusText()).toBe(`/another: no category · ${hint}`)
+    expect(screen.getByText('/another: no category').className).toContain('text-danger')
+  })
+
+  it('keeps only the count of a result of Enter after the word, so the reason is said once', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /another{Enter}')
+
+    expect(statusText()).toBe('/another: no category · Nothing saved')
+    expect(screen.getByText('Nothing saved').className).not.toContain('text-danger')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps whole, and in red, a result that has no word to point at', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea{Enter}')
+
+    expect(statusText()).toBe('Nothing saved. Add an amount')
+    expect(screen.getByText('Nothing saved. Add an amount').className).toContain('text-danger')
+  })
+
+  it('goes on after the word with which of several lines will stay', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5{Shift>}{Enter}{/Shift}tea 5 /another')
+
+    expect(statusText()).toBe('/another: no category · Enter saves 1 line · line 2 will stay')
+  })
+
+  it('has no reason of a word in a result, also with the cursor on a line without one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('/mango 4', '/taxi'))
+    expect(statusText()).toBe('/mango: no category · 0 saved, 2 left')
+
+    putCursorAt(textarea().value.length)
+    expect(statusText()).toBe('0 saved, 2 left')
+  })
+
+  it('keeps only the count of any result while the cursor is on a word that cannot be read', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('/taxi', '/mango 4'))
+    expect(statusText()).toBe('0 saved, 2 left. Add an amount')
+
+    putCursorAt(textarea().value.length)
+    expect(statusText()).toBe('/mango: no category · 0 saved, 2 left')
   })
 })
 
@@ -1570,7 +1658,9 @@ describe('entering the whole line', () => {
 
     await user.type(quickLine(), '20 date:2026-02-30{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain('Nothing saved. Type a real day')
+    expect(screen.getByRole('status').textContent).toBe(
+      'date:2026-02-30: not a day, such as date:12-18 · Nothing saved',
+    )
     expect(addTransaction).not.toHaveBeenCalled()
   })
 })
@@ -1707,7 +1797,7 @@ describe('a transfer', () => {
     await user.type(quickLine(), '$cash > $card 520{Enter}')
 
     expect(screen.getByRole('status').textContent).toBe(
-      'Nothing saved. A receipt holds only what was bought. Close it to type a transfer.',
+      '>: a receipt holds only what was bought · Nothing saved',
     )
     expect(addTransfer).not.toHaveBeenCalled()
   })
@@ -2034,6 +2124,20 @@ describe('suggestions', () => {
     expect(screen.getByRole('status').textContent).toContain('Another item already has this name.')
     expect(quickLine()).toHaveProperty('value', '5 mango')
   })
+
+  it('say so when creating the item fails', async () => {
+    addItem.mockRejectedValue(new Error('the disk is full'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), '5 mango{Tab}')
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Nothing saved: could not create the item',
+    )
+    expect(screen.getByRole('status').textContent).not.toContain('could not create the item.')
+  })
 })
 
 describe('people', () => {
@@ -2279,8 +2383,8 @@ describe('events and shops', () => {
   })
 
   it.each([
-    ['^renovation ^ramadan_2026 40', 'A line has one event.'],
-    ['shop:ak_gaya shop:bereket_bazaar 40', 'A line has one shop.'],
+    ['^renovation ^ramadan_2026 40', '^ramadan_2026: a line has one event'],
+    ['shop:ak_gaya shop:bereket_bazaar 40', 'shop:bereket_bazaar: a line has one shop'],
   ])('cannot save %s, and says why', async (line, reason) => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -2288,7 +2392,7 @@ describe('events and shops', () => {
     await user.type(quickLine(), line)
     await user.keyboard('{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain(`Nothing saved. ${reason}`)
+    expect(screen.getByRole('status').textContent).toBe(`${reason} · Nothing saved`)
     expect(addTransaction).not.toHaveBeenCalled()
     expect(addEvent).not.toHaveBeenCalled()
     expect(addShop).not.toHaveBeenCalled()
@@ -2498,7 +2602,7 @@ describe('a product', () => {
     expect(hasFocus(itemField())).toBe(true)
     expect(itemField().value).toBe('')
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('alert').textContent).toBe('Type the item it belongs to.')
+    expect(screen.getByRole('alert').textContent).toBe('needs an item')
     await user.keyboard('wash')
     expect(options()).toEqual(['Washing powder', 'Create item “wash”'])
     await user.keyboard('{Enter}')
@@ -2518,7 +2622,7 @@ describe('a product', () => {
     await user.click(screen.getByRole('option', { name: 'Create product “lenor” of …' }))
     await user.keyboard('Softener{Enter}')
     expect(addItem).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert').textContent).toContain('No item “Softener”')
+    expect(screen.getByRole('alert').textContent).toContain('no item')
     await user.keyboard('{Tab}')
 
     await waitFor(() => expect(quickLine().value).toBe('lenor '))
@@ -2698,7 +2802,7 @@ describe('a product', () => {
     expect(hasFocus(quickLine())).toBe(true)
     expect(screen.queryByLabelText('Edit item')).toBeNull()
     expect(within(grid()).getByText('ariel 4kg')).toBeTruthy()
-    expect(screen.getByTitle(/^No product “ariel 4kg”/)).toBeTruthy()
+    expect(screen.getByTitle('no product')).toBeTruthy()
     expect(addProduct).not.toHaveBeenCalled()
     expect(changeTransaction).not.toHaveBeenCalled()
   })
@@ -2871,7 +2975,7 @@ describe('the quantity', () => {
     expect(box().getByTitle('unit last with Potato')).toBeTruthy()
 
     await user.type(quickLine(), ' x2')
-    expect(screen.getByText(/A line has one quantity/)).toBeTruthy()
+    expect(screen.getByText(/a line has one quantity/)).toBeTruthy()
   })
 
   it('is multiplied by a price per unit, and only the amount is saved', async () => {
@@ -3008,7 +3112,7 @@ describe('the quantity', () => {
     expect(addUnit).not.toHaveBeenCalled()
     expect(changeTransaction).not.toHaveBeenCalled()
     expect(quantityCells()).toEqual(['', 'bag'])
-    expect(screen.getByTitle('Type a quantity on the row first.')).toBeTruthy()
+    expect(screen.getByTitle('needs a quantity on the row first')).toBeTruthy()
 
     // The whole text sets the unit too, so what that refused goes.
     await user.keyboard('hh{Enter}2 kg{Enter}')
@@ -3113,7 +3217,7 @@ describe('the quantity', () => {
     expect(current().textContent).toBe('1.21 kg')
 
     await user.keyboard('{Enter}{Control>}a{/Control}2 bag{Enter}')
-    expect(current().textContent).toBe('2 bag · No unit “bag”. Pick one, or choose Create unit …')
+    expect(current().textContent).toBe('2 bag · no unit')
   })
 })
 
@@ -3234,9 +3338,7 @@ describe('several lines', () => {
     expect(within(grid()).getAllByText('Taxi')).toHaveLength(9)
     expect(textarea().value).toBe('/mango 4')
     expect(stored.settings['quick-line-text']).toBe('/mango 4')
-    expect(statusText()).toBe(
-      '9 saved, 1 left. No category “mango”. Categories are added on the Categories page.',
-    )
+    expect(statusText()).toBe('/mango: no category · 9 saved, 1 left')
   })
 
   it('create the new names of pasted lines, and count them', async () => {
@@ -3248,7 +3350,7 @@ describe('several lines', () => {
 
     expect(textarea().value).toBe('4 /nowhere kiwi')
     expect(statusText()).toBe(
-      '3 saved, 1 left, 2 new items, 1 new person, 1 new tag. No category “nowhere”. Categories are added on the Categories page.',
+      '/nowhere: no category · 3 saved, 1 left, 2 new items, 1 new person, 1 new tag',
     )
   })
 
@@ -3260,9 +3362,7 @@ describe('several lines', () => {
     await user.paste('/mango 4\n')
 
     expect(textarea().value).toBe('/mango 4')
-    expect(statusText()).toBe(
-      'Nothing saved. No category “mango”. Categories are added on the Categories page.',
-    )
+    expect(statusText()).toBe('/mango: no category · Nothing saved')
   })
 
   it('say before Enter which of them will stay, and those are the ones left', async () => {
@@ -3398,7 +3498,7 @@ describe('several lines', () => {
     await user.keyboard('{Enter}')
 
     expect(textarea().value).toBe(joined('2 $card', '/mango 3 '))
-    expect(statusText()).toBe('1 saved, 2 left. No USD rate on 18 Dec')
+    expect(statusText()).toBe('1 saved, 2 left: No USD rate on 18 Dec')
   })
 
   it('select the piece of the first one that stayed, which "Reads as" follows', async () => {
@@ -3783,7 +3883,7 @@ describe('a narrow grid', () => {
       resize(1200)
       await user.keyboard('{Enter}')
       expect(changeTransaction).not.toHaveBeenCalled()
-      expect(screen.queryByText(/^Not kept\./)).toBeNull()
+      expect(screen.queryByText(/^Not kept:/)).toBeNull()
       expect(moreCell().textContent).toBe('')
     })
 
@@ -4309,16 +4409,18 @@ describe('the grid', () => {
     await user.keyboard('llll{Enter}mango{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
-    const reason = 'No category “mango”. Categories are added on the Categories page.'
-    const marked = screen.getByTitle(reason)
-    expect(marked.textContent).toBe('mango')
+    // A row with no category has this title on its mark too.
+    const marked = within(grid()).getByRole('gridcell', { name: 'mango' })
+    expect(marked.getAttribute('title')).toBe('no category')
     expect(marked.getAttribute('aria-invalid')).toBe('true')
     const markedRow = within(grid())
       .getAllByRole('row')
-      .find((row) => within(row).queryByTitle(reason))!
+      .find((row) => within(row).queryByRole('gridcell', { name: 'mango' }))!
     expect(within(markedRow).getByText('not kept')).toBeTruthy()
     // The cell can be fixed from what was typed.
-    await user.keyboard('{ArrowUp}k{Enter}')
+    await user.keyboard('{ArrowUp}k')
+    expect(screen.getByText('Not kept: no category')).toBeTruthy()
+    await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit category' })).toHaveProperty('value', 'mango')
   })
 
@@ -4329,10 +4431,10 @@ describe('the grid', () => {
 
     await prefix(user, '2')
     await user.keyboard('lll{Backspace}{Enter}')
-    expect(screen.queryByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeNull()
+    expect(screen.queryByText(/a saved amount cannot be cleared/, { selector: 'p' })).toBeNull()
     await user.keyboard('{ArrowUp}')
 
-    expect(screen.getByText(/A saved amount cannot be cleared\./, { selector: 'p' })).toBeTruthy()
+    expect(screen.getByText(/a saved amount cannot be cleared/, { selector: 'p' })).toBeTruthy()
     expect(changeTransaction).not.toHaveBeenCalled()
   })
 
@@ -4648,7 +4750,7 @@ describe('the grid', () => {
     await user.click(within(grid()).getAllByRole('gridcell')[3]!)
     await user.keyboard('1x{Alt>}r{/Alt}')
     expect(selectedCell().textContent).toContain('1x')
-    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(screen.getByText(/^Not kept:/)).toBeTruthy()
     expect(useEntered.getState().ids).toEqual(['t1'])
   })
 
@@ -4743,7 +4845,7 @@ describe('the grid', () => {
     await user.keyboard('jlllll{Enter}@wife #gift{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(screen.getByTitle('Only @ people go here.').textContent).toBe('@wife #gift')
+    expect(screen.getByTitle('only @ people go here').textContent).toBe('@wife #gift')
   })
 
   it('creates an unknown tag of a Tags cell, and says so', async () => {
@@ -5169,7 +5271,7 @@ describe('a new row of the grid while it is saved', () => {
     })
   })
 
-  const reason = 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'
+  const reason = 'not a quantity, such as 1.21 or 2 pack (40 item)'
 
   it('leaves a refused value in its cell, marked with its reason, once the row is saved', async () => {
     const user = userEvent.setup()
@@ -5399,7 +5501,9 @@ describe('a refund', () => {
     await user.type(quickLine(), '/salary 12 !refund{Enter}')
 
     expect(addTransaction).not.toHaveBeenCalled()
-    expect(screen.getByText('Nothing saved. A refund needs an expense category.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe(
+      '!refund: a refund needs an expense category · Nothing saved',
+    )
   })
 
   it('is offered no last price', async () => {
@@ -5627,11 +5731,10 @@ describe('a debt transaction', () => {
     await user.type(quickLine(), '/')
     expect(offeredNames()).not.toContain('Debt')
     await user.type(quickLine(), 'debt @ali -500{Enter}')
-    expect(
-      screen.getByText(
-        'Nothing saved. A receipt holds only what was bought. Close it to type a debt.',
-      ),
-    ).toBeTruthy()
+    // The palette has a status of its own.
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toContain(
+      '/debt: a receipt holds only what was bought · Nothing saved',
+    )
     expect(receipts.addReceiptLine).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: /To Ali/ }))
     expect(await offeredFor(user, 'open receipt')).toEqual([])
@@ -6097,7 +6200,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjj{Enter}bank{Enter}')
 
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(valueOf('Wallet').textContent).toBe('bank · No wallet “bank”.')
+    expect(valueOf('Wallet').textContent).toBe('bank · no wallet')
     expect(valueOf('Wallet').getAttribute('aria-invalid')).toBe('true')
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit wallet' })).toHaveProperty('value', 'bank')
@@ -6213,9 +6316,7 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}jjjjjj{Enter}50 tmt{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(valueOf('Original amount').textContent).toBe(
-      '50 tmt · The original amount cannot be in TMT, the currency of the wallet.',
-    )
+    expect(valueOf('Original amount').textContent).toBe('50 tmt · the currency of the wallet')
   })
 
   it('sets and clears the Shop as shop:Name', async () => {
@@ -6238,7 +6339,7 @@ describe('the details pane', () => {
 
     await user.keyboard('{Enter}jjjjjjjjj{Enter}#gift{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(valueOf('People').textContent).toBe('#gift · Only @ people go here.')
+    expect(valueOf('People').textContent).toBe('#gift · only @ people go here')
 
     await user.keyboard('j{Enter}#bribe{Tab}')
     expect(changeTransaction).toHaveBeenCalledWith('a', {
@@ -6266,7 +6367,7 @@ describe('the details pane', () => {
 
   it('shows why "to finish" cannot be cleared when there is no category', async () => {
     changeTransaction.mockRejectedValue(
-      new IntegrityError('“To finish” can be cleared only with a category.'),
+      new IntegrityError('“to finish” can be cleared only with a category'),
     )
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -6275,7 +6376,7 @@ describe('the details pane', () => {
     await user.keyboard('{Enter}jjjjjjjjjjjjjjj{Enter}')
 
     expect(valueOf('To finish').textContent).toBe(
-      'no · “To finish” can be cleared only with a category.',
+      'no · “to finish” can be cleared only with a category',
     )
   })
 
@@ -6370,7 +6471,7 @@ describe('the details of a debt transaction', () => {
     await edit(user, 'Amount')
     expect(screen.getByLabelText('Edit amount')).toHaveProperty('value', '-500.00')
     await user.keyboard('200{Enter}')
-    expect(text('Amount')).toBe('200 · Add a sign: -500 is money out, +500 is money in.')
+    expect(text('Amount')).toBe('200 · needs a sign: -500 is money out, +500 is money in')
     expect(changeTransaction).not.toHaveBeenCalled()
 
     // The edit starts again from what was refused.
@@ -6388,9 +6489,9 @@ describe('the details of a debt transaction', () => {
     await edit(user, 'Person')
     await user.clear(screen.getByLabelText('Edit person'))
     await user.keyboard('{Enter}')
-    expect(text('Person')).toContain('A debt transaction has exactly one person.')
+    expect(text('Person')).toContain('a debt transaction has exactly one person')
     await user.keyboard('{Enter}@ali @wife{Enter}')
-    expect(text('Person')).toBe('@ali @Wife · A debt transaction has exactly one person.')
+    expect(text('Person')).toBe('@ali @Wife · a debt transaction has exactly one person')
     expect(changeTransaction).not.toHaveBeenCalled()
 
     await user.keyboard('{Enter}')
@@ -6429,9 +6530,7 @@ describe('the details of a debt transaction', () => {
     await user.click(valueOf('Category'))
     await user.keyboard('{Enter}debt{Enter}')
 
-    expect(text('Category')).toBe(
-      'debt · For a debt, type /debt, a person and a signed amount in the quick line.',
-    )
+    expect(text('Category')).toBe('debt · for a debt, type /debt @ali -500')
     expect(changeTransaction).not.toHaveBeenCalled()
   })
 })
@@ -6487,7 +6586,7 @@ describe('the details of a correction', () => {
   })
 
   it('keep a refused category in the row, and take another one with the amount unchanged', async () => {
-    const reason = 'This correction is money out, so it needs an expense category.'
+    const reason = 'a correction of money out needs an expense category'
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Correction/)
@@ -6632,7 +6731,7 @@ describe('the details of a transfer', () => {
     expect(rowOf(today, /Cash → Safe/)).toBeTruthy()
 
     await user.keyboard('{Enter}Cash{Enter}')
-    expect(text('To')).toBe('Cash · A transfer is between two different wallets.')
+    expect(text('To')).toBe('Cash · a transfer is between two different wallets')
     expect(current()).toBe(valueOf('To'))
     // Editing it again starts from what was refused.
     await user.keyboard('{Enter}')
@@ -6651,7 +6750,7 @@ describe('the details of a transfer', () => {
     expect(rowOf(today, /Cash → Card/).textContent).toContain('fee 5.00 TMT')
 
     await user.keyboard('{Enter}0{Enter}')
-    expect(text('Fee')).toBe('0 · Type an amount above zero.')
+    expect(text('Fee')).toBe('0 · must be above zero')
 
     await user.keyboard('{Enter}{Backspace}{Enter}')
     expect(changeTransfer).toHaveBeenLastCalledWith('transfer-1', { fee: null })
@@ -6828,7 +6927,7 @@ describe('a transfer in the grid', () => {
 
     await user.keyboard('lll{Enter}> $cash{Enter}')
     expect(selectedCell().textContent).toBe('> $Cash')
-    expect(screen.getByText('Not kept. A transfer is between two different wallets.')).toBeTruthy()
+    expect(screen.getByText('Not kept: a transfer is between two different wallets')).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit more' })).toHaveProperty('value', '> $Cash')
     await user.keyboard('$safe > $card fee:5{Enter}')
@@ -6837,7 +6936,7 @@ describe('a transfer in the grid', () => {
     await user.keyboard('{Enter}$safe > $card shop:Ak_gaya{Enter}')
     expect(selectedCell().textContent).toBe('$safe > $card shop:Ak_gaya')
     expect(
-      screen.getByText('Not kept. Only the two wallets, =, fee: and date: go in More.'),
+      screen.getByText('Not kept: only the two wallets, =, fee: and date: go in More'),
     ).toBeTruthy()
 
     await user.click(rowOf(today, /Safe → Card/))
@@ -6917,6 +7016,17 @@ describe('a transfer in the grid', () => {
       '−7.00 TMT',
       'Fri, 18 Dec 2026',
     ])
+  })
+
+  it('says so when keeping a cell fails', async () => {
+    const user = await entered('$cash > $card 520')
+    await prefix(user, '2')
+    changeTransfer.mockRejectedValueOnce(new Error('the disk is full'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await user.keyboard('lll{Enter}> $safe{Enter}')
+
+    expect(screen.getByText('Not kept: could not save the change')).toBeTruthy()
   })
 
   it('gives up a note that the details refused once a folded More is kept', async () => {
@@ -7061,7 +7171,7 @@ describe('a transfer in the grid', () => {
     const emptyRow = within(grid()).getAllByRole('row')[2]!
     await user.click(within(emptyRow).getAllByRole('gridcell').at(-1)!)
     await user.keyboard('{Enter}> $card{Enter}')
-    expect(screen.getByText(/^Not kept\. Only \$, \?, date:/)).toBeTruthy()
+    expect(screen.getByText(/^Not kept: only \$, \?, date:/)).toBeTruthy()
     expect(addTransfer).toHaveBeenCalledOnce()
   })
 })
@@ -7125,7 +7235,7 @@ describe('a debt transaction in the grid', () => {
 
     await user.keyboard('{Enter}600{Enter}')
     expect(
-      screen.getByText('Not kept. Add a sign: -500 is money out, +500 is money in.'),
+      screen.getByText('Not kept: needs a sign: -500 is money out, +500 is money in'),
     ).toBeTruthy()
     expect(selectedCell().textContent).toBe('600')
     expect(changeTransaction).not.toHaveBeenCalled()
@@ -7136,16 +7246,16 @@ describe('a debt transaction in the grid', () => {
     expect(selectedCell().textContent).toBe('+600.00 TMT')
 
     await user.keyboard('l{Enter}{Control>}a{/Control}@ali @wife {Enter}')
-    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    expect(screen.getByText('Not kept: a debt transaction has exactly one person')).toBeTruthy()
     await user.keyboard('{Backspace}{Enter}')
-    expect(screen.getByText('Not kept. A debt transaction has exactly one person.')).toBeTruthy()
+    expect(screen.getByText('Not kept: a debt transaction has exactly one person')).toBeTruthy()
     expect(changeTransaction).toHaveBeenCalledOnce()
     await user.keyboard('{Enter}@wife {Tab}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { personIds: ['wife'] })
 
     await user.keyboard('{Enter}#gift {Tab}{Enter}for the car{Tab}{Enter}shop:Ak_gaya {Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', { note: 'for the car' })
-    expect(screen.getByText('Not kept. Only $, orig: and date: go in More.')).toBeTruthy()
+    expect(screen.getByText('Not kept: only $, orig: and date: go in More')).toBeTruthy()
     await user.keyboard('{Backspace}orig:5usd date:12-17{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
       originalAmount: 500,
@@ -7174,8 +7284,7 @@ describe('a debt transaction in the grid', () => {
     await user.keyboard('{Alt>}r{/Alt}')
     await waitFor(() => expect(gridTexts()).toHaveLength(3))
     await user.keyboard('{Escape}')
-    const reason =
-      'Not kept. For a debt, type /debt, a person and a signed amount in the quick line.'
+    const reason = 'Not kept: for a debt, type /debt @ali -500'
     for (const row of [1, 3]) {
       const cells = within(within(grid()).getAllByRole('row')[row]!).getAllByRole('gridcell')
       const cell = cells[columnAt('Category')]!
@@ -7928,7 +8037,7 @@ describe('a receipt', () => {
     await user.keyboard('{Tab}{Control>}a{/Control}13-45{Tab}')
     expect(field('Date')).toHaveProperty('value', '13-45')
     expect(field('Date').getAttribute('aria-invalid')).toBe('true')
-    expect(slip().textContent).toContain('Not kept. Type a real day')
+    expect(slip().textContent).toContain('Not kept: not a day')
     expect(receipts.changeReceiptHeader).not.toHaveBeenCalled()
 
     await user.click(field('Date'))
@@ -8037,7 +8146,7 @@ describe('a receipt', () => {
     await user.keyboard('potato 20{Enter}')
     await user.click(within(grid()).getAllByRole('gridcell')[9]!)
     await user.keyboard('{Enter}shop:bereket_bazaar{Enter}')
-    expect(screen.getByText('Not kept. The shop is set on the receipt.')).toBeTruthy()
+    expect(screen.getByText('Not kept: set on the receipt')).toBeTruthy()
     expect(changeTransaction).not.toHaveBeenCalled()
   })
 
@@ -8075,7 +8184,7 @@ describe('a receipt', () => {
     await user.keyboard('{Control>}a{/Control}12-01{Tab}')
     expect(field('Date')).toHaveProperty('value', '12-01')
     expect(field('Date').getAttribute('aria-invalid')).toBe('true')
-    expect(slip().textContent).toContain('Not kept. No USD rate on 1 Dec')
+    expect(slip().textContent).toContain('Not kept: No USD rate on 1 Dec')
     expect(stored.openReceipt).toMatchObject({ date: '2026-12-18' })
   })
 
@@ -8099,7 +8208,7 @@ describe('a receipt', () => {
     receipts.changeReceiptHeader.mockRejectedValueOnce(new IntegrityError('No USD rate on 17 Dec'))
     await user.keyboard('{Alt>}[BracketLeft]{/Alt}')
     expect(field('Date')).toHaveProperty('value', '2026-12-17')
-    expect(slip().textContent).toContain('Not kept. No USD rate on 17 Dec')
+    expect(slip().textContent).toContain('Not kept: No USD rate on 17 Dec')
     await user.keyboard('{Alt>}[BracketRight]{/Alt}')
     expect(field('Date')).toHaveProperty('value', '2026-12-19')
     expect(slip().textContent).not.toContain('Not kept')
@@ -8221,12 +8330,12 @@ describe('a receipt', () => {
     await user.click(field('Discount'))
     await user.keyboard('10%{Enter}')
     expect(field('Discount')).toHaveProperty('value', '10%')
-    expect(within(slip()).getByText('Not kept. There is no line to discount.')).toBeTruthy()
+    expect(within(slip()).getByText('Not kept: no line to discount')).toBeTruthy()
 
     await user.click(field('Discount'))
     await user.keyboard('{Control>}a{/Control}ten{Enter}')
     expect(
-      within(slip()).getByText('Not kept. Type a percent, such as 10%, or the paid total.'),
+      within(slip()).getByText('Not kept: not a percent or a paid total, such as 10%'),
     ).toBeTruthy()
 
     const calls = receipts.discountReceipt.mock.calls.length
@@ -8360,7 +8469,7 @@ describe('repeating the last row', () => {
     await user.keyboard('{Alt>}a{/Alt}')
     await user.keyboard('{Tab}l1x{Alt>}a{/Alt}')
     expect(selectedCell().textContent).toContain('1x')
-    expect(screen.getByText(/^Not kept\./)).toBeTruthy()
+    expect(screen.getByText(/^Not kept:/)).toBeTruthy()
     expect(useEntered.getState().ids).toHaveLength(2)
     expect(addTransaction).toHaveBeenCalledTimes(1)
   })
@@ -9627,7 +9736,7 @@ describe('prefix v', () => {
 })
 
 const severalOthers = (start: string) =>
-  `Several categories are named “Other”: ${start}expense/Other, ${start}income/Other or ${start}Food/Other.`
+  `several categories: ${start}expense/Other, ${start}income/Other, ${start}Food/Other`
 const categoryCell = () => within(grid()).getAllByRole('gridcell')[columnAt('Category')]!
 
 describe('categories of one name', () => {
@@ -9669,7 +9778,9 @@ describe('categories of one name', () => {
     await user.type(quickLine(), '/other 40{Enter}')
 
     expect(addTransaction).not.toHaveBeenCalled()
-    expect(screen.getByRole('status').textContent).toBe(`Nothing saved. ${severalOthers('/')}`)
+    expect(screen.getByRole('status').textContent).toBe(
+      `/other: ${severalOthers('/')} · Nothing saved`,
+    )
   })
 
   it('gives the one picked in a cell of the grid, shows the path before Enter keeps it, and refuses the name alone', async () => {
@@ -9692,7 +9803,7 @@ describe('categories of one name', () => {
     await user.click(categoryCell())
     await user.keyboard('{Enter}{Control>}a{/Control}other{Escape}{Enter}')
     expect(changeTransaction).toHaveBeenCalledTimes(2)
-    expect(screen.getByText(`Not kept. ${severalOthers('')}`)).toBeTruthy()
+    expect(screen.getByText(`Not kept: ${severalOthers('')}`)).toBeTruthy()
   })
 
   it('shows the parent beside the name in the grid and the list, and only the name of one with no parent', async () => {

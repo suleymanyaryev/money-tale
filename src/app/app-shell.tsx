@@ -19,6 +19,7 @@ import { moveToPane } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
+import { ShortcutsDialog } from './shortcuts-dialog'
 import { foldShortcut, Sidebar } from './sidebar'
 
 const foldedKey = 'sidebar-folded'
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: `go-${title.toLowerCase()}`,
         title: `Go to ${title}`,
         shortcut,
+        group: 'Navigation',
         // A page that opens puts the keyboard in its entry pane; the open page has to be asked.
         // On a tab of Lists, the page is open and its tab stays.
         run: () =>
@@ -52,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: 'fold-sidebar',
         title: folded ? 'Unfold the sidebar' : 'Fold the sidebar',
         shortcut: foldShortcut,
+        group: 'Navigation',
         run: switchSidebar,
       },
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
@@ -100,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <RestoreBackup onRestored={startOver} />
       <ThemeError />
       <CommandPalette />
+      <ShortcutsDialog />
     </div>
   )
 }

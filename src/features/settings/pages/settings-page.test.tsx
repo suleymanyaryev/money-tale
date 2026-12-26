@@ -1,7 +1,7 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { SettingsPage } from './settings-page'
 
@@ -50,31 +50,14 @@ it('shows no pane number while armed', async () => {
   await user.keyboard('{Control>}b{/Control}')
 
   expect(screen.queryByText('1', { selector: '[data-pane] > span' })).toBeNull()
-  expect(screen.getByText(/is the prefix/)).toBeTruthy()
 })
 
-it('lists every shortcut with its prefix, also one that would do nothing now', () => {
+it('has one row for the keys, with a button, and no list', () => {
   render(<WithPaneKeys />)
-  act(() =>
-    useCommandStore.setState(({ groups }) => ({
-      groups: new Map(groups).set(Symbol('test'), [
-        { id: 'undo', title: 'Undo', shortcut: 'prefix u', usable: false, run: () => {} },
-      ]),
-    })),
+  expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy()
+  expect(screen.getByText('Keyboard shortcuts').parentElement?.textContent.trim()).toBe(
+    'Keyboard shortcutsShow',
   )
-  expect(screen.getByText('Undo').parentElement?.textContent).toBe('UndoCtrl+B U')
-  expect(screen.getByText('Go to pane 2').parentElement?.textContent).toBe('Go to pane 2Ctrl+B 2')
-})
-
-it('lists a key once, also while a part of the page has it too', () => {
-  render(<WithPaneKeys />)
-  const change = { id: 'change-rate', title: 'Change rate', shortcut: 'prefix e' } as const
-  act(() =>
-    useCommandStore.setState(({ groups }) => ({
-      groups: new Map(groups)
-        .set(Symbol('card'), [{ ...change, run: () => {} }])
-        .set(Symbol('shell'), [{ ...change, usable: false, run: () => {} }]),
-    })),
-  )
-  expect(screen.getAllByText('Change rate')).toHaveLength(1)
+  expect(screen.queryByText('Go to pane 2')).toBeNull()
+  expect(screen.queryByText(/is the prefix/)).toBeNull()
 })

@@ -81,16 +81,16 @@ export function assertSize({
   sizeUnitId: string | null
 }) {
   if ((sizeQuantity === null) !== !sizeUnitId) {
-    throw new IntegrityError('A size needs both its number and its unit.')
+    throw new IntegrityError('the size needs its own unit, such as (40 item)')
   }
   if (sizeQuantity === null) {
     return
   }
   if (sizeQuantity <= 0) {
-    throw new IntegrityError('A size is more than zero.')
+    throw new IntegrityError('must be above zero')
   }
   if (!unitId || isMeasure(unitId)) {
-    throw new IntegrityError('A size needs a counted unit, such as pack.')
+    throw new IntegrityError('only a counted unit has a size')
   }
 }
 

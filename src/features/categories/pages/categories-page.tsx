@@ -49,6 +49,7 @@ export function CategoriesPage() {
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
+          name="list"
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', paneShown && 'hidden lg:block')}
         >
@@ -80,6 +81,7 @@ export function CategoriesPage() {
 
         <Pane
           number={2}
+          name="form"
           usable={Boolean(paneShown)}
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !paneShown && 'hidden lg:block')}

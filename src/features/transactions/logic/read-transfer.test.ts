@@ -90,7 +90,7 @@ describe('a transfer line', () => {
     const reading = read('$dollars > $dollars_2 100')
     expect(reading.transferFields?.currency).toBe('USD')
     expect(reading.transferDraft?.amountOut).toBe(10_000)
-    expect(refused('$dollars > $dollars_2 1.005')).toEqual([['1.005', 'Use at most 2 decimals.']])
+    expect(refused('$dollars > $dollars_2 1.005')).toEqual([['1.005', 'at most 2 decimals']])
   })
 
   it('takes a date, tags and a note after the wallets, in any order', () => {
@@ -120,12 +120,12 @@ describe('a transfer line', () => {
   })
 
   it.each([
-    ['fee:', 'Type what the bank took after fee:, such as fee:5.'],
-    ['fee:five', 'Type what the bank took after fee:, such as fee:5.'],
-    ['fee:-5', 'Type what the bank took after fee:, such as fee:5.'],
-    ['fee:0', 'A fee must be above zero.'],
-    ['fee:0.00', 'A fee must be above zero.'],
-    ['fee:1.005', 'Use at most 2 decimals.'],
+    ['fee:', 'needs an amount, such as fee:5'],
+    ['fee:five', 'needs an amount, such as fee:5'],
+    ['fee:-5', 'needs an amount, such as fee:5'],
+    ['fee:0', 'a fee must be above zero'],
+    ['fee:0.00', 'a fee must be above zero'],
+    ['fee:1.005', 'at most 2 decimals'],
   ])('refuses %s', (piece, reason) => {
     expect(refused(`$cash > $home_balance 520 ${piece}`)).toEqual([[piece, reason]])
     expect(read(`$cash > $home_balance 520 ${piece}`).cannotSave).toBe(reason)
@@ -196,7 +196,7 @@ describe('a transfer line', () => {
     ['potato 20=5', '=5'],
     ['taxi 20 = 5', '= 5'],
   ])('still refuses = on a line that is no transfer, as in %s', (text, piece) => {
-    const reason = 'Only a transfer has =, such as $usd > $cash 100 = 1950.'
+    const reason = 'only a transfer has =, such as $usd > $cash 100 = 1950'
     expect(refused(text)).toEqual([[piece, reason]])
     expect(read(text).cannotSave).toBe(reason)
   })
@@ -213,40 +213,40 @@ describe('a transfer line', () => {
   })
 
   it.each([
-    ['$cash > $cash 520', '$cash', 'A transfer is between two different wallets.'],
-    ['> $cash 520', '>', 'Type $ and a wallet before >, such as $cash > $home 520.'],
-    ['$cash > 520', '>', 'Type $ and a wallet after >, such as $cash > $home 520.'],
-    ['$old > $cash 520', '$old', 'No wallet “old”.'],
-    ['$cash > $old 520', '$old', 'No wallet “old”.'],
-    ['$cash > $ 520', '$', 'Type a wallet name after $.'],
-    ['$cash > $home_balance $card 520', '$card', 'A line has one wallet after >.'],
-    ['$cash $card > $home_balance 520', '$card', 'A line has one wallet before >.'],
-    ['$cash > $home_balance > 520', '>', 'A line has one >.'],
-    ['$cash > $home_balance 520 30', '30', 'A line has one amount.'],
-    ['$cash > $home_balance 520 fee:5 fee:5', 'fee:5', 'A line has one fee.'],
-    ['$cash > $home_balance 520 potato', 'potato', 'A transfer has no item.'],
-    ['$cash > $home_balance 520 persil', 'persil', 'A transfer has no item.'],
-    ['$cash > $home_balance 520 /taxi', '/taxi', 'A transfer has no category.'],
-    ['$cash > $home_balance 520 @wife', '@wife', 'A transfer has no person.'],
-    ['$cash > $home_balance 520 ^ramadan', '^ramadan', 'A transfer has no event.'],
-    ['$cash > $home_balance 520 shop:ak_gaya', 'shop:ak_gaya', 'A transfer has no shop.'],
-    ['$cash > $home_balance 520 x2 kg', 'x2 kg', 'A transfer has no quantity.'],
-    ['$cash > $home_balance 520 was:600', 'was:600', 'A transfer has no discount.'],
-    ['$cash > $home_balance 520 -10%', '-10%', 'A transfer has no discount.'],
-    ['$cash > $home_balance 520 period:2026-10', 'period:2026-10', 'A transfer has no period.'],
-    ['$cash > $home_balance 520 ?', '?', 'A transfer has no ? mark.'],
-    ['$cash > $home_balance 520 flour 5kg', 'flour 5kg', 'A transfer has no item.'],
-    ['$cash > $home_balance 520 @ali', '@ali', 'A transfer has no person.'],
-    ['$cash > $home_balance 520 @', '@', 'A transfer has no person.'],
-    ['$cash > $home_balance 520 ^nowruz', '^nowruz', 'A transfer has no event.'],
-    ['$cash > $home_balance 520 shop:bazaar', 'shop:bazaar', 'A transfer has no shop.'],
-    ['$cash > $home_balance 520 /food', '/food', 'A transfer has no category.'],
-    ['$cash > $home_balance 520 *3', '*3', 'A transfer has no price per unit.'],
-    ['$cash > $home_balance 520 x2.5.1', 'x2.5.1', 'A transfer has no quantity.'],
-    ['$cash > $home_balance 520 was:x', 'was:x', 'A transfer has no discount.'],
-    ['$cash > $home_balance 520 orig:50', 'orig:50', 'A transfer has no original amount.'],
-    ['$cash > $home_balance 520 period:10', 'period:10', 'A transfer has no period.'],
-    ['$cash > $home_balance 520 !back', '!back', 'A transfer has no !refund mark.'],
+    ['$cash > $cash 520', '$cash', 'a transfer is between two different wallets'],
+    ['> $cash 520', '>', 'needs a wallet before >, such as $cash > $home 520'],
+    ['$cash > 520', '>', 'needs a wallet after >, such as $cash > $home 520'],
+    ['$old > $cash 520', '$old', 'no wallet'],
+    ['$cash > $old 520', '$old', 'no wallet'],
+    ['$cash > $ 520', '$', 'needs a wallet name'],
+    ['$cash > $home_balance $card 520', '$card', 'a line has one wallet after >'],
+    ['$cash $card > $home_balance 520', '$card', 'a line has one wallet before >'],
+    ['$cash > $home_balance > 520', '>', 'a line has one >'],
+    ['$cash > $home_balance 520 30', '30', 'a line has one amount'],
+    ['$cash > $home_balance 520 fee:5 fee:5', 'fee:5', 'a line has one fee'],
+    ['$cash > $home_balance 520 potato', 'potato', 'a transfer has no item'],
+    ['$cash > $home_balance 520 persil', 'persil', 'a transfer has no item'],
+    ['$cash > $home_balance 520 /taxi', '/taxi', 'a transfer has no category'],
+    ['$cash > $home_balance 520 @wife', '@wife', 'a transfer has no person'],
+    ['$cash > $home_balance 520 ^ramadan', '^ramadan', 'a transfer has no event'],
+    ['$cash > $home_balance 520 shop:ak_gaya', 'shop:ak_gaya', 'a transfer has no shop'],
+    ['$cash > $home_balance 520 x2 kg', 'x2 kg', 'a transfer has no quantity'],
+    ['$cash > $home_balance 520 was:600', 'was:600', 'a transfer has no discount'],
+    ['$cash > $home_balance 520 -10%', '-10%', 'a transfer has no discount'],
+    ['$cash > $home_balance 520 period:2026-10', 'period:2026-10', 'a transfer has no period'],
+    ['$cash > $home_balance 520 ?', '?', 'a transfer has no ? mark'],
+    ['$cash > $home_balance 520 flour 5kg', 'flour 5kg', 'a transfer has no item'],
+    ['$cash > $home_balance 520 @ali', '@ali', 'a transfer has no person'],
+    ['$cash > $home_balance 520 @', '@', 'a transfer has no person'],
+    ['$cash > $home_balance 520 ^nowruz', '^nowruz', 'a transfer has no event'],
+    ['$cash > $home_balance 520 shop:bazaar', 'shop:bazaar', 'a transfer has no shop'],
+    ['$cash > $home_balance 520 /food', '/food', 'a transfer has no category'],
+    ['$cash > $home_balance 520 *3', '*3', 'a transfer has no price per unit'],
+    ['$cash > $home_balance 520 x2.5.1', 'x2.5.1', 'a transfer has no quantity'],
+    ['$cash > $home_balance 520 was:x', 'was:x', 'a transfer has no discount'],
+    ['$cash > $home_balance 520 orig:50', 'orig:50', 'a transfer has no original amount'],
+    ['$cash > $home_balance 520 period:10', 'period:10', 'a transfer has no period'],
+    ['$cash > $home_balance 520 !back', '!back', 'a transfer has no !refund mark'],
   ])('%s marks its own piece', (text, piece, reason) => {
     expect(refused(text)).toEqual([[piece, reason]])
     expect(read(text).cannotSave).toBe(reason)
@@ -322,32 +322,20 @@ describe('a transfer line', () => {
   })
 
   it.each([
-    [
-      '$dollars > $cash 100 = 1950 rate:19.5',
-      'rate:19.5',
-      'A transfer has = or rate:, not both. The rate is worked out from the two amounts.',
-    ],
+    ['$dollars > $cash 100 = 1950 rate:19.5', 'rate:19.5', 'a transfer has = or rate:, not both'],
     [
       '$dollars > $euros 100 rate:0.92',
       'rate:0.92',
-      'Neither wallet is in TMT. Type what arrived instead, such as = 1950.',
+      'neither wallet is in TMT, type what arrived, such as = 1950',
     ],
-    [
-      '$cash > $home_balance 520 = 520',
-      '= 520',
-      'Both wallets are in TMT, so what leaves is what arrives.',
-    ],
-    [
-      '$dollars > $dollars_2 100 rate:19.5',
-      'rate:19.5',
-      'Both wallets are in USD, so what leaves is what arrives.',
-    ],
-    ['$dollars > $cash 100 = 19.555', '= 19.555', 'Use at most 2 decimals.'],
-    ['$dollars > $cash 100 =', '=', 'Type what arrived after =, such as = 1950.'],
-    ['$dollars > $cash 100 =abc', '=abc', 'Type what arrived after =, such as = 1950.'],
-    ['$dollars > $cash 100 = 1950 = 5', '= 5', 'A line has one amount after =.'],
-    ['$dollars > $cash 100 rate:0', 'rate:0', 'A rate must be above zero.'],
-    ['/taxi 100 = 1950', '= 1950', 'Only a transfer has =, such as $usd > $cash 100 = 1950.'],
+    ['$cash > $home_balance 520 = 520', '= 520', 'both wallets are in TMT'],
+    ['$dollars > $dollars_2 100 rate:19.5', 'rate:19.5', 'both wallets are in USD'],
+    ['$dollars > $cash 100 = 19.555', '= 19.555', 'at most 2 decimals'],
+    ['$dollars > $cash 100 =', '=', 'needs what arrived, such as = 1950'],
+    ['$dollars > $cash 100 =abc', '=abc', 'needs what arrived, such as = 1950'],
+    ['$dollars > $cash 100 = 1950 = 5', '= 5', 'a line has one amount after ='],
+    ['$dollars > $cash 100 rate:0', 'rate:0', 'a rate must be above zero'],
+    ['/taxi 100 = 1950', '= 1950', 'only a transfer has =, such as $usd > $cash 100 = 1950'],
   ])('%s marks the piece that cannot be there', (text, piece, reason) => {
     expect(refused(text)).toEqual([[piece, reason]])
     expect(read(text)).toMatchObject({ cannotSave: reason })
@@ -361,25 +349,25 @@ describe('a transfer line', () => {
 
   it('refuses a price per unit also beside its quantity', () => {
     expect(refused('$cash > $home_balance x2 *3')).toEqual([
-      ['x2', 'A transfer has no quantity.'],
-      ['*3', 'A transfer has no price per unit.'],
+      ['x2', 'a transfer has no quantity'],
+      ['*3', 'a transfer has no price per unit'],
     ])
   })
 
   it('refuses each of two names it never has for the same reason', () => {
     expect(refused('$cash > $home_balance 520 potato /food flour')).toEqual([
-      ['potato', 'A transfer has no item.'],
-      ['/food', 'A transfer has no category.'],
-      ['flour', 'A transfer has no item.'],
+      ['potato', 'a transfer has no item'],
+      ['/food', 'a transfer has no category'],
+      ['flour', 'a transfer has no item'],
     ])
   })
 
   it('keeps the own reason of a piece it may have, and of a word that is no field', () => {
     expect(refused('$cash > $home_balance 5.005 $nowhere fee:x foo:1')).toEqual([
-      ['5.005', 'Use at most 2 decimals.'],
-      ['$nowhere', 'No wallet “nowhere”.'],
-      ['fee:x', 'Type what the bank took after fee:, such as fee:5.'],
-      ['foo:1', '“foo:” is not a field.'],
+      ['5.005', 'at most 2 decimals'],
+      ['$nowhere', 'no wallet'],
+      ['fee:x', 'needs an amount, such as fee:5'],
+      ['foo:1', 'not a field'],
     ])
   })
 
@@ -392,13 +380,13 @@ describe('a transfer line', () => {
 
   it('says that a transfer has no refund mark', () => {
     expect(read('$cash > $home_balance 520 !refund').cannotSave).toBe(
-      'A transfer has no !refund mark.',
+      'a transfer has no !refund mark',
     )
   })
 
   it('cannot be saved while a receipt is open', () => {
     const receipt = { shopId: null, eventId: 'ramadan', personIds: ['wife'], tagIds: ['gift'] }
-    const reason = 'A receipt holds only what was bought. Close it to type a transfer.'
+    const reason = 'a receipt holds only what was bought'
 
     expect(refused('$cash > $home_balance 520', receipt)).toEqual([['>', reason]])
     expect(read('$cash > $home_balance 520', receipt)).toMatchObject({ cannotSave: reason })

@@ -27,7 +27,7 @@ export const WithAHiddenLabel = meta.story({
 })
 
 export const Refused = meta.story({
-  args: { label: 'Opening balance', defaultValue: '1.840', error: 'Use at most 2 decimals.' },
+  args: { label: 'Opening balance', defaultValue: '1.840', error: 'at most 2 decimals' },
 })
 
 export const Disabled = meta.story({ args: { defaultValue: 'Home Balance', disabled: true } })

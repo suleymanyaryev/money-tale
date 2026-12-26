@@ -42,7 +42,7 @@ describe('reading a typed day', () => {
     '2026-12-18 ',
   ])('refuses %j', (text) => {
     expect(readCalendarDate(text)).toBeUndefined()
-    expect(whyNotDate(text)).toBe('Type a date, such as 2026-12-18.')
+    expect(whyNotDate(text)).toBe('not a date, such as 2026-12-18')
   })
 
   it('has nothing against a real day', () => {

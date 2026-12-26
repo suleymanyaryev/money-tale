@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { allCommands, useCommandStore, prefixCommands } from '@/shared/commands/commands'
 import { useDebtsCommands } from './commands'
 import { useChosenPerson } from './stores/chosen-person'
 import { useOpenForm } from './stores/open-form'
@@ -89,6 +89,19 @@ it('has nobody to open in People without a chosen person who is there', () => {
   cleanup()
   useChosenPerson.setState({ chosen: 'gone' })
   expect(find('Open the person in People')?.usable).toBe(false)
+})
+
+/** The keys after the prefix there, which alone go by the active pane. */
+const keysIn = (pane: string | undefined) =>
+  prefixCommands(useCommandStore.getState().groups, '/debts', pane).map(({ title }) => title)
+
+it('has the keys of the chosen person in the list and in the form alone', () => {
+  useChosenPerson.setState({ chosen: 'ali' })
+  renderHook(() => useDebtsCommands())
+  const keys = ['Settle debt', 'Forgive the rest', 'Open the person in People']
+  expect(keysIn('list')).toEqual(keys)
+  expect(keysIn('form')).toEqual(keys)
+  expect(keysIn('other')).toEqual([])
 })
 
 it('lists the key that opens the debts of a person on the People tab', () => {

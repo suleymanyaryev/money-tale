@@ -6,7 +6,7 @@ import { useNameField } from '../hooks/use-name-field'
 
 interface ManyNameProps {
   label: string
-  /** What a name is of, as in "No category …". */
+  /** What a name is of, as in "no category". */
   noun: string
   names: { id: string; name: string }[]
   text: string
@@ -28,9 +28,7 @@ export function ManyName({ label, noun, names, text, isRead, reason, onText, ref
   const typed = text.trim()
   const isUnclear = typed !== '' && !isRead && suggestions.length === 0
   const unclear =
-    allMatching(names, text).length > 0
-      ? `Pick the ${noun} from the list.`
-      : `No ${noun} “${typed}”.`
+    allMatching(names, text).length > 0 ? `pick the ${noun} from the list` : `no ${noun}`
 
   return (
     <div className="relative">

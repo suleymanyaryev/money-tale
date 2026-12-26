@@ -25,7 +25,7 @@ export function spreadDiscount(lines: Line[], discount: Discount): Spread {
   const own = lines.filter(({ currency, headerCurrency }) => currency === headerCurrency)
   const covered = own.filter(({ amount }) => amount < 0)
   if (covered.length === 0) {
-    return { ok: false, reason: 'There is no line to discount.' }
+    return { ok: false, reason: 'no line to discount' }
   }
 
   // A percent is not taken from money back, but a paid total is what the paper says after it.
@@ -44,7 +44,7 @@ export function spreadDiscount(lines: Line[], discount: Discount): Spread {
   const largest = amounts.indexOf(Math.min(...amounts))
   cuts[largest]! += off - cuts.reduce((sum, cut) => sum + cut, 0)
   if (cuts[largest]! >= -covered[largest]!.amount) {
-    return { ok: false, reason: 'The discount would take a line to zero.' }
+    return { ok: false, reason: 'the discount would take a line to zero' }
   }
 
   return {
@@ -64,9 +64,9 @@ function paidTotalOf(paid: number, { percent, paidTotal }: Discount) {
     return takePercentOff(paid, percent)
   }
   if (paidTotal <= 0) {
-    return { ok: false as const, reason: 'Type an amount above zero.' }
+    return { ok: false as const, reason: 'must be above zero' }
   }
   return paidTotal < paid
     ? { ok: true as const, minor: paidTotal }
-    : { ok: false as const, reason: 'The paid total must be less than the sum of the lines.' }
+    : { ok: false as const, reason: 'the paid total must be less than the sum of the lines' }
 }

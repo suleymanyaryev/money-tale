@@ -677,6 +677,24 @@ describe('panes', () => {
     expect(hasFocus(screen.getByRole('button', { name: 'Food' }))).toBe(true)
   })
 
+  it('shows the keys of the chosen category in the list and in the form', async () => {
+    useChosenCategory.setState({ chosen: 'bread' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    for (const number of ['1', '2']) {
+      await prefix(user, number)
+      await user.keyboard('{Control>}b{/Control}')
+      // The key stands in the text of its button, and is no part of its name.
+      expect(
+        ['Merge', 'Archive', 'Delete'].map((name) =>
+          screen.getByRole('button', { name }).textContent.at(-1),
+        ),
+      ).toEqual(['M', 'A', 'X'])
+      await user.keyboard('{Escape}')
+    }
+  })
+
   it('opens the form for a new category with prefix n, with the keyboard in it', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)

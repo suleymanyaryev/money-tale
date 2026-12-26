@@ -38,8 +38,7 @@ const unreadable = (text: string, receipt?: ReceiptValues) =>
     .pieces.filter((piece) => piece.kind === 'unreadable')
     .map(({ start, end, reason }) => ({ word: text.slice(start, end), reason }))
 
-const noWord = (word: string) =>
-  `“${word}” is not an amount, and each word of a new item needs a letter.`
+const noWord = 'not an amount, and each word of a new item needs a letter'
 
 describe('a debt line', () => {
   it('reads minus as money out to the person, and plus as money in from them', () => {
@@ -146,7 +145,7 @@ describe('a debt line', () => {
     ['?', '? mark'],
   ])('has no %s', (word, noun) => {
     const text = `${word} /debt @ali -500`
-    const reason = `A debt transaction has no ${noun}.`
+    const reason = `a debt transaction has no ${noun}`
     expect(unreadable(text)).toEqual([{ word, reason }])
     expect(read(text)).toMatchObject({ cannotSave: reason })
     expect(read(text).draft).toBeUndefined()
@@ -161,36 +160,36 @@ describe('a debt line', () => {
     'takes no sum after the sign: %s',
     (word) => {
       expect(unreadable(`/debt @ali ${word}`)).toEqual([
-        { word, reason: 'A debt transaction takes one amount after its sign, not a sum.' },
+        { word, reason: 'one amount after the sign, not a sum' },
       ])
     },
   )
 
   it.each(['-', '−', '+'])('says that the sign %s stands straight before the amount', (sign) => {
     expect(unreadable(`/debt @ali ${sign} 500`)).toEqual([
-      { word: sign, reason: 'Put the sign straight before the amount, such as -500.' },
+      { word: sign, reason: 'a sign goes right before the amount, such as -500' },
     ])
   })
 
   it.each(['-0', '+0.00', '−0'])('refuses the amount %s', (word) => {
-    const reason = 'Type an amount above zero.'
+    const reason = 'must be above zero'
     expect(unreadable(`/debt @ali ${word}`)).toEqual([{ word, reason }])
     expect(read(`/debt @ali ${word}`)).toMatchObject({ cannotSave: reason })
     expect(read(`/debt @ali ${word}`).draft).toBeUndefined()
   })
 
   it('keeps the reasons of a line for what it may have', () => {
-    expect(unreadable('/debt @ali -500 $nowhere')[0]!.reason).toContain('No wallet “nowhere”.')
-    expect(unreadable('/debt @ali -500 orig:5tmt')[0]!.reason).toContain('cannot be in TMT')
-    expect(unreadable('/debt @ali -500 +20')[0]!.reason).toBe('A line has one amount.')
-    expect(unreadable('/debt @ali -500 colour:red')[0]!.reason).toBe('“colour:” is not a field.')
+    expect(unreadable('/debt @ali -500 $nowhere')[0]!.reason).toContain('no wallet')
+    expect(unreadable('/debt @ali -500 orig:5tmt')[0]!.reason).toBe('the currency of the wallet')
+    expect(unreadable('/debt @ali -500 +20')[0]!.reason).toBe('a line has one amount')
+    expect(unreadable('/debt @ali -500 colour:red')[0]!.reason).toBe('not a field')
   })
 
   it.each([
-    ['20.', noWord('20.')],
-    ['1,84,5', noWord('1,84,5')],
+    ['20.', noWord],
+    ['1,84,5', noWord],
     // Also read as what a debt never has, which says so first.
-    ['10%', 'A debt transaction has no item.'],
+    ['10%', 'a debt transaction has no item'],
   ])('cannot read %s, so it is never ready to save', (word, reason) => {
     expect(unreadable(`/debt @ali -500 ${word}`)).toEqual([{ word, reason }])
     expect(read(`/debt @ali -500 ${word}`)).toMatchObject({ cannotSave: reason })
@@ -199,7 +198,7 @@ describe('a debt line', () => {
 
   it('is refused while a receipt is open, on its category only', () => {
     const receipt = { shopId: 'ak-gaya', eventId: null, personIds: ['wife'], tagIds: [] }
-    const reason = 'A receipt holds only what was bought. Close it to type a debt.'
+    const reason = 'a receipt holds only what was bought'
     expect(unreadable('-500 @ali /debt', receipt)).toEqual([{ word: '/debt', reason }])
     expect(read('-500 @ali /debt', receipt)).toMatchObject({ cannotSave: reason })
     expect(read('-500 @ali /debt', receipt).draft).toBeUndefined()
@@ -229,7 +228,7 @@ describe('a signed amount on any other line', () => {
   ])('is refused with a hint: %s', (text) => {
     const [piece] = unreadable(text)
     expect(piece!.word).toMatch(/^[+\-−]/)
-    expect(piece!.reason).toBe('A sign is typed only with /debt, such as /debt @ali -500.')
+    expect(piece!.reason).toBe('a sign is only for /debt, such as /debt @ali -500')
     expect(read(text).draft).toBeUndefined()
   })
 

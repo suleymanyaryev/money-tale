@@ -79,7 +79,7 @@ describe('what More of a debt row holds', () => {
     })
   })
 
-  const only = 'Only $, orig: and date: go in More.'
+  const only = 'only $, orig: and date: go in More'
   it.each([
     ['shop:Ak_gaya', only],
     ['?', only],
@@ -88,8 +88,8 @@ describe('what More of a debt row holds', () => {
     ['; a note', only],
     ['orig:5usd orig:6usd', only],
     ['date:12-17 date:12-16', only],
-    ['date:13-40', 'Type a real day, such as date:12-18 or date:2026-12-18.'],
-    ['orig:5tmt', 'The original amount cannot be in TMT, the currency of the wallet.'],
+    ['date:13-40', 'not a day, such as date:12-18'],
+    ['orig:5tmt', 'the currency of the wallet'],
   ])('refuses %s', (text, reason) => {
     expect(read(text)).toEqual({ ok: false, reason })
   })
@@ -105,14 +105,14 @@ describe('what More of a debt row holds', () => {
     expect(readCell('more', '', tagsToo, tagged)).toMatchObject({ change: { tagIds: [] } })
     expect(readCell('more', '^Ramadan_2026', tagsToo, tagged)).toEqual({
       ok: false,
-      reason: 'Only $, #, orig:, date: and ; go in More.',
+      reason: 'only $, #, orig:, date: and ; go in More',
     })
   })
 
   it('refuses an event in a folded grid', () => {
     expect(read('^Ramadan_2026', folded)).toEqual({
       ok: false,
-      reason: 'Only $, orig:, date: and ; go in More.',
+      reason: 'only $, orig:, date: and ; go in More',
     })
   })
 })

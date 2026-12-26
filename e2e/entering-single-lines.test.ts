@@ -77,12 +77,10 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   const place = await quickLine(page).boundingBox()
   await quickLine(page).pressSequentially('/fo')
   await expect(suggestions).toBeVisible()
-  // The reason under the hint text moves the quick line up, which is not the popover's doing.
-  const open = await quickLine(page).boundingBox()
-  expect(open).toMatchObject({ width: place!.width, height: place!.height })
+  expect(await quickLine(page).boundingBox()).toEqual(place)
   await page.keyboard.press('Escape')
   await expect(suggestions).toBeHidden()
-  expect(await quickLine(page).boundingBox()).toEqual(open)
+  expect(await quickLine(page).boundingBox()).toEqual(place)
   await page.keyboard.press('Escape')
   await expect(quickLine(page)).toHaveValue('')
 

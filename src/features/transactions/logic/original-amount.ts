@@ -8,18 +8,15 @@ export function readOriginalAmount(
 ): { ok: true; minor: number; currency: CurrencyCode } | { ok: false; reason: string } {
   const [, number, letters] = /^(.*\d)\s*([a-z]+)$/i.exec(text) ?? []
   if (!number || !letters) {
-    return { ok: false, reason: 'Type a number and its currency, such as 50usd.' }
+    return { ok: false, reason: 'needs a number and its currency, such as 50usd' }
   }
   const typed = letters.toUpperCase()
   const currency = currencies.find(({ code }) => code === typed)?.code
   if (!currency) {
-    return { ok: false, reason: `No currency “${typed}”.` }
+    return { ok: false, reason: 'no currency' }
   }
   if (currency === walletCurrency) {
-    return {
-      ok: false,
-      reason: `The original amount cannot be in ${currency}, the currency of the wallet.`,
-    }
+    return { ok: false, reason: 'the currency of the wallet' }
   }
   const amount = parseAmount(number, currency)
   if (!amount.ok) {
@@ -27,7 +24,7 @@ export function readOriginalAmount(
   }
   return amount.minor > 0
     ? { ok: true, minor: amount.minor, currency }
-    : { ok: false, reason: 'Type an amount above zero.' }
+    : { ok: false, reason: 'must be above zero' }
 }
 
 export interface OriginalAmount {

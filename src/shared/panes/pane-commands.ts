@@ -7,13 +7,21 @@ export const paneCommands: Command[] = [
     id: `pane-${number}`,
     title: `Go to pane ${number}`,
     shortcut: `prefix ${number}` as const,
+    group: 'Navigation',
     run: () => moveToPane(number),
   })),
-  { id: 'next-pane', title: 'Next pane', shortcut: 'prefix tab', run: () => stepPane(1) },
+  {
+    id: 'next-pane',
+    title: 'Next pane',
+    shortcut: 'prefix tab',
+    group: 'Navigation',
+    run: () => stepPane(1),
+  },
   {
     id: 'previous-pane',
     title: 'Previous pane',
     shortcut: 'prefix shift+tab',
+    group: 'Navigation',
     run: () => stepPane(-1),
   },
 ]

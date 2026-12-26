@@ -38,7 +38,10 @@ import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-act
 import { repeatRow } from './utils/repeat-row'
 import { askForAll, askForChange, dropSelection, leaveSelection } from './utils/select-rows'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+const currentTransactionPanes = ['list', 'details', 'add']
+const selectionPanes = ['list', 'selection']
+
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useTransactionsCommands() {
   const navigate = useNavigate()
   const onPage = useRouterState({ select: (state) => state.location.pathname === '/' })
@@ -66,26 +69,26 @@ export function useTransactionsCommands() {
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const selecting = useSelection((state) => state.ids.length > 0)
-  const activePane = usePaneStore((state) => state.activeNumber)
+  const activePaneNumber = usePaneStore((state) => state.activeNumber)
   const isDesktop = useDesktop()
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
-  const inForm = activePane === 2 && searchFormOpen
+  const inForm = activePaneNumber === 2 && searchFormOpen
   const shows = rightPane({
     searchFormOpen,
     isSelecting: selecting,
     hasChosen: chosenId !== undefined,
   })
-  const inGrid = onPage && activePane === 2 && shows === 'add'
+  const inGrid = onPage && activePaneNumber === 2 && shows === 'add'
   // In the list it is the row with the keyboard, which is another one once the chosen one has left.
   const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
-  const currentId = onPage && activePane === 1 ? idInList : chosenId
+  const currentId = onPage && activePaneNumber === 1 ? idInList : chosenId
   // The page shows what is current, but not while the list waits for the matches of a search, which
   // may leave it out.
   const canDeleteCurrent =
-    onPage && currentId !== undefined && activePane !== 3 && !inForm && !selecting && !toList
+    onPage && currentId !== undefined && activePaneNumber !== 3 && !inForm && !selecting && !toList
   // In pane 2 the form or the selection covers the details of the chosen one.
-  const isCovered = activePane === 2 && ['advanced search', 'selection'].includes(shows)
+  const isCovered = activePaneNumber === 2 && ['advanced search', 'selection'].includes(shows)
   const shownId = currentId ?? (inGrid ? gridRowId : undefined)
   const targetId = isCovered ? undefined : shownId
   const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
@@ -120,6 +123,7 @@ export function useTransactionsCommands() {
         id: 'search',
         title: 'Search transactions',
         shortcut: 'prefix /',
+        group: 'Transactions',
         run: () => {
           goToList()
           // The bar of the selection is in the place of the search line there.
@@ -133,6 +137,7 @@ export function useTransactionsCommands() {
         id: 'advanced-search',
         title: 'Advanced search',
         shortcut: 'prefix \\',
+        group: 'Transactions',
         run: () => {
           goToList()
           openAdvancedSearch()
@@ -142,6 +147,7 @@ export function useTransactionsCommands() {
         id: 'to-finish',
         title: 'Transactions to finish',
         shortcut: 'prefix q',
+        group: 'Transactions',
         run: () => {
           openToFinish()
           // A search of its own, also in place of one that is on.
@@ -153,7 +159,9 @@ export function useTransactionsCommands() {
         id: 'export-matches',
         title: 'Export the matches as CSV',
         shortcut: 'prefix y',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: ['list'],
         usable: isSearchOn,
         run: () => void exportMatches(),
       },
@@ -161,6 +169,7 @@ export function useTransactionsCommands() {
         id: 'add-transactions',
         title: 'Add transactions',
         shortcut: 'prefix n',
+        group: 'Transactions',
         shortcutPage: '/',
         run: () => {
           goToList()
@@ -171,6 +180,7 @@ export function useTransactionsCommands() {
         id: 'empty-row',
         title: 'Add pane: empty row',
         shortcut: 'alt+r',
+        group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
         run: () => {
@@ -182,6 +192,7 @@ export function useTransactionsCommands() {
         id: 'repeat-row',
         title: 'Add pane: repeat the last row',
         shortcut: 'alt+a',
+        group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
         usable: (lastRow && isRepeatable(lastRow)) || switching,
@@ -194,6 +205,7 @@ export function useTransactionsCommands() {
         id: 'receipt',
         title: onReceipt ? 'Receipt: close' : 'Receipt: start',
         shortcut: 'prefix r',
+        group: 'Transactions',
         shortcutPage: '/',
         usable: onReceipt || walletId !== undefined,
         run: () => {
@@ -205,7 +217,9 @@ export function useTransactionsCommands() {
         id: 'continue-receipt',
         title: 'Receipt: continue',
         shortcut: 'prefix k',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: currentTransactionPanes,
         usable: Boolean(continuable),
         run: () => {
           goToList()
@@ -216,7 +230,9 @@ export function useTransactionsCommands() {
         id: 'take-out',
         title: 'Transaction: take out of the receipt',
         shortcut: 'prefix o',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: currentTransactionPanes,
         usable: inReceiptId !== undefined,
         run: () => {
           goToList()
@@ -228,7 +244,9 @@ export function useTransactionsCommands() {
         id: 'add-in',
         title: 'Transaction: add to the open receipt',
         shortcut: 'prefix p',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: currentTransactionPanes,
         usable: addableId !== undefined,
         run: () => {
           goToList()
@@ -239,6 +257,7 @@ export function useTransactionsCommands() {
         id: 'list-wallet',
         title: 'List: choose the wallet',
         shortcut: 'prefix v',
+        group: 'Transactions',
         shortcutPage: '/',
         usable: onPage,
         run: () => document.querySelector<HTMLElement>(`#${walletSelectId}`)?.focus(),
@@ -247,6 +266,7 @@ export function useTransactionsCommands() {
         id: 'clear-entered',
         title: 'Add pane: clear just entered',
         shortcut: 'alt+c',
+        group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
         run: clearEntered,
@@ -255,6 +275,7 @@ export function useTransactionsCommands() {
         id: 'date-back',
         title: 'Add pane: date a day back',
         shortcut: 'alt+[',
+        group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
         run: () => step(-1),
@@ -263,6 +284,7 @@ export function useTransactionsCommands() {
         id: 'date-forward',
         title: 'Add pane: date a day forward',
         shortcut: 'alt+]',
+        group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
         run: () => step(1),
@@ -271,6 +293,7 @@ export function useTransactionsCommands() {
         id: 'previous-month',
         title: 'List: previous month',
         shortcut: 'prefix [',
+        group: 'Transactions',
         shortcutPage: '/',
         usable: !searching,
         run: () => stepMonth(-1),
@@ -279,6 +302,7 @@ export function useTransactionsCommands() {
         id: 'next-month',
         title: 'List: next month',
         shortcut: 'prefix ]',
+        group: 'Transactions',
         shortcutPage: '/',
         usable: !searching,
         run: () => stepMonth(1),
@@ -287,6 +311,7 @@ export function useTransactionsCommands() {
         id: 'select-all',
         title: 'List: select all',
         shortcut: 'prefix a',
+        group: 'Transactions',
         shortcutPage: '/',
         run: () => {
           goToList()
@@ -305,12 +330,14 @@ export function useTransactionsCommands() {
             },
           ]
         : []),
-      // By the active pane, so the strip offers it only where it deletes something.
+      // By the active pane too, for the palette, which `panes` does not narrow.
       {
         id: 'delete-transaction',
         title: 'Transaction: delete',
         shortcut: 'prefix x',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: currentTransactionPanes,
         usable: canDeleteCurrent,
         run: () => deleteCurrent(currentId!),
       },
@@ -318,7 +345,9 @@ export function useTransactionsCommands() {
         id: 'change-selection',
         title: 'Selected transactions: change',
         shortcut: 'prefix e',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: selecting,
         run: askForChange,
       },
@@ -326,7 +355,9 @@ export function useTransactionsCommands() {
         id: 'delete-selection',
         title: 'Selected transactions: delete',
         shortcut: 'prefix x',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: selecting && !inForm,
         run: () => void deleteSelection(),
       },
@@ -334,7 +365,9 @@ export function useTransactionsCommands() {
         id: 'delete-entered-row',
         title: 'Just entered: delete the row',
         shortcut: 'prefix x',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: ['add'],
         usable: inGrid && gridRowId !== undefined,
         run: deleteSelectedRow,
       },
@@ -342,7 +375,9 @@ export function useTransactionsCommands() {
         id: 'clear-selection',
         title: 'Selected transactions: clear the selection',
         shortcut: 'prefix z',
+        group: 'Transactions',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: onPage && selecting && !searchFormOpen,
         run: leaveSelection,
       },

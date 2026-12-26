@@ -123,15 +123,15 @@ describe('reading a cell', () => {
     })
     expect(readCell('category', 'transfer', builtIn)).toEqual({
       ok: false,
-      reason: 'For a transfer, type $from > $to amount in the quick line.',
+      reason: 'for a transfer, type $from > $to amount',
     })
     expect(readCell('category', 'debt', builtIn)).toEqual({
       ok: false,
-      reason: 'For a debt, type /debt, a person and a signed amount in the quick line.',
+      reason: 'for a debt, type /debt @ali -500',
     })
     expect(readCell('category', 'correction', builtIn)).toEqual({
       ok: false,
-      reason: 'For a correction, count the wallet on the Wallets page.',
+      reason: 'made only by counting a wallet',
     })
   })
 
@@ -149,7 +149,7 @@ describe('reading a cell', () => {
     })
     expect(readCell('category', 'Other', shared)).toEqual({
       ok: false,
-      reason: 'Several categories are named “Other”: expense/Other or income/Other.',
+      reason: 'several categories: expense/Other, income/Other',
     })
     expect(cellText({ ...baseRow, categoryId: 'in' }, 'category', shared)).toBe('income/Other')
   })
@@ -187,9 +187,9 @@ describe('reading a cell', () => {
   })
 
   it.each([
-    ['-', 'An item name needs a letter.'],
-    ['5', 'An item name needs a letter.'],
-    ['olive_oil', 'An item name cannot have _ in it. Use a space.'],
+    ['-', 'needs a letter'],
+    ['5', 'needs a letter'],
+    ['olive_oil', 'use a space, not _'],
   ])('makes no item of “%s”', (text, reason) => {
     expect(readCell('item', text, lists)).toEqual({ ok: false, reason })
   })
@@ -211,11 +211,11 @@ describe('reading a cell', () => {
   })
 
   it('refuses a start that fits two, and names both', () => {
-    expect(readCell('wallet', 'ca', lists)).toEqual({ ok: false, reason: 'ca is Cash or Card.' })
+    expect(readCell('wallet', 'ca', lists)).toEqual({ ok: false, reason: 'Cash or Card' })
     const two = { ...lists, categories: [...lists.categories, { id: 'tax', name: 'Taxes' }] }
     expect(readCell('category', 'tax', two)).toEqual({
       ok: false,
-      reason: 'tax is Taxi or Taxes.',
+      reason: 'Taxi or Taxes',
     })
   })
 
@@ -234,15 +234,15 @@ describe('reading a cell', () => {
   it('never makes a category or a wallet', () => {
     expect(readCell('category', 'fun', lists)).toEqual({
       ok: false,
-      reason: 'No category “fun”. Categories are added on the Categories page.',
+      reason: 'no category',
     })
-    expect(readCell('wallet', 'bank', lists)).toEqual({ ok: false, reason: 'No wallet “bank”.' })
+    expect(readCell('wallet', 'bank', lists)).toEqual({ ok: false, reason: 'no wallet' })
   })
 
   it('does not accept an empty wallet', () => {
     expect(readCell('wallet', '', lists)).toEqual({
       ok: false,
-      reason: 'A transaction needs a wallet.',
+      reason: 'a transaction needs a wallet',
     })
   })
 
@@ -254,13 +254,13 @@ describe('reading a cell', () => {
     expect(readCell('amount', text, lists)).toEqual({ ok: true, change: { amount: 184_050 } })
   })
 
-  const oddSum = 'Type a number, such as 1840.50, or a sum, such as 300+80+20.'
+  const oddSum = 'not a number or a sum, such as 1840.50 or 300+80+20'
   it.each([
-    ['', 'A saved amount cannot be cleared.'],
-    ['0', 'Type an amount above zero.'],
-    ['-5', 'Type an amount above zero.'],
-    ['abc', 'Type a number, such as 1840.50.'],
-    ['1.234', 'Use at most 2 decimals.'],
+    ['', 'a saved amount cannot be cleared'],
+    ['0', 'must be above zero'],
+    ['-5', 'must be above zero'],
+    ['abc', 'not a number, such as 1840.50'],
+    ['1.234', 'at most 2 decimals'],
     ['+12.50', oddSum],
     ['20+', oddSum],
     ['-20+30', oddSum],
@@ -278,9 +278,9 @@ describe('reading a cell', () => {
   })
 
   it.each([
-    ['', 'A transaction needs a date.'],
-    ['13-40', 'Type a real day, such as 12-18 or 2026-12-18.'],
-    ['yesterday', 'Type a real day, such as 12-18 or 2026-12-18.'],
+    ['', 'a transaction needs a date'],
+    ['13-40', 'not a day, such as 12-18'],
+    ['yesterday', 'not a day, such as 12-18'],
   ])('refuses the date "%s"', (text, reason) => {
     expect(readCell('date', text, lists)).toEqual({ ok: false, reason })
   })
@@ -423,12 +423,12 @@ describe('reading a cell', () => {
   })
 
   it.each([
-    ['tags', '#-', 'Only a quick line of an open receipt can drop a tag.'],
-    ['people', '@.', 'A person name needs a letter or a digit.'],
-    ['event', '^-eid', 'No event “-eid”, and a new event name cannot start with -.'],
-    ['shop', 'shop:!', 'A shop name needs a letter or a digit.'],
-    ['shop name', '-', 'No shop “-”, and a new shop name cannot start with -.'],
-    ['shop name', '...', 'A shop name needs a letter or a digit.'],
+    ['tags', '#-', 'only a receipt line can drop a tag'],
+    ['people', '@.', 'needs a letter or a digit'],
+    ['event', '^-eid', 'no event, and a new one cannot start with -'],
+    ['shop', 'shop:!', 'needs a letter or a digit'],
+    ['shop name', '-', 'no shop, and a new one cannot start with -'],
+    ['shop name', '...', 'needs a letter or a digit'],
   ] as const)('makes no name in the %s cell of “%s”', (field, text, reason) => {
     expect(readCell(field, text, lists)).toEqual({ ok: false, reason })
   })
@@ -442,7 +442,7 @@ describe('reading a cell', () => {
   it("refuses with the reader's own reason", () => {
     expect(readCell('tags', '#-home-ag', lists)).toEqual({
       ok: false,
-      reason: 'Only a quick line of an open receipt can drop a tag.',
+      reason: 'only a receipt line can drop a tag',
     })
     expect(typedName('tags', '#-ho', lists)).toBeUndefined()
     expect(readCell('people', '@', lists)).toMatchObject({ ok: false })
@@ -451,23 +451,23 @@ describe('reading a cell', () => {
   it("takes only the cell's own marker, and says which one goes there", () => {
     expect(readCell('people', '#home-ag', lists)).toEqual({
       ok: false,
-      reason: 'Only @ people go here.',
+      reason: 'only @ people go here',
     })
     expect(readCell('people', '@wife #home-ag', lists)).toEqual({
       ok: false,
-      reason: 'Only @ people go here.',
+      reason: 'only @ people go here',
     })
     expect(readCell('tags', '@wife', lists)).toEqual({
       ok: false,
-      reason: 'Only # tags go here.',
+      reason: 'only # tags go here',
     })
     expect(readCell('event', 'shop:ak_gaya', lists)).toEqual({
       ok: false,
-      reason: 'Only ^ events go here.',
+      reason: 'only ^ events go here',
     })
     expect(readCell('shop', '^ramadan_2026', lists)).toEqual({
       ok: false,
-      reason: 'Only shop: goes here.',
+      reason: 'only shop: goes here',
     })
   })
 
@@ -482,7 +482,7 @@ describe('reading a cell', () => {
   ] as const)('refuses anything else in the %s cell: "%s"', (field, text) => {
     expect(readCell(field, text, lists)).toEqual({
       ok: false,
-      reason: 'Only @ people go here.',
+      reason: 'only @ people go here',
     })
   })
 
@@ -494,7 +494,7 @@ describe('reading a cell', () => {
       }),
     ).toEqual({
       ok: false,
-      reason: 'Only one event goes here.',
+      reason: 'only one event goes here',
     })
   })
 
@@ -575,14 +575,14 @@ describe('reading a cell', () => {
   })
 
   it.each([
-    ['was:', 'Type the price before discount after was:.'],
-    ['was:cheap', 'Type a number, such as 1840.50.'],
-    ['was:210.123', 'Use at most 2 decimals.'],
+    ['was:', 'needs the price before discount'],
+    ['was:cheap', 'not a number, such as 1840.50'],
+    ['was:210.123', 'at most 2 decimals'],
     [
       'was:210 was:220',
-      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More',
     ],
-    ['-10%', 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'],
+    ['-10%', 'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More'],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
   })
@@ -608,12 +608,12 @@ describe('reading a cell', () => {
   })
 
   it.each([
-    ['orig:50', 'Type a number and its currency, such as 50usd.'],
-    ['orig:50 usd', 'Type a number and its currency, such as 50usd.'],
-    ['orig:50tmt', 'The original amount cannot be in TMT, the currency of the wallet.'],
+    ['orig:50', 'needs a number and its currency, such as 50usd'],
+    ['orig:50 usd', 'needs a number and its currency, such as 50usd'],
+    ['orig:50tmt', 'the currency of the wallet'],
     [
       'orig:50usd orig:40eur',
-      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More',
     ],
   ])('refuses %s in the More cell', (text, reason) => {
     expect(readCell('more', text, lists)).toEqual({ ok: false, reason })
@@ -626,7 +626,7 @@ describe('reading a cell', () => {
     expect(readCell('original amount', '', lists)).toEqual({ ok: true, change: noOriginal })
     expect(readCell('original amount', '50', lists)).toEqual({
       ok: false,
-      reason: 'Type a number and its currency, such as 50usd.',
+      reason: 'needs a number and its currency, such as 50usd',
     })
   })
 
@@ -641,7 +641,7 @@ describe('reading a cell', () => {
     })
     expect(readCell('before discount', 'cheap', lists)).toEqual({
       ok: false,
-      reason: 'Type a number, such as 1840.50.',
+      reason: 'not a number, such as 1840.50',
     })
   })
 
@@ -649,7 +649,7 @@ describe('reading a cell', () => {
     const two = { ...lists, shops: [...lists.shops, { id: 'bereket', name: 'Bereket' }] }
     expect(readCell('more', 'shop:ak_gaya shop:bereket', two)).toEqual({
       ok: false,
-      reason: 'Only one shop goes here.',
+      reason: 'only one shop goes here',
     })
     expect(readCell('more', 'shop:ak_gaya shop:ak_gaya', lists)).toMatchObject({ ok: true })
   })
@@ -725,12 +725,12 @@ describe('the period of a row', () => {
 
   it('refuses what is no period, and a second one in More', () => {
     const backwards = '2026-11..2026-06'
-    const reason = expect.stringContaining('is before the first') as string
+    const reason = expect.stringContaining('the first month goes first') as string
     expect(readCell('period', backwards, lists)).toEqual({ ok: false, reason })
     expect(readCell('more', `period:${backwards}`, lists)).toEqual({ ok: false, reason })
     expect(readCell('more', 'period:2026-10 period:2026-11', lists)).toEqual({
       ok: false,
-      reason: 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      reason: 'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More',
     })
   })
 })
@@ -838,7 +838,7 @@ describe('the text of a cell', () => {
 })
 
 describe('the refund mark in the More cell', () => {
-  const only = 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+  const only = 'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More'
 
   it('is written after the price before discount, and read back', () => {
     const row = {
@@ -869,7 +869,7 @@ describe('the refund mark in the More cell', () => {
     expect(readCell('more', '!refund', onReceipt)).toMatchObject({ change: { refund: true } })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only $, ?, was:, period:, orig:, !refund and rate: go in More.',
+      reason: 'only $, ?, was:, period:, orig:, !refund and rate: go in More',
     })
   })
 })
@@ -902,11 +902,11 @@ describe('the rate of a row', () => {
   })
 
   it.each([
-    ['rate:0', 'A rate must be above zero.'],
-    ['rate:x', 'Type a number, such as 19.5.'],
+    ['rate:0', 'a rate must be above zero'],
+    ['rate:x', 'not a number, such as 19.5'],
     [
       'rate:19.5 rate:20',
-      'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.',
+      'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More',
     ],
   ])('is refused as %s in More', (text, reason) => {
     expect(readCell('more', text, inDollars)).toEqual({ ok: false, reason })
@@ -915,7 +915,7 @@ describe('the rate of a row', () => {
   it('is refused in More of a row in the main currency', () => {
     expect(readCell('more', 'rate:19.5', lists)).toEqual({
       ok: false,
-      reason: 'TMT is the main currency, so its rate is always 1.',
+      reason: 'TMT is the main currency, so its rate is always 1',
     })
   })
 
@@ -925,7 +925,7 @@ describe('the rate of a row', () => {
     expect(readCell('rate', '', inDollars)).toEqual({ ok: true, change: { rate: null } })
     expect(readCell('rate', '-1', inDollars)).toEqual({
       ok: false,
-      reason: 'A rate must be above zero.',
+      reason: 'a rate must be above zero',
     })
   })
 })
@@ -984,8 +984,8 @@ describe('the More cell of a receipt line', () => {
   })
 
   it.each([
-    ['shop:ak_gaya', 'The shop is set on the receipt.'],
-    ['? date:12-18', 'The date is set on the receipt.'],
+    ['shop:ak_gaya', 'set on the receipt'],
+    ['? date:12-18', 'set on the receipt'],
   ])('refuses %s', (text, reason) => {
     expect(readCell('more', text, onReceipt)).toEqual({ ok: false, reason })
   })
@@ -1064,7 +1064,7 @@ describe('the More cell with Event and Note folded into it', () => {
     })
     expect(readCell('more', 'shop:ak_gaya ; x', onReceipt)).toEqual({
       ok: false,
-      reason: 'The shop is set on the receipt.',
+      reason: 'set on the receipt',
     })
   })
 
@@ -1085,7 +1085,7 @@ describe('the More cell with Event and Note folded into it', () => {
 
   it('refuses what has no place in it', () => {
     const reason =
-      'Only $, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
+      'only $, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More'
     expect(readCell('more', '#home-ag', folded)).toEqual({ ok: false, reason })
   })
 
@@ -1093,11 +1093,11 @@ describe('the More cell with Event and Note folded into it', () => {
     const two = { ...folded, events: [...lists.events, { id: 'eid', name: 'Eid' }] }
     expect(readCell('more', '^eid ^ramadan_2026', two)).toEqual({
       ok: false,
-      reason: 'Only one event goes here.',
+      reason: 'only one event goes here',
     })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only $, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
+      reason: 'only $, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More',
     })
   })
 
@@ -1112,7 +1112,7 @@ describe('the More cell with Event and Note folded into it', () => {
   })
 
   it('takes neither while they are columns', () => {
-    const reason = 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
+    const reason = 'only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More'
     expect(readCell('more', '^ramadan_2026', lists)).toEqual({ ok: false, reason })
     expect(readCell('more', '; x', lists)).toEqual({ ok: false, reason })
     expect(typedName('more', '^ram', lists)).toBeUndefined()
@@ -1153,11 +1153,11 @@ describe('the wallet in the More cell', () => {
   })
 
   it.each([
-    ['$nowhere', 'No wallet “nowhere”.'],
-    ['$old_card', 'No wallet “old card”.'],
-    ['$ca', '$ca is Cash or Card.'],
-    ['$', 'Type a wallet name after $.'],
-    ['$cash $home', 'Only one wallet goes here.'],
+    ['$nowhere', 'no wallet'],
+    ['$old_card', 'no wallet'],
+    ['$ca', 'Cash or Card'],
+    ['$', 'needs a wallet name'],
+    ['$cash $home', 'only one wallet goes here'],
   ])('refuses %s', (text, reason) => {
     expect(read(text)).toEqual({ ok: false, reason })
   })
@@ -1185,7 +1185,7 @@ describe('the wallet in the More cell', () => {
     }
     expect(readCell('more', '$my_safe', both, inCash)).toEqual({
       ok: false,
-      reason: '$my_safe is my safe or my_safe.',
+      reason: 'my safe or my_safe',
     })
   })
 
@@ -1195,7 +1195,7 @@ describe('the wallet in the More cell', () => {
     })
     expect(read('orig:5usd $dollars')).toEqual({
       ok: false,
-      reason: 'The original amount cannot be in USD, the currency of the wallet.',
+      reason: 'the currency of the wallet',
     })
   })
 
@@ -1288,11 +1288,11 @@ describe('the More cell with Tags and People folded into it', () => {
     expect(readCell('more', '@wife', tagsOnly)).toEqual({
       ok: false,
       reason:
-        'Only $, #, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.',
+        'only $, #, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More',
     })
     expect(readCell('more', 'x', onReceipt)).toEqual({
       ok: false,
-      reason: 'Only $, @, #, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
+      reason: 'only $, @, #, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More',
     })
   })
 
@@ -1359,7 +1359,7 @@ describe('the printed total of a receipt', () => {
     for (const text of ['0', '-5']) {
       expect(readCell('printed total', text, lists)).toEqual({
         ok: false,
-        reason: 'Type an amount above zero.',
+        reason: 'must be above zero',
       })
     }
     expect(readCell('printed total', 'abc', lists).ok).toBe(false)
@@ -1387,14 +1387,14 @@ describe('the discount on a receipt', () => {
   it.each(['ten', '-10%', '%', '10%5'])('does not read %s', (text) => {
     expect(readCell('discount', text, lists)).toEqual({
       ok: false,
-      reason: 'Type a percent, such as 10%, or the paid total.',
+      reason: 'not a percent or a paid total, such as 10%',
     })
   })
 
   it('says when a paid total has too many decimals', () => {
     expect(readCell('discount', '12.555', lists)).toEqual({
       ok: false,
-      reason: 'Use at most 2 decimals.',
+      reason: 'at most 2 decimals',
     })
   })
 
@@ -1559,12 +1559,12 @@ describe('the quantity cells', () => {
   })
 
   it.each([
-    ['0', 'Type a quantity above zero.'],
-    ['1.2345', 'Use at most 3 decimals.'],
-    ['abc', 'Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).'],
-    ['2 bag', 'No unit “bag”. Pick one, or choose Create unit …'],
-    ['2 pack soon', 'Only a quantity and a price per unit go here, such as 2 pack (40 item) *150.'],
-    ['2 kg (40 item)', 'kg is a measure, and only a counted unit has a size.'],
+    ['0', 'must be above zero'],
+    ['1.2345', 'at most 3 decimals'],
+    ['abc', 'not a quantity, such as 1.21 or 2 pack (40 item)'],
+    ['2 bag', 'no unit'],
+    ['2 pack soon', 'only a quantity and a price per unit go here, such as 2 pack (40 item) *150'],
+    ['2 kg (40 item)', 'only a counted unit has a size'],
   ])('refuses "%s" in Qty', (text, reason) => {
     expect(read('qty', text)).toEqual(refused(reason))
   })
@@ -1664,10 +1664,8 @@ describe('the quantity cells', () => {
   })
 
   it('refuses a unit it does not know, and any unit on a row with no quantity', () => {
-    expect(read('unit', 'bag', packs)).toEqual(
-      refused('No unit “bag”. Pick one, or choose Create unit …'),
-    )
-    expect(read('unit', 'kg')).toEqual(refused('Type a quantity on the row first.'))
+    expect(read('unit', 'bag', packs)).toEqual(refused('no unit'))
+    expect(read('unit', 'kg')).toEqual(refused('needs a quantity on the row first'))
   })
 
   it.each(['qty', 'quantity'] as const)(
@@ -1680,15 +1678,15 @@ describe('the quantity cells', () => {
   )
 
   it.each([
-    ['2 kg *abc', 'Type a number, such as 1840.50.'],
-    ['2 kg *0', 'Type a price that gives an amount above zero.'],
-    ['2 kg *5 *6', 'Only a quantity and a price per unit go here, such as 2 pack (40 item) *150.'],
+    ['2 kg *abc', 'not a number, such as 1840.50'],
+    ['2 kg *0', 'must give an amount above zero'],
+    ['2 kg *5 *6', 'only a quantity and a price per unit go here, such as 2 pack (40 item) *150'],
   ])('refuses “%s” in Qty', (text, reason) => {
     expect(read('qty', text)).toEqual(refused(reason))
   })
 
   it('does not take a price per unit in the amount', () => {
-    expect(read('amount', '*9.62', kilos)).toEqual(refused('Type a number, such as 1840.50.'))
+    expect(read('amount', '*9.62', kilos)).toEqual(refused('not a number, such as 1840.50'))
   })
 
   it('shows the number and the unit in their cells, and the whole in the details', () => {
@@ -1736,13 +1734,13 @@ describe('the cells of a debt transaction', () => {
   })
 
   it.each([
-    ['500', 'Add a sign: -500 is money out, +500 is money in.'],
-    ['', 'A saved amount cannot be cleared.'],
-    ['-0', 'Type an amount above zero.'],
-    ['-200+300', 'A debt transaction takes one amount after its sign, not a sum.'],
-    ['+300−200', 'A debt transaction takes one amount after its sign, not a sum.'],
-    ['-five', 'Type a number, such as 1840.50.'],
-    ['-1.234', 'Use at most 2 decimals.'],
+    ['500', 'needs a sign: -500 is money out, +500 is money in'],
+    ['', 'a saved amount cannot be cleared'],
+    ['-0', 'must be above zero'],
+    ['-200+300', 'one amount after the sign, not a sum'],
+    ['+300−200', 'one amount after the sign, not a sum'],
+    ['-five', 'not a number, such as 1840.50'],
+    ['-1.234', 'at most 2 decimals'],
   ])('refuse the amount “%s”', (text, reason) => {
     expect(readCell('amount', text, lists, lent)).toEqual({ ok: false, reason })
   })
@@ -1758,12 +1756,12 @@ describe('the cells of a debt transaction', () => {
       ok: true,
       change: { personIds: ['my-wife'] },
     })
-    const reason = 'A debt transaction has exactly one person.'
+    const reason = 'a debt transaction has exactly one person'
     expect(readCell('people', '', lists, lent)).toEqual({ ok: false, reason })
     expect(readCell('people', '@wife @my_wife', lists, lent)).toEqual({ ok: false, reason })
     expect(readCell('people', '#gift', lists, lent)).toEqual({
       ok: false,
-      reason: 'Only @ people go here.',
+      reason: 'only @ people go here',
     })
   })
 })

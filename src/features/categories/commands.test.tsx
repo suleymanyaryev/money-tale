@@ -7,6 +7,7 @@ import {
   usableCommands,
   useCommandStore,
   useShortcutListener,
+  prefixCommands,
 } from '@/shared/commands/commands'
 import { CategoryTabs } from './components/category-tabs'
 import { useCategoryCommands } from './commands'
@@ -101,6 +102,10 @@ it('works while a tab has the focus', async () => {
   expect(useChosenCategory.getState().chosen).toBe('new')
 })
 
+/** The keys after the prefix there, which alone go by the active pane. */
+const keysIn = (pane: string | undefined) =>
+  prefixCommands(useCommandStore.getState().groups, '/categories', pane).map(({ title }) => title)
+
 const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
 describe('archiving and bringing back the chosen category', () => {
@@ -158,6 +163,21 @@ describe('archiving and bringing back the chosen category', () => {
     useChosenCategory.setState({ chosen: 'bread' })
     renderHook(() => useCategoryCommands())
     expect(titles()).not.toContain('Archive category')
+  })
+
+  it.each([
+    ['bread', ['Merge category', 'Archive category', 'Delete category']],
+    ['old', ['Bring category back']],
+  ])('has the keys of the category %s in the list and in the form alone', (chosen, keys) => {
+    useChosenCategory.setState({ chosen })
+    renderHook(() => useCategoryCommands())
+    for (const pane of ['list', 'form']) {
+      expect(keysIn(pane)).toEqual(expect.arrayContaining(['New category', ...keys]))
+    }
+    expect(keysIn('other')).toContain('New category')
+    for (const key of keys) {
+      expect(keysIn('other')).not.toContain(key)
+    }
   })
 
   it('archives the chosen category with an Undo message, and brings one back', async () => {

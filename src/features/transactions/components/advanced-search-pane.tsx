@@ -21,6 +21,7 @@ export function AdvancedSearchPane(props: ComponentProps<typeof AdvancedSearch>)
   return (
     <Pane
       number={2}
+      name="advanced search"
       start={(pane) => pane.querySelector<HTMLElement>(':scope form input')?.focus()}
       className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
     >

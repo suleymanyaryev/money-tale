@@ -111,11 +111,11 @@ describe('More with the tags folded into it', () => {
   it('refuses them while they have a column', () => {
     expect(readTransferCell(tagged, 'more', '> $home_balance #gift', lists)).toEqual({
       ok: false,
-      reason: 'Only the two wallets, =, fee: and date: go in More.',
+      reason: 'only the two wallets, =, fee: and date: go in More',
     })
     expect(readTransferCell(tagged, 'more', '> $home_balance @ali', tagsToo)).toEqual({
       ok: false,
-      reason: 'Only the two wallets, #, =, fee:, date: and ; go in More.',
+      reason: 'only the two wallets, #, =, fee:, date: and ; go in More',
     })
   })
 })
@@ -166,7 +166,7 @@ describe('typing in More', () => {
     })
     expect(readTransferCell(transfer, 'more', '> $old_card', lists)).toEqual({
       ok: false,
-      reason: 'No wallet “old card”.',
+      reason: 'no wallet',
     })
   })
 
@@ -192,22 +192,22 @@ describe('typing in More', () => {
     })
     expect(readTransferCell(transfer, 'more', '> $my_safe', both)).toEqual({
       ok: false,
-      reason: '$my_safe is my safe or my_safe.',
+      reason: 'my safe or my_safe',
     })
   })
 
-  const only = 'Only the two wallets, =, fee: and date: go in More.'
+  const only = 'only the two wallets, =, fee: and date: go in More'
   it.each([
-    ['', 'Type > and the wallet it goes to, such as > $home.'],
-    ['fee:5', 'Type > and the wallet it goes to, such as > $home.'],
-    ['> fee:5', 'Type > and the wallet it goes to, such as > $home.'],
-    ['> $nowhere', 'No wallet “nowhere”.'],
-    ['> $home_balance = 520', 'Both wallets are in TMT, so what leaves is what arrives.'],
-    ['> $home_balance fee:0', 'A fee must be above zero.'],
-    ['> $home_balance date:13-40', 'Type a real day, such as date:12-18 or date:2026-12-18.'],
+    ['', 'needs > and a wallet, such as > $home'],
+    ['fee:5', 'needs > and a wallet, such as > $home'],
+    ['> fee:5', 'needs > and a wallet, such as > $home'],
+    ['> $nowhere', 'no wallet'],
+    ['> $home_balance = 520', 'both wallets are in TMT'],
+    ['> $home_balance fee:0', 'a fee must be above zero'],
+    ['> $home_balance date:13-40', 'not a day, such as date:12-18'],
     ['> $home_balance $dollars', only],
     ['$cash $cash > $home_balance', only],
-    ['$nowhere > $home_balance', 'No wallet “nowhere”.'],
+    ['$nowhere > $home_balance', 'no wallet'],
     ['> $home_balance fee:5 fee:6', only],
     ['> $home_balance 520', only],
     ['> $home_balance potato', only],
@@ -221,8 +221,8 @@ describe('typing in More', () => {
   })
 
   it.each([
-    ['$dollars > $cash', 'Add what arrived, such as = 1950.'],
-    ['$dollars > $cash = 0', 'Add what arrived, such as = 1950.'],
+    ['$dollars > $cash', 'needs what arrived, such as = 1950'],
+    ['$dollars > $cash = 0', 'needs what arrived, such as = 1950'],
   ])('refuses “%s” of an exchange', (text, reason) => {
     expect(readTransferCell(exchange, 'more', text, lists)).toEqual({ ok: false, reason })
   })

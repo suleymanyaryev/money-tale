@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode, Ref } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useShortcutListener } from '@/shared/commands/commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useChosenPerson } from '../stores/chosen-person'
 import { PersonDebtsLink } from './person-debts-link'
 
@@ -47,6 +48,8 @@ beforeEach(() => {
     { personId: 'ali', name: 'Ali', currency: 'USD', debt: -2000 },
   ]
   useChosenPerson.setState({ chosen: undefined })
+  // The link stands in the form of the person, where its key belongs.
+  usePaneStore.setState({ activeName: 'form' })
 })
 afterEach(cleanup)
 

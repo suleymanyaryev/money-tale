@@ -52,10 +52,9 @@ export interface TransferDraft {
   note: string
 }
 
-const goneReason = 'The transfer no longer exists.'
-const sameWalletReason = 'A transfer is between two different wallets.'
-const unequalReason = (currency: string) =>
-  `Both wallets are in ${currency}, so the two amounts must be equal.`
+const goneReason = 'the transfer no longer exists'
+const sameWalletReason = 'a transfer is between two different wallets'
+const unequalReason = (currency: string) => `both wallets are in ${currency}`
 
 /** Writes the two halves of a transfer and its fee, which are rows like any other (docs/adr/0002). */
 export const addTransfer = (given: TransferDraft & WithNewNames) =>
@@ -70,7 +69,7 @@ export const addTransfer = (given: TransferDraft & WithNewNames) =>
     const to = await readWallet(tx, draft.toWalletId)
     const amountIn = draft.amountIn ?? (from.currency === to.currency ? draft.amountOut : 0)
     if (!amountIn) {
-      throw new IntegrityError('An exchange needs the amount that arrived')
+      throw new IntegrityError('needs what arrived, such as = 1950')
     }
     if (from.currency === to.currency && amountIn !== draft.amountOut) {
       throw new IntegrityError(unequalReason(from.currency))
@@ -164,16 +163,16 @@ export async function updateTransfer(tx: WriteTx, transferId: string, changes: T
 
 function assertNotEmptied(changes: TransferChange) {
   if (changes.date === '') {
-    throw new IntegrityError('A transfer needs a date')
+    throw new IntegrityError('a transfer needs a date')
   }
   if (changes.fromWalletId === '' || changes.toWalletId === '') {
-    throw new IntegrityError('A transfer needs a wallet on both sides')
+    throw new IntegrityError('a transfer needs a wallet on both sides')
   }
   if (changes.amountOut === 0 || changes.amountIn === 0) {
-    throw new IntegrityError('A transfer needs an amount')
+    throw new IntegrityError('a transfer needs an amount')
   }
   if (typeof changes.fee === 'number' && changes.fee <= 0) {
-    throw new IntegrityError('A fee must be above zero.')
+    throw new IntegrityError('a fee must be above zero')
   }
 }
 
@@ -228,7 +227,7 @@ async function changedWallet(tx: WriteTx, oldId: string, id: string) {
   const { currency } = await readWallet(tx, oldId, false)
   if (wallet.currency !== currency) {
     throw new IntegrityError(
-      `“${wallet.name}” is in ${wallet.currency}, and the amount is in ${currency}. Delete the transfer and type it again.`,
+      `“${wallet.name}” is in ${wallet.currency}, and the amount is in ${currency}`,
     )
   }
   return wallet

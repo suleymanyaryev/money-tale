@@ -314,7 +314,7 @@ describe('forgiving the rest', () => {
     ['a wallet of another currency', { walletId: 'USD' }, 'a wallet in TMT'],
     ['an income category', { categoryId: 'presents' }, 'needs an expense category'],
     ['Debt', { categoryId: 'debt' }, 'needs an expense category'],
-    ['Transfer', { categoryId: 'transfer' }, 'Transfer is only for'],
+    ['Transfer', { categoryId: 'transfer' }, 'for a transfer, type $from > $to amount'],
     ['Correction', { categoryId: 'correction' }, 'needs an expense category'],
     ['an archived category', { categoryId: 'old' }, 'is archived'],
     ['a category that has gone', { categoryId: 'gone' }, 'The category'],

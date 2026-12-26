@@ -29,7 +29,7 @@ export const RefusedAmount = meta.story({
     const balance = canvas.getByLabelText('Opening balance')
     await userEvent.clear(balance)
     await userEvent.type(balance, '1.840{Enter}')
-    await expect(await canvas.findByText('Use at most 2 decimals.')).toBeVisible()
+    await expect(await canvas.findByText('at most 2 decimals')).toBeVisible()
   },
 })
 
@@ -100,6 +100,6 @@ export const CountRefused = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Count' }))
     await userEvent.keyboard('300+x')
-    await expect(canvas.getByRole('status')).toHaveTextContent('Type a number')
+    await expect(canvas.getByRole('status')).toHaveTextContent('not a number')
   },
 })

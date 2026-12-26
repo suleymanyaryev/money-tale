@@ -28,6 +28,6 @@ export async function enterLine(line: TransactionLine | TransferLine, onReceipt:
       return error.message
     }
     console.error('Could not save the line', error)
-    return 'Could not save the line.'
+    return 'could not save the line'
   }
 }

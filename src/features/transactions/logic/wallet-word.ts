@@ -43,14 +43,14 @@ export function readWalletName(
   ownId: string | undefined,
 ): { id: string; reason?: undefined } | { id?: undefined; reason: string } {
   if (typed === '$') {
-    return { reason: 'Type a wallet name after $.' }
+    return { reason: 'needs a wallet name' }
   }
   const same = wallets.filter(
     ({ name }) => `$${oneWord(name)}`.toLowerCase() === typed.toLowerCase(),
   )
   const found = same.find(({ id }) => id === ownId) ?? same[0]
   if (same.length > 1 && found!.id !== ownId) {
-    return { reason: `${typed} is ${same.map(({ name }) => name).join(' or ')}.` }
+    return { reason: same.map(({ name }) => name).join(' or ') }
   }
   return found
     ? { id: found.id }
@@ -65,7 +65,7 @@ export function readWalletWord(
   const words = text.split(/\s+/).filter(Boolean)
   const [typed, second] = words.filter((word) => word.startsWith('$'))
   if (second) {
-    return { ok: false, reason: 'Only one wallet goes here.' }
+    return { ok: false, reason: 'only one wallet goes here' }
   }
   const { currency, wallets } = lists
   let walletId = missingWallet(row.walletId, lists)

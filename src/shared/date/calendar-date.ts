@@ -12,7 +12,7 @@ export function readCalendarDate(text: string) {
 }
 
 export const whyNotDate = (text: string) =>
-  readCalendarDate(text) ? undefined : 'Type a date, such as 2026-12-18.'
+  readCalendarDate(text) ? undefined : 'not a date, such as 2026-12-18'
 
 export const dayText = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {

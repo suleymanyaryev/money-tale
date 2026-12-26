@@ -212,7 +212,7 @@ function readName(
   const names = pickableNames(list, lists)
   const { found, reason } =
     list === 'category' || list === 'wallet'
-      ? byNameOrStart(names, typed, typed)
+      ? byNameOrStart(names, typed)
       : { found: byName(names, typed), reason: undefined }
   if (found) {
     return { change: { [key]: found.id } }

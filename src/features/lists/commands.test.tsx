@@ -89,7 +89,9 @@ const find = (title: string) => {
   )
 }
 const keyWorksOn = (path: string, title: string) =>
-  prefixCommands(useCommandStore.getState().groups, path).some((command) => command.title === title)
+  prefixCommands(useCommandStore.getState().groups, path, undefined).some(
+    (command) => command.title === title,
+  )
 
 it.each([
   ['People', 'p', '/lists/people'],
@@ -110,6 +112,19 @@ it.each([
     expect(keyWorksOn('/lists/shops', title)).toBe(true)
   },
 )
+
+const paneKeysIn = (pane: string) =>
+  prefixCommands(useCommandStore.getState().groups, '/lists/people', pane)
+    .filter(({ panes }) => panes)
+    .map(({ title }) => title)
+
+it('has Merge and Delete as keys of the list and of the form alone', () => {
+  useChosenEntry.setState({ chosen: 'mom' })
+  renderHook(() => useListsCommands())
+  expect(paneKeysIn('list')).toEqual(['Merge person', 'Delete person'])
+  expect(paneKeysIn('form')).toEqual(['Merge person', 'Delete person'])
+  expect(paneKeysIn('other')).toEqual([])
+})
 
 it('opens the Merge into select of the chosen person with Merge person', () => {
   useChosenEntry.setState({ chosen: 'wife' })

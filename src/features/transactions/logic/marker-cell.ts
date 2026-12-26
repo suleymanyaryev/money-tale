@@ -27,10 +27,10 @@ export function takeMarked(
 }
 
 const only: Record<Marker, string> = {
-  person: 'Only @ people go here.',
-  tag: 'Only # tags go here.',
-  event: 'Only ^ events go here.',
-  shop: 'Only shop: goes here.',
+  person: 'only @ people go here',
+  tag: 'only # tags go here',
+  event: 'only ^ events go here',
+  shop: 'only shop: goes here',
 }
 
 /**
@@ -70,5 +70,5 @@ export function readMarkerCell(
     }
   }
   const oneOnly = (marker === 'event' || marker === 'shop') && ids.size > 1
-  return oneOnly ? refused(`Only one ${marker} goes here.`) : read()
+  return oneOnly ? refused(`only one ${marker} goes here`) : read()
 }

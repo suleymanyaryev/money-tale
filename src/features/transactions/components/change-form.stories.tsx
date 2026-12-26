@@ -73,19 +73,19 @@ export const Ready = meta.story({
 export const UnknownName = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Category' }), 'taksi')
-    await expect(canvas.getByText('No category “taksi”.')).toBeVisible()
+    await expect(canvas.getByText('no category')).toBeVisible()
   },
 })
 
 export const Refused = meta.story({
   beforeEach: () => {
-    const debt = 'A debt transaction stays in Debt. Delete it and type a new line.'
+    const debt = 'a debt transaction stays in Debt'
     mocked(changeMany).mockResolvedValue({
       changed: [],
       refusals: [
         { id: 'lent', reason: debt },
         { id: 'lent-more', reason: debt },
-        { id: 'out', reason: 'A transfer has no category to change.' },
+        { id: 'out', reason: 'a transfer has no category' },
       ],
     })
   },
@@ -116,7 +116,7 @@ export const NoRealDate = meta.story({
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Date')
     await userEvent.type(canvas.getByLabelText('Date'), '2026-12-32{Enter}')
-    await expect(canvas.getByText('Type a date, such as 2026-12-18.')).toBeVisible()
+    await expect(canvas.getByText('not a date, such as 2026-12-18')).toBeVisible()
   },
 })
 
@@ -124,7 +124,7 @@ export const UnreadablePeriod = meta.story({
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas.getByRole('combobox', { name: 'Field' }), 'Period')
     await userEvent.type(canvas.getByRole('textbox', { name: 'Period' }), '2026-13{Enter}')
-    await expect(canvas.getByText(/There is no month 2026-13/)).toBeVisible()
+    await expect(canvas.getByText(/^not a month/)).toBeVisible()
   },
 })
 

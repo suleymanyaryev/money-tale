@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TransactionLine } from './read-ordinary-line'
 import type { TransferLine } from './read-transfer'
-import { enterLines, lineAt, lineReader, marksOf, staysText } from './several-lines'
+import { enteredResult, enterLines, lineAt, lineReader, marksOf, staysText } from './several-lines'
 
 const draft = (note: string): TransactionLine => ({
   kind: 'transaction',
@@ -45,8 +45,8 @@ describe('entering several lines', () => {
     expect(enter.mock.calls.flat()).toEqual([draft('one'), draft('two'), draft('three')])
     expect(saved).toEqual([draft('one'), draft('two'), draft('three')])
     expect(left).toEqual([
-      { text: 'bad 1', reason: 'Cannot read bad 1' },
-      { text: 'bad 2', reason: 'Cannot read bad 2' },
+      { text: 'bad 1', reason: 'Cannot read bad 1', refusedOnSave: false },
+      { text: 'bad 2', reason: 'Cannot read bad 2', refusedOnSave: false },
     ])
   })
 
@@ -82,9 +82,38 @@ describe('entering several lines', () => {
     expect(await enterLines('one\ntwo\nbad', read, refuseTwo)).toEqual({
       saved: [draft('one')],
       left: [
-        { text: 'two', reason: 'No USD rate on 18 Dec' },
-        { text: 'bad', reason: 'Cannot read bad' },
+        { text: 'two', reason: 'No USD rate on 18 Dec', refusedOnSave: true },
+        { text: 'bad', reason: 'Cannot read bad', refusedOnSave: false },
       ],
+    })
+  })
+})
+
+const left = (...reasons: string[]) => ({
+  saved: [],
+  left: reasons.map((reason) => ({ text: 'tea', reason, refusedOnSave: false })),
+})
+
+describe('what is said after an entering', () => {
+  it.each([
+    [left('no category'), true, 'Nothing saved', ''],
+    [left('Add an amount'), false, 'Nothing saved', '. Add an amount'],
+    [left('no category', 'Add an amount'), true, '0 saved, 2 left', ''],
+    [left('Add an amount', 'no category'), false, '0 saved, 2 left', '. Add an amount'],
+  ])(
+    'gives the reason of the first line that stayed apart, and none of a word: %j',
+    (outcome, ofWord, text, why) => {
+      expect(enteredResult(outcome, ofWord)).toEqual({ text, why, refused: true })
+    },
+  )
+
+  it('joins the reason that saving refused a line with a colon', () => {
+    const refused = { text: 'tea', reason: 'a fee must be above zero', refusedOnSave: true }
+
+    expect(enteredResult({ saved: [], left: [refused] }, false)).toEqual({
+      text: 'Nothing saved',
+      why: ': a fee must be above zero',
+      refused: true,
     })
   })
 })

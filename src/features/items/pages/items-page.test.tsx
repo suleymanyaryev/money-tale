@@ -559,6 +559,12 @@ describe('panes', () => {
   })
 })
 
+/** The pane keys alone, beside a page that has its own listener. */
+function PaneKeys() {
+  usePaneCommands()
+  return null
+}
+
 function WithItemKeys() {
   useItemCommands()
   useShortcutListener('/items')
@@ -588,6 +594,23 @@ describe('the keys of a product and of its item', () => {
     await prefix(user, 'x')
     expect(deleteItem).toHaveBeenCalledExactlyOnceWith('apple')
     expect(deleteProduct).toHaveBeenCalledOnce()
+  })
+
+  it('shows the keys of the chosen item in the list and in the form', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <WithItemKeys />
+        <PaneKeys />
+      </>,
+    )
+
+    for (const number of ['1', '2']) {
+      await prefix(user, number)
+      await user.keyboard('{Control>}b{/Control}')
+      expect(['Merge', 'Delete'].map((name) => lettersOf(name))).toEqual(['M', 'X'])
+      await user.keyboard('{Escape}')
+    }
   })
 
   it('prefix x in the row of a used product deletes nothing', async () => {
