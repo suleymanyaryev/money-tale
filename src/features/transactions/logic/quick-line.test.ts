@@ -1652,7 +1652,7 @@ describe('reading a quantity', () => {
     ['x2 pack (1.2345 l)', 'x2 pack (1.2345 l)', 'at most 3 decimals'],
     ['x2 pack (big)', 'x2 pack (big)', sizeHelp],
     ['x2 pack (40 big items)', 'x2 pack (40 big items)', sizeHelp],
-    ['x2 pack (40 pice)', 'x2 pack (40 pice)', 'no unit'],
+    ['x2 pack (40 pice)', 'x2 pack (40 pice)', 'no unit “pice”'],
     ['x2pak', 'x2pak', 'no unit'],
     ['x2 pak', 'pak', 'no unit and no item'],
     ['x2 pak potato', 'pak potato', 'no unit and no item'],

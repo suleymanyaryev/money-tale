@@ -1090,7 +1090,7 @@ describe('entering a line', () => {
     expect(screen.getByRole('status').textContent).toContain('Nothing saved. Add an amount')
 
     await user.type(quickLine(), ' /groceries 20{Enter}')
-    expect(screen.getByRole('status').textContent).toContain('Nothing saved: no category')
+    expect(screen.getByRole('status').textContent).toBe('/groceries: no category · Nothing saved')
     expect(addTransaction).not.toHaveBeenCalled()
     expect(quickLine()).toHaveProperty('value', '/taxi /groceries 20')
   })
@@ -1477,21 +1477,111 @@ describe('the Reads as box', () => {
     expect(box().queryByText('cannot be read')).toBeNull()
   })
 
-  it('marks a piece it cannot read in red with the reason, under the hint text', async () => {
+  it('says that a piece cannot be read, and leaves the reason to the line under the quick line', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
 
     await user.type(quickLine(), '/mango 20 $bank')
 
-    // The mark over the quick line holds the piece too, for its place.
-    const mango = screen.getByText('/mango', { selector: 'b' })
-    expect(mango.parentElement?.textContent).toContain('cannot be read: no category')
-    expect(mango.parentElement?.className).toContain('text-danger')
-    expect(screen.getByText('$bank', { selector: 'b' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Reads as' }).contains(mango)).toBe(false)
-    expect(screen.getByRole('status').textContent).toContain('Enter saves')
     expect(box().getByText('cannot be read')).toBeTruthy()
     expect(box().queryByText('ready, Enter saves')).toBeNull()
+    expect(box().queryByText(/no category/)).toBeNull()
+  })
+})
+
+describe('the line under the quick line', () => {
+  const hint = 'Enter saves · Shift+Enter a new line · Esc clears the line'
+
+  it('starts with the word that cannot be read and its reason, and goes on with the hint', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /another')
+
+    expect(statusText()).toBe(`/another: no category · ${hint}`)
+    expect(screen.queryByText(/cannot be read:/)).toBeNull()
+  })
+
+  it('shows the first of several such words and counts the others, then the next one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /mango $bank')
+    expect(statusText()).toBe(`/mango: no category +1 more · ${hint}`)
+
+    await user.clear(quickLine())
+    await user.type(quickLine(), 'tea 5 /taxi $bank')
+    expect(statusText()).toBe(`$bank: no wallet · ${hint}`)
+  })
+
+  it('starts with a warning, in the caution colour, only while no word is unreadable', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 #trip #trip')
+    expect(statusText()).toBe(`#trip twice, kept once · ${hint}`)
+    expect(screen.getByText('#trip twice, kept once').className).toContain('text-caution')
+
+    await user.type(quickLine(), ' ^renovation ^renovation')
+    expect(statusText()).toBe(`#trip twice, kept once +1 more · ${hint}`)
+
+    await user.type(quickLine(), ' /another')
+    expect(statusText()).toBe(`/another: no category · ${hint}`)
+    expect(screen.getByText('/another: no category').className).toContain('text-danger')
+  })
+
+  it('keeps only the count of a result of Enter after the word, so the reason is said once', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5 /another{Enter}')
+
+    expect(statusText()).toBe('/another: no category · Nothing saved')
+    expect(screen.getByText('Nothing saved').className).not.toContain('text-danger')
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps whole, and in red, a result that has no word to point at', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea{Enter}')
+
+    expect(statusText()).toBe('Nothing saved. Add an amount')
+    expect(screen.getByText('Nothing saved. Add an amount').className).toContain('text-danger')
+  })
+
+  it('goes on after the word with which of several lines will stay', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.type(quickLine(), 'tea 5{Shift>}{Enter}{/Shift}tea 5 /another')
+
+    expect(statusText()).toBe('/another: no category · Enter saves 1 line · line 2 will stay')
+  })
+
+  it('has no reason of a word in a result, also with the cursor on a line without one', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('/mango 4', '/taxi'))
+    expect(statusText()).toBe('/mango: no category · 0 saved, 2 left')
+
+    putCursorAt(textarea().value.length)
+    expect(statusText()).toBe('0 saved, 2 left')
+  })
+
+  it('keeps only the count of any result while the cursor is on a word that cannot be read', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+
+    await user.click(quickLine())
+    await user.paste(joined('/taxi', '/mango 4'))
+    expect(statusText()).toBe('0 saved, 2 left. Add an amount')
+
+    putCursorAt(textarea().value.length)
+    expect(statusText()).toBe('/mango: no category · 0 saved, 2 left')
   })
 })
 
@@ -1568,7 +1658,9 @@ describe('entering the whole line', () => {
 
     await user.type(quickLine(), '20 date:2026-02-30{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain('Nothing saved: not a day')
+    expect(screen.getByRole('status').textContent).toBe(
+      'date:2026-02-30: not a day, such as date:12-18 · Nothing saved',
+    )
     expect(addTransaction).not.toHaveBeenCalled()
   })
 })
@@ -1705,7 +1797,7 @@ describe('a transfer', () => {
     await user.type(quickLine(), '$cash > $card 520{Enter}')
 
     expect(screen.getByRole('status').textContent).toBe(
-      'Nothing saved: a receipt holds only what was bought',
+      '>: a receipt holds only what was bought · Nothing saved',
     )
     expect(addTransfer).not.toHaveBeenCalled()
   })
@@ -2277,8 +2369,8 @@ describe('events and shops', () => {
   })
 
   it.each([
-    ['^renovation ^ramadan_2026 40', 'a line has one event'],
-    ['shop:ak_gaya shop:bereket_bazaar 40', 'a line has one shop'],
+    ['^renovation ^ramadan_2026 40', '^ramadan_2026: a line has one event'],
+    ['shop:ak_gaya shop:bereket_bazaar 40', 'shop:bereket_bazaar: a line has one shop'],
   ])('cannot save %s, and says why', async (line, reason) => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -2286,7 +2378,7 @@ describe('events and shops', () => {
     await user.type(quickLine(), line)
     await user.keyboard('{Enter}')
 
-    expect(screen.getByRole('status').textContent).toContain(`Nothing saved: ${reason}`)
+    expect(screen.getByRole('status').textContent).toBe(`${reason} · Nothing saved`)
     expect(addTransaction).not.toHaveBeenCalled()
     expect(addEvent).not.toHaveBeenCalled()
     expect(addShop).not.toHaveBeenCalled()
@@ -3232,7 +3324,7 @@ describe('several lines', () => {
     expect(within(grid()).getAllByText('Taxi')).toHaveLength(9)
     expect(textarea().value).toBe('/mango 4')
     expect(stored.settings['quick-line-text']).toBe('/mango 4')
-    expect(statusText()).toBe('9 saved, 1 left: no category')
+    expect(statusText()).toBe('/mango: no category · 9 saved, 1 left')
   })
 
   it('create the new names of pasted lines, and count them', async () => {
@@ -3243,7 +3335,9 @@ describe('several lines', () => {
     await user.paste(joined('1 mango', '2 Mango @ali', '3 plum #new', '4 /nowhere kiwi'))
 
     expect(textarea().value).toBe('4 /nowhere kiwi')
-    expect(statusText()).toBe('3 saved, 1 left, 2 new items, 1 new person, 1 new tag: no category')
+    expect(statusText()).toBe(
+      '/nowhere: no category · 3 saved, 1 left, 2 new items, 1 new person, 1 new tag',
+    )
   })
 
   it('leave no blank line behind when the only one is unreadable', async () => {
@@ -3254,7 +3348,7 @@ describe('several lines', () => {
     await user.paste('/mango 4\n')
 
     expect(textarea().value).toBe('/mango 4')
-    expect(statusText()).toBe('Nothing saved: no category')
+    expect(statusText()).toBe('/mango: no category · Nothing saved')
   })
 
   it('say before Enter which of them will stay, and those are the ones left', async () => {
@@ -5393,7 +5487,9 @@ describe('a refund', () => {
     await user.type(quickLine(), '/salary 12 !refund{Enter}')
 
     expect(addTransaction).not.toHaveBeenCalled()
-    expect(screen.getByText('Nothing saved: a refund needs an expense category')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe(
+      '!refund: a refund needs an expense category · Nothing saved',
+    )
   })
 
   it('is offered no last price', async () => {
@@ -5621,7 +5717,10 @@ describe('a debt transaction', () => {
     await user.type(quickLine(), '/')
     expect(offeredNames()).not.toContain('Debt')
     await user.type(quickLine(), 'debt @ali -500{Enter}')
-    expect(screen.getByText('Nothing saved: a receipt holds only what was bought')).toBeTruthy()
+    // The palette has a status of its own.
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toContain(
+      '/debt: a receipt holds only what was bought · Nothing saved',
+    )
     expect(receipts.addReceiptLine).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: /To Ali/ }))
     expect(await offeredFor(user, 'open receipt')).toEqual([])
@@ -9654,7 +9753,9 @@ describe('categories of one name', () => {
     await user.type(quickLine(), '/other 40{Enter}')
 
     expect(addTransaction).not.toHaveBeenCalled()
-    expect(screen.getByRole('status').textContent).toBe(`Nothing saved: ${severalOthers('/')}`)
+    expect(screen.getByRole('status').textContent).toBe(
+      `/other: ${severalOthers('/')} · Nothing saved`,
+    )
   })
 
   it('gives the one picked in a cell of the grid, shows the path before Enter keeps it, and refuses the name alone', async () => {

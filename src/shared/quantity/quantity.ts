@@ -120,7 +120,7 @@ export function readSize(
   const unit = unitNamed(units, name)
   return unit
     ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
-    : { ok: false, reason: help ? `No unit “${name}”. ${help}` : 'no unit' }
+    : { ok: false, reason: help ? `No unit “${name}”. ${help}` : `no unit “${name}”` }
 }
 
 export const whyNoSize = ({ id }: Unit) =>

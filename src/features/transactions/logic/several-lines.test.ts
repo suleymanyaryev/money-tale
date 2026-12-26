@@ -96,13 +96,16 @@ const left = (...reasons: string[]) => ({
 
 describe('what is said after an entering', () => {
   it.each([
-    [left('no category'), true, 'Nothing saved: no category'],
-    [left('Add an amount'), false, 'Nothing saved. Add an amount'],
-    [left('no category', 'Add an amount'), true, '0 saved, 2 left: no category'],
-    [left('Add an amount', 'no category'), false, '0 saved, 2 left. Add an amount'],
-  ])('joins the reason of the first line that stayed: %j', (outcome, ofWord, text) => {
-    expect(enteredResult(outcome, ofWord)).toEqual({ text, refused: true })
-  })
+    [left('no category'), true, 'Nothing saved', ''],
+    [left('Add an amount'), false, 'Nothing saved', '. Add an amount'],
+    [left('no category', 'Add an amount'), true, '0 saved, 2 left', ''],
+    [left('Add an amount', 'no category'), false, '0 saved, 2 left', '. Add an amount'],
+  ])(
+    'gives the reason of the first line that stayed apart, and none of a word: %j',
+    (outcome, ofWord, text, why) => {
+      expect(enteredResult(outcome, ofWord)).toEqual({ text, why, refused: true })
+    },
+  )
 })
 
 describe('the line with the cursor', () => {
