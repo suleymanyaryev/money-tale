@@ -6,11 +6,11 @@ Found by the UI check of milestone 9 on 2026-12-23. Ordinary rows are squeezed t
 
 **Blocked by:** None (can start immediately). Ticket 18 of the interface backlog (GitHub #53), which also changed how the grid folds, was merged with PR #56, and this branch stands on it.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/22 (the slip leaves the grid too little width). It is one task with this ticket; the brief below covers both.
 
-- [ ] At 1280, a person's and a wallet's name of usual length can be read in the grid, in a debt row and in an ordinary row
+- [x] At 1280, a person's and a wallet's name of usual length can be read in the grid, in a debt row and in an ordinary row
 - [x] An amount in the millions is not cut in Amount or Stored
 - [x] The narrow grid with folded columns still works
 
@@ -75,21 +75,21 @@ The grid, with and without a receipt:
 **Acceptance criteria:**
 
 Checked with the sidebar open, `@Ali_Orazow`, an item name of 20 letters and `−12,500,000.00 TMT`:
-- [ ] At 1280, 1440 and 1920, with a receipt open and without, `@Ali_Orazow` is whole wherever it shows (the People cell or More), in a debt row and in an ordinary row
-- [ ] At 1280, 1440 and 1920, with a receipt open and without, an item name of 20 letters and the amount are whole
-- [ ] At 1024, with a receipt open and without, the item's first 12 letters, the quantity, the unit and the amount of an ordinary line can be read; names may be cut
-- [ ] At 1920 with a receipt open the slip stands beside the grid as today, and the grid shows every column
-- [ ] At 1440 and below with a receipt open the slip stands above the grid and shows every field, the total check, the verdict and "Close receipt" without a click
-- [ ] With the sidebar folded the slip moves by the width of the pane, not of the window
-- [ ] The grid does not scroll sideways at any desktop width, with a receipt open or without
-- [ ] With the slip above, at 1280 and a window 800px high, at least 8 lines of the receipt show without scrolling the grid
-- [ ] By keyboard alone, in both places: Tab goes through the slip's fields in the same order and then to the grid, the pane keys reach the slip and the grid, and "Close receipt" works by its key
-- [ ] Tags folded into More can be read, changed and removed there, and so can People on a receipt
-- [ ] Making the window narrower or wider while a slip field is typed in keeps the text and the focus, across the move of the slip
-- [ ] Making the window narrower or wider while a Tags or People cell is typed in keeps the text, and the edit goes on in More
-- [ ] Making the window narrower or wider across the fold of Tags, and of People on a receipt, while More is edited keeps the row's tags, people, event and note, with nothing typed and with something typed, as ticket 18 of the interface backlog asks for the event and the note
-- [ ] The stories of the slip cover it beside and above the grid, and those of the grid cover each step of the fold, with and without a receipt
-- [ ] `docs/planning/feature-scope.md` says what was built (the two rules are already changed with this ticket)
+- [x] At 1280, 1440 and 1920, with a receipt open and without, `@Ali_Orazow` is whole wherever it shows (the People cell or More), in a debt row and in an ordinary row
+- [x] At 1280, 1440 and 1920, with a receipt open and without, an item name of 20 letters and the amount are whole
+- [x] At 1024, with a receipt open and without, the item's first 12 letters, the quantity, the unit and the amount of an ordinary line can be read; names may be cut
+- [x] At 1920 with a receipt open the slip stands beside the grid as today, and the grid shows every column
+- [x] At 1440 and below with a receipt open the slip stands above the grid and shows every field, the total check, the verdict and "Close receipt" without a click
+- [x] With the sidebar folded the slip moves by the width of the pane, not of the window
+- [x] The grid does not scroll sideways at any desktop width, with a receipt open or without
+- [x] With the slip above, at 1280 and a window 800px high, at least 8 lines of the receipt show without scrolling the grid
+- [x] By keyboard alone, in both places: Tab goes through the slip's fields in the same order and then to the grid, the pane keys reach the slip and the grid, and "Close receipt" works by its key
+- [x] Tags folded into More can be read, changed and removed there, and so can People on a receipt
+- [x] Making the window narrower or wider while a slip field is typed in keeps the text and the focus, across the move of the slip
+- [x] Making the window narrower or wider while a Tags or People cell is typed in keeps the text, and the edit goes on in More
+- [x] Making the window narrower or wider across the fold of Tags, and of People on a receipt, while More is edited keeps the row's tags, people, event and note, with nothing typed and with something typed, as ticket 18 of the interface backlog asks for the event and the note
+- [x] The stories of the slip cover it beside and above the grid, and those of the grid cover each step of the fold, with and without a receipt
+- [x] `docs/planning/feature-scope.md` says what was built (the two rules are already changed with this ticket)
 
 **Out of scope:**
 - The width of the day-card list and of the sidebar; the sidebar is never folded by the app
@@ -97,3 +97,23 @@ Checked with the sidebar open, `@Ali_Orazow`, an item name of 20 letters and `�
 - Windows narrower than 1024px, where the grid scrolls and the slip stands above as today
 
 **The sketch:** branch `prototype/grid-in-narrow-windows`, file `src/features/transactions/components/prototype-grid-in-narrow-windows.html`. Variant A is the chosen one. Its amounts have no sign or currency, so its Amount column is about 45px narrower than the real one.
+
+## Answer
+
+Built on 2026-12-26 as the brief says, on `feat/grid-in-narrow-windows`.
+
+- **The slip** stands beside the grid from 1000px of add pane and above it below that. Only styles change (container queries), so nothing is mounted again and a field keeps its text and the focus. Above the grid it is 142px high at 1280 and 1440, and 216px at 1024.
+- **The fold** is the set of folded columns (`logic/folded.ts`): Event and Note below 1024px of grid, Tags below 800px, People below 560px on a receipt. Below 520px a category is its icon. `startedFolded` is the same set.
+- **More** holds the tags and the people as the quick line writes them, also the tags of a debt and of a transfer. No debt or transfer is on a receipt, so their people never fold.
+- **A Tags or People cell being typed in when it folds** is kept, and More is selected, as Event and Note did before. The editor does not stay open.
+- **A refused More** now gives way once a cell it held is kept, also when that cell has its column again. Before, correcting it put the old event and note back.
+
+Measured in Chrome on the built app, sidebar open: `@Ali_Orazow`, `Samsung refrigerator` and `−12,500,000.00 TMT` are whole at 1280, 1440 and 1920, with a receipt and without. At 1280 x 800 eight lines show. A row with a mark such as "to finish" leaves the names less room, and the stories check that they are still whole at 1280 and 1440.
+
+Between 640 and 1023px of window the slip now stands above the grid. It was beside it, though the brief says "as today".
+
+Left as they were for the event and the note, and now true of tags and people too:
+
+- A text that is refused as its column folds is not shown until the column is back, and keeping More drops it. The stored value stays.
+- A More text refused in a wide grid does not take tags once the grid is narrow, until it is corrected or cleared.
+- A name with `;` in it is read as the start of the note in a folded More.
