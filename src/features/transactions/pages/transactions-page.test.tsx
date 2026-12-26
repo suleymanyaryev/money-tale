@@ -3701,6 +3701,87 @@ describe('a narrow grid', () => {
     expect(moreCell().textContent).toBe('^Renovation ; newer')
   })
 
+  describe('while More is edited', () => {
+    beforeEach(() => {
+      stored.rows = [
+        entry('a', '2026-12-18', 'cash', -2000, {
+          categoryId: 'taxi',
+          eventId: 'ramadan',
+          note: 'to school',
+        }),
+      ]
+      useEntered.setState({ ids: ['a'] })
+    })
+
+    it('keeps the event and the note that fold into it when nothing is typed', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).not.toHaveBeenCalled()
+      expect(moreCell().textContent).toBe('^Ramadan_2026 ; to school')
+    })
+
+    it('changes only what was typed in the text of the wide grid', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}?')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).toHaveBeenCalledTimes(1)
+      const [, change] = changeTransaction.mock.lastCall as [string, object]
+      expect(change).toMatchObject({ toFinish: true })
+      expect(change).not.toHaveProperty('eventId')
+      expect(change).not.toHaveProperty('note')
+    })
+
+    it('is not refused when the grid gets room again and nothing is typed', async () => {
+      resize(900)
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(1200)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).not.toHaveBeenCalled()
+      expect(screen.queryByText(/^Not kept\./)).toBeNull()
+      expect(moreCell().textContent).toBe('')
+    })
+
+    it('still reads the event and the note of a text of the narrow grid once there is room', async () => {
+      resize(900)
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{Control>}a{/Control}; home')
+      resize(1200)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).toHaveBeenLastCalledWith(
+        'a',
+        expect.objectContaining({ eventId: null, note: 'home' }),
+      )
+    })
+
+    it('keeps the note of a transfer that folds into it', async () => {
+      stored.categories = [
+        ...stored.categories,
+        category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+      ]
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.type(quickLine(), '$cash > $card 520 ; savings{Enter}')
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransfer).not.toHaveBeenCalled()
+      expect(moreCell().textContent).toBe('> $Card ; savings')
+    })
+  })
+
   it('leaves the cursor in the quick line when it folds', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)

@@ -22,17 +22,24 @@ export function startGridEdit(
   typed: string | undefined,
   lists: Lists,
 ) {
-  const refused = useGrid.getState().rejected[keptAs(row, field)]
+  const { rejected, folded } = useGrid.getState()
+  const refused = rejected[keptAs(row, field)]
   useGrid.setState({
     editing: typed ?? gridEditStart(row, field, lists),
     showedWallet: refused ? refused.showedWallet : walletWord(row.walletId, lists) !== '',
+    startedFolded: refused ? refused.startedFolded : folded,
   })
 }
 
 export async function keepGridCell(row: GridRow, field: GridField, end: CellEnd, lists: Lists) {
-  const { showedWallet } = useGrid.getState()
-  // Another wallet may be in use since the edit began. One that was not shown was not typed away.
-  const readWith = showedWallet ? lists : { ...lists, walletInUseId: undefined }
+  const { showedWallet, startedFolded } = useGrid.getState()
+  // Another wallet may be in use since the edit began, and the grid may have folded or unfolded.
+  // What the text was not shown with was not typed away.
+  const readWith = {
+    ...lists,
+    folded: startedFolded,
+    ...(!showedWallet && { walletInUseId: undefined }),
+  }
   const start = gridEditStart(row, field, readWith)
   const change = await (row.transfer
     ? editTransfer(row.transfer, transferCells[field]!, end, readWith)
@@ -40,7 +47,7 @@ export async function keepGridCell(row: GridRow, field: GridField, end: CellEnd,
   if (!change) {
     const key = keptAs(row, field)
     useGrid.setState(({ rejected }) => ({
-      rejected: { ...rejected, [key]: { ...rejected[key]!, showedWallet } },
+      rejected: { ...rejected, [key]: { ...rejected[key]!, showedWallet, startedFolded } },
     }))
   }
   // An empty row counts when it is saved.
