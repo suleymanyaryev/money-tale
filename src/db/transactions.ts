@@ -339,7 +339,7 @@ const neverOnDebt = [
   ['periodStart', 'period'],
   ['periodEnd', 'period'],
   ['refund', '!refund mark'],
-  ['toFinish', '? mark'],
+  ['toFinish', '“to finish” mark'],
   ['rate', 'rate'],
 ] as const
 

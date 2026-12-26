@@ -608,7 +608,7 @@ describe('changing the other fields of many', () => {
     ['event', { eventId: 'trip' }, 'a transfer has no event'],
     ['shop', { shopId: 'bazaar' }, 'a transfer has no shop'],
     ['period', { periodStart: '2026-10', periodEnd: '2026-10' }, 'a transfer has no period'],
-    ['mark', { toFinish: true }, 'a transfer has no ? mark'],
+    ['mark', { toFinish: true }, 'a transfer has no “to finish” mark'],
   ])('refuses %s on a transfer, by any of its rows', async (_name, change, reason) => {
     const { out, into, fee } = await withFee()
     expect(await reasons([out.id], change)).toEqual([reason])
@@ -645,7 +645,7 @@ describe('changing the other fields of many', () => {
       { periodStart: '2026-10', periodEnd: '2026-10' },
       'a debt transaction has no period',
     ],
-    ['mark', { toFinish: true }, 'a debt transaction has no ? mark'],
+    ['mark', { toFinish: true }, 'a debt transaction has no “to finish” mark'],
   ])('refuses %s on a debt transaction', async (_name, change, reason) => {
     const { id } = await debt()
     expect(await reasons([id], change)).toEqual([reason])

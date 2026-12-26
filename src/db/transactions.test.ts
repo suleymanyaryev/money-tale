@@ -320,7 +320,7 @@ describe('a debt transaction', () => {
     ['a price before discount', { priceBeforeDiscount: 9000 }, 'no discount'],
     ['a period', { periodStart: '2026-11', periodEnd: '2026-11' }, 'no period'],
     ['a refund mark', { refund: true }, 'no !refund mark'],
-    ['a "to finish" mark', { toFinish: true }, 'no ? mark'],
+    ['a "to finish" mark', { toFinish: true }, 'no “to finish” mark'],
     ['a typed rate', { walletId: seed.usdWallet, rate: 20 }, 'no rate'],
   ])(
     'is refused with %s, when it is added and when it is changed',

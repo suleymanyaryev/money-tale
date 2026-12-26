@@ -270,7 +270,7 @@ const neverOnTransfer: [keyof ManyChange, string][] = [
   ['eventId', 'a transfer has no event'],
   ['shopId', 'a transfer has no shop'],
   ['periodStart', 'a transfer has no period'],
-  ['toFinish', 'a transfer has no ? mark'],
+  ['toFinish', 'a transfer has no “to finish” mark'],
 ]
 
 function assertHeldByTransfer(change: ManyChange) {
