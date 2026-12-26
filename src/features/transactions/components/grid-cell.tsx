@@ -4,6 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
 import { columnLook } from '../logic/column-looks'
 import { gridFields, type GridField, type GridRow } from '../logic/cell-value'
+import type { Folded } from '../logic/folded'
 import { selectCell } from '../utils/grid-selection'
 import { CellContent } from './cell-content'
 import { CellEditor } from './cell-editor'
@@ -12,7 +13,7 @@ interface GridCellProps {
   row: GridRow
   field: GridField
   col: number
-  folded: boolean
+  folded: Folded
   tabbable: boolean
   selected: boolean
   /** The text the edit starts with, while this cell is edited. */
@@ -71,7 +72,7 @@ export function GridCell({
         // A column may be narrower than what is typed in it, so the editor reaches over its neighbours.
         'relative px-1 outline-none [&>input]:absolute [&>input]:inset-y-1.5 [&>input]:z-1 [&>input]:w-[max(calc(100%-0.5rem),min(10rem,40cqw))]',
         col > gridFields.indexOf('amount') ? '[&>input]:right-1' : '[&>input]:left-1',
-        folded && field === 'more' && '[&>input]:w-[min(20rem,60cqw)]',
+        folded.length > 0 && field === 'more' && '[&>input]:w-[min(20rem,60cqw)]',
         field === 'item' && 'font-semibold',
         columnLook(field, folded),
         field === 'people' && 'text-(--color-cat-teal)',

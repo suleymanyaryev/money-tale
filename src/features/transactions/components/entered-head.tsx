@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib/cn'
 import type { GridColumn, GridField } from '../logic/cell-value'
+import type { Folded } from '../logic/folded'
 import { columnLook, marksLook } from '../logic/column-looks'
 
 const titles: Record<GridField, string> = {
@@ -18,7 +19,7 @@ const titles: Record<GridField, string> = {
 interface EnteredHeadProps {
   /** Those the grid has room for. */
   columns: GridColumn[]
-  folded: boolean
+  folded: Folded
 }
 
 export function EnteredHead({ columns, folded }: EnteredHeadProps) {
@@ -31,7 +32,9 @@ export function EnteredHead({ columns, folded }: EnteredHeadProps) {
             scope="col"
             className={cn('truncate px-1 py-1.5 font-normal', columnLook(field, folded))}
           >
-            {titles[field]}
+            <span className={cn(field === 'category' && '@max-[520px]:sr-only')}>
+              {titles[field]}
+            </span>
           </th>
         ))}
         <td className={marksLook} />

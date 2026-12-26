@@ -33,7 +33,7 @@ const lists = {
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
   units: [],
 }
-const folded = { ...lists, folded: true }
+const folded = { ...lists, folded: ['event', 'note'] as const }
 
 const fromArchived = transferOf([{ ...row, walletId: 'old' }, into])
 
@@ -73,6 +73,49 @@ describe('what More holds', () => {
         date: '2026-12-18',
         note: 'savings',
       },
+    })
+  })
+})
+
+describe('More with the tags folded into it', () => {
+  const tagsToo = {
+    ...lists,
+    tags: [
+      { id: 'gift', name: 'gift' },
+      { id: 'home-ag', name: 'home-ag' },
+    ],
+    folded: ['event', 'note', 'tags'] as const,
+  }
+  const tagged = { ...transfer, out: { ...transfer.out, tagIds: ['gift', 'home-ag'], note: 'x' } }
+
+  it('has them before the note, and reads them back', () => {
+    const text = transferCellText(tagged, 'more', tagsToo)
+    expect(text).toBe('> $Home_balance #gift #home-ag ; x')
+    expect(readTransferCell(tagged, 'more', text, tagsToo)).toMatchObject({
+      change: { toWalletId: 'home', tagIds: ['gift', 'home-ag'], note: 'x' },
+    })
+  })
+
+  it('takes a new one, and clears them when they are missing', () => {
+    expect(readTransferCell(tagged, 'more', '#gift > $home_balance #Trip', tagsToo)).toMatchObject({
+      change: {
+        tagIds: ['gift', 'new:tag:trip'],
+        newNames: [{ list: 'tag', name: 'Trip', id: 'new:tag:trip' }],
+      },
+    })
+    expect(readTransferCell(tagged, 'more', '> $home_balance', tagsToo)).toMatchObject({
+      change: { tagIds: [], note: '' },
+    })
+  })
+
+  it('refuses them while they have a column', () => {
+    expect(readTransferCell(tagged, 'more', '> $home_balance #gift', lists)).toEqual({
+      ok: false,
+      reason: 'Only the two wallets, =, fee: and date: go in More.',
+    })
+    expect(readTransferCell(tagged, 'more', '> $home_balance @ali', tagsToo)).toEqual({
+      ok: false,
+      reason: 'Only the two wallets, #, =, fee:, date: and ; go in More.',
     })
   })
 })

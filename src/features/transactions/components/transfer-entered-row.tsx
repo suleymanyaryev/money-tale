@@ -68,7 +68,7 @@ export function TransferEnteredRow({
             }
             look={undefined}
             currency={from.currency}
-            lists={{ ...editorLists, onlyWalletInMore: true }}
+            lists={{ ...editorLists, noShopOrEvent: true }}
             proposal={undefined}
             onEnd={(end, key) => onEnd(field, end, key)}
             focusRef={focusRef}

@@ -3,6 +3,7 @@ import { useCommandStore } from '@/shared/commands/commands'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
+import type { Folded } from '../logic/folded'
 import type { KeyPress } from '../logic/key-press'
 import type { LastUsed } from '../logic/filled-by-name'
 import type { Product } from '../logic/read-pieces'
@@ -27,8 +28,8 @@ interface CellEditorProps {
     products: Product[]
     lastUsed?: LastUsed
     onReceipt?: boolean
-    folded?: boolean
-    onlyWalletInMore?: boolean
+    folded?: Folded
+    noShopOrEvent?: boolean
   }
   /** The amount offered while the field is empty. */
   proposal?: string

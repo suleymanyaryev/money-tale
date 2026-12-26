@@ -455,50 +455,121 @@ export const ARefusedQuantity = meta.story({
 const full = {
   ...packs,
   itemId: 'long',
-  amount: -123_456_789,
-  personIds: ['wife', 'my-son'],
-  tagIds: ['home-ag', 'my-tag'],
+  amount: -1_250_000_000,
+  personIds: ['ali'],
+  tagIds: ['home-ag'],
   eventId: 'ramadan',
-  shopId: 'ak-gaya',
   note: 'for the guests who come on Friday',
   toFinish: true,
 }
 
+const ofWidth = (width: string) => (Story: () => React.JSX.Element) => (
+  <div className={width}>{Story()}</div>
+)
+
+const titles = (grid: HTMLElement) =>
+  within(grid)
+    .getAllByRole('columnheader')
+    .map(({ textContent }) => textContent)
+
+/** What identifies a row is whole, whatever is folded. */
+async function readable(grid: HTMLElement) {
+  await isWhole(within(grid).getByText('Samsung refrigerator'))
+  for (const amount of within(grid).getAllByText('−12,500,000.00 TMT')) {
+    await isWhole(amount)
+  }
+  for (const person of within(grid).queryAllByText('@Ali_Orazow')) {
+    await isWhole(person)
+  }
+  await linesUp(grid)
+  await neverSideways(grid)
+}
+
+/** The width of the grid at 1440 px, where the event and the note are folded. */
 export const ANarrowPane = meta.story({
   args: {
     rows: [
       row('a', full),
-      row('b', { eventId: 'ramadan' }),
+      row('b', { itemId: null, categoryId: 'debt', amount: -1_250_000_000, personIds: ['ali'] }),
       row('c', { quantity: 1210, unitId: 'kg' }),
     ],
+    looks: new Map([...looks, ['debt', { name: 'Debt', icon: 'handshake', color: 'indigo' }]]),
     items: [
       { id: 'ride', name: 'Ride' },
-      { id: 'long', name: 'Labneh cheese with olive oil and herbs' },
+      { id: 'long', name: 'Samsung refrigerator' },
     ],
+    names: { ...meta.input.args.names, people: [{ id: 'ali', name: 'Ali Orazow' }] },
   },
-  decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
+  decorators: [ofWidth('w-[866px]')],
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole('columnheader', { name: 'Event' })).toBeNull()
-    await expect(canvas.queryByRole('columnheader', { name: 'Note' })).toBeNull()
+    const grid = canvas.getByRole('grid')
+    await expect(titles(grid).slice(-4)).toEqual(['Category', 'People', 'Tags', 'More'])
     await expect(
-      canvas.getByText('^Ramadan_2026 shop:Ak_gaya ? ; for the guests who come on Friday'),
+      canvas.getByText('^Ramadan_2026 ? ; for the guests who come on Friday'),
     ).toBeVisible()
-    await isWhole(canvas.getByText('−1,234,567.89 TMT'))
-    await neverSideways(canvas.getByRole('grid'))
+    await readable(grid)
   },
 })
 
-export const ANarrowPaneOnAReceipt = meta.story({
-  args: { ...ANarrowPane.input.args, onReceipt: true },
-  decorators: [(Story) => <div className="w-[456px]">{Story()}</div>],
+export const ANarrowPaneOnAReceipt = ANarrowPane.extend({ args: { onReceipt: true } })
+
+/** At 1280 px. */
+export const WithTagsFolded = meta.story({
+  args: ANarrowPane.input.args,
+  decorators: [ofWidth('w-[706px]')],
   play: async ({ canvas }) => {
-    await isWhole(canvas.getByText('−1,234,567.89 TMT'))
-    await neverSideways(canvas.getByRole('grid'))
+    const grid = canvas.getByRole('grid')
+    await expect(titles(grid).slice(-3)).toEqual(['Category', 'People', 'More'])
+    await expect(canvas.getByText(/^#home-ag \^Ramadan_2026 \? ;/)).toBeVisible()
+    await readable(grid)
+  },
+})
+
+export const WithTagsFoldedOnAReceipt = WithTagsFolded.extend({ args: { onReceipt: true } })
+
+async function hasIconsOnly(grid: HTMLElement) {
+  const category = within(grid).getAllByRole('gridcell', { name: 'Taxi' })[0]!
+  await expect(category).toHaveAttribute('title', 'Taxi')
+  await expect(category.clientWidth).toBeLessThan(40)
+  await expect(within(grid).getByRole('gridcell', { name: 'Debt' })).toHaveAttribute(
+    'title',
+    'Debt',
+  )
+}
+
+const withNoMarks = ANarrowPane.input.args.rows.map((one) => ({ ...one, toFinish: false }))
+
+/** At 1024 px, where the names may be cut but the people keep their column. */
+export const TheNarrowestPane = meta.story({
+  args: { ...ANarrowPane.input.args, rows: withNoMarks },
+  decorators: [ofWidth('w-[490px]')],
+  play: async ({ canvas }) => {
+    const grid = canvas.getByRole('grid')
+    await expect(titles(grid).slice(-3)).toEqual(['Category', 'People', 'More'])
+    await isWhole(canvas.getAllByText('−12,500,000.00 TMT')[0]!)
+    await expect(
+      canvas.getByText('Samsung refrigerator').closest('td')!.clientWidth,
+    ).toBeGreaterThan(90)
+    await hasIconsOnly(grid)
+    await neverSideways(grid)
+  },
+})
+
+export const TheNarrowestPaneOnAReceipt = meta.story({
+  args: { ...ANarrowPane.input.args, rows: withNoMarks, onReceipt: true },
+  decorators: [ofWidth('w-[490px]')],
+  play: async ({ canvas }) => {
+    const grid = canvas.getByRole('grid')
+    await expect(titles(grid).slice(-2)).toEqual(['Category', 'More'])
+    await expect(canvas.getByText(/^@Ali_Orazow #home-ag \^Ramadan_2026/)).toBeVisible()
+    await isWhole(canvas.getAllByText('−12,500,000.00 TMT')[0]!)
+    await hasIconsOnly(grid)
+    await neverSideways(grid)
   },
 })
 
 const narrow = {
-  decorators: [(Story: () => React.JSX.Element) => <div className="w-[600px]">{Story()}</div>],
+  decorators: [ofWidth('w-[600px]')],
 }
 
 export const InAnotherWalletInANarrowPane = InAnotherWallet.extend(narrow)
@@ -507,7 +578,7 @@ export const EveryMarkInANarrowPane = EveryMark.extend(narrow)
 
 export const EveryMarkOnAReceipt = EveryMark.extend({
   args: { onReceipt: true },
-  decorators: [(Story: () => React.JSX.Element) => <div className="w-[456px]">{Story()}</div>],
+  decorators: [ofWidth('w-[490px]')],
 })
 
 export const WithAProductInANarrowPane = WithAProduct.extend(narrow)
@@ -526,7 +597,7 @@ export const TransfersInANarrowPane = meta.story({
       { id: 'long', name: 'The savings of the whole family', currency: 'TMT', archived: 0 },
     ],
   },
-  decorators: [(Story) => <div className="w-[600px]">{Story()}</div>],
+  decorators: [ofWidth('w-[600px]')],
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/^\$Dollars > .* ; exchanged at the bazaar$/)).toBeVisible()
     await neverSideways(canvas.getByRole('grid'))

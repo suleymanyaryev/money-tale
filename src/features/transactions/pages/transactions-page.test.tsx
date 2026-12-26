@@ -793,7 +793,7 @@ beforeEach(() => {
     editing: undefined,
     rejected: {},
     keeping: undefined,
-    folded: false,
+    folded: [],
   })
   useList.setState({
     month: undefined,
@@ -3581,6 +3581,9 @@ const titles = () =>
     .getAllByRole('columnheader')
     .map(({ textContent }) => textContent)
 
+const cellUnder = (title: string) =>
+  within(grid()).getAllByRole('gridcell')[titles().indexOf(title)]!
+
 const moreCell = () => within(grid()).getAllByRole('gridcell').at(-1)!
 
 describe('a narrow grid', () => {
@@ -3779,6 +3782,133 @@ describe('a narrow grid', () => {
       await user.keyboard('{Enter}')
       expect(changeTransfer).not.toHaveBeenCalled()
       expect(moreCell().textContent).toBe('> $Card ; savings')
+    })
+  })
+
+  describe('with no room for the tags, nor on a receipt for the people', () => {
+    const filled = entry('a', '2026-12-18', 'cash', -2000, {
+      categoryId: 'taxi',
+      personIds: '["wife"]',
+      tagIds: '["gift"]',
+      eventId: 'ramadan',
+      note: 'to school',
+    })
+    function openReceipt() {
+      stored.openReceipt = {
+        id: 'r1',
+        date: '2026-12-18',
+        walletId: 'cash',
+        shopId: null,
+        eventId: null,
+        personIds: [],
+        tagIds: [],
+        note: '',
+        printedTotal: null,
+      }
+      stored.rows = [{ ...filled, receiptId: 'r1', position: 1 } as typeof filled]
+    }
+
+    it('folds the tags at the next step, and the people only while a receipt is open', () => {
+      stored.rows = [filled]
+      useEntered.setState({ ids: ['a'] })
+      render(<TransactionsPage />)
+      resize(700)
+      expect(titles().slice(-3)).toEqual(['Category', 'People', 'More'])
+      expect(moreCell().textContent).toBe('#gift ^Ramadan_2026 ; to school')
+      resize(500)
+      expect(titles().slice(-3)).toEqual(['Category', 'People', 'More'])
+
+      openReceipt()
+      act(() => live.changed())
+      expect(titles().slice(-2)).toEqual(['Category', 'More'])
+      expect(moreCell().textContent).toBe('@Wife #gift ^Ramadan_2026 ; to school')
+    })
+
+    it('changes and removes the tags and the people in More', async () => {
+      openReceipt()
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      resize(500)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{Control>}a{/Control}@my_son #home-ag{Enter}{Enter}')
+      expect(changeTransaction).toHaveBeenLastCalledWith(
+        'a',
+        expect.objectContaining({ personIds: ['my-son'], tagIds: ['home-ag'], eventId: null }),
+      )
+      await user.keyboard('{Enter}{Backspace}{Enter}')
+      expect(changeTransaction).toHaveBeenLastCalledWith(
+        'a',
+        expect.objectContaining({ personIds: [], tagIds: [] }),
+      )
+    })
+
+    it.each([
+      ['Tags', 700, ' #home-ag', { tagIds: ['gift', 'home-ag'] }, '@Wife'],
+      ['People', 500, ' @my_son', { personIds: ['wife', 'my-son'] }, '@Wife @My_son'],
+    ])(
+      'keeps what is typed in %s when it folds, and goes on in More',
+      async (title, width, typed, change, inRow) => {
+        openReceipt()
+        const user = userEvent.setup()
+        render(<TransactionsPage />)
+        await user.click(cellUnder(title))
+        await user.keyboard('{Enter}{End}')
+        await user.keyboard(typed)
+        resize(width)
+        await waitFor(() =>
+          expect(changeTransaction).toHaveBeenLastCalledWith('a', expect.objectContaining(change)),
+        )
+        expect(selectedCell()).toBe(moreCell())
+        expect(hasFocus(moreCell())).toBe(true)
+        await waitFor(() => expect(selectedRow().textContent).toContain(inRow))
+      },
+    )
+
+    it.each([
+      [1200, 700],
+      [900, 500],
+      [700, 500],
+      [500, 700],
+      [500, 1200],
+    ])(
+      'keeps the names when the grid goes from %i to %i while More is edited',
+      async (from, to) => {
+        openReceipt()
+        const user = userEvent.setup()
+        render(<TransactionsPage />)
+        resize(from)
+        await user.click(moreCell())
+        await user.keyboard('{Enter}')
+        resize(to)
+        await user.keyboard('{Enter}')
+        expect(changeTransaction).not.toHaveBeenCalled()
+
+        resize(from)
+        await user.click(moreCell())
+        await user.keyboard('{Enter}{Home}? ')
+        resize(to)
+        await user.keyboard('{Enter}')
+        await waitFor(() => expect(changeTransaction).toHaveBeenCalledTimes(1))
+        resize(500)
+        expect(moreCell().textContent).toBe('@Wife #gift ^Ramadan_2026 ? ; to school')
+        expect(screen.queryByText(/^Not kept/)).toBeNull()
+      },
+    )
+
+    it('loses the tags More refused once the details keep others', async () => {
+      stored.rows = [filled]
+      useEntered.setState({ ids: ['a'] })
+      const user = userEvent.setup()
+      render(<WithCommands />)
+      resize(700)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{Control>}a{/Control}#gift was:x{Enter}')
+      expect(moreCell().textContent).toBe('#gift was:x')
+      await choose(user, /Taxi/)
+      await user.click(valueOf('Tags'))
+      await user.keyboard('{Enter}{Control>}a{/Control}#home-ag{Enter}{Enter}')
+      await prefix(user, 'n')
+      expect(moreCell().textContent).toBe('#home-ag ^Ramadan_2026 ; to school')
     })
   })
 
@@ -6643,7 +6773,7 @@ describe('a transfer in the grid', () => {
 
   it('gives up what a folded More refused once the details keep the note', async () => {
     const user = await entered('$cash > $card 520 fee:5 ; old')
-    act(() => useGrid.setState({ folded: true }))
+    act(() => useGrid.setState({ folded: ['event', 'note'] }))
     await prefix(user, '2')
     await user.keyboard('lll{Enter}{Control>}a{/Control}> $card fee:x ; old{Enter}')
     expect(transferCell('More').textContent).toBe('> $card fee:x ; old')
@@ -6714,7 +6844,7 @@ describe('a transfer in the grid', () => {
 
   it('gives up a note that the details refused once a folded More is kept', async () => {
     const user = await entered('$cash > $card 520 ; old')
-    act(() => useGrid.setState({ folded: true }))
+    act(() => useGrid.setState({ folded: ['event', 'note'] }))
     changeTransfer.mockRejectedValueOnce(new IntegrityError('No.'))
     await editDetails(user, /Cash → Card/, 'Note', 'new')
     await user.click(rowOf(today, /Cash → Card/))

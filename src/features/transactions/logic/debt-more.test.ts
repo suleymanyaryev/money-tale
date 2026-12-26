@@ -35,7 +35,7 @@ const lists = {
   shops: [{ id: 'ak-gaya', name: 'Ak gaya' }],
   units: [],
 }
-const folded = { ...lists, folded: true }
+const folded = { ...lists, folded: ['event', 'note'] as const }
 const read = (text: string, from = lists) => readCell('more', text, from, lent)
 
 describe('what More of a debt row holds', () => {
@@ -92,6 +92,21 @@ describe('what More of a debt row holds', () => {
     ['orig:5tmt', 'The original amount cannot be in TMT, the currency of the wallet.'],
   ])('refuses %s', (text, reason) => {
     expect(read(text)).toEqual({ ok: false, reason })
+  })
+
+  it('has the tags too once their column folds, and reads them back', () => {
+    const tagsToo = { ...lists, folded: ['event', 'note', 'tags'] as const }
+    const tagged = { ...inDollars, tagIds: ['gift'] }
+    const text = cellText(tagged, 'more', tagsToo)
+    expect(text).toBe('#gift orig:100.00usd ; for the car')
+    expect(readCell('more', text, tagsToo, tagged)).toMatchObject({
+      change: { tagIds: ['gift'], originalAmount: 10_000, note: 'for the car' },
+    })
+    expect(readCell('more', '', tagsToo, tagged)).toMatchObject({ change: { tagIds: [] } })
+    expect(readCell('more', '^Ramadan_2026', tagsToo, tagged)).toEqual({
+      ok: false,
+      reason: 'Only $, #, orig:, date: and ; go in More.',
+    })
   })
 
   it('refuses an event in a folded grid', () => {

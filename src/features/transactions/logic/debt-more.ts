@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { GridRow, ShownInMore } from './cell-value'
-import { readMoreWords, readOriginalOrDate } from './more-words'
+import { tagsText } from './marker-text'
+import { onlyInMore, readMoreWords, readOriginalOrDate } from './more-words'
 import { originalAmountWord } from './original-amount'
 import type { Wallet } from './wallet'
 import { walletWord } from './wallet-word'
@@ -9,14 +10,16 @@ interface Lists extends ShownInMore {
   currency: CurrencyCode
   today: string
   wallets: Wallet[]
+  tags: { id: string; name: string }[]
 }
 
-export const debtMoreText = (row: GridRow, { enteredDate, folded, ...wallets }: Lists) =>
+export const debtMoreText = (row: GridRow, { enteredDate, folded = [], tags, ...wallets }: Lists) =>
   [
     walletWord(row.walletId, wallets),
+    folded.includes('tags') && tagsText(row.tagIds, tags),
     originalAmountWord(row),
     row.date !== enteredDate && `date:${row.date}`,
-    folded && row.note && `; ${row.note}`,
+    folded.includes('note') && row.note && `; ${row.note}`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -29,8 +32,12 @@ export const readDebtMore = (typed: string, lists: Lists) =>
     (word, earlier) =>
       readOriginalOrDate(word, earlier, lists) ?? {
         ok: false,
-        reason: lists.folded
-          ? 'Only $, orig:, date: and ; go in More.'
-          : 'Only $, orig: and date: go in More.',
+        reason: onlyInMore([
+          '$',
+          lists.folded?.includes('tags') && '#',
+          'orig:',
+          'date:',
+          lists.folded?.includes('note') && ';',
+        ]),
       },
   )

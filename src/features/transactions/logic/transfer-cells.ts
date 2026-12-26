@@ -1,5 +1,7 @@
 import { oneWord } from '@/shared/names/one-word'
 import type { GridField, ShownInMore } from './cell-value'
+import { takeMarked } from './marker-cell'
+import { onlyInMore } from './more-words'
 import { readNumber, readSlots, wordsOf, type Piece } from './read-pieces'
 import { oneCurrencyReason } from './read-transfer'
 import {
@@ -11,6 +13,7 @@ import {
   type TypedTransferField,
 } from './transfer-details'
 import type { Wallet } from './wallet'
+import { newNamesField } from './typed-name'
 import { missingWallet, readWalletName, walletWord } from './wallet-word'
 
 export type TransferCell = TypedTransferField | 'more'
@@ -30,6 +33,7 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
     return transferText(transfer, cell, lists)
   }
   const { out, fee } = transfer
+  const { folded = [] } = lists
   const { to, isExchange } = walletsOf(transfer, lists.wallets)
   return [
     walletWord(out.walletId, lists),
@@ -37,7 +41,8 @@ export function transferCellText(transfer: Transfer, cell: TransferCell, lists: 
     isExchange && `= ${transferText(transfer, 'amount in', lists)}`,
     fee && `fee:${transferText(transfer, 'fee', lists)}`,
     out.date !== lists.enteredDate && `date:${out.date}`,
-    lists.folded && out.note && `; ${out.note}`,
+    folded.includes('tags') && transferText(transfer, 'tags', lists),
+    folded.includes('note') && out.note && `; ${out.note}`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -68,11 +73,16 @@ type Found = { [K in Piece['kind']]?: Extract<Piece, { kind: K }> } & {
 function findInMore(
   { from, to }: ReturnType<typeof walletsOf>,
   text: string,
-  { folded, wallets, rates, today }: ReadLists,
+  { folded = [], wallets, rates, today }: ReadLists,
 ): { found: Found } | { reason: string } {
-  const only = folded
-    ? 'Only the two wallets, =, fee:, date: and ; go in More.'
-    : 'Only the two wallets, =, fee: and date: go in More.'
+  const only = onlyInMore([
+    'the two wallets',
+    folded.includes('tags') && '#',
+    '=',
+    'fee:',
+    'date:',
+    folded.includes('note') && ';',
+  ])
   // The transfer may keep a wallet that is archived.
   const known = wallets.filter(({ id, archived }) => !archived || id === from.id || id === to.id)
   const { slots } = readSlots(
@@ -116,7 +126,7 @@ function findInMore(
         : { kind: 'wallet', start, end, id }
     })
   const allowed = new Set<Piece['kind']>(['arrow', 'wallet', 'amount in', 'fee', 'date'])
-  if (folded) {
+  if (folded.includes('note')) {
     allowed.add('note')
   }
 
@@ -142,7 +152,13 @@ function findInMore(
 /** A missing `fee:` removes the fee, and a missing date keeps the day. */
 function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   const sides = walletsOf(transfer, lists.wallets)
-  const read = findInMore(sides, text, lists)
+  const { folded = [] } = lists
+  const words = folded.includes('note') ? text.split(';', 1)[0]! : text
+  const tags = folded.includes('tags') ? takeMarked(words, 'tag', lists) : undefined
+  if (tags?.reason) {
+    return { ok: false, reason: tags.reason }
+  }
+  const read = findInMore(sides, tags ? `${tags.rest} ${text.slice(words.length)}` : text, lists)
   if ('reason' in read) {
     return { ok: false, reason: read.reason }
   }
@@ -169,7 +185,8 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
       ...(amountIn && { amountIn: amountIn.minor }),
       fee: fee?.minor ?? null,
       ...(date && { date: date.date }),
-      ...(lists.folded && { note: note?.text ?? '' }),
+      ...(tags && { tagIds: tags.ids, ...newNamesField(tags.newNames) }),
+      ...(folded.includes('note') && { note: note?.text ?? '' }),
     },
   }
 }

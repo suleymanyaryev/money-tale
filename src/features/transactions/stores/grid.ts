@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { CellChange, GridRow } from '../logic/cell-value'
+import type { Folded } from '../logic/folded'
 
 /** The grid: which cell is selected or edited, and what could not be kept. */
 export const useGrid = create<{
@@ -8,8 +9,8 @@ export const useGrid = create<{
   editing: string | undefined
   /** The edited cell showed the wallet of its row when the edit began. */
   showedWallet: boolean
-  /** More held the event and the note when the edit began. */
-  startedFolded: boolean
+  /** What More held for want of columns when the edit began. */
+  startedFolded: Folded
   /** What was typed and could not be read, by `rowId:field`. It stays in its cell. */
   rejected: Record<
     string,
@@ -18,19 +19,19 @@ export const useGrid = create<{
       reason: string
       /** Both of the first edit that was refused. */
       showedWallet?: boolean
-      startedFolded?: boolean
+      startedFolded?: Folded
     }
   >
   /** The last value to be kept. Its change is undefined if it was refused. */
   keeping: { row: GridRow; change: Promise<CellChange | undefined> } | undefined
-  /** There is no room for the Event and Note columns, so More holds the event and the note. */
-  folded: boolean
+  /** The columns there is no room for. */
+  folded: Folded
 }>(() => ({
   selected: undefined,
   editing: undefined,
   showedWallet: false,
-  startedFolded: false,
+  startedFolded: [],
   rejected: {},
   keeping: undefined,
-  folded: false,
+  folded: [],
 }))

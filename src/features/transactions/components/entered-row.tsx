@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { CategoryIcon } from '@/shared/category/category-icon'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import { editableAmount } from '@/shared/money/money'
@@ -15,6 +16,7 @@ import {
 } from '../logic/cell-value'
 import { columnLook } from '../logic/column-looks'
 import { editableColumns } from '../logic/editable-columns'
+import type { Folded } from '../logic/folded'
 import { gridKey } from '../logic/grid-keys'
 import { isDebt } from '../logic/is-debt'
 import { useGrid } from '../stores/grid'
@@ -26,7 +28,7 @@ interface EnteredRowProps {
   row: GridRow
   /** Those the grid has room for. */
   columns: GridColumn[]
-  folded: boolean
+  folded: Folded
   /** With nothing selected, the first cell of the first row is where Tab lands. */
   first: boolean
   look: CategoryLook | undefined
@@ -74,7 +76,7 @@ export function EnteredRow({
             text={cellText(row, field, lists)}
             look={look}
             currency={lists.currency}
-            lists={{ ...editorLists, onlyWalletInMore: onDebt }}
+            lists={{ ...editorLists, noShopOrEvent: onDebt }}
             proposal={
               field === 'amount' && last?.proposal
                 ? editableAmount(last.proposal, lists.currency)
@@ -84,9 +86,23 @@ export function EnteredRow({
             focusRef={focusRef}
           />
         ) : (
-          <td key={field} role="gridcell" className={cn('px-1', columnLook(field, folded))}>
+          <td
+            key={field}
+            role="gridcell"
+            title={field === 'category' ? debtCategory.name : undefined}
+            className={cn('px-1', columnLook(field, folded))}
+          >
             {field === 'category' && (
-              <span className="block truncate font-semibold">{debtCategory.name}</span>
+              <>
+                {look && (
+                  <span className="hidden @max-[520px]:block">
+                    <CategoryIcon icon={look.icon} color={look.color} size={24} />
+                  </span>
+                )}
+                <span className="block truncate font-semibold @max-[520px]:sr-only">
+                  {debtCategory.name}
+                </span>
+              </>
             )}
           </td>
         )
