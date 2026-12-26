@@ -30,13 +30,21 @@ This ticket does not change the layout under the quick line: the notice boxes st
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Type `tea 5 /another` in the quick line with no category "another": the reason shown for `/another` is "no category", with no sentence about the Categories page.
-- [ ] Type `tea 5 $bank` with no wallet "bank": the reason shown for `$bank` is "no wallet".
-- [ ] Type `tea 5 date:99-99`: the reason still carries an example of a day that can be typed.
-- [ ] In the grid of just entered, type a category that does not exist in the category cell and leave it: the tooltip of the cell is the short reason, and with the cell selected the line under the grid reads "Not kept: no category".
-- [ ] In the details of a transaction, type a wallet that does not exist: the field reads the typed text, " · " and "no wallet".
-- [ ] After Enter on `tea 5 /another`, the result reads "Nothing saved" followed by the short reason, and Enter still selects the word.
-- [ ] No reason shown for a word names another page to go to.
-- [ ] "Add an amount" and the other texts for what a line lacks read as before.
+- [x] Type `tea 5 /another` in the quick line with no category "another": the reason shown for `/another` is "no category", with no sentence about the Categories page.
+- [x] Type `tea 5 $bank` with no wallet "bank": the reason shown for `$bank` is "no wallet".
+- [x] Type `tea 5 date:99-99`: the reason still carries an example of a day that can be typed.
+- [x] In the grid of just entered, type a category that does not exist in the category cell and leave it: the tooltip of the cell is the short reason, and with the cell selected the line under the grid reads "Not kept: no category".
+- [x] In the details of a transaction, type a wallet that does not exist: the field reads the typed text, " · " and "no wallet".
+- [x] After Enter on `tea 5 /another`, the result reads "Nothing saved" followed by the short reason, and Enter still selects the word.
+- [x] No reason shown for a word names another page to go to.
+- [x] "Add an amount" and the other texts for what a line lacks read as before.
+
+## Answer
+
+Every reason for a typed word is a short phrase, written once where it is made. That includes the refusals of the database that show as the reason of a typed value, and the unit and size cells of the Items page.
+
+The search line and the forms for balances, rates, dates and unit names share some of these reasons, so they show the short ones too. Refusals that are also shown alone, such as "“X” is archived. Bring it back to use it.", stay sentences.
+
+Ticket 03 then took the repeated reason out of the result of Enter, so the sixth criterion reads "/another: no category · Nothing saved" now.

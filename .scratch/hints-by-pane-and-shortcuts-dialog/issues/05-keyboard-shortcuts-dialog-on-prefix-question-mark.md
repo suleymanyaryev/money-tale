@@ -24,20 +24,26 @@ The dialog gets a story. The cases of the Settings page test about the list of s
 
 **Blocked by:** 04 (Armed hints by pane)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Settings page shows a "Keyboard shortcuts" row with a "Show" button, and no list of keys and no sentence about the prefix. Activating the button opens the dialog.
-- [ ] Press the prefix on the Settings page: the "Show" button shows `?`.
-- [ ] `prefix ?` opens the dialog on Transactions, on Wallets and on Settings, also with the keyboard in a text field.
-- [ ] With a Russian layout, the prefix and then Shift and 7 opens the dialog, and so does the prefix and then Shift and the slash key. The prefix and the slash key alone still goes to the search.
-- [ ] The dialog shows the groups under their headings, and says at its top what the prefix is.
-- [ ] With no transaction chosen, "Transaction: delete" is listed with its key under Transactions, List, and looks like the other rows.
-- [ ] "Transaction: delete" is listed under List, Details and Add pane.
-- [ ] "Open commands", the two arrows of the wallet list and "Save the form" are under General.
-- [ ] Each command with a key is listed, and no key is listed twice within one group.
-- [ ] On Transactions with the keyboard in the add grid, `prefix ?` shows Transactions first and Add pane first within it. From the quick line, Quick line is first. Every other group is still listed.
-- [ ] On Wallets, `prefix ?` shows Wallets first. Opened from the Settings row, Settings is first.
-- [ ] While the dialog is open, a prefix key such as `prefix n` does nothing on the page behind. Esc closes the dialog and returns the keyboard to where it was.
-- [ ] The command palette lists "Keyboard shortcuts", and choosing it opens the dialog.
-- [ ] While armed, the strip ends with "? all keys" on every page, below both groups.
-- [ ] The dialog has a story that passes the accessibility checks in both themes.
+- [x] The Settings page shows a "Keyboard shortcuts" row with a "Show" button, and no list of keys and no sentence about the prefix. Activating the button opens the dialog.
+- [x] Press the prefix on the Settings page: the "Show" button shows `?`.
+- [x] `prefix ?` opens the dialog on Transactions, on Wallets and on Settings, also with the keyboard in a text field.
+- [x] With a Russian layout, the prefix and then Shift and 7 opens the dialog, and so does the prefix and then Shift and the slash key. The prefix and the slash key alone still goes to the search.
+- [x] The dialog shows the groups under their headings, and says at its top what the prefix is.
+- [x] With no transaction chosen, "Transaction: delete" is listed with its key under Transactions, List, and looks like the other rows.
+- [x] "Transaction: delete" is listed under List, Details and Add pane.
+- [x] "Open commands", the two arrows of the wallet list and "Save the form" are under General.
+- [x] Each command with a key is listed, and no key is listed twice within one group.
+- [x] On Transactions with the keyboard in the add grid, `prefix ?` shows Transactions first and Add pane first within it. From the quick line, Quick line is first. Every other group is still listed.
+- [x] On Wallets, `prefix ?` shows Wallets first. Opened from the Settings row, Settings is first.
+- [x] While the dialog is open, a prefix key such as `prefix n` does nothing on the page behind. Esc closes the dialog and returns the keyboard to where it was.
+- [x] The command palette lists "Keyboard shortcuts", and choosing it opens the dialog.
+- [x] While armed, the strip ends with "? all keys" on every page, below both groups.
+- [x] The dialog has a story that passes the accessibility checks in both themes.
+
+## Answer
+
+The dialog opens with `prefix ?`, from the palette and from the Settings row. The strip ends with "? all keys". A typed `?` is read before key positions, so it works on French AZERTY and Dvorak too.
+
+"No key is listed twice within one group" holds for commands: two commands that share a key, such as the two on `prefix x` under Add pane, are both listed. "Keyboard shortcuts" itself is under General, and the dialog has a Close button for phones.

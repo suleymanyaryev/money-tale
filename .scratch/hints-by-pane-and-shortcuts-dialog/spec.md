@@ -1,6 +1,6 @@
 # Hints by pane, a shortcuts dialog, one line under the quick line, centred list rows
 
-Status: ready-for-agent
+Status: resolved
 
 GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/61. This spec replaces the issue's text where the two differ; the differences are listed under Further Notes. Product rules: the sections "Moving by keyboard" and the quick line rules of `docs/planning/feature-scope.md`. Reasons for the prefix: `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`, or are added to it by this spec (see Implementation Decisions, Vocabulary).
 

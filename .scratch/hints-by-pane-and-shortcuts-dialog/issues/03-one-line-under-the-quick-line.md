@@ -18,16 +18,22 @@ Two product rules in `docs/planning/feature-scope.md` are reworded to the one li
 
 **Blocked by:** 02 (Short reasons everywhere)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Type `tea 5 /another` with no category "another": the line under the textarea reads "/another: no category · Enter saves · Shift+Enter a new line · Esc clears the line", and no box appears below it.
-- [ ] The textarea is at the same place before `/another` is typed, while it is there, and after it is removed.
-- [ ] Type `tea 5 /mango $bank` with neither known: the line starts "/mango: no category +1 more". Change `/mango` to a category that exists: the line starts "$bank: no wallet", with no "+N more".
-- [ ] Type `tea 5 #trip #trip`: the line starts "#trip twice, kept once", in the caution colour, followed by the hint.
-- [ ] Type `tea 5 #trip #trip /another`: the line starts with the error for `/another`, and the warning does not show.
-- [ ] Press Enter on `tea 5 /another`: the line reads "/another: no category · Nothing saved", with the reason said once.
-- [ ] Press Enter on `tea` alone: the line reads "Nothing saved. Add an amount", in red.
-- [ ] With two typed lines of which the second has an unreadable word and the cursor on it, the line starts with that error and goes on with how many lines Enter saves and which will stay.
-- [ ] In a narrow window the error is whole and the end of the line is cut with an ellipsis; the line stays one line high.
-- [ ] With the line empty, "Examples" is at the end of the row as before.
-- [ ] `docs/planning/feature-scope.md` describes the one line.
+- [x] Type `tea 5 /another` with no category "another": the line under the textarea reads "/another: no category · Enter saves · Shift+Enter a new line · Esc clears the line", and no box appears below it.
+- [x] The textarea is at the same place before `/another` is typed, while it is there, and after it is removed.
+- [x] Type `tea 5 /mango $bank` with neither known: the line starts "/mango: no category +1 more". Change `/mango` to a category that exists: the line starts "$bank: no wallet", with no "+N more".
+- [x] Type `tea 5 #trip #trip`: the line starts "#trip twice, kept once", in the caution colour, followed by the hint.
+- [x] Type `tea 5 #trip #trip /another`: the line starts with the error for `/another`, and the warning does not show.
+- [x] Press Enter on `tea 5 /another`: the line reads "/another: no category · Nothing saved", with the reason said once.
+- [x] Press Enter on `tea` alone: the line reads "Nothing saved. Add an amount", in red.
+- [x] With two typed lines of which the second has an unreadable word and the cursor on it, the line starts with that error and goes on with how many lines Enter saves and which will stay.
+- [x] In a narrow window the error is whole and the end of the line is cut with an ellipsis; the line stays one line high.
+- [x] With the line empty, "Examples" is at the end of the row as before.
+- [x] `docs/planning/feature-scope.md` describes the one line.
+
+## Answer
+
+One status line replaces the hint and the notice boxes. It is one line high and never wraps. A story checks that the textarea stays where it is, and the product rules describe the line.
+
+With several warnings, the first is the first in the order the reader checks them (people, tags, then a repeated event or shop), not in the text.

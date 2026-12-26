@@ -8,9 +8,13 @@ Alignment cannot be read in a unit test. The entry list gets a story with a row 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] On each of the five tabs, the name and the count of a row are centred in the height of the row.
-- [ ] On Units, "Built in" of a measure is centred in the same way, between the name and the count.
-- [ ] The text of a row is unchanged: the marker and the name, then "Built in" where it applies, then the count.
-- [ ] The entry list has a story, and its light and dark pictures show centred rows.
+- [x] On each of the five tabs, the name and the count of a row are centred in the height of the row.
+- [x] On Units, "Built in" of a measure is centred in the same way, between the name and the count.
+- [x] The text of a row is unchanged: the marker and the name, then "Built in" where it applies, then the count.
+- [x] The entry list has a story, and its light and dark pictures show centred rows.
+
+## Answer
+
+The rows of the entry list, which all five tabs share, are centred. The entry list has a story, and its light and dark pictures show centred rows.

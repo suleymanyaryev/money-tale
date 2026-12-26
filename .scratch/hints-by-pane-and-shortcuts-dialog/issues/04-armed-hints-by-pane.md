@@ -31,19 +31,27 @@ The existing e2e test of the prefix keys must still pass.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] On Transactions with the add pane open and the keyboard on a row of the list, press the prefix: "Examples" shows no key and the strip does not list `H`.
-- [ ] Move to the quick line with `prefix 3`, with nothing typed, nothing just entered and no receipt open, and press the prefix: "Examples" shows `H`, and the strip lists it under "This pane".
-- [ ] With the keyboard in the add grid, press the prefix: "Examples" shows no key, and `prefix h` does not open the examples.
-- [ ] Choose a transaction so that the details cover the add pane, and press the prefix from the list and from the details: "Examples" has no key in the strip, and `prefix h` does nothing.
-- [ ] With the keyboard in the list, the strip lists search, advanced search, to finish, add transactions, receipt, choose the wallet, the months and select all under "This page".
-- [ ] With the keyboard in the list, press the prefix and then `h`: nothing on the page changes, and the app is no longer armed.
-- [ ] Select two rows in the list and keep the keyboard there: `prefix x`, `prefix e` and `prefix z` show under "This pane" and work. Open the change form and choose a field that can be emptied: "empty the field" shows its key only once the selection pane is active.
-- [ ] With the search form open, "clear all" shows its key only while the search form is the active pane.
-- [ ] With filters applied, "Export the matches" shows its key with the keyboard in the list and not with it in the quick line.
-- [ ] With a transaction current in the list, `prefix x` deletes it from the list and from the details, and does nothing from the quick line.
-- [ ] On Wallets with a wallet chosen, the keys for count, archive and delete show and work from the list and from the form, and `prefix n` works from both.
-- [ ] A pane with no pane keys shows only "This page"; a page with no keys at all shows "No actions on this page".
-- [ ] The page letters, the fold key and the pane numbers show as before.
-- [ ] `GLOSSARY.md` has the three terms, and `docs/planning/feature-scope.md` states the rule.
+- [x] On Transactions with the add pane open and the keyboard on a row of the list, press the prefix: "Examples" shows no key and the strip does not list `H`.
+- [x] Move to the quick line with `prefix 3`, with nothing typed, nothing just entered and no receipt open, and press the prefix: "Examples" shows `H`, and the strip lists it under "This pane".
+- [x] With the keyboard in the add grid, press the prefix: "Examples" shows no key, and `prefix h` does not open the examples.
+- [x] Choose a transaction so that the details cover the add pane, and press the prefix from the list and from the details: "Examples" has no key in the strip, and `prefix h` does nothing.
+- [x] With the keyboard in the list, the strip lists search, advanced search, to finish, add transactions, receipt, choose the wallet, the months and select all under "This page".
+- [x] With the keyboard in the list, press the prefix and then `h`: nothing on the page changes, and the app is no longer armed.
+- [x] Select two rows in the list and keep the keyboard there: `prefix x`, `prefix e` and `prefix z` show under "This pane" and work. Open the change form and choose a field that can be emptied: "empty the field" shows its key only once the selection pane is active.
+- [x] With the search form open, "clear all" shows its key only while the search form is the active pane.
+- [x] With filters applied, "Export the matches" shows its key with the keyboard in the list and not with it in the quick line.
+- [x] With a transaction current in the list, `prefix x` deletes it from the list and from the details, and does nothing from the quick line.
+- [x] On Wallets with a wallet chosen, the keys for count, archive and delete show and work from the list and from the form, and `prefix n` works from both.
+- [x] A pane with no pane keys shows only "This page"; a page with no keys at all shows "No actions on this page".
+- [x] The page letters, the fold key and the pane numbers show as before.
+- [x] `GLOSSARY.md` has the three terms, and `docs/planning/feature-scope.md` states the rule.
+
+## Answer
+
+A command names the panes it belongs to, or none for a page key. Dispatch, the strip and the key on a button share that rule. The palette and the Alt and Cmd keys do not use it.
+
+A chosen transaction covers the quick line, so "does nothing from the quick line" was tested with the keyboard on a row and then `prefix 3`.
+
+`prefix e` no longer works from inside the advanced search, and `prefix z` from the list does nothing while the search form is open.
