@@ -4,6 +4,7 @@ import { prefixCommands, useCommandStore } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
 import { cn } from '@/shared/lib/cn'
 import { paneCommands } from '@/shared/panes/pane-commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -16,6 +17,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
   const openPalette = useCommandStore((state) => state.setPaletteOpen)
   const armed = useCommandStore((state) => state.armed)
   const groups = useCommandStore((state) => state.groups)
+  const activePane = usePaneStore((state) => state.activeName)
   const openPath = useRouterState({ select: (state) => state.location.pathname })
   const FoldIcon = folded ? PanelLeftOpen : PanelLeftClose
   const KeyHint = folded ? KeyBadge : Kbd
@@ -31,7 +33,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
 
   const strip = armed && (
     <PrefixStrip
-      commands={prefixCommands(groups, openPath).filter(
+      commands={prefixCommands(groups, openPath, activePane).filter(
         // The page letters, the fold button and the pane numbers have their own hints.
         (command) =>
           command.shortcut !== foldShortcut &&

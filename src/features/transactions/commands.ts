@@ -38,6 +38,11 @@ import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-act
 import { repeatRow } from './utils/repeat-row'
 import { askForAll, askForChange, dropSelection, leaveSelection } from './utils/select-rows'
 
+/** The panes that show the current transaction. */
+const transactionPanes = ['list', 'details', 'add']
+/** The panes a selection is acted on from. */
+const selectionPanes = ['list', 'selection']
+
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
   const navigate = useNavigate()
@@ -154,6 +159,7 @@ export function useTransactionsCommands() {
         title: 'Export the matches as CSV',
         shortcut: 'prefix y',
         shortcutPage: '/',
+        panes: ['list'],
         usable: isSearchOn,
         run: () => void exportMatches(),
       },
@@ -206,6 +212,7 @@ export function useTransactionsCommands() {
         title: 'Receipt: continue',
         shortcut: 'prefix k',
         shortcutPage: '/',
+        panes: transactionPanes,
         usable: Boolean(continuable),
         run: () => {
           goToList()
@@ -217,6 +224,7 @@ export function useTransactionsCommands() {
         title: 'Transaction: take out of the receipt',
         shortcut: 'prefix o',
         shortcutPage: '/',
+        panes: transactionPanes,
         usable: inReceiptId !== undefined,
         run: () => {
           goToList()
@@ -229,6 +237,7 @@ export function useTransactionsCommands() {
         title: 'Transaction: add to the open receipt',
         shortcut: 'prefix p',
         shortcutPage: '/',
+        panes: transactionPanes,
         usable: addableId !== undefined,
         run: () => {
           goToList()
@@ -305,12 +314,13 @@ export function useTransactionsCommands() {
             },
           ]
         : []),
-      // By the active pane, so the strip offers it only where it deletes something.
+      // By the active pane too, for the palette, which `panes` does not narrow.
       {
         id: 'delete-transaction',
         title: 'Transaction: delete',
         shortcut: 'prefix x',
         shortcutPage: '/',
+        panes: transactionPanes,
         usable: canDeleteCurrent,
         run: () => deleteCurrent(currentId!),
       },
@@ -319,6 +329,7 @@ export function useTransactionsCommands() {
         title: 'Selected transactions: change',
         shortcut: 'prefix e',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: selecting,
         run: askForChange,
       },
@@ -327,6 +338,7 @@ export function useTransactionsCommands() {
         title: 'Selected transactions: delete',
         shortcut: 'prefix x',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: selecting && !inForm,
         run: () => void deleteSelection(),
       },
@@ -335,6 +347,7 @@ export function useTransactionsCommands() {
         title: 'Just entered: delete the row',
         shortcut: 'prefix x',
         shortcutPage: '/',
+        panes: ['add'],
         usable: inGrid && gridRowId !== undefined,
         run: deleteSelectedRow,
       },
@@ -343,6 +356,7 @@ export function useTransactionsCommands() {
         title: 'Selected transactions: clear the selection',
         shortcut: 'prefix z',
         shortcutPage: '/',
+        panes: selectionPanes,
         usable: onPage && selecting && !searchFormOpen,
         run: leaveSelection,
       },

@@ -7,6 +7,9 @@ import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
 import { openMergeSelect } from './utils/open-merge-select'
 
+/** The panes the chosen entry is acted on from. */
+const entryPanes = ['list', 'form']
+
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useListsCommands() {
   const navigate = useNavigate()
@@ -55,6 +58,7 @@ export function useListsCommands() {
         title: `Merge ${noun}`,
         shortcut: 'prefix m',
         shortcutPage: '/lists',
+        panes: entryPanes,
         usable: hasMergeTarget,
         run: () => openMergeSelect(chosen!.id),
       },
@@ -63,6 +67,7 @@ export function useListsCommands() {
         title: `Delete ${noun}`,
         shortcut: 'prefix x',
         shortcutPage: '/lists',
+        panes: entryPanes,
         usable: chosen !== undefined && !whyNotDelete(chosen),
         run: () => void openTab!.deleteWithUndo(chosen!.id),
       },

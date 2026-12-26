@@ -6,4 +6,5 @@ export const personDebtsKey: ListedCommand = {
   title: 'Open the debts of the person',
   shortcut: 'prefix j',
   shortcutPage: '/lists/people',
+  panes: ['list', 'form'],
 }

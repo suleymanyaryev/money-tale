@@ -21,6 +21,7 @@ export function ChosenPane({ rows, ...props }: ChosenPaneProps) {
   return (
     <Pane
       number={2}
+      name="details"
       start={focusDetails}
       className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
     >

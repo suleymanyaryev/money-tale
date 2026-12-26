@@ -37,6 +37,7 @@ export function DebtsPage() {
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
+          name="list"
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', person && 'hidden lg:block')}
         >
@@ -49,6 +50,7 @@ export function DebtsPage() {
 
         <Pane
           number={2}
+          name="form"
           usable={person !== undefined}
           start={(pane) => pane.querySelector('h2')?.focus()}
           className={cn('min-h-0 min-w-0', !person && 'hidden lg:block')}

@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib/cn'
-import { usableCommands, useCommandStore } from './commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { usableCommands, useCommandStore, worksInPane } from './commands'
 import { prefixKey, shortcutLabel } from './shortcut'
 
 const places = {
@@ -23,8 +24,13 @@ interface KeyPillProps {
  * and under the bar of a scroll area (z-25).
  */
 export function KeyPill({ command, place = 'corner' }: KeyPillProps) {
+  const activePane = usePaneStore((state) => state.activeName)
   const shortcut = useCommandStore(({ armed, groups }) =>
-    armed ? usableCommands(groups).find(({ id }) => id === command)?.shortcut : undefined,
+    armed
+      ? usableCommands(groups).find(
+          (found) => found.id === command && worksInPane(found, activePane),
+        )?.shortcut
+      : undefined,
   )
   return (
     shortcut && (

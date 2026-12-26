@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { isPrefix, isTyping, matchesShortcut, prefixKey, type Shortcut } from './shortcut'
 
 export interface Command {
@@ -11,6 +12,11 @@ export interface Command {
    * Settings list it everywhere.
    */
   shortcutPage?: string
+  /**
+   * The names of the panes a pane key belongs to: its prefix key works only while one of them is the
+   * active pane. Missing for a page key. The palette offers the command from every pane.
+   */
+  panes?: readonly string[]
   /** Lets an Alt shortcut work inside a text field. Prefix and Cmd shortcuts always do. */
   worksWhileTyping?: boolean
   /**
@@ -44,12 +50,24 @@ export const allCommands = (groups: CommandState['groups']) => [...groups.values
 export const usableCommands = (groups: CommandState['groups']) =>
   allCommands(groups).filter(({ usable }) => usable !== false)
 
+/** For the keys after the prefix: false for a pane key while none of its panes is the active one. */
+export const worksInPane = ({ panes }: Command, activePane: string | undefined) =>
+  !panes || panes.some((pane) => pane === activePane)
+
 const worksOn = ({ shortcutPage }: Command, openPath: string) =>
   shortcutPage === undefined || openPath === shortcutPage || openPath.startsWith(`${shortcutPage}/`)
 
-export const prefixCommands = (groups: CommandState['groups'], openPath: string) =>
+export const prefixCommands = (
+  groups: CommandState['groups'],
+  openPath: string,
+  activePane: string | undefined,
+) =>
   usableCommands(groups).filter(
-    (command) => command.shortcut && prefixKey(command.shortcut) && worksOn(command, openPath),
+    (command) =>
+      command.shortcut &&
+      prefixKey(command.shortcut) &&
+      worksOn(command, openPath) &&
+      worksInPane(command, activePane),
   )
 
 /**
@@ -120,7 +138,8 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   const { key, code, metaKey, altKey, shiftKey } = event
   // Ctrl may still be held from the prefix.
   const second = { key, code, metaKey, altKey, shiftKey, ctrlKey: false }
-  const found = prefixCommands(groups, openPath).filter(({ shortcut }) =>
+  const { activeName } = usePaneStore.getState()
+  const found = prefixCommands(groups, openPath, activeName).filter(({ shortcut }) =>
     matchesShortcut(second, prefixKey(shortcut!)!),
   )
   // "prefix tab" also matches Shift+Tab, so the key that names Shift goes first.

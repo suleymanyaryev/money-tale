@@ -9,6 +9,9 @@ import { useFocusedProduct } from './stores/focused-product'
 import { deleteWithUndo } from './utils/item-actions'
 import { openMergeSelect } from './utils/open-merge-select'
 
+/** The panes the chosen item is acted on from. */
+const entryPanes = ['list', 'form']
+
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useItemCommands() {
   const onItemsPage = useRouterState({ select: (state) => state.location.pathname === '/items' })
@@ -27,6 +30,7 @@ export function useItemCommands() {
         title: 'Merge item',
         shortcut: 'prefix m',
         shortcutPage: '/items',
+        panes: entryPanes,
         usable: usable && hasMergeTarget,
         run: () => openMergeSelect(chosen!.id),
       },
@@ -35,6 +39,7 @@ export function useItemCommands() {
         title: 'Delete item',
         shortcut: 'prefix x',
         shortcutPage: '/items',
+        panes: entryPanes,
         usable,
         run: () => void deleteWithUndo(chosen!.id),
       },

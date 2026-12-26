@@ -454,6 +454,20 @@ describe('panes', () => {
     expect(hasFocus(entry('@Mom'))).toBe(true)
   })
 
+  it('shows the key of the debts of the chosen person in the list and in the form', async () => {
+    stored.debts = new Map([['wife', [{ id: 't1' }]]])
+    useChosenEntry.setState({ chosen: 'wife' })
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+
+    for (const number of ['1', '2']) {
+      await prefix(user, number)
+      await user.keyboard('{Control>}b{/Control}')
+      expect(debtLink()?.textContent.at(-1)).toBe('J')
+      await user.keyboard('{Escape}')
+    }
+  })
+
   it('puts the keyboard in the list when the person in the form is deleted', async () => {
     stored.people = [person('son', 'My son'), person('wife', 'Wife', 3)]
     deletePerson.mockResolvedValue({ id: 'son', name: 'My son' })

@@ -184,6 +184,7 @@ export function TransactionsPage() {
         <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
           <Pane
             number={1}
+            name="list"
             start={startList}
             className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
           >

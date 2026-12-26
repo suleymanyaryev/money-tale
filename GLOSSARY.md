@@ -201,6 +201,18 @@ _Avoid_: Section, screen
 A numbered part of a **Page** that takes the keyboard as one unit, such as the list of transactions or the **Quick line**.
 _Avoid_: Section, panel, area
 
+**Active pane**:
+The **Pane** that has the keyboard.
+_Avoid_: Current pane, focused pane
+
 **Prefix**:
 The key press that makes the next key move the keyboard to a **Page** or a **Pane**, or start an action, in place of typing it. The app is armed between the prefix and that key.
 _Avoid_: Leader, mode
+
+**Pane key**:
+A key after the **Prefix** that works only while its **Pane** is the **Active pane**.
+_Avoid_: Local key
+
+**Page key**:
+A key after the **Prefix** that works from every **Pane** of a **Page**.
+_Avoid_: Global key

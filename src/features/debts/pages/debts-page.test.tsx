@@ -277,6 +277,10 @@ function WithPaneKeys({ children = page() }: { children?: ReactNode }) {
   return children
 }
 
+/** The last letter of a control of the pane, where its key stands while armed. */
+const lastLetter = (role: 'button' | 'link', name: string) =>
+  within(pane()).getAllByRole(role, { name })[0]!.textContent.at(-1)
+
 describe('the keyboard', () => {
   it('starts on the list and moves through it with the arrows', async () => {
     const user = userEvent.setup()
@@ -305,6 +309,22 @@ describe('the keyboard', () => {
     expect(hasFocus(rows()[0]!)).toBe(true)
     await user.keyboard('{Enter}')
     expect(hasFocus(screen.getByRole('heading', { name: 'Ali' }))).toBe(true)
+  })
+
+  it('shows the keys of the chosen person in the list and in the pane', async () => {
+    useChosenPerson.setState({ chosen: 'ali' })
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    for (const number of ['1', '2']) {
+      await user.keyboard(`{Control>}b{/Control}${number}`)
+      await user.keyboard('{Control>}b{/Control}')
+      expect([
+        lastLetter('button', 'Settle'),
+        lastLetter('button', 'Forgive the rest'),
+        lastLetter('link', 'Open in People'),
+      ]).toEqual(['P', 'F', 'J'])
+      await user.keyboard('{Escape}')
+    }
   })
 
   it('starts in the pane of a person whom the list leaves out', () => {

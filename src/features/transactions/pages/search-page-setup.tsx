@@ -341,7 +341,12 @@ export function setUpPage() {
     changeAsked: false,
   })
   useUndoStore.setState({ message: undefined })
-  usePaneStore.setState({ active: undefined, activeNumber: undefined, pending: undefined })
+  usePaneStore.setState({
+    active: undefined,
+    activeNumber: undefined,
+    activeName: undefined,
+    pending: undefined,
+  })
 }
 
 export function tearDownPage() {

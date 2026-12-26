@@ -244,11 +244,15 @@ describe('changing the selection', () => {
     expect(focused()).toBe('transaction-a')
   })
 
-  it('closes the advanced search that covers it', async () => {
+  it('closes the advanced search that covers it, with prefix e from the list', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
     await user.keyboard(`${prefix}\\`)
     await waitFor(() => expect(hasFocus(field('Text'))).toBe(true))
+    // The key belongs to the list and the selection, so the form does nothing with it.
+    await user.keyboard(`${prefix}e`)
+    expect(form()).toBeTruthy()
+    await user.keyboard(`${prefix}1`)
     await user.keyboard(`${prefix}e`)
     expect(form()).toBeNull()
     expect(hasFocus(category())).toBe(true)
