@@ -22,7 +22,7 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Entering by keyboard: the grid and the quick line | Recurring entries |
 | Search, edit, delete, change many at once | Automatic backup, a password on the backup |
 | Price history | Saved reports and the other report extras |
-| Reports | The iOS and desktop apps |
+| Reports | The desktop, iOS and Android apps |
 | Backup, restore, CSV export | Profiles, each with an optional password |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
@@ -738,4 +738,41 @@ None of these changes what version 1 stores; each only adds to it.
 | Debts | Due dates, reminders, interest, repayment schedules, separate loans per person. |
 | Categories | More than two levels, a hand-made order, custom icons. |
 | Transactions | Time of day, a photo on a transaction with no receipt. |
-| Other apps | The iOS and desktop apps. |
+| Other apps | The desktop, iOS and Android apps, and a server for sync. See [Other apps and the server](#other-apps-and-the-server). |
+
+### Other apps and the server
+
+Decided on 2026-12-27. Nothing here is built, and the desktop part still depends on a trial that has not been run. The work is tracked in issue #63.
+
+**Desktop app**
+
+- The desktop app is the web app inside a Tauri window. It shares the pages and the logic of the web app and adds what only a desktop app can do.
+- It works fully offline. Nothing is loaded from a host.
+- The web app stays the main app. The desktop app is a second shell around it, and the tests of the web app stay the ones that count.
+- First for macOS only, and only for the user's own use: no signing and no automatic update at first.
+- The data stays in the same kind of storage as in the browser. A real file on disk comes from the automatic backup to a chosen folder, not from the database itself.
+- This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens. The trial is not planned yet.
+- The desktop app and the web app each hold their own data. Until sync is built, data moves between them with a backup file.
+
+**Phone apps**
+
+- The phone apps are native: Swift for iOS first, then Android. They share no code with the web app. They share the backup format, the tables and the sync rules.
+- The first phone app does quick add and scanning (see the table above), not the whole app.
+
+**Server**
+
+- The signaling server and the sync engine are written in Rust. The user's reasons: it is fast and light on resources, and they want to learn Rust.
+- How sync works is decided when sync is built. The design asked for so far is in issue #38.
+- The sync rules are written as a document before the Swift app is started, because Swift and Kotlin have to follow the same rules as the web app.
+
+**One repository**
+
+- Everything lives in this repository. The web app stays at the root, and the others sit beside it as plain folders: `src-tauri/`, `server/`, `ios/` and `android/`.
+- The repository is not made a pnpm workspace. No TypeScript is shared with the Rust server or the native apps, so there is nothing for a workspace to share.
+
+**Not settled yet**
+
+- **Sync before the phone app:** a quick add on the phone is useful only when its entries reach the other devices. So sync and its document would have to come before the Swift app. Not confirmed.
+- **What only the desktop app does:** proposed are the automatic backup to a folder, saving files through the system's save window, and updates. Anything heavier, such as scanning on the device, needs a larger Rust side.
+- **When the desktop app starts:** proposed is after milestone 11, because data comes into the desktop app through backup and restore.
+- **Rust shared between the desktop app, the server and Swift:** possible only for some sync designs, so it waits for the sync decision.

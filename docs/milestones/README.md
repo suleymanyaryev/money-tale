@@ -65,4 +65,4 @@ Version 1 is finished when milestone 15 is done and the scanned evening takes ab
 
 ## Not in version 1
 
-Sync between devices, phone quick add and scanning on the phone, event budgets and event pages, monthly budgets, recurring entries, automatic backup, saved reports, and the iOS and desktop apps. The full list, and what each adds to the tables, is in [Later versions](../planning/feature-scope.md#later-versions) and in [What later versions add](../planning/data-model.md#what-later-versions-add).
+Sync between devices, phone quick add and scanning on the phone, event budgets and event pages, monthly budgets, recurring entries, automatic backup, saved reports, and the desktop, iOS and Android apps. The full list, and what each adds to the tables, is in [Later versions](../planning/feature-scope.md#later-versions) and in [What later versions add](../planning/data-model.md#what-later-versions-add).
