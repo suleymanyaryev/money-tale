@@ -33,6 +33,7 @@ import { ListHeader } from '../components/list-header'
 import { SearchLine } from '../components/search-line'
 import { SelectionPane } from '../components/selection-pane'
 import { TransactionsList } from '../components/transactions-list'
+import { withPaths } from '../logic/told-apart'
 import { categoryLooks } from '../logic/category-looks'
 import { dayCards } from '../logic/day-cards'
 import { enteringWalletId } from '../logic/entering-wallet'
@@ -147,7 +148,8 @@ export function TransactionsPage() {
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
-  const looks = categoryLooks(categories)
+  const typedCategories = withPaths(categories)
+  const looks = categoryLooks(typedCategories)
   const itemNames = new Map(items.map(({ id, name }) => [id, name]))
   const lastUsed = {
     lastCategories: Object.fromEntries(
@@ -247,7 +249,7 @@ export function TransactionsPage() {
               {walletId ? (
                 <AddPane
                   wallets={wallets}
-                  categories={categories}
+                  categories={typedCategories}
                   items={items}
                   names={names}
                   lastUsed={lastUsed}
@@ -294,7 +296,7 @@ export function TransactionsPage() {
             items={items}
             names={names}
             lastUsed={lastUsed}
-            categories={categories}
+            categories={typedCategories}
             wallets={wallets}
             rates={rateList}
           />

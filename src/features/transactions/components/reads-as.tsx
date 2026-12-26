@@ -1,3 +1,4 @@
+import type { TypedCategory } from '../logic/category-by-name'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { NewName } from '@/shared/names/new-name'
 import { formatAmount } from '@/shared/money/money'
@@ -26,7 +27,7 @@ interface ReadsAsProps {
   text: string
   reading: QuickLineReading
   wallets: { id: string; name: string; currency: CurrencyCode }[]
-  categories: { id: string; name: string }[]
+  categories: TypedCategory[]
   items: { id: string; name: string }[]
   names: MarkerNames
   rates: RateList
@@ -236,7 +237,7 @@ export function ReadsAs({ text, reading, wallets, categories, rates, ...known }:
     ...rateRows(fields, rates),
     {
       field: 'Category',
-      value: category?.name ?? 'none',
+      value: category?.path ?? category?.name ?? 'none',
       source: sources.categorySource ? categorySources[sources.categorySource] : '',
       origin: originOf(sources.categorySource),
       muted: !category,

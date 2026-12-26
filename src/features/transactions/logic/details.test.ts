@@ -94,6 +94,13 @@ describe('as a quick line', () => {
       { id: 'taxi', name: 'Taxi', kind: 'expense' as const },
       { id: 'fruits-veggies', name: 'Fruits & veggies', kind: 'expense' as const },
       { id: 'debt', name: 'Debt', kind: null },
+      { id: 'other-in', name: 'Other', kind: 'income' as const, path: 'income/Other' },
+      {
+        id: 'other-fruits',
+        name: 'Other',
+        kind: 'expense' as const,
+        path: 'Fruits & veggies/Other',
+      },
     ],
     wallets: [
       { id: 'cash', name: 'Cash', currency: 'TMT' as const },
@@ -134,6 +141,12 @@ describe('as a quick line', () => {
       }),
     }
   }
+
+  it('writes a category whose name others share by its path, and reads it back', () => {
+    const { text, reading } = readBack({ categoryId: 'other-fruits' })
+    expect(text).toBe('Potato 20.00 /Fruits_&_veggies/Other $Cash date:2026-12-18 ; airport')
+    expect(reading.draft?.categoryId).toBe('other-fruits')
+  })
 
   it('is written in the shorthand', () => {
     expect(readBack({}).text).toBe('Potato 20.00 /Taxi $Cash date:2026-12-18 ; airport')

@@ -97,6 +97,27 @@ describe('suggestions for a name', () => {
   })
 })
 
+describe('suggestions for a category whose name others share', () => {
+  const shared = {
+    ...lists,
+    categories: [
+      { id: 'other-expense', name: 'Other expense' },
+      { id: 'out', name: 'Other', path: 'expense/Other' },
+      { id: 'of-food', name: 'Other', path: 'Food & drink/Other' },
+      { id: 'deep', name: 'Other', path: 'income/Income/Other' },
+    ],
+  }
+
+  it('offers each with what tells it apart, and writes its path', () => {
+    expect(suggestionsFor('category', 'other', shared)).toEqual([
+      { id: 'out', name: 'Other', of: 'expense', written: 'expense/Other' },
+      { id: 'of-food', name: 'Other', of: 'Food & drink', written: 'Food & drink/Other' },
+      { id: 'deep', name: 'Other', of: 'income/Income', written: 'income/Income/Other' },
+      { name: 'Other expense' },
+    ])
+  })
+})
+
 describe('suggestions for a person', () => {
   it('offers the people that hold the typed text, whatever its letter case', () => {
     expect(names('person', 'WI')).toEqual(['Wife', 'My wife', '+WI'])

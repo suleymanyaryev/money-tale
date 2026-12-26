@@ -830,6 +830,18 @@ describe('the built-in categories', () => {
     },
   )
 
+  // A typed line tells categories of one name apart by a path, such as /Food/Other.
+  it('keep / out of the name of a new category and of a renamed one', async () => {
+    const pets = await add('Pets')
+    for (const attempt of [
+      saveCategory(draft('Rent/Utilities')),
+      saveCategory(draft('Rent/Utilities', { parentId: pets })),
+      saveCategory(draft('Rent/Utilities', { id: pets })),
+    ]) {
+      await expect(attempt).rejects.toThrow('A category name cannot have / in it.')
+    }
+  })
+
   it.each(['Commission', 'Debt', 'Correction'])(
     'leave a category that was named %s before them as it was, and free to change',
     async (name) => {

@@ -1,3 +1,4 @@
+import type { TypedCategory } from './category-by-name'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
 import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
@@ -107,7 +108,7 @@ export const detailDate = (date: string) =>
 interface Names {
   items: { id: string; name: string }[]
   products: { id: string; name: string }[]
-  categories: { id: string; name: string }[]
+  categories: TypedCategory[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   people: { id: string; name: string }[]
   tags: { id: string; name: string }[]
@@ -154,7 +155,7 @@ export function asQuickLine(
     originalAmountWord(row),
     row.refund === 1 && '!refund',
     row.rateTyped === 1 && rateWord(row.rate),
-    category && `/${oneWord(category.name)}`,
+    category && `/${oneWord(category.path ?? category.name)}`,
     `$${oneWord(wallet.name)}`,
     peopleText(row.personIds, people),
     tagsText(row.tagIds, tags),

@@ -1,3 +1,4 @@
+import type { TypedCategory } from './category-by-name'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { LastUsed } from './filled-by-name'
@@ -38,7 +39,7 @@ export interface QuickLineReading {
 interface QuickLineInput extends LastUsed {
   text: string
   /** The active ones. */
-  categories: (Named & { kind: 'expense' | 'income' | null })[]
+  categories: (TypedCategory & { kind: 'expense' | 'income' | null })[]
   /** All of them, because a receipt may keep an archived one. A line can name only an active one. */
   wallets: Wallet[]
   /** All of them. */

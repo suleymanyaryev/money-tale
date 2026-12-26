@@ -12,4 +12,35 @@ describe('category looks', () => {
     expect(looks.get('b')).toEqual({ name: 'Taxi', icon: 'bus', color: 'blue' })
     expect(looks.get('missing')).toBeUndefined()
   })
+
+  it('names the parent of a child whose name others share', () => {
+    const looks = categoryLooks([
+      { id: 'food', name: 'Food', parent_id: null, icon: 'car', color: 'green' },
+      {
+        id: 'top',
+        name: 'Other',
+        parent_id: null,
+        icon: 'car',
+        color: 'blue',
+        path: 'expense/Other',
+      },
+      {
+        id: 'child',
+        name: 'Other',
+        parent_id: 'food',
+        icon: 'bus',
+        color: null,
+        path: 'Food/Other',
+      },
+    ])
+
+    expect(looks.get('child')).toEqual({
+      name: 'Other',
+      parent: 'Food',
+      icon: 'bus',
+      color: 'green',
+    })
+    expect(looks.get('top')).toEqual({ name: 'Other', icon: 'car', color: 'blue' })
+    expect(looks.get('food')).toEqual({ name: 'Food', icon: 'car', color: 'green' })
+  })
 })

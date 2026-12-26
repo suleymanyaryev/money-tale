@@ -9418,3 +9418,105 @@ describe('prefix v', () => {
     expect(hasFocus(wallets())).toBe(true)
   })
 })
+
+const severalOthers = (start: string) =>
+  `Several categories are named “Other”: ${start}expense/Other, ${start}income/Other or ${start}Food/Other.`
+const categoryCell = () => within(grid()).getAllByRole('gridcell')[columnAt('Category')]!
+
+describe('categories of one name', () => {
+  beforeEach(() => {
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('food', 'Food'),
+      category('out', 'Other'),
+      category('in', 'Other', { kind: 'income' }),
+      category('of-food', 'Other', { parent_id: 'food' }),
+    ]
+  })
+  it.each([
+    ['', '/expense/Other', 'out'],
+    ['{ArrowDown}', '/income/Other', 'in'],
+    ['{ArrowDown}{ArrowDown}', '/Food/Other', 'of-food'],
+  ])(
+    'gives the one picked by the arrows %j in the quick line, as %s',
+    async (arrows, written, id) => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.type(quickLine(), '/other')
+      expect(options()).toEqual(['Other expense', 'Other income', 'Other Food'])
+      await user.keyboard(arrows + '{Tab}')
+      expect(quickLine().value).toBe(`${written} `)
+
+      await user.keyboard('50 #gift ; a note{Enter}')
+
+      expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
+        // The database gives the amount the sign of the category's kind.
+        expect.objectContaining({ categoryId: id, amount: 5000 }),
+      )
+    },
+  )
+
+  it('saves nothing for the name alone in the quick line, and says that several have it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/other 40{Enter}')
+
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(screen.getByRole('status').textContent).toBe(`Nothing saved. ${severalOthers('/')}`)
+  })
+
+  it('gives the one picked in a cell of the grid, shows the path before Enter keeps it, and refuses the name alone', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}other{ArrowDown}{ArrowDown}{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { categoryId: 'of-food' })
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText<HTMLInputElement>('Edit category').value).toBe('Food/Other')
+    await user.keyboard('{Control>}a{/Control}other{Enter}')
+    expect(screen.getByLabelText<HTMLInputElement>('Edit category').value).toBe('expense/Other')
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { categoryId: 'out' })
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}other{Escape}{Enter}')
+    expect(changeTransaction).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(`Not kept. ${severalOthers('')}`)).toBeTruthy()
+  })
+
+  it('shows the parent beside the name in the grid and the list, and only the name of one with no parent', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(
+      quickLine(),
+      '/Food/Other 50{Enter}/income/Other 70{Enter}potato 5 /Food/Other{Enter}',
+    )
+
+    expect(gridTexts().map((cells) => cells[columnAt('Category')])).toEqual([
+      'Other · Food',
+      'Other',
+      'Other · Food',
+    ])
+    const rows = within(day('Today 18 December 2026')).getAllByRole('button')
+    expect(rows.map(({ textContent }) => textContent)).toEqual([
+      expect.stringContaining('Other · Food'),
+      expect.stringMatching(/^Other(?! · )/),
+      expect.stringContaining('PotatoOther · Food'),
+    ])
+  })
+
+  it('gives the one picked in the details', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}{Control>}a{/Control}other{ArrowDown}{Tab}')
+
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { categoryId: 'in' })
+  })
+})

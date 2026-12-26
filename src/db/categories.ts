@@ -160,6 +160,10 @@ function assertNotReserved(name: string) {
   if (isReserved(name)) {
     throw new NameTakenError('A built-in category has this name. Use another.')
   }
+  // A typed line tells categories of one name apart by a path, such as /Food/Other.
+  if (name.includes('/')) {
+    throw new IntegrityError('A category name cannot have / in it.')
+  }
 }
 
 /** A name is used once under a parent, and once among the top-level categories of a kind. */

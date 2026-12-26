@@ -32,7 +32,7 @@ export function TransactionRow({
 }: TransactionRowProps) {
   const productName = names.products.find(({ id }) => id === row.productId)?.name
   const details = rowDetails(row, {
-    categoryName: itemName && look?.name,
+    categoryName: itemName && look && [look.name, look.parent].filter(Boolean).join(' · '),
     walletName,
     ...names,
   })

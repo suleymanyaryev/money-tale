@@ -29,6 +29,9 @@ export function CategoryLabel({ look, size, title, aside, details }: CategoryLab
         <span className="flex items-baseline gap-1.5">
           <span className={cn('truncate', !look && !title && 'text-caution')}>
             {title ?? look?.name ?? 'No category'}
+            {!title && look?.parent && (
+              <span className="font-normal text-muted"> · {look.parent}</span>
+            )}
           </span>
           {aside && (
             <span className="shrink-0 text-[13px] font-normal text-muted tabular-nums">
