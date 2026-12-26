@@ -11,6 +11,21 @@ import {
 
 type Marker = 'person' | 'tag' | 'event' | 'shop'
 
+/** In the More cell each name is one word, so another kind may follow it. */
+export function takeMarked(
+  text: string,
+  marker: Marker,
+  lists: Parameters<typeof readMarkerCell>[2],
+) {
+  const { prefix } = namedMarkers.find(({ kind }) => kind === marker)!
+  const words = text.split(/\s+/).filter(Boolean)
+  const marked = words.filter((word) => word.startsWith(prefix))
+  return {
+    ...readMarkerCell(marked.join(' '), marker, lists),
+    rest: words.filter((word) => !marked.includes(word)).join(' '),
+  }
+}
+
 const only: Record<Marker, string> = {
   person: 'Only @ people go here.',
   tag: 'Only # tags go here.',

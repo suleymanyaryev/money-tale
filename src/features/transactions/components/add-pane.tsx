@@ -82,16 +82,17 @@ export function AddPane({
 
   return (
     // eslint-disable-next-line no-restricted-syntax -- It scrolls only on a phone, with the bar of the browser.
-    <div className="grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
+    <div className="@container/pane grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
       <Pane
         number={2}
         usable={adding}
         start={focusEntered}
         className={cn(
-          'grid sm:min-h-0',
-          receipt
-            ? 'sm:grid-cols-[250px_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]'
-            : 'content-start sm:grid-rows-[auto_minmax(0,1fr)]',
+          'grid content-start sm:min-h-0 sm:grid-rows-[auto_minmax(0,1fr)]',
+          // By the pane and not the window, as the sidebar may be folded. Only styles change, so a
+          // field being typed in keeps its text and the focus.
+          receipt &&
+            'lg:@min-[1000px]/pane:grid-cols-[250px_minmax(0,1fr)] lg:@min-[1000px]/pane:grid-rows-[minmax(0,1fr)]',
         )}
       >
         {receipt ? (

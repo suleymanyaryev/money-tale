@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { cellText, readCell, shownColumns, typedName, type GridRow } from './cell-value'
+import {
+  cellText,
+  readCell,
+  shownColumns,
+  typedInMore,
+  typedName,
+  type GridRow,
+} from './cell-value'
+import type { Folded } from './folded'
 import type { RateList } from '@/shared/money/list-rate'
 
 const rates: RateList = {
@@ -694,7 +702,7 @@ describe('the period of a row', () => {
     const period = { periodStart, periodEnd }
     const onReceipt = { ...lists, onReceipt: true }
     expect(readCell('period', ` ${text} `, lists)).toEqual({ ok: true, change: period })
-    for (const each of [lists, onReceipt, { ...lists, folded: true }]) {
+    for (const each of [lists, onReceipt, { ...lists, folded: ['event', 'note'] as const }]) {
       expect(readCell('more', `? period:${text}`, each)).toMatchObject({ change: period })
     }
     expect(cellText({ ...baseRow, ...period }, 'period', lists)).toBe(text)
@@ -989,7 +997,7 @@ describe('the More cell of a receipt line', () => {
 })
 
 describe('the More cell with Event and Note folded into it', () => {
-  const folded = { ...lists, folded: true }
+  const folded = { ...lists, folded: ['event', 'note'] as const }
   const onReceipt = { ...folded, onReceipt: true }
   const nothing = {
     eventId: null,
@@ -1196,7 +1204,7 @@ describe('the wallet in the More cell', () => {
     expect(readCell('more', '$home', onReceipt, inCash)).toMatchObject({
       change: { walletId: 'home' },
     })
-    const folded = { ...inUse, folded: true }
+    const folded = { ...inUse, folded: ['event', 'note'] as const }
     const row = { ...inHome, eventId: 'ramadan', note: 'paid $5' }
     const text = cellText(row, 'more', folded)
     expect(text).toBe('$Home_balance ^Ramadan_2026 ; paid $5')
@@ -1209,16 +1217,104 @@ describe('the wallet in the More cell', () => {
     const typed = typedName('more', '? $home_b', inUse)!
     expect(typed).toMatchObject({ list: 'wallet', text: 'home b' })
     expect(typed.completed('Home balance')).toBe('? $Home_balance')
-    expect(typedName('more', '$ca', { ...inUse, onlyWalletInMore: true })?.list).toBe('wallet')
+    expect(typedName('more', '$ca', { ...inUse, noShopOrEvent: true })?.list).toBe('wallet')
   })
 })
 
 describe('the columns of the grid', () => {
-  it('leave out Event and Note when they are folded, and keep the places of the others', () => {
-    const fields = (folded: boolean) => shownColumns(folded).map(({ field }) => field)
-    expect(fields(false).slice(-3)).toEqual(['event', 'note', 'more'])
-    expect(fields(true).slice(-2)).toEqual(['tags', 'more'])
-    expect(shownColumns(true).at(-1)).toEqual(shownColumns(false).at(-1))
+  it('leave out those that are folded, and keep the places of the others', () => {
+    const fields = (folded: Folded) => shownColumns(folded).map(({ field }) => field)
+    expect(fields([]).slice(-3)).toEqual(['event', 'note', 'more'])
+    expect(fields(['event', 'note']).slice(-2)).toEqual(['tags', 'more'])
+    expect(shownColumns(['event', 'note']).at(-1)).toEqual(shownColumns([]).at(-1))
+  })
+})
+
+describe('the More cell with Tags and People folded into it', () => {
+  const folded = { ...lists, folded: ['event', 'note', 'tags', 'people'] as const }
+  const onReceipt = { ...folded, onReceipt: true }
+  const row = {
+    ...baseRow,
+    personIds: ['my-wife', 'wife'],
+    tagIds: ['home-ag'],
+    eventId: 'ramadan',
+    note: 'for @school',
+    toFinish: true,
+  }
+
+  it('writes them as in the quick line, people first', () => {
+    expect(cellText(row, 'more', onReceipt)).toBe(
+      '@My_wife @Wife #home-ag ^Ramadan_2026 ? ; for @school',
+    )
+    expect(cellText(row, 'more', { ...onReceipt, folded: ['event', 'note', 'tags'] })).toBe(
+      '#home-ag ^Ramadan_2026 ? ; for @school',
+    )
+  })
+
+  it('reads its own text back to what is stored', () => {
+    expect(readCell('more', cellText(row, 'more', onReceipt), onReceipt, row)).toMatchObject({
+      ok: true,
+      change: {
+        personIds: ['my-wife', 'wife'],
+        tagIds: ['home-ag'],
+        eventId: 'ramadan',
+        note: 'for @school',
+        toFinish: true,
+      },
+    })
+  })
+
+  it('takes them in any place, and clears those that are missing', () => {
+    expect(readCell('more', '#my_tag ? @wife #home-ag', onReceipt, row)).toMatchObject({
+      change: { personIds: ['wife'], tagIds: ['my-tag', 'home-ag'], eventId: null, toFinish: true },
+    })
+    expect(readCell('more', '', onReceipt, row)).toMatchObject({
+      change: { personIds: [], tagIds: [], eventId: null, note: '' },
+    })
+  })
+
+  it('reads unknown ones as new', () => {
+    expect(readCell('more', '@Ali #trip', onReceipt, row)).toMatchObject({
+      change: {
+        personIds: ['new:person:ali'],
+        tagIds: ['new:tag:trip'],
+        newNames: [made('person', 'Ali'), made('tag', 'trip')],
+      },
+    })
+  })
+
+  it('refuses people while they have a column, and says what goes in it', () => {
+    const tagsOnly = { ...lists, folded: ['event', 'note', 'tags'] as const }
+    expect(readCell('more', '@wife', tagsOnly)).toEqual({
+      ok: false,
+      reason:
+        'Only $, #, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.',
+    })
+    expect(readCell('more', 'x', onReceipt)).toEqual({
+      ok: false,
+      reason: 'Only $, @, #, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.',
+    })
+  })
+
+  it('suggests them, but only while they are folded', () => {
+    const typed = typedName('more', '? @my_w', onReceipt)
+    expect(typed).toMatchObject({ list: 'person', text: 'my w' })
+    expect(typed?.completed('My wife')).toBe('? @My_wife')
+    expect(typedName('more', '@wife #ho', onReceipt)).toMatchObject({ list: 'tag', text: 'ho' })
+    expect(
+      typedName('more', '@wi', { ...lists, folded: ['event', 'note', 'tags'] }),
+    ).toBeUndefined()
+    const ofTransfer = { ...lists, folded: ['event', 'note', 'tags'] as const, noShopOrEvent: true }
+    expect(typedName('more', '#ho', ofTransfer)).toMatchObject({ list: 'tag' })
+  })
+
+  it('does not take a tag away that the row got after its text was shown', () => {
+    const shown = { ...row, tagIds: ['home-ag'] }
+    const current = { ...row, tagIds: ['home-ag', 'my-tag'] }
+    const reading = readCell('more', cellText(shown, 'more', onReceipt) + ' now', onReceipt, shown)
+    expect(typedInMore(reading.ok ? reading.change : {}, shown, current, onReceipt)).toEqual({
+      note: 'for @school now',
+    })
   })
 })
 
@@ -1652,9 +1748,9 @@ describe('the cells of a debt transaction', () => {
   })
 
   it('suggest no shop and no event in More', () => {
-    const folded = { ...lists, folded: true }
-    expect(typedName('more', '^ram', { ...folded, onlyWalletInMore: true })).toBeUndefined()
-    expect(typedName('more', 'shop:ak', { ...folded, onlyWalletInMore: true })).toBeUndefined()
+    const folded = { ...lists, folded: ['event', 'note'] as const }
+    expect(typedName('more', '^ram', { ...folded, noShopOrEvent: true })).toBeUndefined()
+    expect(typedName('more', 'shop:ak', { ...folded, noShopOrEvent: true })).toBeUndefined()
   })
 
   it('hold exactly one person', () => {

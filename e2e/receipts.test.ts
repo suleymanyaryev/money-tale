@@ -133,6 +133,71 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   await context.close()
 })
 
+test('moves the slip with the width of the pane, and keeps what is typed', async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 800 })
+  await page.goto(app.url)
+  await page.getByLabel(/^TMT/).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await addWallet(page, 'Cash', '100')
+  await prefix(page, 't')
+  await prefix(page, 'r')
+  await expect(slip(page).getByLabel('Edit shop name')).toBeFocused()
+  await prefix(page, '3')
+  await enter(page, '/food 12500000 @Ali_Orazow #home-ag ^Ramadan ; for the guests')
+  const grid = page.getByRole('grid', { name: 'Just entered' })
+  const isBeside = async () => {
+    const [ofSlip, ofGrid] = [await slip(page).boundingBox(), await grid.boundingBox()]
+    return ofSlip!.x + ofSlip!.width <= ofGrid!.x
+  }
+  const sideways = () =>
+    grid.evaluate((table) => {
+      const scroller = table.closest('[data-scroll-viewport]')!
+      return scroller.scrollWidth - scroller.clientWidth
+    })
+  expect(await isBeside()).toBe(true)
+
+  // A field of the slip.
+  await prefix(page, '2')
+  await tabThrough(page, ['date', 'wallet', 'tags', 'people', 'event', 'note'])
+  await page.keyboard.type('big shop')
+  for (const [width, beside] of [
+    [1440, false],
+    [1280, false],
+    [1024, false],
+    [1920, true],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(isBeside).toBe(beside)
+    expect(await sideways()).toBe(0)
+    await expect(slip(page).getByLabel('Edit note')).toBeFocused()
+    await expect(slip(page).getByLabel('Edit note')).toHaveValue('big shop')
+  }
+
+  // The same way through the fields above the grid, and on to the grid.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await tabThrough(page, ['discount', 'printed total'])
+  await page.keyboard.press('Tab')
+  await expect(grid.locator('[data-col="0"]')).toBeFocused()
+  await expect(slip(page).getByLabel('Note')).toHaveValue('big shop')
+  await expect(grid.getByText('#home-ag ^Ramadan ; for the guests')).toBeVisible()
+  const quickPane = await page.locator('[data-pane="3"]').boundingBox()
+  const roomForLines = quickPane!.y - (await grid.locator('tbody').boundingBox())!.y
+  expect(roomForLines).toBeGreaterThanOrEqual(8 * 40)
+
+  // The sidebar gives its room to the pane, so the slip goes back beside the grid.
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await expect.poll(isBeside).toBe(false)
+  await page.getByRole('button', { name: 'Fold sidebar' }).click()
+  await expect.poll(isBeside).toBe(true)
+  expect(await sideways()).toBe(0)
+
+  await prefix(page, 'r')
+  await expect(slip(page)).toBeHidden()
+})
+
 test('fits a phone with a receipt open, in light and dark', async ({ page, app }) => {
   await page.setViewportSize({ width: 375, height: 700 })
   await page.goto(app.url)
@@ -155,6 +220,9 @@ test('fits a phone with a receipt open, in light and dark', async ({ page, app }
     await prefix(page, 't')
     await prefix(page, 'n')
     await expect(slip(page)).toBeInViewport()
+    // The grid scrolls here, so nothing in it is folded or shown as an icon alone.
+    const category = page.getByRole('grid').getByText('Food', { exact: true })
+    expect((await category.boundingBox())!.width).toBeGreaterThan(20)
     expect(await overflow()).toBe(0)
     await page.getByRole('button', { name: 'Back to the list' }).click()
     await expect(page.getByRole('button', { name: /^Receipt 1 line, open/ })).toBeVisible()

@@ -11,9 +11,18 @@ interface CategoryLabelProps {
   aside?: string
   /** A smaller second line. */
   details?: string
+  /** Of all the text beside the icon. */
+  textClassName?: string
 }
 
-export function CategoryLabel({ look, size, title, aside, details }: CategoryLabelProps) {
+export function CategoryLabel({
+  look,
+  size,
+  title,
+  aside,
+  details,
+  textClassName,
+}: CategoryLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {look ? (
@@ -25,7 +34,7 @@ export function CategoryLabel({ look, size, title, aside, details }: CategoryLab
           style={{ width: size, height: size }}
         />
       )}
-      <span className="min-w-0">
+      <span className={cn('min-w-0', textClassName)}>
         <span className="flex items-baseline gap-1.5">
           <span className={cn('truncate', !look && !title && 'text-caution')}>
             {title ?? look?.name ?? 'No category'}

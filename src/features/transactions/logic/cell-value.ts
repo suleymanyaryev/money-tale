@@ -10,8 +10,9 @@ import { readDay } from './days'
 import { debtMoreText, readDebtMore } from './debt-more'
 import type { Discount } from './discount-spread'
 import type { RateList } from '@/shared/money/list-rate'
-import { readMarkerCell } from './marker-cell'
-import { readMoreWords, readOriginal, readOriginalOrDate } from './more-words'
+import type { Folded } from './folded'
+import { readMarkerCell, takeMarked } from './marker-cell'
+import { onlyInMore, readMoreWords, readOriginal, readOriginalOrDate } from './more-words'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountText, originalAmountWord, type OriginalAmount } from './original-amount'
 import { readPercent } from './percent-off'
@@ -43,19 +44,16 @@ export const gridFields = [
 ] as const
 export type GridField = (typeof gridFields)[number]
 
-/** They have no column in a narrow grid, where the More cell holds them. */
-const foldedFields = new Set<GridField>(['event', 'note'])
-
 export interface GridColumn {
   field: GridField
   col: number
 }
 
 /** `col` stays the index in `gridFields`, so a selected cell keeps its field when the grid folds. */
-export const shownColumns = (folded: boolean) =>
+export const shownColumns = (folded: Folded) =>
   gridFields
     .map((field, col): GridColumn => ({ field, col }))
-    .filter(({ field }) => !folded || !foldedFields.has(field))
+    .filter(({ field }) => !folded.includes(field))
 
 /**
  * The grid's fields, and those of the Qty and the More cell that the details pane edits on their own.
@@ -125,8 +123,8 @@ export interface ShownInMore {
    * another. With none, a wallet is neither shown nor missing.
    */
   walletInUseId?: string
-  /** The More cell holds the event and the note too, as the grid has no room for their columns. */
-  folded?: boolean
+  /** None where every field has its own place, as in the details pane. */
+  folded?: Folded
 }
 
 interface NamedLists extends ShownInMore {
@@ -137,7 +135,7 @@ interface NamedLists extends ShownInMore {
   /** The row is a line of a receipt, which sets the date and the shop. */
   onReceipt?: boolean
   /** The row is a debt transaction or a transfer, which has no shop and no event. */
-  onlyWalletInMore?: boolean
+  noShopOrEvent?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: (TypedCategory & { archived?: number })[]
@@ -393,7 +391,7 @@ function readMarkerField(field: CellField, typed: string, lists: NamedLists): Ce
 /**
  * The words of the quick line that have no cell of their own. A missing one clears what it stands
  * for, but a missing date keeps the day, a missing `rate:` clears only a typed rate, and a missing
- * `?` stays on a saved row with no category. A folded grid adds `^`.
+ * `?` stays on a saved row with no category.
  */
 function readOrdinaryMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
   const cleared: CellChange = {
@@ -406,30 +404,22 @@ function readOrdinaryMore(typed: string, lists: NamedLists, row: RowValues): Cel
     // A saved rate from the list stays as it is, also once the list was corrected.
     ...(!(row.saved && row.rateTyped === false) && { rate: null }),
   }
-  const words = typed.split(/\s+/).filter(Boolean)
-  const shopWords = words.filter((word) => word.startsWith('shop:'))
-  const eventWords = lists.folded ? words.filter((word) => word.startsWith('^')) : []
-  const reading = readMoreWords(
-    words.filter((word) => !shopWords.includes(word) && !eventWords.includes(word)),
-    cleared,
-    (word, earlier) => readMoreWord(word, earlier, lists),
+  const shop = takeMarked(typed, 'shop', lists)
+  const reading = readMoreWords(shop.rest.split(' ').filter(Boolean), cleared, (word, earlier) =>
+    readMoreWord(word, earlier, lists),
   )
   if (!reading.ok) {
     return reading
   }
-  const shop = readMarkerCell(shopWords.join(' '), 'shop', lists)
-  const event = readMarkerCell(eventWords.join(' '), 'event', lists)
-  const reason = shop.reason ?? event.reason
-  if (reason) {
-    return { ok: false, reason }
+  if (shop.reason) {
+    return { ok: false, reason: shop.reason }
   }
   return {
     ok: true,
     change: {
       ...reading.change,
       shopId: shop.ids[0] ?? null,
-      ...(lists.folded && { eventId: event.ids[0] ?? null }),
-      ...newNamesField([...shop.newNames, ...event.newNames]),
+      ...newNamesField(shop.newNames),
     },
   }
 }
@@ -454,32 +444,68 @@ function readerOfMore(row: RowValues, { onReceipt }: NamedLists) {
   return onReceipt ? readMoreOnReceipt : readOrdinaryMore
 }
 
+function takeFoldedNames(typed: string, lists: NamedLists, row: RowValues) {
+  const held = isDebt(row) ? (['tags'] as const) : (['people', 'tags', 'event'] as const)
+  const kinds = held.filter((kind) => lists.folded?.includes(kind))
+  const change: CellChange = {}
+  const newNames: NewName[] = []
+  let rest = typed
+  for (const field of kinds) {
+    const marker = markerOfField[field]!
+    const taken = takeMarked(rest, marker, lists)
+    if (taken.reason) {
+      return { reason: taken.reason }
+    }
+    Object.assign(change, changeOf[marker](taken.ids))
+    newNames.push(...taken.newNames)
+    rest = taken.rest
+  }
+  return { change, newNames, rest }
+}
+
 function readMore(typed: string, lists: NamedLists, row: RowValues): CellReading {
-  // The note of a folded grid runs to the end, as in the quick line, so its words are not read.
-  const words = lists.folded ? typed.split(';', 1)[0]! : typed
+  const holdsNote = lists.folded?.includes('note')
+  // The note runs to the end, as in the quick line, so its words are not read.
+  const words = holdsNote ? typed.split(';', 1)[0]! : typed
   const wallet = readWalletWord(words, lists, row)
   if (!wallet.ok) {
     return wallet
   }
+  const names = takeFoldedNames(wallet.rest, lists, row)
+  if (names.reason !== undefined) {
+    return { ok: false, reason: names.reason }
+  }
   const read = readerOfMore(row, lists)
-  const reading = read(wallet.rest, { ...lists, currency: wallet.currency }, row)
+  const reading = read(names.rest, { ...lists, currency: wallet.currency }, row)
   if (!reading.ok) {
     return reading
   }
-  const note = lists.folded ? { note: typed.slice(words.length + 1).trim() } : undefined
-  return { ok: true, change: { ...wallet.change, ...reading.change, ...note } }
+  return {
+    ok: true,
+    change: {
+      ...wallet.change,
+      ...reading.change,
+      ...names.change,
+      ...newNamesField([...(reading.change.newNames ?? []), ...names.newNames]),
+      ...(holdsNote && { note: typed.slice(words.length + 1).trim() }),
+    },
+  }
 }
 
-function onlyInMore({ onReceipt, folded }: NamedLists) {
-  if (folded) {
-    return onReceipt
-      ? 'Only $, ^, ?, was:, period:, orig:, !refund, rate: and ; go in More.'
-      : 'Only $, ^, ?, date:, shop:, was:, period:, orig:, !refund, rate: and ; go in More.'
-  }
-  return onReceipt
-    ? 'Only $, ?, was:, period:, orig:, !refund and rate: go in More.'
-    : 'Only $, ?, date:, shop:, was:, period:, orig:, !refund and rate: go in More.'
-}
+const kindsInMore = ({ onReceipt, folded }: NamedLists) => [
+  '$',
+  folded?.includes('people') && '@',
+  folded?.includes('tags') && '#',
+  folded?.includes('event') && '^',
+  '?',
+  ...(onReceipt ? [] : ['date:', 'shop:']),
+  'was:',
+  'period:',
+  'orig:',
+  '!refund',
+  'rate:',
+  folded?.includes('note') && ';',
+]
 
 /** A word of a kind that `earlier` already has is refused. */
 function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): CellReading {
@@ -498,7 +524,12 @@ function readMoreWord(word: string, earlier: CellChange, lists: NamedLists): Cel
   if (word.startsWith('rate:') && !earlier.rate) {
     return rateChange(readRate(word, lists.currency, lists.rates.main))
   }
-  return readOriginalOrDate(word, earlier, lists) ?? { ok: false, reason: onlyInMore(lists) }
+  return (
+    readOriginalOrDate(word, earlier, lists) ?? {
+      ok: false,
+      reason: onlyInMore(kindsInMore(lists)),
+    }
+  )
 }
 
 function readDate(typed: string, today: string): CellReading {
@@ -532,19 +563,15 @@ function markersOf(
   field: CellField,
   {
     onReceipt,
-    folded,
-    onlyWalletInMore,
-  }: Pick<NamedLists, 'onReceipt' | 'folded' | 'onlyWalletInMore'>,
+    folded = [],
+    noShopOrEvent,
+  }: Pick<NamedLists, 'onReceipt' | 'folded' | 'noShopOrEvent'>,
 ): (Marker | 'wallet')[] {
   if (field === 'more') {
-    if (onlyWalletInMore) {
-      return ['wallet']
-    }
-    return [
-      'wallet',
-      ...(onReceipt ? [] : ['shop' as const]),
-      ...(folded ? ['event' as const] : []),
-    ]
+    const markers = folded
+      .flatMap((column) => markerOfField[column] ?? [])
+      .filter((marker) => !(noShopOrEvent && marker === 'event'))
+    return ['wallet', ...(onReceipt || noShopOrEvent ? [] : ['shop' as const]), ...markers]
   }
   const marker = markerOfField[field]
   return marker ? [marker] : []
@@ -553,7 +580,7 @@ function markersOf(
 /**
  * The name typed at the end of a cell, which the suggestions are for, and the whole cell text once
  * a name is taken for it. Only the cell's own marker is suggested. The More cell takes a
- * wallet, shops, and events in a folded grid.
+ * wallet, shops, and what is folded into it.
  */
 export function typedName(
   field: CellField,
@@ -603,7 +630,10 @@ export function typedInMore(
   }
   const shownValues = new Map<string, unknown>(Object.entries(before.change))
   return Object.fromEntries(
-    Object.entries(change).filter(([key, value]) => value !== shownValues.get(key)),
+    Object.entries(change).filter(
+      // The ids of people and tags are lists.
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(shownValues.get(key)),
+    ),
   ) as CellChange
 }
 
@@ -684,11 +714,12 @@ function moreText(row: GridRow, lists: NamedLists) {
   const price = beforeDiscountText(row, lists.currency)
   const period = periodText(row)
   const rate = row.rateTyped && rateWord(row.rate!)
-  const event = lists.folded ? eventText(row.eventId, lists.events) : ''
-  const note = lists.folded && row.note && `; ${row.note}`
+  const { folded = [] } = lists
   return [
     wallet,
-    event,
+    folded.includes('people') && peopleText(row.personIds, lists.people),
+    folded.includes('tags') && tagsText(row.tagIds, lists.tags),
+    folded.includes('event') && eventText(row.eventId, lists.events),
     date,
     shop,
     price && `was:${price}`,
@@ -697,7 +728,7 @@ function moreText(row: GridRow, lists: NamedLists) {
     row.refund && '!refund',
     rate,
     row.toFinish ? '?' : '',
-    note,
+    folded.includes('note') && row.note && `; ${row.note}`,
   ]
     .filter(Boolean)
     .join(' ')

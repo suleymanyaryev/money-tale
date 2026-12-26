@@ -6,7 +6,7 @@ import { readTransferCell, transferCellText, type TransferCell } from '../logic/
 import { walletsOf, type Transfer, type TransferFieldChange } from '../logic/transfer-details'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
-import { sayAndMakeNewNames, forgetRejected, keepOrReject, reject } from './edit-cell'
+import { sayAndMakeNewNames, foldedInMore, forgetRejected, keepOrReject, reject } from './edit-cell'
 import { offerRate } from './offer-rate'
 
 type Lists = Parameters<typeof readTransferCell>[3] & Parameters<typeof transferCellText>[2]
@@ -48,7 +48,10 @@ async function keepTransfer(
     () => save(transfer, change, lists),
   )
   if (isKept) {
-    forgetRejected(id, ...replacedInTransfer(cell, useGrid.getState().folded))
+    forgetRejected(
+      id,
+      ...replacedInTransfer(cell, cell === 'more' ? (lists.folded ?? []) : foldedInMore(id)),
+    )
     await sayAndMakeNewNames(change)
   }
   return isKept

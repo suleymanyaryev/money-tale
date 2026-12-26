@@ -1,8 +1,10 @@
 import type { CellChange, CellField, MarkField } from './cell-value'
+import type { Folded } from './folded'
 import type { TransferField } from './transfer-details'
 
 export type KeptField = CellField | MarkField | TransferField
 
+/** `folded` is only while the cell itself has no column. */
 type InMore = 'always' | 'folded'
 
 interface SameValue {
@@ -19,6 +21,8 @@ const sameValues: SameValue[] = [
   { cell: 'quantity', shows: 'quantity' },
   { cell: 'unit', shows: 'unitId' },
   { cell: 'wallet', shows: 'walletId', inMore: 'always' },
+  { cell: 'people', shows: 'personIds', inMore: 'folded' },
+  { cell: 'tags', shows: 'tagIds', inMore: 'folded', inTransferMore: 'folded' },
   { cell: 'event', shows: 'eventId', inMore: 'folded' },
   { cell: 'note', shows: 'note', inMore: 'folded', inTransferMore: 'folded' },
   { cell: 'date', inMore: 'always', inTransferMore: 'always' },
@@ -35,8 +39,8 @@ const sameValues: SameValue[] = [
   { cell: 'fee', inTransferMore: 'always' },
 ]
 
-const holds = (more: InMore | undefined, folded: boolean) =>
-  more === 'always' || (more === 'folded' && folded)
+const holds = (more: InMore | undefined, cell: KeptField, folded: Folded) =>
+  more === 'always' || (more === 'folded' && folded.some((field) => field === cell))
 
 const cellsOf = (rows: SameValue[]) => rows.map(({ cell }) => cell)
 
@@ -44,16 +48,20 @@ const cellsOf = (rows: SameValue[]) => rows.map(({ cell }) => cell)
  * A refused More cell has the old value of what it holds, or lacks it, and would put that back once
  * corrected.
  */
-export function replacedInRow(field: KeptField, change: CellChange, folded: boolean) {
+export function replacedInRow(field: KeptField, change: CellChange, folded: Folded) {
   const shown = cellsOf(
     sameValues.filter(({ shows }) => shows !== undefined && change[shows] !== undefined),
   )
-  const isInMore = sameValues.some(({ cell, inMore }) => cell === field && holds(inMore, folded))
+  const isInMore = sameValues.some(
+    ({ cell, inMore }) => cell === field && holds(inMore, cell, folded),
+  )
   return isInMore ? [...shown, 'more' as const] : shown
 }
 
-export function replacedInTransfer(field: KeptField, folded: boolean): KeptField[] {
-  const held = cellsOf(sameValues.filter(({ inTransferMore }) => holds(inTransferMore, folded)))
+export function replacedInTransfer(field: KeptField, folded: Folded): KeptField[] {
+  const held = cellsOf(
+    sameValues.filter(({ cell, inTransferMore }) => holds(inTransferMore, cell, folded)),
+  )
   if (field === 'more') {
     return held
   }

@@ -1,4 +1,4 @@
-import { expect, userEvent } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
@@ -170,4 +170,68 @@ export const ARefusedDiscount = meta.story({
     await expect(canvas.getByRole('textbox', { name: 'Discount' })).toHaveValue('120%')
     await expect(canvas.getByRole('status')).toHaveTextContent('Not kept. Type a percent above 0')
   },
+})
+
+const million = {
+  receipt: { ...filled, printedTotal: 1_250_185_000 },
+  lines: [{ walletId: 'card', amount: -1_250_000_000 }],
+}
+
+/** Every field, the check and the button are there without scrolling, and no value is cut. */
+async function showsAll(slip: HTMLElement) {
+  await expect(slip.scrollHeight).toBe(slip.clientHeight)
+  await expect(slip.scrollWidth).toBe(slip.clientWidth)
+  const fields = within(slip).getAllByRole<HTMLInputElement>('textbox')
+  await expect(fields.map((field) => field.getAttribute('aria-label'))).toEqual([
+    'Shop',
+    'Date',
+    'Wallet',
+    'Tags',
+    'People',
+    'Event',
+    'Note',
+    'Discount',
+    'Printed total',
+  ])
+  for (const field of fields) {
+    await expect(field).toBeVisible()
+    await expect([field.value, field.scrollWidth]).toEqual([field.value, field.clientWidth])
+  }
+  await expect(within(slip).getByText('1,850.00 missing')).toBeVisible()
+  await expect(within(slip).getByRole('button', { name: /^Close receipt/ })).toBeVisible()
+}
+
+/** Above the grid, as wide as the add pane is at 1280 px. */
+export const AboveTheGrid = meta.story({
+  args: million,
+  decorators: [(Story) => <div className="grid self-start w-[706px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    const slip = canvas.getByRole('complementary', { name: 'Receipt' })
+    await showsAll(slip)
+    await expect(slip.clientHeight).toBeLessThan(150)
+  },
+})
+
+/** At 1440 px. */
+export const AboveAWiderGrid = AboveTheGrid.extend({
+  decorators: [
+    (Story: () => React.JSX.Element) => <div className="grid self-start w-[866px]">{Story()}</div>,
+  ],
+})
+
+/** At 1024 px, with the total check under the fields. */
+export const AboveTheNarrowestGrid = meta.story({
+  args: million,
+  decorators: [(Story) => <div className="grid self-start w-[490px]">{Story()}</div>],
+  play: async ({ canvas }) => {
+    const slip = canvas.getByRole('complementary', { name: 'Receipt' })
+    await showsAll(slip)
+    await expect(slip.clientHeight).toBeLessThan(255)
+  },
+})
+
+export const ARefusedValueAboveTheGrid = ARefusedValue.extend({
+  decorators: [
+    (Story: () => React.JSX.Element) => <div className="grid self-start w-[706px]">{Story()}</div>,
+  ],
 })

@@ -30,7 +30,7 @@ export function CellContent({
 }: CellContentProps) {
   function content(): ReactNode {
     if (field === 'category' && look) {
-      return <CategoryLabel look={look} size={24} />
+      return <CategoryLabel look={look} size={24} textClassName="lg:@max-[520px]:sr-only" />
     }
     if (field === 'amount' && row.amount !== null) {
       return <AmountWithCurrency row={{ ...row, amount: row.amount }} currency={currency} />

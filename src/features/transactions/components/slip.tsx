@@ -63,26 +63,37 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
     <ScrollArea
       role="complementary"
       aria-label="Receipt"
-      className="border-b border-edge bg-surface sm:border-r sm:border-b-0"
-      contentClassName="flex min-h-full flex-col gap-2 px-4 py-4"
+      className="border-b border-edge bg-surface lg:@min-[1000px]/pane:border-r lg:@min-[1000px]/pane:border-b-0"
+      contentClassName="@container flex min-h-full flex-col"
     >
-      {fieldsOf(false)}
-      <TotalCheckPanel check={totalCheck(lines, receipt, wallets)} currency={currency}>
-        {fieldsOf(true)}
-      </TotalCheckPanel>
-      {slipFields.map(({ field }) => {
-        const reason = rejected[rejectionKey(headerRowId, field)]?.reason
-        return (
-          reason && (
-            <p key={field} role="status" className="text-xs font-semibold text-danger">
-              Not kept. {reason}
-            </p>
-          )
-        )
-      })}
-      <Button ref={closeRef} className="mt-auto justify-center" onClick={() => void closeReceipt()}>
-        Close receipt <Kbd shortcut="prefix r" /> <KeyPill command="receipt" />
-      </Button>
+      {/* One column beside the grid and on a phone. Above the grid it is wide, and as low as it can be. */}
+      <div className="flex flex-auto flex-col gap-2 p-4 @md:gap-1 @md:py-1.5 @xl:grid @xl:grid-cols-[minmax(0,1fr)_230px] @xl:gap-x-4">
+        <div className="grid gap-2 border-field @md:grid-cols-2 @md:gap-x-4 @md:gap-y-1 @xl:row-span-2 @xl:content-start @xl:border-r-2 @xl:border-dashed @xl:pr-4 @3xl:grid-cols-3">
+          {fieldsOf(false)}
+        </div>
+        <TotalCheckPanel check={totalCheck(lines, receipt, wallets)} currency={currency}>
+          {fieldsOf(true)}
+        </TotalCheckPanel>
+        <div className="grid gap-2 empty:hidden @xl:col-span-2 @xl:row-start-3">
+          {slipFields.map(({ field }) => {
+            const reason = rejected[rejectionKey(headerRowId, field)]?.reason
+            return (
+              reason && (
+                <p key={field} role="status" className="text-xs font-semibold text-danger">
+                  Not kept. {reason}
+                </p>
+              )
+            )
+          })}
+        </div>
+        <Button
+          ref={closeRef}
+          className="mt-auto justify-center lg:@md:min-h-6.5"
+          onClick={() => void closeReceipt()}
+        >
+          Close receipt <Kbd shortcut="prefix r" /> <KeyPill command="receipt" />
+        </Button>
+      </div>
     </ScrollArea>
   )
 }

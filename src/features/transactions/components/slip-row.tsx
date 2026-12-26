@@ -14,7 +14,8 @@ interface SlipRowProps extends Pick<
 const looks: Partial<Record<CellField, { placeholder: string; className?: string }>> = {
   'shop name': {
     placeholder: 'Shop',
-    className: 'text-lg font-bold [&_input]:py-1.5 [&_input]:text-center',
+    className:
+      'text-lg font-bold @max-md:[&_input]:py-1.5 @max-md:[&_input]:text-center @md:text-[13px]',
   },
   tags: { placeholder: '#home-ag', className: 'text-(--color-cat-amber)' },
   people: { placeholder: '@wife', className: 'text-(--color-cat-teal)' },
@@ -30,10 +31,15 @@ export function SlipRow({ slipField, ...fieldProps }: SlipRowProps) {
     <div
       className={cn(
         'grid items-center gap-2 text-[13px] text-muted',
-        !isShop && (inCheck ? 'grid-cols-[84px_minmax(0,1fr)]' : 'grid-cols-[62px_minmax(0,1fr)]'),
+        inCheck ? 'grid-cols-[84px_minmax(0,1fr)]' : '@md:grid-cols-[46px_minmax(0,1fr)]',
+        !inCheck && !isShop && '@max-md:grid-cols-[62px_minmax(0,1fr)]',
+        '@md:[&_input]:py-0.5',
+        field === 'note' && '@md:col-span-full',
       )}
     >
-      {!isShop && <span aria-hidden>{label}</span>}
+      <span aria-hidden className={cn(isShop && '@max-md:hidden')}>
+        {label}
+      </span>
       <SlipField
         {...fieldProps}
         field={field}

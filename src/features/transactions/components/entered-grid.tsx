@@ -11,6 +11,7 @@ import {
   type GridField,
   type GridRow,
 } from '../logic/cell-value'
+import type { Folded } from '../logic/folded'
 import { gridKey } from '../logic/grid-keys'
 import { editableColumns } from '../logic/editable-columns'
 import { transferCells } from '../logic/transfer-cells'
@@ -75,7 +76,7 @@ export function EnteredGrid({
     }
     focusRef.current?.focus()
   }, [selected, editing])
-  const { folded, watchWidth } = useFolded(leaveFoldedCell)
+  const { folded, watchWidth } = useFolded(onReceipt, leaveFoldedCell)
   const columns = shownColumns(folded)
   const newestId = rows.findLast(({ saved }) => saved)?.id
   useEffect(() => {
@@ -86,10 +87,10 @@ export function EnteredGrid({
   // A swapped row keeps the key it had while it was new, so a cell being edited keeps what is typed.
   const firstKeys = new Map(Object.entries(swapped).map(([first, id]) => [id, first]))
 
-  /** An event or note that is selected goes on in the More cell, which holds it now. */
-  function leaveFoldedCell(grid: HTMLElement) {
+  /** A selected cell whose column folds goes on in the More cell, which holds it now. */
+  function leaveFoldedCell(grid: HTMLElement, toFold: Folded) {
     const now = useGrid.getState()
-    const kept = shownColumns(true)
+    const kept = shownColumns(toFold)
     if (!now.selected || kept.some(({ col }) => col === now.selected!.col)) {
       return
     }
@@ -184,7 +185,12 @@ export function EnteredGrid({
   }
 
   return (
-    <div className={cn('grid min-h-0 content-start', onReceipt && 'pt-3')}>
+    <div
+      className={cn(
+        'grid min-h-0 content-start',
+        onReceipt && 'pt-3 lg:pt-0 lg:@min-[1000px]/pane:pt-3',
+      )}
+    >
       <ScrollArea
         ref={watchWidth}
         // As high as the head, which would cover a cell that the keys scroll to.
