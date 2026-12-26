@@ -75,7 +75,7 @@ export function ListHeader({
         </p>
         {missingRates.length > 0 && <MissingRates currencies={missingRates} />}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <div role="group" aria-label="Month" className="relative flex grow items-center gap-1">
           {months.map((tab) => (
             <button
@@ -104,7 +104,11 @@ export function ListHeader({
           <KeyPill command="previous-month" place="left" />
           <KeyPill command="next-month" place="right" />
         </div>
-        {!isDesktop && <Button onClick={startSelecting}>Select</Button>}
+        {!isDesktop && (
+          <Button className="ml-auto" onClick={startSelecting}>
+            Select
+          </Button>
+        )}
       </div>
     </header>
   )

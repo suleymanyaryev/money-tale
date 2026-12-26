@@ -33,6 +33,7 @@ export function bringSelectionBack(ids: string[], putBack: string[]) {
   const back = new Set(putBack)
   selectIds(ids.filter((id) => !back.has(id)))
   useSelection.setState({ awaited: ids.filter((id) => back.has(id)), selecting: true })
+  useList.setState({ paneOpen: false })
 }
 
 export const dropSelection = () => useSelection.setState({ ids: [], awaited: [], selecting: false })
@@ -64,7 +65,6 @@ export function leaveSelectionBar() {
   leaveSelection()
 }
 
-/** On a phone, from the list that it covers. */
 export function openSelection() {
   useList.setState({ paneOpen: true })
   moveToPaneOnceShown(2)
@@ -88,6 +88,7 @@ export function askForChange() {
 export function askForAll() {
   // First, as an edited field keeps its text when the keyboard leaves it.
   focusListBox()
+  useList.setState({ paneOpen: false })
   useSelection.setState({ allAsked: true })
 }
 

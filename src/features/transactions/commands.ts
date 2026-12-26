@@ -6,6 +6,7 @@ import { walletsQuery } from '@/db/wallets'
 import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
 import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
+import { useDesktop } from '@/shared/ui/use-desktop'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
 import { useReceiptTargets } from './hooks/use-receipt-targets'
@@ -35,7 +36,7 @@ import { openAdd } from './utils/open-add'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
-import { askForAll, askForChange, leaveSelection } from './utils/select-rows'
+import { askForAll, askForChange, dropSelection, leaveSelection } from './utils/select-rows'
 
 /** Mounted by the app shell, so the palette and Settings list the commands on every page. */
 export function useTransactionsCommands() {
@@ -66,6 +67,7 @@ export function useTransactionsCommands() {
   const gridRowId = useGrid((state) => state.selected?.rowId)
   const selecting = useSelection((state) => state.ids.length > 0)
   const activePane = usePaneStore((state) => state.activeNumber)
+  const isDesktop = useDesktop()
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
   // details show while a transaction is chosen.
   const inForm = activePane === 2 && searchFormOpen
@@ -120,6 +122,10 @@ export function useTransactionsCommands() {
         shortcut: 'prefix /',
         run: () => {
           goToList()
+          // The bar of the selection is in the place of the search line there.
+          if (!isDesktop) {
+            dropSelection()
+          }
           openSearch()
         },
       },
@@ -355,6 +361,7 @@ export function useTransactionsCommands() {
     inForm,
     inGrid,
     inReceiptId,
+    isDesktop,
     isSearchOn,
     lastRow,
     navigate,

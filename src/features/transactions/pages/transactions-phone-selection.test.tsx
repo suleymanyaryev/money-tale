@@ -2,6 +2,8 @@ import {
   button,
   changed,
   chipTexts,
+  hasFocus,
+  line,
   list,
   listed,
   open,
@@ -134,7 +136,10 @@ it('deletes from the bar and goes, and Undo brings both back', async () => {
   await waitFor(() => expect(listed()).toEqual(['c']))
   expect(barShows()).toBe(false)
   expect(useList.getState().paneOpen).toBe(false)
+  await user.click(ride('c'))
+  expect(useList.getState().paneOpen).toBe(true)
   await act(async () => useUndoStore.getState().message!.action!())
+  expect(useList.getState().paneOpen).toBe(false)
   expect(listed()).toEqual(['a', 'b', 'c'])
   expect(selected()).toEqual(['a', 'b'])
   expect(bar().textContent).toContain('2 selected')
@@ -163,4 +168,20 @@ it('folds a receipt with a tap on its row, and takes its lines with its checkbox
   expect(selected()).toEqual([])
   await user.click(within(list()).getAllByRole('checkbox')[0]!)
   expect(bar().textContent).toContain('2 selected')
+})
+
+it('shows the list with the bar when all are selected from the details', async () => {
+  const { user } = await open()
+  await user.click(ride('a'))
+  await user.keyboard(`${prefix}a`)
+  expect(useList.getState().paneOpen).toBe(false)
+  expect(bar().textContent).toContain('3 selected')
+})
+
+it('gives the search line back when the search is asked for', async () => {
+  const user = await startSelecting()
+  await user.click(ride('a'))
+  await user.keyboard(`${prefix}/`)
+  expect(barShows()).toBe(false)
+  expect(hasFocus(line())).toBe(true)
 })

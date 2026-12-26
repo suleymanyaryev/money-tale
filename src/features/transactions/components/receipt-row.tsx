@@ -15,7 +15,7 @@ interface ReceiptRowProps {
   shops: { id: string; name: string }[]
   currency: CurrencyCode
   tabbable: boolean
-  /** Of its listed lines. Undefined while nothing is selected. */
+  /** Of its listed lines. Undefined while not selecting. */
   selected: boolean | 'some' | undefined
   onSelect: (isRange: boolean) => void
   onFold: (id: string, unfolded: boolean) => void

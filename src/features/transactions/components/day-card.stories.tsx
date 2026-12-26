@@ -459,3 +459,11 @@ export const Selected = meta.story({
     await expect(args.onSelect).toHaveBeenCalledWith('transaction-b', false)
   },
 })
+
+/** On a phone, right after Select. */
+export const NoneSelectedYet = meta.story({
+  args: { card: card(receiptLines, -4000, { unfolded: { r1: true } }), isSelecting: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('checkbox', { checked: false })).toHaveLength(3)
+  },
+})
