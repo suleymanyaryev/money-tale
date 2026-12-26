@@ -9,7 +9,7 @@ import type { Product } from './read-pieces'
 interface Lists {
   items: { name: string }[]
   /** The active ones. */
-  categories: { name: string }[]
+  categories: { id?: string; name: string; path?: string }[]
   /** Set where a debt can be typed: in a quick line with no receipt open. */
   offersDebt?: boolean
   /** The active ones. */
@@ -59,7 +59,15 @@ export function suggestionsFor(
     tag: lists.tags,
     unit: lists.units,
   }
-  const found = matching(only ?? sources[list], typed).map(({ name }): Suggestion => ({ name }))
+  const found = matching<{ id?: string; name: string; path?: string }>(
+    only ?? sources[list],
+    typed,
+  ).map(({ id, name, path }): Suggestion =>
+    // A category whose name others share shows what its path adds to the name.
+    path === undefined
+      ? { name }
+      : { id, name, of: path.slice(0, -name.length - 1), written: path },
+  )
   if (typed && !only && isCreatable(list) && found.every(({ name }) => rank(name, typed) > 0)) {
     found.push({ name: typed, create: list })
   }

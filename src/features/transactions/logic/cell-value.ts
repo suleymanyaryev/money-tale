@@ -1,3 +1,4 @@
+import type { TypedCategory } from './category-by-name'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
@@ -139,7 +140,7 @@ interface NamedLists extends ShownInMore {
   onlyWalletInMore?: boolean
   items: { id: string; name: string }[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
-  categories: { id: string; name: string; archived?: number }[]
+  categories: (TypedCategory & { archived?: number })[]
   wallets: Wallet[]
   people: { id: string; name: string }[]
   events: { id: string; name: string }[]
@@ -582,6 +583,30 @@ export function typedName(
   }
 }
 
+/**
+ * More is read whole, so a word that is missing clears its value. The screen may not show the last
+ * keep of the row yet, and what the text was shown without was not typed away.
+ */
+export function typedInMore(
+  change: CellChange,
+  shown: GridRow,
+  current: GridRow,
+  lists: NamedLists,
+) {
+  const shownText = cellText(shown, 'more', lists)
+  if (shownText === cellText(current, 'more', lists)) {
+    return change
+  }
+  const before = readCell('more', shownText, lists, shown)
+  if (!before.ok) {
+    return change
+  }
+  const shownValues = new Map<string, unknown>(Object.entries(before.change))
+  return Object.fromEntries(
+    Object.entries(change).filter(([key, value]) => value !== shownValues.get(key)),
+  ) as CellChange
+}
+
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   if (isQuantityField(field)) {
@@ -601,7 +626,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
         : editableAmount(Math.abs(row.amount), lists.currency)
     }
     case 'category': {
-      return lists.categories.find(({ id }) => id === row.categoryId)?.name ?? ''
+      const category = lists.categories.find(({ id }) => id === row.categoryId)
+      return category?.path ?? category?.name ?? ''
     }
     case 'wallet': {
       return lists.wallets.find(({ id }) => id === row.walletId)?.name ?? ''

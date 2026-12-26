@@ -243,7 +243,7 @@ export function QuickLine({
       setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
       return
     }
-    write(suggestion.name)
+    write(suggestion.written ?? suggestion.name)
   }
 
   function write(suggested: string) {

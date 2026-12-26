@@ -105,7 +105,9 @@ export function CellEditor({
     // A product that was asked for and not finished must not be kept as a new item.
     const taken = newProduct === undefined ? chosen?.create : 'product'
     const create = taken === 'unit' || taken === 'product' ? taken : undefined
-    onEnd({ text: chosen ? completed(chosen.name) : text, create }, key)
+    // Leaving the field takes the highlighted one, but not one of several of a name: a guess.
+    const kept = key === undefined && chosen?.written !== undefined ? undefined : chosen
+    onEnd({ text: kept ? completed(kept.written ?? kept.name) : text, create }, key)
   }
 
   function take(key: KeyPress, suggestion: Suggestion) {
@@ -113,6 +115,18 @@ export function CellEditor({
       setNewProduct(suggestion.name)
     } else {
       end(key, suggestion)
+    }
+  }
+
+  function takeOrComplete(key: KeyPress, chosen: Suggestion) {
+    const isTyped = chosen.name.toLowerCase() === typed?.text.trim().toLowerCase()
+    if (chosen.create || (isTyped && chosen.written === undefined)) {
+      take(key, chosen)
+    } else {
+      // A name that only holds the typed text is completed, so a typo does not become another
+      // name. So is one of several of a name, so that the one Enter keeps is seen first.
+      setText(completed(chosen.written ?? chosen.name))
+      setMoved(undefined)
     }
   }
 
@@ -132,13 +146,7 @@ export function CellEditor({
       take(event, suggested.suggestion)
     } else if (chosen && event.key === 'Enter') {
       event.preventDefault()
-      if (chosen.create || chosen.name.toLowerCase() === typed?.text.trim().toLowerCase()) {
-        take(event, chosen)
-      } else {
-        // A name that only holds the typed text is completed, so a typo does not become another name.
-        setText(completed(chosen.name))
-        setMoved(undefined)
-      }
+      takeOrComplete(event, chosen)
     } else if (event.key === 'Escape' && suggestions.length > 0) {
       event.preventDefault()
       setClosed(true)

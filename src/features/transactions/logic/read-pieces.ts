@@ -1,3 +1,4 @@
+import type { TypedCategory } from './category-by-name'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
 import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
@@ -475,7 +476,7 @@ function wholeName(words: Word[], from: number, known: Named[]) {
 }
 
 export interface Lists {
-  categories: Named[]
+  categories: TypedCategory[]
   wallets: Named[]
   items: Named[]
   products: Product[]

@@ -3701,6 +3701,87 @@ describe('a narrow grid', () => {
     expect(moreCell().textContent).toBe('^Renovation ; newer')
   })
 
+  describe('while More is edited', () => {
+    beforeEach(() => {
+      stored.rows = [
+        entry('a', '2026-12-18', 'cash', -2000, {
+          categoryId: 'taxi',
+          eventId: 'ramadan',
+          note: 'to school',
+        }),
+      ]
+      useEntered.setState({ ids: ['a'] })
+    })
+
+    it('keeps the event and the note that fold into it when nothing is typed', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).not.toHaveBeenCalled()
+      expect(moreCell().textContent).toBe('^Ramadan_2026 ; to school')
+    })
+
+    it('changes only what was typed in the text of the wide grid', async () => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}?')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).toHaveBeenCalledTimes(1)
+      const [, change] = changeTransaction.mock.lastCall as [string, object]
+      expect(change).toMatchObject({ toFinish: true })
+      expect(change).not.toHaveProperty('eventId')
+      expect(change).not.toHaveProperty('note')
+    })
+
+    it('is not refused when the grid gets room again and nothing is typed', async () => {
+      resize(900)
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(1200)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).not.toHaveBeenCalled()
+      expect(screen.queryByText(/^Not kept\./)).toBeNull()
+      expect(moreCell().textContent).toBe('')
+    })
+
+    it('still reads the event and the note of a text of the narrow grid once there is room', async () => {
+      resize(900)
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.click(moreCell())
+      await user.keyboard('{Enter}{Control>}a{/Control}; home')
+      resize(1200)
+      await user.keyboard('{Enter}')
+      expect(changeTransaction).toHaveBeenLastCalledWith(
+        'a',
+        expect.objectContaining({ eventId: null, note: 'home' }),
+      )
+    })
+
+    it('keeps the note of a transfer that folds into it', async () => {
+      stored.categories = [
+        ...stored.categories,
+        category('transfer', 'Transfer', { kind: null, icon: 'repeat', color: 'slate' }),
+      ]
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.type(quickLine(), '$cash > $card 520 ; savings{Enter}')
+      await user.click(moreCell())
+      await user.keyboard('{Enter}')
+      resize(900)
+      await user.keyboard('{Enter}')
+      expect(changeTransfer).not.toHaveBeenCalled()
+      expect(moreCell().textContent).toBe('> $Card ; savings')
+    })
+  })
+
   it('leaves the cursor in the quick line when it folds', async () => {
     const user = userEvent.setup()
     render(<TransactionsPage />)
@@ -4737,6 +4818,59 @@ describe('a new row of the grid while it is saved', () => {
     expect(changeTransaction).toHaveBeenCalledExactlyOnceWith('t1', { itemId: 'potato' })
   })
 
+  // The stored rows of the test get the new row only when the screen shows it.
+  const deletedNewRow = {
+    transactions: [{ row: { id: 't1', receipt_id: null } }],
+    transfers: [],
+  }
+
+  it('deletes the transaction of a row that is deleted while it is written', async () => {
+    const { user, save } = await saveNewRow()
+    deleteMany.mockResolvedValueOnce(deletedNewRow)
+
+    await prefix(user, 'x')
+    expect(deleteMany).not.toHaveBeenCalled()
+    await save.finish()
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t1'])
+    expect(undoNow().text).toBe('Transaction deleted.')
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+  })
+
+  it('deletes the transaction of a row that the screen does not show as saved yet, and undo brings it back', async () => {
+    const { user, save } = await saveNewRow()
+    await save.finish()
+    deleteMany.mockResolvedValueOnce(deletedNewRow)
+    restoreMany.mockResolvedValueOnce(undefined)
+
+    await prefix(user, 'x')
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith(['t1'])
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+
+    await prefix(user, 'u')
+
+    expect(restoreMany).toHaveBeenCalledOnce()
+    expect(useEntered.getState().ids).toEqual(['t1'])
+  })
+
+  it('only drops a row whose saving is refused after it was deleted', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const writing = Promise.withResolvers<{ id: string }>()
+    addTransaction.mockReturnValueOnce(writing.promise)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('lll5{Enter}')
+
+    await prefix(user, 'x')
+    await act(() => Promise.resolve(writing.reject(new IntegrityError('No USD rate on 18 Dec'))))
+
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(useGrid.getState().rejected).toEqual({})
+    expect(useUndoStore.getState().message).toBeUndefined()
+  })
+
   const noOriginal = { originalAmount: null, originalCurrency: null }
 
   // The database refuses `toFinish: false` on a row with no category.
@@ -4758,6 +4892,35 @@ describe('a new row of the grid while it is saved', () => {
       shopId: null,
       refund: false,
     })
+  })
+
+  it('keeps both when More is edited again before the screen shows what it kept first', async () => {
+    const { user, save } = await saveNewRow()
+
+    await user.keyboard('llllll{Enter}was:30{Tab}')
+    await user.click(moreCell())
+    await user.keyboard('{Enter}period:2026-10{Tab}')
+    await save.finish()
+    save.show()
+
+    expect(changeTransaction).toHaveBeenCalledTimes(2)
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', {
+      periodStart: '2026-10',
+      periodEnd: '2026-10',
+    })
+  })
+
+  it('only drops a row that was never saved, with no undo', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.keyboard('{Alt>}r{/Alt}')
+    await user.keyboard('{Enter}potato{Enter}')
+
+    await prefix(user, 'x')
+
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(useEntered.getState()).toMatchObject({ ids: [], empty: {} })
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 
   it('keeps what More held open over the swap of a row with no category', async () => {
@@ -9253,5 +9416,107 @@ describe('prefix v', () => {
     expect(hasFocus(wallets())).toBe(true)
     await user.keyboard('{Control>}b{/Control}2{Control>}b{/Control}v')
     expect(hasFocus(wallets())).toBe(true)
+  })
+})
+
+const severalOthers = (start: string) =>
+  `Several categories are named “Other”: ${start}expense/Other, ${start}income/Other or ${start}Food/Other.`
+const categoryCell = () => within(grid()).getAllByRole('gridcell')[columnAt('Category')]!
+
+describe('categories of one name', () => {
+  beforeEach(() => {
+    stored.categories = [
+      category('taxi', 'Taxi'),
+      category('food', 'Food'),
+      category('out', 'Other'),
+      category('in', 'Other', { kind: 'income' }),
+      category('of-food', 'Other', { parent_id: 'food' }),
+    ]
+  })
+  it.each([
+    ['', '/expense/Other', 'out'],
+    ['{ArrowDown}', '/income/Other', 'in'],
+    ['{ArrowDown}{ArrowDown}', '/Food/Other', 'of-food'],
+  ])(
+    'gives the one picked by the arrows %j in the quick line, as %s',
+    async (arrows, written, id) => {
+      const user = userEvent.setup()
+      render(<TransactionsPage />)
+      await user.type(quickLine(), '/other')
+      expect(options()).toEqual(['Other expense', 'Other income', 'Other Food'])
+      await user.keyboard(arrows + '{Tab}')
+      expect(quickLine().value).toBe(`${written} `)
+
+      await user.keyboard('50 #gift ; a note{Enter}')
+
+      expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
+        // The database gives the amount the sign of the category's kind.
+        expect.objectContaining({ categoryId: id, amount: 5000 }),
+      )
+    },
+  )
+
+  it('saves nothing for the name alone in the quick line, and says that several have it', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/other 40{Enter}')
+
+    expect(addTransaction).not.toHaveBeenCalled()
+    expect(screen.getByRole('status').textContent).toBe(`Nothing saved. ${severalOthers('/')}`)
+  })
+
+  it('gives the one picked in a cell of the grid, shows the path before Enter keeps it, and refuses the name alone', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(quickLine(), '/taxi 20{Enter}')
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}other{ArrowDown}{ArrowDown}{Tab}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { categoryId: 'of-food' })
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText<HTMLInputElement>('Edit category').value).toBe('Food/Other')
+    await user.keyboard('{Control>}a{/Control}other{Enter}')
+    expect(screen.getByLabelText<HTMLInputElement>('Edit category').value).toBe('expense/Other')
+    await user.keyboard('{Enter}')
+    expect(changeTransaction).toHaveBeenLastCalledWith('t1', { categoryId: 'out' })
+
+    await user.click(categoryCell())
+    await user.keyboard('{Enter}{Control>}a{/Control}other{Escape}{Enter}')
+    expect(changeTransaction).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(`Not kept. ${severalOthers('')}`)).toBeTruthy()
+  })
+
+  it('shows the parent beside the name in the grid and the list, and only the name of one with no parent', async () => {
+    const user = userEvent.setup()
+    render(<TransactionsPage />)
+    await user.type(
+      quickLine(),
+      '/Food/Other 50{Enter}/income/Other 70{Enter}potato 5 /Food/Other{Enter}',
+    )
+
+    expect(gridTexts().map((cells) => cells[columnAt('Category')])).toEqual([
+      'Other · Food',
+      'Other',
+      'Other · Food',
+    ])
+    const rows = within(day('Today 18 December 2026')).getAllByRole('button')
+    expect(rows.map(({ textContent }) => textContent)).toEqual([
+      expect.stringContaining('Other · Food'),
+      expect.stringMatching(/^Other(?! · )/),
+      expect.stringContaining('PotatoOther · Food'),
+    ])
+  })
+
+  it('gives the one picked in the details', async () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await choose(user, /Taxi/)
+    await user.click(valueOf('Category'))
+    await user.keyboard('{Enter}{Control>}a{/Control}other{ArrowDown}{Tab}')
+
+    expect(changeTransaction).toHaveBeenLastCalledWith('a', { categoryId: 'in' })
   })
 })

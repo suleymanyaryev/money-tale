@@ -8,14 +8,17 @@ export const useGrid = create<{
   editing: string | undefined
   /** The edited cell showed the wallet of its row when the edit began. */
   showedWallet: boolean
+  /** More held the event and the note when the edit began. */
+  startedFolded: boolean
   /** What was typed and could not be read, by `rowId:field`. It stays in its cell. */
   rejected: Record<
     string,
     {
       text: string
       reason: string
-      /** Of the first edit that was refused. */
+      /** Both of the first edit that was refused. */
       showedWallet?: boolean
+      startedFolded?: boolean
     }
   >
   /** The last value to be kept. Its change is undefined if it was refused. */
@@ -26,6 +29,7 @@ export const useGrid = create<{
   selected: undefined,
   editing: undefined,
   showedWallet: false,
+  startedFolded: false,
   rejected: {},
   keeping: undefined,
   folded: false,

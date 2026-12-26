@@ -44,7 +44,7 @@ const expected: Record<string, string[]> = {
   Giving: ['Gifts', 'Charity'],
   Documents: [],
   'Other expense': [],
-  Income: [
+  Earnings: [
     'Salary',
     'Project',
     'Service fees',
@@ -88,12 +88,13 @@ describe('the starting categories', () => {
     expect(await tx.getAll('SELECT name FROM wallets')).toEqual([{ name: 'Cash' }])
   })
 
-  it('make Income the only income group, with income children', async () => {
+  it('make Earnings the only income group, with income children', async () => {
     const tx = testDb()
     await runMigrations(tx)
     const rows = await readAll(tx)
     const income = rows.filter(({ kind }) => kind === 'income')
-    expect(income.map(({ name }) => name)).toContain('Income')
+    expect(income.map(({ name }) => name)).toContain('Earnings')
+    expect(income.map(({ name }) => name)).not.toContain('Income')
     expect(income).toHaveLength(9)
     expect(rows.filter(({ kind }) => kind === 'expense')).toHaveLength(42)
   })

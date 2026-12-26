@@ -131,7 +131,7 @@ Rules:
 - The colour belongs to the top-level category; its children share it.
 - There is no hand-made order. The picker ranks by what is typed and by how often a category is used. The categories page and reports sort by name or amount.
 - No category is named after a person. Father's medicine is category Pharmacy, person Father.
-- Add: only on the categories page, never while typing a line. A name is used once under the same parent, and once among top-level categories of the same kind.
+- Add: only on the categories page, never while typing a line. A name is used once under the same parent, and once among top-level categories of the same kind. A name has no `/` in it, and no category is named Expense or Income: both are kept for the paths below.
 - Move: a child can go to another parent of the same kind or become top-level. A category with children cannot become a child.
 - Merge: same kind only. Every transaction moves to the kept category.
 - Archive: hidden from the picker, kept on old transactions and in reports. Archiving a parent archives its children.
@@ -145,6 +145,14 @@ Rules:
 | Debt | a debt transaction | neither income nor expense |
 | Correction | "count the wallet" | its own line in reports |
 | Commission | the fee of a transfer, or picked by hand for a fee paid elsewhere | expense |
+
+**Categories of one name.** The same name may stand under two parents, or among the top-level categories of both kinds. Where a category is typed (the quick line, a cell of the grid, the details), such a category is written with what tells it apart, as a path:
+
+- A child goes by its parent: `/Food/Other`.
+- A top-level category goes by its kind: `/expense/Other`, `/income/Other`.
+- When that still reads as another category's path, a child gets its kind in front: `/income/Income/Other`.
+
+The name alone is never guessed. It is refused, and the reason lists the paths. The suggestions show each with its parent or kind, and taking one writes its path. Only active categories count: an archived one of the same name changes nothing. In the list and the grid such a child shows its parent after its name, as "Other · Food".
 
 No other category can take the name of a built-in one. One that had such a name before the built-in one existed keeps it, and the name then means the built-in one wherever it is typed.
 
@@ -161,7 +169,7 @@ Starting list:
 | Family | Baby; Family support |
 | Giving | Gifts; Charity |
 | No group (expense) | Documents; Other expense |
-| Income | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
+| Earnings | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
 
 ## Items, products and quantity
 

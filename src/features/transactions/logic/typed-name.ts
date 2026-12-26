@@ -1,6 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { NewName } from '@/shared/names/new-name'
-import { categoryByName, untypedCategories } from './category-by-name'
+import { oneWord } from '@/shared/names/one-word'
+import { categoryByName, untypedCategories, type TypedCategory } from './category-by-name'
 
 export const byName = <T extends { name: string }>(list: T[], typed: string) =>
   list.find(({ name }) => name.toLowerCase() === typed.toLowerCase())
@@ -45,7 +46,7 @@ export function byNameOrStart<T extends { id: string; name: string }>(
 export function typedCategoryOrWallet(
   kind: 'category' | 'wallet',
   /** The active ones. */
-  list: { id: string; name: string }[],
+  list: TypedCategory[],
   name: string,
   written: string,
   debt?: { byStart: boolean },
@@ -71,8 +72,18 @@ export function typedCategoryOrWallet(
       : `No wallet “${name}”.`
     return { reason: reason ?? unknown }
   }
+  if (found.path !== undefined && found.path.toLowerCase() !== name.toLowerCase()) {
+    return { reason: sharedNameReason(found.name, list, written.startsWith('/')) }
+  }
   const refusal = isCategory ? refusalOf(found.id) : undefined
   return refusal ? { reason: refusal } : { id: found.id }
+}
+
+function sharedNameReason(name: string, list: TypedCategory[], inLine: boolean) {
+  const paths = list
+    .filter((one) => one.path !== undefined && one.name.toLowerCase() === name.toLowerCase())
+    .map(({ path }) => (inLine ? `/${oneWord(path!)}` : path!))
+  return `Several categories are named “${name}”: ${paths.slice(0, -1).join(', ')} or ${paths.at(-1)}.`
 }
 
 /** The same name in the same list, whatever its case, gets one id. */

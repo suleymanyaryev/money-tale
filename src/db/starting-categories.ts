@@ -114,7 +114,7 @@ const groups: Group[] = [
   ['Documents', 'expense', 'slate', 'file-text', []],
   ['Other expense', 'expense', 'brown', 'circle-ellipsis', []],
   [
-    'Income',
+    'Earnings',
     'income',
     'teal',
     'wallet',

@@ -127,6 +127,25 @@ describe('reading a cell', () => {
     })
   })
 
+  it('reads and writes a category whose name others share by its path', () => {
+    const shared = {
+      ...lists,
+      categories: [
+        { id: 'out', name: 'Other', path: 'expense/Other' },
+        { id: 'in', name: 'Other', path: 'income/Other' },
+      ],
+    }
+    expect(readCell('category', 'income/other', shared)).toEqual({
+      ok: true,
+      change: { categoryId: 'in' },
+    })
+    expect(readCell('category', 'Other', shared)).toEqual({
+      ok: false,
+      reason: 'Several categories are named “Other”: expense/Other or income/Other.',
+    })
+    expect(cellText({ ...baseRow, categoryId: 'in' }, 'category', shared)).toBe('income/Other')
+  })
+
   it('does not choose an archived category or wallet, though a row may keep one', () => {
     const archived = {
       ...lists,

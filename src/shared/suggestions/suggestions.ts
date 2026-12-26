@@ -6,8 +6,10 @@ export interface Suggestion {
   create?: 'item' | 'product' | 'person' | 'tag' | 'event' | 'shop' | 'unit'
   /** The heading it stands under. */
   group?: 'Products' | 'Items' | 'Create'
-  /** The item of a product. */
+  /** The item of a product, or what tells a name from others like it. */
   of?: string
+  /** What taking it writes, when that is not its name. */
+  written?: string
   /** The usual unit and size of a product, or the unit last used with an item. */
   usual?: string
 }

@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -23,3 +23,9 @@ GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/53
 **Open**
 
 - What the open editor shows after the fold: the text it was opened with, or the event and note added to it.
+
+## Answer
+
+The open editor keeps the text it was opened with, and that text is read by the width the grid had when the edit began. The grid store keeps it as `startedFolded`, beside `showedWallet`, and a refused text remembers it from its first edit in the same way. `keepGridCell` reads with it, for an ordinary row, a debt and a transfer.
+
+The criteria of the GitHub issue all hold: five tests in `pages/transactions-page.test.tsx` ("a narrow grid", "while More is edited") failed before the fix, and removing `^` or `;` in a narrow grid was tested already. Tried in Chrome on the built app, between 1900 and 1400 px, wide to narrow and narrow to wide, with nothing typed, with `?` typed, and with a transfer: the event and the note stay, and nothing is refused.
