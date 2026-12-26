@@ -4,7 +4,7 @@
 
 Found by the UI check of milestone 9 on 2026-12-23. Ordinary rows are squeezed the same way; it hurts a debt row more, because the person is what identifies it. The day card beside the grid does show the name. How the columns share the width is a design question for the whole grid, so it was left out of milestone 9.
 
-**Blocked by:** `.scratch/interface-backlog/issues/18-resizing-while-more-is-edited-clears-event-and-note.md` (GitHub #53). Both change how the grid folds, and its branch `fix/more-new-rows-and-same-name-categories` was not merged on 2026-12-26.
+**Blocked by:** None (can start immediately). Ticket 18 of the interface backlog (GitHub #53), which also changed how the grid folds, was merged with PR #56, and this branch stands on it.
 
 **Status:** ready-for-agent
 
@@ -67,6 +67,7 @@ The grid, with and without a receipt:
 
 **Key interfaces:**
 - `useFolded` and the `folded` flag of the grid store: one yes or no becomes which columns are folded.
+- `startedFolded` of the grid store and of a refused text, read in `utils/grid-cell-edit.ts`: the fix of ticket 18 reads an edit of More by the fold the grid had when the edit began. It becomes the same set of folded columns, or tags and people are lost the way the event and the note were.
 - `shownColumns`, `foldedFields` and `columnLook`: a fold has more than one step, and one step depends on whether a receipt is open.
 - The reading and the text of the More cell gain the people and the tags of a row.
 - `AddPane` chooses the place of the slip; `Slip` draws both places from the same fields.
@@ -86,6 +87,7 @@ Checked with the sidebar open, `@Ali_Orazow`, an item name of 20 letters and `âˆ
 - [ ] Tags folded into More can be read, changed and removed there, and so can People on a receipt
 - [ ] Making the window narrower or wider while a slip field is typed in keeps the text and the focus, across the move of the slip
 - [ ] Making the window narrower or wider while a Tags or People cell is typed in keeps the text, and the edit goes on in More
+- [ ] Making the window narrower or wider across the fold of Tags, and of People on a receipt, while More is edited keeps the row's tags, people, event and note, with nothing typed and with something typed, as ticket 18 of the interface backlog asks for the event and the note
 - [ ] The stories of the slip cover it beside and above the grid, and those of the grid cover each step of the fold, with and without a receipt
 - [ ] `docs/planning/feature-scope.md` says what was built (the two rules are already changed with this ticket)
 
@@ -93,6 +95,5 @@ Checked with the sidebar open, `@Ali_Orazow`, an item name of 20 letters and `âˆ
 - The width of the day-card list and of the sidebar; the sidebar is never folded by the app
 - A one-line or folded slip
 - Windows narrower than 1024px, where the grid scrolls and the slip stands above as today
-- Whatever ticket 18 of the interface backlog fixes
 
 **The sketch:** branch `prototype/grid-in-narrow-windows`, file `src/features/transactions/components/prototype-grid-in-narrow-windows.html`. Variant A is the chosen one. Its amounts have no sign or currency, so its Amount column is about 45px narrower than the real one.
