@@ -1,5 +1,7 @@
 import { wrapPowerSyncWithKysely } from '@powersync/kysely-driver'
 import { PowerSyncDatabase, WASQLiteVFS } from '@powersync/web'
+import { endWorkersOfKeptPages } from '@/shared/desktop/end-workers-of-kept-pages'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { setWaitForWrites } from '@/shared/profile/pending-writes'
 import { tabProfile } from '@/shared/profile/tab-profile'
 import { runMigrations } from './migrations'
@@ -14,6 +16,11 @@ import { appSchema, type Database } from './schema'
  * supports several open tabs.
  */
 const { file, encryption } = tabProfile()!
+
+// Before the database, which makes a worker.
+if (isDesktopApp) {
+  endWorkersOfKeptPages()
+}
 
 export const powerSync = new PowerSyncDatabase({
   schema: appSchema,

@@ -131,6 +131,14 @@ _Avoid_: Login, lock screen, profile picker
 Closing the open **Profile** and going back to the **Profile choice**. A profile with a password then needs it again.
 _Avoid_: Lock, log out, sign out
 
+**Web app**:
+Money Tale opened in a browser or installed from it.
+_Avoid_: PWA, site
+
+**Desktop app**:
+Money Tale in its own window on a computer, holding its own data apart from the **Web app**.
+_Avoid_: Tauri app, native app
+
 **Backup**:
 One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot
@@ -139,8 +147,12 @@ _Avoid_: Export (the CSV of the matches is one), dump, snapshot
 A **Backup** that needs a password to read, made by a **Profile** that has one.
 _Avoid_: Encrypted backup, locked backup
 
+**Automatic backup**:
+The **Backup** that the **Desktop app** writes by itself, of the open **Profile** and into a folder of that profile. It is a **Protected backup** when the profile has a password.
+_Avoid_: Auto-save, sync
+
 **Safety copy**:
-The **Backup** of the current data that the app downloads just before it replaces that data, so that the replacing can be taken back.
+The **Backup** of the current data that the app saves just before it replaces that data, so that the replacing can be taken back. The **Web app** downloads it, and the **Desktop app** writes it into Downloads.
 _Avoid_: Rollback file
 
 **Budget**:

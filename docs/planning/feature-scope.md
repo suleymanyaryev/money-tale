@@ -20,15 +20,15 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Transactions, receipts, refunds, discounts, periods | Event budgets and event pages |
 | Transfers with fees, debts, corrections | Monthly budgets |
 | Entering by keyboard: the grid and the quick line | Recurring entries |
-| Search, edit, delete, change many at once | Automatic backup, a password on the backup |
+| Search, edit, delete, change many at once | Automatic backup in the web app, a password on the backup |
 | Price history | Saved reports and the other report extras |
-| Reports | The desktop, iOS and Android apps |
+| Reports | The iOS and Android apps |
 | Backup, restore, CSV export | |
 | Profiles, each with an optional password | |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
-The app shell (works offline, installs, light and dark theme) is already built.
+The app shell (works offline, installs, light and dark theme) is already built. So is the first version of the **Desktop app**, which is not part of version 1 (see [Other apps and the server](#other-apps-and-the-server)).
 
 ## How the app is used
 
@@ -588,7 +588,7 @@ Rules:
 - "Restore a backup" is also on the first start screen. After it the app opens with the file's data and main currency, without asking for a currency.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off. It never shows while the app is empty, which means no wallets and no transactions.
 - When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced, and it has no key, so that the Undo key is only ever Undo.
-- The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
+- The web app only downloads the file. The desktop app also writes one into a folder by itself (see [Other apps and the server](#other-apps-and-the-server)). Copying a file to another disk or a cloud drive is left to the user.
 - The CSV has one row per transaction, with names instead of ids. Only a receipt and a transfer keep their id, so that their rows can be put together. It cannot be restored from.
 - There is no "delete everything" button.
 
@@ -683,6 +683,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Scanning key | device | never in a backup |
 | Keep receipt photos | device | on by default |
 | Backup reminder days | device | 7 by default, or off |
+| Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen; the profile's own folder is inside it |
 
 Data settings travel in a backup and are restored. Device settings stay on the device.
 
@@ -715,9 +716,9 @@ Rules:
 - Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the profile choice, and after a profile is chosen it opens at the address the tab was given. A tab that the browser reopens or duplicates may come back unlocked; **Exit** is the sure way to lock.
 - **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, a command, and a button on the first start question and on the screen that says the data could not be opened.
 - Two tabs can have different profiles open.
-- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open.
+- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open. It keeps the profile's automatic backups on disk, and in the **Desktop app** the dialog says so.
 - The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
-- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
+- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy** and the automatic backup of the **Desktop app**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
 - Any profile can restore any backup. Restoring a protected backup asks for its password every time. After the restore the data is protected, or not, as the profile it is now in.
 
 ## Later versions
@@ -732,18 +733,18 @@ None of these changes what version 1 stores; each only adds to it.
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
 | Profiles | Unlocking with a passkey, locking after some idle minutes, adding or changing a password on an existing profile. |
-| Backup | Automatic backup to a chosen folder, a password on the file of a profile that has none, photos in the backup. |
+| Backup | Automatic backup to a chosen folder in the web app (the desktop app has it), a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |
 | Products | Barcode, shop article number, a brand list. |
 | Debts | Due dates, reminders, interest, repayment schedules, separate loans per person. |
 | Categories | More than two levels, a hand-made order, custom icons. |
 | Transactions | Time of day, a photo on a transaction with no receipt. |
-| Other apps | The desktop, iOS and Android apps, and a server for sync. See [Other apps and the server](#other-apps-and-the-server). |
+| Other apps | The iOS and Android apps, and a server for sync. See [Other apps and the server](#other-apps-and-the-server). |
 
 ### Other apps and the server
 
-Decided on 2026-12-27. Nothing here is built, and the desktop part still depends on a trial that has not been run. The work is tracked in issue #63.
+Decided on 2026-12-27. The first version of the desktop app is built. Nothing else here is. The work is tracked in issue #63.
 
 **Desktop app**
 
@@ -752,8 +753,64 @@ Decided on 2026-12-27. Nothing here is built, and the desktop part still depends
 - The web app stays the main app. The desktop app is a second shell around it, and the tests of the web app stay the ones that count.
 - First for macOS only, and only for the user's own use: no signing and no automatic update at first.
 - The data stays in the same kind of storage as in the browser. A real file on disk comes from the automatic backup to a chosen folder, not from the database itself.
-- This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens. The trial is not planned yet.
+- This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens.
 - The desktop app and the web app each hold their own data. Until sync is built, data moves between them with a backup file.
+
+**Desktop app: the trial**
+
+- The trial is the first work on the desktop app, in a pull request of its own. Nothing else is built until it has a result.
+- It gets its 20,000 transactions by restoring a backup file that the web app made from the data of the speed test.
+- It passes only when all of these hold in the built app, not in the dev window:
+  1. The database opens on the first start with the network off.
+  2. The data is there after quitting the app and after restarting the Mac.
+  3. The data is there after the app is built again and replaced.
+  4. Finding and scrolling with 20,000 transactions feel the same as in Chrome.
+  5. Restoring the backup of 20,000 transactions takes a time the user accepts.
+- "As fast as in the browser" means Chrome, where the user runs the web app, and it is judged by feel. Rough timings of both are written down with the result.
+- If the trial fails, the work stops and the user decides what comes next. The database as a file on disk changes `src/db` for both apps and gets its own design.
+- If the trial passes, its `src-tauri/` folder becomes the start of the desktop app, and the choice of storage is written as an ADR with the timings in it.
+- The trial was run on 2026-12-27. The database opened and kept its data, but some finds took about a second and fast scrolling was rougher than in Chrome. The user chose to keep the storage of the webview for now, since the automatic backup covers a loss (ADR 0007). The user did not ask for their own checks of the built app. A restart of the Mac and a start with Wi-Fi off were not checked.
+
+**Desktop app: the first version**
+
+- It is built, beside milestones 11 to 15, on backup and restore.
+- The first version makes the three files of the web app work: the backup, the safety copy and the CSV export.
+- The automatic backup to a chosen folder is in the first version too. The trial showed that the webview does not promise to keep the data, so a real file on disk has to exist from the first day.
+- The desktop app does not ask for lasting storage and has no line about it in the settings: inside the Tauri window the answer is always no.
+- "Back up now" and the CSV export open the system's save window. It proposes the same file name as the web app and opens in the folder macOS remembers. The save window has no folder setting of its own.
+- Cancel in the save window means nothing happened: no file, the date of the last backup unchanged, the reminder still due, and no message.
+- The safety copy is written straight to Downloads without a save window, because a cancelled window in the middle of a restore would leave no way back. It never replaces a file: when the name is taken, a number is added. If it cannot be written, the restore stops and nothing is changed.
+- After a restore that made a safety copy, the desktop app says where it is: "Backup restored. The data from before is in Downloads."
+- A backup to restore is chosen the same way as in the web app.
+- The desktop app has one window, and no way to open a second. It closes from every screen, also from the **Profile choice**.
+- The navigation keys keep their prefix (ADR 0005), so both apps have one set of keys.
+- A new version comes from building the app again and replacing it. The desktop app has no update prompt. A desktop app built from older code refuses a backup from a newer web app until it is built again.
+- The bundle identifier is `com.suleymanyaryev.moneytale` and is never changed: the data belongs to it, as the data of the web app belongs to its address.
+- The dev window holds its own data, apart from the built app, and writes its automatic backups into `Documents/MoneyTale-dev`.
+
+**Desktop app: the automatic backup**
+
+- The automatic backup exists only in the desktop app. The web app keeps its reminder.
+- It writes a backup of the open **Profile** 10 minutes after the last change, on **Exit**, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones. A profile that is not open gets none.
+- Each profile has a folder of its own, named after it, so the files are `Documents/MoneyTale/Main/money-tale-<date>.json`. A `/` in the name becomes `-`. When a folder of that name is there at the first automatic backup of a profile, it takes `Main 2`, then `Main 3`, and keeps it, so it never replaces or deletes the files of another. After a rename the next backup takes a new folder by the same rule, and the old one stays.
+- The automatic backup of a profile with a password is a **Protected backup** with that password, also while it is being written.
+- **Exit** hides the data at once and waits about 5 seconds at most. A backup that is not finished by then, or that fails, stays due until the profile is next opened.
+- Cmd+Q closes the window, so it writes too. Quitting from the Dock, logging out and shutting down do not. What they leave is written after the profile is next opened: ten minutes later, on **Exit**, or when the window is closed. A refresh starts the ten minutes again.
+- It keeps one file per day and replaces the file of the day on each run. It writes into `money-tale-unfinished.json` first and renames it, so a write that is cut off leaves the file of the day as it was. Of its own files it keeps the newest 30 of each profile, by the date in the name, and deletes the older ones.
+- Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the profile's folder is replaced by the automatic one of that day and counts among the 30.
+- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting, so each profile has its own choice, and a new profile starts with `Documents/MoneyTale`. Choosing another moves and deletes nothing in the old one. A chosen folder that is missing later is not made again.
+- The app keeps the right to write into a chosen folder after a restart, and also into folders chosen before it and to files chosen in the save window. Tauri's own plugin `persisted-scope` keeps it, on the Rust side.
+- When the folder is gone or cannot be written, the app says that the automatic backup failed, once each time the profile is opened. The settings show the time of the last automatic backup.
+- An automatic backup counts as the last backup, so the reminder stays quiet while automatic backups succeed and comes back when they have failed for longer than the reminder days.
+- Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the profile's folder. There is no button of its own for it.
+
+**Desktop app: the code**
+
+- The desktop app is a separate build with a flag. That build leaves out the service worker, the install manifest and the update prompt. The build of the web app stays as it is.
+- Every `@tauri-apps/*` import stays in `src/shared/desktop`, checked by dependency-cruiser, so no feature calls Tauri itself. A feature that differs in the desktop app reads the build's one constant, `isDesktopApp`.
+- The desktop app is checked by hand against the acceptance criteria of issue #63. Unit tests mock Tauri, and no test drives its window. `pnpm check` gets no Rust step.
+- Rust is installed with mise at a version set in `mise.toml`. The scripts are `pnpm desktop` and `pnpm desktop:build`.
+- The work comes as two pull requests: the trial, then the desktop build with the saving of files and the import rule.
 
 **Phone apps**
 
@@ -774,6 +831,5 @@ Decided on 2026-12-27. Nothing here is built, and the desktop part still depends
 **Not settled yet**
 
 - **Sync before the phone app:** a quick add on the phone is useful only when its entries reach the other devices. So sync and its document would have to come before the Swift app. Not confirmed.
-- **What only the desktop app does:** proposed are the automatic backup to a folder, saving files through the system's save window, and updates. Anything heavier, such as scanning on the device, needs a larger Rust side.
-- **When the desktop app starts:** proposed is after milestone 11, because data comes into the desktop app through backup and restore.
+- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Anything heavier, such as scanning on the device, needs a larger Rust side and is not decided.
 - **Rust shared between the desktop app, the server and Swift:** possible only for some sync designs, so it waits for the sync decision.

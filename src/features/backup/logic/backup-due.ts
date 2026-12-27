@@ -5,6 +5,15 @@ const aDay = 24 * 60 * 60 * 1000
 export const isOfferDue = (lastBackupAt: string | undefined, now: Date) =>
   lastBackupAt === undefined || now.getTime() - Date.parse(lastBackupAt) > aDay
 
+/** An app that lost its data is empty, and must not write that over a good file. */
+export const isAutomaticBackupDue = ({
+  changed,
+  holdsData,
+}: {
+  changed: boolean
+  holdsData: boolean
+}) => changed && holdsData
+
 export const defaultReminderDays = 7
 
 /** Four digits at most, which is past any use. */

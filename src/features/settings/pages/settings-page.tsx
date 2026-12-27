@@ -9,6 +9,7 @@ import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { useCommandStore } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { dateTimeText } from '@/shared/date/calendar-date'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
@@ -65,18 +66,24 @@ export function SettingsPage() {
                 <SettingRow name="Stored on this device since">
                   {createdAt && dateTimeText(createdAt)}
                 </SettingRow>
-                <SettingRow name="Protected from automatic clearing">
-                  <PersistedStatus persisted={persisted} />
-                </SettingRow>
-                {persisted === false && (
-                  <p className="text-sm text-muted">
-                    Browsers usually agree after you install Money Tale or use it regularly.
-                  </p>
+                {!isDesktopApp && (
+                  <>
+                    <SettingRow name="Protected from automatic clearing">
+                      <PersistedStatus persisted={persisted} />
+                    </SettingRow>
+                    {persisted === false && (
+                      <p className="text-sm text-muted">
+                        Browsers usually agree after you install Money Tale or use it regularly.
+                      </p>
+                    )}
+                  </>
                 )}
               </SettingGroup>
 
               <SettingGroup title="App">
-                <SettingRow name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</SettingRow>
+                {!isDesktopApp && (
+                  <SettingRow name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</SettingRow>
+                )}
                 <SettingRow name="Version">{__APP_VERSION__}</SettingRow>
               </SettingGroup>
 

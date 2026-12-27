@@ -20,6 +20,7 @@ import { AppShell } from './app-shell'
 // Stands for the dialog, at the moment it has restored a file.
 vi.mock('@/features/backup', () => ({
   useBackupCommands: () => {},
+  AutomaticBackupFailure: () => <p>The failed automatic backup</p>,
   DueBackupReminder: () => <p>The reminder</p>,
   RestoreBackup: ({ onRestored }: { onRestored: () => void }) => (
     <button type="button" onClick={onRestored}>
@@ -37,7 +38,16 @@ vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, f
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/profiles', () => ({ useProfileName: () => 'Real', exitProfile }))
-vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
+vi.mock('@/features/pwa', () => ({
+  UpdatePrompt: () => <p>The update prompt</p>,
+  usePwaCommands: () => {},
+}))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 vi.mock('@/features/theme', () => ({
   saveTheme: () => {},
   ThemeError: () => null,
@@ -65,6 +75,7 @@ vi.mock('@/db/use-live-query', () => ({
 beforeEach(() => {
   useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   useStored.setState({ settings: {} })
+  build.isDesktopApp = false
 })
 afterEach(cleanup)
 
@@ -409,6 +420,26 @@ it('starts the page over after a restore, and forgets what was just entered', as
 
   expect(field().value).toBe('')
   expect(forgetEntered).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['the web app', false, 1],
+  ['the desktop app', true, 0],
+])(
+  'offers an update only where the app can update itself: %s',
+  async (_, isDesktopApp, prompts) => {
+    build.isDesktopApp = isDesktopApp
+    await open('/')
+    expect(screen.queryAllByText('The update prompt')).toHaveLength(prompts)
+  },
+)
+
+it('has the message of a failed automatic backup on every page, after Undo', async () => {
+  await open('/items')
+  const failure = screen.getByText('The failed automatic backup')
+  // Undo stays the next Tab stop after the page.
+  const [undo] = screen.getAllByRole('status')
+  expect(undo!.compareDocumentPosition(failure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
 it('ends the sidebar with Exit and the name of the open profile, folded too', async () => {

@@ -1,0 +1,56 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Writes only a file or into a folder that was chosen in a window of the system, which gives the app the right to it and to the folders inside, also after a restart, the safety copy in Downloads, and the automatic backup in a folder of each profile inside its first folder. It also deletes old automatic backups, there and in a chosen folder. The window is closed by the page, once that backup is written.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy",
+    "dialog:allow-save",
+    "dialog:allow-open",
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [
+        { "path": "$DOWNLOAD/money-tale-*-before-restore*.json" },
+        { "path": "$DOCUMENT/MoneyTale/*" },
+        { "path": "$DOCUMENT/MoneyTale-dev/*" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [
+        { "path": "$DOCUMENT/MoneyTale" },
+        { "path": "$DOCUMENT/MoneyTale/*" },
+        { "path": "$DOCUMENT/MoneyTale-dev" },
+        { "path": "$DOCUMENT/MoneyTale-dev/*" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-write-text-file",
+      "allow": [
+        { "path": "$DOWNLOAD/money-tale-*-before-restore*.json" },
+        { "path": "$DOCUMENT/MoneyTale/*/money-tale-*.json" },
+        { "path": "$DOCUMENT/MoneyTale-dev/*/money-tale-*.json" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-rename",
+      "allow": [
+        { "path": "$DOCUMENT/MoneyTale/*/money-tale-*.json" },
+        { "path": "$DOCUMENT/MoneyTale-dev/*/money-tale-*.json" }
+      ]
+    },
+    {
+      "identifier": "fs:allow-read-dir",
+      "allow": [{ "path": "$DOCUMENT/MoneyTale/*" }, { "path": "$DOCUMENT/MoneyTale-dev/*" }]
+    },
+    {
+      "identifier": "fs:allow-remove",
+      "allow": [
+        { "path": "$DOCUMENT/MoneyTale/*/money-tale-????-??-??.json" },
+        { "path": "$DOCUMENT/MoneyTale-dev/*/money-tale-????-??-??.json" }
+      ]
+    }
+  ]
+}

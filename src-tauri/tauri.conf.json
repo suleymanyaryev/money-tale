@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Money Tale",
+  "version": "../package.json",
+  "identifier": "com.suleymanyaryev.moneytale",
+  "build": {
+    "beforeDevCommand": "pnpm dev --mode desktop --port 5183 --strictPort",
+    "devUrl": "http://localhost:5183",
+    "beforeBuildCommand": "pnpm build --mode desktop",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Money Tale",
+        "width": 1280,
+        "height": 800,
+        "backgroundThrottling": "disabled"
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["../public/icons/app-icon-rounded-512.png"]
+  }
+}

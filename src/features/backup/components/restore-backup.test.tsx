@@ -26,6 +26,16 @@ vi.mock('@/db/database', async () => {
 })
 const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: string) => void>())
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
+const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
+vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
+const writeToDownloads = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<string>>())
+vi.mock('@/shared/desktop/write-to-downloads', () => ({ writeToDownloads }))
 
 const evening = new Date(2026, 11, 20, 18, 4)
 const weekAgo = '2026-12-13T08:00:00.000Z'
@@ -68,6 +78,10 @@ beforeEach(async () => {
   })
   onRestored.mockReset()
   downloadFile.mockReset()
+  build.isDesktopApp = false
+  saveTextFile.mockReset()
+  writeToDownloads.mockReset()
+  writeToDownloads.mockImplementation((name) => Promise.resolve(name))
   useUndoStore.setState({ message: undefined })
   useRestore.setState({ waiting: undefined, restoring: false })
   render(<RestoreBackup onRestored={onRestored} />)
@@ -90,6 +104,20 @@ function choose(text: string) {
 const button = (name: string) => screen.findByRole('button', { name })
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 const press = async (name: string) => userEvent.click(await button(name))
+
+// WebKit forgets a field that only a script held, and then never says which file was chosen.
+it.each(['change', 'cancel'])(
+  'keeps the file field in the page while the file window is open, until %s',
+  (answer) => {
+    chooseBackup()
+    const picker = pickers.at(-1)!
+    expect(picker.isConnected).toBe(true)
+
+    Object.defineProperty(picker, 'files', { value: [new File([file], 'backup.json')] })
+    picker.dispatchEvent(new Event(answer))
+    expect(picker.isConnected).toBe(false)
+  },
+)
 
 it('shows what is in the chosen file, and changes nothing until Restore', async () => {
   await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
@@ -208,6 +236,54 @@ it('replaces nothing when the safety copy fails', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(heard).not.toHaveBeenCalled()
   channel.close()
+})
+
+it('writes the safety copy into Downloads in the desktop app, and says where it is', async () => {
+  build.isDesktopApp = true
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain(
+    'A safety copy of the data you have now is saved in Downloads first.',
+  )
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).toHaveBeenCalledOnce()
+  const [name, copy] = writeToDownloads.mock.calls[0]!
+  expect(name).toBe('money-tale-2026-12-20-before-restore.json')
+  expect(JSON.parse(copy)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
+  expect(saveTextFile).not.toHaveBeenCalled()
+  expect(downloadFile).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['From the file'])
+  expect(useUndoStore.getState().message).toEqual({
+    text: 'Backup restored. The data from before is in Downloads.',
+  })
+})
+
+it('names no file in the desktop app when it was empty', async () => {
+  build.isDesktopApp = true
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['From the file'])
+  expect(useUndoStore.getState().message).toEqual({ text: 'Backup restored.' })
+})
+
+it('replaces nothing in the desktop app when the safety copy cannot be written', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  build.isDesktopApp = true
+  writeToDownloads.mockRejectedValue(new Error('No space left on device'))
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(await walletNames()).toEqual(['Here'])
+  expect(useUndoStore.getState().message?.text).toBe('Could not restore. Nothing was changed.')
+  expect(onRestored).not.toHaveBeenCalled()
 })
 
 it('restores once, however often it is asked while it works', async () => {
@@ -353,4 +429,35 @@ it('does not come back when it is cancelled while the password is being tried', 
   // Longer than the key takes to make.
   await new Promise((resolve) => setTimeout(resolve, 500))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('protects the safety copy in Downloads for a profile with a password', async () => {
+  build.isDesktopApp = true
+  setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt: lock.salt } })
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  const [, copy] = writeToDownloads.mock.calls[0]!
+  expect(copy).not.toContain('Here')
+  const protectedCopy = readProtectedBackup(copy) as Parameters<typeof openProtectedBackup>[0]
+  const opened = await openProtectedBackup(protectedCopy, 'sesame')
+  expect(JSON.parse(opened!)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
+  expect(await walletNames()).toEqual(['From the file'])
+})
+
+it('writes and replaces nothing in the desktop app once the tab no longer knows its profile', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  build.isDesktopApp = true
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await button('Restore')
+  clearTabProfile()
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['Here'])
+  expect(useUndoStore.getState().message?.text).toBe('Could not restore. Nothing was changed.')
 })

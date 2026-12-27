@@ -1,5 +1,6 @@
 import { sql } from 'kysely'
 import type { Backup, BackupData } from '@/shared/backup/backup'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { db, powerSync } from './database'
 import { openKey } from './header-uses'
 import { migrations, readVersion, runMigrations, setMeta } from './migrations'
@@ -23,20 +24,32 @@ export const latestVersion = migrations.at(-1)!.version
 
 const lastBackupKey = 'last-backup-at'
 const changedKey = 'changed-since-backup'
+const lastAutomaticBackupKey = 'last-automatic-backup-at'
+const automaticChangedKey = 'changed-since-automatic-backup'
 const reminderDaysKey = 'backup-reminder-days'
+const backupFolderKey = 'automatic-backup-folder'
+const takenFolderKey = 'automatic-backup-taken-folder'
+
+// The automatic mark while its file is being written. It counts as on, as anything but '0' does.
+const writing = 'writing'
 
 /**
- * One write reads the tables and turns the flag off, so the file is one moment of the data, and a
- * change that the file lacks is noted again after it.
+ * One write reads the tables and sets the flag, so the file is one moment of the data, and a
+ * change that the file lacks is noted again after it. An automatic backup turns no flag off until
+ * its file is written, so that it is still due if the app ends during the write.
  */
-export function takeBackupData() {
+export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
   return powerSync.writeTransaction(async (tx) => {
     const tables: BackupData['tables'] = {}
     for (const { viewName } of backupTables) {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
     const wasChanged = (await readSetting(tx, changedKey)) === '1'
-    await writeSetting(tx, changedKey, '0')
+    if (kind === 'manual') {
+      await writeSetting(tx, changedKey, '0')
+    } else {
+      await writeSetting(tx, automaticChangedKey, writing)
+    }
     return { databaseVersion: await readVersion(tx), tables, wasChanged }
   })
 }
@@ -44,6 +57,18 @@ export function takeBackupData() {
 export const noteChange = () => saveSetting(changedKey, '1')
 
 export const saveLastBackup = (madeAt: string) => saveSetting(lastBackupKey, madeAt)
+
+export const saveLastAutomaticBackup = (madeAt: string) =>
+  powerSync.writeTransaction(async (tx) => {
+    await writeSetting(tx, lastAutomaticBackupKey, madeAt)
+    await writeSetting(tx, lastBackupKey, madeAt)
+    // A change or a restore since the data was read has set the mark again.
+    if ((await readSetting(tx, automaticChangedKey)) !== writing) {
+      return
+    }
+    await writeSetting(tx, automaticChangedKey, '0')
+    await writeSetting(tx, changedKey, '0')
+  })
 
 /**
  * A write to a table that a backup holds is a change since the last backup. `app_meta` is written
@@ -54,7 +79,12 @@ export function watchForChanges() {
     {
       onChange: async ({ changedTables }) => {
         if (changedTables.every((name) => !name.endsWith('local_app_meta'))) {
-          await noteChange()
+          await powerSync.writeTransaction(async (tx) => {
+            await writeSetting(tx, changedKey, '1')
+            if (isDesktopApp) {
+              await writeSetting(tx, automaticChangedKey, '1')
+            }
+          })
         }
       },
     },
@@ -66,6 +96,14 @@ export function watchForChanges() {
       // It reports the writes of 30 ms as one by default, and one of them may be a restore.
       throttleMs: 0,
     },
+  )
+}
+
+/** A restore counts here, as the restored data has to reach the automatic backup too. */
+export function onDataChange(listener: () => void) {
+  return powerSync.onChangeWithCallback(
+    { onChange: listener },
+    { tables: backupTables.map(({ name }) => name) },
   )
 }
 
@@ -96,6 +134,9 @@ export function restoreBackup({ databaseVersion, createdAt, tables }: Backup, li
 
     await writeSetting(tx, lastBackupKey, createdAt)
     await writeSetting(tx, changedKey, '0')
+    if (isDesktopApp) {
+      await writeSetting(tx, automaticChangedKey, '1')
+    }
     for (const key of forgotten) {
       await tx.execute('DELETE FROM settings WHERE id = ?', [key])
     }
@@ -114,5 +155,23 @@ export const reminderQuery = db.selectNoFrom([
   metaQuery('created_at').as('createdAt'),
   sql<number>`EXISTS (${sql.raw(userRows)})`.as('holdsData'),
 ])
+
+export const lastAutomaticBackupQuery = settingQuery(lastAutomaticBackupKey)
+
+export const backupFolderQuery = settingQuery(backupFolderKey)
+export const saveBackupFolder = (folder: string) => saveSetting(backupFolderKey, folder)
+
+export const readAutomaticBackupState = async () => ({
+  // Data from before the first automatic backup has no mark yet, and is in no file.
+  changed: (await readSetting(powerSync, automaticChangedKey)) !== '0',
+  lastAutomaticBackupAt: await readSetting(powerSync, lastAutomaticBackupKey),
+  chosenFolder: await readSetting(powerSync, backupFolderKey),
+  holdsData: !(await holdsNoData()),
+})
+
+/** The folder of the profile inside the backup folder, as the `backup` feature writes it. */
+export const takenFolderQuery = settingQuery(takenFolderKey)
+export const readTakenFolder = () => readSetting(powerSync, takenFolderKey)
+export const saveTakenFolder = (taken: string) => saveSetting(takenFolderKey, taken)
 
 export const readLastBackup = () => readSetting(powerSync, lastBackupKey)

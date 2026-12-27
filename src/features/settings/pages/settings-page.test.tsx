@@ -16,14 +16,23 @@ vi.mock('@/features/currencies', () => ({
 vi.mock('@/features/pwa', () => ({
   requestPersistentStorage: () => {},
   usePwa: () => false,
-  useStorage: () => true,
+  useStorage: () => false,
 }))
 vi.mock('@/features/theme', () => ({
   themes: ['system', 'light', 'dark'],
   useThemeChoice: () => ({ theme: 'system', saving: false, choose: () => {} }),
 }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  build.isDesktopApp = false
+})
 
 function WithPaneKeys() {
   usePaneCommands()
@@ -67,4 +76,23 @@ it('has one row for the keys, with a button, and no list', () => {
   )
   expect(screen.queryByText('Go to pane 2')).toBeNull()
   expect(screen.queryByText(/is the prefix/)).toBeNull()
+})
+
+it('says in the web app whether the data is protected and the app works offline', () => {
+  render(<SettingsPage />)
+  expect(screen.getByText('Protected from automatic clearing')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Ask again/ })).toBeTruthy()
+  expect(screen.getByText('Works offline')).toBeTruthy()
+  expect(screen.getByText('Version')).toBeTruthy()
+})
+
+it('leaves the browser storage and offline lines out of the desktop app, and keeps the version', () => {
+  build.isDesktopApp = true
+  render(<SettingsPage />)
+  expect(screen.queryByText('Protected from automatic clearing')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ask again/ })).toBeNull()
+  expect(screen.queryByText(/Browsers usually agree/)).toBeNull()
+  expect(screen.queryByText('Works offline')).toBeNull()
+  expect(screen.getByText('Stored on this device since')).toBeTruthy()
+  expect(screen.getByText('Version')).toBeTruthy()
 })

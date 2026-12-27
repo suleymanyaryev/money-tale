@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { watchForChanges } from '@/db/backup'
 import { openDatabase } from '@/db/database'
+import { DatabaseTooNewError } from '@/db/migrations'
 import { exitProfile } from '@/features/profiles'
 import { useApplyTheme } from '@/features/theme'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { DataNotOpened } from '@/shared/ui/data-not-opened'
 
-type State = { status: 'opening' | 'slow' | 'ready' } | { status: 'failed'; message: string }
+type State =
+  { status: 'opening' | 'slow' | 'ready' } | { status: 'failed'; message: string; tooNew: boolean }
 
 /** Shows the app once the database is open, so no page has to handle a missing database. */
 export function DatabaseGate({ children }: { children: ReactNode }) {
@@ -29,7 +32,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
           console.error('Could not open the database', error)
           const message = error instanceof Error ? error.message : String(error)
           if (active) {
-            setState({ status: 'failed', message })
+            setState({ status: 'failed', message, tooNew: error instanceof DatabaseTooNewError })
           }
         },
       )
@@ -48,7 +51,13 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     return null
   }
   if (state.status === 'failed') {
-    return <DataNotOpened message={state.message} onExit={exitProfile} />
+    return (
+      <DataNotOpened
+        message={state.message}
+        needsNewerBuild={isDesktopApp && state.tooNew}
+        onExit={exitProfile}
+      />
+    )
   }
   return (
     <div className="grid h-full place-content-center p-6 text-center">

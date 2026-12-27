@@ -2,13 +2,25 @@ import { open, search, setUpPage, stored, tearDownPage } from './search-page-set
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCommandStore } from '@/shared/commands/commands'
+import { useUndoStore } from '@/shared/undo/undo-store'
 
 const downloadFile = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
+const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
+vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
 
 beforeEach(() => {
   setUpPage()
   downloadFile.mockReset()
+  build.isDesktopApp = false
+  saveTextFile.mockReset()
+  useUndoStore.setState({ message: undefined })
   useCommandStore.setState({ paletteOpen: false })
 })
 afterEach(tearDownPage)
@@ -64,6 +76,38 @@ describe('the CSV file of the matches', () => {
     await openPalette(user)
     await user.click(offered()!)
     await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce())
+  })
+
+  it.each([
+    ['Save', true],
+    ['Cancel', false],
+  ])(
+    'goes through the save window of the desktop app, with no message after %s',
+    async (_, saved) => {
+      build.isDesktopApp = true
+      saveTextFile.mockResolvedValue(saved)
+      stored.readCsvRows.mockResolvedValue([])
+      const { user } = await search('airport')
+      await user.click(await screen.findByRole('button', { name: 'CSV' }))
+
+      await waitFor(() => expect(saveTextFile).toHaveBeenCalledOnce())
+      const [name, text] = saveTextFile.mock.calls[0]!
+      expect(name).toMatch(/^money-tale-transactions-\d{4}-\d{2}-\d{2}\.csv$/)
+      expect(text.codePointAt(0)).toBe(0xfe_ff)
+      expect(downloadFile).not.toHaveBeenCalled()
+      expect(useUndoStore.getState().message).toBeUndefined()
+    },
+  )
+
+  it('says so when the file cannot be written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    build.isDesktopApp = true
+    saveTextFile.mockRejectedValue(new Error('No space left on device'))
+    stored.readCsvRows.mockResolvedValue([])
+    const { user } = await search('airport')
+    await user.click(await screen.findByRole('button', { name: 'CSV' }))
+
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not export.'))
   })
 
   it('is not offered on another page, where the search has gone', async () => {

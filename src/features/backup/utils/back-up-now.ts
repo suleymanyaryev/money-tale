@@ -1,31 +1,42 @@
-import { noteChange, saveLastBackup, takeBackupData } from '@/db/backup'
+import { noteChange, saveLastAutomaticBackup, saveLastBackup, takeBackupData } from '@/db/backup'
 import { calendarDate } from '@/shared/date/calendar-date'
-import { downloadFile } from '@/shared/download/download-file'
+import { saveFile } from '@/shared/download/save-file'
 import { protectBackup } from '@/shared/password/protected-backup'
-import { tabProfile } from '@/shared/profile/tab-profile'
+import { tabProfile, type TabProfile } from '@/shared/profile/tab-profile'
 import { attempt } from '@/shared/undo/undo-actions'
 import { backupFileName, backupText } from '../logic/backup-file'
 
-export const backUpNow = () => attempt('Could not back up', () => downloadBackup(backupFileName))
+export const backUpNow = () =>
+  attempt('Could not back up', async () => {
+    await saveBackup(backupFileName, saveFile)
+  })
 
-/** The app cannot know whether the file was kept, so starting the download counts as the backup. */
-export async function downloadBackup(fileName: (today: string) => string) {
-  // Read before anything is awaited. A tab that no longer knows its profile must download nothing,
-  // not a readable file of one with a password.
-  const { encryption } = tabProfile()!
-  const { wasChanged, ...data } = await takeBackupData()
+export async function saveBackup(
+  fileName: (today: string) => string,
+  save: typeof saveFile,
+  // The profile is read before anything is awaited. A tab that no longer knows it must write
+  // nothing, not a readable file of one with a password.
+  {
+    kind = 'manual',
+    profile = tabProfile(),
+  }: { kind?: 'manual' | 'automatic'; profile?: TabProfile } = {},
+) {
+  const { encryption } = profile!
+  const { wasChanged, ...data } = await takeBackupData(kind)
   const now = new Date()
   const createdAt = now.toISOString()
+  let saved = false
   try {
     const readable = backupText(data, { appVersion: __APP_VERSION__, createdAt })
     const text = encryption ? await protectBackup(readable, encryption) : readable
-    downloadFile(fileName(calendarDate(now)), text, 'application/json')
-  } catch (error) {
-    // There is no file, so what had changed is still in none.
-    if (wasChanged) {
+    saved = await save(fileName(calendarDate(now)), text, 'application/json')
+  } finally {
+    // Without a file, what had changed is still in none.
+    if (!saved && wasChanged && kind === 'manual') {
       await noteChange()
     }
-    throw error
   }
-  await saveLastBackup(createdAt)
+  if (saved) {
+    await (kind === 'automatic' ? saveLastAutomaticBackup : saveLastBackup)(createdAt)
+  }
 }
