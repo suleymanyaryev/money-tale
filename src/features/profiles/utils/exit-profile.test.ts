@@ -2,9 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setWaitForWrites } from '@/shared/profile/pending-writes'
 import { setTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { exitProfile, tellTabsToExit } from './exit-profile'
+import { profileOfTab } from './open-profile'
 
 const assign = vi.fn<(address: string) => void>()
 const real = { id: 'real', file: 'real.db' }
+const listed = [
+  { ...real, name: 'Real' },
+  { id: 'testing', name: 'Testing', file: 'testing.db' },
+]
 
 /** Another tab of the app, with what it has heard. */
 let other: BroadcastChannel
@@ -14,6 +19,7 @@ beforeEach(() => {
   assign.mockReset()
   vi.stubGlobal('location', { assign })
   setWaitForWrites(() => Promise.resolve())
+  localStorage.setItem('profiles', JSON.stringify({ profiles: listed }))
   setTabProfile(real)
   heard = []
   other = new BroadcastChannel('money-tale-exit')
@@ -24,6 +30,7 @@ beforeEach(() => {
 afterEach(() => {
   other.close()
   sessionStorage.clear()
+  localStorage.clear()
   document.body.hidden = false
   vi.unstubAllGlobals()
 })
@@ -84,4 +91,21 @@ it('tells the tabs of any profile to leave it, from a tab with none open', async
   await vi.waitFor(() => expect(heard).toEqual(['testing']))
   await aWhile()
   expect(assign).not.toHaveBeenCalled()
+})
+
+it('leaves nothing open in a tab that never heard of the exit', () => {
+  // What a tab that the browser discarded wakes with: all that it kept, and no message.
+  const kept = sessionStorage.getItem('profile')!
+  expect(profileOfTab()?.id).toBe('real')
+
+  tellTabsToExit('real')
+
+  sessionStorage.setItem('profile', kept)
+  expect(profileOfTab()).toBeUndefined()
+})
+
+it('keeps the profile open in a tab of one that was not exited', () => {
+  tellTabsToExit('testing')
+
+  expect(profileOfTab()?.id).toBe('real')
 })

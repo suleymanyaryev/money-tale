@@ -3,18 +3,28 @@ import preview from '../../../../.storybook/preview'
 import { ProfileChoice } from './profile-choice'
 
 const main = { id: 'main', name: 'Main', file: 'money-tale.db' }
+const real = {
+  id: 'real',
+  name: 'Real',
+  file: 'real.db',
+  password: { version: 1 as const, salt: '00', check: '00' },
+}
+const testing = { id: 'testing', name: 'Testing', file: 'testing.db' }
 
 const meta = preview.meta({
   component: ProfileChoice,
   parameters: { layout: 'fullscreen' },
-  args: { profiles: [main], onOpen: fn(), onRename: fn(), onNew: fn() },
+  args: {
+    profiles: [main],
+    onOpen: fn(),
+    onPassword: fn(() => Promise.resolve(false)),
+    onRename: fn(),
+    onNew: fn(),
+    onDelete: fn(() => Promise.resolve(true)),
+  },
 })
 
-const several = [
-  main,
-  { id: 'real', name: 'Real', file: 'real.db' },
-  { id: 'testing', name: 'Testing', file: 'testing.db' },
-]
+const several = [main, real, testing]
 
 type Play = { canvasElement: HTMLElement; userEvent: ReturnType<typeof UserEvent.setup> }
 
@@ -28,6 +38,23 @@ async function openMenu({ canvasElement, userEvent }: Play) {
 export const OneProfile = meta.story()
 
 export const Several = meta.story({ args: { profiles: several, lastOpened: 'real' } })
+
+export const PasswordAsked = meta.story({
+  args: { profiles: several, lastOpened: 'real' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Real/ }))
+    await expect(canvas.getByLabelText('Password')).toHaveFocus()
+  },
+})
+
+export const WrongPassword = meta.story({
+  args: { profiles: several, lastOpened: 'real' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Real/ }))
+    await userEvent.type(canvas.getByLabelText('Password'), 'sesame{Enter}')
+    await expect(await canvas.findByText('Wrong password. Nothing was opened.')).toBeVisible()
+  },
+})
 
 export const RowMenu = meta.story({
   args: { profiles: several },

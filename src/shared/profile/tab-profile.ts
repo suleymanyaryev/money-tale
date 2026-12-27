@@ -6,6 +6,10 @@ export interface TabProfile {
   id: string
   /** Kept here too, as the database is created before anything can be asked. */
   file: string
+  /** For a profile with a password: what its database is opened with. */
+  key?: string
+  /** The exit stamp of the profile, as it was when the tab opened it. */
+  stamp?: string
 }
 
 const key = 'profile'

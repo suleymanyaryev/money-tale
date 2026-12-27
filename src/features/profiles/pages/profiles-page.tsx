@@ -3,7 +3,8 @@ import { DataNotOpened } from '@/shared/ui/data-not-opened'
 import { NewProfile } from '../components/new-profile'
 import { ProfileChoice } from '../components/profile-choice'
 import { useProfileList } from '../hooks/use-profile-list'
-import { createProfile, openProfile } from '../utils/open-profile'
+import { deleteProfile } from '../utils/delete-profile'
+import { createProfile, openProfile, openWithPassword } from '../utils/open-profile'
 import { renameProfile } from '../utils/rename-profile'
 
 /** What a tab with no open profile shows. */
@@ -33,8 +34,10 @@ export function ProfilesPage() {
       profiles={list.profiles}
       lastOpened={list.lastOpened}
       onOpen={openProfile}
+      onPassword={openWithPassword}
       onRename={renameProfile}
       onNew={() => setAdding(true)}
+      onDelete={deleteProfile}
     />
   )
 }

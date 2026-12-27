@@ -29,3 +29,30 @@ export const TakenName = meta.story({
     await expect(args.onCreate).not.toHaveBeenCalled()
   },
 })
+
+export const WithPassword = meta.story({
+  args: { takenNames: ['Main'], onCancel: fn() },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Protect with a password' }))
+    await expect(canvas.getByLabelText('Password again')).toBeVisible()
+  },
+})
+
+export const NoPasswordTyped = meta.story({
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Protect with a password' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
+    await expect(await canvas.findByText('Type a password, or untick the box')).toBeVisible()
+    await expect(args.onCreate).not.toHaveBeenCalled()
+  },
+})
+
+export const PasswordsDiffer = meta.story({
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Protect with a password' }))
+    await userEvent.type(canvas.getByLabelText('Password'), 'sesame')
+    await userEvent.type(canvas.getByLabelText('Password again'), 'sesam{Enter}')
+    await expect(await canvas.findByText('The passwords differ')).toBeVisible()
+    await expect(args.onCreate).not.toHaveBeenCalled()
+  },
+})

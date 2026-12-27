@@ -23,6 +23,8 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 `src/main.tsx` asks which profile the tab has open. With one, it loads `src/open-app.tsx`, the router and every page behind it. With none, it mounts `ProfilesPage`. The database is created when `src/db/database.ts` loads, from the file of the open profile, so nothing that `main.tsx` imports statically may reach that file, also not through a feature's `index.ts`. The profile choice reads a profile's files through `src/db/profile-files.ts`, which does not import it. For the same reason **Exit** does not import the database: `database.ts` says in `shared/profile` how to wait for its writes, and Exit waits for them before it leaves the page.
 
+A tab with a profile open holds a Web Lock of that profile until its page is gone, and `main.tsx` takes it before it loads the app. Deleting a profile removes its files only once it holds that lock alone. A removal that succeeds would not say that every tab has left: an idle tab holds no file, and in WebKit its next write makes a removed file again.
+
 ## Features
 
 A feature is one folder in `src/features`. Today there are twelve, and they are small. Each later milestone adds its own.
@@ -105,6 +107,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, the pill that shows the key of a button, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/profile`: the profile that the tab has open, which `db` and the `profiles` feature both read, and the wait for the database's writes, which `db` gives and Exit uses
+- `shared/password`: how a password is stretched into the key of a database and how a wrong one is told, which the `profiles` feature uses and protected backups will
 - `shared/names`: a name that was typed and that its list does not have yet, and a name written as one word with `_`
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it

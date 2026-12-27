@@ -443,6 +443,231 @@ test('does not bring the profile back with Back after an exit', async ({
   await context.close()
 })
 
+/** Makes the first profile of the device, "Main", with a password. */
+async function createProtected(page: Page, password: string) {
+  await expect(page.getByLabel('Name')).toBeFocused()
+  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Password again').fill(password)
+  const reloaded = page.waitForEvent('load')
+  await page.keyboard.press('Enter')
+  await reloaded
+  await page.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(heading(page, 'Wallets')).toBeVisible()
+}
+
+const passwordField = (page: Page) => page.getByLabel('Password', { exact: true })
+const lockedRow = (page: Page, name: string) =>
+  page.getByRole('button', { name: `${name} Has a password`, exact: true })
+const wrongPassword = (page: Page) => page.getByText('Wrong password. Nothing was opened.')
+
+/** From the profile choice, where "Main" has the focus. */
+async function openWithPassword(page: Page) {
+  await expect(lockedRow(page, 'Main')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(passwordField(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await reloadByEnter(page)
+}
+
+/** Every file that the browser keeps for the app, with its bytes as text. */
+const storedFiles = (page: Page) =>
+  page.evaluate(async () => {
+    const files: { path: string; text: string }[] = []
+    const read = async (folder: FileSystemDirectoryHandle, path: string) => {
+      for await (const handle of folder.values()) {
+        if (handle.kind === 'directory') {
+          await read(handle, `${path}${handle.name}/`)
+        } else {
+          const file = await handle.getFile()
+          const text = new TextDecoder('latin1').decode(await file.arrayBuffer())
+          files.push({ path: path + handle.name, text })
+        }
+      }
+    }
+    await read(await navigator.storage.getDirectory(), '')
+    return files
+  })
+
+async function holding(page: Page, text: string) {
+  const files = await storedFiles(page)
+  return files.filter((file) => file.text.includes(text)).map((file) => file.path)
+}
+
+async function addWalletAndNote(page: Page, wallet: string, note: string) {
+  await addWallet(page, wallet)
+  await prefix(page, 't')
+  await enterLine(page, `/taxi 30 ; ${note}`)
+}
+
+test('keeps the data of a profile with a password unreadable in the storage', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.url)
+  await createProtected(page, 'open sesame')
+  await addWalletAndNote(page, 'Secret wallet', 'secret note')
+  await page.reload()
+  await expect(page.getByText('secret note').first()).toBeVisible()
+
+  const { list, open } = await kept(page)
+  const [profile] = list!.profiles
+  const { key } = JSON.parse(open!) as { key: string }
+  // The file is there and holds something.
+  const files = await storedFiles(page)
+  expect(files.find(({ path }) => path === profile!.file)!.text.length).toBeGreaterThan(4096)
+  for (const text of ['Secret wallet', 'secret note', 'SQLite format 3', 'open sesame', key]) {
+    expect(await holding(page, text), text).toEqual([])
+  }
+  const stored = await page.evaluate(() => localStorage.getItem('profiles')!)
+  expect(stored).not.toContain('open sesame')
+  expect(stored).not.toContain(key)
+
+  // The same search finds what is in a profile with no password, which is opened with no key.
+  await exitMain(page)
+  await createTesting(page)
+  await page.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(page.getByText('No wallets yet')).toBeVisible()
+  await addWalletAndNote(page, 'Plain wallet', 'plain note')
+  const { list: both } = await kept(page)
+  const testing = both!.profiles[1]!
+  expect(await holding(page, 'Plain wallet')).not.toEqual([])
+  expect(await holding(page, 'plain note')).not.toEqual([])
+  expect(await holding(page, 'SQLite format 3')).toContain(testing.file)
+  expect(await holding(page, 'SQLite format 3')).not.toContain(profile!.file)
+})
+
+test('asks for the password, opens nothing for a wrong one, and stays in over a refresh', async ({
+  page,
+  context,
+  app,
+}) => {
+  await page.goto(app.url)
+  await expect(page.getByLabel('Name')).toBeFocused()
+  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
+  await expect(page.getByText('A forgotten password loses the data.')).toBeVisible()
+  await passwordField(page).fill('sesame')
+  await page.getByLabel('Password again').fill('sesam')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The passwords differ')).toBeVisible()
+  expect(await kept(page)).toEqual({ list: null, open: null, files: [] })
+
+  await page.reload()
+  await createProtected(page, 'sesame')
+  await addWallet(page, 'Cash')
+
+  const other = await context.newPage()
+  const asked: string[] = []
+  other.on('request', (request) => {
+    asked.push(request.url())
+  })
+  await other.goto(`${app.url}/wallets`)
+  await expect(lockedRow(other, 'Main')).toBeFocused()
+  await other.keyboard.press('Enter')
+  await expect(passwordField(other)).toBeFocused()
+  await other.keyboard.press('Escape')
+  await expect(passwordField(other)).toBeHidden()
+  await expect(lockedRow(other, 'Main')).toBeFocused()
+
+  await other.keyboard.press('Enter')
+  await expect(passwordField(other)).toBeFocused()
+  // No limit on tries.
+  for (const password of ['open', 'Sesame', 'sesame ']) {
+    await other.keyboard.type(password)
+    await other.keyboard.press('Enter')
+    await expect(wrongPassword(other)).toBeVisible()
+    await expect(passwordField(other)).toBeFocused()
+    await expect(passwordField(other)).toHaveValue(password)
+    expect(
+      await passwordField(other).evaluate((field: HTMLInputElement) =>
+        field.value.slice(field.selectionStart!, field.selectionEnd!),
+      ),
+    ).toBe(password)
+  }
+  expect(asked.filter((url) => /open-app|sqlite|SQLite/.test(url))).toEqual([])
+  expect(other.workers()).toEqual([])
+  expect(await kept(other)).toMatchObject({ open: null })
+
+  await other.keyboard.type('sesame')
+  await reloadByEnter(other)
+  await expect(wallet(other, 'Cash')).toBeVisible()
+  // A second tab shows what the first one changes.
+  await addWallet(page, 'Card')
+  await expect(wallet(other, 'Card')).toBeVisible()
+
+  await other.reload()
+  await expect(wallet(other, 'Card')).toBeVisible()
+  await page.reload()
+  await expect(wallet(page, 'Card')).toBeVisible()
+
+  await exitMain(page)
+  await expect(heading(other, 'Choose a profile')).toBeVisible()
+  await page.reload()
+  await openWithPassword(page)
+  await expect(heading(page, 'Wallets')).toBeHidden()
+})
+
+test('leaves no tab unlocked that missed the exit', async ({ page, context, app }) => {
+  await page.goto(app.url)
+  await createProtected(page, 'sesame')
+  await addWallet(page, 'Cash')
+
+  const discarded = await context.newPage()
+  await discarded.goto(`${app.url}/wallets`)
+  await openWithPassword(discarded)
+  await expect(wallet(discarded, 'Cash')).toBeVisible()
+  // As a tab that the browser discards to save memory: it keeps its storage, and none of its code
+  // runs to hear of the exit.
+  await discarded.goto(`${app.url}/icons/app-icon-rounded-192.png`)
+
+  await exitMain(page)
+  await openWithPassword(page)
+  await expect(heading(page, 'Transactions')).toBeVisible()
+
+  // Waking, it loads again from what it kept.
+  await discarded.goto(`${app.url}/wallets`)
+  await expect(heading(discarded, 'Choose a profile')).toBeVisible()
+  expect(address(discarded)).toBe('/')
+  expect(await kept(discarded)).toMatchObject({ open: null })
+
+  // The tab that opened it after the exit stays in.
+  await page.reload()
+  await expect(heading(page, 'Transactions')).toBeVisible()
+})
+
+test('makes and opens a profile with a password with no connection', async ({ page, app }) => {
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await page.goto(`${app.url}/settings`)
+  await expect(page.getByText('Works offline').locator('xpath=following-sibling::span')).toHaveText(
+    'Yes',
+    { timeout: 20_000 },
+  )
+  await app.stop()
+  await expect(fetch(app.url)).rejects.toThrow()
+
+  await exitMain(page)
+  await page.getByRole('button', { name: 'New profile' }).click()
+  await page.getByLabel('Name').fill('Real')
+  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
+  await passwordField(page).fill('sesame')
+  await page.getByLabel('Password again').fill('sesame')
+  await reloadByEnter(page)
+  await page.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(heading(page, 'Wallets')).toBeVisible()
+  await addWalletAndNote(page, 'Cash', 'entered offline')
+
+  await page.reload()
+  await expect(page.getByText('entered offline').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Exit Real', exact: true }).click()
+  await expect(lockedRow(page, 'Real')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(passwordField(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await reloadByEnter(page)
+  await expect(page.getByText('entered offline').first()).toBeVisible()
+})
+
 /** WebKit goes on to a button with Alt held. */
 const toNextButton = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
 
@@ -538,4 +763,243 @@ test('renames "Main" in its row, and a tab that has it open shows the new name',
   await expect(wallet(other, 'Cash')).toBeVisible()
   await openPhoneSettings(other)
   await expect(profileGroup(other)).toContainText('Home')
+})
+
+/** The files in the browser's storage that belong to this database. */
+async function filesOf(page: Page, file: string) {
+  const { files } = await kept(page)
+  return files.filter((name) => name.startsWith(file))
+}
+
+const nameToConfirm = (page: Page) => page.getByRole('textbox', { name: /to confirm/ })
+const deleteButton = (page: Page) => page.getByRole('button', { name: 'Delete', exact: true })
+const namedButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+/** By keyboard, from the profile's row. */
+async function askToDelete(page: Page, name: string, row = namedButton(page, name)) {
+  await row.focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: `Actions for ${name}` })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Delete…' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: `Delete “${name}”?` })).toBeVisible()
+  await expect(nameToConfirm(page)).toBeFocused()
+}
+
+test('deletes a profile that a second tab has open, and leaves the other one as it was', async ({
+  page,
+  context,
+  app,
+}) => {
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await addWallet(page, 'Cash')
+
+  const other = await context.newPage()
+  await other.goto(`${app.url}/wallets`)
+  await createTesting(other)
+  await other.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(other.getByText('No wallets yet')).toBeVisible()
+  await addWallet(other, 'Card')
+
+  await exitMain(page)
+  const { list } = await kept(page)
+  const [main, testing] = list!.profiles
+  expect(await filesOf(page, testing!.file)).toContain(testing!.file)
+
+  await askToDelete(page, 'Testing')
+  await expect(page.getByRole('dialog')).toContainText(
+    'Everything in this profile is deleted from this device. This cannot be undone.',
+  )
+  await expect(deleteButton(page)).toBeDisabled()
+  for (const part of ['testing', 'Test']) {
+    await nameToConfirm(page).fill(part)
+    await expect(deleteButton(page)).toBeDisabled()
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(namedButton(page, 'Testing')).toBeFocused()
+  await expect(wallet(other, 'Card')).toBeVisible()
+
+  await askToDelete(page, 'Testing')
+  await nameToConfirm(page).fill('Testing')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await askToDelete(page, 'Testing')
+  await page.keyboard.type('Testing')
+  await expect(deleteButton(page)).toBeEnabled()
+  await page.keyboard.press('Enter')
+
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(namedButton(page, 'Testing')).toBeHidden()
+  await expect(namedButton(page, 'Main')).toBeFocused()
+  await expect(heading(other, 'Choose a profile')).toBeVisible()
+  await expect(namedButton(other, 'Testing')).toBeHidden()
+  expect(address(other)).toBe('/')
+  const inOther = await kept(other)
+  expect(inOther.open).toBeNull()
+  expect(inOther.list!.profiles).toEqual([main])
+  expect(await filesOf(page, testing!.file)).toEqual([])
+
+  // A new start of the tab, which lost its focused row.
+  await other.goto(`${app.url}/wallets`)
+  await openMain(other)
+  await expect(wallet(other, 'Cash')).toBeVisible()
+  // Still gone after everything that the tabs had to do.
+  expect(await filesOf(page, testing!.file)).toEqual([])
+})
+
+test('does not bring a deleted "Main" back from the file of the earlier data', async ({
+  page,
+  context,
+  app,
+}) => {
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await addWallet(page, 'Cash')
+  await goBackToBeforeProfiles(page, app.url)
+  await page.goto(`${app.url}/wallets`)
+  await openMain(page)
+  await expect(wallet(page, 'Cash')).toBeVisible()
+
+  const other = await context.newPage()
+  await other.goto(app.url)
+  await askToDelete(other, 'Main')
+  await other.keyboard.type('Main')
+  await other.keyboard.press('Enter')
+
+  await expect(heading(other, 'New profile')).toBeVisible()
+  await expect(other.getByLabel('Name')).toBeFocused()
+  await expect(other.getByLabel('Name')).toHaveValue('Main')
+  await expect(other.getByRole('button', { name: 'Cancel' })).toBeHidden()
+  await expect(heading(page, 'New profile')).toBeVisible()
+  expect(await filesOf(other, 'money-tale.db')).toEqual([])
+
+  await other.reload()
+  await page.reload()
+  await expect(heading(other, 'New profile')).toBeVisible()
+  await expect(heading(page, 'New profile')).toBeVisible()
+  const after = await kept(other)
+  expect(after.list).toEqual({ profiles: [] })
+  expect(await filesOf(other, 'money-tale.db')).toEqual([])
+})
+
+/** A tab that does not hear the other tabs, as one that the browser has frozen. */
+async function deafToExit(page: Page) {
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const { addEventListener } = BroadcastChannel.prototype
+    BroadcastChannel.prototype.addEventListener = function (
+      this: BroadcastChannel,
+      ...args: Parameters<typeof addEventListener>
+    ) {
+      if (this.name !== 'money-tale-exit') {
+        addEventListener.apply(this, args)
+      }
+    }
+  })
+}
+
+const waitsForProfile = (page: Page) =>
+  page.evaluate(async () => {
+    const { pending } = await navigator.locks.query()
+    return pending!.some(({ mode }) => mode === 'shared')
+  })
+
+test('keeps a profile that a tab does not let go of, and deletes it once that tab is gone', async ({
+  page,
+  context,
+  app,
+}) => {
+  // The delete waits for the stuck tab before it gives up.
+  test.slow()
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await addWallet(page, 'Cash')
+
+  const stuck = await context.newPage()
+  await deafToExit(stuck)
+  await stuck.goto(`${app.url}/wallets`)
+  await openMain(stuck)
+  await expect(wallet(stuck, 'Cash')).toBeVisible()
+
+  await exitMain(page)
+  const { list } = await kept(page)
+  const { file } = list!.profiles[0]!
+  await askToDelete(page, 'Main')
+  await page.keyboard.type('Main')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+
+  await expect(page.getByRole('alert')).toHaveText(
+    '“Main” was not deleted. It may still be open in another tab. Close that tab and try again.',
+    { timeout: 20_000 },
+  )
+  const stillKept = await kept(page)
+  expect(stillKept.list!.profiles).toMatchObject([{ name: 'Main', file }])
+  expect(await filesOf(page, file)).toContain(file)
+  // The tab that did not let go goes on working on its data.
+  await stuck.bringToFront()
+  await expect(wallet(stuck, 'Cash')).toBeVisible()
+  await addWallet(stuck, 'Card')
+  await page.bringToFront()
+
+  // A tab that opens the profile while the delete waits does not get to make its file again.
+  await nameToConfirm(page).press('Enter')
+  await expect(page.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
+  const late = await context.newPage()
+  await late.goto(app.url)
+  await expect(namedButton(late, 'Main')).toBeFocused()
+  await reloadByEnter(late)
+  await expect.poll(() => waitsForProfile(late)).toBe(true)
+  await stuck.close()
+
+  await expect(heading(page, 'New profile')).toBeVisible()
+  await expect(heading(late, 'New profile')).toBeVisible()
+  expect(await filesOf(late, file)).toEqual([])
+})
+
+test('deletes a profile with a password without asking for it, also while a tab has it open', async ({
+  page,
+  context,
+  app,
+}) => {
+  await page.goto(app.url)
+  await createProtected(page, 'sesame')
+  await addWallet(page, 'Cash')
+  await exitMain(page)
+
+  const other = await context.newPage()
+  await other.goto(`${app.url}/wallets`)
+  await openWithPassword(other)
+  await expect(wallet(other, 'Cash')).toBeVisible()
+
+  const { list } = await kept(page)
+  const { file } = list!.profiles[0]!
+  expect(await filesOf(page, file)).toContain(file)
+
+  // With the password asked for in the row, which the menu closes.
+  await page.bringToFront()
+  await lockedRow(page, 'Main').focus()
+  await page.keyboard.press('Enter')
+  await expect(passwordField(page)).toBeFocused()
+  await askToDelete(page, 'Main', lockedRow(page, 'Main'))
+  await expect(passwordField(page)).toBeHidden()
+  await page.keyboard.type('Main')
+  await page.keyboard.press('Enter')
+
+  await expect(heading(page, 'New profile')).toBeVisible()
+  await expect(passwordField(page)).toBeHidden()
+  await expect(heading(other, 'New profile')).toBeVisible()
+  expect(address(other)).toBe('/')
+  // The tab's key is gone with it.
+  expect(await kept(other)).toMatchObject({ open: null })
+  expect(await filesOf(page, file)).toEqual([])
 })

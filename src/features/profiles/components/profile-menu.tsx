@@ -9,9 +9,10 @@ interface ProfileMenuProps {
   /** Of the profile, so that each button says which row it belongs to. */
   name: string
   onRename: () => void
+  onDelete: () => void
 }
 
-export function ProfileMenu({ name, onRename }: ProfileMenuProps) {
+export function ProfileMenu({ name, onRename, onDelete }: ProfileMenuProps) {
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -25,6 +26,9 @@ export function ProfileMenu({ name, onRename }: ProfileMenuProps) {
           <Menu.Popup className={cn(popupClass, 'min-w-32 py-1')}>
             <Menu.Item className={itemClass} onClick={onRename}>
               Rename
+            </Menu.Item>
+            <Menu.Item className={cn(itemClass, 'text-danger')} onClick={onDelete}>
+              Delete…
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>

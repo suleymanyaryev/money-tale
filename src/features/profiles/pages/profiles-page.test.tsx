@@ -6,7 +6,23 @@ import { ProfilesPage } from './profiles-page'
 
 // The browser's storage of files is not there under test.
 const hasDatabaseFile = vi.hoisted(() => vi.fn<(file: string) => Promise<boolean>>())
-vi.mock('@/db/profile-files', () => ({ hasDatabaseFile }))
+const removeDatabaseFiles = vi.hoisted(() => vi.fn<(file: string) => Promise<void>>())
+vi.mock('@/db/profile-files', () => ({ hasDatabaseFile, removeDatabaseFiles }))
+// Web Locks are not there either: a tab holds the profile only when a test says so.
+const whileNoTabHolds = vi.hoisted(() =>
+  vi.fn<(id: string, work: () => Promise<void>) => Promise<void>>(),
+)
+vi.mock('../utils/profile-lock', () => ({ whileNoTabHolds }))
+// Stretching a real password is tested beside its code. Here "sesame" is the right one.
+const keyIfRight = vi.hoisted(() => vi.fn<(password: string) => Promise<string | undefined>>())
+vi.mock('@/shared/password/password-key', () => ({
+  keyIfRight,
+  lockWithPassword: (password: string) =>
+    Promise.resolve({
+      key: `key of ${password}`,
+      lock: { version: 1, salt: 'its salt', check: 'its check' },
+    }),
+}))
 const reload = vi.fn<() => void>()
 
 const storedList = () => JSON.parse(localStorage.getItem('profiles') ?? 'null') as unknown
@@ -14,6 +30,8 @@ const tabProfile = () => JSON.parse(sessionStorage.getItem('profile') ?? 'null')
 const store = (list: object) => localStorage.setItem('profiles', JSON.stringify(list))
 const main = { id: 'main', name: 'Main', file: 'money-tale.db' }
 const real = { id: 'abc', name: 'Real', file: 'abc.db' }
+const lock = { version: 1, salt: 'its salt', check: 'its check' }
+const locked = { id: 'locked', name: 'Locked', file: 'locked.db', password: lock }
 
 /** Renders the page, and waits until it has looked for earlier data. */
 async function renderPage() {
@@ -56,7 +74,14 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   hasDatabaseFile.mockReset().mockResolvedValue(false)
+  keyIfRight
+    .mockReset()
+    .mockImplementation((password) =>
+      Promise.resolve(password === 'sesame' ? 'the key' : undefined),
+    )
   reload.mockReset()
+  removeDatabaseFiles.mockReset().mockResolvedValue()
+  whileNoTabHolds.mockReset().mockImplementation((_id, work) => work())
   vi.spyOn(location, 'reload').mockImplementation(reload)
 })
 afterEach(() => {
@@ -289,6 +314,289 @@ describe('ProfilesPage adding another profile', () => {
       profiles: [main, { id, name: 'Testing', file: `${id}.db` }],
       lastOpened: id,
     })
+    expect(tabProfile()).toEqual({ id, file: `${id}.db` })
+  })
+})
+
+const testing = { id: 'xyz', name: 'Testing', file: 'xyz.db' }
+
+/** Opens the delete dialog of a row by keyboard, from the focus on the first one. */
+async function askToDelete(name: string) {
+  const user = userEvent.setup()
+  await renderPage()
+  button(`Actions for ${name}`).focus()
+  await user.keyboard('{Enter}')
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }))
+  await screen.findByRole('dialog', { name: `Delete “${name}”?` })
+  return user
+}
+const confirmField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /to confirm/ })
+const deleteButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+const focused = (name: string) =>
+  vi.waitFor(() => expect(button(name).matches(':focus')).toBe(true))
+
+describe('ProfilesPage deleting a profile', () => {
+  beforeEach(() => store({ profiles: [main, real, testing], lastOpened: 'main' }))
+
+  it('asks for the name, and deletes nothing until it reads exactly that', async () => {
+    const user = await askToDelete('Real')
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Everything in this profile is deleted from this device. This cannot be undone.',
+    )
+    await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
+    expect(deleteButton().disabled).toBe(true)
+
+    await user.keyboard('real{Enter}')
+    expect(deleteButton().disabled).toBe(true)
+    await user.clear(confirmField())
+    await user.keyboard('Rea{Enter}')
+    expect(deleteButton().disabled).toBe(true)
+    await user.keyboard('l')
+    expect(deleteButton().disabled).toBe(false)
+
+    expect(removeDatabaseFiles).not.toHaveBeenCalled()
+  })
+
+  it.each(['{Escape}', 'Cancel'])('deletes nothing on %s', async (leave) => {
+    const user = await askToDelete('Real')
+    await user.keyboard('Real')
+
+    await (leave === 'Cancel' ? user.click(button('Cancel')) : user.keyboard(leave))
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await focused('Real')
+    expect(removeDatabaseFiles).not.toHaveBeenCalled()
+    expect(storedList()).toEqual({ profiles: [main, real, testing], lastOpened: 'main' })
+  })
+
+  it.each([
+    ['Real', 'Testing', [main, testing]],
+    ['Testing', 'Real', [main, real]],
+  ])('removes "%s" and moves to "%s"', async (name, next, left) => {
+    const user = await askToDelete(name)
+
+    await user.keyboard(name + '{Enter}')
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('button', { name })).toBeNull()
+    await focused(next)
+    expect(storedList()).toEqual({ profiles: left, lastOpened: 'main' })
+  })
+
+  it('shows the new profile screen after the last one, and looks for no earlier data', async () => {
+    store({ profiles: [main], lastOpened: 'main' })
+    hasDatabaseFile.mockResolvedValue(true)
+    const user = await askToDelete('Main')
+
+    await user.keyboard('Main{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'New profile' })).toBeTruthy()
+    await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
+    expect(nameField().value).toBe('Main')
+    expect(storedList()).toEqual({ profiles: [] })
+    expect(hasDatabaseFile).not.toHaveBeenCalled()
+  })
+
+  it('keeps the row and says why when a tab does not let go', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    whileNoTabHolds.mockRejectedValue(new DOMException('timed out', 'TimeoutError'))
+    const user = await askToDelete('Real')
+
+    await user.keyboard('Real{Enter}')
+
+    const message = await screen.findByRole('alert')
+    expect(message.textContent).toBe(
+      '“Real” was not deleted. It may still be open in another tab. Close that tab and try again.',
+    )
+    expect(removeDatabaseFiles).not.toHaveBeenCalled()
+    // Stamped, as the tabs were told to exit it.
+    const exited = { ...real, stamp: expect.any(String) as string }
+    expect(storedList()).toEqual({ profiles: [main, exited, testing], lastOpened: 'main' })
+    expect(deleteButton().disabled).toBe(false)
+  })
+
+  it('asks for no password of one that has it, and closes the field that was asking', async () => {
+    store({ profiles: [main, locked], lastOpened: 'locked' })
+    const user = userEvent.setup()
+    await renderPage()
+    await user.keyboard('{Enter}')
+    expect(passwordField()).toBeTruthy()
+
+    await user.click(button('Actions for Locked'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }))
+    await screen.findByRole('dialog', { name: 'Delete “Locked”?' })
+
+    expect(passwordField()).toBeNull()
+    await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
+    await user.keyboard('Locked{Enter}')
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(removeDatabaseFiles.mock.calls).toEqual([['locked.db']])
+    expect(storedList()).toEqual({ profiles: [main], lastOpened: undefined })
+    expect(keyIfRight).not.toHaveBeenCalled()
+  })
+})
+
+const passwordField = () => screen.queryByLabelText<HTMLInputElement>('Password')
+const lockedRow = () => button('Locked Has a password')
+
+/** The choice with the password of "Locked" asked, which was opened last. */
+async function askPassword() {
+  store({ profiles: [main, locked], lastOpened: 'locked' })
+  const user = userEvent.setup()
+  await renderPage()
+  await user.keyboard('{Enter}')
+  return user
+}
+
+describe('ProfilesPage with a profile that has a password', () => {
+  it('asks for it in the row, with the focus in the field, and opens nothing yet', async () => {
+    await askPassword()
+
+    await vi.waitFor(() => expect(passwordField()?.matches(':focus')).toBe(true))
+    expect(passwordField()!.type).toBe('password')
+    expect(tabProfile()).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('closes the field on Escape, with the focus back on the row', async () => {
+    const user = await askPassword()
+
+    await user.keyboard('ses{Escape}')
+
+    expect(passwordField()).toBeNull()
+    expect(lockedRow().matches(':focus')).toBe(true)
+  })
+
+  it('goes back into the open field from the row', async () => {
+    const user = await askPassword()
+
+    // Past the "⋯" of the row.
+    await user.keyboard('{Shift>}{Tab}{Tab}{/Shift}{Enter}')
+
+    expect(passwordField()?.matches(':focus')).toBe(true)
+  })
+
+  it('keeps it protected under the new name it is given while its password is asked', async () => {
+    const user = await askPassword()
+
+    await user.click(button('Actions for Locked'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+
+    expect(passwordField()).toBeNull()
+    await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
+    await user.keyboard('Home{Enter}')
+    expect(storedList()).toEqual({
+      profiles: [main, { ...locked, name: 'Home' }],
+      lastOpened: 'locked',
+    })
+    expect(button('Home Has a password')).toBeTruthy()
+    expect(tabProfile()).toBeNull()
+  })
+
+  it('asks for no password of a profile without one, also while it asks for another', async () => {
+    const user = await askPassword()
+
+    await user.click(button('Main'))
+
+    expect(reload).toHaveBeenCalledOnce()
+    expect(tabProfile()).toEqual({ id: 'main', file: 'money-tale.db' })
+  })
+
+  it('refuses a wrong password, with the field focused and its text selected', async () => {
+    const user = await askPassword()
+
+    await user.keyboard('open{Enter}')
+
+    expect(await screen.findByText('Wrong password. Nothing was opened.')).toBeTruthy()
+    const field = passwordField()!
+    expect(field.matches(':focus')).toBe(true)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4])
+    expect(tabProfile()).toBeNull()
+    expect(storedList()).toEqual({ profiles: [main, locked], lastOpened: 'locked' })
+    expect(reload).not.toHaveBeenCalled()
+
+    // What is typed next replaces it, and the message goes.
+    await user.keyboard('sesame')
+    expect(field.value).toBe('sesame')
+    expect(screen.queryByText('Wrong password. Nothing was opened.')).toBeNull()
+  })
+
+  it('opens with the right password, and the tab keeps the key', async () => {
+    const user = await askPassword()
+
+    await user.keyboard('sesame{Enter}')
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(tabProfile()).toEqual({ id: 'locked', file: 'locked.db', key: 'the key' })
+    expect(localStorage.getItem('profiles')).not.toContain('the key')
+    expect(localStorage.getItem('profiles')).not.toContain('sesame')
+  })
+})
+
+/** The new profile screen with "Testing" typed and the box ticked. */
+async function protectTesting() {
+  const user = await openNewProfile()
+  await user.keyboard('Testing')
+  await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
+  return user
+}
+
+const warning = () => screen.queryByText('A forgotten password loses the data.')
+
+describe('ProfilesPage adding a profile with a password', () => {
+  it('shows the fields and the warning only once the box is ticked', async () => {
+    const user = await openNewProfile()
+    expect(passwordField()).toBeNull()
+    expect(screen.queryByLabelText('Password again')).toBeNull()
+    expect(warning()).toBeNull()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
+
+    expect(passwordField()!.type).toBe('password')
+    expect(screen.getByLabelText<HTMLInputElement>('Password again').type).toBe('password')
+    expect(warning()).toBeTruthy()
+  })
+
+  it.each([
+    ['{Enter}', 'Type a password, or untick the box'],
+    ['a{Tab}b{Enter}', 'The passwords differ'],
+  ])('creates nothing from "%s"', async (typed, message) => {
+    const user = await protectTesting()
+
+    await user.click(passwordField()!)
+    await user.keyboard(typed)
+
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(storedList()).toEqual({ profiles: [main], lastOpened: 'main' })
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('creates one profile, however often Enter is pressed, and opens it with its key', async () => {
+    const user = await protectTesting()
+
+    await user.click(passwordField()!)
+    await user.keyboard('a{Tab}a{Enter}{Enter}')
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    const list = storedList() as { profiles: { id: string }[] }
+    const { id } = list.profiles[1]!
+    expect(list.profiles).toEqual([main, { id, name: 'Testing', file: `${id}.db`, password: lock }])
+    expect(tabProfile()).toEqual({ id, file: `${id}.db`, key: 'key of a' })
+  })
+
+  it('takes no password once the box is unticked again', async () => {
+    const user = await protectTesting()
+    await user.click(passwordField()!)
+    await user.keyboard('a')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
+    await user.click(button('Create'))
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    const list = storedList() as { profiles: { id: string }[] }
+    const { id } = list.profiles[1]!
+    expect(list.profiles[1]).toEqual({ id, name: 'Testing', file: `${id}.db` })
     expect(tabProfile()).toEqual({ id, file: `${id}.db` })
   })
 })

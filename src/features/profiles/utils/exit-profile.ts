@@ -1,5 +1,7 @@
 import { waitForWrites } from '@/shared/profile/pending-writes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
+import { markExited } from '../logic/profile-list'
+import { readList, writeList } from './stored-list'
 
 // Carries the id of a profile that every tab has to leave.
 const exits = new BroadcastChannel('money-tale-exit')
@@ -29,6 +31,8 @@ async function leave() {
 
 /** The other tabs that have this profile open leave it. This one is not told. */
 export function tellTabsToExit(id: string) {
+  // For a tab that the message never reaches, as the browser discarded it.
+  writeList(markExited(readList()!, id, crypto.randomUUID()))
   exits.postMessage(id)
 }
 
