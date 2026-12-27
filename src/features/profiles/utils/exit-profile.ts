@@ -1,4 +1,4 @@
-import { waitForWrites } from '@/shared/profile/pending-writes'
+import { waitForWrites, writeAtExit } from '@/shared/profile/pending-writes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { markExited } from '../logic/profile-list'
 import { profileOfTab } from './open-profile'
@@ -34,12 +34,17 @@ addEventListener('pageshow', ({ persisted }) => {
 const writesMs = 5000
 
 async function leave() {
+  // Started while the tab still knows its profile.
+  const atExit = writeAtExit()
   // Before the wait, so that the data and the key are not there while it lasts.
   document.body.hidden = true
   clearTabProfile()
   try {
     // A reload drops the writes still waiting, such as the text just typed in the quick line.
-    await Promise.race([waitForWrites(), new Promise((resolve) => setTimeout(resolve, writesMs))])
+    await Promise.race([
+      Promise.all([waitForWrites(), atExit]),
+      new Promise((resolve) => setTimeout(resolve, writesMs)),
+    ])
   } finally {
     location.assign('/')
   }

@@ -147,6 +147,10 @@ _Avoid_: Export (the CSV of the matches is one), dump, snapshot
 A **Backup** that needs a password to read, made by a **Profile** that has one.
 _Avoid_: Encrypted backup, locked backup
 
+**Automatic backup**:
+The **Backup** that the **Desktop app** writes by itself, of the open **Profile** and into a folder of that profile. It is a **Protected backup** when the profile has a password.
+_Avoid_: Auto-save, sync
+
 **Safety copy**:
 The **Backup** of the current data that the app saves just before it replaces that data, so that the replacing can be taken back. The **Web app** downloads it, and the **Desktop app** writes it into Downloads.
 _Avoid_: Rollback file

@@ -1,7 +1,6 @@
 import { isInBackupFolder } from '@/shared/desktop/backup-folder'
 import { folderBase, ownFolder, type TakenFolder } from '../logic/profile-folder'
 
-/** The one the profile took for this name and chosen folder, or else the first name that is free. */
 export async function profileFolder(
   taken: string | undefined,
   chosenFolder: string | undefined,

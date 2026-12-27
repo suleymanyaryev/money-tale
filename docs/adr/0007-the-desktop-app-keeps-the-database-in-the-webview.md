@@ -24,5 +24,6 @@ Keys and scrolling were driven by a script. The data stayed after quitting and a
 
 - The data belongs to the bundle identifier `com.suleymanyaryev.moneytale`. Changing it makes the app open an empty store, though the old files stay on disk.
 - Inside the Tauri window, lasting storage is always refused, so the desktop app does not ask for it. WebKit can delete the data in rare cases: its tracking prevention removes storage written by scripts after about 30 days on which the app runs with no click or key press. Whether that reaches a `tauri://` page was not verified.
-- The automatic backup is what makes this safe enough. It is not optional in the desktop app.
+- The automatic backup is what makes this safe enough. It is not optional in the desktop app. It covers the **Profile** that is open, each into a folder of its own.
+- WebKit can keep a page that was left, for Back, with its database worker, which holds the files, and the page that follows then never opens the database. The desktop app ends that worker as the page is put away.
 - The dev window is served from `localhost` and holds its own data, apart from the built app.

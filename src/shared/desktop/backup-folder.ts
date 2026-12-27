@@ -20,7 +20,6 @@ export function backupFolderText(chosenFolder: string | undefined, folder: strin
   return `${around}/${folder}`
 }
 
-/** A path in the folder that holds the folders of the profiles. */
 const locate = (chosenFolder: string | undefined, ...parts: string[]) =>
   chosenFolder === undefined
     ? { path: [defaultFolder(), ...parts].join('/'), baseDir: BaseDirectory.Document }

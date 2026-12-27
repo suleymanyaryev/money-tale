@@ -2,7 +2,7 @@ import { noteChange, saveLastAutomaticBackup, saveLastBackup, takeBackupData } f
 import { calendarDate } from '@/shared/date/calendar-date'
 import { saveFile } from '@/shared/download/save-file'
 import { protectBackup } from '@/shared/password/protected-backup'
-import { tabProfile } from '@/shared/profile/tab-profile'
+import { tabProfile, type TabProfile } from '@/shared/profile/tab-profile'
 import { attempt } from '@/shared/undo/undo-actions'
 import { backupFileName, backupText } from '../logic/backup-file'
 
@@ -14,11 +14,14 @@ export const backUpNow = () =>
 export async function saveBackup(
   fileName: (today: string) => string,
   save: typeof saveFile,
-  kind: 'manual' | 'automatic' = 'manual',
+  // The profile is read before anything is awaited. A tab that no longer knows it must write
+  // nothing, not a readable file of one with a password.
+  {
+    kind = 'manual',
+    profile = tabProfile(),
+  }: { kind?: 'manual' | 'automatic'; profile?: TabProfile } = {},
 ) {
-  // Read before anything is awaited. A tab that no longer knows its profile must write nothing,
-  // not a readable file of one with a password.
-  const { encryption } = tabProfile()!
+  const { encryption } = profile!
   const { wasChanged, ...data } = await takeBackupData(kind)
   const now = new Date()
   const createdAt = now.toISOString()

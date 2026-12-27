@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { onDataChange } from '@/db/backup'
 import { beforeWindowCloses } from '@/shared/desktop/before-window-closes'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
+import { setWriteAtExit } from '@/shared/profile/pending-writes'
 import { writeAutomaticBackup } from '../utils/write-automatic-backup'
 
 const tenMinutes = 10 * 60 * 1000
@@ -21,10 +22,12 @@ export function AutomaticBackup() {
     waitAgain()
     const stopWatching = onDataChange(waitAgain)
     const stopListening = beforeWindowCloses(writeAutomaticBackup)
+    const stopWritingAtExit = setWriteAtExit(writeAutomaticBackup)
     return () => {
       clearTimeout(wait)
       stopWatching()
       stopListening()
+      stopWritingAtExit()
     }
   }, [])
   return null

@@ -683,7 +683,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Scanning key | device | never in a backup |
 | Keep receipt photos | device | on by default |
 | Backup reminder days | device | 7 by default, or off |
-| Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen |
+| Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen; the profile's own folder is inside it |
 
 Data settings travel in a backup and are restored. Device settings stay on the device.
 
@@ -716,9 +716,9 @@ Rules:
 - Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the profile choice, and after a profile is chosen it opens at the address the tab was given. A tab that the browser reopens or duplicates may come back unlocked; **Exit** is the sure way to lock.
 - **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, a command, and a button on the first start question and on the screen that says the data could not be opened.
 - Two tabs can have different profiles open.
-- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open.
+- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open. It keeps the profile's automatic backups on disk, and in the **Desktop app** the dialog says so.
 - The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
-- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
+- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy** and the automatic backup of the **Desktop app**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
 - Any profile can restore any backup. Restoring a protected backup asks for its password every time. After the restore the data is protected, or not, as the profile it is now in.
 
 ## Later versions
@@ -782,7 +782,7 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 - The safety copy is written straight to Downloads without a save window, because a cancelled window in the middle of a restore would leave no way back. It never replaces a file: when the name is taken, a number is added. If it cannot be written, the restore stops and nothing is changed.
 - After a restore that made a safety copy, the desktop app says where it is: "Backup restored. The data from before is in Downloads."
 - A backup to restore is chosen the same way as in the web app.
-- The desktop app has one window, and no way to open a second.
+- The desktop app has one window, and no way to open a second. It closes from every screen, also from the **Profile choice**.
 - The navigation keys keep their prefix (ADR 0005), so both apps have one set of keys.
 - A new version comes from building the app again and replacing it. The desktop app has no update prompt. A desktop app built from older code refuses a backup from a newer web app until it is built again.
 - The bundle identifier is `com.suleymanyaryev.moneytale` and is never changed: the data belongs to it, as the data of the web app belongs to its address.
@@ -791,21 +791,24 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 **Desktop app: the automatic backup**
 
 - The automatic backup exists only in the desktop app. The web app keeps its reminder.
-- It writes a backup 10 minutes after the last change, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones.
-- Cmd+Q closes the window, so it writes too. Quitting from the Dock, logging out and shutting down do not. What they leave is written ten minutes after the next start, or when that window is closed.
-- It keeps one file per day and replaces the file of the day on each run. It writes into `money-tale-unfinished.json` first and renames it, so a write that is cut off leaves the file of the day as it was. Of its own files it keeps the newest 30, by the date in the name, and deletes the older ones.
-- Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the same folder is replaced by the automatic one of that day and counts among the 30.
-- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting. Choosing another moves and deletes nothing in the old one. A chosen folder that is missing later is not made again.
+- It writes a backup of the open **Profile** 10 minutes after the last change, on **Exit**, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones. A profile that is not open gets none.
+- Each profile has a folder of its own, named after it, so the files are `Documents/MoneyTale/Main/money-tale-<date>.json`. A `/` in the name becomes `-`. When a folder of that name is there at the first automatic backup of a profile, it takes `Main 2`, then `Main 3`, and keeps it, so it never replaces or deletes the files of another. After a rename the next backup takes a new folder by the same rule, and the old one stays.
+- The automatic backup of a profile with a password is a **Protected backup** with that password, also while it is being written.
+- **Exit** hides the data at once and waits about 5 seconds at most. A backup that is not finished by then, or that fails, stays due until the profile is next opened.
+- Cmd+Q closes the window, so it writes too. Quitting from the Dock, logging out and shutting down do not. What they leave is written after the profile is next opened: ten minutes later, on **Exit**, or when the window is closed. A refresh starts the ten minutes again.
+- It keeps one file per day and replaces the file of the day on each run. It writes into `money-tale-unfinished.json` first and renames it, so a write that is cut off leaves the file of the day as it was. Of its own files it keeps the newest 30 of each profile, by the date in the name, and deletes the older ones.
+- Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the profile's folder is replaced by the automatic one of that day and counts among the 30.
+- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting, so each profile has its own choice, and a new profile starts with `Documents/MoneyTale`. Choosing another moves and deletes nothing in the old one. A chosen folder that is missing later is not made again.
 - The app keeps the right to write into a chosen folder after a restart, and also into folders chosen before it and to files chosen in the save window. Tauri's own plugin `persisted-scope` keeps it, on the Rust side.
-- When the folder is gone or cannot be written, the app says that the automatic backup failed, once per start. The settings show the time of the last automatic backup.
+- When the folder is gone or cannot be written, the app says that the automatic backup failed, once each time the profile is opened. The settings show the time of the last automatic backup.
 - An automatic backup counts as the last backup, so the reminder stays quiet while automatic backups succeed and comes back when they have failed for longer than the reminder days.
-- Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the folder. There is no button of its own for it.
+- Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the profile's folder. There is no button of its own for it.
 
 **Desktop app: the code**
 
 - The desktop app is a separate build with a flag. That build leaves out the service worker, the install manifest and the update prompt. The build of the web app stays as it is.
 - Every `@tauri-apps/*` import stays in `src/shared/desktop`, checked by dependency-cruiser, so no feature calls Tauri itself. A feature that differs in the desktop app reads the build's one constant, `isDesktopApp`.
-- The desktop app is checked by hand against the acceptance criteria of issue #63. Unit tests cover only the saving of files, with Tauri mocked. `pnpm check` gets no Rust step.
+- The desktop app is checked by hand against the acceptance criteria of issue #63. Unit tests mock Tauri, and no test drives its window. `pnpm check` gets no Rust step.
 - Rust is installed with mise at a version set in `mise.toml`. The scripts are `pnpm desktop` and `pnpm desktop:build`.
 - The work comes as two pull requests: the trial, then the desktop build with the saving of files and the import rule.
 

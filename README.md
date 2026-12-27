@@ -27,7 +27,7 @@ pnpm desktop         # the dev window, with its own data
 The app is not signed and does not update itself. To keep it, copy it to Applications. For a new version, build it again and replace the old app: the data stays, as it belongs to the identifier `com.suleymanyaryev.moneytale`, which must not change. The build writes into `dist/` too, so run `pnpm build` again before you publish the web app from this folder.
 
 - Its data is in `~/Library/WebKit/com.suleymanyaryev.moneytale`, apart from the data of the web app. A backup file moves data from one to the other. The dev window keeps its own in `~/Library/WebKit/money-tale`.
-- Its automatic backups are in `Documents/MoneyTale`, or in the folder chosen in Settings, one file for each day and the newest 30 of them. The dev window writes into `Documents/MoneyTale-dev`.
+- Its automatic backups are in a folder for each profile, such as `Documents/MoneyTale/Main`, or in such a folder inside the one that the profile chose in Settings. Each holds one file for each day, the newest 30 of them, protected with the password when the profile has one. They are written for the open profile: ten minutes after the last change, on Exit and when the window closes. The dev window writes into `Documents/MoneyTale-dev`.
 - The safety copy that a restore makes first is in Downloads.
 
 ## Check it

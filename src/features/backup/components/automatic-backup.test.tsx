@@ -15,9 +15,10 @@ import { runMigrations, type WriteTx } from '@/db/migrations'
 import { saveSetting } from '@/db/settings'
 import { testDb } from '@/db/test-db'
 import { deleteWallet, saveWallet } from '@/db/wallets'
+import { exitProfile } from '@/features/profiles'
 import { keyFromPassword } from '@/shared/password/password-key'
 import { openProtectedBackup, readProtectedBackup } from '@/shared/password/protected-backup'
-import { clearTabProfile, setTabProfile } from '@/shared/profile/tab-profile'
+import { clearTabProfile, setTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backUpNow } from '../utils/back-up-now'
@@ -825,6 +826,173 @@ describe('the automatic backup of a profile with a password', () => {
       'sesame',
     )
     expect(walletsIn(opened!)).toEqual(['Cash', 'Card'])
+  })
+})
+
+/** Of a protected backup with the password "sesame". */
+async function walletsOfProtected(text: string) {
+  const file = readProtectedBackup(text)
+  const opened = await openProtectedBackup(
+    file as Exclude<typeof file, string | undefined>,
+    'sesame',
+  )
+  return walletsIn(opened!)
+}
+
+describe('the automatic backup, on Exit', () => {
+  const leftFor = vi.fn<(address: string) => void>()
+  const salt = '000102030405060708090a0b0c0d0e0f'
+  let key: string
+
+  beforeEach(async () => {
+    leftFor.mockReset()
+    // The desktop app leaves by `replace`, and the web app by `assign`.
+    vi.stubGlobal('location', { assign: leftFor, replace: leftFor })
+    key = await keyFromPassword('sesame', salt)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.hidden = false
+  })
+
+  const withPassword = () =>
+    setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt } })
+
+  it('writes the file of the profile after a change, and then leaves', async () => {
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    await settle()
+
+    expect(inFolder(`${inDocuments}/Main`)).toEqual(['Cash'])
+    expect(leftFor).toHaveBeenCalledExactlyOnceWith('/')
+  })
+
+  it('writes a protected backup for a profile with a password, though the key goes at once', async () => {
+    withPassword()
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    expect(document.body.hidden).toBe(true)
+    expect(tabProfile()).toBeUndefined()
+    await vi.waitFor(() => expect(leftFor).toHaveBeenCalledOnce())
+
+    expect(firstTextWritten()).not.toContain('Cash')
+    expect(await walletsOfProtected(firstTextWritten())).toEqual(['Cash'])
+    expect(writeToBackupFolder.mock.calls[0]![1]).toBe('Main')
+  })
+
+  it('writes nothing when nothing changed since the last automatic backup', async () => {
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+    await pass(10 * minute)
+
+    exitProfile()
+    await settle()
+
+    expect(written()).toHaveLength(1)
+    expect(leftFor).toHaveBeenCalledOnce()
+  })
+
+  it('leaves once the file is written, and not before', async () => {
+    const disk = Promise.withResolvers<void>()
+    writeToBackupFolder.mockReturnValue(disk.promise)
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    await pass(4000)
+    expect(leftFor).not.toHaveBeenCalled()
+
+    disk.resolve()
+    await settle()
+    expect(leftFor).toHaveBeenCalledOnce()
+  })
+
+  it('leaves after 5 seconds when the write hangs, and the backup is still due', async () => {
+    const disk = Promise.withResolvers<void>()
+    writeToBackupFolder.mockReturnValue(disk.promise)
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    await pass(5000)
+
+    expect(leftFor).toHaveBeenCalledOnce()
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+    // The writes wait for each other, so one left hanging would hold up every later test.
+    disk.resolve()
+    await settle()
+  })
+
+  it('leaves when the write fails, and the backup is still due', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    writeToBackupFolder.mockRejectedValue(new Error('No space left on device'))
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    await settle()
+
+    expect(leftFor).toHaveBeenCalledOnce()
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+  })
+
+  it('protects the change made while a write was running, in the folder of the profile', async () => {
+    withPassword()
+    const disk = Promise.withResolvers<void>()
+    const write = writeToBackupFolder.getMockImplementation()!
+    writeToBackupFolder.mockImplementationOnce(async (...args) => {
+      await disk.promise
+      await write(...args)
+    })
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+    await pass(10 * minute)
+    await enterWallet('Card')
+
+    // Its turn comes after the running one, when the tab has long forgotten the profile.
+    exitProfile()
+    await settle()
+    disk.resolve()
+    await vi.waitFor(() => expect(leftFor).toHaveBeenCalledOnce())
+
+    expect(written()).toHaveLength(2)
+    const second = writeToBackupFolder.mock.calls[1]!
+    expect(second[1]).toBe('Main')
+    expect(second[3]).not.toContain('Card')
+    expect(await walletsOfProtected(second[3])).toEqual(['Cash', 'Card'])
+  })
+
+  it('lets a window that is closed meanwhile go only once the file is written', async () => {
+    const disk = Promise.withResolvers<void>()
+    writeToBackupFolder.mockReturnValue(disk.promise)
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+    exitProfile()
+
+    const gone = vi.fn()
+    const closed = closing.work!().then(gone)
+    await settle()
+    expect(gone).not.toHaveBeenCalled()
+
+    disk.resolve()
+    await closed
+    expect(written()).toHaveLength(1)
+  })
+
+  it('is as before in the web app', async () => {
+    build.isDesktopApp = false
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+
+    exitProfile()
+    await settle()
+
+    expect(written()).toEqual([])
+    expect(leftFor).toHaveBeenCalledOnce()
   })
 })
 

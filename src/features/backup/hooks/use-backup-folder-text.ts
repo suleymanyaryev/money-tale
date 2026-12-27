@@ -5,7 +5,6 @@ import { useProfileName } from '@/features/profiles'
 import { backupFolderText } from '@/shared/desktop/backup-folder'
 import { profileFolder } from '../utils/profile-folder'
 
-/** Where the files of the open profile go. Undefined until the database and the disk have answered. */
 export function useBackupFolderText() {
   const chosen = useLiveQuery(backupFolderQuery)
   const taken = useLiveQuery(takenFolderQuery)

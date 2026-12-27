@@ -2,6 +2,7 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { holdProfile, profileOfTab, ProfilesPage } from '@/features/profiles'
 import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
+import { listenForWindowClose } from '@/shared/desktop/before-window-closes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import './styles.css'
@@ -35,7 +36,9 @@ if (profile) {
   showChoice()
 }
 
-if (!isDesktopApp) {
+if (isDesktopApp) {
+  listenForWindowClose()
+} else {
   void requestPersistentStorage()
   if (import.meta.env.PROD) {
     registerServiceWorker().catch((error) =>

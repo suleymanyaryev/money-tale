@@ -24,6 +24,12 @@ vi.mock('@/shared/password/password-key', () => ({
     }),
 }))
 const reload = vi.fn<() => void>()
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 
 const storedList = () => JSON.parse(localStorage.getItem('profiles') ?? 'null') as unknown
 const tabProfile = () => JSON.parse(sessionStorage.getItem('profile') ?? 'null') as unknown
@@ -68,6 +74,7 @@ async function openNewProfile() {
 }
 
 beforeEach(() => {
+  build.isDesktopApp = false
   localStorage.clear()
   sessionStorage.clear()
   hasDatabaseFile.mockReset().mockResolvedValue(false)
@@ -335,11 +342,21 @@ const focused = (name: string) =>
 describe('ProfilesPage deleting a profile', () => {
   beforeEach(() => store({ profiles: [main, real, testing], lastOpened: 'main' }))
 
+  it('says in the desktop app that the automatic backups stay in their folder', async () => {
+    build.isDesktopApp = true
+    await askToDelete('Real')
+
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Everything in this profile is deleted from this device. This cannot be undone. Its automatic backups stay in their folder.',
+    )
+  })
+
   it('asks for the name, and deletes nothing until it reads exactly that', async () => {
     const user = await askToDelete('Real')
     expect(screen.getByRole('dialog').textContent).toContain(
       'Everything in this profile is deleted from this device. This cannot be undone.',
     )
+    expect(screen.getByRole('dialog').textContent).not.toContain('automatic backups')
     await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
     expect(deleteButton().disabled).toBe(true)
 

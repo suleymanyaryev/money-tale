@@ -7,6 +7,7 @@ import {
   makeProfileFolder,
   writeToBackupFolder,
 } from '@/shared/desktop/backup-folder'
+import { tabProfile, type TabProfile } from '@/shared/profile/tab-profile'
 import { isAutomaticBackupDue } from '../logic/backup-due'
 import { backupFileName } from '../logic/backup-file'
 import { oldBackups } from '../logic/old-backups'
@@ -19,16 +20,18 @@ let queueTail = Promise.resolve()
 
 /** One at a time, so that a closing window also waits for a write that has begun. */
 export function writeAutomaticBackup() {
+  // Both read now, as the write may wait its turn and an exit takes them from the tab.
+  const profile = tabProfile()
+  const profileName = openProfileName()!
   queueTail = queueTail
-    .then(writeWhenDue)
+    // Without a profile it writes nothing, and still waits for the writes before it.
+    .then(() => profile && writeWhenDue(profile, profileName))
     // Passed on, it would keep the window from closing.
     .catch((error: unknown) => console.error('The automatic backup failed', error))
   return queueTail
 }
 
-async function writeWhenDue() {
-  // Read before anything is awaited, as an exit meanwhile takes the profile from the tab.
-  const profileName = openProfileName()!
+async function writeWhenDue(profile: TabProfile, profileName: string) {
   const state = await readAutomaticBackupState()
   if (!isAutomaticBackupDue(state)) {
     return
@@ -55,7 +58,7 @@ async function writeWhenDue() {
       await writeToBackupFolder(chosenFolder, folder, name, text).catch(report)
       return true
     },
-    'automatic',
+    { kind: 'automatic', profile },
   )
   try {
     const old = oldBackups(await listBackupFolder(chosenFolder, folder))

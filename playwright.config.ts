@@ -17,8 +17,15 @@ export default defineConfig({
           env: {
             ...process.env,
             // WebKit keeps every origin in the home folder, not in the profile, and reads them all
-            // at each start. Playwright empties this one before a run, so they do not pile up.
-            CFFIXED_USER_HOME: fileURLToPath(new URL('test-results/webkit-home', import.meta.url)),
+            // at each start. Playwright empties this one before a run, so they do not pile up. Each
+            // worker has its own: two that start in an empty one at once each write the salt that
+            // finds the data, and a browser that restarts then finds none.
+            CFFIXED_USER_HOME: fileURLToPath(
+              new URL(
+                `test-results/webkit-home-${process.env.TEST_PARALLEL_INDEX}`,
+                import.meta.url,
+              ),
+            ),
           },
         },
       },

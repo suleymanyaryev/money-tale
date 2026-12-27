@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useRef, useState, type SubmitEvent } from 'react'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { TextField } from '@/shared/ui/text-field'
@@ -56,6 +57,7 @@ export function DeleteProfileDialog({
               </Dialog.Title>
               <Dialog.Description className="text-sm">
                 Everything in this profile is deleted from this device. This cannot be undone.
+                {isDesktopApp && ' Its automatic backups stay in their folder.'}
               </Dialog.Description>
               <TextField
                 ref={fieldRef}
