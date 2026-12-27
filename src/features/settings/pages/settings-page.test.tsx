@@ -52,6 +52,13 @@ it('shows no pane number while armed', async () => {
   expect(screen.queryByText('1', { selector: '[data-pane] > span' })).toBeNull()
 })
 
+it('ends with the group of the profile', () => {
+  render(<WithPaneKeys />)
+  const groups = screen.getAllByRole('heading', { level: 2 })
+  expect(groups.at(-1)?.textContent).toBe('Profile')
+  expect(screen.getAllByRole('button').at(-1)?.textContent).toBe('Exit')
+})
+
 it('has one row for the keys, with a button, and no list', () => {
   render(<WithPaneKeys />)
   expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy()

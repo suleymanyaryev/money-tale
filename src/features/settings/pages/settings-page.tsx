@@ -3,6 +3,7 @@ import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
 import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
+import { ProfileSettings } from '@/features/profiles'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
 import { useCommandStore } from '@/shared/commands/commands'
@@ -84,6 +85,11 @@ export function SettingsPage() {
                   Show <KeyPill command="keyboard-shortcuts" />
                 </Button>
               </SettingRow>
+
+              {/* The sidebar has it at the desktop width. */}
+              <div className="lg:hidden">
+                <ProfileSettings />
+              </div>
             </div>
           </section>
         </ScrollArea>

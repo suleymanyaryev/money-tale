@@ -1,20 +1,27 @@
 import { wrapPowerSyncWithKysely } from '@powersync/kysely-driver'
 import { PowerSyncDatabase, WASQLiteVFS } from '@powersync/web'
+import { setWaitForWrites } from '@/shared/profile/pending-writes'
+import { tabProfile } from '@/shared/profile/tab-profile'
 import { runMigrations } from './migrations'
 import { appSchema, type Database } from './schema'
 
 /**
- * Local SQLite database. `connect()` is never called, so nothing leaves the device.
+ * The local SQLite database of the profile this tab has open. `connect()` is never called, so
+ * nothing leaves the device.
  *
- * Do not change `dbFilename` or `vfs`: PowerSync does not move data between files or storage modes.
- * OPFSCoopSyncVFS is the mode its docs recommend for Safari, and it supports several open tabs.
+ * The file of an existing profile never changes, nor does `vfs`: PowerSync does not move data
+ * between files or storage modes. OPFSCoopSyncVFS is the mode its docs recommend for Safari, and it
+ * supports several open tabs.
  */
 export const powerSync = new PowerSyncDatabase({
   schema: appSchema,
-  database: { dbFilename: 'money-tale.db', vfs: WASQLiteVFS.OPFSCoopSyncVFS },
+  database: { dbFilename: tabProfile()!.file, vfs: WASQLiteVFS.OPFSCoopSyncVFS },
 })
 
 export const db = wrapPowerSyncWithKysely<Database>(powerSync)
+
+// Writes take the lock in turn, so an empty one is done only once those before it are.
+setWaitForWrites(() => powerSync.writeTransaction(() => Promise.resolve()))
 
 let opening: Promise<void> | undefined
 

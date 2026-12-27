@@ -9,6 +9,7 @@ const opening = vi.hoisted(() => ({
 vi.mock('@/db/database', () => ({ openDatabase: opening.open }))
 const watching = vi.hoisted(() => ({ stop: vi.fn<() => void>(), start: vi.fn() }))
 vi.mock('@/db/backup', () => ({ watchForChanges: watching.start }))
+vi.mock('@/features/theme', () => ({ useApplyTheme: () => {} }))
 
 let attempt: PromiseWithResolvers<void>
 

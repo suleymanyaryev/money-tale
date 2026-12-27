@@ -35,11 +35,12 @@ vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
+const exitProfile = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/profiles', () => ({ useProfileName: () => 'Real', exitProfile }))
 vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
 vi.mock('@/features/theme', () => ({
   saveTheme: () => {},
   ThemeError: () => null,
-  useApplyTheme: () => {},
 }))
 
 /** The rows of the settings table. Undefined until the database answers. */
@@ -408,6 +409,29 @@ it('starts the page over after a restore, and forgets what was just entered', as
 
   expect(field().value).toBe('')
   expect(forgetEntered).toHaveBeenCalledOnce()
+})
+
+it('ends the sidebar with Exit and the name of the open profile, folded too', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  const exit = () => sidebar().getByRole('button', { name: 'Exit Real' })
+  expect(sidebar().getAllByRole('button').at(-1)).toBe(exit())
+  await user.click(exit())
+  expect(exitProfile).toHaveBeenCalledOnce()
+
+  await user.click(sidebar().getByRole('button', { name: 'Fold sidebar' }))
+  expect(exit().title).toBe('Exit Real')
+})
+
+it('exits the profile with the command "Exit profile"', async () => {
+  exitProfile.mockClear()
+  const user = userEvent.setup()
+  await open('/items')
+
+  await user.keyboard('{Control>}k{/Control}')
+  await user.keyboard('Exit profile{Enter}')
+
+  expect(exitProfile).toHaveBeenCalledOnce()
 })
 
 const isFolded = () => screen.queryByText('Money Tale') === null

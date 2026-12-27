@@ -1,23 +1,17 @@
-import { createRouter, RouterProvider } from '@tanstack/react-router'
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { profileOfTab, ProfilesPage } from '@/features/profiles'
 import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
-import { routeTree } from './routeTree.gen'
 import './styles.css'
 
-const router = createRouter({ routeTree, defaultPreload: 'intent' })
+const root = createRoot(document.querySelector('#root')!)
+const show = (screen: ReactNode) => root.render(<StrictMode>{screen}</StrictMode>)
 
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: typeof router
-  }
+if (profileOfTab()) {
+  void import('./open-app').then(({ App }) => show(<App />))
+} else {
+  show(<ProfilesPage />)
 }
-
-createRoot(document.querySelector('#root')!).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-)
 
 void requestPersistentStorage()
 if (import.meta.env.PROD) {

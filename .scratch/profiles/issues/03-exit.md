@@ -8,16 +8,26 @@ Until this ticket, the only way back to the profile choice is a new tab.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The sidebar's last row, under a line, reads "Exit" and the open profile's name. Folded, it is one icon with the name in its title
-- [ ] On the phone, the Settings page ends with a group "Profile" that shows the name and an "Exit" button
-- [ ] "Exit profile" is in the command palette
-- [ ] Exit asks nothing, clears the tab's open profile and shows the profile choice at the first address, whatever page was open
-- [ ] A second tab with the same profile open shows the profile choice too, without a click there
-- [ ] A tab with another profile open stays as it is
-- [ ] After an exit, a refresh shows the profile choice
-- [ ] After a restore in one profile, only the tabs of that profile reload. Today the message after a restore reaches every tab of the app
-- [ ] Text left in the **Quick line** is there again when the profile is opened next
-- [ ] Stories for the sidebar's exit row, unfolded and folded, with a short and a long name
-- [ ] An end-to-end test with three tabs: two of one profile and one of another; exit in the first closes the second and leaves the third
+- [x] The sidebar's last row, under a line, reads "Exit" and the open profile's name. Folded, it is one icon with the name in its title
+- [x] On the phone, the Settings page ends with a group "Profile" that shows the name and an "Exit" button
+- [x] "Exit profile" is in the command palette
+- [x] Exit asks nothing, clears the tab's open profile and shows the profile choice at the first address, whatever page was open
+- [x] A second tab with the same profile open shows the profile choice too, without a click there
+- [x] A tab with another profile open stays as it is
+- [x] After an exit, a refresh shows the profile choice
+- [x] After a restore in one profile, only the tabs of that profile reload. Today the message after a restore reaches every tab of the app
+- [x] Text left in the **Quick line** is there again when the profile is opened next
+- [x] Stories for the sidebar's exit row, unfolded and folded, with a short and a long name
+- [x] An end-to-end test with three tabs: two of one profile and one of another; exit in the first closes the second and leaves the third
+
+## Answer
+
+- `src/features/profiles/utils/exit-profile.ts` holds Exit. `exitProfile()` leaves in this tab and tells the others; `tellTabsToExit(id)` only tells the others, and works in a tab with no profile open (for ticket 05).
+- A leaving tab first waits for the writes still in line. Without that, text typed into the quick line right before Exit was lost in every run. `database.ts` says how to wait in `shared/profile/pending-writes.ts`, as Exit may not import the database.
+- Back after an exit brought the whole app back, data on screen, out of the browser's back/forward cache. A leaving page is now kept blank and starts over when it comes back. The end-to-end test server can leave out `no-store` for this, which would hide it.
+- `useProfileName()` reads the name from the list and follows a rename from another tab.
+- The message after a restore is the profile's id.
+- There is no Exit on the first start question or on "Your data could not be opened", as neither has the sidebar or Settings. A new tab leads to the profile choice.
+- A tab that the browser has put to sleep or dropped from memory may miss the message, and then comes back open, like a reopened tab.

@@ -6,7 +6,7 @@ The code is grouped by feature. Every file has one obvious home, and `pnpm check
 
 From top to bottom:
 
-1. `src/main.tsx`
+1. `src/main.tsx` and the other files directly in `src`
 2. `src/routes` and `src/app`
 3. `src/features`
 4. `src/db`
@@ -19,12 +19,17 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 - `src/db` holds the schema, migrations and all SQL, one file per entity.
 - `src/shared` holds code that knows nothing about any feature.
 
+## One page load, one profile
+
+`src/main.tsx` asks which profile the tab has open. With one, it loads `src/open-app.tsx`, the router and every page behind it. With none, it mounts `ProfilesPage`. The database is created when `src/db/database.ts` loads, from the file of the open profile, so nothing that `main.tsx` imports statically may reach that file, also not through a feature's `index.ts`. The profile choice reads a profile's files through `src/db/profile-files.ts`, which does not import it. For the same reason **Exit** does not import the database: `database.ts` says in `shared/profile` how to wait for its writes, and Exit waits for them before it leaves the page.
+
 ## Features
 
-A feature is one folder in `src/features`. Today there are eleven, and they are small. Each later milestone adds its own.
+A feature is one folder in `src/features`. Today there are twelve, and they are small. Each later milestone adds its own.
 
 | Feature | Holds |
 |---|---|
+| `profiles` | The screens before a profile is open (the profile choice and the new profile screen), opening a profile, **Exit** with its message to the other tabs, the open profile's name and its group of Settings, the list of profiles that the browser keeps outside every database, and its rules |
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage and the command that asks for it again |
 | `settings` | The settings page, which mounts sections from other features |
@@ -41,7 +46,7 @@ Every feature uses the same folders. A folder exists only when it has a file.
 
 | Folder | Holds |
 |---|---|
-| `pages` | One component per route. Pages put components together |
+| `pages` | One component per route, or per screen that `main.tsx` mounts. Pages put components together |
 | `components` | The feature's own React components |
 | `hooks` | React hooks |
 | `utils` | Helpers with side effects: saving through `@/db`, browser APIs, changing a store |
@@ -99,6 +104,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, the pill that shows the key of a button, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
+- `shared/profile`: the profile that the tab has open, which `db` and the `profiles` feature both read, and the wait for the database's writes, which `db` gives and Exit uses
 - `shared/names`: a name that was typed and that its list does not have yet, and a name written as one word with `_`
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it

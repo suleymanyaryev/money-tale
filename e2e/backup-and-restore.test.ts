@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expectWallets, prefix } from './keys'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, createFirstProfile, expect, openMain, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const list = (page: Page) => page.getByRole('region', { name: 'Transactions', exact: true })
@@ -72,13 +72,14 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   const context = await launch('offline-profile')
   const page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByLabel(/^TMT/)).toBeFocused()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
   await page.goto(app.url)
 
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
@@ -176,6 +177,7 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   // The same file on the phone, at its first start. It is empty, so nothing is saved first, and the
   // main currency comes with the file.
   await phone.goto(phoneUrl)
+  await createFirstProfile(phone)
   await expect(phone.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
   await choose(phone, backup.path, () =>
     phone.getByRole('button', { name: 'Restore a backup' }).click(),
@@ -216,6 +218,7 @@ test('restores in one tab while another has rows of a wallet that the file lacks
 
   const second = await context.newPage()
   await second.goto(`${app.url}/settings`)
+  await openMain(second)
   await choose(second, backup.path, () =>
     second.getByRole('button', { name: 'Restore a backup' }).click(),
   )

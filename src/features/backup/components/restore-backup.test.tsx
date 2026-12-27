@@ -6,6 +6,7 @@ import { powerSync } from '@/db/database'
 import { runMigrations, type WriteTx } from '@/db/migrations'
 import { testDb } from '@/db/test-db'
 import { saveWallet, walletsQuery } from '@/db/wallets'
+import { setTabProfile } from '@/shared/profile/tab-profile'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backupText } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
@@ -46,6 +47,7 @@ let file: string
 
 beforeEach(async () => {
   vi.setSystemTime(evening)
+  setTabProfile({ id: 'real', file: 'real.db' })
   await newDatabase()
   await saveWallet({ name: 'From the file', currency: 'TMT', openingBalance: 500 })
   file = backupText(await takeBackupData(), { appVersion: '0.1.0', createdAt: weekAgo })
@@ -126,7 +128,7 @@ function otherTab() {
   return { channel, heard }
 }
 
-it('tells the other tabs once it has replaced the data, and not before', async () => {
+it('tells the other tabs whose data it has replaced, once it has, and not before', async () => {
   const { channel, heard } = otherTab()
   choose(file)
   await screen.findByRole('dialog')
@@ -136,17 +138,22 @@ it('tells the other tabs once it has replaced the data, and not before', async (
   await closed()
 
   await waitFor(() => expect(heard).toHaveBeenCalledOnce())
+  expect(heard.mock.calls[0]![0]).toMatchObject({ data: 'real' })
   channel.close()
 })
 
-it('starts over when another tab has restored, as what it holds is of the data before', async () => {
+it('starts over when another tab has restored this profile, and not another one', async () => {
   const reload = vi.fn()
   vi.stubGlobal('location', { reload })
   const { channel } = otherTab()
 
-  channel.postMessage(null)
+  channel.postMessage('testing')
+  // A message would have come by now.
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(reload).not.toHaveBeenCalled()
 
-  await waitFor(() => expect(reload).toHaveBeenCalled())
+  channel.postMessage('real')
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   channel.close()
 })
 

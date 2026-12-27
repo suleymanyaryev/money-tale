@@ -1,14 +1,20 @@
 import { holdsNoData, restoreBackup } from '@/db/backup'
 import type { Backup } from '@/shared/backup/backup'
+import { tabProfile } from '@/shared/profile/tab-profile'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
 import { downloadBackup } from './back-up-now'
 
-// Another tab still holds rows and fields of the data before, and crashes on a wallet that is gone.
+// Another tab of the profile still holds rows and fields of the data before, and crashes on a wallet
+// that is gone. The message is the id of the profile.
 const restores = new BroadcastChannel('money-tale-restore')
-restores.addEventListener('message', () => location.reload())
+restores.addEventListener('message', ({ data }) => {
+  if (data === tabProfile()?.id) {
+    location.reload()
+  }
+})
 
 export function cancelRestore() {
   if (!useRestore.getState().restoring) {
@@ -27,7 +33,7 @@ export async function confirmRestore(backup: Backup, onRestored: () => void) {
       await downloadBackup(safetyCopyName)
     }
     await restoreBackup(backup)
-    restores.postMessage(null)
+    restores.postMessage(tabProfile()!.id)
     // It takes the place of an Undo too, as what that would undo is gone.
     showMessage('Backup restored.')
     onRestored()

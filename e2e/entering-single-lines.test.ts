@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectWallets } from './keys'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, expect, openMain, test } from './server'
 
 /** The calendar day as the app writes it, the given number of days before today. */
 function day(daysAgo: number) {
@@ -57,7 +57,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
     await page.getByRole('option', { name }).click()
   }
   await page.goto(app.url)
-  await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
@@ -180,6 +180,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   context = await launch()
   page = context.pages()[0]!
   await page.goto(app.url)
+  await openMain(page)
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect(quickLine(page)).toHaveValue('tea 5')
   await expect(page.getByRole('button', { name: 'Date for all' })).toHaveText(earlier)

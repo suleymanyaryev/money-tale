@@ -10,11 +10,17 @@ import { continueWithTmt, expect, test } from './server'
 import { fillDatabase } from './speed-data'
 
 const repeats = Number(process.env.REPEATS ?? 15)
-const file = 'money-tale.db'
+
+interface ProfileList {
+  profiles: { file: string }[]
+}
 
 /** The database is a plain file, and no page of the app may have it open. */
 async function fill(page: Page, url: string, path: string) {
   await page.goto(`${url}/icons/app-icon-rounded-192.png`)
+  const file = await page.evaluate(
+    () => (JSON.parse(localStorage.getItem('profiles')!) as ProfileList).profiles[0]!.file,
+  )
   const made = await page.evaluate(async (name) => {
     const root = await navigator.storage.getDirectory()
     const handle = await root.getFileHandle(name)
@@ -101,7 +107,7 @@ test.beforeEach(async ({ page, app }, info) => {
   lines.length = 0
   await page.goto(app.url)
   await continueWithTmt(page)
-  await fill(page, app.url, info.outputPath(file))
+  await fill(page, app.url, info.outputPath('filled.db'))
   await page.goto(app.url)
   await expect(list(page).getByRole('button').first()).toBeVisible()
   await page.waitForTimeout(2000)

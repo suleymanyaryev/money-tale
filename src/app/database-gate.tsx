@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { watchForChanges } from '@/db/backup'
 import { openDatabase } from '@/db/database'
-import { Button } from '@/shared/ui/button'
+import { useApplyTheme } from '@/features/theme'
+import { DataNotOpened } from '@/shared/ui/data-not-opened'
 
 type State = { status: 'opening' | 'slow' | 'ready' } | { status: 'failed'; message: string }
 
@@ -40,30 +41,26 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
   }, [])
 
   if (state.status === 'ready') {
-    return children
+    return <InProfileTheme>{children}</InProfileTheme>
   }
   if (state.status === 'opening') {
     return null
   }
+  if (state.status === 'failed') {
+    return <DataNotOpened message={state.message} />
+  }
   return (
-    <div className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center">
-      {state.status === 'failed' ? (
-        <div role="alert" className="grid max-w-md justify-items-center gap-3">
-          <h1 className="text-lg font-bold">Your data could not be opened</h1>
-          <p>
-            Nothing was deleted. Reload to try again. Private windows can block storage, so use a
-            normal one.
-          </p>
-          <p className="text-sm break-words text-muted">{state.message}</p>
-          <Button primary onClick={() => location.reload()}>
-            Reload
-          </Button>
-        </div>
-      ) : (
-        <p role="status" className="text-muted">
-          Opening your data…
-        </p>
-      )}
+    <div className="grid h-full place-content-center p-6 text-center">
+      <p role="status" className="text-muted">
+        Opening your data…
+      </p>
     </div>
   )
+}
+
+// Above the first start question too: until this, the page has the theme that was last used on the
+// device, which can be another profile's.
+function InProfileTheme({ children }: { children: ReactNode }) {
+  useApplyTheme()
+  return children
 }
