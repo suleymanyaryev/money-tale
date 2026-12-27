@@ -20,7 +20,7 @@ Spec: `../spec.md` (Testing Decisions; Out of Scope; user story 60). Acceptance 
 
 Built: only tests, in `e2e/profiles.test.ts`. "runs the whole life of a profile with no connection" is the offline run. The delete test now also holds a tab of the profile that stays. "makes a second profile ..." has the longer limit (`test.slow()`): it loads the app ten times in three tabs, and in WebKit took 31 s under load.
 
-The user decided on 2026-12-27 to ship profiles in version 1, so `docs/planning/feature-scope.md` lists them there, and to put off the run in real Safari below. It has not been done; ticket 10 holds it.
+The user decided on 2026-12-27 to ship profiles in version 1, so `docs/planning/feature-scope.md` lists them there, and to put off the run in real Safari below. It has not been done; issue #67 holds it.
 
 ### Acceptance criteria of issue #62 and their end-to-end tests
 

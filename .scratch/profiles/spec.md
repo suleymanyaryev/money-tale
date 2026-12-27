@@ -1,6 +1,6 @@
 # Profiles
 
-Status: ready-for-agent
+Status: resolved
 
 GitHub issue: #62, with the settled answers in its comment of 2026-12-27. Product rules: the section "Profiles" of `docs/planning/feature-scope.md`, and "Backup, restore and CSV export" for the backup file. Decisions already made: `docs/adr/0006-a-profile-is-its-own-file-and-the-app-stretches-the-password.md` and `docs/adr/0003-version-1-tables-are-shaped-for-sync.md`. Sketches of every screen: `.scratch/profiles/sketches.html`; the chosen ones are A, E, F, J and L. Words in **bold** are defined in `GLOSSARY.md`.
 
@@ -270,3 +270,4 @@ Hands-on, by the user: the scenarios of parts 2 and 3 once in real Safari on the
 - A failed open of the database leaves a dead worker and a temporary folder behind. The check value keeps that from happening on a wrong password.
 - While a profile with a password is open, its key is in the tab's `sessionStorage`, and the browser may write that to disk. The user accepted this.
 - A browser that opened the earlier version once and never answered the first start question also holds `money-tale.db`. It shows "Main", which opens on the first start question.
+- Left for later on GitHub: search words in the address of a profile with a password (#66), and the run in real Safari (#67).
