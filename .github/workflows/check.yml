@@ -13,9 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The parts of `pnpm check`, side by side. A step added there is added here too.
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: static
+            run: pnpm depcruise && pnpm knip && pnpm typecheck && pnpm lint
+          - part: unit
+            # The machines of GitHub are several times slower than a laptop.
+            run: pnpm test --testTimeout=30000
+          - part: stories
+            run: pnpm test:stories --testTimeout=30000
+    name: check (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       # Only the desktop build needs Rust, and the secret scan has its own job.
       MISE_DISABLE_TOOLS: rust,gitleaks
@@ -26,4 +39,4 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: npm install --global pnpm@12.16.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: ${{ matrix.run }}
