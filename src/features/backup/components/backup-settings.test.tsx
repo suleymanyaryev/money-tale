@@ -26,6 +26,14 @@ vi.mock('@/db/backup', () => ({
   noteChange,
 }))
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
+const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
+vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
 const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('../utils/choose-backup', () => ({ chooseBackup }))
 
@@ -41,6 +49,8 @@ beforeEach(() => {
   saveLastBackup.mockReset().mockResolvedValue()
   noteChange.mockReset().mockResolvedValue()
   downloadFile.mockReset()
+  build.isDesktopApp = false
+  saveTextFile.mockReset()
   useUndoStore.setState({ message: undefined })
 })
 afterEach(() => {
@@ -104,6 +114,67 @@ describe('the Backup group of Settings', () => {
     downloadFile.mockImplementation(() => {
       throw new Error('blocked')
     })
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
+    expect(noteChange).toHaveBeenCalledTimes(noted)
+    expect(saveLastBackup).not.toHaveBeenCalled()
+  })
+})
+
+describe('"Back up now" in the desktop app', () => {
+  beforeEach(() => {
+    build.isDesktopApp = true
+  })
+
+  it('saves the same file through the save window, and keeps the time it was made', async () => {
+    const later = new Date(2026, 11, 20, 18, 9)
+    saveTextFile.mockImplementation(() => {
+      vi.setSystemTime(later)
+      return Promise.resolve(true)
+    })
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(saveLastBackup).toHaveBeenCalledWith(evening.toISOString()))
+    const [name, text] = saveTextFile.mock.calls[0]!
+    expect(name).toBe('money-tale-2026-12-20.json')
+    expect(JSON.parse(text)).toEqual({
+      format: 'money-tale-backup',
+      databaseVersion: 5,
+      appVersion: __APP_VERSION__,
+      createdAt: evening.toISOString(),
+      tables,
+    })
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(noteChange).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['still noted', true, 1],
+    ['not made up', false, 0],
+  ])('leaves a change %s after Cancel, and says nothing', async (_, wasChanged, noted) => {
+    takeBackupData.mockResolvedValue({ databaseVersion: 5, tables, wasChanged })
+    saveTextFile.mockResolvedValue(false)
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(saveTextFile).toHaveBeenCalledOnce())
+    // A message or a saved time would have come by now.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(noteChange).toHaveBeenCalledTimes(noted)
+    expect(saveLastBackup).not.toHaveBeenCalled()
+    expect(useUndoStore.getState().message).toBeUndefined()
+  })
+
+  it.each([
+    ['still noted', true, 1],
+    ['not made up', false, 0],
+  ])('leaves a change %s when the file cannot be written', async (_, wasChanged, noted) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    takeBackupData.mockResolvedValue({ databaseVersion: 5, tables, wasChanged })
+    saveTextFile.mockRejectedValue(new Error('No space left on device'))
     render(<BackupSettings />)
     backUp()
 

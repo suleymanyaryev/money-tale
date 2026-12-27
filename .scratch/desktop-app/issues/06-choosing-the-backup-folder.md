@@ -12,7 +12,7 @@ Spec: `../spec.md` (The automatic backup, "The folder" and "A chosen folder afte
 - [ ] A button there opens the system's folder window. Choosing a folder makes the next automatic backup go there; Cancel changes nothing
 - [ ] The button has a name and is reached by keyboard like the other settings
 - [ ] The folder is a **Device setting**: it is not in a **Backup**, and a restore leaves it as it was
-- [ ] After quitting and reopening the built app, an automatic backup into the chosen folder succeeds without any question, checked by hand
+- [ ] The app is given the right to write into the chosen folder again after a restart, without asking. The check of this by hand in the built app is in ticket 08
 - [ ] Choosing a folder does not move or delete the files in the old one
 - [ ] A chosen folder that is later missing is not made again: the write fails, as in ticket 04
 - [ ] It works in light and dark and is readable at phone width

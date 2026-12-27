@@ -18,6 +18,16 @@ vi.mock('@/db/database', async () => {
 })
 const downloadFile = vi.hoisted(() => vi.fn<(name: string, text: string, type: string) => void>())
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
+const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
+vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
+const writeToDownloads = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<string>>())
+vi.mock('@/shared/desktop/write-to-downloads', () => ({ writeToDownloads }))
 
 const evening = new Date(2026, 11, 20, 18, 4)
 const weekAgo = '2026-12-13T08:00:00.000Z'
@@ -59,6 +69,10 @@ beforeEach(async () => {
   })
   onRestored.mockReset()
   downloadFile.mockReset()
+  build.isDesktopApp = false
+  saveTextFile.mockReset()
+  writeToDownloads.mockReset()
+  writeToDownloads.mockImplementation((name) => Promise.resolve(name))
   useUndoStore.setState({ message: undefined })
   useRestore.setState({ waiting: undefined, restoring: false })
   render(<RestoreBackup onRestored={onRestored} />)
@@ -179,6 +193,50 @@ it('replaces nothing when the safety copy fails', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(heard).not.toHaveBeenCalled()
   channel.close()
+})
+
+it('writes the safety copy into Downloads in the desktop app, and says where it is', async () => {
+  build.isDesktopApp = true
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).toHaveBeenCalledOnce()
+  const [name, copy] = writeToDownloads.mock.calls[0]!
+  expect(name).toBe('money-tale-2026-12-20-before-restore.json')
+  expect(JSON.parse(copy)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
+  expect(saveTextFile).not.toHaveBeenCalled()
+  expect(downloadFile).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['From the file'])
+  expect(useUndoStore.getState().message).toEqual({
+    text: 'Backup restored. The data from before is in Downloads.',
+  })
+})
+
+it('names no file in the desktop app when it was empty', async () => {
+  build.isDesktopApp = true
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['From the file'])
+  expect(useUndoStore.getState().message).toEqual({ text: 'Backup restored.' })
+})
+
+it('replaces nothing in the desktop app when the safety copy cannot be written', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  build.isDesktopApp = true
+  writeToDownloads.mockRejectedValue(new Error('No space left on device'))
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(await walletNames()).toEqual(['Here'])
+  expect(useUndoStore.getState().message?.text).toBe('Could not restore. Nothing was changed.')
+  expect(onRestored).not.toHaveBeenCalled()
 })
 
 it('restores once, however often it is asked while it works', async () => {

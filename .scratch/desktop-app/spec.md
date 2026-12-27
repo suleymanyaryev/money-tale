@@ -125,7 +125,7 @@ The **Web app** stays exactly as it is.
 
 - The shared function that hands over a file becomes the one seam for all three files. It answers whether the file was saved. In the **Web app** it clicks a download link as today and always answers saved. In the **Desktop app** it opens the save window.
 - "Back up now" saves the time of the last backup only when the answer is saved. On cancel it puts back the mark that something has changed, as it already does when the download throws, and shows nothing.
-- The CSV export does the same: on cancel nothing happens.
+- The CSV export does the same: on cancel nothing happens. When the file cannot be written, it says "Could not export." (settled with the user on 2026-12-27).
 - The **Safety copy** does not go through the save window. In the **Desktop app** it is written into Downloads, with a number added to the name when it is taken. A failure to write stops the restore through the handling that exists today.
 - The message after a restore is "Backup restored. The data from before is in Downloads." only in the **Desktop app** and only when a **Safety copy** was made.
 

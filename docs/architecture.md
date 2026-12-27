@@ -107,8 +107,8 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
-- `shared/download`: saving a text as a file through the browser's download
-- `shared/desktop`: whether this build is the desktop app (`is-desktop-app.ts`), which is Vite's mode `desktop`
+- `shared/download`: saving a text as a file (`save-file.ts`): through the browser's download, or in the desktop app through the system's save window. The safety copy of the desktop app does not use it: `write-to-downloads.ts` in `shared/desktop` writes that
+- `shared/desktop`: whether this build is the desktop app (`is-desktop-app.ts`), which is Vite's mode `desktop`, and the functions that ask Tauri for what a browser cannot do. `@tauri-apps/*` is imported only here
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`

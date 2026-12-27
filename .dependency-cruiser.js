@@ -134,6 +134,15 @@ export default {
       // A package may resolve to a file under node_modules, or stay unresolved and keep its name.
       to: { path: '(^|node_modules/)(@powersync/|kysely(/|$))' },
     },
+    {
+      name: 'tauri-only-in-desktop',
+      severity: 'error',
+      comment:
+        'Only src/shared/desktop talks to Tauri. Fix it by adding a function there, named for what the app needs, and import that function instead. Type-only imports count too.',
+      from: { pathNot: '^src/shared/desktop/' },
+      // A package may resolve to a file under node_modules, or stay unresolved and keep its name.
+      to: { path: '(^|node_modules/)@tauri-apps/' },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
