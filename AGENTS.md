@@ -44,7 +44,8 @@ Other commands:
 - `pnpm format`: formats with `bun fmt`, which reads `.prettierrc.json`.
 - `pnpm test:stories`: every story in headless Chrome, in both themes, with accessibility checks.
 - `pnpm storybook`: starts Storybook.
-- `pnpm build && pnpm e2e`: only when a change needs a real browser.
+- `pnpm build && pnpm e2e`: in Chrome, only when a change needs a real browser.
+- `pnpm build && pnpm e2e:webkit`: the same tests in WebKit, the engine of Safari and the iPhone. Run it too when a change touches storage, tabs, backup or offline. With more than its 2 workers, tests time out.
 - `pnpm build && pnpm speed`: times the built app in Chrome with 20,000 transactions. Not part of `pnpm check`. Run it when finding, the total or the list changes, and with little else running.
 - `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
 
