@@ -23,7 +23,7 @@ async function takeCreate(page: Page, left: string) {
   await page.keyboard.press('Tab')
   await expect(quickLine(page)).toHaveValue(left)
   await expect(quickLine(page)).toBeFocused()
-  await expect(page.getByText(/No unit/)).toHaveCount(0)
+  await expect(page.getByText(/no unit/)).toHaveCount(0)
   await expect(readsAs(page).getByTitle('new', { exact: true })).toHaveCount(0)
 }
 

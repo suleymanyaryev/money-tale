@@ -23,7 +23,8 @@
     "depcruise": "depcruise src",
     "cpd": "jscpd",
     "check": "pnpm depcruise && pnpm knip && pnpm typecheck && pnpm --aggregate-output run \"/^(test|lint)$/\" && pnpm test:stories",
-    "e2e": "playwright test",
+    "e2e": "playwright test --project chrome",
+    "e2e:webkit": "playwright test --project webkit --workers 2",
     "speed": "playwright test --config playwright.speed.config.ts"
   },
   "dependencies": {
