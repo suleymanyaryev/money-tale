@@ -1,6 +1,6 @@
 # Desktop app: first version
 
-Status: resolved
+Status: ready-for-agent
 
 Issue: GitHub #63. Product rules: the section "Other apps and the server" of `docs/planning/feature-scope.md`, parts "Desktop app" to "Desktop app: the code". Decisions already made: `docs/adr/0006-the-desktop-app-keeps-the-database-in-the-webview.md` and `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`.
 
@@ -182,3 +182,20 @@ The **Web app** stays exactly as it is.
 - **PowerSync warns** that webview storage in Tauri "resets on every new build". The trial saw the opposite with an unchanged bundle identifier. If data is ever lost after a build, that warning is the first thing to look at.
 - **Firewall:** the user's firewall held cargo's downloads until it had a rule. A new Rust version may ask again.
 - **Later:** if the webview's storage proves too slow or loses data, the next step is a trial of PowerSync's Tauri SDK, which keeps the same JavaScript interface over a file on disk.
+
+## Addendum: profiles
+
+`main` got **Profiles** after this spec was built (PR #65, `.scratch/profiles/`). The points below were settled with the user on 2026-12-27 and go before anything above that they contradict. "A start of the app" above now means a start of the page, which opening a **Profile** and **Exit** both cause.
+
+- **One folder per profile.** The automatic backup of a profile goes into a folder of its own, named after the profile, inside `Documents/MoneyTale` or inside the folder chosen: `Documents/MoneyTale/Main/money-tale-2026-12-27.json`. The newest 30 files are kept per profile. The file names do not change.
+- **A taken name.** When a folder of that name is there already at the first automatic backup of a profile, the profile takes `Main 2`, then `Main 3`, and remembers the folder it took. So a new profile never replaces or deletes the files of a deleted or renamed one, nor of an app that lost its data.
+- **Rename.** After a rename the next automatic backup takes a new folder by the same rule. The old folder and its files stay.
+- **Names.** A `/` in the name of a profile becomes `-` in the name of its folder.
+- **A chosen folder.** It is a **Device setting**, so each profile has its own. A new profile starts with `Documents/MoneyTale`. The profile's own folder may be made inside a chosen folder that is there. A chosen folder that is missing is a failure and is not made.
+- **Passwords.** The automatic backup of a profile with a password is a **Protected backup** with that password. No readable text of such a profile is ever written, also not into the unfinished file.
+- **Exit writes first.** When something changed since the last automatic backup, **Exit** writes one before it leaves. The data is hidden at once, as today, and Exit waits about 5 seconds at most. A backup that is not finished by then stays due and is tried again when the profile is next opened.
+- **Closing.** The window closes from every screen, also from the **Profile choice**, after an Exit and after a refresh.
+- **Deleting a profile** keeps its automatic backups on disk. In the **Desktop app** the delete dialog says so.
+- **Failure.** The message can come once each time a profile is opened.
+- **A profile that is not open** gets no automatic backup.
+- **Lives of a window** (`CODING_STANDARDS.md`, "Tabs"): the **Desktop app** has one window, so no second tab. A refresh stays in the profile and starts the ten minutes again. Data written by an older build of the **Desktop app** shows as the profile "Main".
