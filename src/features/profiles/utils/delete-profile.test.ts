@@ -88,3 +88,37 @@ it('removes no file for a profile that is no longer in the list', async () => {
 
   expect(removeDatabaseFiles).not.toHaveBeenCalled()
 })
+
+// The version from before profiles reloads on any message here.
+function earlierTab() {
+  const channel = new BroadcastChannel('money-tale-restore')
+  const heard: unknown[] = []
+  channel.addEventListener('message', ({ data }) => {
+    heard.push(data)
+  })
+  return { channel, heard }
+}
+
+it('has the tabs from before profiles go before it removes the file they have open', async () => {
+  const { channel, heard } = earlierTab()
+
+  const deleted = deleteProfile('main')
+  await vi.waitFor(() => expect(heard).toEqual([null]))
+  // They get a moment to be gone.
+  expect(removeDatabaseFiles).not.toHaveBeenCalled()
+
+  await expect(deleted).resolves.toBe(true)
+  expect(removeDatabaseFiles.mock.calls).toEqual([['money-tale.db']])
+  channel.close()
+})
+
+it('leaves those tabs alone when the file is one they never had', async () => {
+  const { channel, heard } = earlierTab()
+
+  await deleteProfile('real')
+
+  // A message would have come by now.
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(heard).toEqual([])
+  channel.close()
+})

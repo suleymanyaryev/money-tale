@@ -13,12 +13,12 @@ import { appSchema, type Database } from './schema'
  * between files or storage modes. OPFSCoopSyncVFS is the mode its docs recommend for Safari, and it
  * supports several open tabs.
  */
-const { file, key } = tabProfile()!
+const { file, encryption } = tabProfile()!
 
 export const powerSync = new PowerSyncDatabase({
   schema: appSchema,
   // With a key, the file is encrypted. Without one, PowerSync loads the SQLite with no cipher.
-  database: { dbFilename: file, vfs: WASQLiteVFS.OPFSCoopSyncVFS, encryptionKey: key },
+  database: { dbFilename: file, vfs: WASQLiteVFS.OPFSCoopSyncVFS, encryptionKey: encryption?.key },
 })
 
 export const db = wrapPowerSyncWithKysely<Database>(powerSync)

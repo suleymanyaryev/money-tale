@@ -5,6 +5,7 @@ import { exitProfile, tellTabsToExit } from './exit-profile'
 import { profileOfTab } from './open-profile'
 
 const assign = vi.fn<(address: string) => void>()
+const reload = vi.fn<() => void>()
 const real = { id: 'real', file: 'real.db' }
 const listed = [
   { ...real, name: 'Real' },
@@ -17,7 +18,8 @@ let heard: unknown[]
 
 beforeEach(() => {
   assign.mockReset()
-  vi.stubGlobal('location', { assign })
+  reload.mockReset()
+  vi.stubGlobal('location', { assign, reload })
   setWaitForWrites(() => Promise.resolve())
   localStorage.setItem('profiles', JSON.stringify({ profiles: listed }))
   setTabProfile(real)
@@ -33,6 +35,7 @@ afterEach(() => {
   localStorage.clear()
   document.body.hidden = false
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 /** A message would have come by now. */
@@ -46,17 +49,31 @@ it('tells the other tabs which profile, and leaves it for the first address', as
   await vi.waitFor(() => expect(heard).toEqual(['real']))
 })
 
-it('leaves only once the writes still waiting are done, as a reload would drop them', async () => {
+it('is blank and without its key at once, and leaves once the writes still waiting are done', async () => {
   const writes = Promise.withResolvers<void>()
   setWaitForWrites(() => writes.promise)
 
   exitProfile()
+  expect(document.body.hidden).toBe(true)
+  expect(tabProfile()).toBeUndefined()
+
+  // A reload would drop them.
   await aWhile()
   expect(assign).not.toHaveBeenCalled()
-  expect(tabProfile()).toEqual(real)
-
   writes.resolve()
   await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce())
+})
+
+it('leaves after a few seconds also when a write never ends', async () => {
+  vi.useFakeTimers()
+  setWaitForWrites(() => new Promise(() => {}))
+
+  exitProfile()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(assign).not.toHaveBeenCalled()
+
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(assign).toHaveBeenCalledExactlyOnceWith('/')
 })
 
 it('leaves when another tab exits its profile, and stays when it is another one', async () => {
@@ -70,17 +87,51 @@ it('leaves when another tab exits its profile, and stays when it is another one'
   expect(tabProfile()).toBeUndefined()
 })
 
+const putAway = () => dispatchEvent(new Event('pagehide'))
+const bringBack = () => dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
 it('starts over when Back brings the page back after it has left', async () => {
-  const reload = vi.fn<() => void>()
-  vi.stubGlobal('location', { assign, reload })
   exitProfile()
   await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce())
   // Nothing of the profile is on the page that the browser keeps.
   expect(document.body.hidden).toBe(true)
 
-  dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+  putAway()
+  bringBack()
 
   expect(reload).toHaveBeenCalled()
+})
+
+it.each([
+  ['its profile was exited since', () => tellTabsToExit('real')],
+  ['the tab has opened another profile since', () => setTabProfile(listed[1]!)],
+])('starts over, blank, when Back brings back a page and %s', (_, meanwhile) => {
+  putAway()
+  meanwhile()
+
+  bringBack()
+
+  expect(document.body.hidden).toBe(true)
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['its profile is still open', () => tellTabsToExit('testing')],
+  [
+    'it had none',
+    () => {
+      sessionStorage.clear()
+      putAway()
+    },
+  ],
+])('keeps what a page shows when Back brings it back and %s', (_, meanwhile) => {
+  putAway()
+  meanwhile()
+
+  bringBack()
+
+  expect(document.body.hidden).toBe(false)
+  expect(reload).not.toHaveBeenCalled()
 })
 
 it('tells the tabs of any profile to leave it, from a tab with none open', async () => {

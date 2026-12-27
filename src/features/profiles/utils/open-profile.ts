@@ -9,7 +9,6 @@ import {
 } from '../logic/profile-list'
 import { readList, writeList } from './stored-list'
 
-/** The profile this tab has open, if it still counts as open. */
 export const profileOfTab = () => profileStillOpen(readList(), tabProfile())
 
 // One page load opens at most one profile, so opening one starts the page over, at the same address.
@@ -17,7 +16,9 @@ function startOverIn(list: ProfileList, id: string, key?: string) {
   const profile = list.profiles.find((listed) => listed.id === id)
   if (profile) {
     writeList(markOpened(list, id))
-    setTabProfile({ id, file: profile.file, key, stamp: profile.stamp })
+    const { file, password, stamp } = profile
+    const encryption = key === undefined ? undefined : { key, salt: password!.salt }
+    setTabProfile({ id, file, encryption, stamp })
   }
   // Also for a profile that another tab has removed: the list is then read again.
   location.reload()
@@ -27,7 +28,6 @@ export function openProfile(id: string) {
   startOverIn(readList()!, id)
 }
 
-/** Opens a profile that has a password, if this is it. */
 export async function openWithPassword({ id, password: lock }: Profile, password: string) {
   const key = await keyIfRight(password, lock!)
   if (key !== undefined) {

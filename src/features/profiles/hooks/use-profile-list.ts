@@ -6,7 +6,6 @@ import {
   subscribeToList,
 } from '../utils/stored-list'
 
-/** The list of profiles, once it was looked whether there is earlier data to put in it. */
 export function useProfileList() {
   const text = useSyncExternalStore(subscribeToList, storedListText)
   const [looked, setLooked] = useState(false)

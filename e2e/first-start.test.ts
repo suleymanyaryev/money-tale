@@ -46,6 +46,14 @@ test('opens the app in another tab when the question is answered', async ({
   await expect(other.getByText('No transactions this month.')).toBeVisible()
 })
 
+test('leaves the profile from the question, which is asked again', async ({ page, app }) => {
+  await page.goto(app.url)
+  await createFirstProfile(page)
+  await page.getByRole('button', { name: 'Exit profile' }).click()
+  await openMain(page)
+  await expect(question(page)).toBeVisible()
+})
+
 test('changes the main currency in Settings', async ({ page, app }) => {
   await page.goto(`${app.url}/settings`)
   await continueWithTmt(page)

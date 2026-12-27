@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FirstStartRestore } from '@/features/backup'
+import { exitProfile } from '@/features/profiles'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -36,6 +37,9 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
           Continue with {choice}
         </Button>
         <FirstStartRestore />
+        <Button onClick={exitProfile} className="justify-center">
+          Exit profile
+        </Button>
       </form>
     </ScrollArea>
   )

@@ -4,7 +4,6 @@ import { SettingGroup } from '@/shared/ui/setting-group'
 import { useProfileName } from '../hooks/use-profile-name'
 import { exitProfile } from '../utils/exit-profile'
 
-/** Where the phone, which has no sidebar, names the open profile and leaves it. */
 export function ProfileSettings() {
   const name = useProfileName()
   return (

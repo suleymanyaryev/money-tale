@@ -19,11 +19,8 @@ export async function hasDatabaseFile(file: string) {
 // specification InvalidStateError.
 const heldErrors = new Set(['NoModificationAllowedError', 'InvalidStateError'])
 
-/**
- * Removes the database's own three files and nothing else. A page that has just gone can hold them a
- * moment longer, so a held file is tried again. A removal that succeeds does not say that no tab has
- * the database open: see that before the call.
- */
+// A page that has just gone can hold a file a moment longer, so a held one is tried again. A removal
+// that succeeds does not say that no tab has the database open: see that before the call.
 export async function removeDatabaseFiles(file: string, waitMs = 5000) {
   const root = await navigator.storage.getDirectory()
   const deadline = performance.now() + waitMs

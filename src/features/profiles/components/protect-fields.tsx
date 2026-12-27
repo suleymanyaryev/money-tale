@@ -8,7 +8,6 @@ interface ProtectFieldsProps {
   errors: FieldErrors<NewProfileValues>
 }
 
-/** The box that protects a new profile, with what it asks for once ticked. */
 export function ProtectFields({ control, register, errors }: ProtectFieldsProps) {
   const protect = useWatch({ control, name: 'protect' })
   return (

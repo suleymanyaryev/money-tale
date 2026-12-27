@@ -3,7 +3,6 @@
 // that: an idle tab holds no file, and in WebKit its next write makes a removed file again.
 const lockName = (id: string) => `money-tale-profile-${id}`
 
-/** Resolves once this page holds the profile, which waits for a delete that is under way. */
 export function holdProfile(id: string) {
   const { promise, resolve } = Promise.withResolvers<void>()
   void navigator.locks.request(lockName(id), { mode: 'shared' }, () => {
@@ -13,7 +12,9 @@ export function holdProfile(id: string) {
   return promise
 }
 
-/** Runs `work` while no tab has the profile open. Rejects, with it not run, after `waitMs`. */
-export function whileNoTabHolds(id: string, work: () => Promise<void>, waitMs: number) {
-  return navigator.locks.request(lockName(id), { signal: AbortSignal.timeout(waitMs) }, work)
+// A tab leaves at once when told to. One that has not by then is frozen or stuck.
+const leaveMs = 10_000
+
+export function whileNoTabHolds(id: string, work: () => Promise<void>) {
+  return navigator.locks.request(lockName(id), { signal: AbortSignal.timeout(leaveMs) }, work)
 }

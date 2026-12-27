@@ -25,9 +25,9 @@ Until this ticket, the only way back to the profile choice is a new tab.
 ## Answer
 
 - `src/features/profiles/utils/exit-profile.ts` holds Exit. `exitProfile()` leaves in this tab and tells the others; `tellTabsToExit(id)` only tells the others, and works in a tab with no profile open (for ticket 05).
-- A leaving tab first waits for the writes still in line. Without that, text typed into the quick line right before Exit was lost in every run. `database.ts` says how to wait in `shared/profile/pending-writes.ts`, as Exit may not import the database.
-- Back after an exit brought the whole app back, data on screen, out of the browser's back/forward cache. A leaving page is now kept blank and starts over when it comes back. The end-to-end test server can leave out `no-store` for this, which would hide it.
+- A leaving tab is blanked and drops its profile and key at once, then waits for the writes still in line, 5 seconds at most. Without the wait, text typed into the quick line right before Exit was lost in every run. `database.ts` says how to wait in `shared/profile/pending-writes.ts`, as Exit may not import the database.
+- Back after an exit brought the whole app back, data on screen, out of the browser's back/forward cache. A page that comes back starts over if it has left, or if the profile it was put away with is no longer open in the tab; one whose profile is still open stays as it is. The end-to-end test server can leave out `no-store` for this, which would hide it.
 - `useProfileName()` reads the name from the list and follows a rename from another tab.
 - The message after a restore is the profile's id.
 - There is no Exit on the first start question or on "Your data could not be opened", as neither has the sidebar or Settings. A new tab leads to the profile choice.
-- A tab that the browser has put to sleep or dropped from memory may miss the message, and then comes back open, like a reopened tab.
+- A tab that the browser has put to sleep or dropped from memory may miss the message. The exit stamp of ticket 06 keeps it from coming back open.

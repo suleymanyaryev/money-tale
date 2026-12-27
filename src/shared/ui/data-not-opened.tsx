@@ -1,7 +1,13 @@
 import { Button } from './button'
 
+interface DataNotOpenedProps {
+  message: string
+  /** Given when there is an open profile to leave. */
+  onExit?: () => void
+}
+
 /** Takes the whole screen, as nothing can be done without the data. */
-export function DataNotOpened({ message }: { message: string }) {
+export function DataNotOpened({ message, onExit }: DataNotOpenedProps) {
   return (
     <div className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center">
       <div role="alert" className="grid max-w-md justify-items-center gap-3">
@@ -14,6 +20,7 @@ export function DataNotOpened({ message }: { message: string }) {
         <Button primary onClick={() => location.reload()}>
           Reload
         </Button>
+        {onExit && <Button onClick={onExit}>Exit profile</Button>}
       </div>
     </div>
   )

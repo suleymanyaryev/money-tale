@@ -7,10 +7,8 @@ import { confirmsDelete } from '../logic/delete-confirmation'
 
 interface DeleteProfileDialogProps {
   name: string
-  /** Answers false when the profile was not deleted. */
   onDelete: () => Promise<boolean>
   onClose: () => void
-  /** Where the keyboard goes once the dialog has gone. */
   finalFocus?: () => HTMLElement | null
 }
 
@@ -77,8 +75,8 @@ export function DeleteProfileDialog({
               />
               {state === 'kept' && (
                 <p role="alert" className="text-sm text-danger wrap-anywhere">
-                  “{name}” was not deleted. It may still be open in another tab. Close that tab and
-                  try again.
+                  “{name}” was not fully deleted. It may still be open in another tab. Close that
+                  tab and try again.
                 </p>
               )}
               <div className="flex justify-end gap-2">

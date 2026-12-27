@@ -23,7 +23,8 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Search, edit, delete, change many at once | Automatic backup, a password on the backup |
 | Price history | Saved reports and the other report extras |
 | Reports | The desktop, iOS and Android apps |
-| Backup, restore, CSV export | Profiles, each with an optional password |
+| Backup, restore, CSV export | |
+| Profiles, each with an optional password | |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
@@ -693,8 +694,6 @@ Data settings travel in a backup and are restored. Device settings stay on the d
 
 ## Profiles
 
-Not in version 1.
-
 Stories:
 
 - I can keep separate sets of data on one device, such as my real money and a copy for trying things out.
@@ -714,7 +713,7 @@ Rules:
 - Choosing a profile with a password asks for the password in its row. A wrong one opens nothing and shows a message. There is no limit on tries.
 - A password cannot be added, changed or removed later. To protect existing data, create a new profile with a password, restore a backup into it, and delete the old profile.
 - Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the profile choice, and after a profile is chosen it opens at the address the tab was given. A tab that the browser reopens or duplicates may come back unlocked; **Exit** is the sure way to lock.
-- **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, and a command.
+- **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, a command, and a button on the first start question and on the screen that says the data could not be opened.
 - Two tabs can have different profiles open.
 - A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open.
 - The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
@@ -732,7 +731,7 @@ None of these changes what version 1 stores; each only adds to it.
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
-| Profiles | Separate sets of data on one device, each with an optional password. See [Profiles](#profiles). After that: unlocking with a passkey, locking after some idle minutes, adding or changing a password. |
+| Profiles | Unlocking with a passkey, locking after some idle minutes, adding or changing a password on an existing profile. |
 | Backup | Automatic backup to a chosen folder, a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |

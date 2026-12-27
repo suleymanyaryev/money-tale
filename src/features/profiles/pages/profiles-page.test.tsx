@@ -33,7 +33,6 @@ const real = { id: 'abc', name: 'Real', file: 'abc.db' }
 const lock = { version: 1, salt: 'its salt', check: 'its check' }
 const locked = { id: 'locked', name: 'Locked', file: 'locked.db', password: lock }
 
-/** Renders the page, and waits until it has looked for earlier data. */
 async function renderPage() {
   render(<ProfilesPage />)
   await screen.findByRole('heading')
@@ -47,7 +46,6 @@ const itemIsFocused = async () => {
   await vi.waitFor(() => expect(item.matches(':focus')).toBe(true))
 }
 
-/** Opens the menu of "Real" by keyboard, and takes Rename with Enter. */
 async function renameReal() {
   store({ profiles: [main, real], lastOpened: 'abc' })
   const user = userEvent.setup()
@@ -61,7 +59,6 @@ async function renameReal() {
   return user
 }
 
-/** Opens the new profile screen from a list that has "Main". */
 async function openNewProfile() {
   store({ profiles: [main], lastOpened: 'main' })
   const user = userEvent.setup()
@@ -320,7 +317,7 @@ describe('ProfilesPage adding another profile', () => {
 
 const testing = { id: 'xyz', name: 'Testing', file: 'xyz.db' }
 
-/** Opens the delete dialog of a row by keyboard, from the focus on the first one. */
+// The focus starts on the first row.
 async function askToDelete(name: string) {
   const user = userEvent.setup()
   await renderPage()
@@ -390,25 +387,31 @@ describe('ProfilesPage deleting a profile', () => {
 
     await user.keyboard('Main{Enter}')
 
-    expect(await screen.findByRole('heading', { name: 'New profile' })).toBeTruthy()
+    // The file of "Main" is removed only after a pause, for the tabs from before profiles.
+    const heading = await screen.findByRole('heading', { name: 'New profile' }, { timeout: 4000 })
+    expect(heading).toBeTruthy()
     await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
     expect(nameField().value).toBe('Main')
     expect(storedList()).toEqual({ profiles: [] })
     expect(hasDatabaseFile).not.toHaveBeenCalled()
   })
 
-  it('keeps the row and says why when a tab does not let go', async () => {
+  // The second comes after the file with the data has gone, so the message may not say that nothing
+  // was deleted.
+  it.each([
+    ['a tab does not let go', () => whileNoTabHolds],
+    ['a file stays held', () => removeDatabaseFiles],
+  ])('keeps the row and says why when %s', async (_, failing) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    whileNoTabHolds.mockRejectedValue(new DOMException('timed out', 'TimeoutError'))
+    failing().mockRejectedValue(new DOMException('held', 'TimeoutError'))
     const user = await askToDelete('Real')
 
     await user.keyboard('Real{Enter}')
 
     const message = await screen.findByRole('alert')
     expect(message.textContent).toBe(
-      '“Real” was not deleted. It may still be open in another tab. Close that tab and try again.',
+      '“Real” was not fully deleted. It may still be open in another tab. Close that tab and try again.',
     )
-    expect(removeDatabaseFiles).not.toHaveBeenCalled()
     // Stamped, as the tabs were told to exit it.
     const exited = { ...real, stamp: expect.any(String) as string }
     expect(storedList()).toEqual({ profiles: [main, exited, testing], lastOpened: 'main' })
@@ -528,13 +531,16 @@ describe('ProfilesPage with a profile that has a password', () => {
     await user.keyboard('sesame{Enter}')
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
-    expect(tabProfile()).toEqual({ id: 'locked', file: 'locked.db', key: 'the key' })
+    expect(tabProfile()).toEqual({
+      id: 'locked',
+      file: 'locked.db',
+      encryption: { key: 'the key', salt: 'its salt' },
+    })
     expect(localStorage.getItem('profiles')).not.toContain('the key')
     expect(localStorage.getItem('profiles')).not.toContain('sesame')
   })
 })
 
-/** The new profile screen with "Testing" typed and the box ticked. */
 async function protectTesting() {
   const user = await openNewProfile()
   await user.keyboard('Testing')
@@ -582,7 +588,8 @@ describe('ProfilesPage adding a profile with a password', () => {
     const list = storedList() as { profiles: { id: string }[] }
     const { id } = list.profiles[1]!
     expect(list.profiles).toEqual([main, { id, name: 'Testing', file: `${id}.db`, password: lock }])
-    expect(tabProfile()).toEqual({ id, file: `${id}.db`, key: 'key of a' })
+    const encryption = { key: 'key of a', salt: 'its salt' }
+    expect(tabProfile()).toEqual({ id, file: `${id}.db`, encryption })
   })
 
   it('takes no password once the box is unticked again', async () => {

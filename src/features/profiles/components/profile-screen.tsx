@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Logo } from '@/shared/ui/logo'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 
-/** The frame of the screens that come before a profile is open. */
 export function ProfileScreen({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ScrollArea className="h-full">

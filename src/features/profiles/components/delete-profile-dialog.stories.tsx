@@ -42,7 +42,7 @@ export const NotDeleted = meta.story({
   args: { onDelete: fn(() => Promise.resolve(false)) },
   play: async ({ userEvent }) => {
     await userEvent.type(field(), 'Testing{Enter}')
-    await expect(await screen.findByRole('alert')).toHaveTextContent('was not deleted')
+    await expect(await screen.findByRole('alert')).toHaveTextContent('was not fully deleted')
   },
 })
 

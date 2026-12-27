@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DatabaseGate } from './database-gate'
 
@@ -10,6 +10,8 @@ vi.mock('@/db/database', () => ({ openDatabase: opening.open }))
 const watching = vi.hoisted(() => ({ stop: vi.fn<() => void>(), start: vi.fn() }))
 vi.mock('@/db/backup', () => ({ watchForChanges: watching.start }))
 vi.mock('@/features/theme', () => ({ useApplyTheme: () => {} }))
+const exitProfile = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/profiles', () => ({ exitProfile }))
 
 let attempt: PromiseWithResolvers<void>
 
@@ -62,6 +64,13 @@ describe('DatabaseGate', () => {
     await wait(600)
     expect(screen.getByRole('status').textContent).toContain('Opening your data')
     expect(screen.queryByText('The app')).toBeNull()
+  })
+
+  it('offers a way out of a profile that could not be opened', async () => {
+    renderGate()
+    await failed(new Error('disk full'))
+    fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
   })
 
   it('shows the app once the database is open', async () => {

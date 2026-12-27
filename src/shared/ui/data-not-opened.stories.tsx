@@ -8,3 +8,5 @@ const meta = preview.meta({
 })
 
 export const StorageBlocked = meta.story()
+
+export const InAProfile = meta.story({ args: { onExit: () => {} } })

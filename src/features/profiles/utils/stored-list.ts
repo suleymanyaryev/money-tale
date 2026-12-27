@@ -27,7 +27,6 @@ export function subscribeToList(onChange: () => void) {
   }
 }
 
-/** In a browser with no list yet, writes one for the data entered before profiles existed. */
 export async function writeListForEarlierData() {
   if (readList()) {
     return

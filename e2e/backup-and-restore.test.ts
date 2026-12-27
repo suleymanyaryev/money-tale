@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises'
-import type { Page, TestInfo } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { choose, command, download } from './files'
 import { expectWallets, prefix } from './keys'
 import { continueWithTmt, createFirstProfile, expect, openMain, test } from './server'
 
@@ -13,28 +13,6 @@ async function enter(page: Page, line: string) {
   await page.keyboard.type(line)
   await page.keyboard.press('Enter')
   await expect(quickLine(page)).toHaveValue('')
-}
-
-async function command(page: Page, title: string) {
-  await page.keyboard.press('ControlOrMeta+k')
-  await page.keyboard.type(title)
-  await page.keyboard.press('Enter')
-}
-
-async function download(page: Page, info: TestInfo, act: () => Promise<unknown>) {
-  const started = page.waitForEvent('download')
-  await act()
-  const file = await started
-  const path = info.outputPath(file.suggestedFilename())
-  await file.saveAs(path)
-  return { name: file.suggestedFilename(), path, text: await readFile(path, 'utf8') }
-}
-
-async function choose(page: Page, path: string, open: () => Promise<unknown>) {
-  const chooser = page.waitForEvent('filechooser')
-  await open()
-  const field = await chooser
-  await field.setFiles(path)
 }
 
 const notes = (backup: { text: string }) =>

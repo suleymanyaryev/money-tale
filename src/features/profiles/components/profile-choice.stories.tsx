@@ -28,7 +28,7 @@ const several = [main, real, testing]
 
 type Play = { canvasElement: HTMLElement; userEvent: ReturnType<typeof UserEvent.setup> }
 
-/** Opens the menu of "Testing". The menu is drawn outside the story. */
+// The menu is drawn outside the story.
 async function openMenu({ canvasElement, userEvent }: Play) {
   const row = within(canvasElement)
   await userEvent.click(row.getByRole('button', { name: 'Actions for Testing' }))

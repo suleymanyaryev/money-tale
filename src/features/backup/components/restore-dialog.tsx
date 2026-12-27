@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { useHoldShortcuts } from '@/shared/commands/commands'
 import { dateTimeText, dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
@@ -7,6 +7,7 @@ import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { RestoreCheck } from '../logic/restore-check'
+import { BackupPassword } from './backup-password'
 
 const refusals = {
   'not-backup': 'This is not a Money Tale backup.',
@@ -15,35 +16,51 @@ const refusals = {
 }
 
 interface RestoreDialogProps {
-  check: RestoreCheck
+  /** None yet for a protected file, whose password is asked first. */
+  check: RestoreCheck | undefined
   /** False when the app is empty, as there is nothing to keep a copy of. */
   savesCopy: boolean
   onCancel: () => void
   onRestore: () => void
+  onPassword: (password: string) => Promise<boolean>
 }
 
 /** Mount it while a chosen file waits for an answer. */
-export function RestoreDialog({ check, savesCopy, onCancel, onRestore }: RestoreDialogProps) {
+export function RestoreDialog({
+  check,
+  savesCopy,
+  onCancel,
+  onRestore,
+  onPassword,
+}: RestoreDialogProps) {
   useHoldShortcuts()
+  const passwordFormId = useId()
   // The keyboard starts here, so that Enter alone never replaces the data.
   const cancelRef = useRef<HTMLButtonElement>(null)
+  // And here once the password gives way to what the file holds, as its field goes away.
+  const answer = async (password: string) => {
+    const opened = await onPassword(password)
+    if (opened) {
+      cancelRef.current?.focus()
+    }
+    return opened
+  }
 
   return (
     <Dialog.Root open onOpenChange={onCancel}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Popup
-          initialFocus={cancelRef}
+          // With no summary yet, the first field: the password.
+          initialFocus={check && cancelRef}
           className="fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page"
         >
           <ScrollArea>
             <div className="grid gap-3 p-4">
-              <Dialog.Title className="text-lg font-bold">
-                {check.ok ? 'Restore this backup?' : 'Can’t restore this file'}
-              </Dialog.Title>
-              {check.ok ? (
-                <Summary summary={check.summary} savesCopy={savesCopy} />
-              ) : (
+              <Dialog.Title className="text-lg font-bold">{titleOf(check)}</Dialog.Title>
+              {!check && <BackupPassword id={passwordFormId} onSubmit={answer} />}
+              {check?.ok && <Summary summary={check.summary} savesCopy={savesCopy} />}
+              {check?.ok === false && (
                 <Dialog.Description>
                   {refusals[check.refusal]} Nothing was changed.
                 </Dialog.Description>
@@ -51,9 +68,14 @@ export function RestoreDialog({ check, savesCopy, onCancel, onRestore }: Restore
             </div>
             <div className="sticky bottom-0 flex justify-end gap-2 border-t border-edge bg-page p-3">
               <Button ref={cancelRef} onClick={onCancel}>
-                {check.ok ? 'Cancel' : 'Close'}
+                {check?.ok === false ? 'Close' : 'Cancel'}
               </Button>
-              {check.ok && (
+              {!check && (
+                <Button primary type="submit" form={passwordFormId}>
+                  Open
+                </Button>
+              )}
+              {check?.ok && (
                 <Button primary onClick={onRestore}>
                   Restore
                 </Button>
@@ -64,6 +86,13 @@ export function RestoreDialog({ check, savesCopy, onCancel, onRestore }: Restore
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+function titleOf(check: RestoreCheck | undefined) {
+  if (!check) {
+    return 'Protected backup'
+  }
+  return check.ok ? 'Restore this backup?' : 'Can’t restore this file'
 }
 
 type SummaryProps = Pick<RestoreDialogProps, 'savesCopy'> & {

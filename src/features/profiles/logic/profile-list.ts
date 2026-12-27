@@ -61,7 +61,6 @@ export function removeProfile(list: ProfileList, id: string): ProfileList {
   }
 }
 
-/** The profile whose row takes the place of this one's when it goes. */
 export function rowAfter(profiles: Profile[], id: string): Profile | undefined {
   const index = profiles.findIndex((profile) => profile.id === id)
   return profiles[index + 1] ?? profiles[index - 1]
@@ -74,11 +73,8 @@ export function markExited(list: ProfileList, id: string, stamp: string): Profil
   }
 }
 
-/**
- * The profile that a tab has open, unless the list no longer has it or it was exited since the tab
- * opened it. A tab that the browser discarded hears no message of an exit, and comes back with what
- * it kept.
- */
+// The stamp is compared as a tab that the browser discarded hears no message of an exit, and comes
+// back with what it kept.
 export function profileStillOpen(list: ProfileList | undefined, tab: TabProfile | undefined) {
   return list?.profiles.find(({ id, stamp }) => id === tab?.id && stamp === tab.stamp)
 }

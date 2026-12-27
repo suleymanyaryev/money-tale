@@ -6,7 +6,7 @@ Spec: `../spec.md` (Part 1: Rename and delete; Exit in the app; user stories 10,
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Each row of the profile choice has a "⋯" button with a name for screen readers, reachable by keyboard, that opens a menu with Rename
 - [x] Rename turns the name into a field in the row, with the name selected. Enter saves, Escape leaves the name as it was

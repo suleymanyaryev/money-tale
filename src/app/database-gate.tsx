@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { watchForChanges } from '@/db/backup'
 import { openDatabase } from '@/db/database'
+import { exitProfile } from '@/features/profiles'
 import { useApplyTheme } from '@/features/theme'
 import { DataNotOpened } from '@/shared/ui/data-not-opened'
 
@@ -47,7 +48,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     return null
   }
   if (state.status === 'failed') {
-    return <DataNotOpened message={state.message} />
+    return <DataNotOpened message={state.message} onExit={exitProfile} />
   }
   return (
     <div className="grid h-full place-content-center p-6 text-center">

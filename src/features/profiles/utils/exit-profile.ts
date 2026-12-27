@@ -1,6 +1,7 @@
 import { waitForWrites } from '@/shared/profile/pending-writes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { markExited } from '../logic/profile-list'
+import { profileOfTab } from './open-profile'
 import { readList, writeList } from './stored-list'
 
 // Carries the id of a profile that every tab has to leave.
@@ -11,25 +12,39 @@ exits.addEventListener('message', ({ data }) => {
   }
 })
 
+// Back can bring a page back whole, as a browser keeps it: with all that it showed, or blank after
+// an exit.
+let putAwayWith: string | undefined
+addEventListener('pagehide', () => {
+  putAwayWith = tabProfile()?.id
+})
+addEventListener('pageshow', ({ persisted }) => {
+  if (!persisted) {
+    return
+  }
+  const closed = putAwayWith !== undefined && profileOfTab()?.id !== putAwayWith
+  if (!closed && !document.body.hidden) {
+    return
+  }
+  document.body.hidden = true
+  location.reload()
+})
+
+// A write that never ends must not keep the tab open. A delete waits twice this long for a tab.
+const writesMs = 5000
+
 async function leave() {
+  // Before the wait, so that the data and the key are not there while it lasts.
+  document.body.hidden = true
+  clearTabProfile()
   try {
     // A reload drops the writes still waiting, such as the text just typed in the quick line.
-    await waitForWrites()
+    await Promise.race([waitForWrites(), new Promise((resolve) => setTimeout(resolve, writesMs))])
   } finally {
-    clearTabProfile()
-    // Back can bring this page back whole, as a browser keeps it, so it is kept blank and then
-    // started over.
-    document.body.hidden = true
-    addEventListener('pageshow', (event) => {
-      if (event.persisted) {
-        location.reload()
-      }
-    })
     location.assign('/')
   }
 }
 
-/** The other tabs that have this profile open leave it. This one is not told. */
 export function tellTabsToExit(id: string) {
   // For a tab that the message never reaches, as the browser discarded it.
   writeList(markExited(readList()!, id, crypto.randomUUID()))

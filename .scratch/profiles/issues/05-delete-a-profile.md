@@ -26,6 +26,8 @@ Spec: `../spec.md` (Part 1: Rename and delete; The list of profiles; user storie
 
 A removal that succeeds does not say that every tab has left, and in WebKit an idle connection that writes to a removed file makes it again. So each tab with a profile open holds a shared Web Lock of it (`utils/profile-lock.ts`, taken in `main.tsx` before the app loads), and the files are removed only under the exclusive one. A tab that opens the profile meanwhile waits, and then finds it gone.
 
-A tab that has not left after 10 seconds: nothing is removed, the row stays, and the dialog says "“<name>” was not deleted. It may still be open in another tab. Close that tab and try again."
+A tab that has not left after 10 seconds: nothing is removed, the row stays, and the dialog says "“<name>” was not fully deleted. It may still be open in another tab. Close that tab and try again." The same message covers a removal that fails after some files have gone.
+
+A tab still running the version from before profiles has only `money-tale.db`, hears no exit and holds no lock. Before that file is removed, `null` is posted on the old restore channel, on which such a tab reloads into the profile choice, and the removal waits 2 seconds. Whether it has gone cannot be asked.
 
 A profile with a password is deleted the same way: the menu closes the field that asks for it, and the tab that had it open drops its key as it leaves.

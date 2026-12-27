@@ -1,17 +1,17 @@
 /* What `evaluate` takes runs in the page, which has the globals of a browser. */
 /* eslint-disable unicorn/isolated-functions */
 import type { Page } from '@playwright/test'
+import { choose, command, download } from './files'
 import { prefix } from './keys'
 import { continueWithTmt, expect, openMain, test } from './server'
 
 interface ProfileList {
-  profiles: { id: string; name: string; file: string }[]
+  profiles: { id: string; name: string; file: string; password?: { salt: string } }[]
 }
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const question = (page: Page) => heading(page, 'Choose your main currency')
 
-/** What the browser keeps of the profiles. */
 const kept = (page: Page) =>
   page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
@@ -55,7 +55,6 @@ test('asks for a first profile by name, and writes nothing before it is created'
   expect(files).not.toContain('money-tale.db')
 })
 
-/** Puts the data where the version before profiles kept it, with no list and no open profile. */
 async function goBackToBeforeProfiles(page: Page, url: string) {
   // A page of the same site that does not hold the database.
   await page.goto(`${url}/icons/app-icon-rounded-192.png`)
@@ -172,7 +171,6 @@ async function reloadByEnter(page: Page) {
   await reloaded
 }
 
-/** Makes "Testing" from the profile choice, and waits for its first start question. */
 async function createTesting(page: Page) {
   await page.getByRole('button', { name: 'New profile' }).click()
   await expect(page.getByLabel('Name')).toBeFocused()
@@ -209,6 +207,8 @@ test('makes a second profile that shares nothing with the first, also in two tab
   context,
   app,
 }) => {
+  // Ten loads of the app in three tabs: in WebKit that has taken more than the 30 seconds of one test.
+  test.slow()
   await page.goto(app.url)
   await continueWithTmt(page)
   await addWallet(page, 'Cash')
@@ -443,7 +443,6 @@ test('does not bring the profile back with Back after an exit', async ({
   await context.close()
 })
 
-/** Makes the first profile of the device, "Main", with a password. */
 async function createProtected(page: Page, password: string) {
   await expect(page.getByLabel('Name')).toBeFocused()
   await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
@@ -470,7 +469,6 @@ async function openWithPassword(page: Page) {
   await reloadByEnter(page)
 }
 
-/** Every file that the browser keeps for the app, with its bytes as text. */
 const storedFiles = (page: Page) =>
   page.evaluate(async () => {
     const files: { path: string; text: string }[] = []
@@ -512,7 +510,7 @@ test('keeps the data of a profile with a password unreadable in the storage', as
 
   const { list, open } = await kept(page)
   const [profile] = list!.profiles
-  const { key } = JSON.parse(open!) as { key: string }
+  const { key } = (JSON.parse(open!) as { encryption: { key: string } }).encryption
   // The file is there and holds something.
   const files = await storedFiles(page)
   expect(files.find(({ path }) => path === profile!.file)!.text.length).toBeGreaterThan(4096)
@@ -635,39 +633,6 @@ test('leaves no tab unlocked that missed the exit', async ({ page, context, app 
   await expect(heading(page, 'Transactions')).toBeVisible()
 })
 
-test('makes and opens a profile with a password with no connection', async ({ page, app }) => {
-  await page.goto(app.url)
-  await continueWithTmt(page)
-  await page.goto(`${app.url}/settings`)
-  await expect(page.getByText('Works offline').locator('xpath=following-sibling::span')).toHaveText(
-    'Yes',
-    { timeout: 20_000 },
-  )
-  await app.stop()
-  await expect(fetch(app.url)).rejects.toThrow()
-
-  await exitMain(page)
-  await page.getByRole('button', { name: 'New profile' }).click()
-  await page.getByLabel('Name').fill('Real')
-  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
-  await passwordField(page).fill('sesame')
-  await page.getByLabel('Password again').fill('sesame')
-  await reloadByEnter(page)
-  await page.getByRole('button', { name: 'Continue with TMT' }).click()
-  await expect(heading(page, 'Wallets')).toBeVisible()
-  await addWalletAndNote(page, 'Cash', 'entered offline')
-
-  await page.reload()
-  await expect(page.getByText('entered offline').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Exit Real', exact: true }).click()
-  await expect(lockedRow(page, 'Real')).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(passwordField(page)).toBeFocused()
-  await page.keyboard.type('sesame')
-  await reloadByEnter(page)
-  await expect(page.getByText('entered offline').first()).toBeVisible()
-})
-
 /** WebKit goes on to a button with Alt held. */
 const toNextButton = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
 
@@ -765,7 +730,116 @@ test('renames "Main" in its row, and a tab that has it open shows the new name',
   await expect(profileGroup(other)).toContainText('Home')
 })
 
-/** The files in the browser's storage that belong to this database. */
+const restoreDialog = (page: Page, name: 'Protected backup' | 'Restore this backup?') =>
+  page.getByRole('dialog', { name })
+const backupPassword = (page: Page) => page.getByLabel('Password of this backup')
+
+function read({ text }: { text: string }) {
+  const { format } = JSON.parse(text) as { format: string }
+  const shows = text.match(/Secret wallet|Later wallet|secret note|wallets|transactions/g)
+  return { format, shows: [...new Set(shows)] }
+}
+
+test('protects the backups of a profile with a password, which any profile restores with it', async ({
+  page,
+  app,
+}, info) => {
+  await page.goto(app.url)
+  await createProtected(page, 'sesame')
+  await addWalletAndNote(page, 'Secret wallet', 'secret note')
+
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
+  const backup = await download(page, info, () => command(page, 'Back up now'))
+  expect(backup.name).toBe(`money-tale-${today}.json`)
+  expect(read(backup)).toEqual({ format: 'money-tale-protected-backup', shows: [] })
+  const { list } = await kept(page)
+  const [main] = list!.profiles
+  expect(JSON.parse(backup.text)).toMatchObject({
+    version: 1,
+    salt: main!.password!.salt,
+  })
+
+  // The CSV export stays readable.
+  await prefix(page, '/')
+  await page.keyboard.type('secret')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('1 match', { exact: true })).toBeVisible()
+  const csv = await download(page, info, () => command(page, 'Export the matches as CSV'))
+  expect(csv.text).toContain('Secret wallet')
+  expect(csv.text).toContain('secret note')
+
+  // In the profile the file came from, the password is asked too.
+  await prefix(page, 'w')
+  // The page is there, so that the keys of a new wallet are its own.
+  await expect(wallet(page, 'Secret wallet')).toBeVisible()
+  await addWallet(page, 'Later wallet')
+  await page.goto(`${app.url}/settings`)
+  await expect(heading(page, 'Settings')).toBeVisible()
+  await choose(page, backup.path, () => command(page, 'Restore a backup'))
+  await expect(backupPassword(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await page.keyboard.press('Enter')
+  const summary = restoreDialog(page, 'Restore this backup?')
+  await expect(summary.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  const safetyCopy = await download(page, info, () =>
+    summary.getByRole('button', { name: 'Restore' }).click(),
+  )
+  expect(safetyCopy.name).toBe(`money-tale-${today}-before-restore.json`)
+  expect(read(safetyCopy)).toEqual({ format: 'money-tale-protected-backup', shows: [] })
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+
+  // A profile without a password, from its first start screen.
+  await exitMain(page)
+  await createTesting(page)
+  await choose(page, backup.path, () =>
+    page.getByRole('button', { name: 'Restore a backup' }).click(),
+  )
+  const asked = restoreDialog(page, 'Protected backup')
+  await expect(backupPassword(page)).toBeFocused()
+  await expect(asked.getByRole('button', { name: 'Restore' })).toBeHidden()
+  await page.keyboard.type('open')
+  await page.keyboard.press('Enter')
+  await expect(asked.getByText('Wrong password')).toBeVisible()
+  await expect(backupPassword(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await page.keyboard.press('Enter')
+  await expect(summary.getByRole('listitem')).toHaveText(['Secret wallet−30.00 TMT'])
+  await summary.getByRole('button', { name: 'Restore' }).click()
+  await expect(summary).toBeHidden()
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+  // The app mounts only now, so a key could come before it listens. A click waits for the link.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Wallets' })
+    .click()
+  await expect(wallet(page, 'Secret wallet')).toBeVisible()
+  await expect(wallet(page, 'Later wallet')).toBeHidden()
+
+  // Here the data is readable, and so is the backup made of it.
+  await addWallet(page, 'Plain wallet')
+  const readable = await download(page, info, () => command(page, 'Back up now'))
+  expect(read(readable)).toEqual({
+    format: 'money-tale-backup',
+    shows: ['wallets', 'Secret wallet', 'transactions', 'secret note'],
+  })
+
+  // Restored into the profile with a password, it is protected there.
+  await page.getByRole('button', { name: 'Exit Testing', exact: true }).click()
+  await lockedRow(page, 'Main').click()
+  await passwordField(page).fill('sesame')
+  await reloadByEnter(page)
+  // The app is there, so that it hears the keys of the command.
+  await expect(heading(page, 'Transactions')).toBeVisible()
+  await choose(page, readable.path, () => command(page, 'Restore a backup'))
+  await expect(summary).toBeVisible()
+  await download(page, info, () => summary.getByRole('button', { name: 'Restore' }).click())
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+  await prefix(page, 'w')
+  await expect(wallet(page, 'Plain wallet')).toBeVisible()
+  const holders = await holding(page, 'Plain wallet')
+  expect(holders.filter((path) => path.startsWith(main!.file))).toEqual([])
+})
+
 async function filesOf(page: Page, file: string) {
   const { files } = await kept(page)
   return files.filter((name) => name.startsWith(file))
@@ -808,6 +882,12 @@ test('deletes a profile that a second tab has open, and leaves the other one as 
   await exitMain(page)
   const { list } = await kept(page)
   const [main, testing] = list!.profiles
+  // A tab of the profile that stays.
+  const bystander = await context.newPage()
+  await bystander.goto(`${app.url}/wallets`)
+  await namedButton(bystander, 'Main').click()
+  await expect(wallet(bystander, 'Cash')).toBeVisible()
+  await mark(bystander)
   expect(await filesOf(page, testing!.file)).toContain(testing!.file)
 
   await askToDelete(page, 'Testing')
@@ -841,6 +921,8 @@ test('deletes a profile that a second tab has open, and leaves the other one as 
   await expect(heading(other, 'Choose a profile')).toBeVisible()
   await expect(namedButton(other, 'Testing')).toBeHidden()
   expect(address(other)).toBe('/')
+  await expect(wallet(bystander, 'Cash')).toBeVisible()
+  expect(await marked(bystander)).toBe(true)
   const inOther = await kept(other)
   expect(inOther.open).toBeNull()
   expect(inOther.list!.profiles).toEqual([main])
@@ -887,6 +969,48 @@ test('does not bring a deleted "Main" back from the file of the earlier data', a
   const after = await kept(other)
   expect(after.list).toEqual({ profiles: [] })
   expect(await filesOf(other, 'money-tale.db')).toEqual([])
+})
+
+function runAsEarlierTab() {
+  // It reloads on any message about a restore. It hears no exit and holds no lock.
+  new BroadcastChannel('money-tale-restore').addEventListener('message', () => location.reload())
+  // It goes on writing the file, as the next write of an idle tab in WebKit makes a removed one again.
+  setInterval(() => {
+    void navigator.storage
+      .getDirectory()
+      .then((root) => root.getFileHandle('money-tale.db', { create: true }))
+      .then((file) => file.createWritable({ keepExistingData: true }))
+      .then((writable) => writable.close())
+      .catch(() => {})
+  }, 20)
+}
+
+test('reloads a tab from before profiles when "Main" is deleted, so its file stays gone', async ({
+  page,
+  context,
+  app,
+}) => {
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await addWallet(page, 'Cash')
+  await goBackToBeforeProfiles(page, app.url)
+  // Stands in for that tab, on a page of the same site that does not hold the database.
+  const earlier = await context.newPage()
+  await earlier.goto(`${app.url}/icons/app-icon-rounded-192.png`)
+  await mark(earlier)
+  await earlier.evaluate(runAsEarlierTab)
+
+  await page.goto(app.url)
+  await askToDelete(page, 'Main')
+  await page.keyboard.type('Main')
+  await page.keyboard.press('Enter')
+
+  await expect(heading(page, 'New profile')).toBeVisible()
+  // It has gone by loading again, so nothing writes any more.
+  await expect.poll(() => marked(earlier)).toBe(false)
+  // Chrome keeps the swap file of a write that the reload cut off.
+  const files = await filesOf(page, 'money-tale.db')
+  expect(files.filter((name) => !name.endsWith('.crswap'))).toEqual([])
 })
 
 /** A tab that does not hear the other tabs, as one that the browser has frozen. */
@@ -939,7 +1063,7 @@ test('keeps a profile that a tab does not let go of, and deletes it once that ta
   await page.keyboard.press('Escape')
 
   await expect(page.getByRole('alert')).toHaveText(
-    '“Main” was not deleted. It may still be open in another tab. Close that tab and try again.',
+    '“Main” was not fully deleted. It may still be open in another tab. Close that tab and try again.',
     { timeout: 20_000 },
   )
   const stillKept = await kept(page)
@@ -1002,4 +1126,100 @@ test('deletes a profile with a password without asking for it, also while a tab 
   // The tab's key is gone with it.
   expect(await kept(other)).toMatchObject({ open: null })
   expect(await filesOf(page, file)).toEqual([])
+})
+
+/** From the profile choice, a profile whose password is "sesame". */
+async function openByClick(page: Page, name: string) {
+  await lockedRow(page, name).click()
+  await expect(passwordField(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await reloadByEnter(page)
+}
+
+test('runs the whole life of a profile with no connection', async ({
+  page,
+  context,
+  app,
+}, info) => {
+  // Every step of a profile in one go, with six keys made from its password.
+  test.slow()
+  await page.goto(app.url)
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await app.stop()
+  await expect(fetch(app.url)).rejects.toThrow()
+  await page.goto(app.url)
+
+  await page.getByLabel('Name').fill('Real')
+  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
+  await passwordField(page).fill('sesame')
+  await page.getByLabel('Password again').fill('sesame')
+  await reloadByEnter(page)
+  await page.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(heading(page, 'Wallets')).toBeVisible()
+  await addWalletAndNote(page, 'Cash', 'entered offline')
+  await page.reload()
+  await expect(page.getByText('entered offline').first()).toBeVisible()
+
+  const other = await context.newPage()
+  await other.goto(app.url)
+  await openByClick(other, 'Real')
+  await expect(other.getByText('entered offline').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Exit Real', exact: true }).click()
+  await expect(lockedRow(page, 'Real')).toBeFocused()
+  await expect(heading(other, 'Choose a profile')).toBeVisible()
+
+  await page.reload()
+  await openByClick(page, 'Real')
+  await expect(page.getByText('entered offline').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Exit Real', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Actions for Real' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const field = page.getByRole('textbox', { name: 'Name' })
+  await expect(field).toBeFocused()
+  await field.fill('Home')
+  await field.press('Enter')
+  await openByClick(page, 'Home')
+  await expect(page.getByRole('button', { name: 'Exit Home', exact: true })).toBeVisible()
+  await expect(page.getByText('entered offline').first()).toBeVisible()
+
+  const backup = await download(page, info, () => command(page, 'Back up now'))
+  expect(read(backup)).toEqual({ format: 'money-tale-protected-backup', shows: [] })
+  await prefix(page, 'w')
+  await expect(wallet(page, 'Cash')).toBeVisible()
+  await addWallet(page, 'Later wallet')
+
+  await other.goto(`${app.url}/wallets`)
+  await createTesting(other)
+  await other.getByRole('button', { name: 'Continue with TMT' }).click()
+  await expect(other.getByText('No wallets yet')).toBeVisible()
+  await mark(other)
+
+  await page.goto(`${app.url}/settings`)
+  await expect(heading(page, 'Settings')).toBeVisible()
+  await choose(page, backup.path, () => command(page, 'Restore a backup'))
+  await expect(backupPassword(page)).toBeFocused()
+  await page.keyboard.type('sesame')
+  await page.keyboard.press('Enter')
+  const summary = restoreDialog(page, 'Restore this backup?')
+  await download(page, info, () => summary.getByRole('button', { name: 'Restore' }).click())
+  await expect(page.getByText('Backup restored.')).toBeVisible()
+  await prefix(page, 'w')
+  await expect(wallet(page, 'Cash')).toBeVisible()
+  await expect(wallet(page, 'Later wallet')).toBeHidden()
+
+  // Neither the restore nor the exit reached the tab of the other profile.
+  await page.getByRole('button', { name: 'Exit Home', exact: true }).click()
+  await expect(lockedRow(page, 'Home')).toBeVisible()
+  await expect(other.getByText('No wallets yet')).toBeVisible()
+  expect(await marked(other)).toBe(true)
+
+  await askToDelete(page, 'Testing')
+  await page.keyboard.type('Testing')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(namedButton(page, 'Testing')).toBeHidden()
+  await expect(heading(other, 'Choose a profile')).toBeVisible()
+  await openByClick(page, 'Home')
+  await expect(page.getByText('entered offline').first()).toBeVisible()
 })

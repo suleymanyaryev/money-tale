@@ -8,8 +8,7 @@ import { RenameProfile } from './rename-profile'
 interface ProfileRowProps {
   profile: Profile
   autoFocus: boolean
-  /** Its password is being asked for. */
-  asking: boolean
+  asksPassword: boolean
   /** The names of the other profiles, which this one cannot be renamed to. */
   takenNames: string[]
   onOpen: () => void
@@ -17,8 +16,7 @@ interface ProfileRowProps {
   onDelete: () => void
   onKeyDown: (event: KeyboardEvent) => void
   onPassword: (password: string) => Promise<boolean>
-  /** Its password is no longer asked for. */
-  onClose: () => void
+  onClosePassword: () => void
 }
 
 export const profileRowId = (id: string) => `profile-${id}`
@@ -26,35 +24,34 @@ export const profileRowId = (id: string) => `profile-${id}`
 export function ProfileRow({
   profile,
   autoFocus,
-  asking,
+  asksPassword,
   takenNames,
   onOpen,
   onRename,
   onDelete,
   onKeyDown,
   onPassword,
-  onClose,
+  onClosePassword,
 }: ProfileRowProps) {
-  // False once the field has been closed: the row then takes the focus back.
-  const [renaming, setRenaming] = useState<boolean>()
+  const [renaming, setRenaming] = useState<'not yet' | 'now' | 'done'>('not yet')
   const passwordId = `password-${profile.id}`
 
   return (
     <li className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0">
       <div className="flex items-center rounded-[inherit]">
-        {renaming ? (
+        {renaming === 'now' ? (
           <RenameProfile
             name={profile.name}
             takenNames={takenNames}
             onRename={onRename}
-            onClose={() => setRenaming(false)}
+            onClose={() => setRenaming('done')}
           />
         ) : (
           <>
             <button
               id={profileRowId(profile.id)}
               type="button"
-              autoFocus={autoFocus || renaming === false}
+              autoFocus={autoFocus || renaming === 'done'}
               onClick={() => {
                 onOpen()
                 // There when it is asked for already.
@@ -75,24 +72,24 @@ export function ProfileRow({
             <ProfileMenu
               name={profile.name}
               onRename={() => {
-                onClose()
-                setRenaming(true)
+                onClosePassword()
+                setRenaming('now')
               }}
               onDelete={() => {
-                onClose()
+                onClosePassword()
                 onDelete()
               }}
             />
           </>
         )}
       </div>
-      {asking && (
+      {asksPassword && (
         <PasswordForm
           fieldId={passwordId}
           onSubmit={onPassword}
           onClose={() => {
             document.querySelector<HTMLElement>(`#${profileRowId(profile.id)}`)?.focus()
-            onClose()
+            onClosePassword()
           }}
         />
       )}

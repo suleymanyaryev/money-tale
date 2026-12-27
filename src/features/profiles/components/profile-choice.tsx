@@ -12,7 +12,6 @@ interface ProfileChoiceProps {
   lastOpened?: string
   /** For a profile without a password. */
   onOpen: (id: string) => void
-  /** Opens the profile if this is its password, and says whether it was. */
   onPassword: (profile: Profile, password: string) => Promise<boolean>
   onRename: (id: string, name: string) => void
   onNew: () => void
@@ -30,10 +29,10 @@ export function ProfileChoice({
   onNew,
   onDelete,
 }: ProfileChoiceProps) {
-  const [asking, setAsking] = useState<string>()
+  const [passwordFor, setPasswordFor] = useState<string>()
   const focused = profiles.find(({ id }) => id === lastOpened) ?? profiles[0]
-  // Kept as they were when asked: the list no longer has the profile by the time the dialog closes.
-  const [asked, setAsked] = useState<{ profile: Profile; after?: string }>()
+  // Kept as they were: the list no longer has the profile by the time the dialog closes.
+  const [toDelete, setToDelete] = useState<{ profile: Profile; after?: string }>()
 
   return (
     <ProfileScreen title="Choose a profile">
@@ -43,13 +42,13 @@ export function ProfileChoice({
             key={profile.id}
             profile={profile}
             autoFocus={profile === focused}
-            asking={profile.id === asking}
-            onOpen={() => (profile.password ? setAsking(profile.id) : onOpen(profile.id))}
+            asksPassword={profile.id === passwordFor}
+            onOpen={() => (profile.password ? setPasswordFor(profile.id) : onOpen(profile.id))}
             onPassword={(password) => onPassword(profile, password)}
-            onClose={() => setAsking(undefined)}
+            onClosePassword={() => setPasswordFor(undefined)}
             takenNames={otherNames(profiles, profile.id)}
             onRename={(name) => onRename(profile.id, name)}
-            onDelete={() => setAsked({ profile, after: rowAfter(profiles, profile.id)?.id })}
+            onDelete={() => setToDelete({ profile, after: rowAfter(profiles, profile.id)?.id })}
             onKeyDown={(event) => {
               const next = arrowRow(event, profiles, index)
               if (next) {
@@ -66,12 +65,12 @@ export function ProfileChoice({
         <Plus aria-hidden className="size-4" />
         New profile
       </Button>
-      {asked && (
+      {toDelete && (
         <DeleteProfileDialog
-          name={asked.profile.name}
-          onDelete={() => onDelete(asked.profile.id)}
-          onClose={() => setAsked(undefined)}
-          finalFocus={() => row(asked.profile.id) ?? row(asked.after)}
+          name={toDelete.profile.name}
+          onDelete={() => onDelete(toDelete.profile.id)}
+          onClose={() => setToDelete(undefined)}
+          finalFocus={() => row(toDelete.profile.id) ?? row(toDelete.after)}
         />
       )}
     </ProfileScreen>

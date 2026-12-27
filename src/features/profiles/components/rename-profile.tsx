@@ -13,7 +13,6 @@ interface RenameProfileProps {
   onClose: () => void
 }
 
-/** The name of a row as a field. */
 export function RenameProfile({ name, takenNames, onRename, onClose }: RenameProfileProps) {
   const {
     register,

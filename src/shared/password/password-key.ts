@@ -18,10 +18,10 @@ export interface PasswordLock {
   check: string
 }
 
-const toHex = (bytes: ArrayBuffer | Uint8Array) =>
+export const toHex = (bytes: ArrayBuffer | Uint8Array) =>
   Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
-const fromHex = (text: string) =>
+export const fromHex = (text: string) =>
   Uint8Array.from({ length: text.length / 2 }, (_, index) =>
     Number.parseInt(text.slice(index * 2, index * 2 + 2), 16),
   )
@@ -45,7 +45,6 @@ export async function keyFromPassword(password: string, salt: string) {
 
 const checkValue = async (key: string) => toHex(await crypto.subtle.digest('SHA-256', fromHex(key)))
 
-/** For a new password: what to keep of it, and its key. */
 export async function lockWithPassword(password: string) {
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
   const key = await keyFromPassword(password, salt)
@@ -53,7 +52,6 @@ export async function lockWithPassword(password: string) {
   return { lock, key }
 }
 
-/** The key, if the password is the one of the lock. */
 export async function keyIfRight(password: string, lock: PasswordLock) {
   const key = await keyFromPassword(password, lock.salt)
   return (await checkValue(key)) === lock.check ? key : undefined
