@@ -48,6 +48,7 @@ export function SelectionPane({
   return (
     <Pane
       number={2}
+      name="selection"
       start={focusSelection}
       className={cn('grid min-h-0 min-w-0', !paneOpen && 'hidden lg:grid')}
     >

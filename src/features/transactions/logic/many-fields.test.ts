@@ -65,12 +65,12 @@ describe('reading the change of many', () => {
   })
 
   it.each<[ManyField, string, string]>([
-    ['item', '5', 'An item name needs a letter.'],
-    ['item', 'olive_oil', 'An item name cannot have _ in it. Use a space.'],
-    ['add tag', '-', 'A tag name needs a letter or a digit.'],
-    ['add person', '?', 'A person name needs a letter or a digit.'],
-    ['event', '-eid', 'No event “-eid”, and a new event name cannot start with -.'],
-    ['shop', '-bereket', 'No shop “-bereket”, and a new shop name cannot start with -.'],
+    ['item', '5', 'needs a letter'],
+    ['item', 'olive_oil', 'use a space, not _'],
+    ['add tag', '-', 'needs a letter or a digit'],
+    ['add person', '?', 'needs a letter or a digit'],
+    ['event', '-eid', 'no event, and a new one cannot start with -'],
+    ['shop', '-bereket', 'no shop, and a new one cannot start with -'],
   ])('makes no name for %s “%s”, and says why', (field, text, reason) => {
     expect(readManyChange(field, { text }, lists)).toEqual({ reason })
   })
@@ -112,7 +112,7 @@ describe('reading the change of many', () => {
 
   it('says why a period cannot be read', () => {
     expect(readManyChange('period', { text: '2026-11..2026-06' }, lists)).toEqual({
-      reason: expect.stringContaining('The last month is before the first') as string,
+      reason: expect.stringContaining('the first month goes first') as string,
     })
   })
 
@@ -149,10 +149,10 @@ describe('categories of the same name', () => {
 
   it('are never chosen by the bare name, which is refused with their names', () => {
     expect(readManyChange('category', { text: 'Other' }, others)).toEqual({
-      reason: 'Other is Other (expense), other (income) or Other (Food, expense).',
+      reason: 'Other (expense), other (income) or Other (Food, expense)',
     })
     expect(readManyChange('category', { text: 'Commission' }, others)).toEqual({
-      reason: 'Commission is Commission (built in) or Commission (expense).',
+      reason: 'Commission (built in) or Commission (expense)',
     })
   })
 

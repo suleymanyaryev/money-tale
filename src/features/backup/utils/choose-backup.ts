@@ -1,6 +1,7 @@
 import { backupColumns, holdsNoData, latestVersion } from '@/db/backup'
+import { readProtectedBackup } from '@/shared/password/protected-backup'
 import { attempt } from '@/shared/undo/undo-actions'
-import { checkBackup } from '../logic/restore-check'
+import { checkBackup, type CheckedBackup } from '../logic/restore-check'
 import { useRestore } from '../stores/restore'
 
 /** A new field each time, so the same file can be chosen twice in a row. */
@@ -20,10 +21,18 @@ export function chooseBackup() {
   input.click()
 }
 
+export const checkText = (text: string) =>
+  checkBackup(text, { databaseVersion: latestVersion, columns: backupColumns })
+
 const openBackup = (file: File) =>
   attempt('Could not read the file', async () => {
-    const app = { databaseVersion: latestVersion, columns: backupColumns }
-    const check = checkBackup(await file.text(), app)
+    const text = await file.text()
+    const found = readProtectedBackup(text)
     const savesCopy = !(await holdsNoData())
+    if (typeof found === 'object') {
+      useRestore.setState({ waiting: { protectedBackup: found, savesCopy } })
+      return
+    }
+    const check: CheckedBackup = found ? { ok: false, refusal: found } : checkText(text)
     useRestore.setState({ waiting: { check, savesCopy } })
   })

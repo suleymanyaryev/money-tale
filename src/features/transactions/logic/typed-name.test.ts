@@ -43,20 +43,18 @@ describe('a category whose name others share', () => {
 
   it('is not guessed from the name alone, and the reason gives the paths as they are typed', () => {
     expect(typed('other')).toEqual({
-      reason:
-        'Several categories are named “Other”: expense/Other, income/Other or Food & drink/Other.',
+      reason: 'several categories: expense/Other, income/Other, Food & drink/Other',
     })
     expect(typed('Other', '/Other')).toEqual({
-      reason:
-        'Several categories are named “Other”: /expense/Other, /income/Other or /Food_&_drink/Other.',
+      reason: 'several categories: /expense/Other, /income/Other, /Food_&_drink/Other',
     })
   })
 
   it('is not guessed from a start that fits only that name', () => {
     expect(typed('mis')).toEqual({
-      reason: 'Several categories are named “Misc”: expense/Misc or income/Misc.',
+      reason: 'several categories: expense/Misc, income/Misc',
     })
-    expect(typed('oth', '/oth')).toEqual({ reason: '/oth is Other expense or Other.' })
+    expect(typed('oth', '/oth')).toEqual({ reason: 'Other expense or Other' })
   })
 
   it('leaves a name that one category has as it was', () => {

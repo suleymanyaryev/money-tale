@@ -33,6 +33,7 @@ export function UndoMessage() {
       id: 'undo',
       title: (!noKey && label) || 'Undo',
       shortcut: 'prefix u',
+      group: 'General',
       usable: !noKey && action !== undefined,
       run,
     }

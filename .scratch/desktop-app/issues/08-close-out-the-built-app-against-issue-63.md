@@ -18,7 +18,7 @@ Spec: `../spec.md` (all of it; Testing Decisions, "No test drives the Tauri wind
 - [x] From ticket 04: after a change, pressing Cmd+Q in the built app leaves the file in the real `Documents/MoneyTale`, also when macOS asks for access first (no request for access appeared, so that part is not checked)
 - [x] From ticket 06: after quitting and reopening the built app, an automatic backup into the chosen folder succeeds without any question (checked with a folder in `/private/tmp`, not in Documents or iCloud Drive)
 - [x] From ticket 07: when the chosen folder is gone, an automatic backup in the built app shows the message with that folder
-- [x] With the 20,000 transactions of the speed test restored, the app opens and finds as in the trial; the timings are written beside those of ADR 0006 only if they differ
+- [x] With the 20,000 transactions of the speed test restored, the app opens and finds as in the trial; the timings are written beside those of ADR 0007 only if they differ
 - [x] The **Web app** installs and works offline as before: `pnpm build && pnpm e2e` passes
 - [x] No `@tauri-apps/*` import is outside `src/shared/desktop`, checked against the whole merged branch
 - [x] Nothing of the **Desktop app** runs or shows in the **Web app**, checked against the whole merged branch
@@ -35,7 +35,7 @@ The hand checks were done on 2026-12-27 in the built app, driven through accessi
 - **Found and fixed:** "Restore a backup" did nothing when the file window was open for a few seconds, as WebKit dropped a file field that only a script held. The field now waits in the page, in the **Web app** too.
 - **Fixed after the review:** the mark of the automatic backup went off before its file was written, so an app killed during the write forgot the change. The mark now stays on until the file is there.
 - **Network:** no socket of the app was seen while it opened and was used. One open for less than about 0.3 s could have been missed.
-- **20,000 transactions:** opening took 3.0 s and restoring 3.0 s. Medians of the finds were 114 and 129 ms for `car`, 196 and 199 ms for `a`, with 2 of 24 at about 1.2 s. That is as in the trial, so ADR 0006 is unchanged. Scrolling was not measured again.
+- **20,000 transactions:** opening took 3.0 s and restoring 3.0 s. Medians of the finds were 114 and 129 ms for `car`, 196 and 199 ms for `a`, with 2 of 24 at about 1.2 s. That is as in the trial, so ADR 0007 is unchanged. Scrolling was not measured again.
 - **Web to desktop and back:** the web side was the built app served locally in Chrome.
 - **Web bundle:** it holds about 18 KB of Tauri's bridge code and the text of the failure message. None of it runs or shows, but the output is not the same as before, as the spec asked.
 - **e2e:** two tests failed once each and passed when run again: "asks before updating and never interrupts typing" in Chrome and "keeps data after the browser restarts" in WebKit. The cause is not known.

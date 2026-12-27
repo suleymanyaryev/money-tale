@@ -37,11 +37,7 @@ export function CreateProduct({
 
   async function create(suggestion: Suggestion | undefined, text: string) {
     if (!suggestion) {
-      setRefusal(
-        text.trim()
-          ? `No item “${text.trim()}”. Pick one, or choose Create item …`
-          : 'Type the item it belongs to.',
-      )
+      setRefusal(text.trim() ? 'no item' : 'needs an item')
       return
     }
     if (creatingRef.current) {

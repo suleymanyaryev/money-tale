@@ -17,7 +17,7 @@ export async function enterLines(
   enter: (line: TransactionLine | TransferLine) => Promise<string | undefined>,
 ) {
   const saved: (TransactionLine | TransferLine)[] = []
-  const left: { text: string; reason: string }[] = []
+  const left: { text: string; reason: string; refusedOnSave: boolean }[] = []
   for (const line of text.split('\n')) {
     if (line.trim() === '') {
       continue
@@ -27,7 +27,7 @@ export async function enterLines(
     // One after the other, because the order of saving is the order of the rows.
     const reason = draft ? await enter(draft) : cannotSave
     if (reason) {
-      left.push({ text: line, reason })
+      left.push({ text: line, reason, refusedOnSave: draft !== undefined })
     } else if (draft) {
       saved.push(draft)
     }
@@ -35,20 +35,33 @@ export async function enterLines(
   return { saved, left }
 }
 
+export interface EnteredResult {
+  text: string
+  /** Apart from the text, as it is left out after a word that cannot be read. */
+  why?: string
+  refused: boolean
+}
+
 /** What the quick line says after an entering. Nothing for one saved line with nothing to tell. */
-export function enteredResult({ saved, left }: Awaited<ReturnType<typeof enterLines>>) {
+export function enteredResult(
+  { saved, left }: Awaited<ReturnType<typeof enterLines>>,
+  hasUnreadableWord: boolean,
+): EnteredResult | undefined {
   const several = saved.length + left.length > 1
   const [firstLeft] = left
+  // What a line lacks is a sentence of its own. A reason why saving refused it is not.
+  const joint = firstLeft?.refusedOnSave ? ':' : '.'
+  const why = firstLeft && !hasUnreadableWord ? `${joint} ${firstLeft.reason}` : ''
   if (several) {
     const counts = [
       `${saved.length} saved`,
       ...(firstLeft ? [`${left.length} left`] : []),
       ...createdTexts(saved, true),
     ].join(', ')
-    return { text: firstLeft ? `${counts}. ${firstLeft.reason}` : counts, refused: left.length > 0 }
+    return { text: counts, why, refused: left.length > 0 }
   }
   if (firstLeft) {
-    return { text: `Nothing saved. ${firstLeft.reason}`, refused: true }
+    return { text: 'Nothing saved', why, refused: true }
   }
   const created = createdSentence(saved)
   return created ? { text: `Saved. ${created}`, refused: false } : undefined

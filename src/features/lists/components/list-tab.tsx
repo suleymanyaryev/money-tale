@@ -59,6 +59,7 @@ export function ListTab({ list }: ListTabProps) {
     <Panes entry={1}>
       <Pane
         number={1}
+        name="list"
         start={startOnRowOrTab}
         className={cn(
           'flex min-h-0 min-w-0 flex-col border-edge bg-sunk lg:border-r',
@@ -91,6 +92,7 @@ export function ListTab({ list }: ListTabProps) {
 
       <Pane
         number={2}
+        name="form"
         usable={entry !== undefined}
         start={focusFirstControl}
         className={cn('min-h-0 min-w-0 lg:col-start-2', !entry && 'hidden lg:block')}

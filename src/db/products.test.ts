@@ -62,9 +62,9 @@ describe('adding a product', () => {
 
   it.each([
     [{ unitId: 'gone' }, 'The unit no longer exists.'],
-    [{ unitId: 'kg', sizeQuantity: 3000, sizeUnitId: 'kg' }, 'A size needs a counted unit'],
-    [{ sizeQuantity: 3000, sizeUnitId: 'kg' }, 'A size needs a counted unit'],
-    [{ unitId: 'kg', sizeQuantity: 3000 }, 'A size needs both its number and its unit.'],
+    [{ unitId: 'kg', sizeQuantity: 3000, sizeUnitId: 'kg' }, 'only a counted unit has a size'],
+    [{ sizeQuantity: 3000, sizeUnitId: 'kg' }, 'only a counted unit has a size'],
+    [{ unitId: 'kg', sizeQuantity: 3000 }, 'the size needs its own unit, such as (40 item)'],
   ])('refuses the usual unit and size %j', async (usual, reason) => {
     await expect(addProduct({ name: 'Persil 3kg', itemId: powder, ...usual })).rejects.toThrow(
       reason,
@@ -191,7 +191,7 @@ describe('saving a product', () => {
     const { id } = await addProduct({ name: 'Persil', itemId: powder })
     await expect(
       saveProduct(id, { unitId: 'kg', sizeQuantity: 3000, sizeUnitId: 'kg' }),
-    ).rejects.toThrow('A size needs a counted unit')
+    ).rejects.toThrow('only a counted unit has a size')
     await expect(saveProduct(id, { unitId: 'gone' })).rejects.toThrow('The unit no longer exists.')
     await expect(saveProduct('gone', { name: 'x' })).rejects.toThrow(
       'The product no longer exists.',

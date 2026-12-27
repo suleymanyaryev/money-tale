@@ -1,9 +1,10 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { Keyboard, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { Keyboard, LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { prefixCommands, useCommandStore } from '@/shared/commands/commands'
 import { PrefixStrip } from '@/shared/commands/prefix-strip'
 import { cn } from '@/shared/lib/cn'
 import { paneCommands } from '@/shared/panes/pane-commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { Kbd } from '@/shared/ui/kbd'
 import { Logo } from '@/shared/ui/logo'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -12,10 +13,19 @@ import { sections } from './sections'
 
 export const foldShortcut = 'prefix b'
 
-export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => void }) {
+interface SidebarProps {
+  folded: boolean
+  onFold: () => void
+  /** Of the open profile. */
+  profileName: string
+  onExit: () => void
+}
+
+export function Sidebar({ folded, onFold, profileName, onExit }: SidebarProps) {
   const openPalette = useCommandStore((state) => state.setPaletteOpen)
   const armed = useCommandStore((state) => state.armed)
   const groups = useCommandStore((state) => state.groups)
+  const activePane = usePaneStore((state) => state.activeName)
   const openPath = useRouterState({ select: (state) => state.location.pathname })
   const FoldIcon = folded ? PanelLeftOpen : PanelLeftClose
   const KeyHint = folded ? KeyBadge : Kbd
@@ -31,7 +41,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
 
   const strip = armed && (
     <PrefixStrip
-      commands={prefixCommands(groups, openPath).filter(
+      commands={prefixCommands(groups, openPath, activePane).filter(
         // The page letters, the fold button and the pane numbers have their own hints.
         (command) =>
           command.shortcut !== foldShortcut &&
@@ -41,7 +51,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
       // The pointer is level with "Go by key".
       className={
         folded
-          ? 'absolute bottom-9 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface'
+          ? 'absolute bottom-21.25 left-full z-30 ml-2.5 w-56 bg-surface shadow-lg before:absolute before:bottom-5.75 before:-left-[7px] before:size-3 before:rotate-45 before:border-b before:border-l before:border-edge before:bg-surface'
           : undefined
       }
     />
@@ -77,7 +87,7 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
           ))}
         </ul>
         {!folded && strip}
-        <div className="mt-auto grid gap-px">
+        <div className="mt-auto grid grid-cols-[minmax(0,1fr)] gap-px">
           <button
             type="button"
             title={folded ? foldLabel : undefined}
@@ -102,6 +112,19 @@ export function Sidebar({ folded, onFold }: { folded: boolean; onFold: () => voi
             <Search size={16} aria-hidden />
             <span className={label}>Commands</span>
             {!folded && <Kbd shortcut="mod+k" />}
+          </button>
+          <hr className="my-1.5 border-edge" />
+          <button
+            type="button"
+            // Also unfolded, where a long name is cut off.
+            title={`Exit ${profileName}`}
+            onClick={onExit}
+            className={cn(row, 'min-w-0 text-left hover:bg-tint')}
+          >
+            <LogOut size={16} aria-hidden className="shrink-0" />
+            <span className={folded ? 'sr-only' : 'flex-1 truncate'}>
+              Exit <b>{profileName}</b>
+            </span>
           </button>
         </div>
       </ScrollArea>

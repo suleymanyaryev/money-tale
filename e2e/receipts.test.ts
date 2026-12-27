@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectWallets, prefix } from './keys'
-import { expect, test } from './server'
+import { createFirstProfile, expect, openMain, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const slip = (page: Page) => page.getByRole('complementary', { name: 'Receipt' })
@@ -44,13 +44,14 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   let context = await launch()
   let page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByLabel(/^TMT/)).toBeFocused()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
   await page.goto(app.url)
 
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
@@ -94,6 +95,7 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   context = await launch()
   page = context.pages()[0]!
   await page.goto(app.url)
+  await openMain(page)
   await expect(slip(page).getByLabel('Shop')).toHaveValue('Ak gaya')
   await expect(slip(page).getByLabel('Printed total')).toHaveValue('226.00')
   await expect(slip(page)).toContainText('5.00 missing')
@@ -139,6 +141,7 @@ test('moves the slip with the width of the pane, and keeps what is typed', async
 }) => {
   await page.setViewportSize({ width: 1920, height: 800 })
   await page.goto(app.url)
+  await createFirstProfile(page)
   await page.getByLabel(/^TMT/).press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
   await addWallet(page, 'Cash', '100')
@@ -202,6 +205,7 @@ test('moves the slip with the width of the pane, and keeps what is typed', async
 test('fits a phone with a receipt open, in light and dark', async ({ page, app }) => {
   await page.setViewportSize({ width: 375, height: 700 })
   await page.goto(app.url)
+  await createFirstProfile(page)
   await page.getByLabel(/^TMT/).press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
   await addWallet(page, 'Cash', '100')

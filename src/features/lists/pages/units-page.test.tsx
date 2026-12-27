@@ -89,7 +89,7 @@ it('refuses a name of two words under the field', async () => {
   render(<UnitsPage />)
   await choose(user, 'pak')
   await user.type(within(pane()).getByLabelText('Name'), ' two{Enter}')
-  expect(await within(pane()).findByText(/A unit name is one word/)).toBeTruthy()
+  expect(await within(pane()).findByText(/must be one word/)).toBeTruthy()
   expect(save).not.toHaveBeenCalled()
 })
 

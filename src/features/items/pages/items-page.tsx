@@ -44,6 +44,7 @@ export function ItemsPage() {
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
+          name="list"
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', item && 'hidden lg:block')}
         >
@@ -71,6 +72,7 @@ export function ItemsPage() {
 
         <Pane
           number={2}
+          name="form"
           usable={item !== undefined}
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !item && 'hidden lg:block')}

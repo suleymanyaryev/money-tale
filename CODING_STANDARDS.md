@@ -1,0 +1,35 @@
+# Coding standards
+
+What a reviewer checks and no tool can.
+
+## Code rules
+
+- No abstraction, helper or generic layer used in only one place. This is against overengineering, not against organizing code: split a long component or hook into well-named components and hooks when it reads better or keeps state close to where it is used, even when each is used once.
+- Inline abstractions that only fit today's cases and will likely leak later.
+- Keep one simple flow together; no jumping across files or functions.
+- Plain over clever; match the surrounding code.
+- No handling for rare edge cases the project ignores elsewhere.
+- No features, options or configurability the spec doesn't ask for.
+- React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, or to keep an object that holds state from one render to the next (a cache); the compiler keeps neither. Never for speed alone.
+- Style with Tailwind utility classes. Write CSS by hand only when Tailwind has no way to do it.
+
+## Comments
+
+- Comment only non-obvious reasons: why the code is this way, not what it does.
+- Do not write a comment that describes what a function or method does. Make the names and the code say it.
+- Keep a needed comment short. Every comment has to be updated with the code, and a stale one misleads.
+
+## Tabs
+
+The app runs in many tabs at once, and a tab has more lives than open and closed. A change to what a tab holds, to the browser's storage, or to closing something says what happens in each of these:
+
+- a second tab with the same data open, and one with other data
+- a tab that was refreshed, reopened or duplicated, which keeps its `sessionStorage`
+- a tab that the browser put to sleep or discarded, which misses messages from other tabs
+- a page brought back whole by Back, with everything it showed
+- a tab that still runs the version before this change, which knows none of its messages or locks
+- what stays when all tabs are closed: the storage, the browser's history with its addresses, and downloaded files
+
+## Words in end-to-end tests
+
+- A change to a text on the screen searches `e2e` for the old words. A wait for a text to go passes at once when the text no longer exists, and the test then fails only now and then.

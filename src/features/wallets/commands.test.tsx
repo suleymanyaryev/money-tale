@@ -1,6 +1,11 @@
 import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, usableCommands, useCommandStore } from '@/shared/commands/commands'
+import {
+  allCommands,
+  usableCommands,
+  useCommandStore,
+  prefixCommands,
+} from '@/shared/commands/commands'
 import { useWalletCommands } from './commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from './stores/chosen-wallet'
@@ -145,6 +150,10 @@ describe('counting the chosen wallet', () => {
   })
 })
 
+/** The keys after the prefix there, which alone go by the active pane. */
+const keysIn = (pane: string | undefined) =>
+  prefixCommands(useCommandStore.getState().groups, '/wallets', pane).map(({ title }) => title)
+
 const titles = () => usableCommands(useCommandStore.getState().groups).map(({ title }) => title)
 
 describe('archiving, bringing back and deleting the chosen wallet', () => {
@@ -198,6 +207,21 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
     await vi.waitFor(() => expect(deleteWallet).toHaveBeenCalledWith('a'))
     await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Wallet deleted.'))
     expect(useChosenWallet.getState().chosen).toBeUndefined()
+  })
+
+  it.each([
+    ['a', ['Count wallet', 'Archive wallet', 'Delete wallet']],
+    ['z', ['Bring wallet back']],
+  ])('has the keys of the wallet %s in the list and in the form alone', (chosen, keys) => {
+    useChosenWallet.setState({ chosen })
+    renderHook(() => useWalletCommands())
+    for (const pane of ['list', 'form']) {
+      expect(keysIn(pane)).toEqual(expect.arrayContaining(['New wallet', ...keys]))
+    }
+    expect(keysIn('other')).toContain('New wallet')
+    for (const key of keys) {
+      expect(keysIn('other')).not.toContain(key)
+    }
   })
 
   it('brings the chosen archived wallet back', async () => {

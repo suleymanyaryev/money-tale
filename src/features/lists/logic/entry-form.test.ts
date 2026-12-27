@@ -35,7 +35,7 @@ describe('the dates of an event', () => {
   })
 
   it.each(['18.12.2026', '2026-12-32', '18'])('refuses %j as a start or an end', (text) => {
-    const problem = 'Type a date, such as 2026-12-18.'
+    const problem = 'not a date, such as 2026-12-18'
     expect(checkEntryForm(values('Trip', text, '2026-11-20'))).toEqual({
       ok: false,
       errors: { startDate: problem },
@@ -64,8 +64,8 @@ describe('the name of a unit', () => {
 
   it.each([
     ['', 'Type a name.'],
-    ['big pack', 'A unit name is one word that starts with a letter, such as pack.'],
-    ['6pack', 'A unit name is one word that starts with a letter, such as pack.'],
+    ['big pack', 'must be one word starting with a letter, such as pack'],
+    ['6pack', 'must be one word starting with a letter, such as pack'],
   ])('refuses %j', (name, reason) => {
     expect(checkUnitForm(values(name))).toEqual({ ok: false, errors: { name: reason } })
   })

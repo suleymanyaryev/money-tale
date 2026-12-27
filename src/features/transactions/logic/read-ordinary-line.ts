@@ -144,7 +144,7 @@ export function readOrdinaryLine({
   const ofExpense = categories.find(({ id }) => id === categoryId)?.kind === 'expense'
   const refused: Partial<Record<Piece['kind'], string>> = {
     discount: discount.reason,
-    refund: ofExpense ? undefined : 'A refund needs an expense category.',
+    refund: ofExpense ? undefined : 'a refund needs an expense category',
   }
   const pieces = single.map((piece): Piece => {
     const { kind, start, end } = piece
@@ -288,7 +288,7 @@ function readDiscount(
 ): { paid?: number; before?: number; percentOff?: string; reason?: string } {
   if (discount?.percent !== undefined) {
     if (typed === undefined) {
-      return { reason: 'A percent needs an amount on the line.' }
+      return { reason: 'a percent needs an amount on the line' }
     }
     const paid = takePercentOff(typed, discount.percent)
     return paid.ok
@@ -296,6 +296,6 @@ function readDiscount(
       : { reason: paid.reason }
   }
   return discount && typed !== undefined && discount.was <= typed
-    ? { reason: 'The price before discount must be more than the amount.' }
+    ? { reason: 'the price before discount must be more than the amount' }
     : { before: discount?.was }
 }

@@ -35,7 +35,8 @@ The app is not signed and does not update itself. To keep it, copy it to Applica
 ```sh
 pnpm test:fast           # unit tests in Bun, for quick feedback
 pnpm check               # import cycles, unused code, types, tests, lint and story tests
-pnpm build && pnpm e2e   # needs Chrome, and `pnpm exec playwright install webkit` once
+pnpm build && pnpm e2e   # needs Chrome
+pnpm build && pnpm e2e:webkit   # needs `pnpm exec playwright install webkit` once
 pnpm storybook           # the components, in light and dark
 ```
 

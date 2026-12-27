@@ -165,12 +165,12 @@ describe('saving', () => {
     render(<EventsPage />)
     await choose(user, '\\^Wedding')
     await user.type(within(pane()).getByLabelText('Start'), '18.12.2026{Enter}')
-    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(await screen.findByText('not a date, such as 2026-12-18')).toBeTruthy()
     expect(saveEvent).not.toHaveBeenCalled()
 
     await user.keyboard('{ArrowDown}')
     await user.click(await screen.findByRole('button', { name: /18 Dec 2026/ }))
-    expect(screen.queryByText('Type a date, such as 2026-12-18.')).toBeNull()
+    expect(screen.queryByText('not a date, such as 2026-12-18')).toBeNull()
     expect(within(pane()).getByLabelText('Start')).toHaveProperty('value', '2026-12-18')
   })
 

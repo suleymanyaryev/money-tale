@@ -10,7 +10,7 @@ export function takePercentOff(
   percent: string,
 ): { ok: true; minor: number } | { ok: false; reason: string } {
   if (Number(percent) <= 0 || Number(percent) >= 100) {
-    return { ok: false, reason: 'Type a percent above 0 and below 100.' }
+    return { ok: false, reason: 'must be above 0 and below 100' }
   }
   const [whole, fraction = ''] = percent.split('.', 2)
   const left = 10 ** (fraction.length + 2) - Number(whole! + fraction)
@@ -18,5 +18,5 @@ export function takePercentOff(
   const paid = convertMinor(minor, Number(`${left}e-${fraction.length + 2}`))
   return paid > 0 && paid < minor
     ? { ok: true, minor: paid }
-    : { ok: false, reason: 'The amount is too small for this percent.' }
+    : { ok: false, reason: 'the amount is too small for this percent' }
 }

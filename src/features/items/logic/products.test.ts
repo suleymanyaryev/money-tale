@@ -22,14 +22,14 @@ describe('the usual unit and size typed in a cell', () => {
   })
 
   it.each([
-    ['bottle', 'No unit “bottle”. Units are made while you type a line.'],
-    ['pack (3 box)', 'No unit “box”. Units are made while you type a line.'],
-    ['kg (3 g)', 'kg is a measure, and only a counted unit has a size.'],
-    ['pack (0 kg)', 'Type a quantity above zero.'],
-    ['pack (3)', 'Type a unit, or a unit and its size, such as pack (3 kg).'],
-    ['pack (3 kg', 'Type a unit, or a unit and its size, such as pack (3 kg).'],
-    ['(3 kg)', 'Type a unit, or a unit and its size, such as pack (3 kg).'],
-    ['2 pack', 'Type a unit, or a unit and its size, such as pack (3 kg).'],
+    ['bottle', 'no unit'],
+    ['pack (3 box)', 'no unit “box”'],
+    ['kg (3 g)', 'only a counted unit has a size'],
+    ['pack (0 kg)', 'must be above zero'],
+    ['pack (3)', 'not a unit, such as pack (3 kg)'],
+    ['pack (3 kg', 'not a unit, such as pack (3 kg)'],
+    ['(3 kg)', 'not a unit, such as pack (3 kg)'],
+    ['2 pack', 'not a unit, such as pack (3 kg)'],
   ])('refuses %j', (text, reason) => {
     expect(readUsualUnit(text, units)).toEqual({ ok: false, reason })
   })

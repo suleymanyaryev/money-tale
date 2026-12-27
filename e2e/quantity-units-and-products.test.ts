@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { prefix } from './keys'
-import { expect, test } from './server'
+import { createFirstProfile, expect, openMain, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const readsAs = (page: Page) => page.getByRole('region', { name: 'Reads as' })
@@ -23,7 +23,7 @@ async function takeCreate(page: Page, left: string) {
   await page.keyboard.press('Tab')
   await expect(quickLine(page)).toHaveValue(left)
   await expect(quickLine(page)).toBeFocused()
-  await expect(page.getByText(/No unit/)).toHaveCount(0)
+  await expect(page.getByText(/no unit/)).toHaveCount(0)
   await expect(readsAs(page).getByTitle('new', { exact: true })).toHaveCount(0)
 }
 
@@ -45,13 +45,14 @@ test('buys by weight and by the pack, shows the last price after a restart and m
   let context = await launch()
   let page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByLabel(/^TMT/)).toBeFocused()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
   await page.goto(app.url)
 
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
@@ -94,6 +95,7 @@ test('buys by weight and by the pack, shows the last price after a restart and m
   context = await launch()
   page = context.pages()[0]!
   await page.goto(app.url)
+  await openMain(page)
   await expect(quickLine(page)).toBeFocused()
   await page.keyboard.type('potato ')
   await expect(page.getByText(/^last 9\.62\/kg, \d+ \w+$/)).toBeVisible()

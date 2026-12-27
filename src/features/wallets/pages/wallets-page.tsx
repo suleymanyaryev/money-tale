@@ -58,6 +58,7 @@ export function WalletsPage() {
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
+          name="list"
           start={focusChosenRow}
           className={cn('min-h-0 min-w-0', chosen && 'hidden lg:block')}
         >
@@ -94,6 +95,7 @@ export function WalletsPage() {
 
         <Pane
           number={2}
+          name="form"
           usable={chosen !== undefined}
           start={focusFirstControl}
           className={cn('min-h-0 min-w-0', !chosen && 'hidden lg:block')}

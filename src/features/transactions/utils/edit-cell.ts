@@ -136,7 +136,7 @@ export async function readTyped(
   lists: Lists,
 ) {
   if (create === 'product') {
-    reject(row.id, field, text, `No product “${text.trim()}”. Pick one, or choose Create product …`)
+    reject(row.id, field, text, 'no product')
     return
   }
   let readFrom = lists
@@ -216,7 +216,7 @@ export async function keepOrReject(
       reject(rowId, field, text(), error.message)
     } else {
       console.error('Could not save the change', error)
-      reject(rowId, field, text(), 'Could not save the change.')
+      reject(rowId, field, text(), 'could not save the change')
     }
     return false
   }

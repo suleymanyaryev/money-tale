@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { keyFromPassword } from '@/shared/password/password-key'
+import { openProtectedBackup, readProtectedBackup } from '@/shared/password/protected-backup'
+import { clearTabProfile, setTabProfile } from '@/shared/profile/tab-profile'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { BackupSettings } from './backup-settings'
 
@@ -53,6 +56,7 @@ const evening = new Date(2026, 11, 20, 18, 4)
 
 beforeEach(() => {
   vi.setSystemTime(evening)
+  setTabProfile({ id: 'real', file: 'real.db' })
   stored.lastBackup = []
   stored.lastAutomaticBackup = []
   stored.days = []
@@ -121,6 +125,37 @@ describe('the Backup group of Settings', () => {
       createdAt: evening.toISOString(),
       tables,
     })
+  })
+
+  it('protects the file of a profile with a password, with no question', async () => {
+    const salt = '000102030405060708090a0b0c0d0e0f'
+    const key = await keyFromPassword('sesame', salt)
+    setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt } })
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(saveLastBackup).toHaveBeenCalledWith(evening.toISOString()))
+    const [name, text] = downloadFile.mock.calls[0]!
+    expect(name).toBe('money-tale-2026-12-20.json')
+    expect(text).not.toContain('Cash')
+    const file = readProtectedBackup(text)
+    expect(file).toHaveProperty('salt', salt)
+    const opened = await openProtectedBackup(
+      file as Exclude<typeof file, string | undefined>,
+      'sesame',
+    )
+    expect(JSON.parse(opened!)).toMatchObject({ format: 'money-tale-backup', tables })
+  })
+
+  // Another tab's exit clears what this tab holds, a moment before the page is left.
+  it('downloads nothing once the tab no longer knows its profile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    clearTabProfile()
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
+    expect(downloadFile).not.toHaveBeenCalled()
   })
 
   it('says so when the data cannot be read, and counts no backup', async () => {

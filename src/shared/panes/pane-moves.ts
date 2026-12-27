@@ -2,6 +2,8 @@ import { create } from 'zustand'
 
 interface MountedPane {
   number: number
+  /** What the pane holds, by which a command says it is a key of the pane. */
+  name: string | undefined
   usable: boolean
   element: HTMLElement
   start: (pane: HTMLElement) => void
@@ -20,6 +22,7 @@ const places = new Map<string, { last: HTMLElement; holder: Element | null }>()
 export const usePaneStore = create<{
   active: string | undefined
   activeNumber: number | undefined
+  activeName: string | undefined
   /** The number of a pane being opened, which takes the keyboard once it can be used. */
   pending: number | undefined
   /** The pane the open page starts in. */
@@ -29,6 +32,7 @@ export const usePaneStore = create<{
 }>(() => ({
   active: undefined,
   activeNumber: undefined,
+  activeName: undefined,
   pending: undefined,
   entry: 1,
   usableCount: 0,
@@ -52,7 +56,8 @@ function takeKeyboard(id: string) {
   } else {
     pane.start(pane.element)
   }
-  usePaneStore.setState({ active: id, activeNumber: pane.number, pending: undefined })
+  const { number, name } = pane
+  usePaneStore.setState({ active: id, activeNumber: number, activeName: name, pending: undefined })
 }
 
 export function moveToPane(number: number) {
@@ -118,12 +123,16 @@ export function giveKeyboardBack() {
   }
 }
 
-export function noteFocus(id: string, number: number, target: HTMLElement) {
+export function noteFocus(
+  id: string,
+  { number, name }: Pick<MountedPane, 'number' | 'name'>,
+  target: HTMLElement,
+) {
   const holder = target.hasAttribute('tabindex')
     ? null
     : (target.parentElement?.closest('[tabindex]') ?? null)
   places.set(id, { last: target, holder })
-  usePaneStore.setState({ active: id, activeNumber: number })
+  usePaneStore.setState({ active: id, activeNumber: number, activeName: name })
 }
 
 export function registerPane(id: string, pane: MountedPane) {
@@ -146,7 +155,7 @@ export function forgetPane(id: string) {
   if (active !== id) {
     return
   }
-  usePaneStore.setState({ active: undefined, activeNumber: undefined })
+  usePaneStore.setState({ active: undefined, activeNumber: undefined, activeName: undefined })
   if (pending === undefined) {
     moveToPane(1)
   }

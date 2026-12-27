@@ -125,14 +125,14 @@ export const ARefusedValue = meta.story({
       rejected: {
         [`${headerRowId}:date`]: {
           text: '13-45',
-          reason: 'Type a real day, such as 12-18 or 2026-12-18.',
+          reason: 'not a day, such as 12-18',
         },
       },
     })
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Date' })).toHaveValue('13-45')
-    await expect(canvas.getByRole('status')).toHaveTextContent('Not kept. Type a real day')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Not kept: not a day')
   },
 })
 
@@ -161,14 +161,14 @@ export const ARefusedDiscount = meta.story({
       rejected: {
         [`${headerRowId}:discount`]: {
           text: '120%',
-          reason: 'Type a percent above 0 and below 100.',
+          reason: 'must be above 0 and below 100',
         },
       },
     })
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Discount' })).toHaveValue('120%')
-    await expect(canvas.getByRole('status')).toHaveTextContent('Not kept. Type a percent above 0')
+    await expect(canvas.getByRole('status')).toHaveTextContent('Not kept: must be above 0')
   },
 })
 

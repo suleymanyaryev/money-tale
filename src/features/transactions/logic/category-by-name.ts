@@ -7,9 +7,9 @@ import {
 
 /** Why a built-in category cannot be given to a row, by its id. A quick line can be in Debt. */
 export const untypedCategories: Partial<Record<string, string>> = {
-  [transferCategory.id]: 'For a transfer, type $from > $to amount in the quick line.',
-  [debtCategory.id]: 'For a debt, type /debt, a person and a signed amount in the quick line.',
-  [correctionCategory.id]: 'For a correction, count the wallet on the Wallets page.',
+  [transferCategory.id]: 'for a transfer, type $from > $to amount',
+  [debtCategory.id]: 'for a debt, type /debt @ali -500',
+  [correctionCategory.id]: 'made only by counting a wallet',
 }
 
 export interface TypedCategory {

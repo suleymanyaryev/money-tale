@@ -33,6 +33,7 @@ import {
   lineReader,
   marksOf,
   staysText,
+  type EnteredResult,
 } from '../logic/several-lines'
 import { itemAndProductSuggestions, suggestionsFor, takenText } from '../logic/suggestions'
 import { useEntered } from '../stores/entered'
@@ -46,7 +47,7 @@ import { CreateProduct } from './create-product'
 import { ExampleLines } from './example-lines'
 import { LastPriceHint } from './last-price-hint'
 import { LineMarks } from './line-marks'
-import { LineNotices } from './line-notices'
+import { LineStatus } from './line-status'
 import { ReadsAs } from './reads-as'
 
 interface QuickLineProps {
@@ -86,7 +87,7 @@ export function QuickLine({
   // What to select, mostly just a cursor, once a text the user did not type is on the screen. On
   // opening too, as a browser puts the cursor of a filled textarea at its start.
   const [placed, setPlaced] = useState({ start: initialText.length, end: initialText.length })
-  const [result, setResult] = useState<{ text: string; refused: boolean }>()
+  const [result, setResult] = useState<EnteredResult>()
   // The text is what an entering left, until it is edited.
   const [isLeft, setIsLeft] = useState(false)
   const [scrolled, setScrolled] = useState({ top: 0, left: 0 })
@@ -216,7 +217,7 @@ export function QuickLine({
     setCursor(start)
     setPlaced({ start, end })
     setIsLeft(left.length > 0)
-    const said = enteredResult(outcome)
+    const said = enteredResult(outcome, unreadable !== undefined)
     if (said) {
       setResult(said)
     }
@@ -258,7 +259,7 @@ export function QuickLine({
       ? await createListName(suggestion.create, suggestion.name)
       : undefined
     if (created && 'refusal' in created) {
-      setResult({ text: `Nothing saved. ${created.refusal}`, refused: true })
+      setResult({ text: `Nothing saved: ${created.refusal}`, refused: true })
       return
     }
     write(suggestion.written ?? suggestion.name)
@@ -420,7 +421,7 @@ export function QuickLine({
             />
           )}
         </div>
-        {/* On a phone the hint and the reasons stay with the quick line, above "Reads as". */}
+        {/* On a phone the status line stays with the quick line, above "Reads as". */}
         {/* It takes the room before the quick line does, up to three columns of 11rem. */}
         <div className="grid min-w-0 max-sm:order-1 sm:max-w-[36.125rem] sm:grow-999 sm:basis-128">
           <ReadsAs
@@ -433,30 +434,24 @@ export function QuickLine({
             rates={rates}
           />
         </div>
-        <div className="grid min-w-0 gap-2 sm:basis-full">
-          <div className="flex items-baseline gap-3">
-            <p
-              role="status"
-              className={cn(
-                'min-h-4 text-xs',
-                result?.refused ? 'font-semibold text-danger' : 'text-muted',
-              )}
+        <div className="flex min-w-0 items-baseline gap-3 sm:basis-full">
+          <LineStatus
+            text={line.text}
+            reading={reading}
+            result={result}
+            otherwise={staysText(lines, marks) ?? hint}
+          />
+          {offersExamples && (
+            <button
+              ref={examplesRef}
+              type="button"
+              aria-expanded={examplesOpen}
+              onClick={() => setExamplesOpen(!examplesOpen)}
+              className="relative shrink-0 pr-1.5 text-xs text-anchor underline"
             >
-              {result?.text ?? staysText(lines, marks) ?? hint}
-            </p>
-            {offersExamples && (
-              <button
-                ref={examplesRef}
-                type="button"
-                aria-expanded={examplesOpen}
-                onClick={() => setExamplesOpen(!examplesOpen)}
-                className="relative shrink-0 pr-1.5 text-xs text-anchor underline"
-              >
-                Examples <KeyPill command={examplesKey.id} place="right" />
-              </button>
-            )}
-          </div>
-          <LineNotices text={line.text} reading={reading} />
+              Examples <KeyPill command={examplesKey.id} place="right" />
+            </button>
+          )}
         </div>
       </div>
     </div>

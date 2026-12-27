@@ -24,16 +24,16 @@ export function parseAmount(text: string, code: CurrencyCode): ParsedAmount {
 
   const match = signedNumber.exec(typed)
   if (!match) {
-    return { ok: false, reason: 'Type a number, such as 1840.50.' }
+    return { ok: false, reason: 'not a number, such as 1840.50' }
   }
   const [, minus, whole, fraction = ''] = match
   if (fraction.length > decimals) {
-    return { ok: false, reason: `Use at most ${decimals} decimals.` }
+    return { ok: false, reason: `at most ${decimals} decimals` }
   }
 
   const minor = Number(whole!.replaceAll(',', '') + fraction.padEnd(decimals, '0'))
   if (!Number.isSafeInteger(minor)) {
-    return { ok: false, reason: 'That amount is too large.' }
+    return { ok: false, reason: 'too large' }
   }
   // 0 - minor, because -0 would not equal 0 when two amounts are compared.
   return { ok: true, minor: minus ? 0 - minor : minor }

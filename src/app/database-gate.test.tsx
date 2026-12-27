@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DatabaseTooNewError } from '@/db/migrations'
 import { DatabaseGate } from './database-gate'
@@ -17,6 +17,9 @@ const opening = vi.hoisted(() => ({
 vi.mock('@/db/database', () => ({ openDatabase: opening.open }))
 const watching = vi.hoisted(() => ({ stop: vi.fn<() => void>(), start: vi.fn() }))
 vi.mock('@/db/backup', () => ({ watchForChanges: watching.start }))
+vi.mock('@/features/theme', () => ({ useApplyTheme: () => {} }))
+const exitProfile = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/profiles', () => ({ exitProfile }))
 
 let attempt: PromiseWithResolvers<void>
 
@@ -50,6 +53,7 @@ beforeEach(() => {
   opening.open.mockReturnValue(attempt.promise)
   watching.stop.mockReset()
   watching.start.mockReset().mockReturnValue(watching.stop)
+  exitProfile.mockClear()
 })
 afterEach(() => {
   cleanup()
@@ -70,6 +74,13 @@ describe('DatabaseGate', () => {
     await wait(600)
     expect(screen.getByRole('status').textContent).toContain('Opening your data')
     expect(screen.queryByText('The app')).toBeNull()
+  })
+
+  it('offers a way out of a profile that could not be opened', async () => {
+    renderGate()
+    await failed(new Error('disk full'))
+    fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
   })
 
   it('shows the app once the database is open', async () => {
@@ -125,7 +136,7 @@ describe('DatabaseGate', () => {
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
   })
 
-  it('says in the desktop app to build the newer version, and offers no reload', async () => {
+  it('says in the desktop app to build the newer version, and offers no reload, only Exit', async () => {
     build.isDesktopApp = true
     renderGate()
     await failed(new DatabaseTooNewError())
@@ -134,7 +145,11 @@ describe('DatabaseGate', () => {
     expect(alert.textContent).toContain('saved by a newer version of Money Tale')
     expect(alert.textContent).toContain('Build the newer version of the app')
     expect(alert.textContent).not.toMatch(/reload/i)
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Exit profile',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
   })
 
   it('still offers a reload in the desktop app when opening failed for another reason', async () => {

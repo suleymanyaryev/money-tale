@@ -22,8 +22,6 @@ type UsualUnitReading = { ok: true; usual: UnitAndSize } | { ok: false; reason: 
 
 const refused = (reason: string) => ({ ok: false as const, reason })
 
-const unitHelp = 'Units are made while you type a line.'
-
 export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
   const typed = text.trim().replaceAll(/\s+/g, ' ')
   if (!typed) {
@@ -31,12 +29,12 @@ export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
   }
   const match = /^(\p{L}[^\s()]*)\s?(\(\s?[\d.,]+\s?\p{L}[^\s()]*\s?\))?$/u.exec(typed)
   if (!match) {
-    return refused('Type a unit, or a unit and its size, such as pack (3 kg).')
+    return refused('not a unit, such as pack (3 kg)')
   }
   const [, unitName, sizeText] = match
   const unit = unitNamed(units, unitName!)
   if (!unit) {
-    return refused(`No unit “${unitName}”. ${unitHelp}`)
+    return refused('no unit')
   }
   if (!sizeText) {
     return { ok: true, usual: { unitId: unit.id, sizeQuantity: null, sizeUnitId: null } }
@@ -45,7 +43,7 @@ export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
   if (noSize) {
     return refused(noSize)
   }
-  const size = readSize(sizeText, units, unitHelp)
+  const size = readSize(sizeText, units)
   return size.ok ? { ok: true, usual: { unitId: unit.id, ...size.size } } : size
 }
 

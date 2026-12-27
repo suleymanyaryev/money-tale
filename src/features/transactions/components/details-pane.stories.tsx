@@ -224,12 +224,12 @@ export const ADebtAmountWithNoSign = meta.story({
     useDetails.setState({ field: 'amount', editing: undefined })
     useGrid.setState({
       rejected: {
-        'a:amount': { text: '200', reason: 'Add a sign: -500 is money out, +500 is money in.' },
+        'a:amount': { text: '200', reason: 'needs a sign: -500 is money out, +500 is money in' },
       },
     })
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^200 · Add a sign/)).toBeVisible()
+    await expect(canvas.getByText(/^200 · needs a sign/)).toBeVisible()
   },
 })
 
@@ -250,13 +250,13 @@ export const ACorrectionWithALongReason = meta.story({
       rejected: {
         'a:category': {
           text: 'Salary',
-          reason: 'This correction is money out, so it needs an expense category.',
+          reason: 'a correction of money out needs an expense category',
         },
       },
     })
   },
   play: async ({ canvas }) => {
-    const refused = canvas.getByText(/^Salary · This correction/)
+    const refused = canvas.getByText(/^Salary · a correction/)
     await expect(refused).toBeVisible()
     await expect(refused.scrollWidth).toBe(refused.clientWidth)
   },
@@ -312,11 +312,11 @@ export const ARefusedValue = meta.story({
   beforeEach: () => {
     useDetails.setState({ field: 'amount', editing: undefined })
     useGrid.setState({
-      rejected: { 'a:amount': { text: '1.234', reason: 'Use at most 2 decimals.' } },
+      rejected: { 'a:amount': { text: '1.234', reason: 'at most 2 decimals' } },
     })
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('1.234 · Use at most 2 decimals.')).toBeVisible()
+    await expect(canvas.getByText('1.234 · at most 2 decimals')).toBeVisible()
   },
 })
 

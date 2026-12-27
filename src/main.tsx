@@ -1,24 +1,39 @@
-import { createRouter, RouterProvider } from '@tanstack/react-router'
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { holdProfile, profileOfTab, ProfilesPage } from '@/features/profiles'
 import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
+import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
-import { routeTree } from './routeTree.gen'
 import './styles.css'
 
-const router = createRouter({ routeTree, defaultPreload: 'intent' })
+const root = createRoot(document.querySelector('#root')!)
+const show = (screen: ReactNode) => root.render(<StrictMode>{screen}</StrictMode>)
 
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: typeof router
+function showChoice() {
+  // Kept by a tab that missed an exit, or whose profile is gone: its key goes, and it starts where
+  // an exit would have taken it.
+  if (tabProfile()) {
+    clearTabProfile()
+    history.replaceState(null, '', '/')
   }
+  show(<ProfilesPage />)
 }
 
-createRoot(document.querySelector('#root')!).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-)
+const profile = profileOfTab()
+if (profile) {
+  // Held before the database is there, so that no page makes the file of a deleted profile again.
+  void holdProfile(profile.id).then(async () => {
+    // It can have been deleted or exited while this page waited.
+    if (!profileOfTab()) {
+      showChoice()
+      return
+    }
+    const { App } = await import('./open-app')
+    show(<App />)
+  })
+} else {
+  showChoice()
+}
 
 if (!isDesktopApp) {
   void requestPersistentStorage()

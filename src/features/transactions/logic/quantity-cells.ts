@@ -12,7 +12,7 @@ import { filledByName, usualUnitWithSize, type FillLists } from './filled-by-nam
 import type { RowValues } from './pick-item'
 import { wordsOf, type Product } from './read-pieces'
 import { quantityText } from './quantity-text'
-import { pickUnitHelp, readQuantity } from './read-quantity'
+import { readQuantity } from './read-quantity'
 
 interface Lists extends FillLists {
   units: Unit[]
@@ -36,7 +36,7 @@ const refused = (reason: string) => ({ ok: false as const, reason })
 
 /** Why the cell takes no value on this row, whatever is typed. */
 export const blockedOn = (field: string, { quantity }: Pick<QuantityOrNone, 'quantity'>) =>
-  field === 'unit' && quantity === null ? 'Type a quantity on the row first.' : undefined
+  field === 'unit' && quantity === null ? 'needs a quantity on the row first' : undefined
 
 export function readQuantityField(
   field: QuantityField,
@@ -65,7 +65,7 @@ function readWhole(typed: string, lists: Lists, row: RowValues): QuantityReading
   }
   const text = withX(typed)
   if (!text) {
-    return refused('Type a number, such as 1.21, or a whole quantity, such as 2 pack (40 item).')
+    return refused('not a quantity, such as 1.21 or 2 pack (40 item)')
   }
   const words = wordsOf(text)
   const { length, reading } = readQuantity(words, lists.units)
@@ -109,8 +109,8 @@ function readPrice(
   if (!isPrice || extra) {
     return refused(
       isPrice || unitId
-        ? 'Only a quantity and a price per unit go here, such as 2 pack (40 item) *150.'
-        : `No unit “${word.text}”. ${pickUnitHelp}`,
+        ? 'only a quantity and a price per unit go here, such as 2 pack (40 item) *150'
+        : 'no unit',
     )
   }
   const price = sumAmount(word.text.slice(1), currency)
@@ -118,9 +118,7 @@ function readPrice(
     return price
   }
   const amount = price.minor > 0 ? amountOfPrice(price.minor, quantity) : 0
-  return amount > 0
-    ? { ok: true, change: { amount } }
-    : refused('Type a price that gives an amount above zero.')
+  return amount > 0 ? { ok: true, change: { amount } } : refused('must give an amount above zero')
 }
 
 /** As the quick line reads it. Undefined when no number follows. */
@@ -136,7 +134,7 @@ function readUnit(typed: string, units: Unit[]): QuantityReading {
   const unit = unitNamed(units, typed)
   return unit
     ? { ok: true, change: { unitId: unit.id, ...(isMeasure(unit.id) && noSize) } }
-    : refused(`No unit “${typed}”. ${pickUnitHelp}`)
+    : refused('no unit')
 }
 
 /** The unit name at the end of the cell, and the cell's text once a name is taken for it, which closes its bracket. */

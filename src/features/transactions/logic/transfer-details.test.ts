@@ -102,11 +102,11 @@ describe('reading a field', () => {
   })
 
   it.each<[TypedTransferField, string, string]>([
-    ['from', 'nowhere', 'No wallet “nowhere”.'],
-    ['to', 'Old card', 'No wallet “Old card”.'],
-    ['amount out', '', 'A saved amount cannot be cleared.'],
-    ['amount in', '0', 'Type an amount above zero.'],
-    ['fee', '0', 'Type an amount above zero.'],
+    ['from', 'nowhere', 'no wallet'],
+    ['to', 'Old card', 'no wallet'],
+    ['amount out', '', 'a saved amount cannot be cleared'],
+    ['amount in', '0', 'must be above zero'],
+    ['fee', '0', 'must be above zero'],
   ])('refuses %s “%s”', (field, text, reason) => {
     expect(read(field, text)).toEqual({ ok: false, reason })
   })

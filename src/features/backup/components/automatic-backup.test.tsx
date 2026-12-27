@@ -15,6 +15,7 @@ import { runMigrations, type WriteTx } from '@/db/migrations'
 import { saveSetting } from '@/db/settings'
 import { testDb } from '@/db/test-db'
 import { deleteWallet, saveWallet } from '@/db/wallets'
+import { setTabProfile } from '@/shared/profile/tab-profile'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backUpNow } from '../utils/back-up-now'
@@ -103,6 +104,7 @@ beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(evening)
   build.isDesktopApp = true
+  setTabProfile({ id: 'real', file: 'real.db' })
   closing.work = undefined
   writeToBackupFolder.mockReset().mockResolvedValue()
   listBackupFolder.mockReset().mockResolvedValue([])

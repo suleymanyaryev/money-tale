@@ -277,6 +277,10 @@ function WithPaneKeys({ children = page() }: { children?: ReactNode }) {
   return children
 }
 
+/** The last letter of a control of the pane, where its key stands while armed. */
+const lastLetter = (role: 'button' | 'link', name: string) =>
+  within(pane()).getAllByRole(role, { name })[0]!.textContent.at(-1)
+
 describe('the keyboard', () => {
   it('starts on the list and moves through it with the arrows', async () => {
     const user = userEvent.setup()
@@ -305,6 +309,22 @@ describe('the keyboard', () => {
     expect(hasFocus(rows()[0]!)).toBe(true)
     await user.keyboard('{Enter}')
     expect(hasFocus(screen.getByRole('heading', { name: 'Ali' }))).toBe(true)
+  })
+
+  it('shows the keys of the chosen person in the list and in the pane', async () => {
+    useChosenPerson.setState({ chosen: 'ali' })
+    const user = userEvent.setup()
+    render(<WithPaneKeys />)
+    for (const number of ['1', '2']) {
+      await user.keyboard(`{Control>}b{/Control}${number}`)
+      await user.keyboard('{Control>}b{/Control}')
+      expect([
+        lastLetter('button', 'Settle'),
+        lastLetter('button', 'Forgive the rest'),
+        lastLetter('link', 'Open in People'),
+      ]).toEqual(['P', 'F', 'J'])
+      await user.keyboard('{Escape}')
+    }
   })
 
   it('starts in the pane of a person whom the list leaves out', () => {
@@ -442,7 +462,7 @@ describe('settling a debt', () => {
     await user.clear(field('Date'))
     await user.type(field('Date'), text)
     await user.keyboard('{Enter}')
-    expect(await screen.findByText('Type a date, such as 2026-12-18.')).toBeTruthy()
+    expect(await screen.findByText('not a date, such as 2026-12-18')).toBeTruthy()
     expect(addTransaction).not.toHaveBeenCalled()
   })
 
@@ -510,8 +530,8 @@ describe('settling a debt', () => {
     ['0', 'Type an amount above zero.'],
     ['', 'Type an amount above zero.'],
     ['-5', 'Type an amount above zero.'],
-    ['12abc', 'Type a number, such as 1840.50.'],
-    ['1.234', 'Use at most 2 decimals.'],
+    ['12abc', 'not a number, such as 1840.50'],
+    ['1.234', 'at most 2 decimals'],
   ])('keeps an amount of "%s" in the field with the reason', async (text, reason) => {
     const user = await openSettle('ali')
     await user.keyboard('{Backspace}' + text + '{Enter}')

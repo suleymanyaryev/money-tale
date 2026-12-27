@@ -134,7 +134,9 @@ describe('entering lines with new names', () => {
 
     const { left } = await enter('@Al ariel 5')
 
-    expect(left).toEqual([{ text: '@Al ariel 5', reason: 'A product already has this name.' }])
+    expect(left).toMatchObject([
+      { text: '@Al ariel 5', reason: 'A product already has this name.' },
+    ])
     expect(await namesIn('people')).toEqual([])
     expect(await tx.getAll('SELECT id FROM transactions')).toEqual([])
   })

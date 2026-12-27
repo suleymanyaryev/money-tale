@@ -3,16 +3,16 @@ import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
 import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
+import { ProfileSettings } from '@/features/profiles'
 import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
 import { themes, useThemeChoice, type Theme } from '@/features/theme'
-import { allCommands, useCommandStore } from '@/shared/commands/commands'
+import { useCommandStore } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { dateTimeText } from '@/shared/date/calendar-date'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
-import { Kbd } from '@/shared/ui/kbd'
 import { SettingGroup } from '@/shared/ui/setting-group'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -24,10 +24,7 @@ export function SettingsPage() {
   const createdAt = useLiveQuery(metaQuery('created_at'))?.[0]?.value
   const persisted = useStorage((state) => state.persisted)
   const offlineReady = usePwa((state) => state.offlineReady)
-  const groups = useCommandStore((state) => state.groups)
-  // A command that a part of this page registers is also in the list of its feature.
-  const byId = new Map(allCommands(groups).map((command) => [command.id, command]))
-  const shortcuts = [...byId.values()].filter((command) => command.shortcut)
+  const openShortcuts = useCommandStore((state) => state.setShortcutsOpen)
   const pageRef = useRef<HTMLElement>(null)
 
   return (
@@ -90,29 +87,16 @@ export function SettingsPage() {
                 <SettingRow name="Version">{__APP_VERSION__}</SettingRow>
               </SettingGroup>
 
-              <SettingGroup title="Keyboard shortcuts">
-                <p className="text-sm text-muted">
-                  <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits,
-                  the navigation shows what each key does.
-                </p>
-                <SettingRow name="Open commands">
-                  <Kbd shortcut="mod+k" />
-                </SettingRow>
-                {shortcuts.map(({ id, title, shortcut }) => (
-                  <SettingRow key={id} name={title}>
-                    <Kbd shortcut={shortcut!} />
-                  </SettingRow>
-                ))}
-                <SettingRow name="Choose the wallet above, in the list">
-                  <Kbd shortcut="arrowup" />
-                </SettingRow>
-                <SettingRow name="Choose the wallet below, in the list">
-                  <Kbd shortcut="arrowdown" />
-                </SettingRow>
-                <SettingRow name="Save the form">
-                  <Kbd shortcut="enter" />
-                </SettingRow>
-              </SettingGroup>
+              <SettingRow name="Keyboard shortcuts">
+                <Button onClick={() => openShortcuts(true)}>
+                  Show <KeyPill command="keyboard-shortcuts" />
+                </Button>
+              </SettingRow>
+
+              {/* The sidebar has it at the desktop width. */}
+              <div className="lg:hidden">
+                <ProfileSettings />
+              </div>
             </div>
           </section>
         </ScrollArea>

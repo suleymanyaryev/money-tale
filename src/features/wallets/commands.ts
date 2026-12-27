@@ -10,7 +10,9 @@ import { focusWallet } from './utils/focus-wallet'
 import { requestCount } from './utils/request-count'
 import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+const chosenWalletPanes = ['list', 'form']
+
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useWalletCommands() {
   // The chosen wallet is not visible on other pages.
   const onWalletsPage = useRouterState({
@@ -34,6 +36,7 @@ export function useWalletCommands() {
         id: 'new-wallet',
         title: 'New wallet',
         shortcut: 'prefix n',
+        group: 'Wallets',
         shortcutPage: '/wallets',
         run: () => {
           if (!onWalletsPage) {
@@ -48,19 +51,23 @@ export function useWalletCommands() {
         id: 'move-wallet-up',
         title: 'Move wallet up',
         shortcut: 'alt+arrowup',
+        group: 'Wallets',
         run: () => moveChosen('up'),
       },
       {
         id: 'move-wallet-down',
         title: 'Move wallet down',
         shortcut: 'alt+arrowdown',
+        group: 'Wallets',
         run: () => moveChosen('down'),
       },
       {
         id: 'count-wallet',
         title: 'Count wallet',
         shortcut: 'prefix m',
+        group: 'Wallets',
         shortcutPage: '/wallets',
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: requestCount,
       },
@@ -68,7 +75,9 @@ export function useWalletCommands() {
         id: 'archive-wallet',
         title: 'Archive wallet',
         shortcut: 'prefix a',
+        group: 'Wallets',
         shortcutPage: '/wallets',
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: () => void archiveWithUndo(chosen!),
       },
@@ -76,7 +85,9 @@ export function useWalletCommands() {
         id: 'bring-wallet-back',
         title: 'Bring wallet back',
         shortcut: 'prefix a',
+        group: 'Wallets',
         shortcutPage: '/wallets',
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 1,
         run: () => void bringBack(chosen!),
       },
@@ -84,7 +95,9 @@ export function useWalletCommands() {
         id: 'delete-wallet',
         title: 'Delete wallet',
         shortcut: 'prefix x',
+        group: 'Wallets',
         shortcutPage: '/wallets',
+        panes: chosenWalletPanes,
         usable: chosen !== undefined && archived === 0,
         run: () => void deleteWithUndo(chosen!),
       },
@@ -92,6 +105,7 @@ export function useWalletCommands() {
         id: 'archived-wallets',
         title: 'Show or hide the archived wallets',
         shortcut: 'prefix h',
+        group: 'Wallets',
         shortcutPage: '/wallets',
         usable: hasArchived,
         run: () => switchDetails('#archived-wallets'),

@@ -22,8 +22,6 @@ interface QuantityWords {
   typing?: Word
 }
 
-export const pickUnitHelp = 'Pick one, or choose Create unit …'
-
 /** Reads what starts with `x` and a number. A next word that is no unit is left to be read as before. */
 export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
   const head = words[0]!
@@ -42,18 +40,18 @@ export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
     return refused(parsed.reason)
   }
   if (glued && !unit) {
-    return refused(`No unit “${glued}”. ${pickUnitHelp}`)
+    return refused('no unit')
   }
   let read: Omit<UnitAndSize, 'unitId'> = { sizeQuantity: null, sizeUnitId: null }
   if (size.length > 0) {
     if (!unit) {
-      return refused(`A size needs a unit before it, such as x2 pack (40 item).`)
+      return refused('a size needs a unit before it, such as x2 pack (40 item)')
     }
     const noSize = whyNoSize(unit)
     if (noSize) {
       return refused(noSize)
     }
-    const sizeReading = readSize(size.text, units, pickUnitHelp)
+    const sizeReading = readSize(size.text, units)
     if (!sizeReading.ok) {
       return refused(sizeReading.reason)
     }

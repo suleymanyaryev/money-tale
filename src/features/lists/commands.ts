@@ -7,7 +7,9 @@ import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
 import { openMergeSelect } from './utils/open-merge-select'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+const chosenEntryPanes = ['list', 'form']
+
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useListsCommands() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -30,6 +32,7 @@ export function useListsCommands() {
         id: commandId,
         title,
         shortcut: key,
+        group: 'Lists',
         // The key opens the tab only where the tab row is on screen.
         shortcutPage: '/lists',
         run: () => void navigate({ to }),
@@ -38,6 +41,7 @@ export function useListsCommands() {
         id: 'previous-list',
         title: 'Lists: previous tab',
         shortcut: 'prefix [',
+        group: 'Lists',
         shortcutPage: '/lists',
         usable: openTab !== undefined,
         run: () => stepTab(-1),
@@ -46,6 +50,7 @@ export function useListsCommands() {
         id: 'next-list',
         title: 'Lists: next tab',
         shortcut: 'prefix ]',
+        group: 'Lists',
         shortcutPage: '/lists',
         usable: openTab !== undefined,
         run: () => stepTab(1),
@@ -54,7 +59,9 @@ export function useListsCommands() {
         id: 'merge-entry',
         title: `Merge ${noun}`,
         shortcut: 'prefix m',
+        group: 'Lists',
         shortcutPage: '/lists',
+        panes: chosenEntryPanes,
         usable: hasMergeTarget,
         run: () => openMergeSelect(chosen!.id),
       },
@@ -62,7 +69,9 @@ export function useListsCommands() {
         id: 'delete-entry',
         title: `Delete ${noun}`,
         shortcut: 'prefix x',
+        group: 'Lists',
         shortcutPage: '/lists',
+        panes: chosenEntryPanes,
         usable: chosen !== undefined && !whyNotDelete(chosen),
         run: () => void openTab!.deleteWithUndo(chosen!.id),
       },

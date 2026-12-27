@@ -164,7 +164,7 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
   }
   const { from: typedFrom, wallet, fee, date, note, 'amount in': amountIn } = read.found
   if (!wallet) {
-    return { ok: false, reason: 'Type > and the wallet it goes to, such as > $home.' }
+    return { ok: false, reason: 'needs > and a wallet, such as > $home' }
   }
   const { from, to, isExchange } = sides
   const { currency } = lists.wallets.find(({ id }) => id === wallet.id)!
@@ -175,7 +175,7 @@ function readMore(transfer: Transfer, text: string, lists: ReadLists): Reading {
     return { ok: false, reason: oneCurrencyReason(from.currency) }
   }
   if (isExchange && isSameCurrency && !amountIn?.minor) {
-    return { ok: false, reason: 'Add what arrived, such as = 1950.' }
+    return { ok: false, reason: 'needs what arrived, such as = 1950' }
   }
   return {
     ok: true,

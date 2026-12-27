@@ -1,6 +1,11 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { allCommands, usableCommands, useCommandStore } from '@/shared/commands/commands'
+import {
+  allCommands,
+  usableCommands,
+  useCommandStore,
+  prefixCommands,
+} from '@/shared/commands/commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
@@ -63,6 +68,18 @@ it('deletes the chosen item with Delete item, and offers Undo', async () => {
   command?.run()
   expect(deleteItem).toHaveBeenCalledWith('apple')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Item deleted.'))
+})
+
+/** The keys after the prefix there, which alone go by the active pane. */
+const keysIn = (pane: string | undefined) =>
+  prefixCommands(useCommandStore.getState().groups, '/items', pane).map(({ title }) => title)
+
+it('has Merge and Delete as keys of the list and of the form alone', () => {
+  useChosenItem.setState({ chosen: 'apple' })
+  renderHook(() => useItemCommands())
+  expect(keysIn('list')).toEqual(['Merge item', 'Delete item'])
+  expect(keysIn('form')).toEqual(['Merge item', 'Delete item'])
+  expect(keysIn(undefined)).toEqual([])
 })
 
 it('offers neither Merge nor Delete for an item with children', () => {

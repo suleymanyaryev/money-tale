@@ -78,7 +78,7 @@ export async function readWallet(tx: WriteTx, id: string, mustBeActive = true) {
 
 export async function readCategory(tx: WriteTx, id: string, mustBeActive = true) {
   if (id === transferCategory.id) {
-    throw new IntegrityError('Transfer is only for a transfer between two wallets.')
+    throw new IntegrityError('for a transfer, type $from > $to amount')
   }
   await assertExists(tx, 'categories', id, 'The category')
   const category = (await tx.getOptional<Database['categories']>(

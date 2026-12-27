@@ -1,6 +1,11 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCommands, useCommandStore, usableCommands } from '@/shared/commands/commands'
+import {
+  allCommands,
+  useCommandStore,
+  usableCommands,
+  prefixCommands,
+} from '@/shared/commands/commands'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useGrid } from './stores/grid'
@@ -421,5 +426,25 @@ describe('the keys of the page', () => {
     expect(withKey('z')).toEqual(['Selected transactions: clear the selection'])
     useList.setState({ searchFormOpen: true })
     expect(withKey('z')).toEqual([])
+  })
+})
+
+/** The x, k and o keys after the prefix in that pane. */
+const lineKeysIn = (pane: string) =>
+  prefixCommands(useCommandStore.getState().groups, '/', pane)
+    .filter(({ shortcut }) => /^prefix [xko]$/.test(shortcut!))
+    .map(({ title }) => title)
+
+describe('the keys of the current transaction', () => {
+  it('work from the list, the details and the add grid, and not from the quick line', () => {
+    useList.setState({ chosen: 'a' })
+    rows.stored = [{ id: 'a', receiptId: 'r1' }]
+    renderHook(() => useTransactionsCommands())
+    const all = ['Receipt: continue', 'Transaction: take out of the receipt', 'Transaction: delete']
+
+    for (const pane of ['list', 'details', 'add']) {
+      expect(lineKeysIn(pane)).toEqual(all)
+    }
+    expect(lineKeysIn('quick line')).toEqual([])
   })
 })

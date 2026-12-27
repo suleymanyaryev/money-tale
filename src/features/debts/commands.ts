@@ -10,7 +10,9 @@ import { useChosenPerson } from './stores/chosen-person'
 import { openForgive } from './utils/open-forgive'
 import { openSettle } from './utils/open-settle'
 
-/** Mounted by the app shell, so the palette and Settings list the commands on every page. */
+const chosenPersonPanes = ['list', 'form']
+
+/** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useDebtsCommands() {
   const navigate = useNavigate()
   // The chosen person is not visible on other pages.
@@ -27,7 +29,9 @@ export function useDebtsCommands() {
         id: 'settle-debt',
         title: 'Settle debt',
         shortcut: 'prefix p',
+        group: 'Debts',
         shortcutPage: '/debts',
+        panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
         run: () => first && wallets && openSettle(first.personId, first, wallets),
       },
@@ -35,7 +39,9 @@ export function useDebtsCommands() {
         id: 'forgive-debt',
         title: 'Forgive the rest',
         shortcut: 'prefix f',
+        group: 'Debts',
         shortcutPage: '/debts',
+        panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
         run: () => first && wallets && openForgive(first.personId, first.currency, wallets),
       },
@@ -43,7 +49,9 @@ export function useDebtsCommands() {
         id: 'open-in-people',
         title: 'Open the person in People',
         shortcut: 'prefix j',
+        group: 'Debts',
         shortcutPage: '/debts',
+        panes: chosenPersonPanes,
         usable: hasPerson,
         run: () => void navigate({ to: '/lists/people', search: { person: chosen } }),
       },

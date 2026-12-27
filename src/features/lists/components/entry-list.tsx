@@ -49,7 +49,7 @@ export function EntryList({ entries, marker }: EntryListProps) {
               chooseEntry(id)
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className="flex min-h-11 w-full items-baseline justify-between gap-3 rounded-[inherit] px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[inherit] px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
           >
             <span className="truncate font-mono">{`${marker}${oneWord(name)}`}</span>
             {builtIn ? <span className="ml-auto text-xs text-muted">Built in</span> : null}

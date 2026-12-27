@@ -46,7 +46,7 @@ export const OpenOnToday = meta.story({
 })
 
 export const Invalid = meta.story({
-  args: { value: '18.12.2026', error: 'Type a date, such as 2026-12-18.' },
+  args: { value: '18.12.2026', error: 'not a date, such as 2026-12-18' },
 })
 
 export const WithAnEarliestDay = meta.story({

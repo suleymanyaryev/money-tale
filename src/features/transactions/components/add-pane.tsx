@@ -85,6 +85,7 @@ export function AddPane({
     <div className="@container/pane grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
       <Pane
         number={2}
+        name="add"
         usable={adding}
         start={focusEntered}
         className={cn(
@@ -132,7 +133,7 @@ export function AddPane({
         />
       </Pane>
 
-      <Pane number={3} usable={adding} start={focusQuickLine} open={showAddPane}>
+      <Pane number={3} name="quick line" usable={adding} start={focusQuickLine} open={showAddPane}>
         <QuickLine
           categories={categories.filter(({ archived }) => !archived)}
           wallets={wallets}

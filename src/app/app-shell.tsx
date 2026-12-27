@@ -15,8 +15,9 @@ import { useCurrencyCommands } from '@/features/currencies'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
+import { exitProfile, useProfileName } from '@/features/profiles'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
-import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
+import { saveTheme, ThemeError } from '@/features/theme'
 import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
@@ -25,6 +26,7 @@ import { moveToPane } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
+import { ShortcutsDialog } from './shortcuts-dialog'
 import { foldShortcut, Sidebar } from './sidebar'
 
 const foldedKey = 'sidebar-folded'
@@ -36,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openPath = useRouterState({ select: (state) => state.location.pathname })
   const folded = useLiveQuery(settingQuery(foldedKey))?.[0]?.value === '1'
   const [restores, setRestores] = useState(0)
+  const profileName = useProfileName()
 
   // The data was replaced under the page, so what its fields hold and what was entered is of before.
   function startOver() {
@@ -49,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: `go-${title.toLowerCase()}`,
         title: `Go to ${title}`,
         shortcut,
+        group: 'Navigation',
         // A page that opens puts the keyboard in its entry pane; the open page has to be asked.
         // On a tab of Lists, the page is open and its tab stays.
         run: () =>
@@ -58,11 +62,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         id: 'fold-sidebar',
         title: folded ? 'Unfold the sidebar' : 'Fold the sidebar',
         shortcut: foldShortcut,
+        group: 'Navigation',
         run: switchSidebar,
       },
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
       { id: 'theme-system', title: 'Follow system theme', run: () => void saveTheme('system') },
+      { id: 'exit-profile', title: 'Exit profile', run: exitProfile },
     ],
     [navigate, openPath, folded],
   )
@@ -78,11 +84,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   useBackupCommands()
   usePwaCommands()
   useShortcutListener(openPath)
-  useApplyTheme()
 
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
-      <Sidebar folded={folded} onFold={switchSidebar} />
+      <Sidebar
+        folded={folded}
+        onFold={switchSidebar}
+        profileName={profileName}
+        onExit={exitProfile}
+      />
 
       <div className="flex min-h-0 min-w-0 flex-col">
         <DueBackupReminder />
@@ -107,6 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <RestoreBackup onRestored={startOver} />
       <ThemeError />
       <CommandPalette />
+      <ShortcutsDialog />
     </div>
   )
 }

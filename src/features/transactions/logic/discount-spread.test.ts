@@ -152,7 +152,7 @@ const reasonOf = (lines: Line[], discount: Parameters<typeof spreadDiscount>[1])
 
 describe('a refused discount', () => {
   it('needs a line it can cover', () => {
-    const none = 'There is no line to discount.'
+    const none = 'no line to discount'
     expect(reasonOf([], { percent: '10' })).toBe(none)
     expect(reasonOf([], { paidTotal: 100 })).toBe(none)
     expect(reasonOf([line('a', 1000)], { percent: '10' })).toBe(none)
@@ -160,49 +160,49 @@ describe('a refused discount', () => {
   })
 
   it.each(['0', '0.0', '100', '100.5', '250'])('refuses %s percent', (percent) => {
-    expect(reasonOf(spent(1000), { percent })).toBe('Type a percent above 0 and below 100.')
+    expect(reasonOf(spent(1000), { percent })).toBe('must be above 0 and below 100')
   })
 
   it.each([0, -500])('refuses a paid total of %s', (paidTotal) => {
-    expect(reasonOf(spent(1000), { paidTotal })).toBe('Type an amount above zero.')
+    expect(reasonOf(spent(1000), { paidTotal })).toBe('must be above zero')
   })
 
   it.each([1000, 1200])('refuses a paid total of %s for a sum of 1000', (paidTotal) => {
     expect(reasonOf(spent(600, 400), { paidTotal })).toBe(
-      'The paid total must be less than the sum of the lines.',
+      'the paid total must be less than the sum of the lines',
     )
   })
 
   it('refuses a paid total that is not less than the sum with its refunds', () => {
     const lines = [line('a', -5000), line('b', 1200, { refund: 1 })]
     expect(reasonOf(lines, { paidTotal: 3800 })).toBe(
-      'The paid total must be less than the sum of the lines.',
+      'the paid total must be less than the sum of the lines',
     )
   })
 
   it('needs a line beside the refunds', () => {
     expect(reasonOf([line('a', 1200, { refund: 1 })], { percent: '10' })).toBe(
-      'There is no line to discount.',
+      'no line to discount',
     )
   })
 
   it('refuses a percent that changes nothing or leaves nothing', () => {
-    expect(reasonOf(spent(4), { percent: '10' })).toBe('The amount is too small for this percent.')
-    expect(reasonOf(spent(4), { percent: '99' })).toBe('The amount is too small for this percent.')
+    expect(reasonOf(spent(4), { percent: '10' })).toBe('the amount is too small for this percent')
+    expect(reasonOf(spent(4), { percent: '99' })).toBe('the amount is too small for this percent')
   })
 
   it('refuses any discount when no more was paid than came in', () => {
     const lines = [line('a', -1000), line('b', 1000)]
-    expect(reasonOf(lines, { percent: '10' })).toBe('The amount is too small for this percent.')
+    expect(reasonOf(lines, { percent: '10' })).toBe('the amount is too small for this percent')
     expect(reasonOf([line('a', -1000), line('b', 1500)], { percent: '10' })).toBe(
-      'The amount is too small for this percent.',
+      'the amount is too small for this percent',
     )
   })
 
   it('refuses a leftover that would take the largest line to zero', () => {
     // 2 off 3 lines of 1: every share is below 1, so all of it falls on the first.
     expect(reasonOf(spent(1, 1, 1), { paidTotal: 1 })).toBe(
-      'The discount would take a line to zero.',
+      'the discount would take a line to zero',
     )
   })
 })

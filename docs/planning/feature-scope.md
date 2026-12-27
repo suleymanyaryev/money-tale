@@ -23,7 +23,8 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Search, edit, delete, change many at once | Automatic backup in the web app, a password on the backup |
 | Price history | Saved reports and the other report extras |
 | Reports | The iOS and Android apps |
-| Backup, restore, CSV export | Profiles, each with an optional password |
+| Backup, restore, CSV export | |
+| Profiles, each with an optional password | |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
@@ -256,7 +257,7 @@ Rules:
 ## Moving by keyboard
 
 - Every **Page** is split into numbered **Panes**. One pane is always the active one. A border marks it while two or more panes can take the keyboard.
-- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. Every action of a pane has such a key, except submitting or cancelling a form. While the app is armed it lists the keys that work and shows each one on its button.
+- The **Prefix** is `Ctrl+B`. After it, one key opens a page, moves to a pane by its number, steps to the next or previous pane, or starts an action such as new, delete or undo. Every action of a pane has such a key, except submitting or cancelling a form. Such a key is a **Page key**, which works from every pane of the page, or a **Pane key**, which works only while its pane is the **Active pane**. While the app is armed it lists the keys that work, those of the active pane apart from those of the page, and shows each one on its button. A key that is not shown does nothing.
 - The prefix works the same while typing in a field.
 - A key pressed without the prefix never changes data and never opens another page. It moves inside the active pane, starts an edit, or cancels one.
 - A key pressed without the prefix never moves to another pane, with these exceptions: Enter on a row of a list moves into the pane of that row, `h` in the details of a transaction moves back to the list, and so do Esc in the pane of a **Selection** and Enter or Esc in the advanced search.
@@ -284,7 +285,7 @@ Layout:
 - The page is a list of day cards on the left and one pane on the right. The pane shows the details of the chosen transaction, or the add form.
 - The add form is the grid of fields, with the quick line fixed below it. New rows are added below the last one, in typing order. The grid is for adding; saved transactions are listed in the day cards. The one exception is an open receipt, which shows all its lines in the grid.
 - Beside the quick line, "Reads as" shows a cell per field in three columns, and the two are as tall as each other; the quick line scrolls its own text. Where the quick line would be too narrow, "Reads as" drops below it, and on a phone it has two columns.
-- The colour of a value in "Reads as" says whether it was typed, filled in or is new, and its tooltip says from where. What is worked out only from typed values (a price per unit times a quantity, a percent off, a sum, the rate of two amounts) counts as typed; what comes from the item, the top of the pane, the receipt or the rate list is filled in. Warnings and reasons stand under the hint text below the two.
+- The colour of a value in "Reads as" says whether it was typed, filled in or is new, and its tooltip says from where. What is worked out only from typed values (a price per unit times a quantity, a percent off, a sum, the rate of two amounts) counts as typed; what comes from the item, the top of the pane, the receipt or the rate list is filled in. Below the two, one line starts with the error or the warning of the typed line with the cursor (`/another: no category`) and goes on, after a `·`, with the result of Enter, which lines will stay, or the hint. A word that cannot be read comes before a warning; of several of one sort the first shows, and the rest are counted (`+1 more`). The line never wraps: the rest is cut at the end, not the error or the warning.
 - The columns of the grid: Item, Qty, Unit, Amount, Category, People, Tags, Event, Note, one "More" field, and a narrow last one with no title for the marks. A product stands under its item.
 - Qty also takes the whole text of the quick line (`2 pack (40 item)`), which sets the unit and the size too. A number alone keeps the unit and size of a row that has a quantity, and a first quantity takes the usual unit as in the quick line. The Quantity row of the details works the same.
 - The size and the price per unit have no cells. They are typed in the quick line, in Qty or in the Quantity row of the details (`2 pack (40 item) *150`), where a price works out the amount, and the details show them. The details also show the last price before the row, how much this one is above or below it, and the shop and date it comes from.
@@ -403,7 +404,7 @@ On a receipt line:
 
 A line the app cannot read:
 
-- The piece it cannot read is marked with a wavy line, with the reason under the hint text, and Enter does not save until it is fixed or removed; Enter selects that piece. An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
+- The piece it cannot read is marked with a wavy line, the line under the quick line starts with the word and its reason, and Enter does not save until it is fixed or removed; Enter selects that piece, and the result then only counts the lines (`Nothing saved`). An unknown name is taken as new; nothing else is guessed, and unknown text is never pushed into the note.
 - Several lines pasted or typed at once: each line break is one line, every readable line becomes a row, and the unreadable ones stay in the quick line. New names in them are created, and the message counts them.
 - Every line that Enter would leave is marked before Enter, wherever the cursor is: a sign at the left of the line, and a wavy line under each piece that cannot be read. A line that only lacks something, such as its amount, is marked once the cursor is on another line, and at once when an entering left it. An empty line is never marked, and neither is a line that is refused only when it is saved. The mark goes when the line is corrected, and its reason shows when the cursor is on the line.
 - While several lines are typed and some are marked, the hint text says how many Enter saves and which stay (`Enter saves 3 lines · lines 2 and 4 will stay`), with a count in place of the numbers from four marked lines on.
@@ -694,8 +695,6 @@ Data settings travel in a backup and are restored. Device settings stay on the d
 
 ## Profiles
 
-Not in version 1.
-
 Stories:
 
 - I can keep separate sets of data on one device, such as my real money and a copy for trying things out.
@@ -704,21 +703,23 @@ Stories:
 
 Rules:
 
-- A **Profile** is one separate set of data: its own wallets, transactions, lists and settings. Profiles share nothing.
-- When the app opens, it shows the profiles to choose from. When there is none, it asks to create one.
-- A new profile takes a name, which is required, and a password, which is optional. Nothing else is asked.
+- A **Profile** is one separate set of data: its own wallets, transactions, lists and settings, also its **Device settings**. Profiles share nothing.
+- When the app opens, it shows the **Profile choice**, with the last opened profile ready to open. When there is no profile, it asks to create one. The profile choice has the theme last used on the device.
+- A new profile takes a name, which is required, and a password, which is optional. Nothing else is asked. The name of the first profile is filled in as "Main" and can be changed.
+- Two profiles cannot have the same name. Capital letters and spaces around the name make no difference.
 - After a profile is created the app opens as on a first start: it asks for the main currency or a backup to restore.
 - Data entered before profiles existed becomes a profile named "Main" with no password.
-- The password is typed twice and can be of any length. The app warns that a forgotten password loses the data: there is no way back in except a backup.
+- The password fields show only after "Protect with a password" is ticked. The password is typed twice and can be of any length, but not empty. The app warns that a forgotten password loses the data: there is no way back in except a backup.
 - The data of a profile with a password is encrypted on the device at all times. The password only unlocks it while the profile is open. It is a guard against someone at the laptop, also one who looks into the browser's storage.
-- Choosing a profile with a password asks for the password. A wrong one opens nothing.
+- Choosing a profile with a password asks for the password in its row. A wrong one opens nothing and shows a message. There is no limit on tries.
 - A password cannot be added, changed or removed later. To protect existing data, create a new profile with a password, restore a backup into it, and delete the old profile.
-- Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the choice of profiles. A tab that the browser reopens may come back unlocked; "Exit" is the sure way to lock.
-- "Exit" closes the profile and goes back to the choice of profiles, in every tab that has this profile open.
+- Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the profile choice, and after a profile is chosen it opens at the address the tab was given. A tab that the browser reopens or duplicates may come back unlocked; **Exit** is the sure way to lock.
+- **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, a command, and a button on the first start question and on the screen that says the data could not be opened.
 - Two tabs can have different profiles open.
-- A profile is renamed and deleted where profiles are chosen, never from inside an open profile. Deleting asks for a typed confirmation.
+- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open.
 - The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
-- The backup of a profile with a password is protected by the same password, also the **Safety copy**. Restoring such a file asks for its password. The backup of a profile without a password stays a readable file.
+- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
+- Any profile can restore any backup. Restoring a protected backup asks for its password every time. After the restore the data is protected, or not, as the profile it is now in.
 
 ## Later versions
 
@@ -731,7 +732,7 @@ None of these changes what version 1 stores; each only adds to it.
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
-| Profiles | Separate sets of data on one device, each with an optional password. See [Profiles](#profiles). After that: unlocking with a passkey, locking after some idle minutes, adding or changing a password. |
+| Profiles | Unlocking with a passkey, locking after some idle minutes, adding or changing a password on an existing profile. |
 | Backup | Automatic backup to a chosen folder in the web app (the desktop app has it), a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |
@@ -768,7 +769,7 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 - "As fast as in the browser" means Chrome, where the user runs the web app, and it is judged by feel. Rough timings of both are written down with the result.
 - If the trial fails, the work stops and the user decides what comes next. The database as a file on disk changes `src/db` for both apps and gets its own design.
 - If the trial passes, its `src-tauri/` folder becomes the start of the desktop app, and the choice of storage is written as an ADR with the timings in it.
-- The trial was run on 2026-12-27. The database opened and kept its data, but some finds took about a second and fast scrolling was rougher than in Chrome. The user chose to keep the storage of the webview for now, since the automatic backup covers a loss (ADR 0006). The user did not ask for their own checks of the built app. A restart of the Mac and a start with Wi-Fi off were not checked.
+- The trial was run on 2026-12-27. The database opened and kept its data, but some finds took about a second and fast scrolling was rougher than in Chrome. The user chose to keep the storage of the webview for now, since the automatic backup covers a loss (ADR 0007). The user did not ask for their own checks of the built app. A restart of the Mac and a start with Wi-Fi off were not checked.
 
 **Desktop app: the first version**
 

@@ -236,7 +236,7 @@ export function EnteredGrid({
       </ScrollArea>
       {reason && (
         <p role="status" className="px-5 pt-1 text-xs font-semibold text-danger">
-          Not kept. {reason}
+          Not kept: {reason}
         </p>
       )}
     </div>

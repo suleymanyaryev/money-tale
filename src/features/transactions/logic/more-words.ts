@@ -6,7 +6,7 @@ import { dayHelp } from './read-pieces'
 
 export const onlyInMore = (kinds: (string | false | undefined)[]) => {
   const all = kinds.filter(Boolean)
-  return `Only ${all.slice(0, -1).join(', ')} and ${all.at(-1)} go in More.`
+  return `only ${all.slice(0, -1).join(', ')} and ${all.at(-1)} go in More`
 }
 
 /** `earlier` is what the words before it gave, as a second word of a kind is refused. */

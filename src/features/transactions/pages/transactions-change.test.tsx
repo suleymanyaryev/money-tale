@@ -48,7 +48,7 @@ async function openChange(typed = '', path?: string) {
   return user
 }
 
-const dateError = () => within(selection()).queryByText('Type a date, such as 2026-12-18.')
+const dateError = () => within(selection()).queryByText('not a date, such as 2026-12-18')
 
 /** In the suggestions of the change form. */
 const suggested = () =>
@@ -155,7 +155,7 @@ describe('changing the selection', () => {
     const user = await openChange('{ArrowDown}')
     expect(suggested()).toEqual(['Taxi', 'Commission', 'Food'])
     await user.keyboard('zoo{Enter}')
-    expect(within(selection()).getByText('No category “zoo”.')).toBeTruthy()
+    expect(within(selection()).getByText('no category')).toBeTruthy()
     expect(button('Change 3')).toHaveProperty('disabled', true)
     expect(stored.changeMany).not.toHaveBeenCalled()
   })
@@ -244,11 +244,15 @@ describe('changing the selection', () => {
     expect(focused()).toBe('transaction-a')
   })
 
-  it('closes the advanced search that covers it', async () => {
+  it('closes the advanced search that covers it, with prefix e from the list', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}a`)
     await user.keyboard(`${prefix}\\`)
     await waitFor(() => expect(hasFocus(field('Text'))).toBe(true))
+    // The key belongs to the list and the selection, so the form does nothing with it.
+    await user.keyboard(`${prefix}e`)
+    expect(form()).toBeTruthy()
+    await user.keyboard(`${prefix}1`)
     await user.keyboard(`${prefix}e`)
     expect(form()).toBeNull()
     expect(hasFocus(category())).toBe(true)
@@ -323,9 +327,9 @@ describe('changing the selection', () => {
     const user = await openChange()
     await choose(user, 'Period')
     await user.keyboard('2026-1')
-    expect(within(selection()).queryByText(/Type months/)).toBeNull()
+    expect(within(selection()).queryByText(/not a month/)).toBeNull()
     await user.keyboard('{Enter}')
-    expect(within(selection()).getByText(/Type months/)).toBeTruthy()
+    expect(within(selection()).getByText(/not a month/)).toBeTruthy()
     expect(stored.changeMany).not.toHaveBeenCalled()
     await user.keyboard('0{Enter}')
     expect(lastChange()?.[1]).toEqual({ periodStart: '2026-10', periodEnd: '2026-10' })
@@ -579,7 +583,7 @@ describe('two categories of the same name in the change form', () => {
 
   it('are not given by the bare name, which is refused with both', async () => {
     const user = await openChange('other{Escape}')
-    const reason = 'other is Other (expense) or Other (income).'
+    const reason = 'Other (expense) or Other (income)'
     expect(within(selection()).getByText(reason)).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(stored.changeMany).not.toHaveBeenCalled()

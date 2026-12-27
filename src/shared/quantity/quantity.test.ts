@@ -43,14 +43,14 @@ describe('reading a quantity', () => {
   })
 
   it.each([
-    ['1.2345', 'Use at most 3 decimals.'],
-    ['0', 'Type a quantity above zero.'],
-    ['0.000', 'Type a quantity above zero.'],
-    ['', 'Type a number, such as 1.21.'],
-    ['1.', 'Type a number, such as 1.21.'],
-    ['1.2.3', 'Type a number, such as 1.21.'],
-    ['-2', 'Type a number, such as 1.21.'],
-    ['99999999999999', 'That quantity is too large.'],
+    ['1.2345', 'at most 3 decimals'],
+    ['0', 'must be above zero'],
+    ['0.000', 'must be above zero'],
+    ['', 'not a number, such as 1.21'],
+    ['1.', 'not a number, such as 1.21'],
+    ['1.2.3', 'not a number, such as 1.21'],
+    ['-2', 'not a number, such as 1.21'],
+    ['99999999999999', 'too large'],
   ])('refuses "%s" with the reason', (text, reason) => {
     expect(parseQuantity(text)).toEqual({ ok: false, reason })
   })

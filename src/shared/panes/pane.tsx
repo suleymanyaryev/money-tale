@@ -6,6 +6,8 @@ import { forgetPane, noteFocus, registerPane, usePaneStore } from './pane-moves'
 interface PaneProps {
   /** Missing on a page of one pane, which shows no number and takes the keyboard as pane 1. */
   number?: number
+  /** Missing on a page whose commands name no pane. */
+  name?: string
   /** False while the pane cannot take the keyboard. Its number then shows dimmed. */
   usable?: boolean
   /** Puts the keyboard at the pane's starting place, for when there is no place to go back to. */
@@ -47,14 +49,14 @@ function keepTabInside(event: KeyboardEvent<HTMLElement>) {
   next?.focus()
 }
 
-export function Pane({ number, usable = true, start, open, className, children }: PaneProps) {
+export function Pane({ number, name, usable = true, start, open, className, children }: PaneProps) {
   const id = useId()
   const moveNumber = number ?? 1
   const ref = useRef<HTMLDivElement>(null)
   const marked = usePaneStore((state) => state.active === id && state.usableCount > 1)
   const armed = useCommandStore((state) => state.armed)
   useEffect(() =>
-    registerPane(id, { number: moveNumber, usable, start, open, element: ref.current! }),
+    registerPane(id, { number: moveNumber, name, usable, start, open, element: ref.current! }),
   )
   useEffect(() => () => forgetPane(id), [id])
 
@@ -62,9 +64,11 @@ export function Pane({ number, usable = true, start, open, className, children }
     <div
       ref={ref}
       data-pane={number}
-      onFocus={(event) => noteFocus(id, moveNumber, event.target)}
+      onFocus={(event) => noteFocus(id, { number: moveNumber, name }, event.target)}
       onKeyDown={keepTabInside}
-      onPointerDown={() => usePaneStore.setState({ active: id, activeNumber: moveNumber })}
+      onPointerDown={() =>
+        usePaneStore.setState({ active: id, activeNumber: moveNumber, activeName: name })
+      }
       className={cn('relative', className)}
     >
       {children}

@@ -115,13 +115,18 @@ export const ALineThatIsRead = meta.story({
 export const ARefusedPiece = meta.story({
   args: { initialText: '/mango 20' },
   play: async ({ canvas }) => {
-    const reason = canvas.getByText(/No category “mango”/)
-    await expect(reason).toBeVisible()
-    await expect(reason.getBoundingClientRect().top).toBeGreaterThan(
-      canvas.getByRole('status').getBoundingClientRect().bottom,
-    )
+    const input = canvas.getByRole('textbox', { name: 'Quick line' })
+    const status = canvas.getByRole('status')
+    const { top } = input.getBoundingClientRect()
+    await expect(status).toHaveTextContent(/^\/mango: no category · Enter saves/)
     await expect(canvas.getByText('cannot be read')).toBeVisible()
     await expectSideBySide()
+    await userEvent.clear(input)
+    await expect(status).not.toHaveTextContent('no category')
+    await expect(input.getBoundingClientRect().top).toBe(top)
+    await userEvent.type(input, '/mango 20')
+    await expect(status).toHaveTextContent(/^\/mango: no category/)
+    await expect(input.getBoundingClientRect().top).toBe(top)
   },
 })
 
@@ -176,10 +181,17 @@ export const OnAPhone = meta.story({
     )
     await expect(item!.top).toBe(product!.top)
     await expect(quantity!.top).toBeGreaterThan(product!.top)
-    // The reason stays with the quick line, above "Reads as".
-    const reason = canvas.getByText(/No category/).getBoundingClientRect()
-    await expect(reason.top).toBeGreaterThan(input.getBoundingClientRect().bottom)
-    await expect(readsAs.getBoundingClientRect().top).toBeGreaterThan(reason.bottom)
+    // The status line stays with the quick line, above "Reads as".
+    const status = canvas.getByRole('status')
+    const line = status.getBoundingClientRect()
+    await expect(line.top).toBeGreaterThan(input.getBoundingClientRect().bottom)
+    await expect(readsAs.getBoundingClientRect().top).toBeGreaterThan(line.bottom)
+    // One line high, with the error whole and the end of the hint cut.
+    await expect(line.height).toBe(16)
+    await expect(status.scrollWidth).toBeGreaterThan(status.clientWidth)
+    await expect(getComputedStyle(status).textOverflow).toBe('ellipsis')
+    const error = canvas.getByText('/mango: no category').getBoundingClientRect()
+    await expect(error.right).toBeLessThan(line.right)
   },
 })
 
@@ -218,11 +230,9 @@ export const SuggestionsMoveNothing = meta.story({
         const { x, y, width, height } = element.getBoundingClientRect()
         return { x, y, width, height }
       })
-    // A reason under the hint text moves both up, which is not the popover's doing.
-    const sizes = () => places().map(({ x, width, height }) => ({ x, width, height }))
     // Something typed already, as the examples go with the first letter.
     await userEvent.type(input, '5 ')
-    const before = sizes()
+    const before = places()
     for (const [name, option] of [
       ['pot', 'Potato'],
       ['pers', /^Persil 3kg/],
@@ -242,7 +252,7 @@ export const SuggestionsMoveNothing = meta.story({
       await expect(popover.width).toBe(open[0]!.width)
       await expect(popover.bottom).toBeLessThanOrEqual(open[0]!.y)
       await expect(popover.top).toBeGreaterThanOrEqual(0)
-      await expect(sizes()).toEqual(before)
+      await expect(places()).toEqual(before)
       await expect(input).toHaveFocus()
       await userEvent.keyboard('{Escape}')
       await expect(canvas.queryByRole('listbox')).toBeNull()
@@ -251,7 +261,7 @@ export const SuggestionsMoveNothing = meta.story({
     }
     await userEvent.type(input, 'x2 pack potato ')
     await expect(canvas.getByText(/^last 150\.00/)).toBeVisible()
-    await expect(sizes()).toEqual(before)
+    await expect(places()).toEqual(before)
     await userEvent.type(input, '{Backspace}'.repeat('x2 pack potato '.length))
     await userEvent.type(input, 'ariel{ArrowUp}{Enter}')
     const item = canvas.getByRole('textbox', { name: 'Item of “ariel”' })
@@ -277,7 +287,7 @@ export const ARefusedPieceIsSelected = meta.story({
     const input = canvas.getByRole('textbox', { name: 'Quick line' })
     await userEvent.click(input)
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^Nothing saved\./)).toBeVisible()
+    await expect(await canvas.findByText('Nothing saved')).toBeVisible()
     await userEvent.keyboard('/taxi')
     await expect(input).toHaveValue('20 /taxi')
   },
@@ -296,7 +306,7 @@ export const ARefusedPieceComesIntoView = meta.story({
     input.scrollTo(input.scrollWidth, input.scrollHeight)
     await expect(Math.min(input.scrollLeft, input.scrollTop)).toBeGreaterThan(0)
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^0 saved, 12 left\./)).toBeVisible()
+    await expect(await canvas.findByText('0 saved, 12 left')).toBeVisible()
     await expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe('/nosuch')
     await expect([input.scrollLeft, input.scrollTop]).toEqual([0, 0])
   },
@@ -307,7 +317,7 @@ export const SeveralLines = meta.story({
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Quick line' }))
     await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByText(/^0 saved, 3 left\./)).toBeVisible()
+    await expect(await canvas.findByText('0 saved, 3 left')).toBeVisible()
   },
 })
 

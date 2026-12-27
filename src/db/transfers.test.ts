@@ -194,7 +194,11 @@ describe('adding a transfer', () => {
   })
 
   it.each([
-    ['the same wallet twice', { toWalletId: 'cash' }, 'two different wallets'],
+    [
+      'the same wallet twice',
+      { toWalletId: 'cash' },
+      'a transfer is between two different wallets',
+    ],
     ['a missing date', { date: '' }, 'date'],
     ['no from wallet', { fromWalletId: '' }, 'wallet'],
     ['no to wallet', { toWalletId: '' }, 'wallet'],
@@ -202,9 +206,17 @@ describe('adding a transfer', () => {
     ['an archived from wallet', { fromWalletId: 'old' }, '“old” is archived'],
     ['an archived to wallet', { toWalletId: 'old' }, '“old” is archived'],
     ['a wallet that is gone', { toWalletId: 'gone' }, 'The wallet'],
-    ['an exchange with no amount in', { toWalletId: 'dollars' }, 'the amount that arrived'],
-    ['an exchange with a zero amount in', { toWalletId: 'dollars', amountIn: 0 }, 'that arrived'],
-    ['unequal amounts in one currency', { amountIn: 51_900 }, 'must be equal'],
+    [
+      'an exchange with no amount in',
+      { toWalletId: 'dollars' },
+      'needs what arrived, such as = 1950',
+    ],
+    [
+      'an exchange with a zero amount in',
+      { toWalletId: 'dollars', amountIn: 0 },
+      'needs what arrived, such as = 1950',
+    ],
+    ['unequal amounts in one currency', { amountIn: 51_900 }, 'both wallets are in TMT'],
     ['a tag that is gone', { tagIds: ['gone'] }, 'The tag'],
   ])('refuses %s and writes nothing', async (_name, extra, words) => {
     const failure = addTransfer(draft(extra))
@@ -323,7 +335,7 @@ describe('a fee on a transfer', () => {
   })
 
   it.each([0, -500])('of %d is refused and writes nothing', async (fee) => {
-    await expect(addTransfer(draft({ fee }))).rejects.toThrow('A fee must be above zero')
+    await expect(addTransfer(draft({ fee }))).rejects.toThrow('a fee must be above zero')
     expect(await allRows()).toEqual([])
   })
 
@@ -504,8 +516,16 @@ describe('changing a transfer', () => {
   })
 
   it.each<[string, TransferChange, string]>([
-    ['the to wallet on the from side', { fromWalletId: 'home' }, 'two different wallets'],
-    ['the from wallet on the to side', { toWalletId: 'cash' }, 'two different wallets'],
+    [
+      'the to wallet on the from side',
+      { fromWalletId: 'home' },
+      'a transfer is between two different wallets',
+    ],
+    [
+      'the from wallet on the to side',
+      { toWalletId: 'cash' },
+      'a transfer is between two different wallets',
+    ],
     ['a from wallet of another currency', { fromWalletId: 'dollars' }, '“dollars” is in USD'],
     ['a to wallet of another currency', { toWalletId: 'dollars' }, '“dollars” is in USD'],
     ['an archived wallet', { toWalletId: 'old' }, '“old” is archived'],
@@ -514,9 +534,9 @@ describe('changing a transfer', () => {
     ['no date', { date: '' }, 'date'],
     ['a zero amount out', { amountOut: 0 }, 'amount'],
     ['a zero amount in', { amountIn: 0 }, 'amount'],
-    ['unequal amounts in one currency', { amountOut: 1, amountIn: 2 }, 'must be equal'],
-    ['a zero fee', { fee: 0 }, 'A fee must be above zero'],
-    ['a fee below zero', { fee: -500 }, 'A fee must be above zero'],
+    ['unequal amounts in one currency', { amountOut: 1, amountIn: 2 }, 'both wallets are in TMT'],
+    ['a zero fee', { fee: 0 }, 'a fee must be above zero'],
+    ['a fee below zero', { fee: -500 }, 'a fee must be above zero'],
     ['a tag that is gone', { tagIds: ['gone'] }, 'The tag'],
   ])('refuses %s and writes nothing', async (_name, change, words) => {
     const { out } = await addTransfer(draft({ fee: 500 }))
@@ -721,7 +741,7 @@ describe.each(['out', 'into', 'fee'] as const)(
         const failure = changeTransaction(id, { [field]: value })
         await expect(failure, field).rejects.toThrow(IntegrityError)
         await expect(failure, field).rejects.toThrow(
-          'A transfer has only a date, wallets, amounts, tags, a note and a fee.',
+          'a transfer has only a date, wallets, amounts, tags, a note and a fee',
         )
       }
       expect(await allRows()).toEqual(before)

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, expect, openMain, test } from './server'
 
 const rows = (page: Page) => page.getByRole('list').getByRole('button')
 const row = (page: Page, name: string) =>
@@ -24,7 +24,7 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   let context = await launch()
   let page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
@@ -99,13 +99,13 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await command(page, 'delete category')
   await expect(row(page, 'Other expense')).toBeHidden()
 
-  // The page's key is listed in Settings, and the commands in the palette.
+  // The page's key is listed in the shortcuts dialog, and the commands in the palette.
   await page.keyboard.press('Control+b')
-  await page.keyboard.press('s')
-  await expect(page.getByText('New category')).toBeVisible()
-  await page.keyboard.press('Control+b')
-  await page.keyboard.press('c')
-  await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
+  await page.keyboard.press('?')
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(shortcuts.getByText('New category')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shortcuts).toBeHidden()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('category')
   await expect(page.getByRole('option', { name: /New category/ })).toBeVisible()
@@ -117,6 +117,7 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   context = await launch()
   page = context.pages()[0]!
   await page.goto(`${app.url}/categories`)
+  await openMain(page)
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect.poll(() => rows(page).allTextContents()).toEqual(before)

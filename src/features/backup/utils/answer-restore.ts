@@ -3,20 +3,41 @@ import type { Backup } from '@/shared/backup/backup'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { writeToDownloads } from '@/shared/desktop/write-to-downloads'
 import { saveFile } from '@/shared/download/save-file'
+import { openProtectedBackup } from '@/shared/password/protected-backup'
+import { tabProfile } from '@/shared/profile/tab-profile'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
 import { saveBackup } from './back-up-now'
+import { checkText } from './choose-backup'
 
-// Another tab still holds rows and fields of the data before, and crashes on a wallet that is gone.
+// Another tab of the profile still holds rows and fields of the data before, and crashes on a wallet
+// that is gone. The message is the id of the profile.
 const restores = new BroadcastChannel('money-tale-restore')
-restores.addEventListener('message', () => location.reload())
+restores.addEventListener('message', ({ data }) => {
+  if (data === tabProfile()?.id) {
+    location.reload()
+  }
+})
 
 export function cancelRestore() {
   if (!useRestore.getState().restoring) {
     useRestore.setState({ waiting: undefined })
   }
+}
+
+export async function answerPassword(password: string) {
+  const { waiting } = useRestore.getState()
+  if (!waiting || waiting.check) {
+    return true
+  }
+  const text = await openProtectedBackup(waiting.protectedBackup, password)
+  // Not for a dialog that was cancelled in the meantime.
+  if (text !== undefined && useRestore.getState().waiting === waiting) {
+    useRestore.setState({ waiting: { check: checkText(text), savesCopy: waiting.savesCopy } })
+  }
+  return text !== undefined
 }
 
 /** The dialog stays until it is done, so that nothing is entered in the meantime. */
@@ -26,12 +47,14 @@ export async function confirmRestore(backup: Backup, onRestored: () => void) {
   }
   useRestore.setState({ restoring: true })
   await attempt('Could not restore. Nothing was changed', async () => {
+    // Read before anything is awaited, as an exit meanwhile clears what the tab holds.
+    const { id } = tabProfile()!
     const savesCopy = !(await holdsNoData())
     if (savesCopy) {
       await saveBackup(safetyCopyName, saveSafetyCopy)
     }
     await restoreBackup(backup)
-    restores.postMessage(null)
+    restores.postMessage(id)
     // It takes the place of an Undo too, as what that would undo is gone.
     showMessage(
       savesCopy && isDesktopApp

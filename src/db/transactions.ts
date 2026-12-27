@@ -77,13 +77,13 @@ export async function insertTransaction(
 ) {
   const draft = await makeNewNames(tx, given)
   if (!draft.date) {
-    throw new IntegrityError('A transaction needs a date')
+    throw new IntegrityError('a transaction needs a date')
   }
   if (!draft.walletId) {
-    throw new IntegrityError('A transaction needs a wallet')
+    throw new IntegrityError('a transaction needs a wallet')
   }
   if (!draft.amount) {
-    throw new IntegrityError('A transaction needs an amount')
+    throw new IntegrityError('a transaction needs an amount')
   }
   assertHeldByCategory(draft.categoryId, draft, place)
   const beforeDiscount = draft.priceBeforeDiscount ?? null
@@ -176,7 +176,7 @@ export const changeTransaction = (id: string, given: Partial<TransactionDraft> &
     const old = await readTransaction(tx, id)
     if (old.transfer_id) {
       throw new IntegrityError(
-        'A transfer has only a date, wallets, amounts, tags, a note and a fee. They are changed on the whole transfer.',
+        'a transfer has only a date, wallets, amounts, tags, a note and a fee',
       )
     }
     assertAsReceiptSets(old, changes)
@@ -237,7 +237,7 @@ export async function changedTransaction(
   // Clearing the category sets "to finish". It then clears only with a category.
   const toFinish = changes.toFinish ?? (!categoryId || Boolean(old.to_finish))
   if (!toFinish && !categoryId) {
-    throw new IntegrityError('“To finish” can be cleared only with a category.')
+    throw new IntegrityError('“to finish” can be cleared only with a category')
   }
 
   const eventId = await changedId(tx, 'events', 'The event', old.event_id, changes.eventId)
@@ -288,10 +288,10 @@ async function changedCategory(tx: WriteTx, old: Database['transactions'], id: s
   const category = id ? await readCategory(tx, id) : undefined
   if (old.category_id === correctionCategory.id) {
     if (!category) {
-      throw new IntegrityError('A correction needs an expense or income category.')
+      throw new IntegrityError('a correction needs an expense or income category')
     }
     if (old.amount < 0 && category.kind === 'income') {
-      throw new IntegrityError('This correction is money out, so it needs an expense category.')
+      throw new IntegrityError('a correction of money out needs an expense category')
     }
   }
   return category
@@ -314,13 +314,13 @@ async function changedItem(
 
 function assertNotEmptied(changes: Partial<TransactionDraft>) {
   if (changes.date === '') {
-    throw new IntegrityError('A transaction needs a date')
+    throw new IntegrityError('a transaction needs a date')
   }
   if (changes.walletId === '') {
-    throw new IntegrityError('A transaction needs a wallet')
+    throw new IntegrityError('a transaction needs a wallet')
   }
   if (changes.amount === 0) {
-    throw new IntegrityError('A transaction needs an amount')
+    throw new IntegrityError('a transaction needs an amount')
   }
 }
 
@@ -335,12 +335,12 @@ const neverOnDebt = [
   ['sizeUnitId', 'size'],
   ['eventId', 'event'],
   ['shopId', 'shop'],
-  ['priceBeforeDiscount', 'price before discount'],
+  ['priceBeforeDiscount', 'discount'],
   ['periodStart', 'period'],
   ['periodEnd', 'period'],
-  ['refund', 'refund mark'],
+  ['refund', '!refund mark'],
   ['toFinish', '“to finish” mark'],
-  ['rate', 'rate of its own'],
+  ['rate', 'rate'],
 ] as const
 
 /** For a whole draft or only a change, as the stored row keeps these rules already. */
@@ -357,22 +357,20 @@ function assertHeldByCategory(
   }
   const found = neverOnDebt.find(([field]) => draft[field])
   if (found) {
-    throw new IntegrityError(`A debt transaction has no ${found[1]}.`)
+    throw new IntegrityError(`a debt transaction has no ${found[1]}`)
   }
   if (draft.personIds && new Set(draft.personIds).size !== 1) {
-    throw new IntegrityError('A debt transaction has exactly one person.')
+    throw new IntegrityError('a debt transaction has exactly one person')
   }
 }
 
 /** For a category that changes. */
 function assertDebtStays(oldId: string | null, categoryId: string | null) {
   if (oldId === debtCategory.id) {
-    throw new IntegrityError('A debt transaction stays in Debt. Delete it and type a new line.')
+    throw new IntegrityError('a debt transaction stays in Debt')
   }
   if (categoryId === debtCategory.id) {
-    throw new IntegrityError(
-      'Debt is only for money that you and a person owe each other. Type it in the quick line, such as /debt @ali -500.',
-    )
+    throw new IntegrityError('for a debt, type /debt @ali -500')
   }
 }
 
@@ -386,7 +384,7 @@ function debtDirection({ category_id, amount }: Database['transactions']) {
 
 function assertAboveAmount(priceBeforeDiscount: number | null, amount: number) {
   if (priceBeforeDiscount !== null && priceBeforeDiscount <= amount) {
-    throw new IntegrityError('The price before discount must be more than the amount.')
+    throw new IntegrityError('the price before discount must be more than the amount')
   }
 }
 
@@ -400,18 +398,16 @@ function changedOriginal(
   walletCurrency: CurrencyCode,
 ) {
   if ((amount === null) !== (currency === null)) {
-    throw new IntegrityError('An original amount needs both its number and its currency.')
+    throw new IntegrityError('needs a number and its currency, such as 50usd')
   }
   if (amount !== null && amount <= 0) {
-    throw new IntegrityError('An original amount is more than zero.')
+    throw new IntegrityError('must be above zero')
   }
   if (currency && currencies.every(({ code }) => code !== currency)) {
-    throw new IntegrityError(`No currency “${currency}”.`)
+    throw new IntegrityError('no currency')
   }
   if (currency === walletCurrency) {
-    throw new IntegrityError(
-      `The original amount cannot be in ${currency}, the currency of the wallet.`,
-    )
+    throw new IntegrityError('the currency of the wallet')
   }
   return { amount, currency }
 }
@@ -424,11 +420,8 @@ export function assertAsReceiptSets(
   if (!old.receipt_id) {
     return
   }
-  if (date !== old.date) {
-    throw new IntegrityError('The receipt sets the date. Change it in the receipt’s header.')
-  }
-  if (shopId !== old.shop_id) {
-    throw new IntegrityError('The receipt sets the shop. Change it in the receipt’s header.')
+  if (date !== old.date || shopId !== old.shop_id) {
+    throw new IntegrityError('set on the receipt')
   }
 }
 
@@ -463,10 +456,10 @@ async function changedQuantity(
   }: Partial<TransactionDraft>,
 ): Promise<QuantityColumns> {
   if (quantity !== null && quantity <= 0) {
-    throw new IntegrityError('A quantity is more than zero.')
+    throw new IntegrityError('must be above zero')
   }
   if (unitId && quantity === null) {
-    throw new IntegrityError('A unit needs a quantity.')
+    throw new IntegrityError('needs a quantity on the row first')
   }
   assertSize({ unitId, sizeQuantity, sizeUnitId })
   await assertUnitsExist(tx, { unitId, sizeUnitId }, [old.unit_id, old.size_unit_id])
@@ -592,7 +585,7 @@ export async function withNamesThatExist(tx: WriteTx, stored: Database['transact
 /** For a category that is given. A row that is a correction already may be changed and restored. */
 function assertNotCorrection(categoryId: string | null) {
   if (categoryId === correctionCategory.id) {
-    throw new IntegrityError('Correction is only made by counting a wallet.')
+    throw new IntegrityError('made only by counting a wallet')
   }
 }
 
@@ -603,15 +596,15 @@ function signOf(
 ) {
   if (category?.id === debtCategory.id) {
     if (!direction) {
-      throw new IntegrityError('A debt transaction is either money in or money out.')
+      throw new IntegrityError('a debt transaction is either money in or money out')
     }
     return direction === 'in' ? 1 : -1
   }
   if (direction) {
-    throw new IntegrityError('Only a debt transaction has a direction.')
+    throw new IntegrityError('only a debt transaction has a direction')
   }
   if (refund && category?.kind !== 'expense') {
-    throw new IntegrityError('A refund needs an expense category.')
+    throw new IntegrityError('a refund needs an expense category')
   }
   return refund || category?.kind === 'income' ? 1 : -1
 }
@@ -634,7 +627,7 @@ async function givenRateOrListed(
   }
 
   if (!Number.isFinite(given) || given <= 0) {
-    throw new IntegrityError('A rate must be above zero.')
+    throw new IntegrityError('a rate must be above zero')
   }
   if ((await readMainCurrency(tx)) === currency) {
     throw new IntegrityError(mainRateReason(currency))

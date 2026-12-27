@@ -116,12 +116,20 @@ A setting that belongs to the money data and travels with it in a backup, such a
 _Avoid_: Preference, option.
 
 **Device setting**:
-A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
+A setting that belongs to one **Profile** on one device and never leaves that device, such as the theme or the scanning key.
 _Avoid_: Preference, local setting.
 
 **Profile**:
 One separate set of data on a device, with a name and an optional password. Profiles share nothing; a **Wallet** belongs to one profile.
 _Avoid_: Account, user, workspace
+
+**Profile choice**:
+The screen that lists the **Profiles** of the device, shown before any is open.
+_Avoid_: Login, lock screen, profile picker
+
+**Exit**:
+Closing the open **Profile** and going back to the **Profile choice**. A profile with a password then needs it again.
+_Avoid_: Lock, log out, sign out
 
 **Web app**:
 Money Tale opened in a browser or installed from it.
@@ -134,6 +142,10 @@ _Avoid_: Tauri app, native app
 **Backup**:
 One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot
+
+**Protected backup**:
+A **Backup** that needs a password to read, made by a **Profile** that has one.
+_Avoid_: Encrypted backup, locked backup
 
 **Safety copy**:
 The **Backup** of the current data that the app saves just before it replaces that data, so that the replacing can be taken back. The **Web app** downloads it, and the **Desktop app** writes it into Downloads.
@@ -209,6 +221,18 @@ _Avoid_: Section, screen
 A numbered part of a **Page** that takes the keyboard as one unit, such as the list of transactions or the **Quick line**.
 _Avoid_: Section, panel, area
 
+**Active pane**:
+The **Pane** that has the keyboard.
+_Avoid_: Current pane, focused pane
+
 **Prefix**:
 The key press that makes the next key move the keyboard to a **Page** or a **Pane**, or start an action, in place of typing it. The app is armed between the prefix and that key.
 _Avoid_: Leader, mode
+
+**Pane key**:
+A key after the **Prefix** that works only while its **Pane** is the **Active pane**.
+_Avoid_: Local key
+
+**Page key**:
+A key after the **Prefix** that works from every **Pane** of a **Page**.
+_Avoid_: Global key

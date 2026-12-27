@@ -9,7 +9,7 @@ import { readDay } from './days'
 import { readPercent } from './percent-off'
 import { readOriginalAmount } from './original-amount'
 import { readPeriod } from './period'
-import { pickUnitHelp, readQuantity, type Word } from './read-quantity'
+import { readQuantity, type Word } from './read-quantity'
 import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
 import { byName, hasLetter, newName, newNameRefusal, typedCategoryOrWallet } from './typed-name'
@@ -96,7 +96,7 @@ const quantityWord = /^x\d/i
 const quantityWithNoUnit = /^x[\d.,]+$/i
 const percentOf = (word: string) => (/^[-−]/.test(word) ? readPercent(word.slice(1)) : undefined)
 const markers = '/$;@#^*!>='
-export const dayHelp = 'Type a real day, such as date:12-18 or date:2026-12-18.'
+export const dayHelp = 'not a day, such as date:12-18'
 
 export const namedMarkers = [
   { kind: 'category', prefix: '/', list: 'categories' },
@@ -116,8 +116,7 @@ export const wordsOf = (text: string) =>
 
 /** Why a word cannot stand on a receipt line: every line keeps the date and the shop of its receipt. */
 export function setOnReceipt(word: string) {
-  const field = /^(date|shop):/.exec(word)?.[1]
-  return field && `The ${field} is set on the receipt.`
+  return /^(?:date|shop):/.test(word) ? 'set on the receipt' : undefined
 }
 
 /**
@@ -248,7 +247,7 @@ export function readWas(word: string, currency: CurrencyCode): ParsedAmount {
   const price = word.slice('was:'.length)
   return price
     ? parseAmount(price, currency)
-    : { ok: false, reason: 'Type the price before discount after was:.' }
+    : { ok: false, reason: 'needs the price before discount' }
 }
 
 export const rateWord = (rate: number) => `rate:${rate}`
@@ -271,14 +270,14 @@ function readPricePerUnit(
   const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
   const typed = text.slice(1)
   if (!amountWord.test(typed)) {
-    return unreadable('Type the price of one unit straight after *, such as *9.62.')
+    return unreadable('needs a price right after *, such as *9.62')
   }
   const price = sumAmount(typed, currency)
   if (!price.ok) {
     return unreadable(price.reason)
   }
   if (quantity === undefined) {
-    return unreadable('A price per unit needs a quantity on the line, such as x1.21 kg.')
+    return unreadable('needs a quantity, such as x1.21 kg')
   }
   const minor = amountOfPrice(price.minor, quantity)
   return { kind: 'amount', start, end, minor, pricePerUnit: price.minor }
@@ -287,11 +286,11 @@ function readPricePerUnit(
 function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer: boolean): Piece {
   const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
   if (!onTransfer) {
-    return unreadable('Only a transfer has a fee. For a fee paid elsewhere, type /commission.')
+    return unreadable('only a transfer has a fee')
   }
   const typed = text.slice('fee:'.length)
   if (!amountWord.test(typed)) {
-    return unreadable('Type what the bank took after fee:, such as fee:5.')
+    return unreadable('needs an amount, such as fee:5')
   }
   const fee = sumAmount(typed, currency)
   if (!fee.ok) {
@@ -299,7 +298,7 @@ function readFee({ text, start, end }: Word, currency: CurrencyCode, onTransfer:
   }
   return fee.minor > 0
     ? { kind: 'fee', start, end, minor: fee.minor }
-    : unreadable('A fee must be above zero.')
+    : unreadable('a fee must be above zero')
 }
 
 interface OfLine {
@@ -313,9 +312,7 @@ interface OfLine {
 
 export function readNumber(word: Word, line: OfLine): Piece {
   const piece = readAnyNumber(word, line)
-  return piece.kind === 'amount' && piece.minor === 0
-    ? unread([word], 'Type an amount above zero.')
-    : piece
+  return piece.kind === 'amount' && piece.minor === 0 ? unread([word], 'must be above zero') : piece
 }
 
 function readAnyNumber(
@@ -364,7 +361,7 @@ function readAnyNumber(
 function readSigned({ text, start, end }: Word, currency: CurrencyCode, onDebt: boolean): Piece {
   const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
   if (!onDebt) {
-    return unreadable('A sign is typed only with /debt, such as /debt @ali -500.')
+    return unreadable('a sign is only for /debt, such as /debt @ali -500')
   }
   const amount = readSignedAmount(text, currency)
   return amount.ok
@@ -394,10 +391,10 @@ function readAmountIn(
 ): Piece {
   const unreadable = (reason: string): Piece => ({ kind: 'unreadable', start, end, reason })
   if (!onTransfer) {
-    return unreadable('Only a transfer has =, such as $usd > $cash 100 = 1950.')
+    return unreadable('only a transfer has =, such as $usd > $cash 100 = 1950')
   }
   if (!text.startsWith('= ')) {
-    return unreadable('Type what arrived after =, such as = 1950.')
+    return unreadable('needs what arrived, such as = 1950')
   }
   const parsed = sumAmount(text.slice('= '.length), currency)
   return parsed.ok
@@ -428,7 +425,7 @@ function readPeriodPiece({ text, start, end }: Word): Piece {
 const readRefund = (word: Word): Piece =>
   word.text === '!refund'
     ? { kind: 'refund', start: word.start, end: word.end }
-    : unread([word], 'Only !refund goes after !.')
+    : unread([word], 'only !refund goes after !')
 
 const endsName = (word: string) =>
   word === '?' ||
@@ -520,11 +517,8 @@ function readRun(
       ? readDrop(run, lists[named.list], named.kind, lists, receipt)
       : readName(run, lists[named.list], named.kind, named.prefix, lists, receipt !== undefined)
   }
-  const unknownField = /^\w+:/.exec(first)
-  if (unknownField) {
-    return {
-      pieces: [unread(run, `“${unknownField[0]}” is not a field.`)],
-    }
+  if (/^\w+:/.test(first)) {
+    return { pieces: [unread(run, 'not a field')] }
   }
   return before && quantityWithNoUnit.test(before.text)
     ? readAfterQuantity(run, lists)
@@ -575,12 +569,11 @@ function readAroundWordless(run: Word[], from: number, lists: Lists): Piece[] {
     to++
   }
   const wordless = run.slice(from, to)
-  const text = wordless.map((word) => word.text).join(' ')
   const before = run.slice(0, from)
   const after = run.slice(to)
   return [
     ...(before.length > 0 ? readItem(before, lists).pieces : []),
-    unread(wordless, `“${text}” is not an amount, and each word of a new item needs a letter.`),
+    unread(wordless, 'not an amount, and each word of a new item needs a letter'),
     ...(after.length > 0 ? readItem(after, lists).pieces : []),
   ]
 }
@@ -603,9 +596,7 @@ function readAfterQuantity(run: Word[], lists: Lists): ReadRun {
   const word = run[0]!
   return {
     pieces: pieces.map((piece) =>
-      'newName' in piece
-        ? unread(run, `No unit “${word.text}” and no item “${typing!.text}”. ${pickUnitHelp}`)
-        : piece,
+      'newName' in piece ? unread(run, 'no unit and no item') : piece,
     ),
     typing: run.length === 1 ? { list: 'unit', ...word } : typing,
   }
@@ -631,7 +622,7 @@ function readDrop(
     typing: rest?.typing ?? typing,
   })
   if (!receipt) {
-    return refused(`Only a quick line of an open receipt can drop a ${kind}.`)
+    return refused(`only a receipt line can drop a ${kind}`)
   }
 
   const ids = kind === 'person' ? receipt.personIds : receipt.tagIds
@@ -639,7 +630,7 @@ function readDrop(
   const text = marker.text.slice(2).replaceAll('_', ' ')
   const typing: TypingName = { list: kind, start: start + 2, end, text, only }
   if (!text) {
-    return refused(`Type a ${kind} name after ${marker.text}.`, typing)
+    return refused(`needs a ${kind} name`, typing)
   }
   const found = only.find(({ name }) => name.toLowerCase() === text.toLowerCase())
   return found
@@ -647,7 +638,7 @@ function readDrop(
         pieces: [{ kind: `dropped ${kind}`, start, end, id: found.id }, ...(rest?.pieces ?? [])],
         typing: rest?.typing ?? typing,
       }
-    : refused(`The receipt has no ${kind} “${text}”.`, typing)
+    : refused('not on the receipt', typing)
 }
 
 function readName(
@@ -666,8 +657,8 @@ function readName(
   const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text }
 
   if (!name) {
-    const reason = `Type ${kind === 'event' ? 'an' : 'a'} ${kind} name after ${prefix}.`
-    return { pieces: [unread([marker], reason), ...(rest?.pieces ?? [])], typing }
+    const refused = unread([marker], `needs a ${kind} name`)
+    return { pieces: [refused, ...(rest?.pieces ?? [])], typing }
   }
   const piece =
     kind === 'category' || kind === 'wallet'

@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Issue: GitHub #63. Product rules: the section "Other apps and the server" of `docs/planning/feature-scope.md`, parts "Desktop app" to "Desktop app: the code". Decisions already made: `docs/adr/0006-the-desktop-app-keeps-the-database-in-the-webview.md` and `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`.
+Issue: GitHub #63. Product rules: the section "Other apps and the server" of `docs/planning/feature-scope.md`, parts "Desktop app" to "Desktop app: the code". Decisions already made: `docs/adr/0007-the-desktop-app-keeps-the-database-in-the-webview.md` and `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`.
 
 The points below were settled with the user on 2026-12-27. Where this spec and the feature scope differ, the feature scope is right.
 
@@ -106,7 +106,7 @@ The **Web app** stays exactly as it is.
 
 - The **Desktop app** is Tauri 2 around the built **Web app**, for macOS only, unsigned, with no automatic update. The bare shell from the trial is its start: app name "Money Tale", the existing icons, one window.
 - The bundle identifier is `com.suleymanyaryev.moneytale` and is never changed. The data belongs to it.
-- The database stays in the webview's storage, opened by the same code as in the **Web app** (ADR 0006). Nothing in the data layer changes for where the database lives.
+- The database stays in the webview's storage, opened by the same code as in the **Web app** (ADR 0007). Nothing in the data layer changes for where the database lives.
 - Rust is installed with mise at the version in `mise.toml`. The scripts are `pnpm desktop` and `pnpm desktop:build`.
 - The Rust side holds no rules of the app. It only gives the page what a browser cannot: the save window, the folder window, writing, listing and deleting files, and the close of the window. Tauri's own plugins are used where they are enough; a command of our own is written only where they are not.
 
@@ -165,7 +165,7 @@ The **Web app** stays exactly as it is.
 
 - Signing, notarising and automatic updates. A new version is built by hand.
 - Windows and Linux.
-- The database as a file on disk opened by the Rust side, with PowerSync's Tauri SDK or otherwise (ADR 0006).
+- The database as a file on disk opened by the Rust side, with PowerSync's Tauri SDK or otherwise (ADR 0007).
 - Finding the cause of the finds that take about a second in the webview.
 - A second window, a menu of our own, a tray icon, a global shortcut.
 - A button that restores the newest automatic backup.
@@ -176,7 +176,7 @@ The **Web app** stays exactly as it is.
 
 ## Further Notes
 
-- **The trial's numbers** are in ADR 0006. With 20,000 transactions the window opens and restores as fast as Chrome; some finds took about a second and very fast scrolling was rougher. The user accepted this on 2026-12-27 and waived their own hand checks. A restart of the Mac and a start with Wi-Fi off were never checked.
+- **The trial's numbers** are in ADR 0007. With 20,000 transactions the window opens and restores as fast as Chrome; some finds took about a second and very fast scrolling was rougher. The user accepted this on 2026-12-27 and waived their own hand checks. A restart of the Mac and a start with Wi-Fi off were never checked.
 - **Service worker:** its registration already fails quietly inside the window. The flag removes the attempt.
 - **`pnpm check` and the build folder:** the Rust build folder is ignored by ESLint and by git. It is about 2 GB.
 - **PowerSync warns** that webview storage in Tauri "resets on every new build". The trial saw the opposite with an unchanged bundle identifier. If data is ever lost after a build, that warning is the first thing to look at.

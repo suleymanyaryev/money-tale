@@ -123,21 +123,15 @@ describe('a word that cannot be read', () => {
     ['>', 'Type an amount without a sign, such as >50.'],
     ['>=50', 'Type an amount without a sign, such as >50.'],
     ['<-50', 'Type an amount without a sign, such as <50.'],
-    ['<1.234', 'Use at most 2 decimals.'],
+    ['<1.234', 'at most 2 decimals'],
     ['50..', 'Type two amounts without a sign, such as 50..100.'],
     ['..100', 'Type two amounts without a sign, such as 50..100.'],
     ['50..1oo', 'Type two amounts without a sign, such as 50..100.'],
-    ['50..1.234', 'Use at most 2 decimals.'],
+    ['50..1.234', 'at most 2 decimals'],
     ['100..50', 'Type the smaller amount first, such as 50..100.'],
-    ['period:', 'Type months, such as 2026-10 or 2026-06..2026-11.'],
-    [
-      'period:2026-13',
-      'There is no month 2026-13. Type months, such as 2026-10 or 2026-06..2026-11.',
-    ],
-    [
-      'period:2026-11..2026-06',
-      'The last month is before the first. Type the first one first, such as 2026-06..2026-11.',
-    ],
+    ['period:', 'not a month, such as 2026-10 or 2026-06..2026-11'],
+    ['period:2026-13', 'not a month, such as 2026-10 or 2026-06..2026-11'],
+    ['period:2026-11..2026-06', 'the first month goes first, such as 2026-06..2026-11'],
   ])('keeps %s with its reason', (word, reason) => {
     expect(read(`half ${word} /taxi`)).toEqual({
       filters: [{ field: 'category', value: 'taxi' }],

@@ -71,8 +71,7 @@ interface TransferReading {
   warnings: string[]
 }
 
-export const oneCurrencyReason = (currency: CurrencyCode) =>
-  `Both wallets are in ${currency}, so what leaves is what arrives.`
+export const oneCurrencyReason = (currency: CurrencyCode) => `both wallets are in ${currency}`
 
 export function readTransfer({
   text,
@@ -123,27 +122,27 @@ export function readTransfer({
       return
     }
     if (typed.some((piece) => piece.kind === 'amount in')) {
-      return 'A transfer has = or rate:, not both. The rate is worked out from the two amounts.'
+      return 'a transfer has = or rate:, not both'
     }
     return hasMain
       ? undefined
-      : `Neither wallet is in ${mainCurrency}. Type what arrived instead, such as = 1950.`
+      : `neither wallet is in ${mainCurrency}, type what arrived, such as = 1950`
   }
 
   function reasonAgainst(piece: Piece) {
     if (piece.kind === 'arrow') {
       if (onReceipt) {
-        return 'A receipt holds only what was bought. Close it to type a transfer.'
+        return 'a receipt holds only what was bought'
       }
       if (!namesWallet(({ start }) => start < arrow)) {
-        return 'Type $ and a wallet before >, such as $cash > $home 520.'
+        return 'needs a wallet before >, such as $cash > $home 520'
       }
       return namesWallet(({ start }) => start > arrow)
         ? undefined
-        : 'Type $ and a wallet after >, such as $cash > $home 520.'
+        : 'needs a wallet after >, such as $cash > $home 520'
     }
     if (piece.kind === 'wallet' && piece.start > arrow && piece.id === from?.id) {
-      return 'A transfer is between two different wallets.'
+      return 'a transfer is between two different wallets'
     }
     if (piece.kind === 'amount in' || piece.kind === 'rate') {
       return reasonAgainstExchange(piece.kind)
@@ -151,13 +150,11 @@ export function readTransfer({
     // An amount may be worked out from a price per unit.
     if (piece.kind === 'unreadable' || piece.kind === 'amount') {
       const meant = meantAs(text.slice(piece.start, piece.end))
-      return meant && meant !== 'rate' && meant !== 'fee'
-        ? `A transfer has no ${meant}.`
-        : undefined
+      return meant && meant !== 'rate' && meant !== 'fee' ? `a transfer has no ${meant}` : undefined
     }
     return allowed.has(piece.kind)
       ? undefined
-      : `A transfer has no ${nouns[piece.kind] ?? 'person'}.`
+      : `a transfer has no ${nouns[piece.kind] ?? 'person'}`
   }
 
   const pieces = typed.map((piece): Piece => {

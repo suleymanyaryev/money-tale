@@ -8,7 +8,7 @@ export function sumAmount(text: string, currency: CurrencyCode): ParsedAmount {
   if (parts.length > 1 && parts.some((part) => !part.trim() || /[-−]/.test(part))) {
     return {
       ok: false,
-      reason: 'Type a number, such as 1840.50, or a sum, such as 300+80+20.',
+      reason: 'not a number or a sum, such as 1840.50 or 300+80+20',
     }
   }
   let minor = 0

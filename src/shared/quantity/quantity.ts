@@ -38,7 +38,7 @@ export const isMeasure = (unitId: string) => Object.hasOwn(measures, unitId)
 export const whyNotUnitName = (name: string) =>
   /^\p{L}[^\s;:()]*$/u.test(name)
     ? undefined
-    : 'A unit name is one word that starts with a letter, such as pack.'
+    : 'must be one word starting with a letter, such as pack'
 
 export type ParsedQuantity = { ok: true; thousandths: number } | { ok: false; reason: string }
 
@@ -46,19 +46,17 @@ export type ParsedQuantity = { ok: true; thousandths: number } | { ok: false; re
 export function parseQuantity(text: string): ParsedQuantity {
   const match = /^(\d+)(?:[.,](\d+))?$/.exec(text)
   if (!match) {
-    return { ok: false, reason: 'Type a number, such as 1.21.' }
+    return { ok: false, reason: 'not a number, such as 1.21' }
   }
   const [, whole, fraction = ''] = match
   if (fraction.length > 3) {
-    return { ok: false, reason: 'Use at most 3 decimals.' }
+    return { ok: false, reason: 'at most 3 decimals' }
   }
   const thousandths = Number(whole + fraction.padEnd(3, '0'))
   if (!Number.isSafeInteger(thousandths)) {
-    return { ok: false, reason: 'That quantity is too large.' }
+    return { ok: false, reason: 'too large' }
   }
-  return thousandths > 0
-    ? { ok: true, thousandths }
-    : { ok: false, reason: 'Type a quantity above zero.' }
+  return thousandths > 0 ? { ok: true, thousandths } : { ok: false, reason: 'must be above zero' }
 }
 
 /** What parseQuantity reads back to the same quantity. */
@@ -96,34 +94,32 @@ export const unitNamed = (units: Unit[], name: string) =>
 
 const sizeExample = 'such as (40 item)'
 
-/** One space at most between the parts. `help` says what to do about a unit that is not there. */
 export function readSize(
   text: string,
   units: Unit[],
-  help: string,
 ): { ok: true; size: Omit<UnitAndSize, 'unitId'> } | { ok: false; reason: string } {
   if (!text.endsWith(')')) {
-    return { ok: false, reason: `Close the size with a ), ${sizeExample}.` }
+    return { ok: false, reason: `needs a closing ), ${sizeExample}` }
   }
   const [, number, name] = /^\(\s?([\d.,]+)\s?(\p{L}[^\s()]*)?\s?\)$/u.exec(text) ?? []
   if (!number) {
-    return { ok: false, reason: `Type a size as a number and a unit, ${sizeExample}.` }
+    return { ok: false, reason: `not a size, ${sizeExample}` }
   }
   const parsed = parseQuantity(number)
   if (!parsed.ok) {
     return parsed
   }
   if (!name) {
-    return { ok: false, reason: `The size needs its own unit, ${sizeExample}.` }
+    return { ok: false, reason: `the size needs its own unit, ${sizeExample}` }
   }
   const unit = unitNamed(units, name)
   return unit
     ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
-    : { ok: false, reason: `No unit “${name}”. ${help}` }
+    : { ok: false, reason: `no unit “${name}”` }
 }
 
-export const whyNoSize = ({ id, name }: Unit) =>
-  isMeasure(id) ? `${name} is a measure, and only a counted unit has a size.` : undefined
+export const whyNoSize = ({ id }: Unit) =>
+  isMeasure(id) ? 'only a counted unit has a size' : undefined
 
 /** `pack (3 kg)`, as the quick line writes it. Empty with no unit. */
 export function unitText({ unitId, sizeQuantity, sizeUnitId }: UnitAndSize, units: Unit[]) {
