@@ -19,22 +19,9 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 - Code that two features share and that knows no feature goes in `src/shared`, by topic.
 - Routes only mount a page from a feature.
 
-## Code rules
+## Coding standards
 
-- No abstraction, helper or generic layer used in only one place. This is against overengineering, not against organizing code: split a long component or hook into well-named components and hooks when it reads better or keeps state close to where it is used, even when each is used once.
-- Inline abstractions that only fit today's cases and will likely leak later.
-- Keep one simple flow together; no jumping across files or functions.
-- Plain over clever; match the surrounding code.
-- No handling for rare edge cases the project ignores elsewhere.
-- No features, options or configurability the spec doesn't ask for.
-- React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, or to keep an object that holds state from one render to the next (a cache); the compiler keeps neither. Never for speed alone.
-- Style with Tailwind utility classes. Write CSS by hand only when Tailwind has no way to do it.
-
-## Comments
-
-- Comment only non-obvious reasons: why the code is this way, not what it does.
-- Do not write a comment that describes what a function or method does. Make the names and the code say it.
-- Keep a needed comment short. Every comment has to be updated with the code, and a stale one misleads.
+Read `CODING_STANDARDS.md` when you review a change, and before a grilling or a spec that touches tabs, the browser's storage, or closing something.
 
 ## Node and Bun
 
