@@ -430,3 +430,34 @@ it('does not come back when it is cancelled while the password is being tried', 
   await new Promise((resolve) => setTimeout(resolve, 500))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('protects the safety copy in Downloads for a profile with a password', async () => {
+  build.isDesktopApp = true
+  setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt: lock.salt } })
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  const [, copy] = writeToDownloads.mock.calls[0]!
+  expect(copy).not.toContain('Here')
+  const protectedCopy = readProtectedBackup(copy) as Parameters<typeof openProtectedBackup>[0]
+  const opened = await openProtectedBackup(protectedCopy, 'sesame')
+  expect(JSON.parse(opened!)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
+  expect(await walletNames()).toEqual(['From the file'])
+})
+
+it('writes and replaces nothing in the desktop app once the tab no longer knows its profile', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  build.isDesktopApp = true
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  await button('Restore')
+  clearTabProfile()
+  await press('Restore')
+  await closed()
+
+  expect(writeToDownloads).not.toHaveBeenCalled()
+  expect(await walletNames()).toEqual(['Here'])
+  expect(useUndoStore.getState().message?.text).toBe('Could not restore. Nothing was changed.')
+})

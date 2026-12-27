@@ -10,3 +10,7 @@ const meta = preview.meta({
 export const StorageBlocked = meta.story()
 
 export const InAProfile = meta.story({ args: { onExit: () => {} } })
+
+export const NewerDataInTheDesktopApp = meta.story({
+  args: { needsNewerBuild: true, onExit: () => {} },
+})

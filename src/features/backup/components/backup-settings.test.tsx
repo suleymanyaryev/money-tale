@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { keyFromPassword } from '@/shared/password/password-key'
 import { openProtectedBackup, readProtectedBackup } from '@/shared/password/protected-backup'
@@ -12,6 +12,7 @@ const stored = vi.hoisted(() => ({
   lastAutomaticBackup: [] as { value: string }[],
   days: [] as { value: string }[],
   folder: [] as { value: string }[],
+  taken: [] as { value: string }[],
 }))
 const saveReminderDays = vi.hoisted(() => vi.fn<(days: string) => Promise<void>>())
 const saveBackupFolder = vi.hoisted(() => vi.fn<(folder: string) => Promise<void>>())
@@ -28,6 +29,7 @@ vi.mock('@/db/backup', () => ({
   lastAutomaticBackupQuery: 'lastAutomaticBackup',
   reminderDaysQuery: 'days',
   backupFolderQuery: 'folder',
+  takenFolderQuery: 'taken',
   saveBackupFolder,
   saveReminderDays,
   takeBackupData,
@@ -43,8 +45,10 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
 }))
 const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
 vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
+const there = vi.hoisted(() => new Set<string>())
 vi.mock('@/shared/desktop/backup-folder', () => ({
-  backupFolderText: (chosen = 'Documents/MoneyTale') => chosen,
+  backupFolderText: (chosen = 'Documents/MoneyTale', folder = '') => `${chosen}/${folder}`,
+  isInBackupFolder: (_: unknown, name: string) => Promise.resolve(there.has(name)),
 }))
 const chooseFolder = vi.hoisted(() => vi.fn<() => Promise<string | null>>())
 vi.mock('@/shared/desktop/choose-folder', () => ({ chooseFolder }))
@@ -61,6 +65,9 @@ beforeEach(() => {
   stored.lastAutomaticBackup = []
   stored.days = []
   stored.folder = []
+  stored.taken = []
+  there.clear()
+  listProfile('Main')
   saveBackupFolder.mockReset().mockResolvedValue()
   chooseFolder.mockReset()
   saveReminderDays.mockReset().mockResolvedValue()
@@ -76,6 +83,11 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
+
+function listProfile(name: string) {
+  const profiles = [{ id: 'real', name, file: 'real.db' }]
+  localStorage.setItem('profiles', JSON.stringify({ profiles }))
+}
 
 const backUp = () => fireEvent.click(screen.getByRole('button', { name: 'Back up now' }))
 
@@ -215,6 +227,38 @@ describe('"Back up now" in the desktop app', () => {
     expect(noteChange).not.toHaveBeenCalled()
   })
 
+  it('protects the file of a profile with a password, also when the profile is exited meanwhile', async () => {
+    const salt = '000102030405060708090a0b0c0d0e0f'
+    const key = await keyFromPassword('sesame', salt)
+    setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt } })
+    saveTextFile.mockResolvedValue(true)
+    render(<BackupSettings />)
+    backUp()
+    // Exit clears what the tab holds at once, while a backup under way goes on.
+    clearTabProfile()
+
+    await waitFor(() => expect(saveLastBackup).toHaveBeenCalledWith(evening.toISOString()))
+    const [, text] = saveTextFile.mock.calls[0]!
+    expect(text).not.toContain('Cash')
+    const file = readProtectedBackup(text)
+    const opened = await openProtectedBackup(
+      file as Exclude<typeof file, string | undefined>,
+      'sesame',
+    )
+    expect(JSON.parse(opened!)).toMatchObject({ format: 'money-tale-backup', tables })
+  })
+
+  it('saves nothing once the tab no longer knows its profile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    clearTabProfile()
+    saveTextFile.mockResolvedValue(true)
+    render(<BackupSettings />)
+    backUp()
+
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
+    expect(saveTextFile).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['still noted', true, 1],
     ['not made up', false, 0],
@@ -250,6 +294,10 @@ describe('"Back up now" in the desktop app', () => {
 
 const chooseAnother = () => fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }))
 
+const takenAs = (profileName: string, folder: string) => [
+  { value: JSON.stringify({ profileName, folder }) },
+]
+
 describe('the folder of the automatic backup', () => {
   beforeEach(() => {
     build.isDesktopApp = true
@@ -262,14 +310,49 @@ describe('the folder of the automatic backup', () => {
     expect(screen.queryByRole('button', { name: 'Choose folder' })).toBeNull()
   })
 
+  const disk = '/Volumes/Disk/Backups'
+
   it.each([
-    ['Documents/MoneyTale until another is chosen', [], 'Documents/MoneyTale'],
-    ['the chosen one', [{ value: '/Volumes/Disk/Backups' }], '/Volumes/Disk/Backups'],
-  ])('is shown as %s', (_, folder, text) => {
-    stored.folder = folder
+    ['that of the profile in Documents/MoneyTale', [], [], [], 'Documents/MoneyTale/Main'],
+    ['that of the profile in the chosen folder', [{ value: disk }], [], [], `${disk}/Main`],
+    ['the next free one while its name is taken', [], [], ['Main'], 'Documents/MoneyTale/Main 2'],
+    ['the one it took', [], takenAs('Main', 'Main 2'), ['Main 2'], 'Documents/MoneyTale/Main 2'],
+    [
+      'a new one after a rename',
+      [],
+      takenAs('Before', 'Before'),
+      ['Before'],
+      'Documents/MoneyTale/Main',
+    ],
+    [
+      'a new one once another folder is chosen',
+      [{ value: disk }],
+      takenAs('Main', 'Main 2'),
+      [],
+      `${disk}/Main`,
+    ],
+  ])('is shown as %s', async (_, chosen, remembered, names, text) => {
+    stored.folder = chosen
+    stored.taken = remembered
+    for (const name of names) {
+      there.add(name)
+    }
     render(<BackupSettings />)
+
     expect(screen.getByText('Automatic backup folder')).toBeTruthy()
-    expect(screen.getByText(text)).toBeTruthy()
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('is followed when the profile is renamed', async () => {
+    render(<BackupSettings />)
+    await screen.findByText('Documents/MoneyTale/Main')
+
+    act(() => {
+      listProfile('Home/work')
+      dispatchEvent(new StorageEvent('storage'))
+    })
+
+    expect(await screen.findByText('Documents/MoneyTale/Home-work')).toBeTruthy()
   })
 
   it('is kept once it is chosen in the folder window', async () => {

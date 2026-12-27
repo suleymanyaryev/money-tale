@@ -16,5 +16,6 @@ it.each([
 
   expect(await chooseFolder()).toBe(answer)
 
-  expect(asked).toEqual([['plugin:dialog|open', { directory: true }]])
+  // Without `recursive`, the folder of a profile inside the chosen one would be refused.
+  expect(asked).toEqual([['plugin:dialog|open', { directory: true, recursive: true }]])
 })

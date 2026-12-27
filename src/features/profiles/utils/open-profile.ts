@@ -11,6 +11,10 @@ import { readList, writeList } from './stored-list'
 
 export const profileOfTab = () => profileStillOpen(readList(), tabProfile())
 
+// Not profileOfTab: an exit elsewhere would empty the name before this tab has heard of it.
+export const openProfileName = () =>
+  readList()?.profiles.find(({ id }) => id === tabProfile()?.id)?.name
+
 // One page load opens at most one profile, so opening one starts the page over, at the same address.
 function startOverIn(list: ProfileList, id: string, key?: string) {
   const profile = list.profiles.find((listed) => listed.id === id)

@@ -28,6 +28,7 @@ const lastAutomaticBackupKey = 'last-automatic-backup-at'
 const automaticChangedKey = 'changed-since-automatic-backup'
 const reminderDaysKey = 'backup-reminder-days'
 const backupFolderKey = 'automatic-backup-folder'
+const takenFolderKey = 'automatic-backup-taken-folder'
 
 // The automatic mark while its file is being written. It counts as on, as anything but '0' does.
 const writing = 'writing'
@@ -167,5 +168,10 @@ export const readAutomaticBackupState = async () => ({
   chosenFolder: await readSetting(powerSync, backupFolderKey),
   holdsData: !(await holdsNoData()),
 })
+
+/** The folder of the profile inside the backup folder, as the `backup` feature writes it. */
+export const takenFolderQuery = settingQuery(takenFolderKey)
+export const readTakenFolder = () => readSetting(powerSync, takenFolderKey)
+export const saveTakenFolder = (taken: string) => saveSetting(takenFolderKey, taken)
 
 export const readLastBackup = () => readSetting(powerSync, lastBackupKey)

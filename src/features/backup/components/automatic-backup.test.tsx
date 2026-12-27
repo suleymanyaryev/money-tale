@@ -15,7 +15,9 @@ import { runMigrations, type WriteTx } from '@/db/migrations'
 import { saveSetting } from '@/db/settings'
 import { testDb } from '@/db/test-db'
 import { deleteWallet, saveWallet } from '@/db/wallets'
-import { setTabProfile } from '@/shared/profile/tab-profile'
+import { keyFromPassword } from '@/shared/password/password-key'
+import { openProtectedBackup, readProtectedBackup } from '@/shared/password/protected-backup'
+import { clearTabProfile, setTabProfile } from '@/shared/profile/tab-profile'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backUpNow } from '../utils/back-up-now'
@@ -40,19 +42,50 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
 const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
 vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
 type Folder = string | undefined
-type Write = (
-  folder: Folder,
-  name: string,
-  text: string,
-  options: { makeFolder: boolean },
-) => Promise<void>
+type Write = (chosen: Folder, folder: string, name: string, text: string) => Promise<void>
 const writeToBackupFolder = vi.hoisted(() => vi.fn<Write>())
-const listBackupFolder = vi.hoisted(() => vi.fn<(folder: Folder) => Promise<string[]>>())
-const deleteFromBackupFolder = vi.hoisted(() =>
-  vi.fn<(folder: Folder, name: string) => Promise<void>>(),
+const listBackupFolder = vi.hoisted(() =>
+  vi.fn<(chosen: Folder, folder: string) => Promise<string[]>>(),
 )
+const deleteFromBackupFolder = vi.hoisted(() =>
+  vi.fn<(chosen: Folder, folder: string, name: string) => Promise<void>>(),
+)
+
+/** The text of a file, or null for a folder, under its whole path. */
+const disk = vi.hoisted(() => new Map<string, string | null>())
+const inDocuments = 'Documents/MoneyTale'
+// As macOS does: a name is there whatever its capital letters.
+const isThere = (path: string) =>
+  disk.keys().some((entry) => entry.toLowerCase() === path.toLowerCase())
+const noSuchFile = () => Promise.reject(new Error('No such file or directory'))
+function filesIn(folder: string) {
+  return [...disk]
+    .filter(([path, text]) => text !== null && path.slice(0, path.lastIndexOf('/')) === folder)
+    .map(([path]) => path.slice(folder.length + 1))
+}
+
 vi.mock('@/shared/desktop/backup-folder', () => ({
-  backupFolderText: (chosen = 'Documents/MoneyTale') => chosen,
+  backupFolderText: (chosen: Folder, folder: string) => `${chosen ?? inDocuments}/${folder}`,
+  isInBackupFolder: (chosen: Folder, name: string) =>
+    Promise.resolve(isThere(`${chosen ?? inDocuments}/${name}`)),
+  makeProfileFolder: (
+    chosen: Folder,
+    folder: string,
+    { makeBackupFolder }: { makeBackupFolder: boolean },
+  ) => {
+    const around = chosen ?? inDocuments
+    if (makeBackupFolder) {
+      disk.set(around, null)
+    }
+    if (isThere(`${around}/${folder}`)) {
+      return Promise.resolve()
+    }
+    if (!isThere(around)) {
+      return noSuchFile()
+    }
+    disk.set(`${around}/${folder}`, null)
+    return Promise.resolve()
+  },
   writeToBackupFolder,
   listBackupFolder,
   deleteFromBackupFolder,
@@ -94,7 +127,19 @@ async function enterWallet(name: string) {
   return id
 }
 
-const written = () => writeToBackupFolder.mock.calls.map(([, name]) => name)
+const written = () => writeToBackupFolder.mock.calls.map((call) => call[2])
+const firstTextWritten = () => writeToBackupFolder.mock.calls[0]![3]
+function listProfiles(names: Record<string, string>) {
+  const profiles = Object.entries(names).map(([id, name]) => ({ id, name, file: `${id}.db` }))
+  localStorage.setItem('profiles', JSON.stringify({ profiles }))
+}
+
+async function freshDatabase() {
+  tx = testDb()
+  await runMigrations(tx)
+  watchForChanges()
+}
+
 const walletsIn = (text: string) =>
   (JSON.parse(text) as { tables: { wallets: { name: string }[] } }).tables.wallets.map(
     ({ name }) => name,
@@ -104,18 +149,31 @@ beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(evening)
   build.isDesktopApp = true
+  listProfiles({ real: 'Main' })
   setTabProfile({ id: 'real', file: 'real.db' })
+  disk.clear()
   closing.work = undefined
-  writeToBackupFolder.mockReset().mockResolvedValue()
-  listBackupFolder.mockReset().mockResolvedValue([])
-  deleteFromBackupFolder.mockReset().mockResolvedValue()
+  writeToBackupFolder.mockReset().mockImplementation((chosen = inDocuments, folder, name, text) => {
+    if (!isThere(`${chosen}/${folder}`)) {
+      return noSuchFile()
+    }
+    disk.set(`${chosen}/${folder}/${name}`, text)
+    return Promise.resolve()
+  })
+  listBackupFolder
+    .mockReset()
+    .mockImplementation((chosen = inDocuments, folder) =>
+      Promise.resolve(filesIn(`${chosen}/${folder}`)),
+    )
+  deleteFromBackupFolder.mockReset().mockImplementation((chosen = inDocuments, folder, name) => {
+    disk.delete(`${chosen}/${folder}/${name}`)
+    return Promise.resolve()
+  })
   saveTextFile.mockReset().mockResolvedValue(true)
   useUndoStore.setState({ message: undefined })
   useAutomaticFailure.setState(useAutomaticFailure.getInitialState())
   live.rows = undefined
-  tx = testDb()
-  await runMigrations(tx)
-  watchForChanges()
+  await freshDatabase()
 })
 afterEach(() => {
   cleanup()
@@ -133,7 +191,7 @@ describe('the automatic backup, ten minutes after a change', () => {
     await pass(1)
 
     expect(written()).toEqual(['money-tale-2026-12-20.json'])
-    const automatic = writeToBackupFolder.mock.calls[0]![2]
+    const automatic = firstTextWritten()
     vi.setSystemTime(new Date(evening.getTime() + 10 * minute))
     await backUpNow()
     expect(automatic).toBe(saveTextFile.mock.calls[0]![1])
@@ -159,7 +217,7 @@ describe('the automatic backup, ten minutes after a change', () => {
     await pass(minute)
 
     expect(written()).toHaveLength(1)
-    expect(walletsIn(writeToBackupFolder.mock.calls[0]![2])).toEqual(['Cash', 'Card'])
+    expect(walletsIn(firstTextWritten())).toEqual(['Cash', 'Card'])
   })
 
   it('counts as the last backup, and turns both marks off', async () => {
@@ -206,21 +264,7 @@ describe('the automatic backup, ten minutes after a change', () => {
     await restoreBackup({ tables, databaseVersion, createdAt: evening.toISOString() })
     await pass(10 * minute)
 
-    expect(walletsIn(writeToBackupFolder.mock.calls[0]![2])).toEqual(['Restored'])
-  })
-
-  it.each([
-    ['may make the folder before the first one', undefined, true],
-    ['does not make a folder that is gone later', '2026-12-13T08:00:00.000Z', false],
-  ])('%s', async (_, lastBackupAt, makeFolder) => {
-    if (lastBackupAt) {
-      await saveLastAutomaticBackup(lastBackupAt)
-    }
-    render(<AutomaticBackup />)
-    await enterWallet('Cash')
-    await pass(10 * minute)
-
-    expect(writeToBackupFolder.mock.calls[0]![3]).toEqual({ makeFolder })
+    expect(walletsIn(firstTextWritten())).toEqual(['Restored'])
   })
 })
 
@@ -271,6 +315,7 @@ describe('the automatic backup, once a folder is chosen', () => {
   )
 
   it('goes there from the next one on, and leaves the files of the old folder', async () => {
+    disk.set('/Volumes/Disk/First', null).set('/Volumes/Disk/Second', null)
     listBackupFolder.mockResolvedValue(october)
     render(<AutomaticBackup />)
     await saveBackupFolder('/Volumes/Disk/First')
@@ -282,19 +327,10 @@ describe('the automatic backup, once a folder is chosen', () => {
 
     const chosen = ['/Volumes/Disk/First', '/Volumes/Disk/Second']
     expect(writeToBackupFolder.mock.calls.map(([folder]) => folder)).toEqual(chosen)
-    expect(listBackupFolder.mock.calls).toEqual(chosen.map((folder) => [folder]))
+    expect(listBackupFolder.mock.calls).toEqual(chosen.map((folder) => [folder, 'Main']))
     expect(deleteFromBackupFolder.mock.calls).toEqual(
-      chosen.map((folder) => [folder, 'money-tale-2026-10-01.json']),
+      chosen.map((folder) => [folder, 'Main', 'money-tale-2026-10-01.json']),
     )
-  })
-
-  it('never makes that folder, also before the first automatic backup', async () => {
-    await saveBackupFolder('/Volumes/Disk/Gone')
-    render(<AutomaticBackup />)
-    await enterWallet('Cash')
-    await closing.work!()
-
-    expect(writeToBackupFolder.mock.calls[0]![3]).toEqual({ makeFolder: false })
   })
 })
 
@@ -359,9 +395,9 @@ describe('the message of a failed automatic backup', () => {
   })
 
   it.each([
-    ['the default folder', undefined, 'Documents/MoneyTale'],
-    ['a chosen folder', '/Volumes/Disk/Backups', '/Volumes/Disk/Backups'],
-  ])('names %s', async (_, chosen, named) => {
+    ['the folder in Documents', undefined, 'Documents/MoneyTale/Main'],
+    ['a chosen folder', '/Volumes/Disk/Backups', '/Volumes/Disk/Backups/Main'],
+  ])('names the folder of the profile in %s', async (_, chosen, named) => {
     if (chosen) {
       await saveBackupFolder(chosen)
     }
@@ -382,12 +418,13 @@ describe('the message of a failed automatic backup', () => {
     await saveBackupFolder('/Volumes/Disk/Gone')
     await closing.work!()
     await settle()
-    expect(said()).toEqual([failedFor('Documents/MoneyTale')])
+    expect(said()).toEqual([failedFor('Documents/MoneyTale/Main')])
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     await enterWallet('Card')
     await pass(10 * minute)
-    expect(written()).toHaveLength(3)
+    // A missing chosen folder fails before there is anything to write.
+    expect(written()).toHaveLength(1)
     expect(said()).toEqual([])
 
     unmount()
@@ -396,7 +433,7 @@ describe('the message of a failed automatic backup', () => {
     render(app())
     await pass(10 * minute)
 
-    expect(said()).toEqual([failedFor('/Volumes/Disk/Gone')])
+    expect(said()).toEqual([failedFor('/Volumes/Disk/Gone/Main')])
   })
 
   it('is followed by another try ten minutes after the next change', async () => {
@@ -422,7 +459,7 @@ describe('the message of a failed automatic backup', () => {
     await expect(closing.work!()).resolves.toBeUndefined()
     await settle()
 
-    expect(said()).toEqual([failedFor('Documents/MoneyTale')])
+    expect(said()).toEqual([failedFor('Documents/MoneyTale/Main')])
   })
 
   it('leaves the Undo that is showing, which stays when it is closed', async () => {
@@ -440,7 +477,7 @@ describe('the message of a failed automatic backup', () => {
 
     expect(said()).toEqual([
       expect.stringContaining('Wallet deleted.'),
-      failedFor('Documents/MoneyTale'),
+      failedFor('Documents/MoneyTale/Main'),
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -471,20 +508,16 @@ describe('the message of a failed automatic backup', () => {
 })
 
 describe('the automatic backup, in a folder with more than 30 backups', () => {
-  const november = Array.from(
-    { length: 30 },
-    (_, day) => `money-tale-2026-11-${String(day + 1).padStart(2, '0')}.json`,
-  )
   let folder: string[]
 
   beforeEach(() => {
     folder = ['notes.txt', 'money-tale-2020-01-01-before-restore.json', ...november]
-    writeToBackupFolder.mockImplementation((_, name) => {
+    writeToBackupFolder.mockImplementation((_, __, name) => {
       folder.push(name)
       return Promise.resolve()
     })
     listBackupFolder.mockImplementation(() => Promise.resolve([...folder]))
-    deleteFromBackupFolder.mockImplementation((_, name) => {
+    deleteFromBackupFolder.mockImplementation((_, __, name) => {
       folder = folder.filter((kept) => kept !== name)
       return Promise.resolve()
     })
@@ -536,6 +569,207 @@ describe('the automatic backup, in a folder with more than 30 backups', () => {
   })
 })
 
+const day = 'money-tale-2026-12-20.json'
+const inFolder = (folder: string) => walletsIn(disk.get(`${folder}/${day}`)!)
+const november = Array.from(
+  { length: 30 },
+  (_, index) => `money-tale-2026-11-${String(index + 1).padStart(2, '0')}.json`,
+)
+
+/** A start of the page with that profile open, which keeps what its database holds. */
+function startAs(id: string) {
+  cleanup()
+  setTabProfile({ id, file: `${id}.db` })
+  render(<AutomaticBackup />)
+}
+async function enterAndClose(wallet: string) {
+  await enterWallet(wallet)
+  await closing.work!()
+}
+/** Every entry inside the folder in Documents, or inside another. */
+const entries = (around = inDocuments) =>
+  [...disk.keys()]
+    .filter((path) => path.startsWith(`${around}/`))
+    .map((path) => path.slice(around.length + 1))
+
+describe('the automatic backup, in the folder of each profile', () => {
+  it('keeps the profiles apart on one day', async () => {
+    listProfiles({ real: 'Main', wife: 'Wife' })
+    startAs('real')
+    await enterAndClose('Cash')
+    await freshDatabase()
+    startAs('wife')
+    await enterAndClose('Card')
+
+    expect(entries()).toEqual(['Main', `Main/${day}`, 'Wife', `Wife/${day}`])
+    expect(inFolder(`${inDocuments}/Main`)).toEqual(['Cash'])
+    expect(inFolder(`${inDocuments}/Wife`)).toEqual(['Card'])
+  })
+
+  it('keeps 30 files of each profile', async () => {
+    listProfiles({ real: 'Main', wife: 'Wife' })
+    startAs('real')
+    await enterAndClose('Cash')
+    disk.set(`${inDocuments}/Wife`, null)
+    for (const name of november) {
+      disk.set(`${inDocuments}/Main/${name}`, 'Main').set(`${inDocuments}/Wife/${name}`, 'Wife')
+    }
+
+    await enterAndClose('Card')
+
+    expect(filesIn(`${inDocuments}/Main`).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      ...november.slice(1),
+      day,
+    ])
+    expect(filesIn(`${inDocuments}/Wife`)).toEqual(november)
+  })
+
+  it.each([
+    ['a folder of that name is there', [['Main', null]], 'Main 2'],
+    ['a folder of that name in other capitals is there', [['MAIN', null]], 'Main 2'],
+    ['a file has that name', [['Main', 'notes']], 'Main 2'],
+    [
+      'the first two names are taken',
+      [
+        ['Main', null],
+        ['main 2', null],
+      ],
+      'Main 3',
+    ],
+  ] as const)('takes the next free name when %s', async (_, there, folder) => {
+    disk.set(inDocuments, null)
+    for (const [name, text] of there) {
+      disk.set(`${inDocuments}/${name}`, text)
+    }
+    const before = new Map(disk)
+
+    startAs('real')
+    await enterAndClose('Cash')
+
+    expect(inFolder(`${inDocuments}/${folder}`)).toEqual(['Cash'])
+    expect([...disk].slice(0, before.size)).toEqual([...before])
+    expect(disk.size).toBe(before.size + 2)
+  })
+
+  it('stays with the folder it took, on later runs and starts', async () => {
+    disk.set(inDocuments, null).set(`${inDocuments}/Main`, null)
+    startAs('real')
+    await enterAndClose('Cash')
+    await enterAndClose('Card')
+    // The other folder of the name is gone, which frees the name.
+    disk.delete(`${inDocuments}/Main`)
+    startAs('real')
+    await enterAndClose('Bank')
+
+    expect(entries()).toEqual(['Main 2', `Main 2/${day}`])
+    expect(inFolder(`${inDocuments}/Main 2`)).toEqual(['Cash', 'Card', 'Bank'])
+  })
+
+  it('takes one folder only, however often the write fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    writeToBackupFolder.mockRejectedValue(new Error('No space left on device'))
+    startAs('real')
+    await enterAndClose('Cash')
+    await enterAndClose('Card')
+
+    expect(entries()).toEqual(['Main'])
+  })
+
+  it('takes a folder of the new name after a rename, and leaves the old one', async () => {
+    startAs('real')
+    await enterAndClose('Cash')
+    const old = disk.get(`${inDocuments}/Main/${day}`)
+
+    listProfiles({ real: 'Wife' })
+    startAs('real')
+    await enterAndClose('Card')
+
+    expect(entries()).toEqual(['Main', `Main/${day}`, 'Wife', `Wife/${day}`])
+    expect(disk.get(`${inDocuments}/Main/${day}`)).toBe(old)
+    expect(inFolder(`${inDocuments}/Wife`)).toEqual(['Cash', 'Card'])
+  })
+
+  it.each([
+    ['Home/work', 'Home-work'],
+    ['..', '-.'],
+  ])('writes %j into %j', async (name, folder) => {
+    listProfiles({ real: name })
+    startAs('real')
+    await enterAndClose('Cash')
+
+    expect(entries()).toEqual([folder, `${folder}/${day}`])
+  })
+
+  it('makes its own folder for data from before profiles, and leaves the old files', async () => {
+    disk.set(inDocuments, null).set(`${inDocuments}/${day}`, 'from before')
+    await saveLastAutomaticBackup('2026-12-13T08:00:00.000Z')
+    startAs('real')
+    await enterAndClose('Cash')
+
+    expect(entries()).toEqual([day, 'Main', `Main/${day}`])
+    expect(disk.get(`${inDocuments}/${day}`)).toBe('from before')
+  })
+
+  it('makes its folder again when only that one is gone', async () => {
+    startAs('real')
+    await enterAndClose('Cash')
+    disk.delete(`${inDocuments}/Main`)
+    disk.delete(`${inDocuments}/Main/${day}`)
+
+    await enterAndClose('Card')
+
+    expect(entries()).toEqual(['Main', `Main/${day}`])
+  })
+
+  it('does not make the folder in Documents again once it has written there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    startAs('real')
+    await enterAndClose('Cash')
+    disk.clear()
+
+    await enterAndClose('Card')
+
+    expect([...disk.keys()]).toEqual([])
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+  })
+
+  it('takes a folder by the same rule inside a chosen folder', async () => {
+    const chosen = '/Volumes/Disk/Backups'
+    startAs('real')
+    await enterAndClose('Cash')
+    disk.set(chosen, null).set(`${chosen}/Main`, null)
+
+    await saveBackupFolder(chosen)
+    await enterAndClose('Card')
+
+    expect(entries(chosen)).toEqual(['Main', 'Main 2', `Main 2/${day}`])
+    expect(inFolder(`${inDocuments}/Main`)).toEqual(['Cash'])
+  })
+
+  it('never makes a chosen folder that is missing, also before the first automatic backup', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await saveBackupFolder('/Volumes/Disk/Gone')
+    startAs('real')
+    await enterAndClose('Cash')
+
+    expect([...disk.keys()]).toEqual([])
+    expect(written()).toEqual([])
+  })
+
+  it('stays with its folder after a restore', async () => {
+    startAs('real')
+    await enterAndClose('Cash')
+    const { tables, databaseVersion } = await takeBackupData()
+
+    await restoreBackup({ tables, databaseVersion, createdAt: evening.toISOString() })
+    await settle()
+    await closing.work!()
+
+    expect(written()).toHaveLength(2)
+    expect(entries()).toEqual(['Main', `Main/${day}`])
+  })
+})
+
 describe('the automatic backup, when the window closes', () => {
   it('is written before the window goes, and only when something changed since', async () => {
     render(<AutomaticBackup />)
@@ -565,6 +799,45 @@ describe('the automatic backup, when the window closes', () => {
     await closed
     expect(written()).toHaveLength(1)
   })
+})
+
+describe('the automatic backup of a profile with a password', () => {
+  const salt = '000102030405060708090a0b0c0d0e0f'
+
+  it('is a protected backup, ten minutes after a change and when the window closes', async () => {
+    const key = await keyFromPassword('sesame', salt)
+    setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt } })
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+    await pass(10 * minute)
+    await enterWallet('Card')
+    await closing.work!()
+
+    expect(written()).toHaveLength(2)
+    const texts = writeToBackupFolder.mock.calls.map((call) => call[3])
+    for (const text of texts) {
+      expect(text).not.toContain('Cash')
+      expect(readProtectedBackup(text)).toHaveProperty('salt', salt)
+    }
+    const file = readProtectedBackup(texts[1]!)
+    const opened = await openProtectedBackup(
+      file as Exclude<typeof file, string | undefined>,
+      'sesame',
+    )
+    expect(walletsIn(opened!)).toEqual(['Cash', 'Card'])
+  })
+})
+
+it('writes nothing once the tab no longer knows its profile, and stays due', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  render(<AutomaticBackup />)
+  await enterWallet('Cash')
+  clearTabProfile()
+  await pass(10 * minute)
+  await closing.work!()
+
+  expect(written()).toEqual([])
+  expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
 })
 
 it('does nothing in the web app', async () => {
