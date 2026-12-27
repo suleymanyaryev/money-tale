@@ -46,12 +46,13 @@ Other commands:
 - `pnpm storybook`: starts Storybook.
 - `pnpm build && pnpm e2e`: in Chrome, only when a change needs a real browser.
 - `pnpm build && pnpm e2e:webkit`: the same tests in WebKit, the engine of Safari and the iPhone. Run it too when a change touches storage, tabs, backup or offline. With more than its 2 workers, tests time out.
+- `scripts/desktop-check/`: builds and drives the desktop app in a real window, apart from the user's data. Its README has the commands. Use it when a change touches Tauri, closing, Exit, Back or files on disk in the desktop app, as tests replace all of these.
 - `pnpm build && pnpm speed`: times the built app in Chrome with 20,000 transactions. Not part of `pnpm check`. Run it when finding, the total or the list changes, and with little else running.
 - `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
 
 pnpm stays the package manager. Do not run `bun install` or `bun add`. Bun runs a package script before its own command of the same name, so type check with `bun check --no-script`: plain `bun check` runs the whole `pnpm check`.
 
-Fix the cause of a failure. Do not change lint config without asking the user. Disabling a rule needs a written reason beside it.
+Fix the cause of a failure. A test that fails and then passes is a bug: note it the first time, and the second time find its cause, with the same workers and clean start as the run that failed. Do not change lint config without asking the user. Disabling a rule needs a written reason beside it.
 
 ## Tests
 
@@ -81,6 +82,10 @@ Issues and specs live as local markdown files under `.scratch/`. See `docs/agent
 ### Grilling
 
 A grilling ends only after each acceptance criterion is walked through the settled decisions as one concrete scenario: what is typed, where the cursor is, what shows.
+
+### Implementing a spec
+
+`main` moves while a spec is built. Before the first ticket and again before the final review, run `git fetch` and read what `origin/main` has that the branch lacks. When it touches the area of the spec, merge it in and revise the tickets first.
 
 ### Domain docs
 
