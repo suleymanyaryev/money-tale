@@ -682,6 +682,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Scanning key | device | never in a backup |
 | Keep receipt photos | device | on by default |
 | Backup reminder days | device | 7 by default, or off |
+| Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen |
 
 Data settings travel in a backup and are restored. Device settings stay on the device.
 
@@ -784,15 +785,17 @@ Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder
 - The navigation keys keep their prefix (ADR 0005), so both apps have one set of keys.
 - A new version comes from building the app again and replacing it. The desktop app has no update prompt. A desktop app built from older code refuses a backup from a newer web app until it is built again.
 - The bundle identifier is `com.suleymanyaryev.moneytale` and is never changed: the data belongs to it, as the data of the web app belongs to its address.
-- The dev window holds its own data, apart from the built app.
+- The dev window holds its own data, apart from the built app, and writes its automatic backups into `Documents/MoneyTale-dev`.
 
 **Desktop app: the automatic backup**
 
 - The automatic backup exists only in the desktop app. The web app keeps its reminder.
 - It writes a backup 10 minutes after the last change, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones.
-- It keeps one file per day and replaces the file of the day on each run. Of its own files it keeps the newest 30 and deletes the older ones.
+- Cmd+Q closes the window, so it writes too. Quitting from the Dock, logging out and shutting down do not. What they leave is written ten minutes after the next start, or when that window is closed.
+- It keeps one file per day and replaces the file of the day on each run. Of its own files it keeps the newest 30, by the date in the name, and deletes the older ones.
 - Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the same folder is replaced by the automatic one of that day and counts among the 30.
-- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting.
+- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting. Choosing another moves and deletes nothing in the old one. A chosen folder that is missing later is not made again.
+- The app keeps the right to write into a chosen folder after a restart, and also into folders chosen before it and to files chosen in the save window. Tauri's own plugin `persisted-scope` keeps it, on the Rust side.
 - When the folder is gone or cannot be written, the app says that the automatic backup failed, once per start. The settings show the time of the last automatic backup.
 - An automatic backup counts as the last backup, so the reminder stays quiet while automatic backups succeed and comes back when they have failed for longer than the reminder days.
 - Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the folder. There is no button of its own for it.

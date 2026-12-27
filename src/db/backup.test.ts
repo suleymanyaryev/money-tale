@@ -2,14 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import {
   backupColumns,
+  backupFolderQuery,
   holdsNoData,
+  lastAutomaticBackupQuery,
   lastBackupQuery,
   takeBackupData,
+  noteAutomaticChange,
   noteChange,
+  onDataChange,
+  readAutomaticBackup,
   readLastBackup,
   reminderDaysQuery,
   reminderQuery,
   restoreBackup,
+  saveBackupFolder,
+  saveLastAutomaticBackup,
   saveLastBackup,
   saveReminderDays,
   watchForChanges,
@@ -37,10 +44,17 @@ vi.mock('./database', async () => {
   const { databaseMock } = await import('./test-db')
   return databaseMock()
 })
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 
 let tx: WriteTx
 
 beforeEach(async () => {
+  build.isDesktopApp = false
   tx = testDb()
   await runMigrations(tx)
 })
@@ -446,6 +460,7 @@ describe('restoreBackup', () => {
     await saveSetting('theme', 'dark')
     await saveSetting('add-pane-date', '2026-12-01')
     await saveReminderDays('14')
+    await saveBackupFolder('/Volumes/Disk/Backups')
     await saveLastBackup('2026-12-20T18:04:11.482Z')
     await saveSetting('changed-since-backup', '1')
 
@@ -454,6 +469,7 @@ describe('restoreBackup', () => {
     expect(await setting('theme')).toBe('dark')
     expect(await setting('add-pane-date')).toBe('2026-12-01')
     expect(await read(reminderDaysQuery)).toEqual([{ value: '14' }])
+    expect(await read(backupFolderQuery)).toEqual([{ value: '/Volumes/Disk/Backups' }])
     expect(await setting('last-backup-at')).toBe('2026-12-13T08:00:00.000Z')
     expect(await setting('changed-since-backup')).toBe('0')
     expect(await read(metaQuery('created_at'))).toEqual([{ value: 'first day' }])
@@ -568,5 +584,122 @@ describe('a change made while a backup is taken', () => {
 
     expect(tables.wallets).toEqual([])
     expect(await changed()).toBe('1')
+  })
+})
+
+const marks = async () => {
+  await settled()
+  return {
+    changed: await setting('changed-since-backup'),
+    automatic: await setting('changed-since-automatic-backup'),
+  }
+}
+
+describe('the marks and the time of the automatic backup', () => {
+  beforeEach(() => {
+    build.isDesktopApp = true
+    watchForChanges()
+  })
+
+  it('are turned on by a change, and the automatic one only in the desktop app', async () => {
+    await saveWallet(cash)
+    expect(await marks()).toEqual({ changed: '1', automatic: '1' })
+
+    build.isDesktopApp = false
+    await newDatabase()
+    watchForChanges()
+    await saveWallet(cash)
+    expect(await marks()).toEqual({ changed: '1', automatic: undefined })
+  })
+
+  it('keep the automatic one on after a manual backup', async () => {
+    await saveWallet(cash)
+    await settled()
+    await takeBackupData()
+    await saveLastBackup('2026-12-20T18:04:11.482Z')
+
+    expect(await marks()).toEqual({ changed: '0', automatic: '1' })
+  })
+
+  it('are both turned off by the reading for an automatic backup', async () => {
+    await saveWallet(cash)
+    await settled()
+
+    expect(await takeBackupData('automatic')).toHaveProperty('wasChanged', true)
+    expect(await marks()).toEqual({ changed: '0', automatic: '0' })
+
+    await noteAutomaticChange()
+    expect(await marks()).toEqual({ changed: '0', automatic: '1' })
+  })
+
+  it.each([
+    ['on in the desktop app', true, '1'],
+    ['alone in the web app', false, undefined],
+  ])('leave a restore to turn the automatic one %s', async (_, isDesktopApp, automatic) => {
+    await saveWallet(cash)
+    const file = await backUp()
+    await newDatabase()
+    build.isDesktopApp = isDesktopApp
+
+    await restoreBackup(file)
+
+    expect(await marks()).toEqual({ changed: '0', automatic })
+  })
+
+  it('save the time of an automatic backup as the last backup too', async () => {
+    expect(await read(lastAutomaticBackupQuery)).toEqual([])
+
+    await saveLastAutomaticBackup('2026-12-20T18:04:11.482Z')
+    await saveLastBackup('2026-12-21T08:00:00.000Z')
+
+    expect(await read(lastAutomaticBackupQuery)).toEqual([{ value: '2026-12-20T18:04:11.482Z' }])
+    expect(await read(lastBackupQuery)).toEqual([{ value: '2026-12-21T08:00:00.000Z' }])
+
+    await saveLastAutomaticBackup('2026-12-22T08:00:00.000Z')
+    expect(await read(lastBackupQuery)).toEqual([{ value: '2026-12-22T08:00:00.000Z' }])
+  })
+
+  it('are read with the chosen folder and whether the app holds data', async () => {
+    expect(await readAutomaticBackup()).toEqual({
+      changed: true,
+      lastBackupAt: undefined,
+      chosenFolder: undefined,
+      holdsData: false,
+    })
+
+    await saveWallet(cash)
+    await settled()
+    await takeBackupData('automatic')
+    await saveLastAutomaticBackup('2026-12-20T18:04:11.482Z')
+    await saveBackupFolder('/Volumes/Disk/Backups')
+
+    expect(await readAutomaticBackup()).toEqual({
+      changed: false,
+      lastBackupAt: '2026-12-20T18:04:11.482Z',
+      chosenFolder: '/Volumes/Disk/Backups',
+      holdsData: true,
+    })
+  })
+})
+
+describe('onDataChange', () => {
+  it('tells of a change and of a restore, and not of a device setting, until it is stopped', async () => {
+    await saveWallet(cash)
+    const file = await backUp()
+    const told = vi.fn()
+    const stop = onDataChange(told)
+
+    await saveSetting('theme', 'dark')
+    expect(told).not.toHaveBeenCalled()
+
+    await saveWallet({ ...cash, name: 'Card' })
+    expect(told).toHaveBeenCalledTimes(1)
+
+    await restoreBackup(file)
+    expect(told).toHaveBeenCalledTimes(2)
+
+    stop()
+    await saveWallet({ ...cash, name: 'Card' })
+    expect(told).toHaveBeenCalledTimes(2)
   })
 })

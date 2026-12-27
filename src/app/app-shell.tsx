@@ -4,7 +4,12 @@ import { CommandPalette } from '@/shared/commands/command-palette'
 import { useCommands, useShortcutListener, type Command } from '@/shared/commands/commands'
 import { changeSetting, settingQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
-import { DueBackupReminder, RestoreBackup, useBackupCommands } from '@/features/backup'
+import {
+  AutomaticBackupFailure,
+  DueBackupReminder,
+  RestoreBackup,
+  useBackupCommands,
+} from '@/features/backup'
 import { useCategoryCommands } from '@/features/categories'
 import { useCurrencyCommands } from '@/features/currencies'
 import { useDebtsCommands } from '@/features/debts'
@@ -92,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-x-4 bottom-18 z-30 mx-auto flex max-w-md flex-col-reverse lg:inset-x-auto lg:right-4 lg:bottom-4 lg:mx-0 lg:w-md">
         <UndoMessage />
         {!isDesktopApp && <UpdatePrompt />}
+        <AutomaticBackupFailure />
       </div>
 
       <div className="lg:hidden">

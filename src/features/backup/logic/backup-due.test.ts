@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysSince, isOfferDue, isReminderDue } from './backup-due'
+import { daysSince, isAutomaticBackupDue, isOfferDue, isReminderDue } from './backup-due'
 
 const now = new Date('2026-12-20T18:00:00.000Z')
 
@@ -62,5 +62,15 @@ describe('the reminder', () => {
 
     expect(isReminderDue(never, '2026-12-17')).toBe(false)
     expect(isReminderDue(never, '2026-12-18')).toBe(true)
+  })
+})
+
+describe('isAutomaticBackupDue', () => {
+  it.each([
+    ['is due after a change in an app with data', true, true, true],
+    ['is not due when nothing changed', false, true, false],
+    ['is not due while the app is empty', true, false, false],
+  ])('%s', (_, changed, holdsData, due) => {
+    expect(isAutomaticBackupDue({ changed, holdsData })).toBe(due)
   })
 })

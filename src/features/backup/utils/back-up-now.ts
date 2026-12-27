@@ -1,4 +1,10 @@
-import { noteChange, saveLastBackup, takeBackupData } from '@/db/backup'
+import {
+  noteAutomaticChange,
+  noteChange,
+  saveLastAutomaticBackup,
+  saveLastBackup,
+  takeBackupData,
+} from '@/db/backup'
 import { calendarDate } from '@/shared/date/calendar-date'
 import { saveFile } from '@/shared/download/save-file'
 import { attempt } from '@/shared/undo/undo-actions'
@@ -9,8 +15,12 @@ export const backUpNow = () =>
     await saveBackup(backupFileName, saveFile)
   })
 
-export async function saveBackup(fileName: (today: string) => string, save: typeof saveFile) {
-  const { wasChanged, ...data } = await takeBackupData()
+export async function saveBackup(
+  fileName: (today: string) => string,
+  save: typeof saveFile,
+  kind: 'manual' | 'automatic' = 'manual',
+) {
+  const { wasChanged, ...data } = await takeBackupData(kind)
   const now = new Date()
   const createdAt = now.toISOString()
   let saved = false
@@ -25,8 +35,11 @@ export async function saveBackup(fileName: (today: string) => string, save: type
     if (!saved && wasChanged) {
       await noteChange()
     }
+    if (!saved && kind === 'automatic') {
+      await noteAutomaticChange()
+    }
   }
   if (saved) {
-    await saveLastBackup(createdAt)
+    await (kind === 'automatic' ? saveLastAutomaticBackup : saveLastBackup)(createdAt)
   }
 }

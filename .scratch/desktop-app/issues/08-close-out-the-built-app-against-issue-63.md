@@ -15,7 +15,9 @@ Spec: `../spec.md` (all of it; Testing Decisions, "No test drives the Tauri wind
 - [ ] From ticket 02: the CSV export opens the save window with `money-tale-transactions-<today>.csv` proposed. After Cancel nothing shows; after Save the file opens in Numbers with Cyrillic and Turkmen letters right
 - [ ] From ticket 03: a restore over data in the built app leaves the **Safety copy** in the real Downloads folder, also when macOS asks for access first, and the message says where it is
 - [ ] A **Backup** made in the **Web app** restores in the **Desktop app**, and one made in the **Desktop app** restores in the **Web app**
+- [ ] From ticket 04: after a change, pressing Cmd+Q in the built app leaves the file in the real `Documents/MoneyTale`, also when macOS asks for access first
 - [ ] From ticket 06: after quitting and reopening the built app, an automatic backup into the chosen folder succeeds without any question
+- [ ] From ticket 07: when the chosen folder is gone, an automatic backup in the built app shows the message with that folder
 - [ ] With the 20,000 transactions of the speed test restored, the app opens and finds as in the trial; the timings are written beside those of ADR 0006 only if they differ
 - [ ] The **Web app** installs and works offline as before: `pnpm build && pnpm e2e` passes
 - [ ] No `@tauri-apps/*` import is outside `src/shared/desktop`, checked against the whole merged branch

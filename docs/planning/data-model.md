@@ -343,7 +343,7 @@ A new transaction copies the rate valid on its date into its own `rate`, unless 
 | Table | Keys in version 1 |
 |---|---|
 | `data_settings` | `main_currency` |
-| `settings` | theme (stored today), whether the sidebar is folded (`sidebar-folded`), scanning key, keep receipt photos, backup reminder days, time of the last backup, "changed since the last backup", the import's kept choices, unsent quick-line text, the day, wallet and open receipt last worked on |
+| `settings` | theme (stored today), whether the sidebar is folded (`sidebar-folded`), scanning key, keep receipt photos, backup reminder days, time of the last backup, "changed since the last backup", both again for the automatic backup of the desktop app (`last-automatic-backup-at`, `changed-since-automatic-backup`) and its chosen folder (`automatic-backup-folder`), the import's kept choices, unsent quick-line text, the day, wallet and open receipt last worked on |
 | `app_meta` | database version and when the database was made (both stored today) |
 
 `settings` never leaves the device and is not in a backup. `data_settings` is restored and will sync.

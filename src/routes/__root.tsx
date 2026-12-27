@@ -1,12 +1,14 @@
 import { createRootRoute, Link, Outlet, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '@/app/app-shell'
 import { DatabaseGate } from '@/app/database-gate'
+import { AutomaticBackup } from '@/features/backup'
 import { FirstStartGate } from '@/features/currencies'
 
 function Root() {
   const navigate = useNavigate()
   return (
     <DatabaseGate>
+      <AutomaticBackup />
       <FirstStartGate onStarted={() => void navigate({ to: '/wallets' })}>
         <AppShell>
           <Outlet />

@@ -28,7 +28,7 @@ A feature is one folder in `src/features`. Today there are eleven, and they are 
 | `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
 | `pwa` | The service worker, the update prompt, persistent storage and the command that asks for it again |
 | `settings` | The settings page, which mounts sections from other features |
-| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, and "Restore a backup" for the first start screen |
+| `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, "Restore a backup" for the first start screen, and the automatic backup of the desktop app, which the root route mounts above that screen, with the message of its failure, which the app shell mounts |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, grid of what was just entered with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
 | `debts` | The Debts page: the totals, the people with a balance, the chosen person in the pane with the balances, settling, forgiving and the history, and the debt commands |
@@ -84,7 +84,7 @@ Receipts have three files. `receipts.ts` imports `transactions.ts` to write line
 
 `find.ts` finds the transactions of a search by its filters, and reads the rows of their CSV file. `many-transactions.ts` changes or deletes many transactions in one write, a transfer always whole, with the functions of `transactions.ts`, `transaction-rows.ts` and `transfers.ts`, and undoes both. Delete on the screens, and its undo, go only through it, also for one transaction. Undoing an add does not: `undoAdd` and `undoAddToReceipt` refuse a row that changed since.
 
-`backup.ts` reads and replaces every table that a backup holds, which it takes from the schema, keeps the three device settings of backups and the reminder, and watches those tables for changes since it. The database gate starts the watching. `setting-keys.ts` names the device settings that a restore forgets and a feature writes.
+`backup.ts` reads and replaces every table that a backup holds, which it takes from the schema, keeps the device settings of backups, the automatic backup and the reminder, and watches those tables for changes since them. The database gate starts the watching. `setting-keys.ts` names the device settings that a restore forgets and a feature writes.
 
 A transfer has no table: `transfers.ts` writes its two halves and its fee as rows of `transactions`, always together. `transactions.ts` refuses to change or delete one of them alone.
 

@@ -9,5 +9,6 @@ export function backupText(
 }
 
 export const backupFileName = (today: string) => `money-tale-${today}.json`
+export const backupFilePattern = /^money-tale-\d{4}-\d{2}-\d{2}\.json$/
 
 export const safetyCopyName = (today: string) => `money-tale-${today}-before-restore.json`

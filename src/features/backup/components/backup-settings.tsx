@@ -1,22 +1,25 @@
-import { lastBackupQuery } from '@/db/backup'
-import { useLiveQuery } from '@/db/use-live-query'
+import { lastAutomaticBackupQuery, lastBackupQuery } from '@/db/backup'
 import { KeyPill } from '@/shared/commands/key-pill'
-import { dateTimeText } from '@/shared/date/calendar-date'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Button } from '@/shared/ui/button'
 import { SettingGroup } from '@/shared/ui/setting-group'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { backUpNow } from '../utils/back-up-now'
 import { chooseBackup } from '../utils/choose-backup'
+import { AutomaticBackupFolder } from './automatic-backup-folder'
+import { BackupTime } from './backup-time'
 import { ReminderDays } from './reminder-days'
 
 export function BackupSettings() {
-  const lastBackup = useLiveQuery(lastBackupQuery)
-  const madeAt = lastBackup?.[0]?.value
   return (
     <SettingGroup title="Backup">
-      <SettingRow name="Last backup">
-        {lastBackup && (madeAt ? dateTimeText(madeAt) : 'Never')}
-      </SettingRow>
+      <BackupTime name="Last backup" query={lastBackupQuery} />
+      {isDesktopApp && (
+        <>
+          <BackupTime name="Last automatic backup" query={lastAutomaticBackupQuery} />
+          <AutomaticBackupFolder />
+        </>
+      )}
       <SettingRow name="Backup reminder">
         <ReminderDays />
       </SettingRow>

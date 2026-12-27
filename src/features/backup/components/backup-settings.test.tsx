@@ -6,9 +6,12 @@ import { BackupSettings } from './backup-settings'
 // The database cannot start under test.
 const stored = vi.hoisted(() => ({
   lastBackup: [] as { value: string }[],
+  lastAutomaticBackup: [] as { value: string }[],
   days: [] as { value: string }[],
+  folder: [] as { value: string }[],
 }))
 const saveReminderDays = vi.hoisted(() => vi.fn<(days: string) => Promise<void>>())
+const saveBackupFolder = vi.hoisted(() => vi.fn<(folder: string) => Promise<void>>())
 const takeBackupData = vi.hoisted(() => vi.fn<() => Promise<unknown>>())
 const saveLastBackup = vi.hoisted(() => vi.fn<(madeAt: string) => Promise<void>>())
 const noteChange = vi.hoisted(() => vi.fn<() => Promise<void>>())
@@ -19,7 +22,10 @@ vi.mock('@/db/use-live-query', () => ({
 }))
 vi.mock('@/db/backup', () => ({
   lastBackupQuery: 'lastBackup',
+  lastAutomaticBackupQuery: 'lastAutomaticBackup',
   reminderDaysQuery: 'days',
+  backupFolderQuery: 'folder',
+  saveBackupFolder,
   saveReminderDays,
   takeBackupData,
   saveLastBackup,
@@ -34,6 +40,11 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
 }))
 const saveTextFile = vi.hoisted(() => vi.fn<(name: string, text: string) => Promise<boolean>>())
 vi.mock('@/shared/desktop/save-text-file', () => ({ saveTextFile }))
+vi.mock('@/shared/desktop/backup-folder', () => ({
+  backupFolderText: (chosen = 'Documents/MoneyTale') => chosen,
+}))
+const chooseFolder = vi.hoisted(() => vi.fn<() => Promise<string | null>>())
+vi.mock('@/shared/desktop/choose-folder', () => ({ chooseFolder }))
 const chooseBackup = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('../utils/choose-backup', () => ({ chooseBackup }))
 
@@ -43,7 +54,11 @@ const evening = new Date(2026, 11, 20, 18, 4)
 beforeEach(() => {
   vi.setSystemTime(evening)
   stored.lastBackup = []
+  stored.lastAutomaticBackup = []
   stored.days = []
+  stored.folder = []
+  saveBackupFolder.mockReset().mockResolvedValue()
+  chooseFolder.mockReset()
   saveReminderDays.mockReset().mockResolvedValue()
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables })
   saveLastBackup.mockReset().mockResolvedValue()
@@ -70,6 +85,20 @@ describe('the Backup group of Settings', () => {
     stored.lastBackup = [{ value: evening.toISOString() }]
     render(<BackupSettings />)
     expect(screen.getByText('20 December 2026 at 18:04')).toBeTruthy()
+  })
+
+  it('shows the last automatic backup in the desktop app only', () => {
+    const { rerender } = render(<BackupSettings />)
+    expect(screen.queryByText('Last automatic backup')).toBeNull()
+
+    build.isDesktopApp = true
+    rerender(<BackupSettings key="desktop" />)
+    const row = () => screen.getByText('Last automatic backup').parentElement?.textContent
+    expect(row()).toBe('Last automatic backupNever')
+
+    stored.lastAutomaticBackup = [{ value: evening.toISOString() }]
+    rerender(<BackupSettings key="later" />)
+    expect(row()).toBe('Last automatic backup20 December 2026 at 18:04')
   })
 
   it('asks for a backup file to restore', () => {
@@ -181,6 +210,49 @@ describe('"Back up now" in the desktop app', () => {
     await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Could not back up.'))
     expect(noteChange).toHaveBeenCalledTimes(noted)
     expect(saveLastBackup).not.toHaveBeenCalled()
+  })
+})
+
+const chooseAnother = () => fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }))
+
+describe('the folder of the automatic backup', () => {
+  beforeEach(() => {
+    build.isDesktopApp = true
+  })
+
+  it('is not in the web app', () => {
+    build.isDesktopApp = false
+    render(<BackupSettings />)
+    expect(screen.queryByText('Automatic backup folder')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Choose folder' })).toBeNull()
+  })
+
+  it.each([
+    ['Documents/MoneyTale until another is chosen', [], 'Documents/MoneyTale'],
+    ['the chosen one', [{ value: '/Volumes/Disk/Backups' }], '/Volumes/Disk/Backups'],
+  ])('is shown as %s', (_, folder, text) => {
+    stored.folder = folder
+    render(<BackupSettings />)
+    expect(screen.getByText('Automatic backup folder')).toBeTruthy()
+    expect(screen.getByText(text)).toBeTruthy()
+  })
+
+  it('is kept once it is chosen in the folder window', async () => {
+    chooseFolder.mockResolvedValue('/Volumes/Disk/Backups')
+    render(<BackupSettings />)
+    chooseAnother()
+    await waitFor(() => expect(saveBackupFolder.mock.calls).toEqual([['/Volumes/Disk/Backups']]))
+  })
+
+  it('stays as it was after Cancel, with no message', async () => {
+    chooseFolder.mockResolvedValue(null)
+    render(<BackupSettings />)
+    chooseAnother()
+    await waitFor(() => expect(chooseFolder).toHaveBeenCalledOnce())
+    // A message or a saved folder would have come by now.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(saveBackupFolder).not.toHaveBeenCalled()
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 })
 

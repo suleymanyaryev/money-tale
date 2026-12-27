@@ -20,6 +20,7 @@ import { AppShell } from './app-shell'
 // Stands for the dialog, at the moment it has restored a file.
 vi.mock('@/features/backup', () => ({
   useBackupCommands: () => {},
+  AutomaticBackupFailure: () => <p>The failed automatic backup</p>,
   DueBackupReminder: () => <p>The reminder</p>,
   RestoreBackup: ({ onRestored }: { onRestored: () => void }) => (
     <button type="button" onClick={onRestored}>
@@ -308,6 +309,14 @@ it.each([
     expect(screen.queryAllByText('The update prompt')).toHaveLength(prompts)
   },
 )
+
+it('has the message of a failed automatic backup on every page, after Undo', async () => {
+  await open('/items')
+  const failure = screen.getByText('The failed automatic backup')
+  // Undo stays the next Tab stop after the page.
+  const [undo] = screen.getAllByRole('status')
+  expect(undo!.compareDocumentPosition(failure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
 
 const isFolded = () => screen.queryByText('Money Tale') === null
 
