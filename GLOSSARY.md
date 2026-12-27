@@ -123,6 +123,14 @@ _Avoid_: Preference, local setting.
 One separate set of data on a device, with a name and an optional password. Profiles share nothing; a **Wallet** belongs to one profile.
 _Avoid_: Account, user, workspace
 
+**Web app**:
+Money Tale opened in a browser or installed from it.
+_Avoid_: PWA, site
+
+**Desktop app**:
+Money Tale in its own window on a computer, holding its own data apart from the **Web app**.
+_Avoid_: Tauri app, native app
+
 **Backup**:
 One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot

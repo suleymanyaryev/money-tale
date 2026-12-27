@@ -108,6 +108,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
 - `shared/download`: saving a text as a file through the browser's download
+- `shared/desktop`: whether this build is the desktop app (`is-desktop-app.ts`), which is Vite's mode `desktop`
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form
 - `shared/lib`: small helpers such as `cn`

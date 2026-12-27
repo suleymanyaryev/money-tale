@@ -52,8 +52,8 @@ async function startServer(): Promise<AppServer> {
   const server = createServer((request, response) => void serve(request, response))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
-    // WebKit keeps OPFS (the database) outside the test profile, per origin, across runs. A port
-    // that an earlier run used again would start with that run's data, so the host name is new too.
+    // WebKit keeps OPFS (the database) outside the test profile, per origin. A port that an earlier
+    // test had would start with that test's data, so the host name is new too.
     url: `http://${randomUUID()}.localhost:${(server.address() as AddressInfo).port}`,
     release: () => {
       version++

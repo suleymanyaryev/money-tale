@@ -35,7 +35,16 @@ vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
-vi.mock('@/features/pwa', () => ({ UpdatePrompt: () => null, usePwaCommands: () => {} }))
+vi.mock('@/features/pwa', () => ({
+  UpdatePrompt: () => <p>The update prompt</p>,
+  usePwaCommands: () => {},
+}))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 vi.mock('@/features/theme', () => ({
   saveTheme: () => {},
   ThemeError: () => null,
@@ -64,6 +73,7 @@ vi.mock('@/db/use-live-query', () => ({
 beforeEach(() => {
   useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   useStored.setState({ settings: {} })
+  build.isDesktopApp = false
 })
 afterEach(cleanup)
 
@@ -286,6 +296,18 @@ it('starts the page over after a restore, and forgets what was just entered', as
   expect(field().value).toBe('')
   expect(forgetEntered).toHaveBeenCalledOnce()
 })
+
+it.each([
+  ['the web app', false, 1],
+  ['the desktop app', true, 0],
+])(
+  'offers an update only where the app can update itself: %s',
+  async (_, isDesktopApp, prompts) => {
+    build.isDesktopApp = isDesktopApp
+    await open('/')
+    expect(screen.queryAllByText('The update prompt')).toHaveLength(prompts)
+  },
+)
 
 const isFolded = () => screen.queryByText('Money Tale') === null
 

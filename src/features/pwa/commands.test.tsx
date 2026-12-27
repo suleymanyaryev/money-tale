@@ -6,8 +6,17 @@ import { useStorage } from './stores/storage'
 
 const requestPersistentStorage = vi.hoisted(() => vi.fn())
 vi.mock('./utils/storage', () => ({ requestPersistentStorage }))
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  build.isDesktopApp = false
+})
 
 it.each([
   [undefined, false],
@@ -24,3 +33,10 @@ it.each([
     expect(requestPersistentStorage).toHaveBeenCalled()
   },
 )
+
+it('has no command about storage in the desktop app', () => {
+  build.isDesktopApp = true
+  useStorage.setState({ persisted: false })
+  renderHook(() => usePwaCommands())
+  expect(allCommands(useCommandStore.getState().groups)).toEqual([])
+})

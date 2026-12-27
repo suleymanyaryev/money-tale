@@ -14,6 +14,7 @@ import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { saveTheme, ThemeError, useApplyTheme } from '@/features/theme'
 import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { UndoMessage } from '@/shared/undo/undo-message'
@@ -90,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       */}
       <div className="fixed inset-x-4 bottom-18 z-30 mx-auto flex max-w-md flex-col-reverse lg:inset-x-auto lg:right-4 lg:bottom-4 lg:mx-0 lg:w-md">
         <UndoMessage />
-        <UpdatePrompt />
+        {!isDesktopApp && <UpdatePrompt />}
       </div>
 
       <div className="lg:hidden">

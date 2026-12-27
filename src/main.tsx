@@ -2,6 +2,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { routeTree } from './routeTree.gen'
 import './styles.css'
 
@@ -19,7 +20,11 @@ createRoot(document.querySelector('#root')!).render(
   </StrictMode>,
 )
 
-void requestPersistentStorage()
-if (import.meta.env.PROD) {
-  registerServiceWorker().catch((error) => console.error('Offline support failed to start', error))
+if (!isDesktopApp) {
+  void requestPersistentStorage()
+  if (import.meta.env.PROD) {
+    registerServiceWorker().catch((error) =>
+      console.error('Offline support failed to start', error),
+    )
+  }
 }

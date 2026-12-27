@@ -37,6 +37,7 @@ export default defineConfig([
     'playwright-report',
     'test-results',
     'storybook-static',
+    'src-tauri/target',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

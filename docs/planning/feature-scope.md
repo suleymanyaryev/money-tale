@@ -742,7 +742,7 @@ None of these changes what version 1 stores; each only adds to it.
 
 ### Other apps and the server
 
-Decided on 2026-12-27. Nothing here is built, and the desktop part still depends on a trial that has not been run. The work is tracked in issue #63.
+Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder of the trial. The work is tracked in issue #63.
 
 **Desktop app**
 
@@ -751,8 +751,59 @@ Decided on 2026-12-27. Nothing here is built, and the desktop part still depends
 - The web app stays the main app. The desktop app is a second shell around it, and the tests of the web app stay the ones that count.
 - First for macOS only, and only for the user's own use: no signing and no automatic update at first.
 - The data stays in the same kind of storage as in the browser. A real file on disk comes from the automatic backup to a chosen folder, not from the database itself.
-- This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens. The trial is not planned yet.
+- This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens.
 - The desktop app and the web app each hold their own data. Until sync is built, data moves between them with a backup file.
+
+**Desktop app: the trial**
+
+- The trial is the first work on the desktop app, in a pull request of its own. Nothing else is built until it has a result.
+- It gets its 20,000 transactions by restoring a backup file that the web app made from the data of the speed test.
+- It passes only when all of these hold in the built app, not in the dev window:
+  1. The database opens on the first start with the network off.
+  2. The data is there after quitting the app and after restarting the Mac.
+  3. The data is there after the app is built again and replaced.
+  4. Finding and scrolling with 20,000 transactions feel the same as in Chrome.
+  5. Restoring the backup of 20,000 transactions takes a time the user accepts.
+- "As fast as in the browser" means Chrome, where the user runs the web app, and it is judged by feel. Rough timings of both are written down with the result.
+- If the trial fails, the work stops and the user decides what comes next. The database as a file on disk changes `src/db` for both apps and gets its own design.
+- If the trial passes, its `src-tauri/` folder becomes the start of the desktop app, and the choice of storage is written as an ADR with the timings in it.
+- The trial was run on 2026-12-27. The database opened and kept its data, but some finds took about a second and fast scrolling was rougher than in Chrome. The user chose to keep the storage of the webview for now, since the automatic backup covers a loss (ADR 0006). The user did not ask for their own checks of the built app. A restart of the Mac and a start with Wi-Fi off were not checked.
+
+**Desktop app: the first version**
+
+- The work starts now, beside milestones 11 to 15. It needs backup and restore, and they are built.
+- The first version makes the three files of the web app work: the backup, the safety copy and the CSV export.
+- The automatic backup to a chosen folder is in the first version too. The trial showed that the webview does not promise to keep the data, so a real file on disk has to exist from the first day.
+- The desktop app does not ask for lasting storage and has no line about it in the settings: inside the Tauri window the answer is always no.
+- "Back up now" and the CSV export open the system's save window. It proposes the same file name as the web app and opens in the folder macOS remembers. The save window has no folder setting of its own.
+- Cancel in the save window means nothing happened: no file, the date of the last backup unchanged, the reminder still due, and no message.
+- The safety copy is written straight to Downloads without a save window, because a cancelled window in the middle of a restore would leave no way back. It never replaces a file: when the name is taken, a number is added. If it cannot be written, the restore stops and nothing is changed.
+- After a restore that made a safety copy, the desktop app says where it is: "Backup restored. The data from before is in Downloads."
+- A backup to restore is chosen the same way as in the web app.
+- The desktop app has one window, and no way to open a second.
+- The navigation keys keep their prefix (ADR 0005), so both apps have one set of keys.
+- A new version comes from building the app again and replacing it. The desktop app has no update prompt. A desktop app built from older code refuses a backup from a newer web app until it is built again.
+- The bundle identifier is `com.suleymanyaryev.moneytale` and is never changed: the data belongs to it, as the data of the web app belongs to its address.
+- The dev window holds its own data, apart from the built app.
+
+**Desktop app: the automatic backup**
+
+- The automatic backup exists only in the desktop app. The web app keeps its reminder.
+- It writes a backup 10 minutes after the last change, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones.
+- It keeps one file per day and replaces the file of the day on each run. Of its own files it keeps the newest 30 and deletes the older ones.
+- Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the same folder is replaced by the automatic one of that day and counts among the 30.
+- The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting.
+- When the folder is gone or cannot be written, the app says that the automatic backup failed, once per start. The settings show the time of the last automatic backup.
+- An automatic backup counts as the last backup, so the reminder stays quiet while automatic backups succeed and comes back when they have failed for longer than the reminder days.
+- Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the folder. There is no button of its own for it.
+
+**Desktop app: the code**
+
+- The desktop app is a separate build with a flag. That build leaves out the service worker, the install manifest and the update prompt. The build of the web app stays as it is.
+- Every `@tauri-apps/*` import stays in `src/shared/desktop`, checked by dependency-cruiser, so the features do not know which shell they run in.
+- The desktop app is checked by hand against the acceptance criteria of issue #63. Unit tests cover only the saving of files, with Tauri mocked. `pnpm check` gets no Rust step.
+- Rust is installed with mise at a version set in `mise.toml`. The scripts are `pnpm desktop` and `pnpm desktop:build`.
+- The work comes as two pull requests: the trial, then the desktop build with the saving of files and the import rule.
 
 **Phone apps**
 
@@ -773,6 +824,5 @@ Decided on 2026-12-27. Nothing here is built, and the desktop part still depends
 **Not settled yet**
 
 - **Sync before the phone app:** a quick add on the phone is useful only when its entries reach the other devices. So sync and its document would have to come before the Swift app. Not confirmed.
-- **What only the desktop app does:** proposed are the automatic backup to a folder, saving files through the system's save window, and updates. Anything heavier, such as scanning on the device, needs a larger Rust side.
-- **When the desktop app starts:** proposed is after milestone 11, because data comes into the desktop app through backup and restore.
+- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Anything heavier, such as scanning on the device, needs a larger Rust side and is not decided.
 - **Rust shared between the desktop app, the server and Swift:** possible only for some sync designs, so it waits for the sync decision.

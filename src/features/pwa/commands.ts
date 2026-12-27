@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { useStorage } from './stores/storage'
 import { requestPersistentStorage } from './utils/storage'
 
@@ -7,16 +8,19 @@ import { requestPersistentStorage } from './utils/storage'
 export function usePwaCommands() {
   const refused = useStorage((state) => state.persisted === false)
   const commands = useMemo<Command[]>(
-    () => [
-      {
-        id: 'ask-storage',
-        title: 'Ask again to protect the data from clearing',
-        shortcut: 'prefix a',
-        shortcutPage: '/settings',
-        usable: refused,
-        run: () => void requestPersistentStorage(),
-      },
-    ],
+    () =>
+      isDesktopApp
+        ? []
+        : [
+            {
+              id: 'ask-storage',
+              title: 'Ask again to protect the data from clearing',
+              shortcut: 'prefix a',
+              shortcutPage: '/settings',
+              usable: refused,
+              run: () => void requestPersistentStorage(),
+            },
+          ],
     [refused],
   )
   useCommands(commands)

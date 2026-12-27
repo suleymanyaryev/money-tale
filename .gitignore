@@ -9,5 +9,7 @@ playwright-report/
 test-results/
 coverage/
 storybook-static/
+src-tauri/target/
+src-tauri/gen/
 .claude/worktrees/
 *.tsbuildinfo
