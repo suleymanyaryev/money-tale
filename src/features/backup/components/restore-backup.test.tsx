@@ -6,9 +6,17 @@ import { powerSync } from '@/db/database'
 import { runMigrations, type WriteTx } from '@/db/migrations'
 import { testDb } from '@/db/test-db'
 import { saveWallet, walletsQuery } from '@/db/wallets'
+import { keyFromPassword } from '@/shared/password/password-key'
+import {
+  openProtectedBackup,
+  protectBackup,
+  readProtectedBackup,
+} from '@/shared/password/protected-backup'
+import { clearTabProfile, setTabProfile } from '@/shared/profile/tab-profile'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backupText } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
+import { cancelRestore } from '../utils/answer-restore'
 import { chooseBackup } from '../utils/choose-backup'
 import { RestoreBackup } from './restore-backup'
 
@@ -46,6 +54,7 @@ let file: string
 
 beforeEach(async () => {
   vi.setSystemTime(evening)
+  setTabProfile({ id: 'real', file: 'real.db' })
   await newDatabase()
   await saveWallet({ name: 'From the file', currency: 'TMT', openingBalance: 500 })
   file = backupText(await takeBackupData(), { appVersion: '0.1.0', createdAt: weekAgo })
@@ -126,7 +135,7 @@ function otherTab() {
   return { channel, heard }
 }
 
-it('tells the other tabs once it has replaced the data, and not before', async () => {
+it('tells the other tabs whose data it has replaced, once it has, and not before', async () => {
   const { channel, heard } = otherTab()
   choose(file)
   await screen.findByRole('dialog')
@@ -136,17 +145,37 @@ it('tells the other tabs once it has replaced the data, and not before', async (
   await closed()
 
   await waitFor(() => expect(heard).toHaveBeenCalledOnce())
+  expect(heard.mock.calls[0]![0]).toMatchObject({ data: 'real' })
   channel.close()
 })
 
-it('starts over when another tab has restored, as what it holds is of the data before', async () => {
+it('still tells the other tabs when the profile is exited while it restores', async () => {
+  const { channel, heard } = otherTab()
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  // Exit clears what the tab holds at once, while a restore under way goes on.
+  downloadFile.mockImplementation(() => clearTabProfile())
+  choose(file)
+  await press('Restore')
+  await closed()
+
+  expect(useUndoStore.getState().message?.text).toBe('Backup restored.')
+  await waitFor(() => expect(heard).toHaveBeenCalledOnce())
+  expect(heard.mock.calls[0]![0]).toMatchObject({ data: 'real' })
+  channel.close()
+})
+
+it('starts over when another tab has restored this profile, and not another one', async () => {
   const reload = vi.fn()
   vi.stubGlobal('location', { reload })
   const { channel } = otherTab()
 
-  channel.postMessage(null)
+  channel.postMessage('testing')
+  // A message would have come by now.
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(reload).not.toHaveBeenCalled()
 
-  await waitFor(() => expect(reload).toHaveBeenCalled())
+  channel.postMessage('real')
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   channel.close()
 })
 
@@ -218,4 +247,110 @@ it('takes the same file again, after it was cancelled', async () => {
 
   choose(file)
   expect(await screen.findByRole('dialog')).toBeTruthy()
+})
+
+const lock = { salt: '000102030405060708090a0b0c0d0e0f' }
+const key = await keyFromPassword('sesame', lock.salt)
+const protect = (text: string) => protectBackup(text, { ...lock, key })
+
+const passwordField = () => screen.findByLabelText<HTMLInputElement>('Password of this backup')
+
+async function answer(password: string) {
+  await passwordField()
+  await userEvent.keyboard(password + '{Enter}')
+}
+
+it('asks the password of a protected backup, with no summary before it', async () => {
+  choose(await protect(file))
+
+  const field = await passwordField()
+  await waitFor(() => expect(field.matches(':focus')).toBe(true))
+  expect(field.type).toBe('password')
+  expect(screen.getByRole('dialog').textContent).not.toContain('From the file')
+  expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+
+  await press('Cancel')
+  await closed()
+})
+
+it('says "Wrong password", stays open and changes nothing', async () => {
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(await protect(file))
+  await answer('open')
+
+  expect(await screen.findByText('Wrong password')).toBeTruthy()
+  const field = await passwordField()
+  expect(field.matches(':focus')).toBe(true)
+  // Selected, so that typing goes over it.
+  expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4])
+  expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+  expect(await walletNames()).toEqual(['Here'])
+  expect(downloadFile).not.toHaveBeenCalled()
+
+  await userEvent.keyboard('sesam')
+  expect(screen.queryByText('Wrong password')).toBeNull()
+  await userEvent.keyboard('e{Enter}')
+  expect(await screen.findByRole('button', { name: 'Restore' })).toBeTruthy()
+})
+
+it('goes on with the right password as with a readable file, and keeps Enter off Restore', async () => {
+  choose(await protect(file))
+  await answer('sesame')
+
+  const dialog = await screen.findByRole('dialog', { name: 'Restore this backup?' })
+  expect(dialog.textContent).toContain('From the file5.00 TMT')
+  const cancel = await button('Cancel')
+  await waitFor(() => expect(cancel.matches(':focus')).toBe(true))
+
+  await press('Restore')
+  await closed()
+  expect(await walletNames()).toEqual(['From the file'])
+  expect(onRestored).toHaveBeenCalledOnce()
+})
+
+it('refuses what was decrypted as it refuses a readable file', async () => {
+  const newer = JSON.stringify({ ...(JSON.parse(file) as object), databaseVersion: 999 })
+  choose(await protect(newer))
+  await answer('sesame')
+
+  expect(await screen.findByText(/from a newer version of Money Tale/)).toBeTruthy()
+  const close = await button('Close')
+  await waitFor(() => expect(close.matches(':focus')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+})
+
+it('refuses a protected file of a later version without asking for its password', async () => {
+  const later = { ...(JSON.parse(await protect(file)) as object), version: 2 }
+  choose(JSON.stringify(later))
+
+  expect(await screen.findByText(/from a newer version of Money Tale/)).toBeTruthy()
+  expect(screen.queryByLabelText('Password of this backup')).toBeNull()
+})
+
+it('asks in the profile the file came from too, and protects the safety copy there', async () => {
+  setTabProfile({ id: 'real', file: 'real.db', encryption: { key, salt: lock.salt } })
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(await protect(file))
+  await answer('sesame')
+  await press('Restore')
+  await closed()
+
+  const [name, copy] = downloadFile.mock.calls[0]!
+  expect(name).toBe('money-tale-2026-12-20-before-restore.json')
+  expect(copy).not.toContain('Here')
+  const protectedCopy = readProtectedBackup(copy) as Parameters<typeof openProtectedBackup>[0]
+  const opened = await openProtectedBackup(protectedCopy, 'sesame')
+  expect(JSON.parse(opened!)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
+  expect(await walletNames()).toEqual(['From the file'])
+})
+
+it('does not come back when it is cancelled while the password is being tried', async () => {
+  choose(await protect(file))
+  await answer('sesame')
+  cancelRestore()
+  await closed()
+
+  // Longer than the key takes to make.
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

@@ -41,8 +41,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
-        // SQLite builds for storage modes and encryption we don't use (see src/db/database.ts).
-        globIgnores: ['**/*wa-sqlite-async-*.wasm', '**/mc-wa-sqlite-*.wasm'],
+        // SQLite builds for storage modes we don't use (see src/db/database.ts).
+        globIgnores: ['**/*wa-sqlite-async-*.wasm'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectWallets, prefix } from './keys'
-import { expect, test } from './server'
+import { createFirstProfile, expect, openMain, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const transfer = (page: Page) => page.getByRole('button', { name: /^usd → cash/ })
@@ -55,13 +55,14 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   let context = await launch()
   let page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByLabel(/^TMT/)).toBeFocused()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
   await page.goto(app.url)
 
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
@@ -111,6 +112,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   context = await launch()
   page = context.pages()[0]!
   await page.goto(app.url)
+  await openMain(page)
   await expect(quickLine(page)).toBeFocused()
   await prefix(page, '1')
   await expect(async () => {

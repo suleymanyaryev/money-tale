@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, expect, openMain, test } from './server'
 
 /** Opens the app on a new database, answers the first start question and lands on Wallets. */
 async function start(page: Page, url: string) {
@@ -16,6 +16,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   await expect(page.getByText('No wallets yet')).toBeVisible()
   const other = await context.newPage()
   await other.goto(`${app.url}/wallets`)
+  await openMain(other)
   await expect(other.getByText('No wallets yet')).toBeVisible()
 
   await page.keyboard.press('Control+b')
@@ -75,6 +76,7 @@ test('moves a wallet by button, shortcut and palette, and keeps the order', asyn
   }
   const other = await context.newPage()
   await other.goto(`${app.url}/wallets`)
+  await openMain(other)
 
   await page.getByRole('button', { name: /Savings/ }).click()
   await expect(page.getByRole('button', { name: 'Move down' })).toBeDisabled()

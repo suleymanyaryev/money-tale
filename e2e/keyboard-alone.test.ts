@@ -1,5 +1,5 @@
 import { prefix } from './keys'
-import { expect, test } from './server'
+import { createFirstProfile, expect, test } from './server'
 
 test('walks the main flow by keyboard alone', async ({ page, context, app }) => {
   const quickLine = page.getByLabel('Quick line')
@@ -10,6 +10,7 @@ test('walks the main flow by keyboard alone', async ({ page, context, app }) => 
     .getByRole('gridcell', { name: '−13.00 TMT', exact: true })
   const tabs = context.pages().length
   await page.goto(app.url)
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()

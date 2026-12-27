@@ -8,6 +8,7 @@ import { CommandPalette } from '@/shared/commands/command-palette'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { usePaneStore } from '@/shared/panes/pane-moves'
+import { setTabProfile } from '@/shared/profile/tab-profile'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { asPhone } from '@/shared/ui/test-phone'
@@ -9534,6 +9535,8 @@ describe('the backup offer on leaving the entering place', () => {
   })
 
   it('takes the place of an Undo message, and its button makes the backup', async () => {
+    // A backup is made for the profile that the tab has open.
+    setTabProfile({ id: 'real', file: 'real.db' })
     const user = userEvent.setup()
     render(<WithCommands />)
     await user.type(quickLine(), '/taxi 20{Enter}')

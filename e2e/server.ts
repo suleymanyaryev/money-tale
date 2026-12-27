@@ -20,19 +20,22 @@ export interface AppServer {
   url: string
   /** Makes browsers see a new release the next time they check. */
   release(): void
+  /** Lets a browser keep a page whole for Back, which a page served with `no-store` is not. */
+  letPagesBeKept(): void
   /** Stops answering, as if the connection or the host were gone. */
   stop(): Promise<void>
 }
 
 async function startServer(): Promise<AppServer> {
   let version = 1
+  let caching = 'no-store'
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
     const path = normalize(new URL(request.url!, 'http://localhost').pathname)
     const send = (body: Buffer | string, file: string) =>
       response
         .writeHead(200, {
           'content-type': types[extname(file)] ?? 'application/octet-stream',
-          'cache-control': 'no-store',
+          'cache-control': caching,
         })
         .end(body)
     try {
@@ -57,6 +60,9 @@ async function startServer(): Promise<AppServer> {
     url: `http://${randomUUID()}.localhost:${(server.address() as AddressInfo).port}`,
     release: () => {
       version++
+    },
+    letPagesBeKept: () => {
+      caching = 'no-cache'
     },
     stop: () =>
       new Promise((resolve) => {
@@ -89,8 +95,31 @@ export const test = base.extend<{ app: AppServer }>({
 
 export { expect } from '@playwright/test'
 
-/** Answers the first start question with the main currency chosen already, and waits for Wallets. */
+/** Opening a profile starts the page over, so a step after it would race the reload without this. */
+async function enterProfile(page: Page) {
+  const reloaded = page.waitForEvent('load')
+  await page.keyboard.press('Enter')
+  await reloaded
+}
+
+/** Where there is no profile yet, one is asked for first. Enter takes the name that is filled in. */
+export async function createFirstProfile(page: Page) {
+  await expect(page.getByLabel('Name')).toBeFocused()
+  await enterProfile(page)
+}
+
+/** A new tab, or a restarted browser, starts at the profile choice. */
+export async function openMain(page: Page) {
+  await expect(page.getByRole('button', { name: 'Main', exact: true })).toBeFocused()
+  await enterProfile(page)
+}
+
+/**
+ * Makes the first profile, answers the first start question with the main currency chosen already,
+ * and waits for Wallets.
+ */
 export async function continueWithTmt(page: Page) {
+  await createFirstProfile(page)
   await page.getByRole('button', { name: 'Continue with TMT' }).click()
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
 }

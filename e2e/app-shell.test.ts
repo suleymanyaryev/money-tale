@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { prefix } from './keys'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, createFirstProfile, expect, openMain, test } from './server'
 
 const since = (page: Page) =>
   page.getByText('Stored on this device since').locator('xpath=following-sibling::span')
@@ -66,6 +66,7 @@ test('keeps data after the browser restarts', async ({ browserName, playwright, 
   context = await launch()
   page = context.pages()[0]!
   await page.goto(`${app.url}/settings`)
+  await openMain(page)
   await expect(page.getByLabel('Dark')).toBeChecked()
   await expect(since(page)).toHaveText(firstDate!)
   await context.close()
@@ -76,6 +77,8 @@ test('asks before updating and never interrupts typing', async ({ page, context,
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
   const other = await context.newPage()
+  await other.goto(`${app.url}/settings`)
+  await openMain(other)
   await openSettings(other, app.url)
   await page.reload()
   await other.reload()
@@ -106,6 +109,8 @@ test('shares changes between open tabs', async ({ page, context, app }) => {
   await start(page, app.url)
   await openSettings(page, app.url)
   const other = await context.newPage()
+  await other.goto(`${app.url}/settings`)
+  await openMain(other)
   await openSettings(other, app.url)
   await chooseTheme(page, 'Dark')
   await expect(html(other)).toHaveAttribute('data-theme', 'dark')
@@ -116,6 +121,7 @@ test('shares changes between open tabs', async ({ page, context, app }) => {
 
 test('works by keyboard alone', async ({ page, app }) => {
   await page.goto(app.url)
+  await createFirstProfile(page)
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page.getByText('No wallets yet')).toBeVisible()

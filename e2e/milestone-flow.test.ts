@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, expect, openMain, test } from './server'
 
 const order = (page: Page) => page.getByRole('list').getByRole('button').allTextContents()
 
@@ -15,7 +15,7 @@ test('runs the whole milestone with no connection and keeps it after a restart',
   let context = await launch()
   let page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
   // Offline support is ready once the service worker is active, before anything is saved.
   await page.evaluate(() => navigator.serviceWorker.ready)
 
@@ -63,6 +63,7 @@ test('runs the whole milestone with no connection and keeps it after a restart',
   context = await launch()
   page = context.pages()[0]!
   await page.goto(`${app.url}/wallets`)
+  await openMain(page)
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeHidden()
   await expect(page.getByLabel('Total')).toHaveText('6,101.80 TMT')

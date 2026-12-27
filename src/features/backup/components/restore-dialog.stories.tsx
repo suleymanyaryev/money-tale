@@ -1,4 +1,4 @@
-import { expect, fn, screen, waitFor } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import type { RestoreCheck } from '../logic/restore-check'
 import { RestoreDialog } from './restore-dialog'
@@ -44,6 +44,7 @@ const meta = preview.meta({
     savesCopy: true,
     onCancel: fn(),
     onRestore: fn(),
+    onPassword: fn(() => Promise.resolve(false)),
   },
 })
 
@@ -123,5 +124,26 @@ export const RefusedOnAPhone = meta.story({
   globals: { viewport: { value: 'mobile1' } },
   play: async () => {
     await expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible()
+  },
+})
+
+const passwordField = () => screen.findByLabelText('Password of this backup')
+
+export const AsksPassword = meta.story({
+  args: { check: undefined },
+  play: async () => {
+    const field = await passwordField()
+    await waitFor(() => expect(field).toHaveFocus())
+  },
+})
+
+export const WrongPassword = meta.story({
+  args: { check: undefined },
+  play: async () => {
+    const field = await passwordField()
+    await waitFor(() => expect(field).toHaveFocus())
+    await userEvent.type(field, 'sesame{Enter}')
+    await expect(await screen.findByText('Wrong password')).toBeVisible()
+    await expect(field).toHaveFocus()
   },
 })

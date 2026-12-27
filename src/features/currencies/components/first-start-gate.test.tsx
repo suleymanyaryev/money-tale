@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setTabProfile } from '@/shared/profile/tab-profile'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { FirstStartGate } from './first-start-gate'
 
@@ -19,8 +20,12 @@ vi.mock('@/db/backup', () => ({
 }))
 const downloadFile = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
+const exitProfile = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/profiles', () => ({ exitProfile }))
 
 beforeEach(() => {
+  // The first start question is inside an open profile, which a restore reads.
+  setTabProfile({ id: 'real', file: 'real.db' })
   stored.rows = []
   setMainCurrency.mockReset().mockResolvedValue()
   restoreBackup.mockReset().mockImplementation(() => {
@@ -83,6 +88,13 @@ describe('FirstStartGate', () => {
   it('says the main currency is locked after the first transaction', () => {
     renderGate()
     expect(screen.getByText(/locked after your first transaction/)).toBeTruthy()
+  })
+
+  it('leaves the profile without an answer', () => {
+    renderGate()
+    fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
+    expect(setMainCurrency).not.toHaveBeenCalled()
   })
 
   it('saves TMT when nothing else is chosen', async () => {
@@ -166,6 +178,7 @@ describe('a backup at the first start', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(restoreBackup).toHaveBeenCalledOnce()
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Backup restored.'))
     expect(downloadFile).not.toHaveBeenCalled()
     expect(setMainCurrency).not.toHaveBeenCalled()
     // As the live query does once the restore is written.

@@ -33,7 +33,7 @@ test('saves people and tags from the quick line and merges people with no connec
   )
   const page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByRole('heading', { name: 'Choose your main currency' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()

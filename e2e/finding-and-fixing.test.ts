@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { prefix } from './keys'
-import { expect, test } from './server'
+import { createFirstProfile, expect, test } from './server'
 
 const quickLine = (page: Page) => page.getByLabel('Quick line')
 const list = (page: Page) => page.getByRole('region', { name: 'Transactions', exact: true })
@@ -26,13 +26,14 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   )
   const page = context.pages()[0]!
   await page.goto(app.url)
-  await expect(page.getByLabel(/^TMT/)).toBeFocused()
+  await expect(page.getByLabel('Name')).toBeFocused()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
   await page.goto(app.url)
 
+  await createFirstProfile(page)
   await expect(page.getByLabel(/^TMT/)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()

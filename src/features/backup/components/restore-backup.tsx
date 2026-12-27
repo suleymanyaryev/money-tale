@@ -1,5 +1,5 @@
 import { useRestore } from '../stores/restore'
-import { cancelRestore, confirmRestore } from '../utils/answer-restore'
+import { answerPassword, cancelRestore, confirmRestore } from '../utils/answer-restore'
 import { RestoreDialog } from './restore-dialog'
 
 export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
@@ -13,7 +13,8 @@ export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
       check={check}
       savesCopy={savesCopy}
       onCancel={cancelRestore}
-      onRestore={() => check.ok && void confirmRestore(check.backup, onRestored)}
+      onRestore={() => check?.ok && void confirmRestore(check.backup, onRestored)}
+      onPassword={answerPassword}
     />
   )
 }

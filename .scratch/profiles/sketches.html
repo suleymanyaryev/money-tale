@@ -1,0 +1,1828 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Profiles: sketches to pick from</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Money Tale brand tokens. Font: Onest (Google Fonts, open licence). */
+      /* color-scheme makes native inputs and scrollbars match */
+      :root {
+        color-scheme: light;
+        --color-bg: #F6EFE1;
+        --color-bg-tint: #EEE4D0;
+        --color-bg-sunk: #EEE4D0; /* behind the cards in the list pane */
+        --color-card: #FDF8EE;
+        --color-line: #DDCDB2;
+        --color-field-border: #B89FA2;
+        --color-text: #2B1530;
+        --color-text-muted: #6B5468;
+        --color-action: #EC5C12; /* main button, current tab, focus */
+        --color-on-action: #2B1530; /* text on orange is ink, not white */
+        --color-link: #B33D08;
+        --color-action-hover: #F2722F;
+        --color-action-pressed: #E4580F;
+        --color-income: var(--color-success-text);
+        --color-attention: var(--color-warning); /* a scanned line that needs a check */
+        --color-on-attention: var(--color-on-warning);
+
+        /* status: solid, text on solid, text, soft background, border */
+        --color-info: #1D5C9E;
+        --color-on-info: #FFFBF2;
+        --color-info-text: #1D5C9E;
+        --color-info-soft: #E1E7E7;
+        --color-info-border: #9CB9CE;
+        --color-success: #0B6B57;
+        --color-on-success: #FFFBF2;
+        --color-success-text: #0B6B57;
+        --color-success-soft: #DBEADA;
+        --color-success-border: #8BC2A9;
+        --color-warning: #FFB224;
+        --color-on-warning: #2B1530;
+        --color-warning-text: #7A4B00;
+        --color-warning-soft: #FDE8BA;
+        --color-warning-border: #E3B04D;
+        --color-error: #B3203A;
+        --color-on-error: #FFFBF2;
+        --color-error-text: #B3203A;
+        --color-error-soft: #F9DDD7;
+        --color-error-border: #E19CA0;
+
+        /* category colours: the icon is light on them */
+        --color-cat-on: #FFFBF2;
+        --color-cat-green: #3B7A3A;
+        --color-cat-teal: #1C6F6F;
+        --color-cat-blue: #2F6FA8;
+        --color-cat-indigo: #4B55A8;
+        --color-cat-purple: #7A4B9E;
+        --color-cat-pink: #B03A74;
+        --color-cat-red: #B0333F;
+        --color-cat-orange: #C2500F;
+        --color-cat-amber: #875C00;
+        --color-cat-brown: #7A4B2E;
+        --color-cat-slate: #566273;
+
+        --font: Onest, Arial, sans-serif;
+        --row-height: 32px; /* tables on web and desktop */
+        --row-height-touch: 44px; /* phone */
+        --radius: 6px;
+      }
+      /* Dark: gray with a slight plum tint, so it stays on brand without a purple background. */
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --color-bg: #1C1A1E;
+        --color-bg-tint: #272429;
+        --color-bg-sunk: #161518;
+        --color-card: #272429;
+        --color-line: #3B373E;
+        --color-field-border: #7F7884;
+        --color-text: #F1EBE2;
+        --color-text-muted: #B5ADB4;
+        --color-link: #FF9A5C;
+        --color-action-hover: #F57A3A;
+        --color-info: #8CC0F0;
+        --color-on-info: #2B1530;
+        --color-info-text: #9CCBF5;
+        --color-info-soft: #22303F;
+        --color-info-border: #4A6C8C;
+        --color-success: #7FD6B8;
+        --color-on-success: #2B1530;
+        --color-success-text: #7FD6B8;
+        --color-success-soft: #1F352F;
+        --color-success-border: #3D7A6B;
+        --color-warning: #FFB224;
+        --color-on-warning: #2B1530;
+        --color-warning-text: #FFCB66;
+        --color-warning-soft: #3E3018;
+        --color-warning-border: #8F6926;
+        --color-error: #FF95A3;
+        --color-on-error: #2B1530;
+        --color-error-text: #FFADB8;
+        --color-error-soft: #47262E;
+        --color-error-border: #9C4A58;
+
+        /* category colours: the icon is dark on them */
+        --color-cat-on: #1C1A1E;
+        --color-cat-green: #8CCB86;
+        --color-cat-teal: #7FD0CC;
+        --color-cat-blue: #8CC0F0;
+        --color-cat-indigo: #A9B1F5;
+        --color-cat-purple: #CFA6EE;
+        --color-cat-pink: #F59AC6;
+        --color-cat-red: #FF95A3;
+        --color-cat-orange: #FF9A5C;
+        --color-cat-amber: #F0BF55;
+        --color-cat-brown: #D3A78A;
+        --color-cat-slate: #B3BECC;
+      }
+
+      /* Follows the system unless data-theme is set to light or dark. */
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --color-bg: #1C1A1E;
+          --color-bg-tint: #272429;
+          --color-bg-sunk: #161518;
+          --color-card: #272429;
+          --color-line: #3B373E;
+          --color-field-border: #7F7884;
+          --color-text: #F1EBE2;
+          --color-text-muted: #B5ADB4;
+          --color-link: #FF9A5C;
+          --color-action-hover: #F57A3A;
+          --color-info: #8CC0F0;
+          --color-on-info: #2B1530;
+          --color-info-text: #9CCBF5;
+          --color-info-soft: #22303F;
+          --color-info-border: #4A6C8C;
+          --color-success: #7FD6B8;
+          --color-on-success: #2B1530;
+          --color-success-text: #7FD6B8;
+          --color-success-soft: #1F352F;
+          --color-success-border: #3D7A6B;
+          --color-warning: #FFB224;
+          --color-on-warning: #2B1530;
+          --color-warning-text: #FFCB66;
+          --color-warning-soft: #3E3018;
+          --color-warning-border: #8F6926;
+          --color-error: #FF95A3;
+          --color-on-error: #2B1530;
+          --color-error-text: #FFADB8;
+          --color-error-soft: #47262E;
+          --color-error-border: #9C4A58;
+
+          /* category colours: the icon is dark on them */
+          --color-cat-on: #1C1A1E;
+          --color-cat-green: #8CCB86;
+          --color-cat-teal: #7FD0CC;
+          --color-cat-blue: #8CC0F0;
+          --color-cat-indigo: #A9B1F5;
+          --color-cat-purple: #CFA6EE;
+          --color-cat-pink: #F59AC6;
+          --color-cat-red: #FF95A3;
+          --color-cat-orange: #FF9A5C;
+          --color-cat-amber: #F0BF55;
+          --color-cat-brown: #D3A78A;
+          --color-cat-slate: #B3BECC;
+        }
+      }
+
+      body {
+        background: var(--color-bg);
+        color: var(--color-text);
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.4;
+      }
+      .amount {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 28px 32px 80px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 44px 0 4px;
+        padding-top: 20px;
+        border-top: 1px solid var(--color-line);
+      }
+      .lead {
+        color: var(--color-text-muted);
+        margin: 0 0 16px;
+        max-width: 760px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        justify-content: space-between;
+      }
+      .opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      .opt {
+        display: grid;
+        gap: 8px;
+      }
+      .opt > header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        max-width: 560px;
+      }
+      .chip {
+        background: var(--color-text);
+        color: var(--color-bg);
+        font-weight: 700;
+        border-radius: 4px;
+        padding: 1px 8px;
+      }
+      .opt > header span {
+        color: var(--color-text-muted);
+        font-size: 13.5px;
+      }
+      .frames {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .frame {
+        position: relative;
+        background: var(--color-bg);
+        border: 1px solid var(--color-line);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 1px 0 var(--color-line);
+      }
+      .cap {
+        font-size: 12px;
+        color: var(--color-text-muted);
+        margin: 0 0 4px;
+      }
+      .screen {
+        width: 340px;
+        min-height: 400px;
+        padding: 28px 22px;
+        display: grid;
+        align-content: start;
+        gap: 14px;
+      }
+      .logo {
+        font-weight: 800;
+        letter-spacing: -0.2px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .logo i {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--color-action);
+        display: inline-block;
+      }
+      .screen h3 {
+        font-size: 18px;
+        margin: 6px 0 0;
+      }
+      .muted {
+        color: var(--color-text-muted);
+      }
+      .small {
+        font-size: 13px;
+      }
+      svg.i {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .list {
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius);
+        display: grid;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 6px 0 12px;
+        border-top: 1px solid var(--color-line);
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      .row b {
+        font-weight: 600;
+      }
+      .row .sp {
+        flex: 1;
+      }
+      .row.focus {
+        outline: 2px solid var(--color-action);
+        outline-offset: -2px;
+        border-radius: var(--radius);
+      }
+      .row.open {
+        display: grid;
+        gap: 8px;
+        padding: 10px 12px;
+      }
+      .row.open .line {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .icon {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-content: center;
+        border-radius: var(--radius);
+        color: var(--color-text-muted);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-field-border);
+        border-radius: var(--radius);
+        background: var(--color-card);
+        white-space: nowrap;
+        font: inherit;
+        color: inherit;
+      }
+      .btn.primary {
+        background: var(--color-action);
+        border-color: var(--color-action);
+        color: var(--color-on-action);
+        font-weight: 600;
+      }
+      .btn.danger {
+        background: var(--color-error);
+        border-color: var(--color-error);
+        color: var(--color-on-error);
+        font-weight: 600;
+      }
+      .btn.ghost {
+        border-color: transparent;
+        background: none;
+        color: var(--color-link);
+        padding: 0 4px;
+      }
+      .field {
+        display: grid;
+        gap: 4px;
+      }
+      .field label {
+        font-size: 13px;
+        color: var(--color-text-muted);
+      }
+      .input {
+        min-height: 32px;
+        border: 1px solid var(--color-field-border);
+        border-radius: var(--radius);
+        background: var(--color-card);
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        flex: 1;
+        min-width: 0;
+      }
+      .input.focus {
+        outline: 2px solid var(--color-action);
+        outline-offset: 1px;
+      }
+      .input.bad {
+        border-color: var(--color-error);
+      }
+      .err {
+        color: var(--color-error-text);
+        font-size: 13px;
+      }
+      .warn {
+        background: var(--color-warning-soft);
+        border: 1px solid var(--color-warning-border);
+        color: var(--color-warning-text);
+        border-radius: var(--radius);
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+      .veil {
+        position: absolute;
+        inset: 0;
+        background: rgb(0 0 0/0.38);
+        display: grid;
+        place-content: center;
+      }
+      .dialog {
+        width: 290px;
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: 10px;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        box-shadow: 0 12px 32px rgb(0 0 0/0.25);
+      }
+      .dialog h4 {
+        margin: 0;
+        font-size: 16px;
+      }
+      .end {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .tile {
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: 10px;
+        padding: 14px 6px 10px;
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        position: relative;
+        text-align: center;
+      }
+      .tile.focus {
+        outline: 2px solid var(--color-action);
+      }
+      .av {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: grid;
+        place-content: center;
+        font-weight: 700;
+        font-size: 20px;
+        color: var(--color-cat-on);
+      }
+      .tile .lk {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        color: var(--color-text-muted);
+      }
+      .tile.new {
+        border-style: dashed;
+        color: var(--color-text-muted);
+        align-content: center;
+      }
+      .check {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .box {
+        width: 16px;
+        height: 16px;
+        border: 1px solid var(--color-field-border);
+        border-radius: 4px;
+        background: var(--color-card);
+        display: grid;
+        place-content: center;
+        font-size: 12px;
+        line-height: 1;
+      }
+      .box.on {
+        background: var(--color-action);
+        border-color: var(--color-action);
+        color: var(--color-on-action);
+      }
+      /* sidebar */
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 14px 10px;
+        border-right: 1px solid var(--color-line);
+        height: 400px;
+        width: 204px;
+      }
+      .side.folded {
+        width: 52px;
+        align-items: center;
+        padding: 14px 0;
+      }
+      .side ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 1px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: var(--radius);
+      }
+      .nav.cur {
+        background: var(--color-action);
+        color: var(--color-on-action);
+        font-weight: 600;
+      }
+      .nav.m {
+        color: var(--color-text-muted);
+      }
+      .side .bottom {
+        margin-top: auto;
+        display: grid;
+        gap: 1px;
+      }
+      .kbd {
+        margin-left: auto;
+        font-size: 11px;
+        border: 1px solid var(--color-line);
+        border-radius: 4px;
+        padding: 0 5px;
+        color: var(--color-text-muted);
+      }
+      .hl {
+        outline: 2px dashed var(--color-info);
+        outline-offset: 2px;
+        border-radius: var(--radius);
+      }
+      .sep {
+        border-top: 1px solid var(--color-line);
+        margin: 6px 0;
+      }
+      .dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--color-cat-teal);
+        color: var(--color-cat-on);
+        display: grid;
+        place-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        flex: none;
+      }
+      /* phone */
+      .phone {
+        width: 300px;
+        height: 520px;
+        display: flex;
+        flex-direction: column;
+      }
+      .phone .page {
+        flex: 1;
+        padding: 16px 14px;
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        overflow: hidden;
+      }
+      .phone h3 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .group {
+        background: var(--color-card);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius);
+      }
+      .group .row {
+        min-height: 48px;
+        padding: 0 12px;
+      }
+      .gt {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--color-text-muted);
+        margin: 0 0 -8px 2px;
+      }
+      .tabs {
+        display: flex;
+        border-top: 1px solid var(--color-line);
+        background: var(--color-card);
+      }
+      .tabs span {
+        flex: 1;
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+        padding: 7px 0;
+        font-size: 10px;
+        color: var(--color-text-muted);
+      }
+      .tabs span.cur {
+        color: var(--color-link);
+        font-weight: 600;
+      }
+      .pick {
+        margin-top: 40px;
+        padding: 14px 16px;
+        border: 1px solid var(--color-line);
+        border-radius: 10px;
+        background: var(--color-card);
+        max-width: 760px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div>
+        <h1>Profiles: sketches to pick from</h1>
+        <p class="lead">
+          Static pictures in the app's colours, not working screens. Pick one letter per section. A
+          dashed blue outline only marks the new part.
+        </p>
+      </div>
+      <span
+        class="btn"
+        onclick="
+          var d = document.documentElement
+          d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'
+        "
+        >Light / dark</span
+      >
+    </div>
+    <h2 style="border: 0; margin-top: 12px">1. Profile choice</h2>
+    <p class="lead">The first screen of every new tab. A lock marks a profile with a password.</p>
+    <div class="opts">
+      <section class="opt">
+        <header>
+          <b class="chip">A</b
+          ><span>One list. The password is asked inside the chosen row; Escape closes it.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">Resting, last opened has the focus</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row focus">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Real</b
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect width="18" height="11" x="3" y="11" rx="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg
+                    ><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Testing</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">“Real” chosen, wrong password typed</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row open focus">
+                    <div class="line">
+                      <b>Real</b
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <rect width="18" height="11" x="3" y="11" rx="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    </div>
+                    <div class="line">
+                      <div class="input focus bad">••••••••</div>
+                      <span class="btn primary">Open</span>
+                    </div>
+                    <div class="err">Wrong password. Nothing was opened.</div>
+                  </div>
+                  <div class="row">
+                    <b>Testing</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">B</b><span>One list. The password is asked in a dialog over it.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">“Real” chosen, wrong password typed</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row focus">
+                    <b>Real</b
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect width="18" height="11" x="3" y="11" rx="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg
+                    ><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Testing</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+                <div class="veil">
+                  <div class="dialog">
+                    <h4>Open “Real”</h4>
+                    <div class="field">
+                      <label>Password</label>
+                      <div class="input focus bad">••••••••</div>
+                      <div class="err">Wrong password. Nothing was opened.</div>
+                    </div>
+                    <div class="end">
+                      <span class="btn">Cancel</span><span class="btn primary">Open</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">C</b
+          ><span
+            >Tiles with a coloured letter, like choosing a person on a shared computer. A chosen
+            profile with a password takes the whole screen.</span
+          >
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">Resting</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="tiles">
+                  <div class="tile focus">
+                    <span class="av" style="background: var(--color-cat-teal)">M</span><b>Main</b>
+                  </div>
+                  <div class="tile">
+                    <span class="lk"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <rect width="18" height="11" x="3" y="11" rx="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg></span
+                    ><span class="av" style="background: var(--color-cat-purple)">R</span
+                    ><b>Real</b>
+                  </div>
+                  <div class="tile">
+                    <span class="av" style="background: var(--color-cat-amber)">T</span
+                    ><b>Testing</b>
+                  </div>
+                  <div class="tile new">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" /></svg
+                    ><span class="small">New profile</span>
+                  </div>
+                </div>
+                <p class="muted small">
+                  Rename and delete: right click or long press on a profile.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">“Real” chosen, wrong password typed</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <div style="display: grid; justify-items: center; gap: 10px; margin-top: 8px">
+                  <span
+                    class="av"
+                    style="
+                      background: var(--color-cat-purple);
+                      width: 64px;
+                      height: 64px;
+                      font-size: 26px;
+                    "
+                    >R</span
+                  ><b style="font-size: 17px">Real</b>
+                  <div style="display: flex; gap: 8px; width: 100%">
+                    <div class="input focus bad">••••••••</div>
+                    <span class="btn primary">Open</span>
+                  </div>
+                  <div class="err">Wrong password. Nothing was opened.</div>
+                  <span class="btn ghost">Other profiles</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <h2>2. New profile</h2>
+    <p class="lead">
+      Name required, password optional and typed twice, with the warning before the profile is made.
+    </p>
+    <div class="opts">
+      <section class="opt">
+        <header>
+          <b class="chip">D</b
+          ><span
+            >All fields at once. The warning is always there; the password fields can stay
+            empty.</span
+          >
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">New profile</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>New profile</h3>
+                <div class="field">
+                  <label>Name</label>
+                  <div class="input focus">Real</div>
+                </div>
+                <div class="field">
+                  <label>Password (optional)</label>
+                  <div class="input">••••••</div>
+                </div>
+                <div class="field">
+                  <label>Password again</label>
+                  <div class="input">••••••</div>
+                </div>
+                <div class="warn">
+                  <b>A forgotten password loses the data.</b> There is no way back in except a
+                  backup.
+                </div>
+                <div class="end">
+                  <span class="btn">Cancel</span><span class="btn primary">Create</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">E</b
+          ><span
+            >Only the name at first. Ticking the box shows the password fields and the
+            warning.</span
+          >
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">Without a password</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>New profile</h3>
+                <div class="field">
+                  <label>Name</label>
+                  <div class="input focus">Testing</div>
+                </div>
+                <div class="check"><span class="box"></span>Protect with a password</div>
+                <div class="end">
+                  <span class="btn">Cancel</span><span class="btn primary">Create</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">Box ticked</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>New profile</h3>
+                <div class="field">
+                  <label>Name</label>
+                  <div class="input">Real</div>
+                </div>
+                <div class="check"><span class="box on">✓</span>Protect with a password</div>
+                <div class="field">
+                  <label>Password</label>
+                  <div class="input focus">••••••</div>
+                </div>
+                <div class="field">
+                  <label>Password again</label>
+                  <div class="input">••••••</div>
+                </div>
+                <div class="warn">
+                  <b>A forgotten password loses the data.</b> There is no way back in except a
+                  backup.
+                </div>
+                <div class="end">
+                  <span class="btn">Cancel</span><span class="btn primary">Create</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <h2>3. Rename and delete</h2>
+    <p class="lead">Only on the profile choice. One proposal; say what to change.</p>
+    <div class="opts">
+      <section class="opt">
+        <header>
+          <b class="chip">F</b
+          ><span
+            >Shown with list A. “⋯” opens Rename and Delete. Rename edits the name in the row;
+            Delete asks for the name.</span
+          >
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">The row menu</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row focus">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Real</b
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect width="18" height="11" x="3" y="11" rx="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg
+                    ><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Testing</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+                <div
+                  style="
+                    position: absolute;
+                    right: 26px;
+                    top: 226px;
+                    background: var(--color-card);
+                    border: 1px solid var(--color-line);
+                    border-radius: var(--radius);
+                    box-shadow: 0 8px 20px rgb(0 0 0/0.2);
+                    padding: 4px;
+                    display: grid;
+                    min-width: 120px;
+                  "
+                >
+                  <span class="nav">Rename</span
+                  ><span class="nav" style="color: var(--color-error-text)">Delete…</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">Rename, in the row</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Real</b
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect width="18" height="11" x="3" y="11" rx="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg
+                    ><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <div class="input focus">Testing 2</div>
+                    <span class="btn primary">Save</span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">Delete, typed confirmation</p>
+            <div class="frame">
+              <div class="screen">
+                <div class="logo"><i></i>Money Tale</div>
+                <h3>Choose a profile</h3>
+                <div class="list">
+                  <div class="row focus">
+                    <b>Main</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Real</b
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect width="18" height="11" x="3" y="11" rx="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg
+                    ><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <b>Testing</b><span class="sp"></span
+                    ><span class="icon"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="19" cy="12" r="1" /></svg
+                    ></span>
+                  </div>
+                </div>
+                <div>
+                  <span class="btn ghost"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    New profile</span
+                  >
+                </div>
+                <div class="veil">
+                  <div class="dialog">
+                    <h4>Delete “Testing”?</h4>
+                    <p class="small" style="margin: 0">
+                      Everything in this profile is deleted from this device. This cannot be undone.
+                    </p>
+                    <div class="field">
+                      <label>Type <b>Testing</b> to confirm</label>
+                      <div class="input focus">Testi</div>
+                    </div>
+                    <div class="end">
+                      <span class="btn">Cancel</span
+                      ><span class="btn danger" style="opacity: 0.5">Delete</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <h2>4. “Exit” in the sidebar</h2>
+    <p class="lead">Desktop. Each shown unfolded and folded.</p>
+    <div class="opts">
+      <section class="opt">
+        <header>
+          <b class="chip">G</b
+          ><span>First row of the bottom block: the name, and “Exit” at its right.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">unfolded</p>
+            <div class="frame" style="display: flex">
+              <div class="side">
+                <div class="logo"><i></i>Money Tale</div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Transactions
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav hl">
+                    <span class="dot">R</span><b>Real</b
+                    ><span
+                      class="kbd"
+                      style="
+                        display: flex;
+                        gap: 4px;
+                        align-items: center;
+                        border: 0;
+                        font-size: 13px;
+                        color: var(--color-link);
+                      "
+                      >Exit
+                      <svg class="i" viewBox="0 0 24 24">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <path d="m16 17 5-5-5-5" />
+                        <path d="M21 12H9" /></svg
+                    ></span>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" /></svg
+                    >Fold sidebar
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg
+                    >Go by key<span class="kbd">⌃B</span>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands<span class="kbd">⌘K</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">folded</p>
+            <div class="frame" style="display: flex">
+              <div class="side folded">
+                <div class="logo"><i></i></div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      />
+                    </svg>
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav hl" title="Exit Real">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <path d="m16 17 5-5-5-5" />
+                      <path d="M21 12H9" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">H</b
+          ><span>Under the logo, at the top: the profile is where you are. “Exit” beside it.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">unfolded</p>
+            <div class="frame" style="display: flex">
+              <div class="side">
+                <div class="logo"><i></i>Money Tale</div>
+                <div class="nav hl" style="border: 1px solid var(--color-line)">
+                  <span class="dot">R</span><b>Real</b
+                  ><span style="margin-left: auto; color: var(--color-text-muted)"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <path d="m16 17 5-5-5-5" />
+                      <path d="M21 12H9" /></svg
+                  ></span>
+                </div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Transactions
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" /></svg
+                    >Fold sidebar
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg
+                    >Go by key<span class="kbd">⌃B</span>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands<span class="kbd">⌘K</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">folded</p>
+            <div class="frame" style="display: flex">
+              <div class="side folded">
+                <div class="logo"><i></i></div>
+                <div class="nav hl"><span class="dot">R</span></div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      />
+                    </svg>
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">J</b
+          ><span>Last row at the very bottom, under a line: one button, “Exit Real”.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">unfolded</p>
+            <div class="frame" style="display: flex">
+              <div class="side">
+                <div class="logo"><i></i>Money Tale</div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Transactions
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" /></svg
+                    >Fold sidebar
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg
+                    >Go by key<span class="kbd">⌃B</span>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands<span class="kbd">⌘K</span>
+                  </div>
+                  <div class="sep"></div>
+                  <div class="nav hl">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <path d="m16 17 5-5-5-5" />
+                      <path d="M21 12H9" /></svg
+                    ><span>Exit <b>Real</b></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="cap">folded</p>
+            <div class="frame" style="display: flex">
+              <div class="side folded">
+                <div class="logo"><i></i></div>
+                <ul>
+                  <li class="nav cur">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" />
+                    </svg>
+                  </li>
+                  <li class="nav">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      />
+                    </svg>
+                  </li>
+                </ul>
+                <div class="bottom">
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="m11 17-5-5 5-5" />
+                      <path d="m18 17-5-5 5-5" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+                    </svg>
+                  </div>
+                  <div class="nav m">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  </div>
+                  <div class="sep" style="width: 32px"></div>
+                  <div class="nav hl">
+                    <svg class="i" viewBox="0 0 24 24">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <path d="m16 17 5-5-5-5" />
+                      <path d="M21 12H9" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <h2>5. “Exit” on the phone</h2>
+    <p class="lead">
+      The phone has a bottom tab bar and no menu. “Exit profile” is also a command in the palette in
+      every option.
+    </p>
+    <div class="opts">
+      <section class="opt">
+        <header><b class="chip">K</b><span>First thing on the Settings page.</span></header>
+        <div class="frames">
+          <div>
+            <p class="cap">Settings</p>
+            <div class="frame">
+              <div class="phone">
+                <div class="page">
+                  <h3>Settings</h3>
+                  <div class="group hl">
+                    <div class="row">
+                      <span class="dot">R</span><b>Real</b><span class="sp"></span
+                      ><span class="btn"
+                        ><svg class="i" viewBox="0 0 24 24">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <path d="m16 17 5-5-5-5" />
+                          <path d="M21 12H9" />
+                        </svg>
+                        Exit</span
+                      >
+                    </div>
+                  </div>
+                  <p class="gt">Look</p>
+                  <div class="group">
+                    <div class="row">
+                      Theme<span class="sp"></span><span class="muted">System</span>
+                    </div>
+                  </div>
+                  <p class="gt">Backup</p>
+                  <div class="group">
+                    <div class="row">Back up now</div>
+                    <div class="row">
+                      Remind me every<span class="sp"></span><span class="muted">7 days</span>
+                    </div>
+                    <div class="row">Restore a backup</div>
+                  </div>
+                </div>
+                <div class="tabs">
+                  <span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Entries</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21a8 8 0 0 1 16 0" /></svg
+                    >Debts</span
+                  ><span class="cur"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">L</b><span>Last group of the Settings page, titled “Profile”.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">Settings, scrolled to the end</p>
+            <div class="frame">
+              <div class="phone">
+                <div class="page">
+                  <p class="gt">Look</p>
+                  <div class="group">
+                    <div class="row">
+                      Theme<span class="sp"></span><span class="muted">System</span>
+                    </div>
+                  </div>
+                  <p class="gt">Backup</p>
+                  <div class="group">
+                    <div class="row">Back up now</div>
+                    <div class="row">
+                      Remind me every<span class="sp"></span><span class="muted">7 days</span>
+                    </div>
+                    <div class="row">Restore a backup</div>
+                  </div>
+                  <p class="gt">Profile</p>
+                  <div class="group hl">
+                    <div class="row">
+                      <span class="dot">R</span><b>Real</b><span class="sp"></span
+                      ><span class="btn"
+                        ><svg class="i" viewBox="0 0 24 24">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <path d="m16 17 5-5-5-5" />
+                          <path d="M21 12H9" />
+                        </svg>
+                        Exit</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div class="tabs">
+                  <span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Entries</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21a8 8 0 0 1 16 0" /></svg
+                    >Debts</span
+                  ><span class="cur"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="opt">
+        <header>
+          <b class="chip">M</b
+          ><span>In the page title of every page: the name at the right opens “Exit”.</span>
+        </header>
+        <div class="frames">
+          <div>
+            <p class="cap">Any page</p>
+            <div class="frame">
+              <div class="phone">
+                <div class="page">
+                  <div style="display: flex; align-items: center">
+                    <h3>Settings</h3>
+                    <span class="sp" style="flex: 1"></span
+                    ><span class="btn hl" style="border-radius: 999px"
+                      ><span class="dot">R</span>Real
+                      <svg class="i" viewBox="0 0 24 24">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <path d="m16 17 5-5-5-5" />
+                        <path d="M21 12H9" /></svg
+                    ></span>
+                  </div>
+                  <p class="gt">Look</p>
+                  <div class="group">
+                    <div class="row">
+                      Theme<span class="sp"></span><span class="muted">System</span>
+                    </div>
+                  </div>
+                  <p class="gt">Backup</p>
+                  <div class="group">
+                    <div class="row">Back up now</div>
+                    <div class="row">
+                      Remind me every<span class="sp"></span><span class="muted">7 days</span>
+                    </div>
+                    <div class="row">Restore a backup</div>
+                  </div>
+                </div>
+                <div class="tabs">
+                  <span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path d="M3 6h18" />
+                      <path d="M3 12h18" />
+                      <path d="M3 18h18" /></svg
+                    >Entries</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M16 12h2" /></svg
+                    >Wallets</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21a8 8 0 0 1 16 0" /></svg
+                    >Debts</span
+                  ><span class="cur"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+                      /></svg
+                    >Settings</span
+                  ><span class=""
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m21 21-4.3-4.3" /></svg
+                    >Commands</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="pick"><b>Answer like:</b> 1 A, 2 E, 3 yes, 4 G, 5 K</div>
+  </body>
+</html>

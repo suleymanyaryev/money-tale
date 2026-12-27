@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 
 interface TextFieldProps extends ComponentProps<'input'> {
-  label: string
+  label: ReactNode
   /** For a field in a row that has no room for it. A screen reader still says it. */
   hideLabel?: boolean
   /** Why the value was refused. Shown under the field. */

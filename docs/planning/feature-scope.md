@@ -23,7 +23,8 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Search, edit, delete, change many at once | Automatic backup, a password on the backup |
 | Price history | Saved reports and the other report extras |
 | Reports | The desktop, iOS and Android apps |
-| Backup, restore, CSV export | Profiles, each with an optional password |
+| Backup, restore, CSV export | |
+| Profiles, each with an optional password | |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
@@ -693,8 +694,6 @@ Data settings travel in a backup and are restored. Device settings stay on the d
 
 ## Profiles
 
-Not in version 1.
-
 Stories:
 
 - I can keep separate sets of data on one device, such as my real money and a copy for trying things out.
@@ -703,21 +702,23 @@ Stories:
 
 Rules:
 
-- A **Profile** is one separate set of data: its own wallets, transactions, lists and settings. Profiles share nothing.
-- When the app opens, it shows the profiles to choose from. When there is none, it asks to create one.
-- A new profile takes a name, which is required, and a password, which is optional. Nothing else is asked.
+- A **Profile** is one separate set of data: its own wallets, transactions, lists and settings, also its **Device settings**. Profiles share nothing.
+- When the app opens, it shows the **Profile choice**, with the last opened profile ready to open. When there is no profile, it asks to create one. The profile choice has the theme last used on the device.
+- A new profile takes a name, which is required, and a password, which is optional. Nothing else is asked. The name of the first profile is filled in as "Main" and can be changed.
+- Two profiles cannot have the same name. Capital letters and spaces around the name make no difference.
 - After a profile is created the app opens as on a first start: it asks for the main currency or a backup to restore.
 - Data entered before profiles existed becomes a profile named "Main" with no password.
-- The password is typed twice and can be of any length. The app warns that a forgotten password loses the data: there is no way back in except a backup.
+- The password fields show only after "Protect with a password" is ticked. The password is typed twice and can be of any length, but not empty. The app warns that a forgotten password loses the data: there is no way back in except a backup.
 - The data of a profile with a password is encrypted on the device at all times. The password only unlocks it while the profile is open. It is a guard against someone at the laptop, also one who looks into the browser's storage.
-- Choosing a profile with a password asks for the password. A wrong one opens nothing.
+- Choosing a profile with a password asks for the password in its row. A wrong one opens nothing and shows a message. There is no limit on tries.
 - A password cannot be added, changed or removed later. To protect existing data, create a new profile with a password, restore a backup into it, and delete the old profile.
-- Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the choice of profiles. A tab that the browser reopens may come back unlocked; "Exit" is the sure way to lock.
-- "Exit" closes the profile and goes back to the choice of profiles, in every tab that has this profile open.
+- Refreshing the page comes back into the open profile without asking for the password. A new tab starts at the profile choice, and after a profile is chosen it opens at the address the tab was given. A tab that the browser reopens or duplicates may come back unlocked; **Exit** is the sure way to lock.
+- **Exit** closes the profile and goes back to the profile choice, in every tab that has this profile open. It is the last row of the sidebar, the last group of Settings on the phone, a command, and a button on the first start question and on the screen that says the data could not be opened.
 - Two tabs can have different profiles open.
-- A profile is renamed and deleted where profiles are chosen, never from inside an open profile. Deleting asks for a typed confirmation.
+- A profile is renamed and deleted on the profile choice, never from inside an open profile. Neither asks for the password, so a profile with a forgotten password can still be deleted. Deleting asks to type the profile's name, and closes the profile in every tab that has it open.
 - The names of the profiles are shown to anyone who opens the app. Only what is inside is protected.
-- The backup of a profile with a password is protected by the same password, also the **Safety copy**. Restoring such a file asks for its password. The backup of a profile without a password stays a readable file.
+- The backup of a profile with a password is a **Protected backup** with the same password, also the **Safety copy**. The backup of a profile without a password stays a readable file. The CSV export is always readable.
+- Any profile can restore any backup. Restoring a protected backup asks for its password every time. After the restore the data is protected, or not, as the profile it is now in.
 
 ## Later versions
 
@@ -730,7 +731,7 @@ None of these changes what version 1 stores; each only adds to it.
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
-| Profiles | Separate sets of data on one device, each with an optional password. See [Profiles](#profiles). After that: unlocking with a passkey, locking after some idle minutes, adding or changing a password. |
+| Profiles | Unlocking with a passkey, locking after some idle minutes, adding or changing a password on an existing profile. |
 | Backup | Automatic backup to a chosen folder, a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |

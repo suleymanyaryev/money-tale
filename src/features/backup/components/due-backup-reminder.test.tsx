@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setTabProfile } from '@/shared/profile/tab-profile'
 import { DueBackupReminder } from './due-backup-reminder'
 
 // The database cannot start under test.
@@ -24,6 +25,7 @@ const due = { days: null, changed: '1', lastBackupAt: at(1), createdAt: at(1), h
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(2026, 11, 20, 12))
+  setTabProfile({ id: 'real', file: 'real.db' })
   stored.reminder = due
   takeBackupData.mockReset().mockResolvedValue({ databaseVersion: 5, tables: {} })
   saveLastBackup.mockReset().mockImplementation((madeAt) => {

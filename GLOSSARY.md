@@ -116,16 +116,28 @@ A setting that belongs to the money data and travels with it in a backup, such a
 _Avoid_: Preference, option.
 
 **Device setting**:
-A setting that belongs to one device and never leaves it, such as the theme or the scanning key.
+A setting that belongs to one **Profile** on one device and never leaves that device, such as the theme or the scanning key.
 _Avoid_: Preference, local setting.
 
 **Profile**:
 One separate set of data on a device, with a name and an optional password. Profiles share nothing; a **Wallet** belongs to one profile.
 _Avoid_: Account, user, workspace
 
+**Profile choice**:
+The screen that lists the **Profiles** of the device, shown before any is open.
+_Avoid_: Login, lock screen, profile picker
+
+**Exit**:
+Closing the open **Profile** and going back to the **Profile choice**. A profile with a password then needs it again.
+_Avoid_: Lock, log out, sign out
+
 **Backup**:
 One file with all the money data as it was at one moment, the **Data settings** with it and no **Device setting**. Restoring it replaces everything; nothing is merged.
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot
+
+**Protected backup**:
+A **Backup** that needs a password to read, made by a **Profile** that has one.
+_Avoid_: Encrypted backup, locked backup
 
 **Safety copy**:
 The **Backup** of the current data that the app downloads just before it replaces that data, so that the replacing can be taken back.

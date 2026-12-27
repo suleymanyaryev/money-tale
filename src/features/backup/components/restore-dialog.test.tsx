@@ -27,9 +27,18 @@ const good: RestoreCheck = {
 }
 
 const dialog = () => screen.getByRole('dialog')
+const onPassword = () => Promise.resolve(false)
 
 it('shows what is in the file', () => {
-  render(<RestoreDialog check={good} savesCopy onCancel={vi.fn()} onRestore={vi.fn()} />)
+  render(
+    <RestoreDialog
+      check={good}
+      savesCopy
+      onCancel={vi.fn()}
+      onRestore={vi.fn()}
+      onPassword={onPassword}
+    />,
+  )
 
   expect(dialog().textContent).toContain('20 December 2026 at 18:42')
   expect(dialog().textContent).toContain('1,284')
@@ -53,6 +62,7 @@ it.each([
       savesCopy={false}
       onCancel={vi.fn()}
       onRestore={vi.fn()}
+      onPassword={onPassword}
     />,
   )
 
@@ -63,7 +73,7 @@ it.each([
 })
 
 // As the Settings group will use it: mounted only while a chosen file waits for an answer.
-function Chooser({ check, onRestore }: { check: RestoreCheck; onRestore: () => void }) {
+function Chooser({ check, onRestore }: { check?: RestoreCheck; onRestore: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -76,6 +86,7 @@ function Chooser({ check, onRestore }: { check: RestoreCheck; onRestore: () => v
           savesCopy
           onCancel={() => setOpen(false)}
           onRestore={onRestore}
+          onPassword={onPassword}
         />
       )}
     </>
@@ -85,7 +96,7 @@ function Chooser({ check, onRestore }: { check: RestoreCheck; onRestore: () => v
 const chooser = () => screen.getByRole('button', { name: 'Restore a backup' })
 const focused = (name: string) => screen.getByRole('button', { name }).matches(':focus')
 
-async function openByKeyboard(check: RestoreCheck, onRestore = vi.fn()) {
+async function openByKeyboard(check: RestoreCheck | undefined, onRestore = vi.fn()) {
   const user = userEvent.setup()
   render(<Chooser check={check} onRestore={onRestore} />)
   await user.tab()
@@ -136,8 +147,54 @@ it('closes a refusal with its button', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('asks a protected file for its password, and is left with Esc back to where it was', async () => {
+  const user = await openByKeyboard(undefined)
+  await waitFor(() =>
+    expect(screen.getByLabelText('Password of this backup').matches(':focus')).toBe(true),
+  )
+  expect(dialog().textContent).not.toContain('Restore replaces everything')
+
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(chooser().matches(':focus')).toBe(true))
+})
+
+// React hands an event up to what mounted the dialog, though the dialog is elsewhere on the page.
+it('does not submit a form that it is mounted in, as the first start screen has one', async () => {
+  const outer = vi.fn()
+  const asked = vi.fn(onPassword)
+  const user = userEvent.setup()
+  render(
+    <form onSubmit={outer}>
+      <RestoreDialog
+        check={undefined}
+        savesCopy
+        onCancel={vi.fn()}
+        onRestore={vi.fn()}
+        onPassword={asked}
+      />
+    </form>,
+  )
+  await waitFor(() =>
+    expect(screen.getByLabelText('Password of this backup').matches(':focus')).toBe(true),
+  )
+
+  await user.keyboard('sesame{Enter}')
+
+  await waitFor(() => expect(asked).toHaveBeenCalledWith('sesame'))
+  expect(outer).not.toHaveBeenCalled()
+})
+
 it('promises no safety copy when none is made', () => {
-  render(<RestoreDialog check={good} savesCopy={false} onCancel={vi.fn()} onRestore={vi.fn()} />)
+  render(
+    <RestoreDialog
+      check={good}
+      savesCopy={false}
+      onCancel={vi.fn()}
+      onRestore={vi.fn()}
+      onPassword={onPassword}
+    />,
+  )
 
   expect(dialog().textContent).toContain('Restore replaces everything')
   expect(dialog().textContent).not.toContain('safety copy')
@@ -152,7 +209,17 @@ const commands: Command[] = [
 function Behind({ open }: { open: boolean }) {
   useCommands(commands)
   useShortcutListener('/')
-  return open && <RestoreDialog check={good} savesCopy onCancel={vi.fn()} onRestore={vi.fn()} />
+  return (
+    open && (
+      <RestoreDialog
+        check={good}
+        savesCopy
+        onCancel={vi.fn()}
+        onRestore={vi.fn()}
+        onPassword={onPassword}
+      />
+    )
+  )
 }
 
 it('lets no shortcut act behind it, and lets them act again once it is gone', async () => {

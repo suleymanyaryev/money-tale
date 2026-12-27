@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { continueWithTmt, expect, test } from './server'
+import { continueWithTmt, expect, openMain, test } from './server'
 
 async function startWithDollarWallet(page: Page, url: string) {
   await page.goto(url)
@@ -114,6 +114,7 @@ test('totals the wallets at the rate valid today, also in another tab', async ({
 
   const other = await context.newPage()
   await other.goto(`${app.url}/wallets`)
+  await openMain(other)
   await expect(other.getByText('USD not included, no rate.')).toBeVisible()
   await other.getByRole('link', { name: 'Add a rate' }).click()
   const usd = other.getByRole('form', { name: 'USD rate' })
