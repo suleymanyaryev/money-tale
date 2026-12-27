@@ -1,10 +1,4 @@
-import {
-  noteAutomaticChange,
-  noteChange,
-  saveLastAutomaticBackup,
-  saveLastBackup,
-  takeBackupData,
-} from '@/db/backup'
+import { noteChange, saveLastAutomaticBackup, saveLastBackup, takeBackupData } from '@/db/backup'
 import { calendarDate } from '@/shared/date/calendar-date'
 import { saveFile } from '@/shared/download/save-file'
 import { attempt } from '@/shared/undo/undo-actions'
@@ -32,11 +26,8 @@ export async function saveBackup(
     )
   } finally {
     // Without a file, what had changed is still in none.
-    if (!saved && wasChanged) {
+    if (!saved && wasChanged && kind === 'manual') {
       await noteChange()
-    }
-    if (!saved && kind === 'automatic') {
-      await noteAutomaticChange()
     }
   }
   if (saved) {

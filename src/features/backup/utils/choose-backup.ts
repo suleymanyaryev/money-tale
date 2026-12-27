@@ -8,7 +8,15 @@ export function chooseBackup() {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = '.json,application/json'
-  input.addEventListener('change', () => void openBackup(input.files![0]!))
+  // WebKit forgets a field that only a script holds, and then never says which file was chosen. So
+  // it waits in the page.
+  input.hidden = true
+  document.body.append(input)
+  input.addEventListener('change', () => {
+    input.remove()
+    void openBackup(input.files![0]!)
+  })
+  input.addEventListener('cancel', () => input.remove())
   input.click()
 }
 

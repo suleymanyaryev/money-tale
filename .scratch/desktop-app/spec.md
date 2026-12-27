@@ -1,6 +1,6 @@
 # Desktop app: first version
 
-Status: ready-for-agent
+Status: resolved
 
 Issue: GitHub #63. Product rules: the section "Other apps and the server" of `docs/planning/feature-scope.md`, parts "Desktop app" to "Desktop app: the code". Decisions already made: `docs/adr/0006-the-desktop-app-keeps-the-database-in-the-webview.md` and `docs/adr/0005-navigation-keys-sit-behind-a-prefix.md`. Words in **bold** are defined in `GLOSSARY.md`.
 

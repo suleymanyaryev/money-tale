@@ -20,14 +20,14 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Transactions, receipts, refunds, discounts, periods | Event budgets and event pages |
 | Transfers with fees, debts, corrections | Monthly budgets |
 | Entering by keyboard: the grid and the quick line | Recurring entries |
-| Search, edit, delete, change many at once | Automatic backup, a password on the backup |
+| Search, edit, delete, change many at once | Automatic backup in the web app, a password on the backup |
 | Price history | Saved reports and the other report extras |
-| Reports | The desktop, iOS and Android apps |
+| Reports | The iOS and Android apps |
 | Backup, restore, CSV export | Profiles, each with an optional password |
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
-The app shell (works offline, installs, light and dark theme) is already built.
+The app shell (works offline, installs, light and dark theme) is already built. So is the first version of the **Desktop app**, which is not part of version 1 (see [Other apps and the server](#other-apps-and-the-server)).
 
 ## How the app is used
 
@@ -587,7 +587,7 @@ Rules:
 - "Restore a backup" is also on the first start screen. After it the app opens with the file's data and main currency, without asking for a currency.
 - The reminder shows when there are changes since the last backup and it is older than a set number of days: 7 by default, changeable or off. It never shows while the app is empty, which means no wallets and no transactions.
 - When the user leaves the entering place after adding or changing rows, the app offers "Back up now" if the last backup is older than a day. It is never forced, and it has no key, so that the Undo key is only ever Undo.
-- The app only downloads the file. Copying it to another disk or a cloud drive is left to the user.
+- The web app only downloads the file. The desktop app also writes one into a folder by itself (see [Other apps and the server](#other-apps-and-the-server)). Copying a file to another disk or a cloud drive is left to the user.
 - The CSV has one row per transaction, with names instead of ids. Only a receipt and a transfer keep their id, so that their rows can be put together. It cannot be restored from.
 - There is no "delete everything" button.
 
@@ -732,18 +732,18 @@ None of these changes what version 1 stores; each only adds to it.
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
 | Profiles | Separate sets of data on one device, each with an optional password. See [Profiles](#profiles). After that: unlocking with a passkey, locking after some idle minutes, adding or changing a password. |
-| Backup | Automatic backup to a chosen folder, a password on the file of a profile that has none, photos in the backup. |
+| Backup | Automatic backup to a chosen folder in the web app (the desktop app has it), a password on the file of a profile that has none, photos in the backup. |
 | Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |
 | Products | Barcode, shop article number, a brand list. |
 | Debts | Due dates, reminders, interest, repayment schedules, separate loans per person. |
 | Categories | More than two levels, a hand-made order, custom icons. |
 | Transactions | Time of day, a photo on a transaction with no receipt. |
-| Other apps | The desktop, iOS and Android apps, and a server for sync. See [Other apps and the server](#other-apps-and-the-server). |
+| Other apps | The iOS and Android apps, and a server for sync. See [Other apps and the server](#other-apps-and-the-server). |
 
 ### Other apps and the server
 
-Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder of the trial. The work is tracked in issue #63.
+Decided on 2026-12-27. The first version of the desktop app is built. Nothing else here is. The work is tracked in issue #63.
 
 **Desktop app**
 
@@ -772,7 +772,7 @@ Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder
 
 **Desktop app: the first version**
 
-- The work starts now, beside milestones 11 to 15. It needs backup and restore, and they are built.
+- It is built, beside milestones 11 to 15, on backup and restore.
 - The first version makes the three files of the web app work: the backup, the safety copy and the CSV export.
 - The automatic backup to a chosen folder is in the first version too. The trial showed that the webview does not promise to keep the data, so a real file on disk has to exist from the first day.
 - The desktop app does not ask for lasting storage and has no line about it in the settings: inside the Tauri window the answer is always no.
@@ -792,7 +792,7 @@ Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder
 - The automatic backup exists only in the desktop app. The web app keeps its reminder.
 - It writes a backup 10 minutes after the last change, and when the window is closed. It writes only when something changed since the last automatic backup, and never while the app is empty, so an app that lost its data cannot write an empty file over good ones.
 - Cmd+Q closes the window, so it writes too. Quitting from the Dock, logging out and shutting down do not. What they leave is written ten minutes after the next start, or when that window is closed.
-- It keeps one file per day and replaces the file of the day on each run. Of its own files it keeps the newest 30, by the date in the name, and deletes the older ones.
+- It keeps one file per day and replaces the file of the day on each run. It writes into `money-tale-unfinished.json` first and renames it, so a write that is cut off leaves the file of the day as it was. Of its own files it keeps the newest 30, by the date in the name, and deletes the older ones.
 - Its files have the same name as a manual backup, `money-tale-<date>.json`. A manual backup saved into the same folder is replaced by the automatic one of that day and counts among the 30.
 - The folder is `Documents/MoneyTale` until the user chooses another in the settings, through the system's folder window. The folder is a device setting. Choosing another moves and deletes nothing in the old one. A chosen folder that is missing later is not made again.
 - The app keeps the right to write into a chosen folder after a restart, and also into folders chosen before it and to files chosen in the save window. Tauri's own plugin `persisted-scope` keeps it, on the Rust side.
@@ -803,7 +803,7 @@ Decided on 2026-12-27. Nothing here is built except the bare `src-tauri/` folder
 **Desktop app: the code**
 
 - The desktop app is a separate build with a flag. That build leaves out the service worker, the install manifest and the update prompt. The build of the web app stays as it is.
-- Every `@tauri-apps/*` import stays in `src/shared/desktop`, checked by dependency-cruiser, so the features do not know which shell they run in.
+- Every `@tauri-apps/*` import stays in `src/shared/desktop`, checked by dependency-cruiser, so no feature calls Tauri itself. A feature that differs in the desktop app reads the build's one constant, `isDesktopApp`.
 - The desktop app is checked by hand against the acceptance criteria of issue #63. Unit tests cover only the saving of files, with Tauri mocked. `pnpm check` gets no Rust step.
 - Rust is installed with mise at a version set in `mise.toml`. The scripts are `pnpm desktop` and `pnpm desktop:build`.
 - The work comes as two pull requests: the trial, then the desktop build with the saving of files and the import rule.

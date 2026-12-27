@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   lastAutomaticBackupQuery,
-  readAutomaticBackup,
+  readAutomaticBackupState,
   readLastBackup,
   reminderQuery,
   restoreBackup,
@@ -166,9 +166,9 @@ describe('the automatic backup, ten minutes after a change', () => {
     await pass(10 * minute)
 
     const madeAt = new Date(evening.getTime() + 10 * minute).toISOString()
-    expect(await readAutomaticBackup()).toEqual({
+    expect(await readAutomaticBackupState()).toEqual({
       changed: false,
-      lastBackupAt: madeAt,
+      lastAutomaticBackupAt: madeAt,
       holdsData: true,
     })
     expect(await readLastBackup()).toBe(madeAt)
@@ -219,6 +219,46 @@ describe('the automatic backup, ten minutes after a change', () => {
     await pass(10 * minute)
 
     expect(writeToBackupFolder.mock.calls[0]![3]).toEqual({ makeFolder })
+  })
+})
+
+describe('the automatic backup, while its file is being written', () => {
+  let disk: PromiseWithResolvers<void>
+
+  beforeEach(async () => {
+    disk = Promise.withResolvers<void>()
+    writeToBackupFolder.mockReturnValue(disk.promise)
+    render(<AutomaticBackup />)
+    await enterWallet('Cash')
+    await pass(10 * minute)
+  })
+  // The writes wait for each other, so one left hanging would hold up every later test.
+  afterEach(async () => {
+    disk.resolve()
+    await settle()
+  })
+
+  // A force quit or a shutdown leaves the marks as they are now.
+  it('is still due for the next start, and for the reminder', async () => {
+    expect(written()).toHaveLength(1)
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+    expect(await read(reminderQuery)).toMatchObject([{ changed: '1' }])
+
+    disk.resolve()
+    await settle()
+
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', false)
+    expect(await read(reminderQuery)).toMatchObject([{ changed: '0' }])
+  })
+
+  it('stays due once written, when a change arrived in the meantime', async () => {
+    await enterWallet('Card')
+
+    disk.resolve()
+    await settle()
+
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+    expect(await read(reminderQuery)).toMatchObject([{ changed: '1' }])
   })
 })
 
@@ -277,9 +317,9 @@ describe('the automatic backup, when the write fails', () => {
       await pass(10 * minute)
 
       expect(written()).toHaveLength(1)
-      expect(await readAutomaticBackup()).toEqual({
+      expect(await readAutomaticBackupState()).toEqual({
         changed: true,
-        lastBackupAt: undefined,
+        lastAutomaticBackupAt: undefined,
         holdsData: true,
       })
       expect(await readLastBackup()).toBe(lastBackup)
@@ -296,7 +336,7 @@ describe('the automatic backup, when the write fails', () => {
     await closing.work!()
 
     expect(written()).toHaveLength(2)
-    expect(await readAutomaticBackup()).toHaveProperty('changed', false)
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', false)
   })
 })
 
@@ -485,9 +525,9 @@ describe('the automatic backup, in a folder with more than 30 backups', () => {
     await closing.work!()
 
     expect(refused).toHaveBeenCalled()
-    expect(await readAutomaticBackup()).toEqual({
+    expect(await readAutomaticBackupState()).toEqual({
       changed: false,
-      lastBackupAt: evening.toISOString(),
+      lastAutomaticBackupAt: evening.toISOString(),
       holdsData: true,
     })
     expect(useUndoStore.getState().message).toBeUndefined()

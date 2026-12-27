@@ -7,10 +7,9 @@ import {
   lastAutomaticBackupQuery,
   lastBackupQuery,
   takeBackupData,
-  noteAutomaticChange,
   noteChange,
   onDataChange,
-  readAutomaticBackup,
+  readAutomaticBackupState,
   readLastBackup,
   reminderDaysQuery,
   reminderQuery,
@@ -595,6 +594,14 @@ const marks = async () => {
   }
 }
 
+async function readForAutomaticBackup() {
+  await saveWallet(cash)
+  await settled()
+  await takeBackupData('automatic')
+}
+
+const saveAutomaticTime = () => saveLastAutomaticBackup('2026-12-20T18:04:11.482Z')
+
 describe('the marks and the time of the automatic backup', () => {
   beforeEach(() => {
     build.isDesktopApp = true
@@ -621,14 +628,33 @@ describe('the marks and the time of the automatic backup', () => {
     expect(await marks()).toEqual({ changed: '0', automatic: '1' })
   })
 
-  it('are both turned off by the reading for an automatic backup', async () => {
-    await saveWallet(cash)
+  it('are both on until the time of the automatic backup is saved', async () => {
+    await readForAutomaticBackup()
+    expect(await marks()).toEqual({ changed: '1', automatic: 'writing' })
+    expect(await readAutomaticBackupState()).toHaveProperty('changed', true)
+
+    await saveAutomaticTime()
+
+    expect(await marks()).toEqual({ changed: '0', automatic: '0' })
+  })
+
+  it('stay on when a change arrives before that', async () => {
+    await readForAutomaticBackup()
+    await saveWallet({ ...cash, name: 'Card' })
     await settled()
 
-    expect(await takeBackupData('automatic')).toHaveProperty('wasChanged', true)
-    expect(await marks()).toEqual({ changed: '0', automatic: '0' })
+    await saveAutomaticTime()
 
-    await noteAutomaticChange()
+    expect(await marks()).toEqual({ changed: '1', automatic: '1' })
+  })
+
+  it('stay as a restore leaves them, when it arrives before that', async () => {
+    const file = await backUp()
+    await readForAutomaticBackup()
+    await restoreBackup(file)
+
+    await saveAutomaticTime()
+
     expect(await marks()).toEqual({ changed: '0', automatic: '1' })
   })
 
@@ -660,9 +686,9 @@ describe('the marks and the time of the automatic backup', () => {
   })
 
   it('are read with the chosen folder and whether the app holds data', async () => {
-    expect(await readAutomaticBackup()).toEqual({
+    expect(await readAutomaticBackupState()).toEqual({
       changed: true,
-      lastBackupAt: undefined,
+      lastAutomaticBackupAt: undefined,
       chosenFolder: undefined,
       holdsData: false,
     })
@@ -673,9 +699,9 @@ describe('the marks and the time of the automatic backup', () => {
     await saveLastAutomaticBackup('2026-12-20T18:04:11.482Z')
     await saveBackupFolder('/Volumes/Disk/Backups')
 
-    expect(await readAutomaticBackup()).toEqual({
+    expect(await readAutomaticBackupState()).toEqual({
       changed: false,
-      lastBackupAt: '2026-12-20T18:04:11.482Z',
+      lastAutomaticBackupAt: '2026-12-20T18:04:11.482Z',
       chosenFolder: '/Volumes/Disk/Backups',
       holdsData: true,
     })

@@ -1,4 +1,5 @@
 import { Button } from '@/shared/ui/button'
+import { MessageBox } from '@/shared/ui/message-box'
 import { useAutomaticFailure } from '../stores/automatic-failure'
 
 /**
@@ -11,14 +12,11 @@ export function AutomaticBackupFailure() {
     return null
   }
   return (
-    <div
-      role="status"
-      className="mt-2 flex items-center gap-3 rounded-xl border border-field bg-surface p-3 shadow-lg"
-    >
+    <MessageBox role="status">
       <p className="min-w-0 flex-1 wrap-anywhere">
         The automatic backup failed. Could not write to {folder}.
       </p>
       <Button onClick={() => useAutomaticFailure.setState({ closed: true })}>Close</Button>
-    </div>
+    </MessageBox>
   )
 }

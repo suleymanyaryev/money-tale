@@ -1,4 +1,4 @@
-import { readAutomaticBackup } from '@/db/backup'
+import { readAutomaticBackupState } from '@/db/backup'
 import {
   backupFolderText,
   deleteFromBackupFolder,
@@ -11,25 +11,25 @@ import { oldBackups } from '../logic/old-backups'
 import { useAutomaticFailure } from '../stores/automatic-failure'
 import { saveBackup } from './back-up-now'
 
-let latest = Promise.resolve()
+let queueTail = Promise.resolve()
 
 /** One at a time, so that a closing window also waits for a write that has begun. */
 export function writeAutomaticBackup() {
-  latest = latest
+  queueTail = queueTail
     .then(writeWhenDue)
     // Passed on, it would keep the window from closing.
     .catch((error: unknown) => console.error('The automatic backup failed', error))
-  return latest
+  return queueTail
 }
 
 async function writeWhenDue() {
-  const state = await readAutomaticBackup()
+  const state = await readAutomaticBackupState()
   if (!isAutomaticBackupDue(state)) {
     return
   }
-  const { chosenFolder, lastBackupAt } = state
+  const { chosenFolder, lastAutomaticBackupAt } = state
   // Any other missing folder may be on a disk that is not connected, so it is not made again.
-  const makeFolder = chosenFolder === undefined && lastBackupAt === undefined
+  const makeFolder = chosenFolder === undefined && lastAutomaticBackupAt === undefined
   await saveBackup(
     backupFileName,
     async (name, text) => {

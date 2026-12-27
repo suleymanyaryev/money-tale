@@ -136,7 +136,7 @@ One file with all the money data as it was at one moment, the **Data settings** 
 _Avoid_: Export (the CSV of the matches is one), dump, snapshot
 
 **Safety copy**:
-The **Backup** of the current data that the app downloads just before it replaces that data, so that the replacing can be taken back.
+The **Backup** of the current data that the app saves just before it replaces that data, so that the replacing can be taken back. The **Web app** downloads it, and the **Desktop app** writes it into Downloads.
 _Avoid_: Rollback file
 
 **Budget**:

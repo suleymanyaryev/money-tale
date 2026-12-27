@@ -1,5 +1,5 @@
 import { BaseDirectory } from '@tauri-apps/api/path'
-import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
+import { clearMocks } from '@tauri-apps/api/mocks'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   backupFolderText,
@@ -7,6 +7,7 @@ import {
   listBackupFolder,
   writeToBackupFolder,
 } from './backup-folder'
+import { mockBridge, type TextWrite } from './test-bridge'
 
 const build = vi.hoisted(() => ({ isDevWindow: false }))
 vi.mock('./is-desktop-app', () => ({
@@ -21,20 +22,14 @@ afterEach(() => {
   clearMocks()
 })
 
-interface Bridge {
-  invoke: (
-    command: string,
-    payload: unknown,
-    options?: { headers: { path: string; options: string } },
-  ) => unknown
-}
-
 const checkBase = (path: string, baseDir?: number) =>
   expect(baseDir).toBe(path.startsWith('/') ? undefined : BaseDirectory.Document)
 
+const cutOff = 'a text that the disk has no room for'
+
 /** Answers as the file plugin does. A path is in Documents, or is whole and starts with a slash. */
 function mockDisk(folders: string[], files: Record<string, string>) {
-  mockIPC((command, payload) => {
+  mockBridge((command, payload) => {
     if (command === 'plugin:fs|mkdir') {
       const { path, options } = payload as {
         path: string
@@ -48,14 +43,28 @@ function mockDisk(folders: string[], files: Record<string, string>) {
       return
     }
     if (command === 'plugin:fs|write_text_file') {
-      // The mock does not hand on the headers, and the path and the options are in them.
-      const { headers } = invoke.mock.lastCall![2]!
-      const path = decodeURIComponent(headers.path)
-      checkBase(path, (JSON.parse(headers.options) as { baseDir?: number }).baseDir)
+      const { path, options, text } = payload as TextWrite
+      checkBase(path, options?.baseDir)
       if (!folders.includes(path.slice(0, path.lastIndexOf('/')))) {
         throw new Error('No such file or directory (os error 2)')
       }
-      files[path] = new TextDecoder().decode(payload as Uint8Array)
+      if (text === cutOff) {
+        files[path] = text.slice(0, 3)
+        throw new Error('No space left on device (os error 28)')
+      }
+      files[path] = text
+      return
+    }
+    if (command === 'plugin:fs|rename') {
+      const { oldPath, newPath, options } = payload as {
+        oldPath: string
+        newPath: string
+        options?: { oldPathBaseDir?: number; newPathBaseDir?: number }
+      }
+      checkBase(oldPath, options?.oldPathBaseDir)
+      checkBase(newPath, options?.newPathBaseDir)
+      files[newPath] = files[oldPath]!
+      delete files[oldPath]
       return
     }
     if (command === 'plugin:fs|read_dir') {
@@ -78,8 +87,6 @@ function mockDisk(folders: string[], files: Record<string, string>) {
     }
     throw new Error(`Not expected: ${command}`)
   })
-  const bridge = (globalThis as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__
-  const invoke = vi.spyOn(bridge, 'invoke')
 }
 
 it('replaces the file of that name in Documents/MoneyTale', async () => {
@@ -89,6 +96,19 @@ it('replaces the file of that name in Documents/MoneyTale', async () => {
   await writeToBackupFolder(undefined, 'day.json', 'ýüň, Наличные', { makeFolder: false })
 
   expect(files).toEqual({ 'MoneyTale/day.json': 'ýüň, Наличные' })
+})
+
+it('keeps the file of that name when the new one is cut off, and replaces it the next time', async () => {
+  const files: Record<string, string> = { 'MoneyTale/day.json': 'morning' }
+  mockDisk(['MoneyTale'], files)
+
+  await expect(
+    writeToBackupFolder(undefined, 'day.json', cutOff, { makeFolder: false }),
+  ).rejects.toThrow('No space left')
+  expect(files['MoneyTale/day.json']).toBe('morning')
+
+  await writeToBackupFolder(undefined, 'day.json', 'evening', { makeFolder: false })
+  expect(files).toEqual({ 'MoneyTale/day.json': 'evening' })
 })
 
 it.each([

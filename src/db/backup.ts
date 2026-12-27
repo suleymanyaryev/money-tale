@@ -29,10 +29,13 @@ const automaticChangedKey = 'changed-since-automatic-backup'
 const reminderDaysKey = 'backup-reminder-days'
 const backupFolderKey = 'automatic-backup-folder'
 
+// The automatic mark while its file is being written. It counts as on, as anything but '0' does.
+const writing = 'writing'
+
 /**
- * One write reads the tables and turns the flag off, so the file is one moment of the data, and a
- * change that the file lacks is noted again after it. A manual backup may be saved anywhere, so it
- * leaves the flag of the automatic one on.
+ * One write reads the tables and sets the flag, so the file is one moment of the data, and a
+ * change that the file lacks is noted again after it. An automatic backup turns no flag off until
+ * its file is written, so that it is still due if the app ends during the write.
  */
 export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
   return powerSync.writeTransaction(async (tx) => {
@@ -41,9 +44,10 @@ export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
       tables[viewName] = await tx.getAll<Record<string, unknown>>(`SELECT * FROM ${viewName}`)
     }
     const wasChanged = (await readSetting(tx, changedKey)) === '1'
-    await writeSetting(tx, changedKey, '0')
-    if (kind === 'automatic') {
-      await writeSetting(tx, automaticChangedKey, '0')
+    if (kind === 'manual') {
+      await writeSetting(tx, changedKey, '0')
+    } else {
+      await writeSetting(tx, automaticChangedKey, writing)
     }
     return { databaseVersion: await readVersion(tx), tables, wasChanged }
   })
@@ -51,14 +55,18 @@ export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
 
 export const noteChange = () => saveSetting(changedKey, '1')
 
-export const noteAutomaticChange = () => saveSetting(automaticChangedKey, '1')
-
 export const saveLastBackup = (madeAt: string) => saveSetting(lastBackupKey, madeAt)
 
 export const saveLastAutomaticBackup = (madeAt: string) =>
   powerSync.writeTransaction(async (tx) => {
     await writeSetting(tx, lastAutomaticBackupKey, madeAt)
     await writeSetting(tx, lastBackupKey, madeAt)
+    // A change or a restore since the data was read has set the mark again.
+    if ((await readSetting(tx, automaticChangedKey)) !== writing) {
+      return
+    }
+    await writeSetting(tx, automaticChangedKey, '0')
+    await writeSetting(tx, changedKey, '0')
   })
 
 /**
@@ -152,10 +160,10 @@ export const lastAutomaticBackupQuery = settingQuery(lastAutomaticBackupKey)
 export const backupFolderQuery = settingQuery(backupFolderKey)
 export const saveBackupFolder = (folder: string) => saveSetting(backupFolderKey, folder)
 
-export const readAutomaticBackup = async () => ({
+export const readAutomaticBackupState = async () => ({
   // Data from before the first automatic backup has no mark yet, and is in no file.
   changed: (await readSetting(powerSync, automaticChangedKey)) !== '0',
-  lastBackupAt: await readSetting(powerSync, lastAutomaticBackupKey),
+  lastAutomaticBackupAt: await readSetting(powerSync, lastAutomaticBackupKey),
   chosenFolder: await readSetting(powerSync, backupFolderKey),
   holdsData: !(await holdsNoData()),
 })

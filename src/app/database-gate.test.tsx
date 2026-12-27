@@ -1,6 +1,14 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DatabaseTooNewError } from '@/db/migrations'
 import { DatabaseGate } from './database-gate'
+
+const build = vi.hoisted(() => ({ isDesktopApp: false }))
+vi.mock('@/shared/desktop/is-desktop-app', () => ({
+  get isDesktopApp() {
+    return build.isDesktopApp
+  },
+}))
 
 // The real database cannot start under test, so each test decides when and how opening ends.
 const opening = vi.hoisted(() => ({
@@ -35,6 +43,7 @@ const renderGate = () =>
   )
 
 beforeEach(() => {
+  build.isDesktopApp = false
   vi.useFakeTimers()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   attempt = Promise.withResolvers<void>()
@@ -105,6 +114,34 @@ describe('DatabaseGate', () => {
     expect(alert.textContent).toContain('Storage is blocked')
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
     expect(screen.queryByText('The app')).toBeNull()
+  })
+
+  it('says in the web app that a reload gets the version that saved the data', async () => {
+    renderGate()
+    await failed(new DatabaseTooNewError())
+    expect(screen.getByRole('alert').textContent).toContain(
+      'saved by a newer version of Money Tale. Reload to get that version.',
+    )
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
+  })
+
+  it('says in the desktop app to build the newer version, and offers no reload', async () => {
+    build.isDesktopApp = true
+    renderGate()
+    await failed(new DatabaseTooNewError())
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('Nothing was deleted')
+    expect(alert.textContent).toContain('saved by a newer version of Money Tale')
+    expect(alert.textContent).toContain('Build the newer version of the app')
+    expect(alert.textContent).not.toMatch(/reload/i)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('still offers a reload in the desktop app when opening failed for another reason', async () => {
+    build.isDesktopApp = true
+    renderGate()
+    await failed(new Error('Storage is blocked'))
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
   })
 
   it('shows a reason that is not an Error as text', async () => {

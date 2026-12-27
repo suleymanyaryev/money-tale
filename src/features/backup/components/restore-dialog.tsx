@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useRef } from 'react'
 import { useHoldShortcuts } from '@/shared/commands/commands'
 import { dateTimeText, dayText } from '@/shared/date/calendar-date'
+import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { cn } from '@/shared/lib/cn'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
@@ -76,7 +77,8 @@ function Summary({ summary, savesCopy }: SummaryProps) {
     <>
       <Dialog.Description>
         Restore replaces everything in Money Tale with this file.
-        {savesCopy && ' A safety copy of the data you have now is downloaded first.'}
+        {savesCopy &&
+          ` A safety copy of the data you have now is ${isDesktopApp ? 'saved in Downloads' : 'downloaded'} first.`}
       </Dialog.Description>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         <dt className="text-muted">Made on</dt>

@@ -4,6 +4,7 @@ import { useCommands, type Command } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
+import { MessageBox } from '@/shared/ui/message-box'
 import { runAction, useUndoStore } from './undo-store'
 
 const showFor = 6000
@@ -42,11 +43,7 @@ export function UndoMessage() {
   const box = (
     <div role="status">
       {message && (
-        <div
-          className="mt-2 flex items-center gap-3 rounded-xl border border-field bg-surface p-3 shadow-lg"
-          onFocus={() => setFocused(message)}
-          onBlur={() => setFocused(undefined)}
-        >
+        <MessageBox onFocus={() => setFocused(message)} onBlur={() => setFocused(undefined)}>
           <p className="min-w-0 flex-1">{message.text}</p>
           {action && (
             <Button onClick={() => void runAction(action)}>
@@ -54,7 +51,7 @@ export function UndoMessage() {
               <KeyPill command="undo" />
             </Button>
           )}
-        </div>
+        </MessageBox>
       )}
     </div>
   )

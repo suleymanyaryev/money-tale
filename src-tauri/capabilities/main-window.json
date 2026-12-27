@@ -26,6 +26,13 @@
       ]
     },
     {
+      "identifier": "fs:allow-rename",
+      "allow": [
+        { "path": "$DOCUMENT/MoneyTale/money-tale-*.json" },
+        { "path": "$DOCUMENT/MoneyTale-dev/money-tale-*.json" }
+      ]
+    },
+    {
       "identifier": "fs:allow-read-dir",
       "allow": [{ "path": "$DOCUMENT/MoneyTale" }, { "path": "$DOCUMENT/MoneyTale-dev" }]
     },

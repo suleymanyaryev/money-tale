@@ -1,6 +1,7 @@
 import { BaseDirectory } from '@tauri-apps/api/path'
-import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
+import { clearMocks } from '@tauri-apps/api/mocks'
 import { afterEach, expect, it, vi } from 'vitest'
+import { mockBridge, type TextWrite } from './test-bridge'
 import { writeToDownloads } from './write-to-downloads'
 
 afterEach(() => {
@@ -8,39 +9,26 @@ afterEach(() => {
   clearMocks()
 })
 
-interface Bridge {
-  invoke: (
-    command: string,
-    payload: unknown,
-    options?: { headers: { path: string; options: string } },
-  ) => unknown
-}
-
 /** Answers as the file plugin does for a folder that holds these files. */
 function mockDownloads(files: Record<string, string>, beforeWrite = () => {}) {
-  mockIPC((command, payload) => {
+  mockBridge((command, payload) => {
     if (command === 'plugin:fs|exists') {
       const { path, options } = payload as { path: string; options: { baseDir: number } }
       expect(options.baseDir).toBe(BaseDirectory.Download)
       return Object.hasOwn(files, path)
     }
     if (command === 'plugin:fs|write_text_file') {
-      // The mock does not hand on the headers, and the path and the options are in them.
-      const { headers } = invoke.mock.lastCall![2]!
-      const path = decodeURIComponent(headers.path)
-      const { baseDir, createNew } = JSON.parse(headers.options) as Record<string, unknown>
-      expect(baseDir).toBe(BaseDirectory.Download)
+      const { path, options, text } = payload as TextWrite
+      expect(options?.baseDir).toBe(BaseDirectory.Download)
       beforeWrite()
-      if (createNew && Object.hasOwn(files, path)) {
+      if (options?.createNew && Object.hasOwn(files, path)) {
         throw new Error('File exists (os error 17)')
       }
-      files[path] = new TextDecoder().decode(payload as Uint8Array)
+      files[path] = text
       return
     }
     throw new Error(`Not expected: ${command}`)
   })
-  const bridge = (globalThis as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__
-  const invoke = vi.spyOn(bridge, 'invoke')
 }
 
 it('writes the text into Downloads under the name', async () => {

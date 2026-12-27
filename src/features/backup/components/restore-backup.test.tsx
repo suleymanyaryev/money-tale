@@ -96,6 +96,20 @@ const button = (name: string) => screen.findByRole('button', { name })
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 const press = async (name: string) => userEvent.click(await button(name))
 
+// WebKit forgets a field that only a script held, and then never says which file was chosen.
+it.each(['change', 'cancel'])(
+  'keeps the file field in the page while the file window is open, until %s',
+  (answer) => {
+    chooseBackup()
+    const picker = pickers.at(-1)!
+    expect(picker.isConnected).toBe(true)
+
+    Object.defineProperty(picker, 'files', { value: [new File([file], 'backup.json')] })
+    picker.dispatchEvent(new Event(answer))
+    expect(picker.isConnected).toBe(false)
+  },
+)
+
 it('shows what is in the chosen file, and changes nothing until Restore', async () => {
   await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
   choose(file)
@@ -199,6 +213,10 @@ it('writes the safety copy into Downloads in the desktop app, and says where it 
   build.isDesktopApp = true
   await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
   choose(file)
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain(
+    'A safety copy of the data you have now is saved in Downloads first.',
+  )
   await press('Restore')
   await closed()
 

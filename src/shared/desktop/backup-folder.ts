@@ -1,8 +1,11 @@
-import { BaseDirectory, mkdir, readDir, remove, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, mkdir, readDir, remove, rename, writeTextFile } from '@tauri-apps/plugin-fs'
 import { isDevWindow } from './is-desktop-app'
 
 // The dev window holds test data, which must not replace the real backup of the day.
 const defaultFolder = () => (isDevWindow ? 'MoneyTale-dev' : 'MoneyTale')
+
+// One name for every day, so that a write that was cut off leaves at most one such file.
+const unfinishedName = 'money-tale-unfinished.json'
 
 export const backupFolderText = (chosenFolder: string | undefined) =>
   chosenFolder ?? `Documents/${defaultFolder()}`
@@ -23,7 +26,12 @@ export async function writeToBackupFolder(
     // `recursive` also accepts a folder that is there already.
     await mkdir(folder, { baseDir, recursive: true })
   }
-  await writeTextFile(`${folder}/${name}`, text, { baseDir })
+  // Written in place, a write that is cut off would spoil the good file of the day.
+  await writeTextFile(`${folder}/${unfinishedName}`, text, { baseDir })
+  await rename(`${folder}/${unfinishedName}`, `${folder}/${name}`, {
+    oldPathBaseDir: baseDir,
+    newPathBaseDir: baseDir,
+  })
 }
 
 export async function listBackupFolder(chosenFolder: string | undefined) {
