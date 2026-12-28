@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useRef, useState, type SubmitEvent } from 'react'
+import { useHoldShortcuts } from '@/shared/commands/commands'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -20,6 +21,7 @@ export function DeleteProfileDialog({
   onClose,
   finalFocus,
 }: DeleteProfileDialogProps) {
+  useHoldShortcuts()
   const [typed, setTyped] = useState('')
   const [state, setState] = useState<'asking' | 'deleting' | 'kept'>('asking')
   const fieldRef = useRef<HTMLInputElement>(null)

@@ -38,8 +38,8 @@ interface CommandState {
   setShortcutsOpen: (open: boolean) => void
   /** True between the prefix and the key after it. */
   armed: boolean
-  /** True while a dialog waits for an answer. See useHoldShortcuts. */
-  held: boolean
+  /** How many open dialogs and menus stop the shortcuts. See useHoldShortcuts. */
+  holds: number
 }
 
 export const useCommandStore = create<CommandState>((set) => ({
@@ -49,7 +49,7 @@ export const useCommandStore = create<CommandState>((set) => ({
   shortcutsOpen: false,
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   armed: false,
-  held: false,
+  holds: 0,
 }))
 
 export const allCommands = (groups: CommandState['groups']) => [...groups.values()].flat()
@@ -60,12 +60,14 @@ export const usableCommands = (groups: CommandState['groups']) =>
 export const worksInPane = ({ panes }: Command, activePane: string | undefined) =>
   !panes || panes.some((pane) => pane === activePane)
 
-const worksOn = ({ shortcutPage }: Command, openPath: string) =>
-  shortcutPage === undefined || openPath === shortcutPage || openPath.startsWith(`${shortcutPage}/`)
+const worksOn = ({ shortcutPage }: Command, openPath: string | undefined) =>
+  shortcutPage === undefined ||
+  openPath === shortcutPage ||
+  openPath?.startsWith(`${shortcutPage}/`) === true
 
 export const prefixCommands = (
   groups: CommandState['groups'],
-  openPath: string,
+  openPath: string | undefined,
   activePane: string | undefined,
 ) =>
   usableCommands(groups).filter(
@@ -108,15 +110,17 @@ export const onlyListed = (command: ListedCommand): Command => ({
 
 export function useHoldShortcuts() {
   useEffect(() => {
-    useCommandStore.setState({ held: true })
-    return () => useCommandStore.setState({ held: false })
+    // Counted, as a menu closes only after the dialog it opened is there.
+    const add = (by: number) => useCommandStore.setState(({ holds }) => ({ holds: holds + by }))
+    add(1)
+    return () => add(-1)
   }, [])
 }
 
 /** Runs in the capture phase, so while armed no key reaches a pane or types a letter. */
-function handlePrefix(event: KeyboardEvent, openPath: string) {
-  const { groups, paletteOpen, setPaletteOpen, armed, held } = useCommandStore.getState()
-  if (held) {
+function handlePrefix(event: KeyboardEvent, openPath: string | undefined) {
+  const { groups, paletteOpen, setPaletteOpen, armed, holds } = useCommandStore.getState()
+  if (holds) {
     return
   }
   if (!armed) {
@@ -136,7 +140,7 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
     useCommandStore.setState({ armed: false })
     return
   }
-  if (matchesShortcut(event, 'mod+k')) {
+  if (openPath !== undefined && matchesShortcut(event, 'mod+k')) {
     useCommandStore.setState({ armed: false })
     setPaletteOpen(true)
     return
@@ -155,13 +159,13 @@ function handlePrefix(event: KeyboardEvent, openPath: string) {
   useCommandStore.setState({ armed: false })
 }
 
-function handleShortcut(event: KeyboardEvent, openPath: string) {
-  const { groups, paletteOpen, setPaletteOpen, held } = useCommandStore.getState()
-  if (held || event.defaultPrevented || event.isComposing || event.repeat) {
+function handleShortcut(event: KeyboardEvent, openPath: string | undefined) {
+  const { groups, paletteOpen, setPaletteOpen, holds } = useCommandStore.getState()
+  if (holds || event.defaultPrevented || event.isComposing || event.repeat) {
     return
   }
 
-  if (matchesShortcut(event, 'mod+k')) {
+  if (openPath !== undefined && matchesShortcut(event, 'mod+k')) {
     event.preventDefault()
     setPaletteOpen(!paletteOpen)
     return
@@ -185,7 +189,11 @@ function handleShortcut(event: KeyboardEvent, openPath: string) {
   command.run()
 }
 
-export function useShortcutListener(openPath: string) {
+/**
+ * Mount one at a time. A screen outside the app shell has no path, and no palette either: opening it
+ * there would show nothing and stop the prefix.
+ */
+export function useShortcutListener(openPath?: string) {
   useEffect(() => {
     const listenFirst = (event: KeyboardEvent) => handlePrefix(event, openPath)
     const listen = (event: KeyboardEvent) => handleShortcut(event, openPath)
@@ -194,6 +202,7 @@ export function useShortcutListener(openPath: string) {
     globalThis.addEventListener('keydown', listen)
     globalThis.addEventListener('blur', disarm)
     return () => {
+      disarm()
       globalThis.removeEventListener('keydown', listenFirst, { capture: true })
       globalThis.removeEventListener('keydown', listen)
       globalThis.removeEventListener('blur', disarm)

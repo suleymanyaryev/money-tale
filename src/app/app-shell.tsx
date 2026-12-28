@@ -15,7 +15,7 @@ import { useCurrencyCommands } from '@/features/currencies'
 import { useDebtsCommands } from '@/features/debts'
 import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
-import { exitProfile, useProfileName } from '@/features/profiles'
+import { exitProfile, useExitCommand, useProfileName } from '@/features/profiles'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { saveTheme, ThemeError } from '@/features/theme'
 import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
@@ -68,11 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
       { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
       { id: 'theme-system', title: 'Follow system theme', run: () => void saveTheme('system') },
-      { id: 'exit-profile', title: 'Exit profile', run: exitProfile },
     ],
     [navigate, openPath, folded],
   )
   useCommands(commands)
+  useExitCommand()
   usePaneCommands()
   useWalletCommands()
   useDebtsCommands()

@@ -1,4 +1,5 @@
 import { expect, fn, screen, type userEvent as UserEvent, within } from 'storybook/test'
+import { useCommandStore } from '@/shared/commands/commands'
 import preview from '../../../../.storybook/preview'
 import { ProfileChoice } from './profile-choice'
 
@@ -38,6 +39,15 @@ async function openMenu({ canvasElement, userEvent }: Play) {
 export const OneProfile = meta.story()
 
 export const Several = meta.story({ args: { profiles: several, lastOpened: 'real' } })
+
+/** Its keys, those of a profile on the one that has the focus. */
+export const Armed = meta.story({
+  args: { profiles: several, lastOpened: 'real' },
+  beforeEach: () => {
+    useCommandStore.setState({ armed: true })
+    return () => useCommandStore.setState({ armed: false })
+  },
+})
 
 export const PasswordAsked = meta.story({
   args: { profiles: several, lastOpened: 'real' },

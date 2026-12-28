@@ -161,6 +161,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
     'Ctrl+B 3 Go to pane 3',
     'Ctrl+B Tab Next pane',
     'Ctrl+B Shift+Tab Previous pane',
+    'Ctrl+B Shift+Q Exit profile',
   ],
   Transactions: {
     Page: [

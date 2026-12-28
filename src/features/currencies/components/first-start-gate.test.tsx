@@ -21,13 +21,14 @@ vi.mock('@/db/backup', () => ({
 const downloadFile = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/shared/download/download-file', () => ({ downloadFile }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
-vi.mock('@/features/profiles', () => ({ exitProfile }))
+vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabsToExit: () => {} }))
 
 beforeEach(() => {
   // The first start question is inside an open profile, which a restore reads.
   setTabProfile({ id: 'real', file: 'real.db' })
   stored.rows = []
   setMainCurrency.mockReset().mockResolvedValue()
+  exitProfile.mockReset()
   restoreBackup.mockReset().mockImplementation(() => {
     stored.rows = [{ value: 'USD' }]
     return Promise.resolve()
@@ -93,6 +94,18 @@ describe('FirstStartGate', () => {
   it('leaves the profile without an answer', () => {
     renderGate()
     fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
+    expect(setMainCurrency).not.toHaveBeenCalled()
+  })
+
+  it('leaves the profile with the prefix and Shift+Q, also after Cmd+K', async () => {
+    const user = userEvent.setup()
+    renderGate()
+
+    await user.keyboard('{Control>}k{/Control}{Control>}b{/Control}')
+    expect(screen.getByRole('button', { name: 'Exit profile' }).textContent).toContain('Shift+Q')
+    await user.keyboard('{Shift>}Q{/Shift}')
+
     expect(exitProfile).toHaveBeenCalledOnce()
     expect(setMainCurrency).not.toHaveBeenCalled()
   })

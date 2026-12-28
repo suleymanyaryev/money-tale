@@ -17,6 +17,17 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Added
+
+- `Ctrl+B`, then `Shift+Q` exits the profile from every page, also while typing. Before, this key opened the transactions to finish, which stay on `Ctrl+B`, then `Q`.
+- On the profile choice, `Ctrl+B` and then `N`, `E` or `X` makes a new profile, renames the focused one or deletes it.
+
+### Changed
+
+- A new profile asks for a password unless you tick "No password".
+- On the profile choice, Tab goes from profile to profile, and a click on an empty spot no longer stops the arrow keys and Enter.
+- Escape in the new profile form goes back to the profile choice.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

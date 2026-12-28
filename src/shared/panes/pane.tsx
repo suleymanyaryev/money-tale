@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
+import { keepTabInside } from './keep-tab-inside'
 import { forgetPane, noteFocus, registerPane, usePaneStore } from './pane-moves'
 
 interface PaneProps {
@@ -16,37 +17,6 @@ interface PaneProps {
   open?: () => void
   className?: string
   children: ReactNode
-}
-
-function keepTabInside(event: KeyboardEvent<HTMLElement>) {
-  // A control that uses Tab itself, such as the quick line taking a suggestion, has prevented it.
-  if (
-    event.key !== 'Tab' ||
-    event.defaultPrevented ||
-    event.altKey ||
-    event.metaKey ||
-    event.ctrlKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  // A list or a grid gives only its current row or cell a tab index, so it is one stop. A group
-  // of radio buttons is one stop too, its checked one, as the browser would make it.
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('*')].filter(
-    (element) =>
-      element.tabIndex >= 0 &&
-      !element.matches(':disabled, input[type="radio"]:not(:checked)') &&
-      element.checkVisibility(),
-  )
-  // Not the target: a popup has given the keyboard back to its control, and is no part of the pane.
-  const from = document.activeElement!
-  // happy-dom, which the tests run in, says a node comes before itself.
-  const lies = (stop: HTMLElement, side: number) =>
-    stop !== from && from.compareDocumentPosition(stop) & side
-  const next = event.shiftKey
-    ? (stops.findLast((stop) => lies(stop, Node.DOCUMENT_POSITION_PRECEDING)) ?? stops.at(-1))
-    : (stops.find((stop) => lies(stop, Node.DOCUMENT_POSITION_FOLLOWING)) ?? stops[0])
-  next?.focus()
 }
 
 export function Pane({ number, name, usable = true, start, open, className, children }: PaneProps) {

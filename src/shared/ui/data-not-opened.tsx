@@ -1,3 +1,4 @@
+import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from './button'
 
 interface DataNotOpenedProps {
@@ -31,7 +32,12 @@ export function DataNotOpened({ message, needsNewerBuild, onExit }: DataNotOpene
             </Button>
           </>
         )}
-        {onExit && <Button onClick={onExit}>Exit profile</Button>}
+        {onExit && (
+          <Button onClick={onExit}>
+            Exit profile
+            <KeyPill command="exit-profile" />
+          </Button>
+        )}
       </div>
     </div>
   )
