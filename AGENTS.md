@@ -21,7 +21,7 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 
 ## Coding standards
 
-Read `CODING_STANDARDS.md` when you review a change, and before a grilling or a spec that touches tabs, the browser's storage, or closing something.
+Read `CODING_STANDARDS.md` when you review a change, and before a grilling or a spec that touches tabs, the browser's storage, saving, or closing something.
 
 ## Node and Bun
 
@@ -36,6 +36,8 @@ While working, check only what you touched:
 - `pnpm eslint <files>`
 
 After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests beside lint, and the story tests. Its workers are limited, since several agents share one laptop. Do not run it after every edit, or again when nothing has changed since it passed.
+
+A ticket built in its own worktree tests only what it touched. The full runs (`pnpm check`, `pnpm test:fast`) happen on the integration branch, after each round of merges.
 
 Other commands:
 

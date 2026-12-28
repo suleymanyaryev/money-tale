@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { once } from 'node:events'
+import { mkdtemp } from 'node:fs/promises'
+import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 // pnpm story:shot <part of a story id> [width]
 // Saves a light and a dark picture of every story whose id has that part, and prints their paths.
-const [part, width = '980'] = process.argv.slice(2)
+const [part, width = '1280'] = process.argv.slice(2)
 if (!part) {
   throw new Error('Give a part of a story id, such as quick-line--marked')
 }
@@ -14,10 +16,21 @@ interface StorybookPreview {
   currentRender?: { phase?: string }
 }
 
-const url = 'http://localhost:6117'
+async function freePort() {
+  const server = createServer().listen(0)
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  server.close()
+  await once(server, 'close')
+  return String(port)
+}
+
+// Its own port and folder, since another worktree may take pictures of its own code at the same time.
+const port = await freePort()
+const url = `http://localhost:${port}`
 const storybook = spawn(
   join(import.meta.dirname, '../node_modules/.bin/storybook'),
-  ['dev', '-p', '6117', '--ci', '--quiet'],
+  ['dev', '-p', port, '--exact-port', '--ci', '--quiet'],
   {
     stdio: 'ignore',
   },
@@ -39,8 +52,7 @@ async function storyIds() {
 
 try {
   const ids = await storyIds()
-  const folder = join(tmpdir(), 'story-shot')
-  await mkdir(folder, { recursive: true })
+  const folder = await mkdtemp(join(tmpdir(), 'story-shot-'))
   // Playwright's own Chromium is not installed here; the story tests use Chrome too.
   const browser = await chromium.launch({ channel: 'chrome' })
   for (const id of ids) {
