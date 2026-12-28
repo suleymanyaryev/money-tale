@@ -1,6 +1,7 @@
 import type { TypedCategory } from './category-by-name'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { Named } from '@/shared/names/named'
 import type { LastUsed } from './filled-by-name'
 import { readOrdinaryLine, type OrdinaryFields, type TransactionLine } from './read-ordinary-line'
 import {
@@ -10,7 +11,6 @@ import {
   readSlots,
   repeats,
   wordsOf,
-  type Named,
   type Piece,
   type Product,
   type ReceiptValues,

@@ -2,6 +2,7 @@ import { builtInCategories, debtCategory } from '@/shared/category/built-in-cate
 import { oneWord } from '@/shared/names/one-word'
 import { unitText, type Unit } from '@/shared/quantity/quantity'
 import { matching, rank, type Suggestion } from '@/shared/suggestions/suggestions'
+import type { Named } from '@/shared/names/named'
 import { untypedCategories } from './category-by-name'
 import type { LastUsed } from './filled-by-name'
 import type { Product } from './read-pieces'
@@ -75,7 +76,7 @@ export function suggestionsFor(
 }
 
 interface ItemAndProductLists extends Pick<LastUsed, 'lastUnits'> {
-  items: { id: string; name: string }[]
+  items: Named[]
   products: Product[]
   units: Unit[]
 }

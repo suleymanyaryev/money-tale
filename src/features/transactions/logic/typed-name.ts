@@ -1,6 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
 import type { NewName } from '@/shared/names/new-name'
 import { oneWord } from '@/shared/names/one-word'
+import type { Named } from '@/shared/names/named'
 import { categoryByName, untypedCategories, type TypedCategory } from './category-by-name'
 
 export const byName = <T extends { name: string }>(list: T[], typed: string) =>
@@ -10,7 +11,7 @@ export const byName = <T extends { name: string }>(list: T[], typed: string) =>
  * A category or a wallet: by its whole name, or else by a start that fits only one of those that
  * can be typed.
  */
-export function byNameOrStart<T extends { id: string; name: string }>(
+export function byNameOrStart<T extends Named>(
   list: T[],
   typed: string,
   {

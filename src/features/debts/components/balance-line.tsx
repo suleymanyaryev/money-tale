@@ -5,6 +5,7 @@ import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import { unsignedAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
+import type { Named } from '@/shared/names/named'
 import { activeWalletsOf, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
 import type { ForgiveValues } from '../logic/forgive-form'
@@ -16,7 +17,7 @@ import { ForgiveForm } from './forgive-form'
 import { SettleForm } from './settle-form'
 
 interface BalanceLineProps {
-  person: { id: string; name: string }
+  person: Named
   balance: Balance
   wallets: DebtWallet[]
   categories: StoredCategory[]

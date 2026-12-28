@@ -4,9 +4,10 @@ import { oneWord } from '@/shared/names/one-word'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { signedAmount } from '@/shared/money/amount-text'
+import type { Named } from '@/shared/names/named'
 import { readCell, type CellField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
-import { detailDate } from './details'
+import { fullDayText } from '@/shared/date/calendar-date'
 import { transferRate, transferRateText } from './transfer-rate'
 import { tagsText } from './marker-text'
 import type { Wallet } from './wallet'
@@ -58,7 +59,7 @@ export const typedAs: Record<TypedTransferField, CellField> = {
 
 interface Lists {
   wallets: Wallet[]
-  tags: { id: string; name: string }[]
+  tags: Named[]
 }
 
 /** The wallets of the two halves. A fee is of the from wallet. */
@@ -130,7 +131,7 @@ export function shownTransferValue(
       return fee ? signedAmount(fee.amount, from.currency) : ''
     }
     case 'date': {
-      return detailDate(out.date)
+      return fullDayText(out.date)
     }
     case 'from':
     case 'to':

@@ -2,13 +2,14 @@ import type { Ref } from 'react'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { allMatching } from '@/shared/suggestions/suggestions'
 import { TextField } from '@/shared/ui/text-field'
+import type { Named } from '@/shared/names/named'
 import { useNameField } from '../hooks/use-name-field'
 
 interface ManyNameProps {
   label: string
   /** What a name is of, as in "no category". */
   noun: string
-  names: { id: string; name: string }[]
+  names: Named[]
   text: string
   /** The text says which name is meant. */
   isRead: boolean

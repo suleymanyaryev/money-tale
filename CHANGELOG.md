@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Changed
+
+- The date of a rate writes September like every other date in the app, for example "5 Sept 2026" in Chrome.
+
 ## [0.2.1] - 2026-12-28
 
 ### Added

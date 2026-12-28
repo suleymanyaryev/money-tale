@@ -1,4 +1,4 @@
-import { dateOf } from './days'
+import { monthName } from '@/shared/date/calendar-date'
 
 export function shiftMonth(month: string, by: number) {
   const [year, number] = month.split('-').map(Number) as [number, number]
@@ -11,7 +11,7 @@ export function monthTabs(today: string) {
   return [
     {
       month: shiftMonth(month, -2),
-      title: dateOf(`${shiftMonth(month, -2)}-01`).toLocaleDateString('en-GB', { month: 'long' }),
+      title: monthName(`${shiftMonth(month, -2)}-01`),
     },
     { month: shiftMonth(month, -1), title: 'Last month' },
     { month, title: 'This month' },

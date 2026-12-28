@@ -1,5 +1,6 @@
 import { changeMany, undoChangeMany, type ManyChange, type Refusal } from '@/db/many-transactions'
 import type { WithNewNames } from '@/db/new-names'
+import { countText } from '@/shared/lib/count-text'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { ChangeTexts } from '../logic/many-fields'
@@ -45,7 +46,7 @@ async function changeWithUndo(
   }
   const count = matchCount(changed.map(({ after }) => ({ transferId: after.row.transfer_id })))
   const noun = count === 1 ? 'transaction' : 'transactions'
-  const said = [`${done} ${count.toLocaleString('en-US')} ${noun}.`, createdSentence([change])]
+  const said = [`${done} ${countText(count)} ${noun}.`, createdSentence([change])]
   showMessage(said.filter(Boolean).join(' '), () =>
     undo(async () => {
       await undoChangeMany(changed)

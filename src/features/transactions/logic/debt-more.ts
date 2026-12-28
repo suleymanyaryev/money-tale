@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { Named } from '@/shared/names/named'
 import type { GridRow, ShownInMore } from './cell-value'
 import { tagsText } from './marker-text'
 import { onlyInMore, readMoreWords, readOriginalOrDate } from './more-words'
@@ -10,7 +11,7 @@ interface Lists extends ShownInMore {
   currency: CurrencyCode
   today: string
   wallets: Wallet[]
-  tags: { id: string; name: string }[]
+  tags: Named[]
 }
 
 export const debtMoreText = (row: GridRow, { enteredDate, folded = [], tags, ...wallets }: Lists) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asQuickLine, detailDate, impliedRateText, pricePerUnitText } from './details'
+import { asQuickLine, impliedRateText, pricePerUnitText } from './details'
 import { readQuickLine } from './quick-line'
 import type { ListedTransaction } from './day-cards'
 
@@ -493,11 +493,5 @@ describe('as a quick line', () => {
       note: '',
       toFinish: true,
     })
-  })
-})
-
-describe('the date', () => {
-  it('is written with its weekday and year', () => {
-    expect(detailDate('2026-12-18')).toMatch(/^Fri,? 18 Dec 2026$/)
   })
 })

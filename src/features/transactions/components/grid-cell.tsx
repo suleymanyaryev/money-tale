@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { Named } from '@/shared/names/named'
 import type { CategoryLook } from '../logic/category-looks'
 import { columnLook } from '../logic/column-looks'
 import { gridFields, type GridField, type GridRow } from '../logic/cell-value'
@@ -31,10 +32,8 @@ interface GridCellProps {
   focusRef: RefObject<HTMLTableCellElement | null>
 }
 
-const itemBesideProduct = (
-  { itemId, productId }: GridRow,
-  items: { id: string; name: string }[],
-) => (productId ? items.find(({ id }) => id === itemId)?.name : undefined)
+const itemBesideProduct = ({ itemId, productId }: GridRow, items: Named[]) =>
+  productId ? items.find(({ id }) => id === itemId)?.name : undefined
 
 export function GridCell({
   row,

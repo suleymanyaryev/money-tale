@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { rejectionKey, type CellEnd } from '../logic/cell-value'
 import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
-import { detailDate } from '../logic/details'
+import { fullDayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import type { RateList } from '@/shared/money/list-rate'
 import type { MarkerNames } from '../logic/marker-text'
@@ -91,7 +91,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
   return (
     <DetailsFrame
       title="Transfer"
-      about={`${detailDate(out.date)} · ${from.name} → ${to.name}`}
+      about={`${fullDayText(out.date)} · ${from.name} → ${to.name}`}
       amount={
         isExchange ? (
           <>

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
+import { dayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { changeRateKey } from '../logic/change-rate-key'
 import type { RateDraft } from '../logic/rate-form'
-import { formatDate, ratesAround } from '../logic/rates'
+import { ratesAround } from '../logic/rates'
 import { AllRates } from './all-rates'
 import { RateForm } from './rate-form'
 
@@ -49,9 +50,9 @@ export function RateCard({
               : `${currency} has no rate today`}
           </p>
           <p className="text-sm text-muted">
-            {current && `Since ${formatDate(current.startDate)}. `}
+            {current && `Since ${dayText(current.startDate)}. `}
             {next
-              ? `Changes to ${next.rate} on ${formatDate(next.startDate)}.`
+              ? `Changes to ${next.rate} on ${dayText(next.startDate)}.`
               : !current && `It is left out of the total until it has one.`}
           </p>
         </div>

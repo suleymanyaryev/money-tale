@@ -6,7 +6,7 @@ import { categoriesQuery } from '@/db/categories'
 import type { TransactionDraft } from '@/db/transactions'
 import { walletsQuery } from '@/db/wallets'
 import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
-import { calendarDate } from '@/shared/date/calendar-date'
+import { today } from '@/shared/date/calendar-date'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { runAction, useUndoStore } from '@/shared/undo/undo-store'
@@ -15,12 +15,13 @@ import { useChosenPerson } from '../stores/chosen-person'
 import { useOpenForm } from '../stores/open-form'
 import { DebtsPage } from './debts-page'
 import { offered, pick, shownIn } from '@/shared/ui/test-pick'
+import type { Named } from '@/shared/names/named'
 
 // The live queries need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   balances: undefined as unknown[] | undefined,
   rates: [] as { currency: string; rate: number; startDate: string }[],
-  people: [] as { id: string; name: string }[],
+  people: [] as Named[],
   history: new Map<string, unknown[]>(),
   wallets: [] as {
     id: string
@@ -353,7 +354,7 @@ const settleButtons = () => screen.queryAllByRole('button', { name: 'Settle' })
 const settleForm = () => screen.queryByRole('form')
 const message = () => useUndoStore.getState().message
 const repayment = {
-  date: calendarDate(new Date()),
+  date: today(),
   categoryId: 'debt',
   itemId: null,
   eventId: null,
@@ -375,7 +376,7 @@ describe('settling a debt', () => {
   it('proposes a repayment of exactly what is left, which Enter records', async () => {
     const user = await openSettle('ali')
     expect(field('Amount, TMT').value).toBe('300.00')
-    expect(field('Date').value).toBe(calendarDate(new Date()))
+    expect(field('Date').value).toBe(today())
     expect(field('Note').value).toBe('')
 
     await user.keyboard('{Enter}')
@@ -662,7 +663,7 @@ describe('forgiving the rest', () => {
           currency: 'TMT',
           walletId: 'cash',
           categoryId: 'gifts',
-          date: calendarDate(new Date()),
+          date: today(),
           note: 'Forgiven',
         },
       ],

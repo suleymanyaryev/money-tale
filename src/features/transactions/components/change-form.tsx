@@ -3,6 +3,7 @@ import type { ManyChange, Refusal } from '@/db/many-transactions'
 import type { WithNewNames } from '@/db/new-names'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
+import { countText } from '@/shared/lib/count-text'
 import { Button } from '@/shared/ui/button'
 import { DateField } from '@/shared/ui/date-field'
 import { Select } from '@/shared/ui/select'
@@ -147,7 +148,7 @@ export function ChangeForm({ rows, lists }: ChangeFormProps) {
       )}
       <div className="flex flex-wrap gap-2">
         <Button primary type="submit" disabled={!read || isBusy}>
-          Change {matchCount(rows).toLocaleString('en-US')}
+          Change {countText(matchCount(rows))}
         </Button>
         {empty && (
           <Button ref={emptyRef} disabled={isBusy} onClick={() => void change(empty.change, empty)}>

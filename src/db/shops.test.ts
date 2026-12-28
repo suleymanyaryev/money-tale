@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import type { Named } from '@/shared/names/named'
 import type { WriteTx } from './migrations'
 import {
   addShop,
@@ -67,7 +68,7 @@ describe('reading shops', () => {
     const shop = await addShop('Ak gaya')
     const { sql, parameters } = shopsQuery.compile()
 
-    const rows = await tx.getAll<{ id: string; name: string }>(sql, [...parameters])
+    const rows = await tx.getAll<Named>(sql, [...parameters])
     expect(rows).toEqual([{ id: shop.id, name: 'Ak gaya' }])
   })
 })

@@ -1,6 +1,7 @@
 import { sql } from 'kysely'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { isMeasure, measures, whyNotUnitName } from '@/shared/quantity/quantity'
+import type { Named } from '@/shared/names/named'
 import { db, powerSync } from './database'
 import { assertExists, assertUnique } from './integrity'
 import type { WriteTx } from './migrations'
@@ -108,7 +109,7 @@ export async function assertUnitsExist(
   }
 }
 
-export async function saveUnit({ id, name }: { id: string; name: string }) {
+export async function saveUnit({ id, name }: Named) {
   const checked = checkedName(name)
   await powerSync.writeTransaction(async (tx) => {
     await readCounted(tx, id)

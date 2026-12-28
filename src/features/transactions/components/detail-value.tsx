@@ -1,8 +1,9 @@
+import { fullDayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
-import { detailDate, isMark, markText, type DetailField } from '../logic/details'
+import { isMark, markText, type DetailField } from '../logic/details'
 import { periodForReading } from '../logic/period'
 import { transferRateText } from '../logic/transfer-rate'
 import { CategoryLabel } from './category-label'
@@ -46,7 +47,7 @@ export function DetailValue({ field, row, text, look, currency, mainCurrency }: 
     return <span className="block truncate text-muted">{text}</span>
   }
   if (field === 'date') {
-    return detailDate(row.date)
+    return fullDayText(row.date)
   }
   return text ? (
     <span className="block truncate">{text}</span>

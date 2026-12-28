@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Named } from '@/shared/names/named'
 import { DatabaseTooNewError, migrations, runMigrations, type Migration } from './migrations'
 import { testDb } from './test-db'
 
@@ -9,8 +10,7 @@ const meta = async (tx: ReturnType<typeof testDb>, id: string) => {
   return row?.value
 }
 
-const measures = (tx: ReturnType<typeof testDb>) =>
-  tx.getAll<{ id: string; name: string }>('SELECT id, name FROM units')
+const measures = (tx: ReturnType<typeof testDb>) => tx.getAll<Named>('SELECT id, name FROM units')
 const sixMeasures = ['kg', 'g', 'l', 'ml', 'm', 'm2'].map((name) => ({ id: name, name }))
 
 describe('the built-in measures', () => {

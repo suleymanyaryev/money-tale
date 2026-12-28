@@ -8,7 +8,7 @@ import {
   unarchiveWallet,
 } from '@/db/wallets'
 import { undoAdd } from '@/db/transactions'
-import { calendarDate } from '@/shared/date/calendar-date'
+import { today } from '@/shared/date/calendar-date'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { attempt, undo } from '@/shared/undo/undo-actions'
@@ -23,7 +23,7 @@ export async function countWithUndo(
   { id, name, currency }: { id: string; name: string; currency: CurrencyCode },
   counted: number,
 ) {
-  const correction = await countWallet({ walletId: id, counted, date: calendarDate(new Date()) })
+  const correction = await countWallet({ walletId: id, counted, date: today() })
   if (!correction) {
     showMessage(`${name} agrees. Nothing recorded.`)
     return

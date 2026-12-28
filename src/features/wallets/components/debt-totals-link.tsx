@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import type { debtTotals } from '../logic/debt-totals'
 import { MissingRates } from './missing-rates'
 
@@ -22,13 +22,13 @@ export function DebtTotalsLink({ totals, mainCurrency }: DebtTotalsLinkProps) {
         <dl className="grid grid-cols-[auto_auto] gap-x-6 text-sm">
           <dt className="text-muted">Owed to you</dt>
           <dd className="text-right font-semibold tabular-nums">
-            {formatAmount(owedToYou, mainCurrency)} {mainCurrency}
+            {minusOnlyAmount(owedToYou, mainCurrency)}
           </dd>
           <dt className="text-muted">Owed by you</dt>
           <dd
             className={cn('text-right font-semibold tabular-nums', owedByYou > 0 && 'text-danger')}
           >
-            {formatAmount(owedByYou, mainCurrency)} {mainCurrency}
+            {minusOnlyAmount(owedByYou, mainCurrency)}
           </dd>
         </dl>
         <ChevronRight size={16} aria-hidden className="text-muted" />

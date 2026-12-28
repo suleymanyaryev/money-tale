@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import type { RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import type { MarkerNames } from './marker-text'
 import { dateRow, missingRateRows, noteRow, tagsRow, type ReadsAsField } from './reads-as-rows'
 import type { TransferFields } from './read-transfer'
@@ -47,11 +48,11 @@ const transferAmount = (
 ): ReadsAsField =>
   amount === undefined
     ? { field, value: 'needed', source: '', warn: true }
-    : { field, value: `${formatAmount(amount, currency)} ${currency}`, source, origin: 'typed' }
+    : { field, value: minusOnlyAmount(amount, currency), source, origin: 'typed' }
 
 export function transferRows(
   fields: TransferFields,
-  wallets: { id: string; name: string }[],
+  wallets: Named[],
   tags: MarkerNames['tags'],
   rates: RateList,
 ): ReadsAsField[] {
@@ -74,7 +75,7 @@ export function transferRows(
       ? { field: 'Fee', value: '—', source: '', muted: true }
       : {
           field: 'Fee',
-          value: `${formatAmount(fee, currency)} ${currency}`,
+          value: minusOnlyAmount(fee, currency),
           source: 'typed',
           origin: 'typed',
         },

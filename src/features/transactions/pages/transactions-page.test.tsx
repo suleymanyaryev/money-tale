@@ -15,6 +15,7 @@ import { asPhone } from '@/shared/ui/test-phone'
 import { offered, pick, shownIn } from '@/shared/ui/test-pick'
 import { useTransactionsCommands } from '../commands'
 import type { WithNewNames } from '@/db/new-names'
+import type { Named } from '@/shared/names/named'
 import type { spreadDiscount } from '../logic/discount-spread'
 import type { TransferLine } from '../logic/read-transfer'
 import type { TransferFieldChange } from '../logic/transfer-details'
@@ -364,7 +365,7 @@ function withMadeNames<T extends object>(change: T): T {
   for (const { list, name, id } of newNames) {
     const key = listOfNewName[list]
     const made = `new-${name}`
-    const known = stored[key] as { id: string; name: string }[]
+    const known = stored[key] as Named[]
     if (known.every((one) => one.id !== made)) {
       Object.assign(stored, { [key]: [...known, { id: made, name }] })
       live.changed()

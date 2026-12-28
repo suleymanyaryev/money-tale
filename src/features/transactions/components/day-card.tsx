@@ -1,7 +1,7 @@
 import { transferCategory } from '@/shared/category/built-in-categories'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { DayCard as DayCardData, ListedTransaction } from '../logic/day-cards'
@@ -112,9 +112,7 @@ export function DayCard({
           <b className="block text-sm">{card.title}</b>
           <span className="text-muted">{card.monthYear}</span>
         </span>
-        <span className="font-semibold tabular-nums">
-          {formatAmount(card.total, currency)} {currency}
-        </span>
+        <span className="font-semibold tabular-nums">{minusOnlyAmount(card.total, currency)}</span>
       </div>
       <ul className="rounded-b-[inherit] pb-1">
         {card.entries.map((entry) => {

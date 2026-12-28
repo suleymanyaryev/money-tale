@@ -1,6 +1,6 @@
 import { dayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import type { LatestTransaction } from '../logic/entries'
 
 interface LatestTransactionsProps {
@@ -30,7 +30,7 @@ export function LatestTransactions({ transactions, deletable }: LatestTransactio
               <span className="min-w-0 truncate">{label ?? 'No category'}</span>
               <span className="text-xs text-muted">{dayText(date)}</span>
               <span className={cn('tabular-nums', amount < 0 && 'text-danger')}>
-                {formatAmount(amount, currency)} {currency}
+                {minusOnlyAmount(amount, currency)}
               </span>
             </li>
           ))}

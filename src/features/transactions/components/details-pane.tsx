@@ -1,10 +1,10 @@
 import { correctionCategory } from '@/shared/category/built-in-categories'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { fullDayText } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
-import { signedAmount } from '@/shared/money/amount-text'
+import { minusOnlyAmount, signedAmount } from '@/shared/money/amount-text'
 import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import type { CellEnd, CellField, MarkField } from '../logic/cell-value'
@@ -12,7 +12,6 @@ import type { ListedTransaction } from '../logic/day-cards'
 import {
   asQuickLine,
   debtDetailFields,
-  detailDate,
   detailFields,
   impliedRateText,
   pricePerUnitText,
@@ -23,6 +22,7 @@ import { linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { savedRow } from '../logic/grid-rows'
 import type { RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { useLastPrice } from '../hooks/use-last-price'
@@ -39,7 +39,7 @@ interface DetailsPaneProps {
   receipt: SavedReceipt | undefined
   today: string
   looks: Map<string, CategoryLook>
-  items: { id: string; name: string }[]
+  items: Named[]
   names: MarkerNames
   lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */
@@ -117,7 +117,7 @@ export function DetailsPane({
   return (
     <DetailsFrame
       title={onDebt ? 'Debt' : 'Transaction'}
-      about={`${detailDate(row.date)} · ${wallet.name}`}
+      about={`${fullDayText(row.date)} · ${wallet.name}`}
       amount={
         <span className={cn(!onDebt && (row.amount > 0 ? 'text-good' : 'text-danger'))}>
           {signedAmount(row.amount, wallet.currency)}
@@ -156,7 +156,7 @@ export function DetailsPane({
               : '',
             'implied rate': impliedRateText(row, wallet.currency),
             receipt: check
-              ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${formatAmount(check.paid, receiptCurrency!)} ${receiptCurrency}`
+              ? `${receiptName(receipt.shopId, names.shops)} · ${linesText(check.count)} · ${minusOnlyAmount(check.paid, receiptCurrency!)}`
               : '',
           }}
           onEnd={onEnd}

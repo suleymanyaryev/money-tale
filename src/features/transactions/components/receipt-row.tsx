@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { receiptStop, type ReceiptEntry } from '../logic/day-entries'
 import { signedAmount } from '@/shared/money/amount-text'
+import type { Named } from '@/shared/names/named'
 import { linesText, receiptName } from '../logic/receipt-text'
 import { useList } from '../stores/list'
 import { noteReceiptRow } from '../utils/fold-receipt'
@@ -12,7 +13,7 @@ import { SelectableRow } from './selectable-row'
 
 interface ReceiptRowProps {
   receipt: ReceiptEntry
-  shops: { id: string; name: string }[]
+  shops: Named[]
   currency: CurrencyCode
   tabbable: boolean
   /** Of its listed lines. Undefined while not selecting. */

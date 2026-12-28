@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, ratesAround } from './rates'
+import { ratesAround } from './rates'
 
 const rates = [
   { id: 'a', startDate: '2026-06-01', rate: 19.2 },
@@ -40,15 +40,5 @@ describe('ratesAround', () => {
 
   it('does not depend on the order of the list', () => {
     expect(ratesAround(rates.toReversed(), '2026-12-20').current).toEqual(rates[1])
-  })
-})
-
-describe('formatDate', () => {
-  it.each([
-    ['2026-11-01', '1 Nov 2026'],
-    ['2027-01-31', '31 Jan 2027'],
-    ['2026-09-05', '5 Sep 2026'],
-  ])('writes %s as %s', (date, text) => {
-    expect(formatDate(date)).toBe(text)
   })
 })

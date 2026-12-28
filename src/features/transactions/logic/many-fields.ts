@@ -1,5 +1,6 @@
 import { whyNotDate } from '@/shared/date/calendar-date'
 import type { NewName } from '@/shared/names/new-name'
+import type { Named } from '@/shared/names/named'
 import { untypedCategories } from './category-by-name'
 import type { FilterLists, NamedField } from './filters'
 import { readPeriod } from './period'
@@ -177,7 +178,7 @@ export interface ManyLists extends FilterLists {
 }
 
 /** Other names than those of categories are unique. */
-export function pickableNames(list: NamedField, lists: ManyLists): { id: string; name: string }[] {
+export function pickableNames(list: NamedField, lists: ManyLists): Named[] {
   if (list === 'category') {
     const pickable = lists.category.filter(
       ({ id, archived }) => !archived && untypedCategories[id] === undefined,

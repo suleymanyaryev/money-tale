@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
 import { DateButton } from '@/shared/ui/date-button'
 import { Kbd } from '@/shared/ui/kbd'
@@ -46,7 +46,7 @@ export function TopRow({ wallets, date, walletId, rows }: TopRowProps) {
   const left = outRows.length - sameCurrency.length
   const total = [
     `${rows.length} entered`,
-    `${formatAmount(out, wallet.currency)} ${wallet.currency} out`,
+    `${minusOnlyAmount(out, wallet.currency)} out`,
     ...(left > 0 ? [`${left} in another currency`] : []),
   ].join(' · ')
 

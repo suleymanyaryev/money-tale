@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { calendarDate } from '@/shared/date/calendar-date'
+import { today } from '@/shared/date/calendar-date'
 import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
@@ -794,9 +794,7 @@ describe('counting a wallet', () => {
     expect(difference().textContent).toBe('−12.50 TMT')
     await user.keyboard('{Enter}')
 
-    expect(countWallet.mock.calls).toEqual([
-      [{ walletId: '1', counted: 40_000, date: calendarDate(new Date()) }],
-    ])
+    expect(countWallet.mock.calls).toEqual([[{ walletId: '1', counted: 40_000, date: today() }]])
     expect(saveWallet).not.toHaveBeenCalled()
     expect(useUndoStore.getState().message?.text).toBe('Correction of −12.50 TMT recorded')
     expect(hasFocus(countButton())).toBe(true)

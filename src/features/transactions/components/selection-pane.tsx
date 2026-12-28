@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
 import { Pane } from '@/shared/panes/pane'
 import { cn } from '@/shared/lib/cn'
+import { countText } from '@/shared/lib/count-text'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { matchesTotal } from '../logic/matches-total'
 import { useList } from '../stores/list'
@@ -61,7 +62,7 @@ export function SelectionPane({
           className="grid content-start gap-4 px-5 pt-4 pb-36 outline-none lg:pb-5"
         >
           <div className="flex flex-wrap items-baseline gap-x-3 border-b border-edge pb-2">
-            <h2 className="text-base font-bold">{count.toLocaleString('en-US')} selected</h2>
+            <h2 className="text-base font-bold">{countText(count)} selected</h2>
             <span
               role="group"
               aria-label="Sum"

@@ -10,10 +10,3 @@ export function ratesAround<T extends Rate>(rates: T[], today: string) {
     next: byDate.find((rate) => rate.startDate > today),
   }
 }
-
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-export function formatDate(date: string) {
-  const [year, month, day] = date.split('-').map(Number)
-  return `${day} ${months[month! - 1]} ${year}`
-}

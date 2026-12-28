@@ -8,6 +8,7 @@ import type { CategoryLook } from '../logic/category-looks'
 import type { MarkerNames } from '../logic/marker-text'
 import { gridRows, receiptRows } from '../logic/grid-rows'
 import type { RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import type { LastUsed } from '../logic/filled-by-name'
 import type { OpenReceipt } from '../logic/slip'
 import { useTransactions } from '../hooks/use-transactions'
@@ -28,7 +29,7 @@ interface AddPaneProps {
   /** Every wallet, archived ones too, because an entered row may sit in one. */
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number; archived: number }[]
   categories: { id: string; name: string; kind: 'expense' | 'income' | null; archived: number }[]
-  items: { id: string; name: string }[]
+  items: Named[]
   names: MarkerNames
   lastUsed: LastUsed
   rates: RateList

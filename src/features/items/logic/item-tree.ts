@@ -1,11 +1,10 @@
+import { compareNames } from '@/shared/names/compare-names'
+
 export interface ItemRow {
   id: string
   name: string
   parentId: string | null
 }
-
-// Turkmen puts Ç, Ä, Ž, Ň, Ö, Ş, Ü and Ý where its alphabet does. Russian sorts as it should in it too.
-const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
 
 export function itemTree(rows: ItemRow[]) {
   const byId = new Map(rows.map((row) => [row.id, row]))
@@ -13,9 +12,9 @@ export function itemTree(rows: ItemRow[]) {
 
   return rows.toSorted(
     (a, b) =>
-      collator.compare((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
+      compareNames((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
       Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)) ||
-      collator.compare(a.name, b.name),
+      compareNames(a.name, b.name),
   )
 }
 

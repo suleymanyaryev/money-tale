@@ -1,5 +1,6 @@
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
+import { compareNames } from '@/shared/names/compare-names'
 
 export const kindTitles = { expense: 'Expense', income: 'Income' }
 
@@ -22,9 +23,6 @@ export interface TreeRow extends CategoryRow {
   color: CategoryColor
 }
 
-// Turkmen puts Ç, Ä, Ž, Ň, Ö, Ş, Ü and Ý where its alphabet does. Russian sorts as it should in it too.
-const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
-
 export function categoryTree(rows: CategoryRow[], kind: CategoryKind) {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const parentOf = (row: CategoryRow) => (row.parent_id ? byId.get(row.parent_id)! : undefined)
@@ -33,9 +31,9 @@ export function categoryTree(rows: CategoryRow[], kind: CategoryKind) {
     .filter((row) => row.kind === kind)
     .toSorted(
       (a, b) =>
-        collator.compare((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
+        compareNames((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
         Number(Boolean(a.parent_id)) - Number(Boolean(b.parent_id)) ||
-        collator.compare(a.name, b.name),
+        compareNames(a.name, b.name),
     )
     .map((row): TreeRow => ({ ...row, color: (parentOf(row) ?? row).color! }))
 

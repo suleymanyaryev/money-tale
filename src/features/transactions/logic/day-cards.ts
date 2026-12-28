@@ -1,6 +1,7 @@
+import { dateOf, monthYearText, weekdayName } from '@/shared/date/calendar-date'
 import type { PeriodOrNone } from '@/shared/date/period'
 import type { QuantityOrNone } from '@/shared/quantity/quantity'
-import { dateOf, shiftDay } from './days'
+import { shiftDay } from './days'
 import { dayEntries, type DayEntry, type Folding } from './day-entries'
 import type { OriginalAmount } from './original-amount'
 import { rowValue } from './row-value'
@@ -64,7 +65,7 @@ function titleOf(date: string, today: string) {
   if (date === shiftDay(today, -1)) {
     return 'Yesterday'
   }
-  return dateOf(date).toLocaleDateString('en-GB', { weekday: 'long' })
+  return weekdayName(date)
 }
 
 /** Groups rows that are already in order. A day is where its first row is. */
@@ -78,12 +79,11 @@ export function dayCards(
   for (const row of rows) {
     let card = cards.find((candidate) => candidate.date === row.date)
     if (!card) {
-      const moment = dateOf(row.date)
       card = {
         date: row.date,
-        day: String(moment.getDate()),
+        day: String(dateOf(row.date).getDate()),
         title: titleOf(row.date, today),
-        monthYear: moment.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
+        monthYear: monthYearText(row.date),
         total: 0,
         rows: [],
       }
