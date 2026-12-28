@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FirstStartRestore } from '@/features/backup'
-import { exitProfile } from '@/features/profiles'
+import { exitProfile, useExitKey } from '@/features/profiles'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -9,6 +10,7 @@ import { CurrencyOptions } from './currency-options'
 
 export function FirstStart({ onStarted }: { onStarted: () => void }) {
   const [choice, setChoice] = useState<CurrencyCode>('TMT')
+  useExitKey()
   const { saving, failed, save } = useSaveMainCurrency()
 
   return (
@@ -39,6 +41,7 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
         <FirstStartRestore />
         <Button onClick={exitProfile} className="justify-center">
           Exit profile
+          <KeyPill command="exit-profile" />
         </Button>
       </form>
     </ScrollArea>

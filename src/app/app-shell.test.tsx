@@ -37,7 +37,8 @@ const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
 vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
-vi.mock('@/features/profiles', () => ({ useProfileName: () => 'Real', exitProfile }))
+vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabsToExit: () => {} }))
+vi.mock('@/features/profiles/hooks/use-profile-name', () => ({ useProfileName: () => 'Real' }))
 vi.mock('@/features/pwa', () => ({
   UpdatePrompt: () => <p>The update prompt</p>,
   usePwaCommands: () => {},
@@ -355,6 +356,49 @@ it('exits the profile with the command "Exit profile"', async () => {
   await user.keyboard('Exit profile{Enter}')
 
   expect(exitProfile).toHaveBeenCalledOnce()
+})
+
+it.each(['/', '/items', '/wallets', '/lists/people'])(
+  'exits the profile with the prefix and Shift+Q on %s, and not with q alone',
+  async (path) => {
+    exitProfile.mockClear()
+    const user = userEvent.setup()
+    await open(path)
+
+    await user.keyboard('{Control>}b{/Control}q')
+    expect(exitProfile).not.toHaveBeenCalled()
+    await user.keyboard('{Control>}b{/Control}{Shift>}Q{/Shift}')
+
+    expect(exitProfile).toHaveBeenCalledOnce()
+  },
+)
+
+it('exits the profile by key while typing, and types nothing', async () => {
+  exitProfile.mockClear()
+  const user = userEvent.setup()
+  await open('/items')
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Typed' })
+  await user.click(field)
+
+  await user.keyboard('{Control>}b{/Control}{Shift>}Q{/Shift}')
+
+  expect(exitProfile).toHaveBeenCalledOnce()
+  expect(field.value).toBe('')
+})
+
+const exitRow = () => sidebar().getByRole('button', { name: /^Exit Real/ })
+
+it('shows the key of Exit in the sidebar while armed, folded too', async () => {
+  const user = userEvent.setup()
+  await open('/')
+  expect(exitRow().textContent).toBe('Exit Real')
+
+  await user.keyboard('{Control>}b{/Control}')
+  expect(exitRow().textContent).toContain('Shift+Q')
+
+  await user.keyboard('b{Control>}b{/Control}')
+  expect(isFolded()).toBe(true)
+  expect(exitRow().textContent).toContain('Shift+Q')
 })
 
 const isFolded = () => screen.queryByText('Money Tale') === null

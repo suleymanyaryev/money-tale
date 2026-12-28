@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { checkNewProfileForm } from './new-profile-form'
 
-const named = (name: string) => ({ name, protect: false, password: '', again: '' })
+const named = (name: string) => ({ name, noPassword: true, password: '', again: '' })
 const protectedBy = (password: string, again = password) => ({
   name: 'Real',
-  protect: true,
+  noPassword: false,
   password,
   again,
 })
@@ -50,8 +50,8 @@ describe('checkNewProfileForm with a password', () => {
     })
   })
 
-  it('leaves out what was typed before the box was unticked', () => {
-    expect(checkNewProfileForm({ ...protectedBy('a', 'b'), protect: false }, [])).toEqual({
+  it('leaves out what was typed before the box was ticked', () => {
+    expect(checkNewProfileForm({ ...protectedBy('a', 'b'), noPassword: true }, [])).toEqual({
       ok: true,
       draft: { name: 'Real' },
     })
@@ -60,7 +60,7 @@ describe('checkNewProfileForm with a password', () => {
   it.each(['', 'a'])('asks for a password while the first field is empty', (again) => {
     expect(checkNewProfileForm(protectedBy('', again), [])).toEqual({
       ok: false,
-      errors: { password: 'Type a password, or untick the box' },
+      errors: { password: 'Type a password, or tick “No password”' },
     })
   })
 
@@ -82,7 +82,7 @@ describe('checkNewProfileForm with a password', () => {
       ok: false,
       errors: {
         name: 'Give the profile a name',
-        password: 'Type a password, or untick the box',
+        password: 'Type a password, or tick “No password”',
       },
     })
   })

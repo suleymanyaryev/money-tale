@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
-import { useState, type KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { Profile } from '../logic/profile-list'
 import { PasswordForm } from './password-form'
 import { ProfileMenu } from './profile-menu'
@@ -7,51 +8,60 @@ import { RenameProfile } from './rename-profile'
 
 interface ProfileRowProps {
   profile: Profile
-  autoFocus: boolean
-  asksPassword: boolean
+  /** The last profile that had the focus, which the prefix keys act on. */
+  isCurrent: boolean
+  openField?: 'password' | 'name'
   /** The names of the other profiles, which this one cannot be renamed to. */
   takenNames: string[]
+  onFocus: () => void
   onOpen: () => void
+  onStartRename: () => void
   onRename: (name: string) => void
   onDelete: () => void
   onKeyDown: (event: KeyboardEvent) => void
   onPassword: (password: string) => Promise<boolean>
-  onClosePassword: () => void
+  onCloseField: () => void
 }
 
 export const profileRowId = (id: string) => `profile-${id}`
 
 export function ProfileRow({
   profile,
-  autoFocus,
-  asksPassword,
+  isCurrent,
+  openField,
   takenNames,
+  onFocus,
   onOpen,
+  onStartRename,
   onRename,
   onDelete,
   onKeyDown,
   onPassword,
-  onClosePassword,
+  onCloseField,
 }: ProfileRowProps) {
-  const [renaming, setRenaming] = useState<'not yet' | 'now' | 'done'>('not yet')
   const passwordId = `password-${profile.id}`
+  const nameButton = () => document.querySelector<HTMLElement>(`#${profileRowId(profile.id)}`)
 
   return (
-    <li className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0">
+    <li
+      onFocus={onFocus}
+      className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0"
+    >
       <div className="flex items-center rounded-[inherit]">
-        {renaming === 'now' ? (
+        {openField === 'name' ? (
           <RenameProfile
             name={profile.name}
             takenNames={takenNames}
             onRename={onRename}
-            onClose={() => setRenaming('done')}
+            onClose={onCloseField}
           />
         ) : (
           <>
             <button
               id={profileRowId(profile.id)}
               type="button"
-              autoFocus={autoFocus || renaming === 'done'}
+              // Also when it comes back in place of the name field.
+              autoFocus={isCurrent}
               onClick={() => {
                 onOpen()
                 // There when it is asked for already.
@@ -69,27 +79,32 @@ export function ProfileRow({
                 />
               )}
             </button>
+            {isCurrent && (
+              <>
+                <span className="relative right-7">
+                  <KeyPill command="rename-profile" place="left" />
+                </span>
+                <span className="relative right-2">
+                  <KeyPill command="delete-profile" place="left" />
+                </span>
+              </>
+            )}
             <ProfileMenu
               name={profile.name}
-              onRename={() => {
-                onClosePassword()
-                setRenaming('now')
-              }}
-              onDelete={() => {
-                onClosePassword()
-                onDelete()
-              }}
+              onRename={onStartRename}
+              onDelete={onDelete}
+              finalFocus={nameButton}
             />
           </>
         )}
       </div>
-      {asksPassword && (
+      {openField === 'password' && (
         <PasswordForm
           fieldId={passwordId}
           onSubmit={onPassword}
           onClose={() => {
-            document.querySelector<HTMLElement>(`#${profileRowId(profile.id)}`)?.focus()
-            onClosePassword()
+            nameButton()?.focus()
+            onCloseField()
           }}
         />
       )}

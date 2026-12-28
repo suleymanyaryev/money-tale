@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Keyboard, LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { exitShortcut } from '@/features/profiles'
 import { useCommandStore } from '@/shared/commands/commands'
 import { cn } from '@/shared/lib/cn'
 import { Kbd } from '@/shared/ui/kbd'
@@ -100,6 +101,7 @@ export function Sidebar({ folded, onFold, profileName, onExit }: SidebarProps) {
             <span className={folded ? 'sr-only' : 'flex-1 truncate'}>
               Exit <b>{profileName}</b>
             </span>
+            {armed && <KeyHint shortcut={exitShortcut} />}
           </button>
         </div>
       </ScrollArea>
