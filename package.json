@@ -83,7 +83,7 @@
     "eslint-plugin-unicorn": "^81.0.2",
     "happy-dom": "^21.0.4",
     "jscpd": "^5.4.4",
-    "knip": "^6.56.2",
+    "knip": "^6.57.0",
     "playwright": "^1.66.1",
     "storybook": "^11.0.7",
     "tailwindcss": "^4.3.5",
