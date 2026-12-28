@@ -43,6 +43,23 @@ const browserControls = [
   },
 ]
 
+/** Dates, counts and the order of names, which only shared writes (see docs/architecture.md). */
+const writtenInShared = [
+  {
+    selector: "CallExpression[callee.property.name='toLocaleDateString']",
+    message: 'Write a date with a function of @/shared/date/calendar-date. Add a new format there.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='toLocaleString']",
+    message:
+      'Use countText from @/shared/lib/count-text for a count, and @/shared/money/amount-text for an amount.',
+  },
+  {
+    selector: "NewExpression[callee.object.name='Intl'][callee.property.name='Collator']",
+    message: 'Sort names with compareNames from @/shared/names/compare-names.',
+  },
+]
+
 export default defineConfig([
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   globalIgnores([
@@ -107,24 +124,25 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/shared/**', '**/*.test.{ts,tsx}'],
     rules: {
-      // Dates, counts and the order of names are written only in shared (see docs/architecture.md).
       // This block replaces the options of the one above, so it repeats its list.
+      'no-restricted-syntax': ['error', ...browserControls, ...writtenInShared],
+    },
+  },
+  {
+    files: ['src/{features,app,routes}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      // A failed write is reported in one of three ways (see "Failed writes" in docs/architecture.md).
+      // This block replaces the options of the two above, so it repeats their lists.
       'no-restricted-syntax': [
         'error',
         ...browserControls,
+        ...writtenInShared,
         {
-          selector: "CallExpression[callee.property.name='toLocaleDateString']",
+          selector:
+            "BinaryExpression[operator='instanceof'][right.name=/^(IntegrityError|NameTakenError)$/]",
           message:
-            'Write a date with a function of @/shared/date/calendar-date. Add a new format there.',
-        },
-        {
-          selector: "CallExpression[callee.property.name='toLocaleString']",
-          message:
-            'Use countText from @/shared/lib/count-text for a count, and @/shared/money/amount-text for an amount.',
-        },
-        {
-          selector: "NewExpression[callee.object.name='Intl'][callee.property.name='Collator']",
-          message: 'Sort names with compareNames from @/shared/names/compare-names.',
+            'Report a failed write with attempt from @/shared/undo/undo-actions, saveForm from @/shared/form/save-form, or refusalOf from @/shared/errors/refusal-of.',
         },
       ],
     },

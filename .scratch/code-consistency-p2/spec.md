@@ -1,6 +1,6 @@
 # Code consistency, piece 2: failed writes, refused values and the form conventions
 
-Status: ready-for-agent
+Status: resolved
 
 Piece 2 of `.scratch/code-consistency/audit.md`: entries 1, 4 and 5, with the defects D4, D6 and D8. Its "Decisions" section holds, and "The test for every spec" there was applied to every part below: what failed it is under "Out of Scope" with the reason. What the user sees was settled in a grilling on 2026-12-28, and its answers are in this spec. Code layout and import rules: `docs/architecture.md`. Review rules: `CODING_STANDARDS.md`.
 
@@ -59,7 +59,7 @@ A refusal that appears after a submit is one small red text, said at once by a s
 20. As the user, I want typing in any field, or choosing in any select, to clear every refusal on that form, also the form's own message.
 21. As the user, I want Forgive to mark Category with a red border and show the reason under it when I press Enter with no category, and choosing one to clear it.
 22. As the user, I want the message of a whole form to be the same small red text as a field's.
-23. As the user, I want Cancel and Escape exactly where they are today: on Count, the debts forms, the rate form and the new profile, and on none of the forms that are the pane.
+23. As the user, I want Cancel and Escape exactly where they are today: both on Count, the debts forms and the new profile, Cancel alone on the rate form, and neither on the forms that are the pane.
 24. As the user, I want the rate form of a card with no rate today to stay open after a save, as today.
 
 ### What I hear
@@ -120,7 +120,7 @@ Written into `docs/architecture.md`, and made true in the present forms:
 - A form on a stored row uses `values` with `keepDirtyValues` and `keepErrors`. The rate form gains `keepErrors`. Count, Forgive, New profile and Rename profile have no row that changes under them while open and keep `defaultValues`.
 - Save is disabled while saving: added to the wallet, category, item, entry and rate forms. If a disabled button drops the focus in Chrome or WebKit, the form keeps it on Save by the smallest means that works.
 - Every error is cleared when a field changes: `clearErrors()` with no names, on the form's change and in each select's and date's change. Changed in the wallet, category, item, entry and rate forms; added to Forgive.
-- A form that was opened has Cancel and Escape; a form that is the pane has neither. No form changes.
+- A form that was opened has Cancel and Escape; a form that is the pane has neither. The rate form has Cancel only. No form changes.
 - The parent closes an opened form after a save. Count and Rename profile stop closing themselves.
 - `useForm` stays importable, and there is no form hook. The reset after a save stays in each form.
 - The change form of a selection, the first start question and the delete-profile dialog keep `useState`.
