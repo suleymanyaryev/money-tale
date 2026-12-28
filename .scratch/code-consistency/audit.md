@@ -229,61 +229,54 @@ Mostly consistent. What varies: props as `interface XProps` (the main way in eve
 
 ## Decisions
 
-Settled with the user on 2026-12-28, round 1. A later round may sharpen an entry; it then changes the line here.
+Settled with the user on 2026-12-28. Where a line here differs from a "Recommended" line above, this section holds. The first round of decisions took every recommendation; a second look cut the ones that were overengineering, and this is what stands.
 
-- **Outcome:** one decision per entry here, then one spec per group of entries. A spec's lint rule lands in that spec, with its migration. This session changes no code.
-- **Defects:** D1, D2, D3 and D5 are one small issue, done before any spec. D4, D6 and D8 go with entry 1, and D7 with entry 7.
-- **Old code against a new rule:** every case is migrated in the rule's own spec, so the rule lands with no exception. Entry 2 alone records its present cases in ESLint's suppressions file, which may only shrink.
-- **1, a write that fails:** three ways and no fourth. A row action or a settings write uses `attempt`. A form save uses one helper in `shared/form` (taken name on the name field, another refusal on the form, anything else the general text). An inline edit uses one helper that returns the reason. The theme's own message goes.
-- **2, stores:** only `utils` call `setState`, enforced by lint. A repeated change gets one named function.
-- **3, requests:** one shape, a counter with a target id when needed, read through one shared hook.
-- **4, forms:** one hook in `shared/form` owns the resolver, `values` with `keepDirtyValues` and `keepErrors`, the reset after a save and the catch. Submit is disabled while saving. Every error is cleared when a field changes. `useForm` is imported only in `shared/form`. The change form of a selection moves to it. The first start question and the delete-profile dialog stay on `useState`, and the architecture says why: nothing to check.
-- **5, a refused value:** one `FieldError` in `shared/ui` with `role="alert"`, inside every field primitive. `Select` and `Combobox` get an `error` prop.
-- **6, primitives:** `ListRow`, `Checkbox`, `Radio`, `Dialog`, `BackToList`, `EmptyState` and a bare variant of `TextField`. Lint forbids raw `<input>`, `<button>` and `Dialog.Root` in features; an exception carries its reason. No tabs primitive.
+### The test for every spec
+
+A change deletes more code than it adds, or fixes a defect. A new shared part has at least three users today with the same needs, and no option flags. What fails the test is left out of the spec.
+
+### Per entry
+
+- **1, a write that fails:** three ways and no fourth. A row action or a settings write uses `attempt`. A form save uses one helper in `shared/form`: a taken name on the name field, another refusal on the form, anything else the general text. An inline edit uses one helper for the three steps its three copies share. The theme uses `attempt` and still changes back when the save fails. The automatic backup keeps its own message, the one named exception: the shared message holds only the latest, and this one has to stay until closed without taking an Undo away.
+- **2, stores:** no lint rule and no mass move. A change to a store that is written in more than one place becomes one named function in `utils` (the month reset, the details reset). The sentence in `docs/architecture.md` is changed to say that.
+- **3, requests:** only the true requests take one shape, a counter with a target id when needed: Count, the three merge selects, the debts form, and the booleans that an effect lowers. A boolean that stays up is state, and the "waits" fields are a queue; both stay. A shared hook only if it passes the test.
+- **4, forms:** no form hook, and `useForm` stays importable. The save helper of entry 1, plus conventions written into `docs/architecture.md`: `values` with `keepDirtyValues` and `keepErrors` where a stored row exists; Save disabled while saving; every error cleared when a field changes; a form that was opened has Cancel and Escape, and a form that is the pane has neither; the parent closes an opened form after a save. The change form of a selection, the first start question and the delete-profile dialog stay as they are.
+- **5, a refused value:** one `FieldError` in `shared/ui` with `role="alert"`, inside every field primitive. `Select` and `Combobox` get an `error` prop. No lint rule on `text-danger`: amounts use that colour too.
+- **6, primitives:** `Dialog` (mounted only while open, holds the shortcuts, returns the focus; the command palette keeps Base UI directly), `ListRow` and `BackToList`. One way to reuse `TextField`'s look for the 7 inputs that copy it, if one serves all seven. No `EmptyState`, `Checkbox`, `Radio` or tabs, and no lint rule against raw elements.
 - **7, suggestions:** one shared `useSuggestionField`, which checks `isComposing`.
-- **8, list and pane:** the wallets layout is the model: the page builds both panes and reads the data, is `null` until loaded, keeps the choice on leaving; row focus is a util; pane 2 starts on its first control. Lists keeps its title and tabs while loading. A delete that is not allowed is a disabled button with its reason beside it.
+- **8, list and pane:** a delete that is not allowed is a disabled button with its reason beside it. The reason comes from a pure `whyNotDelete` in the feature's `logic`; the button, its reason and the command's `usable` read it, and the refusal in `src/db` stays. One shared merge part in `shared/panes` for categories, items and lists; products keep their typed field. The rest of the wallets layout is the model for new pages only: the present pages are not rebuilt.
 - **9, commands:** `use<Folder>Commands`; `usable`, never a guard in `run`; a "new" command goes to its page; every command of a feature in its `commands.ts`. Titles stay.
-- **10, `src/db`:** `addX` returns the row; `saveX` takes a draft with its id and returns nothing; merge returns `{ row, move }`; one `checkedName` and one `assertNameFree`; camelCase out of queries; `export function`. Transactions keep `changeX`.
-- **11, wording:** everything shown is a sentence with a capital and a full stop; a prefix becomes its own sentence; repeated texts are written once. Its own spec, the last one.
-- **12, readers:** one `Reading` type in `shared`; `whyNot…` for a reason or `undefined`. `parse…` in `shared` is not renamed.
+- **10, `src/db`:** one `checkedName` and one `assertNameFree`; merge returns `{ row, move }`; `categoriesQuery` gives `parentId`. Nothing else moves: wallets, categories and rates keep their single `saveX`. A new entity follows `named-lists.ts`.
+- **11, wording:** not scheduled. A new text is a sentence with a capital and a full stop. Rewording the present texts is the user's call, if the mixed wording bothers them.
+- **12, readers:** one `Reading` type in `shared` and `whyNot…` for new code. No present reader is reshaped, and `parse…` is not renamed.
 - **13 and 14:** every date format and conversion in `shared/date`, with `today()`; the small helpers in `shared`. Lint allows `toLocaleDateString`, `toLocaleString` and `Intl.Collator` only in `src/shared`.
 - **15 and 16:** every feature exports its `<Feature>Settings`; pwa stops exporting its stores. A query that has not answered is `undefined`, never `?? []`.
-- **17 and 18:** no migration and no spec. A clashing function name is changed when its file is next touched.
+- **17 and 18:** no migration. A clashing function name is changed when its file is next touched.
 
-### Round 2
+### Enforcement
 
-- **Automatic backup:** keeps its own message, the one named exception to entry 1: the shared message holds only the latest, and this one has to stay until closed without taking an Undo away. The theme uses `attempt` and still changes back when the save fails.
-- **Cancel and Escape:** a form that was opened has both, from the form hook. A form that is the pane has neither.
-- **After a save:** the form hook calls one `onSaved`, and the parent closes the form there.
-- **Card of an opened form:** the debts shell moves to `shared/form` and serves Count, Settle, Forgive and the rate form.
-- **`Dialog`:** mounted only while open, holds the shortcuts itself, returns the focus to where it was unless told otherwise. The command palette keeps Base UI directly, with its reason.
-- **Merge:** one shared part in `shared/panes` for categories, items and lists. Products keep their typed field.
-- **Debts page:** its reads move to the page. Pane 2 may start on its heading when it has no first control.
-- **Disabled Delete:** the reason comes from a pure `whyNotDelete` in the feature's `logic`, fed by a query of what uses the row. The button, its reason and the command's `usable` read it. The refusal in `src/db` stays.
-- **Lint:** the user agreed in principle to: `instanceof IntegrityError` and `NameTakenError` only in `src/shared`; `.setState(` only under a feature's `utils`; `useForm` only in `shared/form`; `text-danger` only in `src/shared`; no raw `<input>`, `<button>` or `Dialog.Root` in features; `toLocaleDateString`, `toLocaleString` and `Intl.Collator` only in `src/shared`; a literal given to `IntegrityError` ends with a full stop; an `eslint-suppressions.json` for the store rule. Each spec shows its exact rule before adding it.
-- **Recipe skills:** "add an entity" (reference `src/db/named-lists.ts`), "add a form", "add a page with a list and a pane" (reference the wallets feature). Each is written at the end of the spec that settles its pattern, with no code pasted in.
-- **Where rules live:** `docs/architecture.md` gains each rule in the spec that lands it. `CODING_STANDARDS.md` gains only what no tool checks: the wording rule, `undefined` while loading, `usable` for commands. No ADR.
+- **Lint**, agreed in principle, each shown in its spec before it is added: `instanceof IntegrityError` and `instanceof NameTakenError` only in `src/shared`; `toLocaleDateString`, `toLocaleString` and `Intl.Collator` only in `src/shared`. Each lands with its migration, with no exception left.
+- **No CI for the checks:** the user does not want a workflow that runs `pnpm check` on pull requests, now. The rules hold through `pnpm check` on the laptop, which an agent runs before handing over and before opening a pull request.
+- **`docs/architecture.md`** gains each rule in the spec that lands it. **`CODING_STANDARDS.md`** gains only what no tool checks: `undefined` while loading, `usable` for commands, a sentence for a new text, a function for a repeated store change. No ADR.
+- **Afterwards:** a sentence at the top of `CODING_STANDARDS.md` (with piece 1) says that a second way found in review is fixed together with its rule, as a lint rule when it is mechanical. `/retro` runs after each piece. No new skill like `/retro`.
+- **Recipe skills**, each naming its reference files with no code pasted in, written at the end of the piece that settles its pattern: "add a form" (piece 2), "add an entity" (reference `src/db/named-lists.ts`) and "add a page with a list and a pane" (reference the wallets feature), both after piece 4.
 
 ### Pieces of work, in order
 
 | # | Holds | Entries |
 |---|---|---|
-| 0 | The four defects, as one issue | D1, D2, D3, D5 |
+| 0 | Three defects, as one issue | D1, D3, D5 |
 | 1 | Dates and small helpers | 13, 14 |
-| 2 | Stores and requests | 2, 3 |
-| 3 | Forms, failed writes and refused values | 1, 4, 5, with D4, D6, D8 |
-| 4 | Primitives and suggestion fields | 6, 7, with D7 |
-| 5 | List-and-pane pages, commands, Settings groups, loading | 8, 9, 15, 16 |
-| 6 | `src/db` entity functions and the `Reading` type | 10, 12 |
-| 7 | Wording | 11 |
+| 2 | Failed writes, refused values and the form conventions | 1, 4, 5, with D4, D6, D8 |
+| 3 | Shared parts: `Dialog`, `ListRow`, `BackToList`, the `TextField` look, the suggestion hook, the merge part, requests | 6, 7, 3, part of 8, with D7 |
+| 4 | Small rules: commands, Settings groups, loading, the disabled Delete, name checks and merge result in `src/db`, repeated store changes | 9, 15, 16, part of 8, 10, 2, with D2 |
 
-Pieces 0 to 4 come before milestone 12 starts. Pieces 5 to 7 fit between the milestones.
+Pieces 0 to 2 come before milestone 12 starts. Pieces 3 and 4 fit between the milestones. Each piece is one branch and one pull request, built in a fresh session that reads this file. Pieces 0 and 1 go straight to `/to-spec`; pieces 2, 3 and 4 start with one short round of questions on what the user sees. Every spec's acceptance criteria are walked as concrete scenarios before its tickets are saved.
 
-### Round 3
+### What a user will notice
 
-- **No CI for the checks:** the user does not want a workflow that runs `pnpm check` on pull requests, now. The rules hold through `pnpm check` on the laptop, which an agent runs before handing over and before opening a pull request.
-- **The audit is committed** on its own branch, with a pull request that holds only `.scratch/code-consistency/`.
-- **Noticeable changes are accepted** and go into `CHANGELOG.md` in each piece's changelog session: Delete disabled with its reason on items and lists; Save disabled while saving on the wallet and category forms; a failed theme save reported in the message at the bottom; a refused value announced by a screen reader; the texts of the wording piece.
-- **Tests, stories and `e2e`:** whether to audit them is decided after piece 4.
-- **Grilling per piece:** pieces 0, 1, 2 and 6 go straight to `/to-spec` in a session that reads this file. Pieces 3, 4, 5 and 7 start with one short round of questions on what the user sees. Every spec's acceptance criteria are walked as concrete scenarios before its tickets are saved.
-- **Skills:** no new skill like `/retro`. A sentence at the top of `CODING_STANDARDS.md` (with piece 1) says that a second way found in review is fixed together with its rule, moved up to a lint rule when mechanical. `/retro` runs after each piece. One new user-invoked skill, `consistency-audit`, keeps the brief and the grouping method of this audit, and goes into the pull request of this folder.
+Each goes into `CHANGELOG.md` in its piece's changelog session: Delete disabled with its reason on items and lists; Save disabled while saving on the wallet and category forms; a failed theme save reported in the message at the bottom; a refused value announced by a screen reader.
+
+### Later
+
+Whether to audit tests, stories and `e2e` is decided after piece 3. The skill `consistency-audit` holds the brief and the method.
