@@ -58,7 +58,7 @@ export function SettleForm({
       onSave={onSettle}
       onCancel={onCancel}
     >
-      <div onChange={() => clearErrors()} className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2">
         <Controller
           control={form.control}
           name="walletId"

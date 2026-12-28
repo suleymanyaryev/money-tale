@@ -35,7 +35,7 @@ export const WithAnAction = meta.story({
 })
 
 export const Refused = meta.story({
-  beforeEach: () => showMessage('Not undone. Another wallet is called “Cash” now.'),
+  beforeEach: () => showMessage('Not undone. Another wallet already has this name.'),
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent('Not undone.')
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()

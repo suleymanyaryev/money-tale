@@ -11,6 +11,7 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
   page,
   context,
   app,
+  browserName,
 }) => {
   await start(page, app.url)
   await expect(page.getByText('No wallets yet')).toBeVisible()
@@ -51,8 +52,15 @@ test('adds, shows and corrects wallets by keyboard, and shows them in another ta
 
   await page.getByLabel('Name').fill('Dollar box')
   await page.getByLabel('Opening balance').fill('')
+  // Safari moves to a button only with Option held.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
+  const save = page.getByRole('button', { name: 'Save' })
+  await expect(save).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(other.getByRole('button', { name: /Dollar box/ })).toContainText('0.00 USD')
+  // Save is disabled while it saves, and keeps the keyboard through that.
+  await expect(save).toBeEnabled()
+  await expect(save).toBeFocused()
 
   await page.reload()
   await expect(page.getByRole('button', { name: /Cash/ })).toContainText('1,840.50 TMT')

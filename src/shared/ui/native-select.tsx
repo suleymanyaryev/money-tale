@@ -1,6 +1,7 @@
 import { useId, type Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { SelectOption, SelectProps } from './options'
+import { useRefusal } from './use-refusal'
 
 const nativeOption = ({ value, label }: SelectOption) => (
   <option key={value} value={value}>
@@ -15,11 +16,13 @@ export function NativeSelect({
   options,
   placeholder,
   onChange,
+  error,
   ref,
   ...props
 }: SelectProps) {
   const ownId = useId()
   const controlId = id ?? ownId
+  const { refused, reason } = useRefusal(error, props['aria-describedby'])
   return (
     <div className="grid gap-1">
       <label htmlFor={controlId} className={cn(hideLabel && 'sr-only')}>
@@ -32,6 +35,7 @@ export function NativeSelect({
         onChange={(event) => onChange(event.target.value)}
         className="min-h-11 min-w-0 rounded-ui border border-field bg-surface px-2 aria-invalid:border-danger"
         {...props}
+        {...refused}
       >
         {placeholder !== undefined && (
           <option value="" disabled>
@@ -48,6 +52,7 @@ export function NativeSelect({
           ),
         )}
       </select>
+      {reason}
     </div>
   )
 }

@@ -10,6 +10,8 @@ export const Primary = meta.story({ args: { primary: true } })
 
 export const Disabled = meta.story({ args: { disabled: true } })
 
+export const Busy = meta.story({ args: { primary: true, busy: true, children: 'Save' } })
+
 export const WithIcon = meta.story({
   args: {
     primary: true,

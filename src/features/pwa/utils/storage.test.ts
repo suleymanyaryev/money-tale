@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useStorage } from '../stores/storage'
 import { requestPersistentStorage } from './storage'
 
@@ -7,6 +8,8 @@ const stubStorage = (storage: Partial<StorageManager> | undefined) =>
 
 beforeEach(() => useStorage.setState({ persisted: undefined }))
 afterEach(() => vi.unstubAllGlobals())
+
+const fails = () => Promise.reject(new Error('no storage'))
 
 describe('requestPersistentStorage', () => {
   it('reports no protection when the browser cannot be asked', async () => {
@@ -34,6 +37,21 @@ describe('requestPersistentStorage', () => {
     await requestPersistentStorage()
     expect(persist).toHaveBeenCalledTimes(1)
     expect(useStorage.getState().persisted).toBe(true)
+  })
+
+  it.each([
+    ['whether storage is protected', { persisted: fails, persist: () => Promise.resolve(true) }],
+    ['for protection', { persisted: () => Promise.resolve(false), persist: fails }],
+  ])('logs and reports no protection when asking %s throws', async (_, storage) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    stubStorage(storage)
+
+    await requestPersistentStorage()
+
+    expect(useStorage.getState().persisted).toBe(false)
+    expect(log).toHaveBeenCalledOnce()
+    expect(useUndoStore.getState().message).toBeUndefined()
+    log.mockRestore()
   })
 
   it('reports no protection when the browser refuses', async () => {

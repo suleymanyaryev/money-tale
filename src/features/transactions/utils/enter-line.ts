@@ -1,4 +1,4 @@
-import { IntegrityError } from '@/shared/errors/integrity-error'
+import { refusalOf } from '@/shared/errors/refusal-of'
 import { addTransaction } from '@/db/transactions'
 import { addTransfer } from '@/db/transfers'
 import type { TransactionLine } from '../logic/read-ordinary-line'
@@ -10,8 +10,8 @@ import { saveReceiptLine } from './save-receipt-line'
 
 const joinEntered = (id: string) => useEntered.setState(({ ids }) => ({ ids: [...ids, id] }))
 
-export async function enterLine(line: TransactionLine | TransferLine, onReceipt: boolean) {
-  try {
+export const enterLine = (line: TransactionLine | TransferLine, onReceipt: boolean) =>
+  refusalOf(async () => {
     if (line.kind === 'transfer') {
       const { out } = await addTransfer(line)
       joinEntered(out.id)
@@ -23,11 +23,4 @@ export async function enterLine(line: TransactionLine | TransferLine, onReceipt:
     }
     noteRowsEntered()
     useList.setState({ month: undefined })
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      return error.message
-    }
-    console.error('Could not save the line', error)
-    return 'could not save the line'
-  }
-}
+  }, 'could not save the line')

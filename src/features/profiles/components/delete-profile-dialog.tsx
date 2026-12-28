@@ -3,6 +3,7 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { useHoldShortcuts } from '@/shared/commands/commands'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { TextField } from '@/shared/ui/text-field'
 import { confirmsDelete } from '../logic/delete-confirmation'
@@ -78,10 +79,10 @@ export function DeleteProfileDialog({
                 onChange={(event) => setTyped(event.target.value)}
               />
               {state === 'kept' && (
-                <p role="alert" className="text-sm text-danger wrap-anywhere">
+                <FieldError className="wrap-anywhere">
                   “{name}” was not fully deleted. It may still be open in another tab. Close that
                   tab and try again.
-                </p>
+                </FieldError>
               )}
               <div className="flex justify-end gap-2">
                 <Button disabled={deleting} onClick={onClose}>

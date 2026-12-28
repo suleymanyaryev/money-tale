@@ -1,9 +1,10 @@
 import { useId, type ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import { Button } from '@/shared/ui/button'
 import { Combobox } from '@/shared/ui/combobox'
+import { FieldError } from '@/shared/ui/field-error'
 import { TextField } from '@/shared/ui/text-field'
 import { checkItemForm, type ItemDraft, type ItemValues } from '../logic/item-form'
 import { parentChoices, type ItemRow } from '../logic/item-tree'
@@ -29,7 +30,7 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
     reset,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<ItemValues, unknown, ItemDraft>({
     // A field the user has not touched follows the stored item, which another tab may change.
     values: stored,
@@ -42,20 +43,10 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
   const reasonId = useId()
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
+    if (await saveForm(() => onSave(draft), 'The item could not be saved.', setError)) {
       // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
       // each field's `register` result, so the fields have to keep their refs.
       reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
-    } catch (error) {
-      if (error instanceof NameTakenError) {
-        setError('name', { message: error.message })
-      } else if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error('Could not save the item', error)
-        setError('root', { message: 'The item could not be saved. Try again.' })
-      }
     }
   })
 
@@ -63,7 +54,7 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
     <div className="grid max-w-3xl gap-8">
       <form
         className="grid max-w-md gap-5"
-        onChange={() => clearErrors(['name'])}
+        onChange={() => clearErrors()}
         onSubmit={(event) => void submit(event)}
       >
         <h2 className="text-lg font-bold">{item.name}</h2>
@@ -89,7 +80,7 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
                 ]}
                 onChange={(parentId) => {
                   onChange(parentId)
-                  clearErrors(['name'])
+                  clearErrors()
                 }}
                 {...field}
                 disabled={hasChildren}
@@ -103,13 +94,9 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
             </p>
           )}
         </div>
-        {errors.root && (
-          <p role="alert" className="text-danger">
-            {errors.root.message}
-          </p>
-        )}
+        {errors.root && <FieldError>{errors.root.message}</FieldError>}
         <div>
-          <Button primary type="submit">
+          <Button primary type="submit" busy={isSubmitting}>
             Save
           </Button>
         </div>

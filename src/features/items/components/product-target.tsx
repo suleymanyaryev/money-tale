@@ -1,6 +1,7 @@
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
+import { FieldError } from '@/shared/ui/field-error'
 
 interface ProductTargetProps {
   /** Such as "Move “Persil” to". */
@@ -44,11 +45,7 @@ export function ProductTarget({
           className="min-h-11 min-w-40 flex-1 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-8"
         />
       </label>
-      {refusal && (
-        <p role="alert" className="text-sm text-danger">
-          {refusal}
-        </p>
-      )}
+      {refusal && <FieldError>{refusal}</FieldError>}
       {suggestions.length > 0 && (
         <SuggestionPopover
           suggestions={suggestions}

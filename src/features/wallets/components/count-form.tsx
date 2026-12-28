@@ -1,11 +1,12 @@
 import { useEffect, useId } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { IntegrityError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import { cn } from '@/shared/lib/cn'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { readCount } from '../logic/read-count'
 import { Amount } from './amount'
 
@@ -48,17 +49,7 @@ export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormP
   const refused = !isEmpty && !count.ok
 
   const submit = handleSubmit(async ({ counted }) => {
-    try {
-      await onCount(counted)
-      onClose()
-    } catch (error) {
-      if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error('Could not record the count', error)
-        setError('root', { message: 'The count could not be recorded. Try again.' })
-      }
-    }
+    await saveForm(() => onCount(counted), 'The count could not be recorded.', setError)
   })
 
   return (
@@ -118,13 +109,9 @@ export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormP
           ? 'Enter records a correction for the difference, or nothing when they agree.'
           : `Enter records one correction of ${signedAmount(difference, wallet.currency)}, dated today.`}
       </p>
-      {errors.root && (
-        <p role="alert" className="text-danger">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <FieldError>{errors.root.message}</FieldError>}
       <div className="flex gap-2">
-        <Button primary type="submit" disabled={!count.ok || isSubmitting}>
+        <Button primary type="submit" disabled={!count.ok} busy={isSubmitting}>
           Record
         </Button>
         <Button onClick={onClose}>Cancel</Button>

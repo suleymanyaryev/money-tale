@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { categoriesQuery } from '@/db/categories'
 import type { TransactionDraft } from '@/db/transactions'
@@ -692,14 +692,41 @@ describe('forgiving the rest', () => {
     expect(message()?.text).toBe('Merdan forgave you 100.00 USD. Counted as income.')
   })
 
-  it('asks for the category and saves nothing without one', async () => {
+  it('asks for the category at its field and saves nothing without one', async () => {
     const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
     await user.click(forgiveButtons()[0]!)
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('alert').textContent).toBe('Choose a category.')
+    const category = forgiveField('Category')
+    const reason = screen.getByRole('alert')
+    expect(reason.textContent).toBe('Choose a category.')
+    // Under the field, and so not above the buttons.
+    expect(category.getAttribute('aria-describedby')).toBe(reason.id)
+    expect(category.getAttribute('aria-invalid')).toBe('true')
     expect(forgive).not.toHaveBeenCalled()
+
+    await pick(user, category, 'Family / Gifts')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(category.getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it.each([
+    ['choosing a category', (user: UserEvent) => pick(user, forgiveField('Category'), 'Family')],
+    ['choosing a wallet', (user: UserEvent) => pick(user, forgiveField('Wallet'), /^Card/)],
+    ['typing in Note', (user: UserEvent) => user.type(forgiveField('Note'), 's')],
+  ])('clears the reason above the buttons on %s', async (_, change) => {
+    forgive.mockRejectedValueOnce(new IntegrityError('No USD rate on 23 Dec'))
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(forgiveButtons()[0]!)
+    await pick(user, forgiveField('Category'), 'Family / Gifts')
+    await user.click(screen.getByRole('button', { name: 'Forgive' }))
+    expect(screen.getByRole('alert').textContent).toBe('No USD rate on 23 Dec')
+
+    await change(user)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('keeps the form and gives the reason when it is refused', async () => {
@@ -814,3 +841,56 @@ it.each(['settle', 'forgive'] as const)(
     expect(save.mock.calls[0]![0]).toMatchObject({ walletId: 'cash' })
   },
 )
+
+it.each([
+  ['settle', 'Record', addTransaction, 'The repayment could not be recorded. Try again.'],
+  ['forgive', 'Forgive', forgive, 'The debt could not be forgiven. Try again.'],
+] as const)(
+  'dims the button of the %s form while it saves, then says that it failed with no reason',
+  async (form, label, save, failure) => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    const saving = Promise.withResolvers<never>()
+    save.mockReturnValueOnce(saving.promise)
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    act(() => useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' } }))
+    if (form === 'forgive') {
+      await pick(user, forgiveField('Category'), 'Family / Gifts')
+    }
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: label })
+
+    await user.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    // Not `disabled`, which drops the keyboard in a real browser.
+    expect(button.disabled).toBe(false)
+    await user.click(button)
+    expect(save).toHaveBeenCalledTimes(1)
+
+    saving.reject(new Error('disk full'))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(failure)
+    expect(button.getAttribute('aria-disabled')).toBeNull()
+  },
+)
+
+it('records one repayment when the balance changes while the save runs', async () => {
+  const saving = Promise.withResolvers<unknown>()
+  addTransaction.mockReturnValueOnce(saving.promise)
+  const user = userEvent.setup()
+  useChosenPerson.setState({ chosen: 'ali' })
+  const { rerender } = render(page())
+  act(() => useOpenForm.setState({ open: { form: 'settle', personId: 'ali', currency: 'TMT' } }))
+  await user.click(screen.getByRole('button', { name: 'Record' }))
+
+  stored.balances = [{ ...ali, debt: 20_000 }]
+  rerender(page())
+  expect(field('Amount, TMT').value).toBe('200.00')
+  await user.click(screen.getByRole('button', { name: 'Record' }))
+
+  expect(addTransaction).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    saving.resolve({ id: 'repayment' })
+    await saving.promise
+  })
+})

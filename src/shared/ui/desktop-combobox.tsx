@@ -7,6 +7,7 @@ import type { SelectControl, SelectOption } from './options'
 import { PopupKeys } from './popup-keys'
 import { optionClass, popupClass, popupList, takeHighlighted } from './popup-parts'
 import { usePopup } from './use-popup'
+import { useRefusal } from './use-refusal'
 
 export interface ComboboxProps extends SelectControl {
   options: Omit<SelectOption, 'detail'>[]
@@ -20,9 +21,11 @@ export function DesktopCombobox({
   placeholder,
   name,
   disabled,
+  error,
   ref,
   ...props
 }: ComboboxProps) {
+  const { refused, reason } = useRefusal(error, props['aria-describedby'])
   const id = useId()
   const { controlRef, popupRef, open, setOpen, closeOnTab } = usePopup<HTMLInputElement>()
   const [typed, setTyped] = useState('')
@@ -84,6 +87,7 @@ export function DesktopCombobox({
             }}
             className="min-h-9 min-w-0 truncate rounded-ui border border-field bg-surface pr-8 pl-3 placeholder:text-muted disabled:opacity-60 aria-invalid:border-danger"
             {...props}
+            {...refused}
           />
           <ChevronDown
             size={14}
@@ -111,6 +115,7 @@ export function DesktopCombobox({
           </Base.Positioner>
         </Base.Portal>
       </Base.Root>
+      {reason}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { MainCurrencySettings } from './main-currency-settings'
 
 // The live queries and the data settings table need the real database, which cannot start under test.
@@ -30,8 +31,15 @@ beforeEach(() => {
   stored.rates = []
   stored.transactions = []
   setMainCurrency.mockReset().mockResolvedValue()
+  useUndoStore.setState({ message: undefined })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const message = () => useUndoStore.getState().message?.text
 
 const checked = (code: string) =>
   screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(code) }).checked
@@ -64,12 +72,16 @@ describe('the main currency in Settings', () => {
     expect(screen.getByText(/Locked because transactions are saved/)).toBeTruthy()
   })
 
-  it('says why a save was refused', async () => {
-    setMainCurrency.mockRejectedValueOnce(new IntegrityError('Not while transactions exist.'))
+  it.each([
+    [new IntegrityError('Not while transactions exist.'), 'Not while transactions exist.'],
+    [new Error('disk full'), 'Could not save the main currency.'],
+  ])('reports %s in the bottom message and returns to the saved one', async (error, said) => {
+    setMainCurrency.mockRejectedValueOnce(error)
     render(<MainCurrencySettings />)
     fireEvent.click(screen.getByRole('radio', { name: /EUR/ }))
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('Not while transactions exist.')
+    await waitFor(() => expect(message()).toBe(said))
+    expect(checked('TMT')).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('can be changed while no rates are saved', () => {

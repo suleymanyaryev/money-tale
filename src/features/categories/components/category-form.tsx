@@ -1,9 +1,10 @@
 import { useId } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { CategoryIcon } from '@/shared/category/category-icon'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkCategoryForm, type CategoryDraft, type CategoryValues } from '../logic/category-form'
@@ -57,7 +58,7 @@ export function CategoryForm({
     reset,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<CategoryValues, unknown, CategoryDraft>({
     // A field the user has not touched follows the stored category, which another tab may change.
     values: stored,
@@ -75,27 +76,17 @@ export function CategoryForm({
   const shownColor = parent?.color ?? color
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
+    if (await saveForm(() => onSave(draft), 'The category could not be saved.', setError)) {
       // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
       // each field's `register` result, so the fields have to keep their refs.
       reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
-    } catch (error) {
-      if (error instanceof NameTakenError) {
-        setError('name', { message: error.message })
-      } else if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error('Could not save the category', error)
-        setError('root', { message: 'The category could not be saved. Try again.' })
-      }
     }
   })
 
   return (
     <form
       className="grid max-w-md gap-5"
-      onChange={() => clearErrors(['name'])}
+      onChange={() => clearErrors()}
       onSubmit={(event) => void submit(event)}
     >
       <h2 className="flex items-center gap-3 text-lg font-bold">
@@ -128,7 +119,7 @@ export function CategoryForm({
               ]}
               onChange={(chosenId) => {
                 onChange(chosenId)
-                clearErrors(['name'])
+                clearErrors()
               }}
               {...field}
               disabled={hasChildren}
@@ -173,13 +164,9 @@ export function CategoryForm({
           <IconPicker value={field.value} color={shownColor} onChange={field.onChange} />
         )}
       />
-      {errors.root && (
-        <p role="alert" className="text-danger">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <FieldError>{errors.root.message}</FieldError>}
       <div>
-        <Button primary type="submit">
+        <Button primary type="submit" busy={isSubmitting}>
           {category ? 'Save' : 'Add category'}
         </Button>
       </div>

@@ -5,7 +5,7 @@ import { addProduct } from '@/db/products'
 import { addShop } from '@/db/shops'
 import { addTag } from '@/db/tags'
 import { addUnit } from '@/db/units'
-import { IntegrityError } from '@/shared/errors/integrity-error'
+import { refusalOf } from '@/shared/errors/refusal-of'
 import type { CreatableList } from '../logic/suggestions'
 
 const adders = {
@@ -28,13 +28,9 @@ async function createdOrRefused(
   noun: string,
   add: () => Promise<{ id: string }>,
 ): Promise<{ id: string } | { refusal: string }> {
-  try {
-    return await add()
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      return { refusal: error.message }
-    }
-    console.error(`Could not create the ${noun}`, error)
-    return { refusal: `could not create the ${noun}` }
-  }
+  let created = { id: '' }
+  const refusal = await refusalOf(async () => {
+    created = await add()
+  }, `could not create the ${noun}`)
+  return refusal === undefined ? created : { refusal }
 }

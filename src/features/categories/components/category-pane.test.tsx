@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
@@ -72,6 +72,7 @@ describe('a category form that is refused', () => {
 
     const reason = await screen.findByText('An archived category here has it.')
     expect(nameField().getAttribute('aria-describedby')).toBe(reason.id)
+    expect(nameField().value).toBe('Food')
   })
 
   it('shows another refusal under the form', async () => {
@@ -92,6 +93,56 @@ describe('a category form that is refused', () => {
       'textContent',
       'The category could not be saved. Try again.',
     )
+  })
+})
+
+const radio = (name: string) => screen.getByRole('radio', { name })
+
+const changes = [
+  ['a letter in Name', (user: UserEvent) => user.type(nameField(), 's')],
+  ['a chosen parent', (user: UserEvent) => pick(user, screen.getByLabelText('Parent'), 'Home')],
+  ['a chosen kind', (user: UserEvent) => user.click(radio('Income'))],
+  ['a chosen colour', (user: UserEvent) => user.click(radio('red'))],
+  ['a chosen icon', (user: UserEvent) => user.click(radio('Apple'))],
+] as const
+
+describe.each(changes)('after a refused save, %s', (_, change) => {
+  it.each([
+    ['under Name', new NameTakenError('Another category here already has this name.')],
+    ['above Save', new IntegrityError('“Food” is archived.')],
+  ])('clears the refusal %s', async (_, refusal) => {
+    const user = userEvent.setup()
+    render(pane(undefined, vi.fn().mockRejectedValue(refusal)))
+    await user.type(nameField(), 'Pets{Enter}')
+    await screen.findByRole('alert')
+
+    await change(user)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('a save that is still running', () => {
+  it.each([
+    ['Save', home as TreeRow],
+    ['Add category', undefined],
+  ])('dims %s and takes no second press until it ends', async (label, category) => {
+    const saving = Promise.withResolvers<void>()
+    const onSave = vi.fn().mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    render(pane(category, onSave))
+    await user.type(nameField(), 's')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: label })
+
+    await user.click(save)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    // Not `disabled`, which drops the keyboard in a real browser.
+    expect(save.disabled).toBe(false)
+    await user.click(save)
+    await user.type(nameField(), '{Enter}')
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    saving.resolve()
+    await waitFor(() => expect(save.getAttribute('aria-disabled')).toBeNull())
   })
 })
 

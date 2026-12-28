@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form'
-import { IntegrityError } from '@/shared/errors/integrity-error'
+import { saveForm } from '@/shared/form/save-form'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { useOpenForm } from '../stores/open-form'
 
 interface DebtFormProps<Values extends FieldValues, Draft> {
@@ -23,7 +24,7 @@ interface DebtFormProps<Values extends FieldValues, Draft> {
 }
 
 export function DebtForm<Values extends FieldValues, Draft>({
-  form: { handleSubmit, setError, setFocus },
+  form: { handleSubmit, setError, clearErrors, setFocus },
   title,
   submitLabel,
   startField,
@@ -41,21 +42,13 @@ export function DebtForm<Values extends FieldValues, Draft>({
   useEffect(() => setFocus(startField, { shouldSelect: true }), [open, setFocus, startField])
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
-    } catch (error) {
-      if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error(failure, error)
-        setError('root', { message: `${failure} Try again.` })
-      }
-    }
+    await saveForm(() => onSave(draft), failure, setError)
   })
 
   return (
     <form
       aria-label={title}
+      onChange={() => clearErrors()}
       onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -66,13 +59,9 @@ export function DebtForm<Values extends FieldValues, Draft>({
     >
       <h3 className="text-sm font-semibold wrap-anywhere">{title}</h3>
       {children}
-      {problem && (
-        <p role="alert" className="text-danger">
-          {problem}
-        </p>
-      )}
+      {problem && <FieldError>{problem}</FieldError>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button primary type="submit" disabled={saving}>
+        <Button primary type="submit" busy={saving}>
           {submitLabel}
         </Button>
         <Button onClick={onCancel}>Cancel</Button>

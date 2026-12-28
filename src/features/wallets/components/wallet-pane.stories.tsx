@@ -42,7 +42,7 @@ export const RefusedName = meta.story({
 
 export const UsedName = meta.story({
   args: {
-    onSave: () => Promise.reject(new NameTakenError('wallets already has "Cash" in name')),
+    onSave: () => Promise.reject(new NameTakenError('Another wallet already has this name.')),
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByLabelText('Name'), 'Cash{Enter}')

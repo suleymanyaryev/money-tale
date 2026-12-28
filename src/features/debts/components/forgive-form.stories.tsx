@@ -38,14 +38,24 @@ export const NoCategoryChosen = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Forgive' }))
     await expect(await canvas.findByRole('alert')).toHaveTextContent('Choose a category.')
+    await expect(canvas.getByLabelText('Category')).toHaveAttribute('aria-invalid', 'true')
   },
 })
 
 export const Refused = meta.story({
-  args: { onForgive: () => Promise.reject(new IntegrityError('No USD rate on 23 Dec')) },
+  args: {
+    // Refused after a moment, as a real write is: by then a `disabled` button has lost the keyboard.
+    onForgive: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      throw new IntegrityError('No USD rate on 23 Dec')
+    },
+  },
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas.getByLabelText('Category'), 'Family / Gifts')
-    await userEvent.click(canvas.getByRole('button', { name: 'Forgive' }))
+    const forgive = canvas.getByRole('button', { name: 'Forgive' })
+    forgive.focus()
+    await userEvent.keyboard('{Enter}')
     await expect(await canvas.findByRole('alert')).toHaveTextContent('No USD rate on 23 Dec')
+    await expect(forgive).toHaveFocus()
   },
 })
