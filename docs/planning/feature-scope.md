@@ -620,7 +620,12 @@ Rules:
 - The app warns when a scanned receipt has the same shop, date and printed total as a saved one, and lets the user continue.
 - The photo is kept on the device in a reduced size and linked to the receipt. A device setting "keep receipt photos" is on by default.
 - "Export photos" downloads them as one archive. Restore accepts that archive as an optional second step.
-- The reader is an AI model called from the app with the user's own key, kept only on that device. One provider, chosen when the feature is built, after testing about ten real receipts in Turkmen and Russian.
+- The reader is an AI model called straight from the app with the user's own key, kept only on that device. No server of ours stands in between, also not for an endpoint that refuses a call from a browser.
+- The user sets one endpoint: its API style (the Anthropic style or the OpenAI style), its base URL and the key. The app has no list of providers. Which model the user scans with is chosen after testing about ten real receipts in Turkmen and Russian.
+- "Test" checks that the key is valid and that the endpoint answers a browser. Only then the model is chosen, from the models the endpoint lists, or typed when it lists none. Only then a small image is sent, to check that the model reads images.
+- An effort level is chosen beside the model. "Provider default" comes first and sends none. Where the endpoint says which levels a model has, only those are offered.
+- A receipt is one request with all its photos, each made smaller first. Several receipts at once are one request each.
+- The reader returns the header and the lines as data, with amounts as printed, and the app builds the rows. A reply in a wrong format is sent back to the reader with the error; a scan that still fails says so and leaves nothing.
 - Only the photo and the names of the user's items, products and categories are sent. Amounts, people and notes are never sent. Settings says this and shows the rough cost per receipt.
 - Without a connection or a key the app says why. The receipt can then be typed by hand in the same grid.
 - The **Desktop app** on a Mac has a second reader that works on the device: Apple's text recognition and the Apple Intelligence model. It needs no connection and no key, and it sends nothing. It is built as the second part of the milestone, and only after about ten real receipts in Turkmen and Russian read well enough.
@@ -684,7 +689,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Main currency | **Data setting** | locked once a transaction exists |
 | Own rates | data | a list per currency with start dates |
 | Theme | **Device setting** | already built |
-| Scanning key | device | never in a backup |
+| Scanning endpoint | device | API style, base URL, key, model and effort level; never in a backup |
 | Keep receipt photos | device | on by default |
 | Reader | device | desktop app on a Mac only; the on-device reader where it can work, else the reader with the key |
 | Backup reminder days | device | 7 by default, or off |

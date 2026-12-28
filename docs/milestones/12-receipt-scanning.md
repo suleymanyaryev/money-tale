@@ -16,11 +16,12 @@
 
 [Receipt scanning](../planning/feature-scope.md#receipt-scanning).
 
-This is the one milestone that needs a connection: the reader is an AI model called with the user's own key.
+This is the one milestone that needs a connection: the reader is an AI model called straight from the app with the user's own key, at an endpoint the user sets. There is no server of ours in between.
 
 ## Check early
 
-- **The reader:** test about ten real receipts in Turkmen and Russian before choosing the one provider.
+- **The reader:** test about ten real receipts in Turkmen and Russian with a throwaway script outside the app, on a few models, to choose the model the user scans with.
+- **Calls from a browser:** check that the endpoints to be used answer a call from a browser, and list their models.
 
 ## Not included
 
@@ -38,6 +39,12 @@ This is the one milestone that needs a connection: the reader is an AI model cal
 - [ ] A receipt with the same shop, date and printed total as a saved one gives a warning
 - [ ] Only the photo and the names of items, products and categories are sent; no amount, person or note
 - [ ] Without a connection or a key the app says why, and the receipt can be typed by hand
+- [ ] An endpoint of the Anthropic style and one of the OpenAI style can each be set and scan a receipt
+- [ ] "Test" says whether the key is valid and the endpoint answers a browser, and the model can be chosen only after it passed
+- [ ] The models to choose from come from the endpoint, and a model can be typed when the endpoint lists none
+- [ ] A model that cannot read images fails the image test in Settings, not in a scan
+- [ ] With the effort level at "Provider default" no effort level is sent
+- [ ] A reply in a wrong format is sent back to the model with the error, and a scan that still fails says so and leaves nothing
 - [ ] The scanning key is in no backup
 - [ ] "Export photos" downloads one archive, and restore can take it as a second step
 - [ ] The evening with 4 long receipts is entered with scanning and timed. The aim is about 15 minutes
@@ -49,4 +56,4 @@ This is the one milestone that needs a connection: the reader is an AI model cal
 | `receipt_photos` | `receipt_id`, `position`, `created_at` |
 | `transactions` (added) | `printed_text` |
 
-Device settings added: the scanning key and "keep receipt photos".
+Device settings added: the scanning endpoint (its API style, base URL, key, model and effort level) and "keep receipt photos".
