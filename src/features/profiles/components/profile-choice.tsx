@@ -94,7 +94,10 @@ export function ProfileChoice({
               onCloseField={closeField}
               takenNames={otherNames(profiles, profile.id)}
               onStartRename={() => rename(profile)}
-              onRename={(name) => onRename(profile.id, name)}
+              onRename={(name) => {
+                onRename(profile.id, name)
+                closeField()
+              }}
               onDelete={() => askToDelete(profile)}
               onKeyDown={(event) => {
                 const next = arrowRow(event, profiles, index)

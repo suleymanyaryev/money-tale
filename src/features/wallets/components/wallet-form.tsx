@@ -1,9 +1,10 @@
 import { Controller, useForm } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkWalletForm, type WalletDraft, type WalletValues } from '../logic/wallet-form'
@@ -43,7 +44,7 @@ export function WalletForm({
     reset,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<WalletValues, unknown, WalletDraft>({
     // A field the user has not touched follows the stored wallet, which another tab may change.
     values: stored,
@@ -53,27 +54,17 @@ export function WalletForm({
   })
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
+    if (await saveForm(() => onSave(draft), 'The wallet could not be saved.', setError)) {
       // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
       // each field's `register` result, so the fields have to keep their refs.
       reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
-    } catch (error) {
-      if (error instanceof NameTakenError) {
-        setError('name', { message: 'Another wallet already has this name.' })
-      } else if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error('Could not save the wallet', error)
-        setError('root', { message: 'The wallet could not be saved. Try again.' })
-      }
     }
   })
 
   return (
     <form
       className="grid gap-5"
-      onChange={() => clearErrors(['name', 'balance'])}
+      onChange={() => clearErrors()}
       onSubmit={(event) => void submit(event)}
     >
       <TextField
@@ -96,7 +87,7 @@ export function WalletForm({
               }))}
               onChange={(code) => {
                 onChange(code)
-                clearErrors(['name', 'balance'])
+                clearErrors()
               }}
               {...field}
             />
@@ -114,13 +105,9 @@ export function WalletForm({
       <p className="text-sm text-muted">
         The money in the wallet before its first transaction. The currency can’t change after that.
       </p>
-      {errors.root && (
-        <p role="alert" className="text-danger">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <FieldError>{errors.root.message}</FieldError>}
       <div>
-        <Button primary type="submit">
+        <Button primary type="submit" busy={isSubmitting}>
           {wallet ? 'Save' : 'Add wallet'}
         </Button>
       </div>

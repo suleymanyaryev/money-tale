@@ -34,7 +34,7 @@ A feature is one folder in `src/features`. Today there are twelve, and they are 
 | Feature | Holds |
 |---|---|
 | `profiles` | The screens before a profile is open (the profile choice and the new profile screen), opening a profile, **Exit** with its message to the other tabs, the open profile's name and its group of Settings, the list of profiles that the browser keeps outside every database, and its rules |
-| `theme` | Light and dark theme: the choice, applying it, the error when it cannot be saved |
+| `theme` | Light and dark theme: the choice, applying it and saving it |
 | `pwa` | The service worker, the update prompt, persistent storage and the command that asks for it again |
 | `settings` | The settings page, which mounts sections from other features |
 | `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog with the password of a protected backup, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, "Restore a backup" for the first start screen, and the automatic backup of the desktop app, into a folder of each profile, which the root route mounts above that screen, with the message of its failure, which the app shell mounts |
@@ -105,7 +105,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, other primitives with their stories
+- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, the reason of a refused value (`field-error.tsx`), other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the pill that shows the key of a button, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, keeping Tab inside a pane or the profile choice, and the starts and the Enter key of a page with a list and a form
 - `shared/profile`: the profile that the tab has open, which `db`, the `profiles` and `backup` features and `main.tsx` read, and what Exit waits for before it leaves the page: the database's writes, which `db` gives, and what a feature still has to write
@@ -120,8 +120,8 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
 - `shared/download`: saving a text as a file (`save-file.ts`): through the browser's download, or in the desktop app through the system's save window. The safety copy of the desktop app does not use it: `write-to-downloads.ts` in `shared/desktop` writes that
 - `shared/desktop`: whether this build is the desktop app (`is-desktop-app.ts`), which is Vite's mode `desktop`, the functions that ask Tauri for what a browser cannot do, and `end-workers-of-kept-pages.ts`, which `db` calls. `@tauri-apps/*` is imported only here
-- `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
-- `shared/form`: the glue between a pure check function and react-hook-form, and the form that tries a typed password
+- `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws, and `refusalOf`, for an edit in place
+- `shared/form`: the glue between a pure check function and react-hook-form, `saveForm`, and the form that tries a typed password
 - `shared/lib`: small helpers: `cn`, and a count with its digit groups (`count-text.ts`)
 
 Put code in `shared` when two or more features need it and it knows nothing about either of them. Code that one feature uses stays in that feature.
@@ -190,14 +190,31 @@ How the pieces connect:
 - `chosen-wallet.ts` in `stores` holds only the store.
 - `features/settings` mounts `MainCurrencySettings` and `RatesSettings` from `@/features/currencies`, never a file inside it.
 
+## Failed writes
+
+A failed write is reported in one of three ways. `src/db` words each refusal as the sentence the user reads, and the helper tells a refusal from a failure with no reason, so `features`, `app` and `routes` test for no error class and reword nothing from `db`. Lint refuses such a test there.
+
+| The write | Helper | What the user reads |
+|---|---|---|
+| A row action or a settings write | `attempt` in `shared/undo/undo-actions.ts`. Its Undo goes through `undo`, from the same file | In the message at the bottom: the reason, or the caller's failure text |
+| A form with a Save button | `saveForm` in `shared/form/save-form.ts` | A taken name under Name, any other reason above Save, and for a failure with no reason the form's sentence with "Try again." |
+| An edit in place: a cell, a line, a name made while typing | `refusalOf` in `shared/errors/refusal-of.ts`, which returns the reason | Where it was typed: the reason, or the caller's fallback |
+
+A settings write is wrapped where it is made, so every caller reports alike. Two places keep their own report: the automatic backup, whose message stays until closed, and the first start question, with one fixed sentence.
+
 ## Forms
 
-- A form with a Save button uses react-hook-form: it holds the values, the errors, which fields were edited, and the reset. A place that saves while typing, or on a click, does not use it.
-- A form is a component of its own (`rate-form.tsx`, `wallet-form.tsx`), so its state lives in it. When it is mounted only while it is open, closing it drops what was typed and Cancel needs no reset.
+- A form with a Save button uses react-hook-form: it holds the values, the errors, which fields were edited, and the reset. A place that saves while typing, or on a click, does not use it. The change form of a selection, the first start question and the delete-profile dialog keep `useState`.
+- A form is a component of its own (`rate-form.tsx`, `wallet-form.tsx`), so its state lives in it. When it is mounted only while it is open, closing it drops what was typed and Cancel needs no reset. There is no form hook: each form calls `useForm` and resets itself after a save.
 - The rules stay pure functions in the feature's `logic`, such as `checkWalletForm`. They return a draft or a reason for each field. `checkResolver` in `shared/form` connects such a function to `useForm`, so a rule is never copied into a component.
-- `useForm` gets `values` from the stored row and `resetOptions: { keepDirtyValues: true }`. A field the user has not edited follows the stored row, and typed text is never replaced.
+- A form whose fields follow a stored row gives `useForm` `values` from that row and `resetOptions: { keepDirtyValues: true, keepErrors: true }`. A field the user has not edited follows the stored row, typed text is never replaced, and a refusal stays. A form with nothing to follow while it is open, such as Count or Rename profile, uses `defaultValues`.
+- A form that writes to the database saves through `saveForm`, and resets only when it returns true. The parent closes an opened form after a save.
+- While it saves, the Save of a form that saves through `saveForm` takes `busy` from `Button`, not `disabled`, which drops the keyboard focus.
+- A change to any field clears every refusal: `clearErrors()` with no names, on the form's `onChange` and in the `onChange` of each `Select`, `Combobox` and `DateField`, whose popup sends no change event. A form of one field (rename profile, the password) clears that field.
+- A form that was opened has Cancel and Escape, and a form that is the pane has neither. The rate form has Cancel only, and a single field opened in a row (rename profile, the password) has Escape only.
+- A refusal that appears after a submit is a `FieldError` from `shared/ui`: small, red, and said at once by a screen reader. `TextField`, `DateField`, `Select` and `Combobox` show one under them from their `error` prop. The message of the whole form is `errors.root` in a `FieldError` above Save. A reason that appears while the user types is a `role="status"` line, which waits its turn. The reason of "Create product" and the box of a refused change keep their own look.
+- `Select`, `Combobox` and `DateField` go in a `Controller`, not in `register`: they do not see a value that RHF writes into the input, such as a stored row that changed.
 - React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.
-- `Select`, `Combobox` and `DateField` go in a `Controller`, not in `register`: they do not see a value that RHF writes into the input, such as a stored row that changed. A pick in their popup sends no change event either, so a form that drops its errors on a change does it in their `onChange` too.
 - No validation library is added. See `docs/planning/preferred-tech-stack.md`.
 
 ## Checks

@@ -22,7 +22,8 @@ export interface SelectControl {
   name?: string
   onBlur?: () => void
   disabled?: boolean
-  'aria-invalid'?: boolean
+  /** Why the choice was refused. Shown under the control. */
+  error?: string
   'aria-describedby'?: string
   ref?: Ref<HTMLElement>
 }

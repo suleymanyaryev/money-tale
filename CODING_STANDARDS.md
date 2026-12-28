@@ -15,19 +15,19 @@ What a reviewer checks and no tool can. A second way to do the same job, found i
 
 ## Comments
 
-- Comment only non-obvious reasons: why the code is this way, not what it does.
-- Do not write a comment that describes what a function or method does. Make the names and the code say it.
+- Comment only non-obvious reasons: why the code is this way. The names and the code say what a function does.
 - Keep a needed comment short. Every comment has to be updated with the code, and a stale one misleads.
 
 ## Tabs
 
-The app runs in many tabs at once, and a tab has more lives than open and closed. A change to what a tab holds, to the browser's storage, or to closing something says what happens in each of these:
+The app runs in many tabs at once, and a tab has more lives than open and closed. A change to what a tab holds, to the browser's storage, to saving, or to closing something says what happens in each of these:
 
 - a second tab with the same data open, and one with other data
 - a tab that was refreshed, reopened or duplicated, which keeps its `sessionStorage`
 - a tab that the browser put to sleep or discarded, which misses messages from other tabs
 - a page brought back whole by Back, with everything it showed
 - a tab that still runs the version before this change, which knows none of its messages or locks
+- a save that is still running when its row changes in another tab, or when its form is closed or another one is opened
 - what stays when all tabs are closed: the storage, the browser's history with its addresses, and downloaded files
 
 ## Words in end-to-end tests

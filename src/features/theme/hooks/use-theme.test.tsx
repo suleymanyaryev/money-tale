@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useThemeError } from '../stores/theme-error'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useApplyTheme, useTheme, useThemeChoice } from './use-theme'
 
 // The live query and the settings table need the real database, which cannot start under test.
@@ -15,7 +15,7 @@ beforeEach(() => {
   saveSetting.mockReset().mockResolvedValue()
   delete document.documentElement.dataset.theme
   localStorage.clear()
-  useThemeError.setState({ failed: false })
+  useUndoStore.setState({ message: undefined })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -75,11 +75,12 @@ describe('useThemeChoice', () => {
     expect(result.current).toMatchObject({ theme: 'dark', saving: true })
   })
 
-  it('selects the saved theme again when saving fails', async () => {
+  it('selects the saved theme again when saving fails, and says so', async () => {
     stored.rows = [{ value: 'light' }]
     saveSetting.mockRejectedValue(new Error('disk full'))
     const { result } = renderHook(() => useThemeChoice())
     await act(() => result.current.choose('dark'))
     expect(result.current).toMatchObject({ theme: 'light', saving: false })
+    expect(useUndoStore.getState().message?.text).toBe('Could not save the theme.')
   })
 })

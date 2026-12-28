@@ -80,4 +80,9 @@ export const MoreOptionsThanFit = meta.story({
 
 export const Disabled = meta.story({ args: { value: 'Bread', disabled: true } })
 
-export const Invalid = meta.story({ args: { 'aria-invalid': true } })
+export const Refused = meta.story({ args: { error: 'choose an item' } })
+
+export const RefusedOnAPhone = meta.story({
+  args: { error: 'choose an item' },
+  globals: { viewport: { value: 'mobile1' } },
+})

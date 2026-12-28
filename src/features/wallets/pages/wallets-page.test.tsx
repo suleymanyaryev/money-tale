@@ -308,7 +308,7 @@ describe('the form for a new wallet', () => {
   })
 
   it('says when the name is used, and takes the reason away once typing goes on', async () => {
-    saveWallet.mockRejectedValueOnce(new NameTakenError('used'))
+    saveWallet.mockRejectedValueOnce(new NameTakenError('Another wallet already has this name.'))
     const user = await openNewForm()
     await user.type(screen.getByLabelText('Name'), 'Cash{Enter}')
     expect(await screen.findByText('Another wallet already has this name.')).toBeTruthy()
@@ -583,12 +583,12 @@ describe('deleting from the pane', () => {
   })
 
   it('says so when Undo is refused because the name is used again', async () => {
-    restoreWallet.mockRejectedValueOnce(new NameTakenError('used'))
+    restoreWallet.mockRejectedValueOnce(new NameTakenError('Another wallet already has this name.'))
     const { user, pane } = await choose(/Card/)
     await user.click(pane.getByRole('button', { name: 'Delete' }))
     await useUndoStore.getState().message?.action?.()
     expect(useUndoStore.getState().message?.text).toBe(
-      'Not undone. Another wallet is called “Card” now.',
+      'Not undone. Another wallet already has this name.',
     )
   })
 })
@@ -850,6 +850,35 @@ describe('counting a wallet', () => {
     expect(countedField().value).toBe('400')
 
     await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Count' })).toBeNull())
+  })
+
+  it('says that a count failed with no reason, and to try again', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    countWallet.mockRejectedValueOnce(new Error('disk full'))
+    const user = await openCount()
+    await user.keyboard('400{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The count could not be recorded. Try again.')
+  })
+
+  it('dims Record and takes no second press until the count ends', async () => {
+    const counting = Promise.withResolvers<undefined>()
+    countWallet.mockReturnValueOnce(counting.promise)
+    const user = await openCount()
+    await user.keyboard('400')
+    const record = screen.getByRole<HTMLButtonElement>('button', { name: 'Record' })
+
+    await user.click(record)
+    expect(record.getAttribute('aria-disabled')).toBe('true')
+    // Not `disabled`, which drops the keyboard in a real browser.
+    expect(record.disabled).toBe(false)
+    await user.click(record)
+    await user.type(countedField(), '{Enter}')
+    expect(countWallet).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('form', { name: 'Count' })).toBeTruthy()
+
+    counting.resolve(undefined)
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Count' })).toBeNull())
   })
 

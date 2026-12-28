@@ -66,7 +66,7 @@ export const Groups = meta.story({
 
 export const Disabled = meta.story({ args: { value: 'card', disabled: true } })
 
-export const Invalid = meta.story({ args: { 'aria-invalid': true } })
+export const Refused = meta.story({ args: { error: 'choose a wallet' } })
 
 export const LabelNotDrawn = meta.story({
   args: { value: 'card', hideLabel: true },

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import { Button } from '@/shared/ui/button'
+import { FieldError } from '@/shared/ui/field-error'
 import { TextField } from '@/shared/ui/text-field'
 import { whyNotDelete, type Entry, type LatestTransaction } from '../logic/entries'
 import type { EntryDraft, EntryFormResult, EntryValues } from '../logic/entry-form'
@@ -47,7 +48,7 @@ export function EntryPane({
     reset,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<EntryValues, unknown, EntryDraft>({
     // A field the user has not touched follows the stored entry, which another tab may change.
     values: {
@@ -61,29 +62,22 @@ export function EntryPane({
   })
 
   const startDate = useWatch({ control, name: 'startDate' })
-  const dropErrors = () => clearErrors(['name', 'startDate', 'endDate'])
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
+    if (await saveForm(() => onSave(draft), `The ${noun} could not be saved.`, setError)) {
       // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
       // each field's `register` result, so the fields have to keep their refs.
       reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
-    } catch (error) {
-      if (error instanceof NameTakenError) {
-        setError('name', { message: error.message })
-      } else if (error instanceof IntegrityError) {
-        setError('root', { message: error.message })
-      } else {
-        console.error(`Could not save the ${noun}`, error)
-        setError('root', { message: `The ${noun} could not be saved. Try again.` })
-      }
     }
   })
 
   return (
     <div className="grid max-w-md gap-5">
-      <form className="grid gap-5" onChange={dropErrors} onSubmit={(event) => void submit(event)}>
+      <form
+        className="grid gap-5"
+        onChange={() => clearErrors()}
+        onSubmit={(event) => void submit(event)}
+      >
         <h2 className="text-lg font-bold">{entry.name}</h2>
         {debts}
         <TextField
@@ -101,7 +95,7 @@ export function EntryPane({
                 name="startDate"
                 label="Start"
                 error={errors.startDate?.message}
-                onEdit={dropErrors}
+                onEdit={() => clearErrors()}
               />
               <EntryDate
                 control={control}
@@ -109,18 +103,14 @@ export function EntryPane({
                 label="End"
                 earliest={startDate}
                 error={errors.endDate?.message}
-                onEdit={dropErrors}
+                onEdit={() => clearErrors()}
               />
             </div>
           </>
         )}
-        {errors.root && (
-          <p role="alert" className="text-danger">
-            {errors.root.message}
-          </p>
-        )}
+        {errors.root && <FieldError>{errors.root.message}</FieldError>}
         <div>
-          <Button primary type="submit">
+          <Button primary type="submit" busy={isSubmitting}>
             Save
           </Button>
         </div>

@@ -1,8 +1,10 @@
 import { Controller, useForm } from 'react-hook-form'
 import { checkResolver } from '@/shared/form/check-resolver'
+import { saveForm } from '@/shared/form/save-form'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { DateField } from '@/shared/ui/date-field'
+import { FieldError } from '@/shared/ui/field-error'
 import { TextField } from '@/shared/ui/text-field'
 import { checkRateForm, type RateDraft, type RateValues } from '../logic/rate-form'
 
@@ -36,34 +38,32 @@ export function RateForm({
     reset,
     setError,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<RateValues, unknown, RateDraft>({
     // Until the user picks a date it follows today, which moves on at midnight.
     values: { currency, rate: '', startDate: today },
-    resetOptions: { keepDirtyValues: true },
+    resetOptions: { keepDirtyValues: true, keepErrors: true },
     resolver: checkResolver(checkRateForm),
     reValidateMode: 'onSubmit',
   })
 
   const submit = handleSubmit(async (draft) => {
-    try {
-      await onSave(draft)
-      // A card with no rate today keeps its form open, also after saving a later rate.
-      // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
-      // each field's `register` result, so the fields have to keep their refs.
-      reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
-      onSaved()
-    } catch (error) {
-      console.error('Could not save the rate', error)
-      setError('root', { message: 'The rate could not be saved. Try again.' })
+    const saved = await saveForm(() => onSave(draft), 'The rate could not be saved.', setError)
+    if (!saved) {
+      return
     }
+    // A card with no rate today keeps its form open, also after saving a later rate.
+    // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
+    // each field's `register` result, so the fields have to keep their refs.
+    reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
+    onSaved()
   })
 
   return (
     <form
       aria-label={`${currency} rate`}
       className="mt-3 grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-      onChange={() => clearErrors(['rate', 'startDate'])}
+      onChange={() => clearErrors()}
       onSubmit={(event) => void submit(event)}
     >
       <TextField
@@ -84,23 +84,22 @@ export function RateForm({
             error={errors.startDate?.message}
             onChange={(startDate) => {
               onChange(startDate)
-              clearErrors(['rate', 'startDate'])
+              clearErrors()
             }}
             {...field}
           />
         )}
       />
+      {/* Above Save. In one row Save is beside the fields, so the reason goes above them all. */}
+      {errors.root && (
+        <FieldError className="sm:order-first sm:col-span-3">{errors.root.message}</FieldError>
+      )}
       <div className="flex gap-2 sm:mt-7">
-        <Button primary type="submit">
+        <Button primary type="submit" busy={isSubmitting}>
           Save
         </Button>
         {onCancel && <Button onClick={onCancel}>Cancel</Button>}
       </div>
-      {errors.root && (
-        <p role="alert" className="text-danger sm:col-span-3">
-          {errors.root.message}
-        </p>
-      )}
     </form>
   )
 }

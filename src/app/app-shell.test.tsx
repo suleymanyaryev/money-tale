@@ -14,6 +14,7 @@ import { create } from 'zustand'
 import { useCommandStore, type Command } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { AppShell } from './app-shell'
 
 // The shell mounts every feature's commands, which read the database.
@@ -49,16 +50,17 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
     return build.isDesktopApp
   },
 }))
-vi.mock('@/features/theme', () => ({
-  saveTheme: () => {},
-  ThemeError: () => null,
-}))
+vi.mock('@/features/theme', () => ({ saveTheme: () => {} }))
 
 /** The rows of the settings table. Undefined until the database answers. */
 const useStored = create<{ settings: Record<string, string> | undefined }>(() => ({ settings: {} }))
+const disk = vi.hoisted(() => ({ isFull: false }))
 vi.mock('@/db/settings', () => ({
   settingQuery: (key: string) => ({ key }),
   changeSetting: (key: string, change: (old: string | undefined) => string) => {
+    if (disk.isFull) {
+      return Promise.reject(new Error('disk full'))
+    }
     useStored.setState(({ settings }) => ({
       settings: { ...settings, [key]: change(settings?.[key]) },
     }))
@@ -76,7 +78,9 @@ vi.mock('@/db/use-live-query', () => ({
 beforeEach(() => {
   useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   useStored.setState({ settings: {} })
+  useUndoStore.setState({ message: undefined })
   build.isDesktopApp = false
+  disk.isFull = false
 })
 afterEach(cleanup)
 
@@ -402,6 +406,7 @@ it('shows the key of Exit in the sidebar while armed, folded too', async () => {
 })
 
 const isFolded = () => screen.queryByText('Money Tale') === null
+const message = () => useUndoStore.getState().message?.text
 
 describe('the folded sidebar', () => {
   it('folds and unfolds with the prefix and b, also from inside a text field', async () => {
@@ -425,6 +430,34 @@ describe('the folded sidebar', () => {
     expect(isFolded()).toBe(true)
     await user.click(sidebar().getByRole('button', { name: 'Unfold sidebar' }))
     expect(isFolded()).toBe(false)
+  })
+
+  it.each([
+    ['folded', {}, 'Fold sidebar', false],
+    ['unfolded', { 'sidebar-folded': '1' }, 'Unfold sidebar', true],
+  ])('says so when it cannot be %s, and stays as it was', async (_, settings, button, folded) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useStored.setState({ settings })
+    disk.isFull = true
+    const user = userEvent.setup()
+    await open('/')
+
+    await user.click(sidebar().getByRole('button', { name: button }))
+    expect(message()).toBe('Could not fold the sidebar.')
+    expect(isFolded()).toBe(folded)
+
+    act(() => useUndoStore.setState({ message: undefined }))
+    await user.keyboard('{Control>}b{/Control}b')
+    expect(message()).toBe('Could not fold the sidebar.')
+    expect(isFolded()).toBe(folded)
+    vi.restoreAllMocks()
+  })
+
+  it('says nothing when it folds', async () => {
+    const user = userEvent.setup()
+    await open('/')
+    await user.click(sidebar().getByRole('button', { name: 'Fold sidebar' }))
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 
   it('stays as it is when the prefix is pressed twice', async () => {

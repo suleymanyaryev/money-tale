@@ -28,10 +28,7 @@ export function RenameProfile({ name, takenNames, onRename, onClose }: RenamePro
 
   useEffect(() => setFocus('name', { shouldSelect: true }), [setFocus])
 
-  const submit = handleSubmit((values) => {
-    onRename(values.name)
-    onClose()
-  })
+  const submit = handleSubmit((values) => onRename(values.name))
 
   function closeOnEscape(event: KeyboardEvent) {
     if (event.key === 'Escape') {

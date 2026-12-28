@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { reminderDaysQuery, saveReminderDays } from '@/db/backup'
 import { useLiveQuery } from '@/db/use-live-query'
+import { attempt } from '@/shared/undo/undo-actions'
 import { defaultReminderDays, isReminderDays, readReminderDays } from '../logic/backup-due'
+
+const save = (days: string) =>
+  void attempt('Could not save the reminder', () => saveReminderDays(days))
 
 export function ReminderDays() {
   const rows = useLiveQuery(reminderDaysQuery)
@@ -16,7 +20,7 @@ export function ReminderDays() {
 
   function keep() {
     if (typed !== undefined && isReminderDays(typed)) {
-      void saveReminderDays(typed)
+      save(typed)
     }
     setTyped(undefined)
   }
@@ -46,7 +50,7 @@ export function ReminderDays() {
           checked={off}
           onChange={() => {
             setTyped(undefined)
-            void saveReminderDays(off ? String(defaultReminderDays) : 'off')
+            save(off ? String(defaultReminderDays) : 'off')
           }}
         />
         Off

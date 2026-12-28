@@ -1,23 +1,13 @@
 import { deleteProduct, mergeProduct, restoreProduct, saveProduct } from '@/db/products'
-import { IntegrityError } from '@/shared/errors/integrity-error'
+import { refusalOf } from '@/shared/errors/refusal-of'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { Named } from '@/shared/names/named'
 import type { Product } from '../logic/products'
 
 /** The reason when it is refused, for the cell that holds the text. */
-export async function saveProductCell(id: string, changes: Parameters<typeof saveProduct>[1]) {
-  try {
-    await saveProduct(id, changes)
-    return undefined
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      return error.message
-    }
-    console.error('Could not save the product', error)
-    return 'The product could not be saved. Try again.'
-  }
-}
+export const saveProductCell = (id: string, changes: Parameters<typeof saveProduct>[1]) =>
+  refusalOf(() => saveProduct(id, changes), 'The product could not be saved. Try again.')
 
 export const moveProductWithUndo = (product: Product, item: Named) =>
   attempt('Could not move the product', async () => {

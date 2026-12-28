@@ -48,7 +48,7 @@ export async function saveWallet(draft: WalletDraft) {
   }
 
   return powerSync.writeTransaction(async (tx) => {
-    await assertUnique(tx, 'wallets', 'name', name, { exceptId: draft.id })
+    await assertNameFree(tx, name, draft.id)
     const now = new Date().toISOString()
 
     if (draft.id) {
@@ -120,6 +120,12 @@ async function hasTransactions(tx: WriteTx, walletId: string) {
     await tx.getOptional('SELECT id FROM transactions WHERE wallet_id = ? LIMIT 1', [walletId]),
   )
 }
+
+const assertNameFree = (tx: WriteTx, name: string, exceptId?: string) =>
+  assertUnique(tx, 'wallets', 'name', name, {
+    exceptId,
+    message: 'Another wallet already has this name.',
+  })
 
 async function assertNotArchived(tx: WriteTx, id: string) {
   const row = await tx.getOptional<{ archived: number }>(
@@ -216,7 +222,7 @@ export async function deleteWallet(id: string) {
 
 export async function restoreWallet(row: Database['wallets']) {
   await powerSync.writeTransaction(async (tx) => {
-    await assertUnique(tx, 'wallets', 'name', row.name, { exceptId: row.id })
+    await assertNameFree(tx, row.name, row.id)
     // A wallet added after the delete may hold this position; it and those after it move down.
     const taken = await tx.getOptional('SELECT id FROM wallets WHERE position = ?', [row.position])
     if (taken) {

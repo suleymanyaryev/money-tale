@@ -138,13 +138,24 @@ describe('FirstStartGate', () => {
     expect(started).not.toHaveBeenCalled()
   })
 
+  it('has the button disabled while saving', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    setMainCurrency.mockReturnValueOnce(promise)
+    renderGate()
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Continue with TMT' })
+    fireEvent.click(button)
+    expect(button.disabled).toBe(true)
+    resolve()
+    await waitFor(() => expect(button.disabled).toBe(false))
+  })
+
   it('says saving failed, keeps the choice, and lets the user try again', async () => {
     setMainCurrency.mockRejectedValueOnce(new Error('disk full'))
     renderGate()
     fireEvent.click(screen.getByRole('radio', { name: /^GBP/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue with GBP' }))
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('could not be saved')
+    expect(alert.textContent).toBe('Your choice could not be saved. Try again.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue with GBP' }))
     await waitFor(() => expect(setMainCurrency).toHaveBeenCalledTimes(2))

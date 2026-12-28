@@ -33,6 +33,7 @@ export function ForgiveForm({
   })
   const {
     register,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = form
 
@@ -42,7 +43,7 @@ export function ForgiveForm({
       title={`Forgive the rest: ${unsignedAmount(debt, currency)}`}
       submitLabel="Forgive"
       startField="categoryId"
-      problem={(errors.categoryId ?? errors.root)?.message}
+      problem={errors.root?.message}
       saving={isSubmitting}
       failure="The debt could not be forgiven."
       onSave={onForgive}
@@ -52,18 +53,22 @@ export function ForgiveForm({
       <p className="text-muted">
         Closes the debt and counts it as {debt > 0 ? 'an expense' : 'income'}. No wallet changes.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2">
         <Controller
           control={form.control}
           name="categoryId"
-          render={({ field }) => (
+          render={({ field: { onChange, ...field } }) => (
             <Select
               label="Category"
               placeholder={`Choose ${debt > 0 ? 'an expense' : 'an income'} category`}
               options={categoryChoices(categories, debt > 0 ? 'expense' : 'income').map(
                 ({ id, label }) => ({ value: id, label }),
               )}
-              aria-invalid={errors.categoryId ? true : undefined}
+              error={errors.categoryId?.message}
+              onChange={(categoryId) => {
+                onChange(categoryId)
+                clearErrors()
+              }}
               {...field}
             />
           )}
@@ -71,8 +76,16 @@ export function ForgiveForm({
         <Controller
           control={form.control}
           name="walletId"
-          render={({ field }) => (
-            <Select label="Wallet" options={walletOptions(wallets)} {...field} />
+          render={({ field: { onChange, ...field } }) => (
+            <Select
+              label="Wallet"
+              options={walletOptions(wallets)}
+              onChange={(walletId) => {
+                onChange(walletId)
+                clearErrors()
+              }}
+              {...field}
+            />
           )}
         />
       </div>

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { IntegrityError } from '@/shared/errors/integrity-error'
 import { RateCard } from './rate-card'
 
 afterEach(cleanup)
@@ -157,5 +158,70 @@ describe('RateCard saving', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(onSave).toHaveBeenCalledTimes(2)
+  })
+})
+
+const saveRefused = async () => {
+  const onSave = vi
+    .fn()
+    .mockRejectedValue(new IntegrityError('The main currency has no rate of its own.'))
+  const view = render(card('2026-12-20', [], onSave))
+  fireEvent.change(screen.getByLabelText('TMT for 1 USD'), { target: { value: '19.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('alert')
+  return { ...view, onSave }
+}
+
+describe('RateCard when a save is refused', () => {
+  it('gives the reason of the database, above Save', async () => {
+    await saveRefused()
+    const reason = screen.getByRole('alert')
+    expect(reason.textContent).toBe('The main currency has no rate of its own.')
+    const after = reason.compareDocumentPosition(screen.getByRole('button', { name: 'Save' }))
+    expect(after).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('dims Save and takes no second press until the save ends', async () => {
+    const saving = Promise.withResolvers<void>()
+    const onSave = vi.fn().mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    render(card('2026-12-20', [], onSave))
+    await user.type(screen.getByLabelText('TMT for 1 USD'), '19.5')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+
+    await user.click(save)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    // Not `disabled`, which drops the keyboard in a real browser.
+    expect(save.disabled).toBe(false)
+    await user.click(save)
+    await user.type(screen.getByLabelText('TMT for 1 USD'), '{Enter}')
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    saving.resolve()
+    await waitFor(() => expect(save.getAttribute('aria-disabled')).toBeNull())
+  })
+
+  it.each([
+    ['rate', 'TMT for 1 USD', '19.6'],
+    ['date', 'Starts on', '2027-01-01'],
+  ])('clears the reason above Save when the %s changes', async (_, label, value) => {
+    await saveRefused()
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('clears the reason above Save when a day is picked in the calendar', async () => {
+    const user = userEvent.setup()
+    await saveRefused()
+    await user.type(screen.getByLabelText('Starts on'), '{ArrowDown}')
+    await user.click(await screen.findByRole('button', { name: /24 Dec 2026/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the reason when today moves on', async () => {
+    const { rerender, onSave } = await saveRefused()
+    rerender(card('2026-12-21', [], onSave))
+    expect(screen.getByLabelText<HTMLInputElement>('Starts on').value).toBe('2026-12-21')
+    expect(screen.getByRole('alert').textContent).toBe('The main currency has no rate of its own.')
   })
 })

@@ -17,12 +17,13 @@ import { useItemCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { exitProfile, useExitCommand, useProfileName } from '@/features/profiles'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
-import { saveTheme, ThemeError } from '@/features/theme'
+import { saveTheme } from '@/features/theme'
 import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
 import { useWalletCommands } from '@/features/wallets'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
+import { attempt } from '@/shared/undo/undo-actions'
 import { UndoMessage } from '@/shared/undo/undo-message'
 import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
@@ -31,7 +32,10 @@ import { foldShortcut, Sidebar } from './sidebar'
 
 const foldedKey = 'sidebar-folded'
 
-const switchSidebar = () => void changeSetting(foldedKey, (old) => (old === '1' ? '0' : '1'))
+const switchSidebar = () =>
+  void attempt('Could not fold the sidebar', () =>
+    changeSetting(foldedKey, (old) => (old === '1' ? '0' : '1')),
+  )
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
@@ -115,7 +119,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <RestoreBackup onRestored={startOver} />
-      <ThemeError />
       <CommandPalette />
       <ShortcutsDialog />
     </div>

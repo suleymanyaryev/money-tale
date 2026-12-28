@@ -20,6 +20,17 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 ### Changed
 
 - The date of a rate writes September like every other date in the app, for example "5 Sept 2026" in Chrome.
+- When the theme or the main currency in Settings cannot be saved, the message at the bottom says so, like for every other action.
+- Save dims while a wallet, a category, an item, a rate or an entry of the Lists page is being saved, and a second press does nothing.
+- Forgive shows a missing category under Category.
+- A screen reader says why a value was refused as soon as the reason appears.
+
+### Fixed
+
+- When the reminder days, the folded sidebar, the date or the wallet of the Transactions page, or the text of the quick line cannot be saved, a message says so. Before, nothing did.
+- When a rate is refused, the form says why.
+- Settling a debt can no longer record the repayment twice when the debt changes in another tab during the save.
+- After a refused save, the reason above Save goes away as soon as you change something in the form.
 
 ## [0.2.1] - 2026-12-28
 

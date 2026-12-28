@@ -376,6 +376,7 @@ describe('the folder of the automatic backup', () => {
 
 const daysField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Reminder days' })
 const offBox = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Reminder off' })
+const message = () => useUndoStore.getState().message?.text
 
 describe('the reminder days', () => {
   it('are 7 until they are set', () => {
@@ -432,5 +433,51 @@ describe('the reminder days', () => {
     fireEvent.click(offBox())
 
     expect(saveReminderDays.mock.calls).toEqual([['7']])
+  })
+
+  describe('when they cannot be saved', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      saveReminderDays.mockRejectedValue(new Error('disk full'))
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    it.each([
+      ['the field is left', (field: HTMLElement) => fireEvent.blur(field)],
+      ['Enter is pressed', (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Enter' })],
+    ])('says so once %s, and shows the saved number again', async (_, finish) => {
+      stored.days = [{ value: '30' }]
+      render(<BackupSettings />)
+
+      fireEvent.change(daysField(), { target: { value: '14' } })
+      finish(daysField())
+
+      await waitFor(() => expect(message()).toBe('Could not save the reminder.'))
+      expect(daysField().value).toBe('30')
+    })
+
+    it.each([
+      ['ticked', '30', false],
+      ['cleared', 'off', true],
+    ])('says so when Off is %s, and leaves the box as it was', async (_, saved, checked) => {
+      stored.days = [{ value: saved }]
+      render(<BackupSettings />)
+
+      fireEvent.click(offBox())
+
+      await waitFor(() => expect(message()).toBe('Could not save the reminder.'))
+      expect(offBox().checked).toBe(checked)
+    })
+  })
+
+  it('say nothing when they are saved', async () => {
+    render(<BackupSettings />)
+    fireEvent.change(daysField(), { target: { value: '14' } })
+    fireEvent.blur(daysField())
+    fireEvent.click(offBox())
+
+    // A message would have come by now.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(useUndoStore.getState().message).toBeUndefined()
   })
 })

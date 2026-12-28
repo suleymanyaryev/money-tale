@@ -1,5 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { FieldError } from './field-error'
 
 interface TextFieldProps extends ComponentProps<'input'> {
   label: ReactNode
@@ -40,11 +41,7 @@ export function TextField({
         />
         {button}
       </div>
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   )
 }

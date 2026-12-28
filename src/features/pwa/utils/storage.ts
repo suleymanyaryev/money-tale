@@ -5,5 +5,10 @@ export async function requestPersistentStorage() {
   if (!storage?.persist) {
     return useStorage.setState({ persisted: false })
   }
-  useStorage.setState({ persisted: (await storage.persisted()) || (await storage.persist()) })
+  try {
+    useStorage.setState({ persisted: (await storage.persisted()) || (await storage.persist()) })
+  } catch (error) {
+    console.error('Could not ask for persistent storage', error)
+    useStorage.setState({ persisted: false })
+  }
 }

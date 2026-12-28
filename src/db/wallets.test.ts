@@ -375,6 +375,9 @@ describe('archiving', () => {
   it('reports a used name as its own kind of refusal', async () => {
     await saveWallet(wallet('Cash'))
     await expect(saveWallet(wallet('cash'))).rejects.toBeInstanceOf(NameTakenError)
+    await expect(saveWallet(wallet('cash'))).rejects.toThrow(
+      'Another wallet already has this name.',
+    )
   })
 })
 
@@ -418,6 +421,7 @@ describe('deleting and undoing', () => {
     await saveWallet(wallet('CARD'))
     const failure = restoreWallet(deleted)
     await expect(failure).rejects.toBeInstanceOf(NameTakenError)
+    await expect(failure).rejects.toThrow('Another wallet already has this name.')
     expect(await names()).toEqual(['Cash', 'Savings', 'CARD'])
   })
 

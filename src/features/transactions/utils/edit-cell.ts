@@ -1,4 +1,4 @@
-import { IntegrityError } from '@/shared/errors/integrity-error'
+import { refusalOf } from '@/shared/errors/refusal-of'
 import { showMessage } from '@/shared/undo/undo-store'
 import { resolveNewNames } from '@/db/new-names'
 import { addTransaction, changeTransaction } from '@/db/transactions'
@@ -207,19 +207,13 @@ export async function keepOrReject(
   text: () => string,
   save: () => Promise<unknown>,
 ) {
-  try {
-    await save()
+  const refusal = await refusalOf(save, 'could not save the change')
+  if (refusal === undefined) {
     forgetRejected(rowId, field)
     return true
-  } catch (error) {
-    if (error instanceof IntegrityError) {
-      reject(rowId, field, text(), error.message)
-    } else {
-      console.error('Could not save the change', error)
-      reject(rowId, field, text(), 'could not save the change')
-    }
-    return false
   }
+  reject(rowId, field, text(), refusal)
+  return false
 }
 
 /** The row is saved once it has an amount, and then it is a row like the others. */

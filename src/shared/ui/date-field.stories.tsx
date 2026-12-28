@@ -45,8 +45,14 @@ export const OpenOnToday = meta.story({
   },
 })
 
-export const Invalid = meta.story({
+export const Refused = meta.story({
   args: { value: '18.12.2026', error: 'not a date, such as 2026-12-18' },
+})
+
+/** The browser's own field takes no other text, so it is refused while empty. */
+export const RefusedOnAPhone = meta.story({
+  args: { value: '', error: 'type the date' },
+  globals: { viewport: { value: 'mobile1' } },
 })
 
 export const WithAnEarliestDay = meta.story({

@@ -1,19 +1,15 @@
 import { useState } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { attempt } from '@/shared/undo/undo-actions'
+import { setMainCurrency } from '@/db/data-settings'
 import { ratesQuery } from '@/db/rates'
 import { transactionsExistQuery } from '@/db/transaction-queries'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '../hooks/use-main-currency'
-import { useSaveMainCurrency } from '../hooks/use-save-main-currency'
 import { CurrencyOptions } from './currency-options'
 
 export function MainCurrencySettings() {
   const saved = useMainCurrency()?.code
-  const {
-    failed,
-    message = 'The main currency could not be saved. Try again.',
-    save,
-  } = useSaveMainCurrency()
   const hasRates = (useLiveQuery(ratesQuery)?.length ?? 0) > 0
   const hasTransactions = (useLiveQuery(transactionsExistQuery)?.length ?? 0) > 0
   const locked = hasRates || hasTransactions
@@ -22,7 +18,7 @@ export function MainCurrencySettings() {
 
   const choose = async (code: CurrencyCode) => {
     setPending(code)
-    await save(code)
+    await attempt('Could not save the main currency', () => setMainCurrency(code))
     setPending((current) => (current === code ? undefined : current))
   }
 
@@ -45,11 +41,6 @@ export function MainCurrencySettings() {
             first to change it.
           </p>
         )
-      )}
-      {failed && (
-        <p role="alert" className="text-danger">
-          {message}
-        </p>
       )}
     </fieldset>
   )

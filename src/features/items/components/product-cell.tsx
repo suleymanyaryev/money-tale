@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { FieldError } from '@/shared/ui/field-error'
 
 interface ProductCellProps {
   label: string
@@ -57,9 +58,9 @@ export function ProductCell({ label, stored, placeholder, onSave, className }: P
         )}
       />
       {refusal && (
-        <p id={id} role="alert" className="px-2 pb-1 text-sm text-danger">
+        <FieldError id={id} className="px-2 pb-1">
           {refusal}
-        </p>
+        </FieldError>
       )}
     </>
   )

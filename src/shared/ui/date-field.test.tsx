@@ -94,6 +94,17 @@ it('is a text field with a calendar at the desktop width, and the browser’s be
   expect(screen.queryByRole('button', { name: 'Open calendar' })).toBeNull()
 })
 
+it.each(['desktop', 'phone'])('says at once why a date was refused, on a %s', (width) => {
+  if (width === 'phone') {
+    asPhone()
+  }
+  render(<DateField label="Date" value="" onChange={() => {}} error="type the date" />)
+  const reason = screen.getByRole('alert')
+  expect(reason.textContent).toBe('type the date')
+  expect(field().getAttribute('aria-invalid')).toBe('true')
+  expect(field().getAttribute('aria-describedby')).toBe(reason.id)
+})
+
 it('stays closed while Tab goes through the form, which has one stop for it', async () => {
   const user = userEvent.setup()
   render(<Form />)

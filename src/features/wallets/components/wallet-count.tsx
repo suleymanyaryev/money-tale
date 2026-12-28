@@ -23,7 +23,10 @@ export function WalletCount({ wallet, onCount }: WalletCountProps) {
       <CountForm
         wallet={wallet}
         focusRequest={requests}
-        onCount={onCount}
+        onCount={async (counted) => {
+          await onCount(counted)
+          setClosedAt(requests)
+        }}
         onClose={() => setClosedAt(requests)}
       />
     )

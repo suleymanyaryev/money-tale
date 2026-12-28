@@ -1,4 +1,3 @@
-import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import {
   archiveWallet,
   countWallet,
@@ -51,16 +50,5 @@ export const deleteWithUndo = (id: string) =>
     if (useChosenWallet.getState().chosen === id) {
       useChosenWallet.setState({ chosen: undefined })
     }
-    showMessage('Wallet deleted.', () =>
-      undo(async () => {
-        try {
-          await restoreWallet(row)
-        } catch (error) {
-          if (error instanceof NameTakenError) {
-            throw new IntegrityError(`Another wallet is called “${row.name}” now.`)
-          }
-          throw error
-        }
-      }),
-    )
+    showMessage('Wallet deleted.', () => undo(() => restoreWallet(row)))
   })

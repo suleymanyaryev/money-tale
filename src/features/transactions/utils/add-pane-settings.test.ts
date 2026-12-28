@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { powerSync } from '@/db/database'
 import type { WriteTx } from '@/db/migrations'
 import { settingQuery } from '@/db/settings'
 import { testDb } from '@/db/test-db'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useList } from '../stores/list'
 import { chooseWallet, setDate, setQuickLineText, stepDate } from './add-pane-settings'
 
@@ -20,7 +22,16 @@ async function read(key: string) {
 
 beforeEach(() => {
   tx = testDb()
+  useUndoStore.setState({ message: undefined })
 })
+afterEach(() => vi.restoreAllMocks())
+
+const message = () => useUndoStore.getState().message?.text
+
+function failWrites() {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(powerSync, 'writeTransaction').mockRejectedValue(new Error('disk full'))
+}
 
 describe('add pane settings', () => {
   it('remembers the date and the unsent text apart from each other', async () => {
@@ -86,4 +97,59 @@ describe('chooseWallet', () => {
     expect(await read('list-wallet')).toBe('')
     expect(await read('add-pane-wallet')).toBe('card')
   })
+})
+
+describe('a setting that cannot be saved', () => {
+  it('says so when the date is set or stepped, and keeps the date', async () => {
+    await setDate('2026-12-10')
+    failWrites()
+
+    await setDate('2026-12-11')
+    expect(message()).toBe('Could not change the date.')
+
+    useUndoStore.setState({ message: undefined })
+    await stepDate(1, '2026-12-18')
+    expect(message()).toBe('Could not change the date.')
+
+    expect(await read('add-pane-date')).toBe('2026-12-10')
+  })
+})
+
+describe('the wallet of the list that cannot be saved', () => {
+  it('says so once, though two settings are written', async () => {
+    failWrites()
+    const said: string[] = []
+    const stopListening = useUndoStore.subscribe(({ message }) => {
+      if (message) {
+        said.push(message.text)
+      }
+    })
+
+    await chooseWallet('card')
+    stopListening()
+
+    expect(said).toEqual(['Could not change the wallet.'])
+  })
+})
+
+describe('the typed line that cannot be saved', () => {
+  it('says so again on each change', async () => {
+    failWrites()
+
+    await setQuickLineText('t')
+    expect(message()).toBe('Could not keep the typed line.')
+
+    useUndoStore.setState({ message: undefined })
+    await setQuickLineText('ta')
+    expect(message()).toBe('Could not keep the typed line.')
+  })
+})
+
+it('says nothing when the settings are saved', async () => {
+  await setDate('2026-12-10')
+  await stepDate(1, '2026-12-18')
+  await chooseWallet('card')
+  await setQuickLineText('/taxi 20')
+
+  expect(message()).toBeUndefined()
 })

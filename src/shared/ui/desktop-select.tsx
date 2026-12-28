@@ -7,6 +7,7 @@ import type { SelectOption, SelectProps } from './options'
 import { PopupKeys } from './popup-keys'
 import { optionClass, popupClass, popupList, takeHighlighted } from './popup-parts'
 import { usePopup } from './use-popup'
+import { useRefusal } from './use-refusal'
 
 const optionItem = ({ value, label, detail }: SelectOption) => (
   <Base.Item key={value} value={value} label={label} className={optionClass}>
@@ -23,9 +24,11 @@ export function DesktopSelect({
   placeholder,
   name,
   disabled,
+  error,
   ref,
   ...props
 }: SelectProps) {
+  const { refused, reason } = useRefusal(error, props['aria-describedby'])
   const { controlRef, popupRef, open, setOpen, closeOnTab } = usePopup<HTMLButtonElement>()
   useImperativeHandle(ref, () => controlRef.current!)
   const chosen = options
@@ -58,6 +61,7 @@ export function DesktopSelect({
           }}
           className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-ui border border-field bg-surface px-3 text-left outline-offset-1 outline-accent data-popup-open:outline-2 disabled:opacity-60 aria-invalid:border-danger"
           {...props}
+          {...refused}
         >
           <span className={cn('truncate', !chosen && 'text-muted')}>
             {chosen?.label ?? placeholder}
@@ -104,6 +108,7 @@ export function DesktopSelect({
           </Base.Positioner>
         </Base.Portal>
       </Base.Root>
+      {reason}
     </div>
   )
 }

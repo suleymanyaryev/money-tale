@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { WalletPane } from './wallet-pane'
 import { pick, shownIn } from '@/shared/ui/test-pick'
@@ -83,7 +83,9 @@ describe('a wallet form that is refused', () => {
   })
 
   it('shows a used name at the name field', async () => {
-    const onSave = vi.fn().mockRejectedValue(new NameTakenError('used'))
+    const onSave = vi
+      .fn()
+      .mockRejectedValue(new NameTakenError('Another wallet already has this name.'))
     const user = userEvent.setup()
     render(pane(0, 'TMT', onSave))
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -114,5 +116,71 @@ describe('a wallet form that is refused', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(onSave).toHaveBeenCalledTimes(2)
+  })
+})
+
+const changes = [
+  ['a letter in Name', (user: UserEvent) => user.type(field('Name'), 's')],
+  ['a letter in Opening balance', (user: UserEvent) => user.type(field('Opening balance'), '1')],
+  ['a chosen currency', (user: UserEvent) => pick(user, field('Currency'), /^EUR/)],
+] as const
+
+describe.each(changes)('after a refused save, %s', (_, change) => {
+  it.each([
+    ['under Name', new NameTakenError('Another wallet already has this name.')],
+    ['above Save', new IntegrityError('An archived wallet cannot be changed.')],
+  ])('clears the refusal %s', async (_, refusal) => {
+    const user = userEvent.setup()
+    render(pane(0, 'TMT', vi.fn().mockRejectedValue(refusal)))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('alert')
+
+    await change(user)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('a save that is still running', () => {
+  it.each([
+    ['Save', pane],
+    [
+      'Add wallet',
+      (_: number, __: 'TMT' | 'USD', onSave: Mock) => (
+        <WalletPane mainCurrency="TMT" onSave={onSave} />
+      ),
+    ],
+  ])('dims %s and takes no second press until it ends', async (label, form) => {
+    const saving = Promise.withResolvers<void>()
+    const onSave = vi.fn().mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    render(form(0, 'TMT', onSave))
+    await user.type(field('Name'), 's')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: label })
+
+    await user.click(save)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    // Not `disabled`, which drops the keyboard in a real browser.
+    expect(save.disabled).toBe(false)
+    await user.click(save)
+    await user.type(field('Name'), '{Enter}')
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    saving.resolve()
+    await waitFor(() => expect(save.getAttribute('aria-disabled')).toBeNull())
+  })
+
+  it('takes no second press after the stored wallet changed', async () => {
+    const saving = Promise.withResolvers<void>()
+    const onSave = vi.fn().mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    const { rerender } = render(pane(10_000, 'TMT', onSave))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    rerender(pane(25_000, 'TMT', onSave))
+    expect(field('Opening balance').value).toBe('250.00')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+    saving.resolve()
   })
 })

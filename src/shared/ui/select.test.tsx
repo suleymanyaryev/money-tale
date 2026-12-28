@@ -74,6 +74,20 @@ describe.each([
     )
   }
 
+  const Hinted = ({ error }: { error?: string }) => (
+    <>
+      <p id="hint">Where it goes.</p>
+      <Control
+        label="Wallet"
+        options={options}
+        value=""
+        onChange={() => {}}
+        aria-describedby="hint"
+        error={error}
+      />
+    </>
+  )
+
   async function openWithArrow(start?: string) {
     const user = userEvent.setup()
     render(<Form start={start} />)
@@ -226,6 +240,25 @@ describe.each([
     await user.keyboard('{Tab}')
     expect(focused()).toBe(screen.getByLabelText('After'))
   })
+
+  it.each(['desktop', 'phone'])(
+    'says why a choice was refused, under the control that it names, on a %s',
+    (width) => {
+      if (width === 'phone') {
+        asPhone()
+      }
+      const { rerender } = render(<Hinted />)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(control().getAttribute('aria-invalid')).toBeNull()
+      expect(control().getAttribute('aria-describedby')).toBe('hint')
+
+      rerender(<Hinted error="choose a wallet" />)
+      const reason = screen.getByRole('alert')
+      expect(reason.textContent).toBe('choose a wallet')
+      expect(control().getAttribute('aria-invalid')).toBe('true')
+      expect(control().getAttribute('aria-describedby')).toBe(`hint ${reason.id}`)
+    },
+  )
 
   it.each(['desktop', 'phone'])(
     'follows a value that a form changes, and gives it the chosen one, on a %s',
