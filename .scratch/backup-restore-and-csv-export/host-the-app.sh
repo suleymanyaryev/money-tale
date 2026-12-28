@@ -215,9 +215,10 @@ run_wizard() {
 # The script sits in .scratch/<feature>/, and every path below is from the root.
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-local node_version bun_version app_url code tmp
+local node_version bun_version pnpm_version app_url code tmp
 node_version=$(sed -n 's/^node = "\(.*\)"/\1/p' mise.toml)
 bun_version=$(sed -n 's/^bun = "\(.*\)"/\1/p' mise.toml)
+pnpm_version=$(sed -n 's/^ *"packageManager": "pnpm@\([^"+]*\).*/\1/p' package.json)
 app_url=$(sed -n 's/^The app lives at <\(.*\)>\.$/\1/p' README.md)
 
 TOTAL_STAGES=10
@@ -248,10 +249,12 @@ step "Framework preset:        None"
 step "Build command:           pnpm build"
 step "Build output directory:  dist"
 step "Root directory:          leave as it is"
-step "Under Environment variables, add these two:"
+step "Under Environment variables, add these three:"
 say "    NODE_VERSION = $node_version"
 say "    BUN_VERSION  = $bun_version"
-note "From mise.toml, which Pages does not read. Without them it builds with its own versions."
+say "    PNPM_VERSION = $pnpm_version"
+note "From mise.toml, which Pages does not read, and package.json. Without them it may build"
+note "with its own versions, and an old pnpm stops with 'packages field missing or empty'."
 step "Select Save and Deploy."
 pause
 

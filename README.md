@@ -42,7 +42,7 @@ pnpm storybook           # the components, in light and dark
 
 ## Host it
 
-The host is Cloudflare Pages. Its Git integration builds and publishes every push to `main`: build command `pnpm build`, output folder `dist`, and the variables `NODE_VERSION` and `BUN_VERSION`. Pages does not read `mise.toml`, so change the variables in the dashboard when the versions there change.
+The host is Cloudflare Pages. Its Git integration builds and publishes every push to `main`: build command `pnpm build`, output folder `dist`, and the variables `NODE_VERSION` and `BUN_VERSION`. Pages does not read `mise.toml`, so change the variables in the dashboard when the versions there change. The pnpm version comes from `packageManager` in `package.json`. If the build log still shows another pnpm, set the variable `PNPM_VERSION` to the same version: an older pnpm stops with `packages field missing or empty`.
 
 Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use. Branch previews have their own addresses and so their own, separate data.
 
