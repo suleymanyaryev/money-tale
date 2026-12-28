@@ -28,7 +28,7 @@ Its test: an evening with 4 long receipts takes about 15 minutes, not 1 to 1.5 h
 | Receipt scanning (built after every other recording feature) | |
 | MoneyLover import (built last) | |
 
-The app shell (works offline, installs, light and dark theme) is already built. So is the first version of the **Desktop app**, which is not part of version 1 (see [Other apps and the server](#other-apps-and-the-server)).
+The app shell (works offline, installs, light and dark theme) is already built. So is the first version of the **Desktop app**, which is not part of version 1 (see [Other apps and the server](#other-apps-and-the-server)). The one part of version 1 that is built for the desktop app is the on-device reader of [Receipt scanning](#receipt-scanning).
 
 ## How the app is used
 
@@ -610,18 +610,28 @@ Rules:
 - A **Scan** reads the shop name, date and printed total, and per line the **Printed text**, quantity, unit, size, paid amount, and the price before discount when one is printed.
 - A receipt-wide discount and lines the reader cannot place are listed as a warning, not spread over lines.
 - For each line the app first looks for an earlier transaction with the same printed text at the same shop and copies its item, product, category, unit and size. The newest one wins.
-- Only when there is none, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked.
+- When no earlier printed text at that shop is the same, the app takes the nearest one, so a line read with a wrong letter or cut short still finds its match. A row matched this way is marked.
+- Only when there is none either, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked.
 - Every transaction saved from a scan keeps its printed text. That is the whole memory: fixing a wrong match is fixing that transaction.
 - Scanned rows are proposals. Nothing is saved until the user accepts the scanned receipt with one key; that saves every row, marked ones included, and from then on they behave like typed rows. Discarding the scan before that leaves nothing.
 - A scan never creates an item, product or shop by itself. A new name shows as "Create ..." and is created when the scanned receipt is accepted.
-- A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match, or when quantity times unit price does not equal the amount. Marked rows do not block saving.
+- A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match or only a near one, or when quantity times unit price does not equal the amount. Marked rows do not block saving.
 - The scanned receipt takes the wallet used last; the user changes it in the header.
 - The app warns when a scanned receipt has the same shop, date and printed total as a saved one, and lets the user continue.
 - The photo is kept on the device in a reduced size and linked to the receipt. A device setting "keep receipt photos" is on by default.
 - "Export photos" downloads them as one archive. Restore accepts that archive as an optional second step.
-- The reader is an AI model called from the app with the user's own key, kept only on that device. One provider, chosen when the feature is built, after testing about ten real receipts in Turkmen and Russian.
+- The reader is an AI model called straight from the app with the user's own key, kept only on that device. No server of ours stands in between, also not for an endpoint that refuses a call from a browser.
+- The user sets one endpoint: its API style (the Anthropic style or the OpenAI style), its base URL and the key. The app has no list of providers. Which model the user scans with is chosen after testing about ten real receipts in Turkmen and Russian.
+- "Test" checks that the key is valid and that the endpoint answers a browser. Only then the model is chosen, from the models the endpoint lists, or typed when it lists none. Only then a small image is sent, to check that the model reads images.
+- An effort level is chosen beside the model. "Provider default" comes first and sends none. Where the endpoint says which levels a model has, only those are offered.
+- A receipt is one request with all its photos, each made smaller first. Several receipts at once are one request each.
+- The reader returns the header and the lines as data, with amounts as printed, and the app builds the rows. A reply in a wrong format is sent back to the reader with the error; a scan that still fails says so and leaves nothing.
 - Only the photo and the names of the user's items, products and categories are sent. Amounts, people and notes are never sent. Settings says this and shows the rough cost per receipt.
 - Without a connection or a key the app says why. The receipt can then be typed by hand in the same grid.
+- The **Desktop app** on a Mac has a second reader that works on the device: Apple's text recognition and the Apple Intelligence model. It needs no connection and no key, and it sends nothing. It is built as the second part of the milestone, and only after about ten real receipts in Turkmen and Russian read well enough.
+- The on-device reader is added beside the first reader and does not replace it. It takes an image file put into the file field, fills the same grid and follows every rule above. One exception: for a line with no earlier match it may suggest nothing, and the line then keeps its printed text as a proposed new item name and is marked.
+- A device setting "reader" chooses between the two. It starts at the on-device reader where that one can work. Where it cannot (not a Mac, a Mac without Apple Intelligence, or Apple Intelligence switched off) the choice is shown disabled with the reason, and the first reader still works.
+- Nothing is trained. What the app learns from earlier receipts is the printed text kept on each transaction, matched as above, and it serves both readers. What a reader returned before the user corrected it is not kept.
 - Photos taken on the phone are moved to the laptop by the user and opened as files.
 
 ## MoneyLover import
@@ -679,8 +689,9 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Main currency | **Data setting** | locked once a transaction exists |
 | Own rates | data | a list per currency with start dates |
 | Theme | **Device setting** | already built |
-| Scanning key | device | never in a backup |
+| Scanning endpoint | device | API style, base URL, key, model and effort level; never in a backup |
 | Keep receipt photos | device | on by default |
+| Reader | device | desktop app on a Mac only; the on-device reader where it can work, else the reader with the key |
 | Backup reminder days | device | 7 by default, or off |
 | Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen; the profile's own folder is inside it |
 
@@ -831,5 +842,5 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 **Not settled yet**
 
 - **Sync before the phone app:** a quick add on the phone is useful only when its entries reach the other devices. So sync and its document would have to come before the Swift app. Not confirmed.
-- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Anything heavier, such as scanning on the device, needs a larger Rust side and is not decided.
+- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Scanning on the device is planned as the on-device reader of [Receipt scanning](#receipt-scanning) (milestone 12.2). Anything else that heavy needs a larger Rust side and is not decided.
 - **Rust shared between the desktop app, the server and Swift:** possible only for some sync designs, so it waits for the sync decision.

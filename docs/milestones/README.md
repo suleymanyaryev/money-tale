@@ -1,6 +1,6 @@
 # Money Tale web: milestones
 
-Version 1 is built in these fifteen milestones, in order. What the app does and why is in [`feature-scope.md`](../planning/feature-scope.md). What it stores is in [`data-model.md`](../planning/data-model.md). A milestone file says which part of those two it delivers; it does not repeat their rules.
+Version 1 is built in these fifteen milestones, in order. The twelfth has two parts. What the app does and why is in [`feature-scope.md`](../planning/feature-scope.md). What it stores is in [`data-model.md`](../planning/data-model.md). A milestone file says which part of those two it delivers; it does not repeat their rules.
 
 On GitHub, the milestone `v1` holds one issue per milestone here. The issues only track status: the plan and its checks stay in these files.
 
@@ -17,7 +17,8 @@ On GitHub, the milestone `v1` holds one issue per milestone here. The issues onl
 | 9 | [Debts, balance check and corrections](09-debts-balance-check-and-corrections.md) | Debt transactions, the debt per person, "count the wallet" |
 | 10 | [Finding and fixing](10-finding-and-fixing.md) | Search, filters, the "to finish" list, changing many at once |
 | 11 | [Backup, restore and CSV export](11-backup-restore-and-csv-export.md) | One backup file, restore, CSV, hosting. **Daily use starts here** |
-| 12 | [Receipt scanning](12-receipt-scanning.md) | A scan fills the grid |
+| 12.1 | [Receipt scanning](12-receipt-scanning.md) | A scan fills the grid |
+| 12.2 | [On-device receipt reading](12.2-on-device-receipt-reading.md) | The desktop app on a Mac reads a receipt with no connection and no key |
 | 13 | [Price history](13-price-history.md) | A page per item with its prices over time |
 | 14 | [Reports](14-reports.md) | The report page and its charts |
 | 15 | [MoneyLover import](15-moneylover-import.md) | The whole old history |
@@ -28,13 +29,14 @@ On GitHub, the milestone `v1` holds one issue per milestone here. The issues onl
 - **Daily use starts after milestone 11.** By then every typed recording feature exists, so nothing recorded in Money Tale is poorer than it was in MoneyLover, and nothing has to hide in the note. MoneyLover is used until that day.
 - **Backup is built once, just before daily use.** Built earlier, it would be reworked with every new table.
 - **Scanning comes right after daily use starts.** It serves the version 1 test most directly. Price history and reports need some weeks of data before they show anything.
+- **Milestone 12.2 has no fixed place.** It is built any time after 12.1, and only if its early check passes.
 - **Milestones 12 to 15 can change with real use.** Two points stay fixed: receipt scanning comes after every typed recording feature, and the MoneyLover import is last.
 
 ## When version 1 is finished
 
-The evening with 4 long receipts is timed twice: typed by hand when daily use starts (after milestone 11), and with scanning after milestone 12.
+The evening with 4 long receipts is timed twice: typed by hand when daily use starts (after milestone 11), and with scanning after milestone 12.1.
 
-Version 1 is finished when milestone 15 is done and the scanned evening takes about 15 minutes.
+Version 1 is finished when milestone 15 is done and the scanned evening takes about 15 minutes. Milestone 12.2 is by then done, or closed because its early check failed.
 
 ## What a milestone file holds
 
