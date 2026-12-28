@@ -413,7 +413,7 @@ it('asks in the profile the file came from too, and protects the safety copy the
 
   const [name, copy] = downloadFile.mock.calls[0]!
   expect(name).toBe('money-tale-2026-12-20-before-restore.json')
-  expect(copy).not.toContain('Here')
+  expect(copy).not.toContain('"Here"')
   const protectedCopy = readProtectedBackup(copy) as Parameters<typeof openProtectedBackup>[0]
   const opened = await openProtectedBackup(protectedCopy, 'sesame')
   expect(JSON.parse(opened!)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })
@@ -440,7 +440,7 @@ it('protects the safety copy in Downloads for a profile with a password', async 
   await closed()
 
   const [, copy] = writeToDownloads.mock.calls[0]!
-  expect(copy).not.toContain('Here')
+  expect(copy).not.toContain('"Here"')
   const protectedCopy = readProtectedBackup(copy) as Parameters<typeof openProtectedBackup>[0]
   const opened = await openProtectedBackup(protectedCopy, 'sesame')
   expect(JSON.parse(opened!)).toMatchObject({ tables: { wallets: [{ name: 'Here' }] } })

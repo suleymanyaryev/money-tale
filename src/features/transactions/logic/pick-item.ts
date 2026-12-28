@@ -1,11 +1,12 @@
 import type { NewName } from '@/shared/names/new-name'
 import type { QuantityOrNone, UnitAndSize } from '@/shared/quantity/quantity'
+import type { Named } from '@/shared/names/named'
 import { filledByName, type FillLists } from './filled-by-name'
 import type { Product } from './read-pieces'
 import { byName, newName, newNameRefusal } from './typed-name'
 
 interface Lists extends FillLists {
-  items: { id: string; name: string }[]
+  items: Named[]
   products: Product[]
 }
 

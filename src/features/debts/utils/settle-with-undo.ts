@@ -2,13 +2,14 @@ import { addTransaction, undoAdd } from '@/db/transactions'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
+import type { Named } from '@/shared/names/named'
 import type { Balance } from '../logic/balance-words'
 import { debtWords } from '../logic/debt-history'
 import type { SettleDraft } from '../logic/settle-form'
 
 /** A refused repayment is thrown, for the form to show and keep what was typed. */
 export async function settleWithUndo(
-  person: { id: string; name: string },
+  person: Named,
   { currency, debt }: Balance,
   draft: SettleDraft,
 ) {

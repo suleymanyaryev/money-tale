@@ -17,6 +17,7 @@ import { editableColumns } from '../logic/editable-columns'
 import { transferCells } from '../logic/transfer-cells'
 import type { RateList } from '@/shared/money/list-rate'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+import type { Named } from '@/shared/names/named'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useFolded } from '../hooks/use-folded'
 import { useEntered } from '../stores/entered'
@@ -38,7 +39,7 @@ interface EnteredGridProps {
   onReceipt?: boolean
   rows: GridRow[]
   looks: Map<string, CategoryLook>
-  items: { id: string; name: string }[]
+  items: Named[]
   names: MarkerNames
   lastUsed: LastUsed
   /** Every one, archived ones too, because a row may keep one. */

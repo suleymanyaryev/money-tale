@@ -13,6 +13,7 @@ import { readPeriod } from './period'
 import { readQuantity, type Word } from './read-quantity'
 import { readSignedAmount } from './signed-amount'
 import { sumAmount } from '@/shared/money/sum-amount'
+import type { Named } from '@/shared/names/named'
 import { byName, hasLetter, newName, newNameRefusal, typedCategoryOrWallet } from './typed-name'
 
 type Marked<Kind extends string> = Kind extends unknown
@@ -75,11 +76,6 @@ export interface ReceiptValues {
   eventId: string | null
   personIds: string[]
   tagIds: string[]
-}
-
-export interface Named {
-  id: string
-  name: string
 }
 
 /** Its unit and size are its usual ones. */

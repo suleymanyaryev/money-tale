@@ -1,3 +1,4 @@
+import { dayMonthText, dayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import {
@@ -8,7 +9,7 @@ import {
   type QuantityOrNone,
   type UnitAndSize,
 } from '@/shared/quantity/quantity'
-import { dateOf } from './days'
+import type { Named } from '@/shared/names/named'
 
 export interface Purchase extends Quantity {
   /** Minor units as paid, below zero. */
@@ -112,14 +113,10 @@ function changeText({ than, percent }: NonNullable<LastPrice['change']>) {
 }
 
 /** The day has its year when that is not the year of the line. */
-const dayText = (date: string, lineDate: string) =>
-  dateOf(date).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: date.slice(0, 4) === lineDate.slice(0, 4) ? undefined : 'numeric',
-  })
+const purchaseDay = (date: string, lineDate: string) =>
+  date.slice(0, 4) === lineDate.slice(0, 4) ? dayMonthText(date) : dayText(date)
 
-type Names = Record<'units' | 'shops', { id: string; name: string }[]>
+type Names = Record<'units' | 'shops', Named[]>
 
 function priceText({ price, unitId }: LastPrice, units: Names['units'], currency: CurrencyCode) {
   const unit = units.find(({ id }) => id === unitId)
@@ -136,7 +133,7 @@ export function lastBoughtText(
   return [
     last.change ? `${price} ${changeText(last.change)}` : price,
     shops.find(({ id }) => id === last.shopId)?.name,
-    dayText(last.date, line.date),
+    purchaseDay(last.date, line.date),
   ]
     .filter(Boolean)
     .join(', ')
@@ -154,5 +151,5 @@ export function lastPriceText(
     priceText(last, units, line.currency),
     last.isShopOfLine ? 'here' : elsewhere,
   ]
-  return `${words.filter(Boolean).join(' ')}, ${dayText(last.date, line.date)}`
+  return `${words.filter(Boolean).join(' ')}, ${purchaseDay(last.date, line.date)}`
 }

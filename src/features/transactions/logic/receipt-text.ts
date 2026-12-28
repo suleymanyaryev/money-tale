@@ -1,4 +1,6 @@
-export const receiptName = (shopId: string | null, shops: { id: string; name: string }[]) =>
+import type { Named } from '@/shared/names/named'
+
+export const receiptName = (shopId: string | null, shops: Named[]) =>
   shops.find(({ id }) => id === shopId)?.name ?? 'Receipt'
 
 export const linesText = (count: number) => `${count} ${count === 1 ? 'line' : 'lines'}`

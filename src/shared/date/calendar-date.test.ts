@@ -1,10 +1,30 @@
-import { describe, expect, it } from 'vitest'
-import { calendarDate, dayText, readCalendarDate, whyNotDate } from './calendar-date'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  calendarDate,
+  dayHeading,
+  dayMonthText,
+  dayText,
+  fullDayText,
+  monthName,
+  monthYearText,
+  readCalendarDate,
+  shortMonthName,
+  shortMonthYearText,
+  today,
+  weekdayName,
+  weekdayText,
+  whyNotDate,
+} from './calendar-date'
+
+// The tests run in Ashgabat, where 02:00 is still the day before in UTC.
+const lateNight = new Date('2026-12-21T02:00:00+05:00')
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('calendarDate', () => {
   it('is the day on the device calendar, not the UTC day', () => {
-    // 02:00 in Ashgabat (UTC+5) is still the day before in UTC.
-    const lateNight = new Date(2026, 11, 21, 2, 0)
     expect(calendarDate(lateNight)).toBe('2026-12-21')
   })
 
@@ -13,10 +33,50 @@ describe('calendarDate', () => {
   })
 })
 
+describe('today', () => {
+  it('is the day on the device calendar late at night, not the UTC day', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: lateNight })
+    expect(today()).toBe('2026-12-21')
+  })
+})
+
 describe('writing a day', () => {
   it('names the month and keeps the day whatever the time zone', () => {
     expect(dayText('2026-12-05')).toBe('5 Dec 2026')
     expect(dayText('2026-01-31')).toBe('31 Jan 2026')
+  })
+
+  it('has the weekday and the year in full details', () => {
+    // Engines differ in the comma.
+    expect(fullDayText('2026-12-20')).toMatch(/^Sun,? 20 Dec 2026$/)
+  })
+
+  it('has the weekday without the year on a button', () => {
+    expect(weekdayText('2026-12-20')).toMatch(/^Sun,? 20 Dec$/)
+  })
+
+  it('is written out as a heading', () => {
+    expect(dayHeading('2026-12-20')).toBe('Sunday 20 December')
+  })
+
+  it('leaves out the year', () => {
+    expect(dayMonthText('2026-12-20')).toBe('20 Dec')
+  })
+
+  it('is only its weekday', () => {
+    expect(weekdayName('2026-12-20')).toBe('Sunday')
+  })
+})
+
+describe('writing the month of a day', () => {
+  it('is in full, with and without the year', () => {
+    expect(monthYearText('2026-12-20')).toBe('December 2026')
+    expect(monthName('2026-10-01')).toBe('October')
+  })
+
+  it('is short, with and without the year', () => {
+    expect(shortMonthYearText('2026-10-01')).toBe('Oct 2026')
+    expect(shortMonthName('2026-10-01')).toBe('Oct')
   })
 })
 

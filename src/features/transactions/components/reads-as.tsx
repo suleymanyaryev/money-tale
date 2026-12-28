@@ -1,9 +1,11 @@
 import type { TypedCategory } from '../logic/category-by-name'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { NewName } from '@/shared/names/new-name'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { formatAmount } from '@/shared/money/money'
 import { formatQuantity } from '@/shared/quantity/quantity'
 import { listRate, type RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import type { MarkerNames } from '../logic/marker-text'
 import { eventText, peopleText, shopText, tagsText } from '../logic/marker-text'
 import { periodForReading } from '../logic/period'
@@ -28,7 +30,7 @@ interface ReadsAsProps {
   reading: QuickLineReading
   wallets: { id: string; name: string; currency: CurrencyCode }[]
   categories: TypedCategory[]
-  items: { id: string; name: string }[]
+  items: Named[]
   names: MarkerNames
   rates: RateList
 }
@@ -108,7 +110,7 @@ function amountRows(
       ? { field: 'Amount', value: typed ? 'needed' : '—', source: '', muted: !typed, warn: typed }
       : {
           field: 'Amount',
-          value: `${formatAmount(amount, currency)} ${currency}`,
+          value: minusOnlyAmount(amount, currency),
           source: percentOff ? `${percentOff}% off` : source,
           origin: 'typed',
         }
@@ -119,7 +121,7 @@ function amountRows(
     amountRow,
     {
       field: 'Was',
-      value: `${formatAmount(priceBeforeDiscount, currency)} ${currency}`,
+      value: minusOnlyAmount(priceBeforeDiscount, currency),
       source: percentOff ? source : 'typed',
       origin: 'typed',
     },

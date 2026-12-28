@@ -1,6 +1,6 @@
 import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
-import { formatDate } from '../logic/rates'
+import { dayText } from '@/shared/date/calendar-date'
 
 interface AllRatesProps {
   rates: { id: string; startDate: string; rate: number }[]
@@ -21,9 +21,9 @@ export function AllRates({ rates, onDelete }: AllRatesProps) {
         {sorted.map(({ id, rate, startDate }) => (
           <li key={id} className="flex gap-3 border-b border-edge py-2 last:border-0">
             <span className="w-16 tabular-nums">{rate}</span>
-            <span className="flex-1 text-muted">from {formatDate(startDate)}</span>
+            <span className="flex-1 text-muted">from {dayText(startDate)}</span>
             <Button
-              aria-label={`Delete the rate from ${formatDate(startDate)}`}
+              aria-label={`Delete the rate from ${dayText(startDate)}`}
               onClick={() => onDelete(id)}
             >
               Delete

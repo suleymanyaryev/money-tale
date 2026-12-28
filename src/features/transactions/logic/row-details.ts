@@ -1,4 +1,5 @@
 import type { PeriodOrNone } from '@/shared/date/period'
+import type { Named } from '@/shared/names/named'
 import { eventText, peopleText, tagsText } from './marker-text'
 import { shownOriginalAmount, type OriginalAmount } from './original-amount'
 import { periodForReading } from './period'
@@ -6,9 +7,9 @@ import { periodForReading } from './period'
 interface RowDetails {
   /** Shown here only next to an item, as the row's title is the item otherwise. */
   categoryName: string | undefined
-  people: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
-  events: { id: string; name: string }[]
+  people: Named[]
+  tags: Named[]
+  events: Named[]
   /** Set when all wallets are shown. */
   walletName: string | undefined
 }

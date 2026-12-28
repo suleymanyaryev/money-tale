@@ -4,7 +4,8 @@ import { useHoldShortcuts } from '@/shared/commands/commands'
 import { dateTimeText, dayText } from '@/shared/date/calendar-date'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { cn } from '@/shared/lib/cn'
-import { formatAmount } from '@/shared/money/money'
+import { countText } from '@/shared/lib/count-text'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { RestoreCheck } from '../logic/restore-check'
@@ -113,7 +114,7 @@ function Summary({ summary, savesCopy }: SummaryProps) {
         <dt className="text-muted">Made on</dt>
         <dd className="text-right">{dateTimeText(madeAt)}</dd>
         <dt className="text-muted">Transactions</dt>
-        <dd className="text-right tabular-nums">{transactions.toLocaleString('en-US')}</dd>
+        <dd className="text-right tabular-nums">{countText(transactions)}</dd>
         <dt className="text-muted">Last transaction</dt>
         <dd className="text-right">{lastTransaction ? dayText(lastTransaction) : 'None'}</dd>
       </dl>
@@ -127,7 +128,7 @@ function Summary({ summary, savesCopy }: SummaryProps) {
                 <span
                   className={cn('whitespace-nowrap tabular-nums', balance < 0 && 'text-danger')}
                 >
-                  {formatAmount(balance, currency)} {currency}
+                  {minusOnlyAmount(balance, currency)}
                 </span>
               </li>
             ))}

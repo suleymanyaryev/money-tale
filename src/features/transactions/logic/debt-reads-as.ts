@@ -1,6 +1,7 @@
 import { debtCategory } from '@/shared/category/built-in-categories'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import type { RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import { peopleText, type MarkerNames } from './marker-text'
 import type { QuickLineReading } from './quick-line'
 import {
@@ -26,7 +27,7 @@ function debtAmountRow(
   if (amount === undefined) {
     return { field: 'Amount', value: 'needed', source: '', warn: true }
   }
-  const value = `${formatAmount(amount, currency)} ${currency}`
+  const value = minusOnlyAmount(amount, currency)
   if (!direction) {
     return { field: 'Amount', value, source: 'needs a sign, + or -', origin: 'typed', warn: true }
   }
@@ -41,7 +42,7 @@ function debtAmountRow(
 
 export function debtRows(
   fields: NonNullable<QuickLineReading['fields']>,
-  wallets: { id: string; name: string }[],
+  wallets: Named[],
   { people, tags }: MarkerNames,
   rates: RateList,
 ): ReadsAsField[] {

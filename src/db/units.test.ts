@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import type { Named } from '@/shared/names/named'
 import { runMigrations, type WriteTx } from './migrations'
 import { testDb } from './test-db'
 import {
@@ -27,7 +28,7 @@ beforeEach(async () => {
 
 const listed = async () => {
   const { sql, parameters } = unitsQuery.compile()
-  const rows = await tx.getAll<{ id: string; name: string }>(sql, [...parameters])
+  const rows = await tx.getAll<Named>(sql, [...parameters])
   return rows.map(({ name }) => name)
 }
 

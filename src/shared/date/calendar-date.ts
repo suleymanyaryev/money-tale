@@ -5,6 +5,15 @@ export function calendarDate(moment: Date) {
   return `${moment.getFullYear()}-${month}-${day}`
 }
 
+/** Today on the device. In React, use `useToday`, which moves on at midnight. */
+export const today = () => calendarDate(new Date())
+
+/** A calendar day at local midnight, so the weekday and the day number are the written ones. */
+export const dateOf = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number]
+  return new Date(year, month - 1, day)
+}
+
 export function readCalendarDate(text: string) {
   const [year, month, day] = text.split('-').map(Number)
   const moment = new Date(year!, month! - 1, day)
@@ -14,20 +23,50 @@ export function readCalendarDate(text: string) {
 export const whyNotDate = (text: string) =>
   readCalendarDate(text) ? undefined : 'not a date, such as 2026-12-18'
 
+/** `20 Dec 2026` */
 export const dayText = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  dateOf(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-export const weekdayText = (date: string) =>
-  readCalendarDate(date)!.toLocaleDateString('en-GB', {
+/** `Sun, 20 Dec 2026` */
+export const fullDayText = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
   })
+
+/** `Sun, 20 Dec` */
+export const weekdayText = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** `Sunday 20 December` */
+export const dayHeading = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** `20 Dec` */
+export const dayMonthText = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+/** `Sunday` */
+export const weekdayName = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { weekday: 'long' })
+
+/** `December 2026` */
+export const monthYearText = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+
+/** `December` */
+export const monthName = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { month: 'long' })
+
+/** `Dec 2026` */
+export const shortMonthYearText = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+
+/** `Dec` */
+export const shortMonthName = (date: string) =>
+  dateOf(date).toLocaleDateString('en-GB', { month: 'short' })
 
 export const dateTimeText = (moment: string) =>
   new Date(moment).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

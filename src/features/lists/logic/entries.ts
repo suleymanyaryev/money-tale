@@ -1,5 +1,6 @@
 import { dayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { compareNames } from '@/shared/names/compare-names'
 
 export interface Entry {
   id: string
@@ -27,13 +28,8 @@ export interface LatestTransaction {
   label: string | null
 }
 
-// Turkmen puts Ç, Ä, Ž, Ň, Ö, Ş, Ü and Ý where its alphabet does. Russian sorts as it should in it too.
-const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
-
 export const sortEntries = (entries: Entry[]) =>
-  entries.toSorted(
-    (a, b) => (b.builtIn ?? 0) - (a.builtIn ?? 0) || collator.compare(a.name, b.name),
-  )
+  entries.toSorted((a, b) => (b.builtIn ?? 0) - (a.builtIn ?? 0) || compareNames(a.name, b.name))
 
 export const mergeChoices = (entries: Entry[], chosenId: string) =>
   sortEntries(entries).filter(({ id, builtIn }) => id !== chosenId && !builtIn)

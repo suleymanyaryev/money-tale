@@ -1,4 +1,5 @@
 import { transferCategory } from '@/shared/category/built-in-categories'
+import { dayMonthText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { readMainCurrency } from './data-settings'
 import { assertExists } from './integrity'
@@ -158,11 +159,7 @@ export async function rateOn(tx: WriteTx, currency: CurrencyCode, date: string) 
     [currency, date],
   )
   if (!found) {
-    const day = new Date(`${date}T00:00`).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-    })
-    throw new IntegrityError(`No ${currency} rate on ${day}`)
+    throw new IntegrityError(`No ${currency} rate on ${dayMonthText(date)}`)
   }
   return found.rate
 }

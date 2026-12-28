@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 
 export interface DebtWallet {
   id: string
@@ -16,5 +16,5 @@ export const walletOptions = (wallets: DebtWallet[]) =>
   wallets.map(({ id, name, currency, balance }) => ({
     value: id,
     label: name,
-    detail: `${formatAmount(balance, currency)} ${currency}`,
+    detail: minusOnlyAmount(balance, currency),
   }))

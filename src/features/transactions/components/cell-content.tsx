@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { signedAmount, unsignedAmount } from '@/shared/money/amount-text'
+import { minusOnlyAmount, signedAmount, unsignedAmount } from '@/shared/money/amount-text'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
 import type { CategoryLook } from '../logic/category-looks'
 import type { GridField, GridRow } from '../logic/cell-value'
 import { isDebt } from '../logic/is-debt'
@@ -67,7 +66,7 @@ function AmountWithCurrency({
     signedAmount(row.amount, currency)
   ) : (
     <span className={cn(row.amount > 0 && 'text-good')}>
-      {formatAmount(row.amount, currency)} {currency}
+      {minusOnlyAmount(row.amount, currency)}
     </span>
   )
 }

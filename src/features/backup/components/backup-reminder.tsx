@@ -1,3 +1,4 @@
+import { countText } from '@/shared/lib/count-text'
 import { Button } from '@/shared/ui/button'
 
 interface BackupReminderProps {
@@ -7,7 +8,7 @@ interface BackupReminderProps {
 }
 
 const ageText = (days: number) =>
-  `Last backup ${days.toLocaleString('en-US')} ${days === 1 ? 'day' : 'days'} ago`
+  `Last backup ${countText(days)} ${days === 1 ? 'day' : 'days'} ago`
 
 export function BackupReminder({ days, onBackUp }: BackupReminderProps) {
   return (

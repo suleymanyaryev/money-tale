@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import type { Named } from '@/shared/names/named'
 import type { WriteTx } from './migrations'
 import {
   addTag,
@@ -79,7 +80,7 @@ describe('reading tags', () => {
     const home = await addTag('home-ag')
     const { sql, parameters } = tagsQuery.compile()
 
-    const rows = await tx.getAll<{ id: string; name: string }>(sql, [...parameters])
+    const rows = await tx.getAll<Named>(sql, [...parameters])
     expect(rows).toEqual([{ id: home.id, name: 'home-ag' }])
   })
 })

@@ -11,6 +11,7 @@ import {
 import { KeyPill } from '@/shared/commands/key-pill'
 import { shortcutLabel } from '@/shared/commands/shortcut'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
+import { dayHeading } from '@/shared/date/calendar-date'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
@@ -18,10 +19,10 @@ import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { usePurchases } from '../hooks/use-purchases'
-import { dayHeading } from '../logic/days'
 import { examplesKey } from '../logic/form-keys'
 import { lastPrice, lastPriceText } from '../logic/last-price'
 import type { RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import type { MarkerNames } from '../logic/marker-text'
 import type { LastUsed } from '../logic/filled-by-name'
 import { readQuickLine } from '../logic/quick-line'
@@ -54,7 +55,7 @@ interface QuickLineProps {
   categories: { id: string; name: string; kind: 'expense' | 'income' | null }[]
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
-  items: { id: string; name: string }[]
+  items: Named[]
   names: MarkerNames
   lastUsed: LastUsed
   rates: RateList

@@ -25,6 +25,7 @@ import { readSignedAmount, editableSignedAmount } from './signed-amount'
 import { takenText, type ListName } from './suggestions'
 import { byName, newName, newNameRefusal, newNamesField, typedCategoryOrWallet } from './typed-name'
 import { sumAmount } from '@/shared/money/sum-amount'
+import type { Named } from '@/shared/names/named'
 import type { Transfer, TransferField } from './transfer-details'
 import type { Wallet } from './wallet'
 import { readWalletWord, walletWord } from './wallet-word'
@@ -136,15 +137,15 @@ interface NamedLists extends ShownInMore {
   onReceipt?: boolean
   /** The row is a debt transaction or a transfer, which has no shop and no event. */
   noShopOrEvent?: boolean
-  items: { id: string; name: string }[]
+  items: Named[]
   /** All of them, because a row may keep an archived one. A new choice is only an active one. */
   categories: (TypedCategory & { archived?: number })[]
   wallets: Wallet[]
-  people: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  shops: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
-  units: { id: string; name: string }[]
+  people: Named[]
+  events: Named[]
+  shops: Named[]
+  tags: Named[]
+  units: Named[]
   products: Product[]
   /** What a picked item or product fills in. Missing on the slip, which has no item. */
   lastUsed?: LastUsed

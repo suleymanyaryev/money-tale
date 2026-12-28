@@ -1,7 +1,7 @@
 import { discountReceipt, undoDiscount } from '@/db/receipts'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { CurrencyCode } from '@/shared/money/currencies'
-import { formatAmount } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { spreadDiscount, type Discount } from '../logic/discount-spread'
@@ -21,6 +21,6 @@ export async function discountLines(discount: Discount, currency: CurrencyCode) 
   const { before, after } = done
   const off = discount.percent
     ? `${discount.percent} %`
-    : `${formatAmount(sumOf(after) - sumOf(before), currency)} ${currency}`
+    : minusOnlyAmount(sumOf(after) - sumOf(before), currency)
   showMessage(`${off} off ${linesText(after.length)}.`, () => undo(() => undoDiscount(done)))
 }

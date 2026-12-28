@@ -1,6 +1,6 @@
 # Coding standards
 
-What a reviewer checks and no tool can.
+What a reviewer checks and no tool can. A second way to do the same job, found in review, is fixed together with its rule, as a lint rule when it is mechanical.
 
 ## Code rules
 

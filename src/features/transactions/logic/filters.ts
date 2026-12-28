@@ -1,3 +1,4 @@
+import type { Named } from '@/shared/names/named'
 import { toldApart, type PlacedCategory } from './told-apart'
 
 export type NamedField = 'category' | 'item' | 'person' | 'tag' | 'event' | 'shop' | 'wallet'
@@ -13,7 +14,7 @@ export interface Filter {
 export const toFinishFilter: Filter = { field: 'finish', value: 'yes' }
 
 /** What the filters of each field can name. */
-export type FilterLists = Record<NamedField, { id: string; name: string }[]> & {
+export type FilterLists = Record<NamedField, Named[]> & {
   category: PlacedCategory[]
 }
 

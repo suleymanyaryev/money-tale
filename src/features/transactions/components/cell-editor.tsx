@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCommandStore } from '@/shared/commands/commands'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
+import type { Named } from '@/shared/names/named'
 import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
 import type { Folded } from '../logic/folded'
 import type { KeyPress } from '../logic/key-press'
@@ -17,14 +18,14 @@ interface CellEditorProps {
   initial: string
   /** The active ones, which a new choice comes from. */
   lists: {
-    items: { id: string; name: string }[]
-    categories: { id: string; name: string }[]
-    wallets: { id: string; name: string }[]
-    people: { id: string; name: string }[]
-    events: { id: string; name: string }[]
-    shops: { id: string; name: string }[]
-    tags: { id: string; name: string }[]
-    units: { id: string; name: string }[]
+    items: Named[]
+    categories: Named[]
+    wallets: Named[]
+    people: Named[]
+    events: Named[]
+    shops: Named[]
+    tags: Named[]
+    units: Named[]
     products: Product[]
     lastUsed?: LastUsed
     onReceipt?: boolean

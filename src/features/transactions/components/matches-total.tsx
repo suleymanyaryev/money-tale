@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { countText } from '@/shared/lib/count-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { exportMatches } from '../utils/export-matches'
@@ -18,7 +19,7 @@ export function MatchesTotal({ count, ...flows }: MatchesTotalProps) {
     <div className="grid gap-2.5">
       <div className="flex items-center gap-2">
         <p className="font-semibold tabular-nums">
-          {count.toLocaleString('en-US')} {count === 1 ? 'match' : 'matches'}
+          {countText(count)} {count === 1 ? 'match' : 'matches'}
         </p>
         <Button onClick={() => void exportMatches()}>
           <Download size={14} aria-hidden /> CSV{' '}

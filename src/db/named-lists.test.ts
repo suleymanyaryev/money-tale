@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
+import type { Named } from '@/shared/names/named'
 import { addEvent, saveEvent } from './events'
 import type { WriteTx } from './migrations'
 import { addPerson, savePerson } from './people'
@@ -26,8 +27,7 @@ const lists = [
   {
     table: 'events',
     add: addEvent,
-    save: ({ id, name }: { id: string; name: string }) =>
-      saveEvent({ id, name, startDate: null, endDate: null }),
+    save: ({ id, name }: Named) => saveEvent({ id, name, startDate: null, endDate: null }),
   },
 ]
 

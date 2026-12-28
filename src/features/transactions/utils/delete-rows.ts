@@ -1,4 +1,5 @@
 import { deleteMany, restoreMany } from '@/db/many-transactions'
+import { countText } from '@/shared/lib/count-text'
 import { undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useEntered } from '../stores/entered'
@@ -42,7 +43,7 @@ export async function deleteRows(ids: string[], onUndone?: () => void) {
 function deletedMessage(transactions: number, transfers: number) {
   const count = transactions + transfers
   if (count > 1) {
-    return `${count.toLocaleString('en-US')} transactions deleted.`
+    return `${countText(count)} transactions deleted.`
   }
   return transfers === 1 ? 'Transfer deleted.' : 'Transaction deleted.'
 }

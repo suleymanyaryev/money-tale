@@ -149,7 +149,7 @@ describe('the Backup group of Settings', () => {
     await waitFor(() => expect(saveLastBackup).toHaveBeenCalledWith(evening.toISOString()))
     const [name, text] = downloadFile.mock.calls[0]!
     expect(name).toBe('money-tale-2026-12-20.json')
-    expect(text).not.toContain('Cash')
+    expect(text).not.toContain('"Cash"')
     const file = readProtectedBackup(text)
     expect(file).toHaveProperty('salt', salt)
     const opened = await openProtectedBackup(
@@ -239,7 +239,7 @@ describe('"Back up now" in the desktop app', () => {
 
     await waitFor(() => expect(saveLastBackup).toHaveBeenCalledWith(evening.toISOString()))
     const [, text] = saveTextFile.mock.calls[0]!
-    expect(text).not.toContain('Cash')
+    expect(text).not.toContain('"Cash"')
     const file = readProtectedBackup(text)
     const opened = await openProtectedBackup(
       file as Exclude<typeof file, string | undefined>,

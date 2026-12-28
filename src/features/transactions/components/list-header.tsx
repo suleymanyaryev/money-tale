@@ -3,6 +3,7 @@ import { MissingRates } from '@/features/wallets'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { formatAmount } from '@/shared/money/money'
 import { Button } from '@/shared/ui/button'
 import { Kbd } from '@/shared/ui/kbd'
@@ -55,7 +56,7 @@ export function ListHeader({
               ...wallets.map((wallet) => ({
                 value: wallet.id,
                 label: wallet.name,
-                detail: `${formatAmount(wallet.balance, wallet.currency)} ${wallet.currency}`,
+                detail: minusOnlyAmount(wallet.balance, wallet.currency),
               })),
             ]}
           />

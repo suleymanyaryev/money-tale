@@ -1,3 +1,4 @@
+import type { Named } from '@/shared/names/named'
 import { db } from './database'
 import {
   addNamed,
@@ -31,7 +32,7 @@ export const latestTransactionsOfShopQuery = (shopId: string) =>
 
 export const addShop = (name: string) => addNamed(shops, name)
 
-export const saveShop = ({ id, name }: { id: string; name: string }) => saveNamed(shops, id, name)
+export const saveShop = ({ id, name }: Named) => saveNamed(shops, id, name)
 
 export const mergeShop = (mergedId: string, keepId: string) =>
   mergeOnColumn(shops, mergedId, keepId)

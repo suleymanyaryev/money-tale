@@ -1,10 +1,11 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
+import type { Named } from '@/shared/names/named'
 import { useReceipts } from '../hooks/use-receipts'
 import { useEntered } from '../stores/entered'
 import { ClosedReceiptButton } from './closed-receipt-button'
 
 interface ClosedReceiptsProps {
-  shops: { id: string; name: string }[]
+  shops: Named[]
   wallets: { id: string; currency: CurrencyCode }[]
 }
 

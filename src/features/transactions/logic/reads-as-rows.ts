@@ -1,7 +1,8 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { NewName } from '@/shared/names/new-name'
-import { dayHeading } from './days'
+import { dayHeading } from '@/shared/date/calendar-date'
 import { listRate, type RateList } from '@/shared/money/list-rate'
+import type { Named } from '@/shared/names/named'
 import { tagsText } from './marker-text'
 import { shownOriginalAmount, type OriginalAmount } from './original-amount'
 
@@ -34,7 +35,7 @@ export function markNewRows(rows: ReadsAsField[], newNames: NewName[]): ReadsAsF
   )
 }
 
-export const tagsRow = (tagIds: string[], tags: { id: string; name: string }[]): ReadsAsField => ({
+export const tagsRow = (tagIds: string[], tags: Named[]): ReadsAsField => ({
   field: 'Tags',
   value: tagsText(tagIds, tags) || '—',
   source: tagIds.length > 0 ? 'typed' : '',

@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type Ref } from 'react'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
+import type { Named } from '@/shared/names/named'
 import type { Product } from '../logic/read-pieces'
 import { suggestionsFor } from '../logic/suggestions'
 import { createListName, createProduct } from '../utils/create-list-name'
@@ -9,7 +10,7 @@ import { createListName, createProduct } from '../utils/create-list-name'
 interface CreateProductProps {
   name: string
   lists: Omit<Parameters<typeof suggestionsFor>[2], 'items'> & {
-    items: { id: string; name: string }[]
+    items: Named[]
   }
   onCreated: (product: Product) => void
   /** Nothing is created. The focus goes back to the text, unless it went elsewhere already. */

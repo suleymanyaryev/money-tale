@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { countText } from '@/shared/lib/count-text'
 import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
@@ -33,7 +34,7 @@ export function SelectionBar({ rows, walletId, wallets, mainCurrency }: Selectio
         <X size={18} aria-hidden />
       </Button>
       <p className="min-w-0 flex-1 leading-tight">
-        <b className="block">{count.toLocaleString('en-US')} selected</b>{' '}
+        <b className="block">{countText(count)} selected</b>{' '}
         <span className="text-[13px] tabular-nums">{signedAmount(net, currency)}</span>
       </p>
       <Button primary disabled={count === 0} onClick={openSelection}>

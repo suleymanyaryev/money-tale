@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
+import type { Named } from '@/shared/names/named'
 import { leftOutText, linesText, receiptName } from '../logic/receipt-text'
 import { totalCheck, type SavedReceipt } from '../logic/total-check'
 import { continueReceipt } from '../utils/receipt-actions'
@@ -7,7 +8,7 @@ import { Verdict } from './verdict'
 
 interface ClosedReceiptButtonProps {
   receipt: SavedReceipt
-  shops: { id: string; name: string }[]
+  shops: Named[]
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; currency: CurrencyCode }[]
 }

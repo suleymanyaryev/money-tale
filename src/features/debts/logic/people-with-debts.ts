@@ -1,3 +1,4 @@
+import { compareNames } from '@/shared/names/compare-names'
 import type { Balance } from './balance-words'
 
 export interface PersonWithDebts {
@@ -5,8 +6,6 @@ export interface PersonWithDebts {
   name: string
   balances: Balance[]
 }
-
-const collator = new Intl.Collator('tk', { sensitivity: 'accent' })
 
 export function peopleWithDebts(
   rows: (Balance & { personId: string; name: string })[],
@@ -17,5 +16,5 @@ export function peopleWithDebts(
     person.balances.push({ currency, debt })
     people.set(personId, person)
   }
-  return [...people.values()].toSorted((a, b) => collator.compare(a.name, b.name))
+  return [...people.values()].toSorted((a, b) => compareNames(a.name, b.name))
 }

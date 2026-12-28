@@ -1,6 +1,7 @@
 import type { Refusal } from '@/db/many-transactions'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
+import { countText } from '@/shared/lib/count-text'
 import { Button } from '@/shared/ui/button'
 import { deselectRefusedKey } from '../logic/form-keys'
 import { matchCount } from '../logic/matches-total'
@@ -19,7 +20,7 @@ export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps
     const ids = new Set(some.map(({ id }) => id))
     return matchCount(rows.filter(({ id }) => ids.has(id)))
   }
-  const count = countOf(refusals).toLocaleString('en-US')
+  const count = countText(countOf(refusals))
 
   return (
     <div
@@ -27,12 +28,12 @@ export function RefusedChange({ rows, refusals, onDeselect }: RefusedChangeProps
       className="grid justify-items-start gap-2 rounded-ui border border-danger-edge bg-danger-soft px-3 py-2 text-[13px] text-danger"
     >
       <p className="font-bold">
-        Nothing changed: {count} of {matchCount(rows).toLocaleString('en-US')} cannot take this.
+        Nothing changed: {count} of {countText(matchCount(rows))} cannot take this.
       </p>
       <ul>
         {[...byReason].map(([reason, some]) => (
           <li key={reason}>
-            {countOf(some).toLocaleString('en-US')} × {reason}
+            {countText(countOf(some))} × {reason}
           </li>
         ))}
       </ul>

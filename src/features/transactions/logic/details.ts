@@ -1,12 +1,13 @@
 import type { TypedCategory } from './category-by-name'
 import { debtCategory } from '@/shared/category/built-in-categories'
 import { oneWord } from '@/shared/names/one-word'
-import { editableAmount, formatAmount, impliedRate } from '@/shared/money/money'
+import { minusOnlyAmount } from '@/shared/money/amount-text'
+import { editableAmount, impliedRate } from '@/shared/money/money'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { pricePerUnit } from '@/shared/quantity/quantity'
+import type { Named } from '@/shared/names/named'
 import type { MarkField } from './cell-value'
 import type { ListedTransaction } from './day-cards'
-import { dateOf } from './days'
 import { eventText, peopleText, shopText, tagsText } from './marker-text'
 import { originalAmountWord } from './original-amount'
 import { periodText } from './period'
@@ -74,13 +75,13 @@ export function markText(field: MarkField, row: ListedTransaction) {
 /** Empty with no quantity. */
 export function pricePerUnitText(
   { amount, quantity, unitId }: ListedTransaction,
-  units: { id: string; name: string }[],
+  units: Named[],
   currency: CurrencyCode,
 ) {
   if (quantity === null) {
     return ''
   }
-  const price = `${formatAmount(pricePerUnit(Math.abs(amount), quantity), currency)} ${currency}`
+  const price = minusOnlyAmount(pricePerUnit(Math.abs(amount), quantity), currency)
   const unit = units.find(({ id }) => id === unitId)?.name
   return unit ? `${price} per ${unit}` : price
 }
@@ -97,24 +98,16 @@ export function impliedRateText(
   return `1 ${originalCurrency} = ${rate} ${currency}`
 }
 
-export const detailDate = (date: string) =>
-  dateOf(date).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
-
 interface Names {
-  items: { id: string; name: string }[]
-  products: { id: string; name: string }[]
+  items: Named[]
+  products: Named[]
   categories: TypedCategory[]
   wallets: { id: string; name: string; currency: CurrencyCode }[]
-  people: { id: string; name: string }[]
-  tags: { id: string; name: string }[]
-  events: { id: string; name: string }[]
-  shops: { id: string; name: string }[]
-  units: { id: string; name: string }[]
+  people: Named[]
+  tags: Named[]
+  events: Named[]
+  shops: Named[]
+  units: Named[]
 }
 
 /**

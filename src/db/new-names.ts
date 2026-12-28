@@ -1,4 +1,5 @@
 import type { NewName } from '@/shared/names/new-name'
+import type { Named } from '@/shared/names/named'
 import { powerSync } from './database'
 import { insertItem } from './items'
 import type { WriteTx } from './migrations'
@@ -28,7 +29,7 @@ const tables = {
 
 /** Looked up first, as an earlier line of the same entering may have made it. */
 async function idOf(tx: WriteTx, { list, name }: NewName) {
-  const rows = await tx.getAll<{ id: string; name: string }>(`SELECT id, name FROM ${tables[list]}`)
+  const rows = await tx.getAll<Named>(`SELECT id, name FROM ${tables[list]}`)
   const found = rows.find((row) => row.name.toLowerCase() === name.toLowerCase())
   if (found) {
     return found.id
