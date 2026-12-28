@@ -30,7 +30,7 @@
     "speed": "playwright test --config playwright.speed.config.ts"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/onest": "^5.3.2",
     "@powersync/common": "^2.5.1",
     "@powersync/kysely-driver": "^2.0.3",
