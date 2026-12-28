@@ -294,7 +294,12 @@ async function assertNoChildren(tx: WriteTx, row: CategoryRow, advice: string) {
   }
 }
 
-/** The removed row and the ids of the transactions that moved, so that `restoreCategory` can undo it. */
+/** What `restoreCategory` needs to undo a merge. */
+interface CategoryMove {
+  keptId: string
+  transactionIds: string[]
+}
+
 export async function mergeCategory(mergedId: string, keepId: string) {
   return powerSync.writeTransaction(async (tx) => {
     const removed = await readActive(tx, mergedId)
@@ -310,10 +315,10 @@ export async function mergeCategory(mergedId: string, keepId: string) {
       'SELECT id FROM transactions WHERE category_id = ?',
       [removed.id],
     )
-    const movedIds = moved.map((transaction) => transaction.id)
-    await moveTransactions(tx, movedIds, kept.id)
+    const move: CategoryMove = { keptId: kept.id, transactionIds: moved.map(({ id }) => id) }
+    await moveTransactions(tx, move, removed.id, kept.id)
     await tx.execute('DELETE FROM categories WHERE id = ?', [removed.id])
-    return { row: removed, movedIds }
+    return { row: removed, move }
   })
 }
 
@@ -331,22 +336,23 @@ export async function deleteCategory(id: string) {
   })
 }
 
-async function moveTransactions(tx: WriteTx, ids: string[], categoryId: string) {
+async function moveTransactions(
+  tx: WriteTx,
+  { transactionIds }: CategoryMove,
+  fromId: string,
+  toId: string,
+) {
   const now = new Date().toISOString()
-  for (const id of ids) {
-    await tx.execute('UPDATE transactions SET category_id = ?, updated_at = ? WHERE id = ?', [
-      categoryId,
-      now,
-      id,
-    ])
+  for (const id of transactionIds) {
+    await tx.execute(
+      'UPDATE transactions SET category_id = ?, updated_at = ? WHERE id = ? AND category_id = ?',
+      [toId, now, id, fromId],
+    )
   }
 }
 
-/**
- * Refuses when the tree has changed since the row was removed. After a merge, `movedIds` go back
- * to it.
- */
-export async function restoreCategory(row: CategoryRow, movedIds: string[] = []) {
+/** Refuses when the tree has changed since the row was removed. */
+export async function restoreCategory(row: CategoryRow, move?: CategoryMove) {
   await powerSync.writeTransaction(async (tx) => {
     if (row.parent_id) {
       const parent = await readParent(tx, row.parent_id)
@@ -356,7 +362,9 @@ export async function restoreCategory(row: CategoryRow, movedIds: string[] = [])
     }
     await assertNameFree(tx, row.name, { kind: row.kind, parentId: row.parent_id }, row.id)
     await insertRow(tx, row)
-    await moveTransactions(tx, movedIds, row.id)
+    if (move) {
+      await moveTransactions(tx, move, move.keptId, row.id)
+    }
   })
 }
 

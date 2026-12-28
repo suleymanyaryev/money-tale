@@ -1,4 +1,5 @@
 import { oneWord } from '@/shared/names/one-word'
+import { withArticle } from '@/shared/names/with-article'
 import {
   filterMarkers,
   isLimit,
@@ -103,8 +104,7 @@ function readName(
 ): ReadWord {
   if (!name) {
     const { marker } = filterMarkers.find((one) => one.field === field)!
-    const article = /^[aeiou]/.test(field) ? 'an' : 'a'
-    return { reason: `Type ${article} ${field} name after ${marker}.` }
+    return { reason: `Type ${withArticle(field)} name after ${marker}.` }
   }
   // Two parents can each have a category of the same name, and nothing typed tells them apart.
   const named = lists[field].filter(

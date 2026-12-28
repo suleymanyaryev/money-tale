@@ -1,6 +1,7 @@
 import { GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { withArticle } from '@/shared/names/with-article'
 import { Button } from '@/shared/ui/button'
 import { Combobox } from '@/shared/ui/combobox'
 import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
@@ -47,7 +48,7 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
           <Combobox
             ref={selectRef}
             label="Merge into"
-            placeholder={`Choose a ${noun}`}
+            placeholder={`Choose ${withArticle(noun)}`}
             options={choices.map(({ id, name }) => ({ value: id, label: name }))}
             value={keepId}
             onChange={setKeepId}

@@ -36,7 +36,7 @@ export async function countWithUndo(
 export const archiveWithUndo = (id: string) =>
   attempt('Could not archive the wallet', async () => {
     await archiveWallet(id)
-    showMessage('Wallet archived.', () => unarchiveWallet(id))
+    showMessage('Wallet archived.', () => undo(() => unarchiveWallet(id)))
   })
 
 export const bringBack = (id: string) =>

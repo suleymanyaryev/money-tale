@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
+import { withArticle } from '@/shared/names/with-article'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
@@ -109,7 +110,7 @@ export function ListTab({ list }: ListTabProps) {
           {entry ? (
             <ChosenEntry key={entry.id} list={list} entry={entry} entries={entries} />
           ) : (
-            `Choose a ${noun}.`
+            `Choose ${withArticle(noun)}.`
           )}
         </ScrollArea>
       </Pane>

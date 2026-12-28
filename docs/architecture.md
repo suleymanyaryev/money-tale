@@ -110,7 +110,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, keeping Tab inside a pane or the profile choice, and the starts and the Enter key of a page with a list and a form
 - `shared/profile`: the profile that the tab has open, which `db`, the `profiles` and `backup` features and `main.tsx` read, and what Exit waits for before it leaves the page: the database's writes, which `db` gives, and what a feature still has to write
 - `shared/password`: how a password is stretched into the key of a database and how a wrong one is told, which the `profiles` feature uses, and the file of a protected backup, which the `backup` feature writes and reads with the same key
-- `shared/names`: a name that was typed and that its list does not have yet, and a name written as one word with `_`
+- `shared/names`: a name that was typed and that its list does not have yet, a name written as one word with `_`, and a noun with its article
 - `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)

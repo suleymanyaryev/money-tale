@@ -912,7 +912,7 @@ describe('reading an event', () => {
   })
 
   it('cannot read a bare ^', () => {
-    expect(unreadable('^ 40')[0]?.reason).toBe('needs a event name')
+    expect(unreadable('^ 40')[0]?.reason).toBe('needs an event name')
   })
 
   it('cannot read two different events', () => {

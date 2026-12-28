@@ -28,6 +28,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - On the profile choice, Tab goes from profile to profile, and a click on an empty spot no longer stops the arrow keys and Enter.
 - Escape in the new profile form goes back to the profile choice.
 
+### Fixed
+
+- Undoing a category merge no longer moves back a transaction that was given another category after the merge.
+- The Events tab says "Choose an event" and the quick line says "needs an event name", where both said "a event".
+- When archiving a wallet cannot be undone, the message says why.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

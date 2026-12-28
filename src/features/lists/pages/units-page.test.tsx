@@ -67,6 +67,11 @@ const row = (label: string) =>
   screen.getByRole('button', { name: new RegExp(String.raw`^${label}\s*(Built in)?\s*\d+$`) })
 const choose = (user: ReturnType<typeof userEvent.setup>, label: string) => user.click(row(label))
 
+it('says "a unit" where one is to be chosen', () => {
+  render(<UnitsPage />)
+  expect(screen.getByText('Choose a unit.')).toBeTruthy()
+})
+
 it('lists the measures first, marked "Built in", then the counted units, with the uses of each', () => {
   render(<UnitsPage />)
   const rows = screen

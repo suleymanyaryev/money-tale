@@ -84,6 +84,16 @@ it('shows each event as typed in the quick line, with the number of transactions
   expect(rows).toEqual(['^Ramadan_20263', '^Renovation1', '^Trip2', '^Wedding0'])
 })
 
+it('says "an event" where one is to be chosen', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<EventsPage />)
+  expect(screen.getByText('Choose an event.')).toBeTruthy()
+
+  await choose(user, '\\^Wedding')
+  await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+  expect(within(pane()).getByPlaceholderText('Choose an event')).toBeTruthy()
+})
+
 describe('the timeline', () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
