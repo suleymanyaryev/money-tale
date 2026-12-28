@@ -23,6 +23,11 @@ function Group({ commands }: { commands: Command[] }) {
   return null
 }
 
+function ListenerWithoutPalette() {
+  useShortcutListener()
+  return null
+}
+
 function Listener({ page = '/' }: { page?: string }) {
   useShortcutListener(page)
   return null
@@ -54,6 +59,24 @@ beforeEach(() => {
   useCommandStore.setState({ groups: new Map(), paletteOpen: false, armed: false })
 })
 afterEach(cleanup)
+
+describe('a screen with no palette', () => {
+  it('leaves Cmd+K alone, and its prefix keys go on working after it', () => {
+    render(
+      <>
+        <ListenerWithoutPalette />
+        <Group commands={firstCommands} />
+      </>,
+    )
+
+    expect(press('k', { ctrlKey: true }).defaultPrevented).toBe(false)
+    pressAfterPrefix('k', { ctrlKey: true })
+    expect(useCommandStore.getState().paletteOpen).toBe(false)
+
+    pressAfterPrefix('g')
+    expect(first).toHaveBeenCalledOnce()
+  })
+})
 
 describe('the prefix', () => {
   const commands: Command[] = [{ id: 'go', title: 'Go', shortcut: 'prefix g', run: first }]

@@ -23,8 +23,8 @@ export function NewProfile({ takenNames, onCreate, onCancel }: NewProfileProps) 
     control,
     formState: { errors, isSubmitting, isSubmitSuccessful },
   } = useForm<NewProfileValues, unknown, { name: string; password?: string }>({
-    // The first profile of a device gets a name, so that it takes one key.
-    defaultValues: { name: onCancel ? '' : 'Main', protect: false, password: '', again: '' },
+    // The first profile of a device gets a name, so that only the password is left to type.
+    defaultValues: { name: onCancel ? '' : 'Main', noPassword: false, password: '', again: '' },
     resolver: checkResolver((values: NewProfileValues) => checkNewProfileForm(values, takenNames)),
     reValidateMode: 'onSubmit',
   })
@@ -40,6 +40,11 @@ export function NewProfile({ takenNames, onCreate, onCancel }: NewProfileProps) 
         className="grid gap-4"
         onChange={() => clearErrors()}
         onSubmit={(event) => void submit(event)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            onCancel?.()
+          }
+        }}
       >
         <TextField
           label="Name"

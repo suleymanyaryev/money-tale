@@ -1,6 +1,6 @@
 export interface NewProfileValues {
   name: string
-  protect: boolean
+  noPassword: boolean
   password: string
   again: string
 }
@@ -20,19 +20,19 @@ export function checkProfileName({ name }: { name: string }, takenNames: string[
 }
 
 export function checkNewProfileForm(values: NewProfileValues, takenNames: string[]) {
-  const { protect, password, again } = values
+  const { noPassword, password, again } = values
   const named = checkProfileName(values, takenNames)
   const errors: Partial<Record<keyof NewProfileValues, string>> = named.ok ? {} : named.errors
-  if (protect && !password) {
-    errors.password = 'Type a password, or untick the box'
-  } else if (protect && password.normalize('NFC') !== again.normalize('NFC')) {
+  if (!noPassword && !password) {
+    errors.password = 'Type a password, or tick “No password”'
+  } else if (!noPassword && password.normalize('NFC') !== again.normalize('NFC')) {
     // Compared as the key is made, which reads both forms of a letter as one.
     errors.again = 'The passwords differ'
   }
   return named.ok && Object.keys(errors).length === 0
     ? {
         ok: true as const,
-        draft: { ...named.draft, password: protect ? password : undefined },
+        draft: { ...named.draft, password: noPassword ? undefined : password },
       }
     : { ok: false as const, errors }
 }

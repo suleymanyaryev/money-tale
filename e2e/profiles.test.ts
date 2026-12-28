@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { choose, command, download } from './files'
 import { prefix } from './keys'
-import { continueWithTmt, expect, openMain, test } from './server'
+import { continueWithTmt, expect, openMain, test, tickNoPassword } from './server'
 
 interface ProfileList {
   profiles: { id: string; name: string; file: string; password?: { salt: string } }[]
@@ -45,6 +45,10 @@ test('asks for a first profile by name, and writes nothing before it is created'
   expect(await kept(page)).toEqual({ list: null, open: null, files: [] })
 
   await page.keyboard.type('Real ')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Type a password, or tick “No password”')).toBeVisible()
+  expect(await kept(page)).toEqual({ list: null, open: null, files: [] })
+  await tickNoPassword(page)
   await page.keyboard.press('Enter')
   await expect(question(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Restore a backup' })).toBeVisible()
@@ -175,6 +179,7 @@ async function createTesting(page: Page) {
   await page.getByRole('button', { name: 'New profile' }).click()
   await expect(page.getByLabel('Name')).toBeFocused()
   await page.keyboard.type('Testing')
+  await tickNoPassword(page)
   await reloadByEnter(page)
   await expect(question(page)).toBeVisible()
 }
@@ -396,6 +401,30 @@ test('keeps what was typed in the quick line right before Exit', async ({ page, 
   await expect(page.getByRole('textbox', { name: 'Quick line' })).toHaveValue(text)
 })
 
+test('exits by key, also while typing, and q alone still opens what to finish', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.url)
+  await continueWithTmt(page)
+  await addWallet(page, 'Cash')
+  await prefix(page, 't')
+  await expect(page.getByRole('textbox', { name: 'Quick line' })).toBeFocused()
+  await prefix(page, 'q')
+  await expect(page).toHaveURL(/finish/i)
+
+  await prefix(page, 'n')
+  await expect(page.getByRole('textbox', { name: 'Quick line' })).toBeFocused()
+  await prefix(page, 'Shift+Q')
+  await expect(heading(page, 'Choose a profile')).toBeVisible()
+  await expect(namedButton(page, 'Main')).toBeFocused()
+
+  await prefix(page, 'n')
+  await expect(page.getByLabel('Name')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(namedButton(page, 'Main')).toBeFocused()
+})
+
 test('exits from Settings on a phone, and with the command', async ({ page, app }) => {
   await page.goto(app.url)
   await continueWithTmt(page)
@@ -445,7 +474,6 @@ test('does not bring the profile back with Back after an exit', async ({
 
 async function createProtected(page: Page, password: string) {
   await expect(page.getByLabel('Name')).toBeFocused()
-  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Password again').fill(password)
   const reloaded = page.waitForEvent('load')
@@ -542,7 +570,6 @@ test('asks for the password, opens nothing for a wrong one, and stays in over a 
 }) => {
   await page.goto(app.url)
   await expect(page.getByLabel('Name')).toBeFocused()
-  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
   await expect(page.getByText('A forgotten password loses the data.')).toBeVisible()
   await passwordField(page).fill('sesame')
   await page.getByLabel('Password again').fill('sesam')
@@ -633,9 +660,6 @@ test('leaves no tab unlocked that missed the exit', async ({ page, context, app 
   await expect(heading(page, 'Transactions')).toBeVisible()
 })
 
-/** WebKit goes on to a button with Alt held. */
-const toNextButton = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
-
 const profileGroup = (page: Page) =>
   page.getByRole('heading', { name: 'Profile', exact: true }).locator('..')
 
@@ -651,7 +675,6 @@ async function openPhoneSettings(page: Page) {
 test('renames "Main" in its row, and a tab that has it open shows the new name', async ({
   page,
   context,
-  browserName,
   app,
 }) => {
   await page.goto(app.url)
@@ -679,20 +702,21 @@ test('renames "Main" in its row, and a tab that has it open shows the new name',
   await expect(row('Main')).toBeFocused()
 
   // By keyboard alone.
-  const tab = toNextButton(browserName)
-  await other.keyboard.press(tab)
-  await expect(row('Actions for Main')).toBeFocused()
-  await other.keyboard.press('Enter')
-  await expect(menuItem).toBeFocused()
+  for (const name of ['Second', 'New profile', 'Main']) {
+    await other.keyboard.press('Tab')
+    await expect(row(name)).toBeFocused()
+  }
+  await other.keyboard.press('Shift+Tab')
+  await expect(row('New profile')).toBeFocused()
+  await other.keyboard.press('Tab')
+  // On the empty part of the page, far from every control.
+  await other.mouse.click(5, 5)
+  await expect(row('Main')).toBeFocused()
   await other.keyboard.press('ArrowDown')
-  await other.keyboard.press('Escape')
-  await expect(menuItem).toBeHidden()
-  await expect(row('Actions for Main')).toBeFocused()
+  await expect(row('Second')).toBeFocused()
+  await other.keyboard.press('ArrowUp')
 
-  await other.keyboard.press('Enter')
-  await expect(menuItem).toBeFocused()
-  await other.keyboard.press('Enter')
-  // The field stays: the Enter that chose Rename does not also save it.
+  await prefix(other, 'e')
   await expect(field).toBeFocused()
   await expect(field).toHaveValue('Main')
   // Over the selected name.
@@ -704,10 +728,14 @@ test('renames "Main" in its row, and a tab that has it open shows the new name',
   await other.keyboard.press('Escape')
   await expect(row('Main')).toBeFocused()
 
-  await other.keyboard.press(tab)
-  await other.keyboard.press('Enter')
-  await expect(menuItem).toBeFocused()
-  await other.keyboard.press('Enter')
+  // With the mouse, which leaves the menu for the profile.
+  await row('Actions for Main').click()
+  await expect(menuItem).toBeVisible()
+  await other.keyboard.press('Escape')
+  await expect(menuItem).toBeHidden()
+  await expect(row('Main')).toBeFocused()
+  await row('Actions for Main').click()
+  await menuItem.click()
   await expect(field).toBeFocused()
   // Over the selected name.
   await other.keyboard.type('Home')
@@ -852,13 +880,7 @@ const namedButton = (page: Page, name: string) => page.getByRole('button', { nam
 /** By keyboard, from the profile's row. */
 async function askToDelete(page: Page, name: string, row = namedButton(page, name)) {
   await row.focus()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: `Actions for ${name}` })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('menuitem', { name: 'Delete…' })).toBeFocused()
-  await page.keyboard.press('Enter')
+  await prefix(page, 'x')
   await expect(page.getByRole('dialog', { name: `Delete “${name}”?` })).toBeVisible()
   await expect(nameToConfirm(page)).toBeFocused()
 }
@@ -1120,7 +1142,6 @@ test('deletes a profile with a password without asking for it, also while a tab 
   await page.keyboard.press('Enter')
 
   await expect(heading(page, 'New profile')).toBeVisible()
-  await expect(passwordField(page)).toBeHidden()
   await expect(heading(other, 'New profile')).toBeVisible()
   expect(address(other)).toBe('/')
   // The tab's key is gone with it.
@@ -1150,7 +1171,6 @@ test('runs the whole life of a profile with no connection', async ({
   await page.goto(app.url)
 
   await page.getByLabel('Name').fill('Real')
-  await page.getByRole('checkbox', { name: 'Protect with a password' }).check()
   await passwordField(page).fill('sesame')
   await page.getByLabel('Password again').fill('sesame')
   await reloadByEnter(page)

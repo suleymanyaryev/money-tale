@@ -19,7 +19,7 @@ const watching = vi.hoisted(() => ({ stop: vi.fn<() => void>(), start: vi.fn() }
 vi.mock('@/db/backup', () => ({ watchForChanges: watching.start }))
 vi.mock('@/features/theme', () => ({ useApplyTheme: () => {} }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
-vi.mock('@/features/profiles', () => ({ exitProfile }))
+vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabsToExit: () => {} }))
 
 let attempt: PromiseWithResolvers<void>
 
@@ -80,6 +80,17 @@ describe('DatabaseGate', () => {
     renderGate()
     await failed(new Error('disk full'))
     fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a profile that could not be opened with the prefix and Shift+Q', async () => {
+    renderGate()
+    await failed(new Error('disk full'))
+
+    fireEvent.keyDown(document.body, { key: 'b', code: 'KeyB', ctrlKey: true })
+    expect(screen.getByRole('button', { name: 'Exit profile' }).textContent).toContain('Shift+Q')
+    fireEvent.keyDown(document.body, { key: 'Q', code: 'KeyQ', shiftKey: true })
+
     expect(exitProfile).toHaveBeenCalledOnce()
   })
 

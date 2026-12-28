@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useCommandStore } from '@/shared/commands/commands'
 import { profileOfTab } from '../utils/open-profile'
 import { ProfilesPage } from './profiles-page'
 
@@ -43,27 +44,21 @@ async function renderPage() {
   render(<ProfilesPage />)
   await screen.findByRole('heading')
 }
+const prefix = '{Control>}b{/Control}'
 const button = (name: string) => screen.getByRole('button', { name })
 const nameField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' })
 
 const renameItem = () => screen.findByRole('menuitem', { name: 'Rename' })
-const itemIsFocused = async () => {
-  const item = await renameItem()
-  await vi.waitFor(() => expect(item.matches(':focus')).toBe(true))
-}
-
 async function renameReal() {
   store({ profiles: [main, real], lastOpened: 'abc' })
   const user = userEvent.setup()
   await renderPage()
-  await user.tab()
-  expect(button('Actions for Real').matches(':focus')).toBe(true)
-  await user.keyboard('{Enter}')
-  await itemIsFocused()
-  await user.keyboard('{Enter}')
+  await user.keyboard(prefix + 'e')
   await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
   return user
 }
+
+const noPassword = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'No password' })
 
 async function openNewProfile() {
   store({ profiles: [main], lastOpened: 'main' })
@@ -74,6 +69,7 @@ async function openNewProfile() {
 }
 
 beforeEach(() => {
+  useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   build.isDesktopApp = false
   localStorage.clear()
   sessionStorage.clear()
@@ -117,11 +113,34 @@ describe('ProfilesPage with no profile on the device', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('asks for a password too, and creates nothing without one', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    expect(passwordField()).toBeTruthy()
+
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('Type a password, or tick “No password”')).toBeTruthy()
+    await vi.waitFor(() => expect(passwordField()!.matches(':focus')).toBe(true))
+    expect(storedList()).toBeNull()
+  })
+
+  it('stays on Escape, with what was typed', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+
+    await user.keyboard('Real{Escape}')
+
+    expect(nameField().value).toBe('Real')
+  })
+
   it('creates a profile in a file of its own and reloads into it', async () => {
     const user = userEvent.setup()
     await renderPage()
 
-    await user.keyboard('  Real money {Enter}')
+    await user.keyboard('  Real money ')
+    await user.click(noPassword())
+    await user.click(button('Create'))
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
     const list = storedList() as { profiles: { id: string }[] }
@@ -261,16 +280,14 @@ describe('ProfilesPage renaming a profile', () => {
     store({ profiles: [main, real], lastOpened: 'abc' })
     const user = userEvent.setup()
     await renderPage()
-    await user.tab()
-    await user.keyboard('{Enter}')
-    await itemIsFocused()
+    await user.click(button('Actions for Real'))
+    await renameItem()
 
     await user.keyboard('{ArrowUp}{ArrowDown}{Escape}')
+    await focused('Real')
 
-    await vi.waitFor(() => expect(button('Actions for Real').matches(':focus')).toBe(true))
-    await user.keyboard('{Enter}')
-    await itemIsFocused()
-    await user.keyboard('{Enter}')
+    await user.click(button('Actions for Real'))
+    await user.click(await renameItem())
     await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
     await user.keyboard('{ArrowUp}{ArrowDown}')
 
@@ -296,6 +313,18 @@ describe('ProfilesPage adding another profile', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('goes back to the list on Escape, also after a click on an empty spot', async () => {
+    const user = await openNewProfile()
+    await user.keyboard('Tes')
+    await user.click(screen.getByRole('heading', { name: 'New profile' }))
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('heading', { name: 'Choose a profile' })).toBeTruthy()
+    expect(button('Main').matches(':focus')).toBe(true)
+    expect(storedList()).toEqual({ profiles: [main], lastOpened: 'main' })
+  })
+
   it('refuses the name of a profile there is', async () => {
     const user = await openNewProfile()
 
@@ -309,7 +338,9 @@ describe('ProfilesPage adding another profile', () => {
   it('adds the profile and reloads into it', async () => {
     const user = await openNewProfile()
 
-    await user.keyboard('Testing{Enter}')
+    await user.keyboard('Testing')
+    await user.click(noPassword())
+    await user.click(button('Create'))
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
     const list = storedList() as { profiles: { id: string }[] }
@@ -328,8 +359,7 @@ const testing = { id: 'xyz', name: 'Testing', file: 'xyz.db' }
 async function askToDelete(name: string) {
   const user = userEvent.setup()
   await renderPage()
-  button(`Actions for ${name}`).focus()
-  await user.keyboard('{Enter}')
+  await user.click(button(`Actions for ${name}`))
   await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }))
   await screen.findByRole('dialog', { name: `Delete “${name}”?` })
   return user
@@ -457,6 +487,131 @@ describe('ProfilesPage deleting a profile', () => {
   })
 })
 
+async function start() {
+  const user = userEvent.setup()
+  await renderPage()
+  return user
+}
+const heading = () => screen.getByRole('heading', { name: 'Choose a profile' })
+const rows = () => screen.getAllByRole('listitem').map((item) => item.textContent)
+
+describe('ProfilesPage by keyboard', () => {
+  beforeEach(() => store({ profiles: [main, real, testing], lastOpened: 'main' }))
+
+  it('goes round the profiles and "New profile" with Tab, both ways, past every "⋯"', async () => {
+    const user = await start()
+
+    for (const name of ['Real', 'Testing', 'New profile', 'Main']) {
+      await user.tab()
+      expect(button(name).matches(':focus')).toBe(true)
+    }
+    for (const name of ['New profile', 'Testing', 'Real', 'Main']) {
+      await user.tab({ shift: true })
+      expect(button(name).matches(':focus')).toBe(true)
+    }
+  })
+
+  it('goes on from the same profile after a click on an empty spot', async () => {
+    const user = await start()
+    await user.keyboard('{ArrowDown}')
+
+    await user.click(heading())
+    expect(button('Real').matches(':focus')).toBe(true)
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(tabProfile()).toEqual({ id: 'xyz', file: 'xyz.db' })
+  })
+
+  it('goes from "New profile" to the last profile after a click on an empty spot', async () => {
+    const user = await start()
+    await user.keyboard('{ArrowDown}{Tab}{Tab}')
+    expect(button('New profile').matches(':focus')).toBe(true)
+
+    await user.click(heading())
+
+    expect(button('Testing').matches(':focus')).toBe(true)
+  })
+
+  it('leaves the focus in an open field after a click on an empty spot', async () => {
+    store({ profiles: [main, locked], lastOpened: 'locked' })
+    const user = await start()
+
+    await user.keyboard('{Enter}')
+    await user.click(heading())
+    expect(passwordField()!.matches(':focus')).toBe(true)
+
+    await user.keyboard('{Escape}' + prefix + 'e')
+    await user.click(heading())
+    expect(nameField().matches(':focus')).toBe(true)
+  })
+
+  it('opens the new profile form with the prefix and n, also after Cmd+K', async () => {
+    const user = await start()
+
+    await user.keyboard('{Control>}k{/Control}' + prefix + 'n')
+
+    await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
+    expect(screen.getByRole('heading', { name: 'New profile' })).toBeTruthy()
+    expect(nameField().value).toBe('')
+  })
+
+  it('renames the last focused profile from "New profile"', async () => {
+    const user = await start()
+    await user.keyboard('{ArrowDown}{Tab}{Tab}' + prefix + 'e')
+
+    await vi.waitFor(() => expect(nameField().value).toBe('Testing'))
+  })
+
+  it('asks to delete the focused profile with the prefix and x', async () => {
+    const user = await start()
+    await user.keyboard('{ArrowDown}' + prefix + 'x')
+    await screen.findByRole('dialog', { name: 'Delete “Real”?' })
+    await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
+
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await focused('Real')
+
+    await user.keyboard(prefix + 'x')
+    await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
+    await user.keyboard('Real{Enter}')
+    await focused('Testing')
+  })
+
+  it('has no prefix keys while the delete dialog is open, and has them again after it', async () => {
+    const user = await askToDelete('Real')
+    await vi.waitFor(() => expect(confirmField().matches(':focus')).toBe(true))
+
+    await user.keyboard(prefix + 'n')
+    expect(screen.getByRole('dialog', { name: 'Delete “Real”?' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    await focused('Real')
+    await user.keyboard(prefix + 'n')
+    expect(screen.getByRole('heading', { name: 'New profile' })).toBeTruthy()
+  })
+
+  it('has no prefix keys while a menu is open', async () => {
+    const user = await start()
+    await user.click(button('Actions for Real'))
+    await renameItem()
+
+    await user.keyboard(prefix + 'n')
+
+    expect(screen.queryByRole('heading', { name: 'New profile' })).toBeNull()
+  })
+
+  it('shows its keys while armed, those of a profile on the focused one', async () => {
+    const user = await start()
+    expect(rows()).toEqual(['Main', 'Real', 'Testing'])
+
+    await user.keyboard('{ArrowDown}' + prefix)
+
+    expect(rows()).toEqual(['Main', 'RealEX', 'Testing'])
+    expect(button('New profile').textContent).toBe('New profileN')
+  })
+})
+
 const passwordField = () => screen.queryByLabelText<HTMLInputElement>('Password')
 const lockedRow = () => button('Locked Has a password')
 
@@ -491,8 +646,7 @@ describe('ProfilesPage with a profile that has a password', () => {
   it('goes back into the open field from the row', async () => {
     const user = await askPassword()
 
-    // Past the "⋯" of the row.
-    await user.keyboard('{Shift>}{Tab}{Tab}{/Shift}{Enter}')
+    await user.keyboard('{Shift>}{Tab}{/Shift}{Enter}')
 
     expect(passwordField()?.matches(':focus')).toBe(true)
   })
@@ -558,34 +712,34 @@ describe('ProfilesPage with a profile that has a password', () => {
   })
 })
 
-async function protectTesting() {
+async function nameTesting() {
   const user = await openNewProfile()
   await user.keyboard('Testing')
-  await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
   return user
 }
 
 const warning = () => screen.queryByText('A forgotten password loses the data.')
 
 describe('ProfilesPage adding a profile with a password', () => {
-  it('shows the fields and the warning only once the box is ticked', async () => {
+  it('shows the fields and the warning until "No password" is ticked', async () => {
     const user = await openNewProfile()
-    expect(passwordField()).toBeNull()
-    expect(screen.queryByLabelText('Password again')).toBeNull()
-    expect(warning()).toBeNull()
-
-    await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
-
+    expect(noPassword().checked).toBe(false)
     expect(passwordField()!.type).toBe('password')
     expect(screen.getByLabelText<HTMLInputElement>('Password again').type).toBe('password')
     expect(warning()).toBeTruthy()
+
+    await user.click(noPassword())
+
+    expect(passwordField()).toBeNull()
+    expect(screen.queryByLabelText('Password again')).toBeNull()
+    expect(warning()).toBeNull()
   })
 
   it.each([
-    ['{Enter}', 'Type a password, or untick the box'],
+    ['{Enter}', 'Type a password, or tick “No password”'],
     ['a{Tab}b{Enter}', 'The passwords differ'],
   ])('creates nothing from "%s"', async (typed, message) => {
-    const user = await protectTesting()
+    const user = await nameTesting()
 
     await user.click(passwordField()!)
     await user.keyboard(typed)
@@ -596,7 +750,7 @@ describe('ProfilesPage adding a profile with a password', () => {
   })
 
   it('creates one profile, however often Enter is pressed, and opens it with its key', async () => {
-    const user = await protectTesting()
+    const user = await nameTesting()
 
     await user.click(passwordField()!)
     await user.keyboard('a{Tab}a{Enter}{Enter}')
@@ -609,12 +763,12 @@ describe('ProfilesPage adding a profile with a password', () => {
     expect(tabProfile()).toEqual({ id, file: `${id}.db`, encryption })
   })
 
-  it('takes no password once the box is unticked again', async () => {
-    const user = await protectTesting()
+  it('takes no password that was typed before the box was ticked', async () => {
+    const user = await nameTesting()
     await user.click(passwordField()!)
     await user.keyboard('a')
 
-    await user.click(screen.getByRole('checkbox', { name: 'Protect with a password' }))
+    await user.click(noPassword())
     await user.click(button('Create'))
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())

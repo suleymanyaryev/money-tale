@@ -9,14 +9,10 @@ interface ProtectFieldsProps {
 }
 
 export function ProtectFields({ control, register, errors }: ProtectFieldsProps) {
-  const protect = useWatch({ control, name: 'protect' })
+  const noPassword = useWatch({ control, name: 'noPassword' })
   return (
     <>
-      <label className="flex min-h-11 items-center gap-2 lg:min-h-8">
-        <input type="checkbox" className="size-4 accent-accent" {...register('protect')} />
-        Protect with a password
-      </label>
-      {protect && (
+      {!noPassword && (
         <>
           <TextField
             label="Password"
@@ -37,6 +33,10 @@ export function ProtectFields({ control, register, errors }: ProtectFieldsProps)
           </p>
         </>
       )}
+      <label className="flex min-h-11 items-center gap-2 lg:min-h-8">
+        <input type="checkbox" className="size-4 accent-accent" {...register('noPassword')} />
+        No password
+      </label>
     </>
   )
 }
