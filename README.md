@@ -57,7 +57,7 @@ The desktop app takes the same version, but is still built by hand.
 
 ## Host it
 
-The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. It runs no tests. A push to `main` publishes nothing.
+The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. Then it creates the GitHub release of that tag, with its part of `CHANGELOG.md` as the notes. It runs no tests. A push to `main` publishes nothing.
 
 It needs this set up once:
 
