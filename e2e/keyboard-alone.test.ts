@@ -4,7 +4,7 @@ import { createFirstProfile, expect, test } from './server'
 test('walks the main flow by keyboard alone', async ({ page, context, app }) => {
   const quickLine = page.getByLabel('Quick line')
   const balance = page.getByLabel('Balance shown')
-  const food = page.getByRole('button', { name: /^Food Cash −8.00 TMT/ })
+  const food = page.getByRole('button', { name: /^Food & drink Cash −8.00 TMT/ })
   const lastAmount = page
     .getByRole('grid', { name: 'Just entered' })
     .getByRole('gridcell', { name: '−13.00 TMT', exact: true })

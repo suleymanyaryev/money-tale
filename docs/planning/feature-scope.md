@@ -161,16 +161,15 @@ Starting list:
 
 | Group | Categories |
 |---|---|
-| Food | Fruits & veggies; Dairy & eggs; Meat, poultry & fish; Bread; Water; Other food; Snacks & drinks; Takeaway; Restaurants & cafe |
-| Home | Cleaning & hygiene; Household goods; Furniture; Appliances; Repairs; Services |
-| Bills | Electricity; Water bill; TV; Internet; Phone; Subscriptions |
-| Transport | Taxi; Tickets |
-| Personal | Clothing; Barbershop; Personal care |
-| Health | Pharmacy; Doctor & tests |
-| Family | Baby; Family support |
-| Giving | Gifts; Charity |
-| No group (expense) | Documents; Other expense |
-| Earnings | Salary; Project; Service fees; Selling; Gifts received; From family; Cashback & interest; Other income |
+| Food & drink | Fruits & veggies; Dairy, breakfast & eggs; Meat, poultry & fish; Bread; Water; Other foods; Snacks, drinks & junk food; Takeaway; Restaurants & cafe |
+| Home | Cleaning & hygiene; Household goods; Furniture; Appliances; Repairs; Services; Others |
+| Fees & charges | Electricity bill; Water bill; TV; Internet; Phone; Subscriptions; Documentation |
+| Transport | Bus; Taxi; Airplane; Train |
+| Personal care & shopping | Clothing; Barbershop; Personal care; Electronics; Accessories; Others |
+| Health & fitness | Pharmacy; Sports; Doctor & tests |
+| Family & friends | Children & babies; Family support; Friends |
+| Gifts & donations | Gift; Charity; Birthday; Marriage; Others |
+| Earnings | Salary; Project; Interest; Cashback; Service fees; Selling; Gifts received; From family; Others |
 
 ## Items, products and quantity
 
@@ -662,12 +661,12 @@ Where the old categories go (the starting rules, changeable in the preview):
 
 | Old category | Becomes |
 |---|---|
-| Father, Mother, Wifey, Sisters, Family & Friends, Friends | what the entry was, with the person in the person field: allowance to Family support; gifts to Gifts; phone balance to Phone; groceries to the food category with the home tag; money from the wife to From family |
-| Children & Babies | Baby |
+| Father, Mother, Wifey, Sisters, Family & Friends, Friends | what the entry was, with the person in the person field: allowance to Family support; gifts to Gift; phone balance to Phone; groceries to the food category with the home tag; money from the wife to From family |
+| Children & Babies | Children & babies |
 | Others | Household goods |
 | Other Expense | Services |
-| Collect Interest | Service fees or Cashback & interest; "rounding" entries become corrections |
-| Marriage, Birthdays | Gifts, with a tag or event for the occasion |
+| Collect Interest | Service fees or Interest; "rounding" entries become corrections |
+| Marriage, Birthdays | Marriage or Birthday, with a tag or event for the occasion |
 | Internet Bill | Internet or Subscriptions |
 | Other Income with `#refund` | a refund in the expense category |
 | Mistake expense, Mistake income, Adjust Balance | corrections |

@@ -178,9 +178,9 @@ const searches = [
   { name: 'Text', line: 'car' },
   { name: 'Text of two words', line: 'fresh ban' },
   { name: 'Text with other letters', line: 'до' },
-  { name: 'One name, a parent category', line: '/Food ' },
+  { name: 'One name, a parent category', line: '/Food_&_drink ' },
   { name: 'One name, a tag', line: '#home-ag ' },
-  { name: 'Several filters together', line: '/Food #home-ag >50 fr' },
+  { name: 'Several filters together', line: '/Food_&_drink #home-ag >50 fr' },
   { name: 'Nearly everything, by amount', line: '>0.01 ' },
   { name: 'Half of everything, by text', line: 'a' },
 ]
@@ -221,7 +221,7 @@ async function chooseField(page: Page, name: string) {
 }
 
 test('working in a search', async ({ page }) => {
-  for (const line of ['/Food ', '>0.01 ']) {
+  for (const line of ['/Food_&_drink ', '>0.01 ']) {
     await prefix(page, '/')
     await type(page, line)
     await expect(matches(page)).toBeVisible()
@@ -250,11 +250,11 @@ test('working in a search', async ({ page }) => {
   }
 
   await prefix(page, '/')
-  await type(page, '/Food ? ')
+  await type(page, '/Food_&_drink ? ')
   await expect(matches(page)).toBeVisible()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1500)
-  await repeat('Clear a mark in `/Food ?`', async () => {
+  await repeat('Clear a mark in `/Food_&_drink ?`', async () => {
     await chooseField(page, 'To finish')
     const before = await matches(page).textContent()
     const time = await timed(page, () => page.keyboard.press('Enter'))

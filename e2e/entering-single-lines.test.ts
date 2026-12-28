@@ -92,7 +92,7 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   await enter(page, `6 ? date:${day(1).slice(5)}`)
   await enter(page, '/food 8 ; lunch')
   await enter(page, '$card /taxi 12')
-  await enter(page, '/tickets 9')
+  await enter(page, '/train 9')
   await enter(page, '/taxi 7.50')
   await enter(page, '/food 4')
   await enter(page, 'bread /food 3')

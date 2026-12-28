@@ -52,8 +52,8 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await enter(page, '/taxi 55 ; night ride')
   await enter(page, '/taxi 40 ; ride home')
   await enter(page, '/food 80 ; dinner')
-  await enter(page, '/tickets 9 ? ; which train')
-  await enter(page, '/tickets 7 ? ; which bus')
+  await enter(page, '/train 9 ? ; which train')
+  await enter(page, '/train 7 ? ; which bus')
 
   // Find by the line, from another page.
   await prefix(page, 'w')
@@ -94,14 +94,14 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await expect(selection(page)).toContainText('−115.00 TMT')
   await prefix(page, 'e')
   await expect(selection(page).getByLabel('Category', { exact: true })).toBeFocused()
-  await page.keyboard.type('tickets')
+  await page.keyboard.type('train')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Category changed on 2 transactions.')).toBeVisible()
-  await expect(rows(page, /^Tickets/)).toHaveCount(2)
+  await expect(rows(page, /^Train/)).toHaveCount(2)
   await prefix(page, 'u')
   await expect(rows(page, /^Taxi/)).toHaveCount(2)
-  await expect(rows(page, /^Tickets/)).toHaveCount(0)
+  await expect(rows(page, /^Train/)).toHaveCount(0)
 
   // Work off one line "to finish".
   await prefix(page, 'q')

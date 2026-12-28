@@ -105,7 +105,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
 
   await prefix(page, 't')
   await enter(page, '$cash /food 12 !refund')
-  await expect(page.getByRole('button', { name: /^Food cash.*\+12.00 TMT/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Food & drink cash.*\+12.00 TMT/ })).toBeVisible()
   await expectBalances(page, '2,062.00 TMT', '9,764.50 TMT')
   await context.close()
 
