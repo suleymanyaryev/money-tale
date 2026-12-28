@@ -79,7 +79,7 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
     await enter(page, `/food ${line}`)
   }
   await enter(page, '$card /taxi 20')
-  await enter(page, '#-home-ag /tickets 30')
+  await enter(page, '#-home-ag /train 30')
   await expect(page.getByRole('grid', { name: 'Just entered' }).getByRole('row')).toHaveCount(21)
   await expect(slip(page)).toContainText('20 lines')
   await expect(slip(page)).toContainText('221.00')
@@ -131,7 +131,7 @@ test('enters a receipt of twenty lines with no connection and no mouse, over a r
   await expect(receipt).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: /^Taxi #home-ag · Card −18.00 TMT/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Tickets Home −27.00 TMT/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Train Home −27.00 TMT/ })).toBeVisible()
   await context.close()
 })
 
@@ -227,13 +227,13 @@ test('fits a phone with a receipt open, in light and dark', async ({ page, app }
     await prefix(page, 'n')
     await expect(slip(page)).toBeInViewport()
     // The grid scrolls here, so nothing in it is folded or shown as an icon alone.
-    const category = page.getByRole('grid').getByText('Food', { exact: true })
+    const category = page.getByRole('grid').getByText('Food & drink', { exact: true })
     expect((await category.boundingBox())!.width).toBeGreaterThan(20)
     expect(await overflow()).toBe(0)
     await page.getByRole('button', { name: 'Back to the list' }).click()
     await expect(page.getByRole('button', { name: /^Receipt 1 line, open/ })).toBeVisible()
     expect(await overflow()).toBe(0)
-    await page.getByRole('button', { name: /^Food Cash/ }).click()
+    await page.getByRole('button', { name: /^Food & drink Cash/ }).click()
     const value = page.getByRole('columnheader', { name: 'Value' })
     await expect(value).toBeVisible()
     expect((await value.boundingBox())!.width).toBeGreaterThan(150)
