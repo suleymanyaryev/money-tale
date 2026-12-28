@@ -1,9 +1,10 @@
 import { GitMerge, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { withArticle } from '@/shared/names/with-article'
 import { Button } from '@/shared/ui/button'
 import { Combobox } from '@/shared/ui/combobox'
-import { mergeChoices, whyNotDelete, withArticle, type Entry } from '../logic/entries'
+import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
 import { useMergeSelect } from '../stores/merge-select'
 import { openMergeSelect } from '../utils/open-merge-select'
 

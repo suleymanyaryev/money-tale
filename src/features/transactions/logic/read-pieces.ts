@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { MoneyDirection } from '@/shared/money/direction'
 import { numberPattern, parseAmount, type ParsedAmount } from '@/shared/money/money'
 import type { NewName } from '@/shared/names/new-name'
+import { withArticle } from '@/shared/names/with-article'
 import { mainRateReason, parseRate, type ParsedRate } from '@/shared/money/rate'
 import { amountOfPrice, type Quantity, type UnitAndSize } from '@/shared/quantity/quantity'
 import { readDay } from './days'
@@ -657,7 +658,7 @@ function readName(
   const typing = rest?.typing ?? { list: kind, start: nameStart, end: marker.end, text }
 
   if (!name) {
-    const refused = unread([marker], `needs a ${kind} name`)
+    const refused = unread([marker], `needs ${withArticle(kind)} name`)
     return { pieces: [refused, ...(rest?.pieces ?? [])], typing }
   }
   const piece =

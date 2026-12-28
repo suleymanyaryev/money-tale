@@ -39,7 +39,11 @@ The Undo message stays for 6 seconds, longer only while its button has the focus
 ## Answer
 
 - **D1:** `mergeCategory` returns `{ row, move }`, and `restoreCategory(row, move)` moves back only the transactions that still have `move.keptId`.
-- **D3:** `withArticle` in `src/features/lists/logic/entries.ts` writes "an event" and "a unit". The empty pane and the "Merge into" field use it.
+- **D3:** `withArticle` in `src/shared/names/with-article.ts` writes "an event" and "a unit". The empty pane and the "Merge into" field use it.
 - **D5:** the undo of archiving a wallet runs through `undo(...)`.
 
 Each fix has a test that failed before it. The two-window scenario of D5 is tested with a refused `unarchiveWallet`, not in two real windows.
+
+## Comments
+
+2026-12-28: the review found the same slip in the quick line: `^ 40` said "needs a event name". The user agreed to fix it here too. `withArticle` moved from the lists feature to `src/shared/names`, and the search line uses it in place of its own copy of the rule. The changelog line for D3 names both places.

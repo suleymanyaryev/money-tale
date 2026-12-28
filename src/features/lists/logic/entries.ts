@@ -38,9 +38,6 @@ export const sortEntries = (entries: Entry[]) =>
 export const mergeChoices = (entries: Entry[], chosenId: string) =>
   sortEntries(entries).filter(({ id, builtIn }) => id !== chosenId && !builtIn)
 
-/** "Unit" sounds as if it starts with a consonant, so u is left out. */
-export const withArticle = (noun: string) => `${/^[aeio]/.test(noun) ? 'an' : 'a'} ${noun}`
-
 /** Undefined when the entry can be deleted. */
 export function whyNotDelete({ uses, productUses = 0, inHeader }: Entry) {
   if (uses > productUses) {
