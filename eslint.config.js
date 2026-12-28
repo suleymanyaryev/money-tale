@@ -27,6 +27,22 @@ const warningsAsErrors = (config) =>
       }
     : config
 
+/** What the app draws itself, for every block that sets no-restricted-syntax. */
+const browserControls = [
+  {
+    selector: "JSXOpeningElement[name.name='select']",
+    message: 'Use Select or Combobox from @/shared/ui, not the select of the browser.',
+  },
+  {
+    selector: "JSXAttribute[name.name='type'] Literal[value='date']",
+    message: 'Use DateField from @/shared/ui, not the date input of the browser.',
+  },
+  {
+    selector: String.raw`:matches(Literal[value=/\boverflow-([xy]-)?(auto|scroll)\b/], TemplateElement[value.raw=/\boverflow-([xy]-)?(auto|scroll)\b/])`,
+    message: 'Use ScrollArea from @/shared/ui, which hides the scrollbar of the browser.',
+  },
+]
+
 export default defineConfig([
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   globalIgnores([
@@ -84,19 +100,31 @@ export default defineConfig([
     ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       // The app draws its own controls from the desktop width up (see docs/architecture.md)
+      'no-restricted-syntax': ['error', ...browserControls],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/shared/**', '**/*.test.{ts,tsx}'],
+    rules: {
+      // Dates, counts and the order of names are written only in shared (see docs/architecture.md).
+      // This block replaces the options of the one above, so it repeats its list.
       'no-restricted-syntax': [
         'error',
+        ...browserControls,
         {
-          selector: "JSXOpeningElement[name.name='select']",
-          message: 'Use Select or Combobox from @/shared/ui, not the select of the browser.',
+          selector: "CallExpression[callee.property.name='toLocaleDateString']",
+          message:
+            'Write a date with a function of @/shared/date/calendar-date. Add a new format there.',
         },
         {
-          selector: "JSXAttribute[name.name='type'] Literal[value='date']",
-          message: 'Use DateField from @/shared/ui, not the date input of the browser.',
+          selector: "CallExpression[callee.property.name='toLocaleString']",
+          message:
+            'Use countText from @/shared/lib/count-text for a count, and @/shared/money/amount-text for an amount.',
         },
         {
-          selector: String.raw`:matches(Literal[value=/\boverflow-([xy]-)?(auto|scroll)\b/], TemplateElement[value.raw=/\boverflow-([xy]-)?(auto|scroll)\b/])`,
-          message: 'Use ScrollArea from @/shared/ui, which hides the scrollbar of the browser.',
+          selector: "NewExpression[callee.object.name='Intl'][callee.property.name='Collator']",
+          message: 'Sort names with compareNames from @/shared/names/compare-names.',
         },
       ],
     },

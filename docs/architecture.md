@@ -110,11 +110,11 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, keeping Tab inside a pane or the profile choice, and the starts and the Enter key of a page with a list and a form
 - `shared/profile`: the profile that the tab has open, which `db`, the `profiles` and `backup` features and `main.tsx` read, and what Exit waits for before it leaves the page: the database's writes, which `db` gives, and what a feature still has to write
 - `shared/password`: how a password is stretched into the key of a database and how a wrong one is told, which the `profiles` feature uses, and the file of a protected backup, which the `backup` feature writes and reads with the same key
-- `shared/names`: a name that was typed and that its list does not have yet, a name written as one word with `_`, and a noun with its article
-- `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
+- `shared/names`: a name that was typed and that its list does not have yet, a name written as one word with `_`, a noun with its article, the order of names outside SQL (`compare-names.ts`), and `Named`, the type of a row with an id and a name
+- `shared/money`: the currency list and pure money maths: reading, formatting and converting amounts, an amount with its currency code as one text (`amount-text.ts`: signed, unsigned, or with only its minus), and the rate of a date from the rate list (`list-rate.ts`). `db` reads that rate with a lookup of its own, inside its writes
 - `shared/quantity`: the six measures and how they convert, and pure maths on whole thousandths: reading and writing quantities and sizes, the price per unit and the amount from it
 - `shared/category`: the icon set, the colour names, the component that draws a category icon on its colour, and the ids and names of the categories that the app itself makes (`built-in-categories.ts`)
-- `shared/date`: today's calendar date on the device and how a date and a time are read and written (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
+- `shared/date`: today's calendar date on the device, how a date and a time are read, and every format they are written in, one function for each (`calendar-date.ts`), a hook that moves it on at midnight (`use-today.ts`), and what a period of months is (`period.ts`)
 - `shared/undo`: the one message with an Undo button or another action, its store, and `attempt` and `undo`, which show an `IntegrityError` in that message
 - `shared/suggestions`: the popover of names under or above a text field, which name matches best, its keys, and a text field that only takes one of them
 - `shared/backup`: what a backup holds, which `db` reads and writes and the `backup` feature puts in a file and checks
@@ -122,9 +122,11 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 - `shared/desktop`: whether this build is the desktop app (`is-desktop-app.ts`), which is Vite's mode `desktop`, the functions that ask Tauri for what a browser cannot do, and `end-workers-of-kept-pages.ts`, which `db` calls. `@tauri-apps/*` is imported only here
 - `shared/errors`: `IntegrityError` and `NameTakenError`, which `db` throws and features catch
 - `shared/form`: the glue between a pure check function and react-hook-form, and the form that tries a typed password
-- `shared/lib`: small helpers such as `cn`
+- `shared/lib`: small helpers: `cn`, and a count with its digit groups (`count-text.ts`)
 
 Put code in `shared` when two or more features need it and it knows nothing about either of them. Code that one feature uses stays in that feature.
+
+Outside SQL, dates, counts and the order of names are written only in `shared`, also a date format that has one user, and lint checks it. Queries that sort by name use `COLLATE NOCASE`.
 
 ## Worked example: the `wallets` feature
 
