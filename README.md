@@ -40,9 +40,31 @@ pnpm build && pnpm e2e:webkit   # needs `pnpm exec playwright install webkit` on
 pnpm storybook           # the components, in light and dark
 ```
 
+## Release it
+
+What the version numbers mean, and how to keep the changelog, is at the top of `CHANGELOG.md`. On an up-to-date `main` with no uncommitted changes:
+
+```sh
+pnpm check                   # and the e2e tests: nothing tests the app after this
+pnpm release minor --dry-run # shows the version and its changes
+pnpm release minor           # or patch, or major: commits and tags, and prints the push command
+git push --atomic origin main v0.2.0   # publishes it
+```
+
+Before the push, `git tag -d v0.2.0 && git reset --hard HEAD~1` takes the release back. After it, fix a bad release with a new patch. Do not publish an older version again: the newer one may already have changed the data on a device.
+
+The desktop app takes the same version, but is still built by hand.
+
 ## Host it
 
-The host is Cloudflare Pages. Its Git integration builds and publishes every push to `main`: build command `pnpm build`, output folder `dist`, and the variables `NODE_VERSION` and `BUN_VERSION`. Pages does not read `mise.toml`, so change the variables in the dashboard when the versions there change. The pnpm version comes from `packageManager` in `package.json`. If the build log still shows another pnpm, set the variable `PNPM_VERSION` to the same version: an older pnpm stops with `packages field missing or empty`.
+The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. It runs no tests. A push to `main` publishes nothing.
+
+It needs this set up once:
+
+- On GitHub, the Actions secrets `CLOUDFLARE_API_TOKEN` (a token with only the permission Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- In the Pages project, automatic production branch deployments turned off, under Settings, Build, Branch control.
+
+Cloudflare may still build previews of other branches by itself, with the variables `NODE_VERSION`, `BUN_VERSION` and, if needed, `PNPM_VERSION` from its dashboard. Keep them in step with `mise.toml` and `package.json`.
 
 Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use. Branch previews have their own addresses and so their own, separate data.
 

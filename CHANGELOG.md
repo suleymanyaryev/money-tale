@@ -1,0 +1,27 @@
+# Changelog
+
+What changed for the person using Money Tale, release by release. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/), applied to the product:
+
+- **Major**: a finished set of milestones (1.0.0 is version 1 in `docs/milestones/`), or a change that breaks what users rely on, such as old backups that no longer restore or other columns in the CSV file.
+- **Minor**: something new or changed that breaks nothing. A database migration alone does not make a release major.
+- **Patch**: only fixes.
+
+## Keeping it
+
+- A change that the user can notice adds a line under `## [Unreleased]` in the same commit, in one of the groups Added, Changed, Deprecated, Removed, Fixed and Security. Write what the user notices, not how the code changed. Refactors, tests, tooling and docs get no line.
+- How to release is in `README.md`, "Release it".
+
+## [Unreleased]
+
+### Added
+
+- The first numbered release. Money Tale works offline, in the browser or as a desktop app for macOS, and has:
+  - wallets in several currencies with your own rates, and a category tree that is ready on the first day
+  - single lines and long receipts typed by keyboard, with people, events, tags, shops, quantities and products
+  - transfers with fees, refunds, debts, and a balance check that corrects a wallet
+  - search, filters and changing many transactions at once
+  - backup and restore, CSV export, and profiles that can have a password

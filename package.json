@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "desktop": "tauri dev",
     "desktop:build": "tauri build",
+    "release": "node scripts/release.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "story:shot": "bun .storybook/story-shot.ts",

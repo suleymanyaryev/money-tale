@@ -16,7 +16,7 @@ vi.mock('./database', async () => {
  * ships: in the change that releases it, not before, because until then it may still be changed.
  * Never edit or delete an entry to make this test pass: the schema change is the mistake.
  *
- * Nothing is deployed yet, but every table in schema.ts today is treated as released.
+ * Released means in a version tag (see AGENTS.md). Everything before the first tag counts too.
  *
  * Keys are stored table names (`local_` prefix included). Each value gives the view name that
  * queries use and the type of every column. `id` is implicit.

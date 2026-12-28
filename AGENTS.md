@@ -63,8 +63,13 @@ Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual s
 
 Story tests pass on a screen that looks wrong. After changing how a component looks, run `pnpm story:shot <part of the story id> [width]` and read the light and dark pictures it prints the paths of.
 
+## Releases
+
+A change that the user can notice adds a line to `CHANGELOG.md` in the same commit: the rules are at its top. Only the user makes a release (README.md, "Release it"): never run `pnpm release` without `--dry-run`, push a `v*` tag or change the version unless asked.
+
 ## Data
 
+- Released means in a `v*` tag. Everything from before the first tag, v0.2.0, counts as released too: it was already live.
 - Money is whole minor units, never floating point.
 - Only `src/db` talks to PowerSync.
 - Never rename or remove a released table or column, or drop a table's `localOnly` flag. PowerSync then deletes data.
