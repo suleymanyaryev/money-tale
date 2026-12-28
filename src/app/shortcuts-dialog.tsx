@@ -141,7 +141,7 @@ function KeyListPopup({ close }: { close: () => void }) {
               <Dialog.Title className="text-lg font-bold">Keyboard shortcuts</Dialog.Title>
               <Dialog.Description className="text-sm text-muted [&_kbd]:text-ink">
                 <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits, the
-                navigation shows what each key does.
+                keys show in the navigation and on the buttons.
               </Dialog.Description>
             </div>
             {toTop(headings, (heading) => heading === openPage).map((heading) => (

@@ -1,8 +1,7 @@
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane, stepPane } from './pane-moves'
 
-/** The strip leaves them out, as the pane numbers show while armed. */
-export const paneCommands: Command[] = [
+const paneCommands: Command[] = [
   ...([1, 2, 3] as const).map((number) => ({
     id: `pane-${number}`,
     title: `Go to pane ${number}`,

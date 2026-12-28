@@ -23,7 +23,7 @@ export interface Command {
   worksWhileTyping?: boolean
   /**
    * False while the command would do nothing. The dialog of the keys still lists its shortcut, so
-   * every key can be looked up there; the palette, the strip and the key leave it out.
+   * every key can be looked up there; the palette and the key leave it out.
    */
   usable?: boolean
   run: () => void

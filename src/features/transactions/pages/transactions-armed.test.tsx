@@ -13,11 +13,10 @@ import {
   stored,
   tearDownPage,
 } from './search-page-setup'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { prefixCommands, useCommandStore } from '@/shared/commands/commands'
-import { PrefixStrip } from '@/shared/commands/prefix-strip'
-import { paneCommands } from '@/shared/panes/pane-commands'
+import { prefixKey, shortcutLabel } from '@/shared/commands/shortcut'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { pick } from '@/shared/ui/test-pick'
 import { useList } from '../stores/list'
@@ -34,28 +33,11 @@ beforeEach(() => {
 })
 afterEach(tearDownPage)
 
-/** The strip of the navigation, which the pages under test are drawn without. */
-function Strip() {
-  const armed = useCommandStore((state) => state.armed)
-  const groups = useCommandStore((state) => state.groups)
-  const activePane = usePaneStore((state) => state.activeName)
-  const commands = prefixCommands(groups, '/', activePane).filter(
-    // The sidebar gives the pane numbers their own hints.
-    (command) => !paneCommands.includes(command),
-  )
-  return armed && <PrefixStrip commands={commands} />
-}
-
-/** The keys under a heading of the strip, as "H Quick line: show or hide the examples". */
-function under(heading: 'This pane' | 'This page') {
-  const group = screen.queryByRole('group', { name: heading })
-  if (!group) {
-    return []
-  }
-  const keys = within(group).getAllByRole('term')
-  return within(group)
-    .getAllByRole('definition')
-    .map((title, index) => `${keys[index]!.textContent} ${title.textContent}`)
+/** The keys that work now, of the active pane or of the whole page, as "H Quick line: show or hide the examples". */
+function worksIn(part: 'pane' | 'page') {
+  return prefixCommands(useCommandStore.getState().groups, '/', usePaneStore.getState().activeName)
+    .filter(({ panes, group }) => group !== 'Navigation' && Boolean(panes) === (part === 'pane'))
+    .map(({ title, shortcut }) => `${shortcutLabel(prefixKey(shortcut!)!)} ${title}`)
 }
 
 const examplesKey = 'H Quick line: show or hide the examples'
@@ -71,12 +53,11 @@ const quickLine = () => screen.getByRole('textbox', { name: 'Quick line' })
 describe('the examples of the quick line', () => {
   it('have their key only while the keyboard is in the quick line', async () => {
     const { user } = await open()
-    render(<Strip />)
 
     await user.keyboard(`${prefix}1`)
     await user.keyboard(prefix)
     expect(pillOn('Examples')).toBe('')
-    expect(under('This pane')).not.toContain(examplesKey)
+    expect(worksIn('pane')).not.toContain(examplesKey)
     await user.keyboard('h')
     expect(examples().getAttribute('aria-expanded')).toBe('false')
     expect(useCommandStore.getState().armed).toBe(false)
@@ -84,26 +65,24 @@ describe('the examples of the quick line', () => {
     await user.keyboard(`${prefix}3`)
     await user.keyboard(prefix)
     expect(pillOn('Examples')).toBe('H')
-    expect(under('This pane')).toContain(examplesKey)
+    expect(worksIn('pane')).toContain(examplesKey)
     await user.keyboard('h')
     expect(examples().getAttribute('aria-expanded')).toBe('true')
   })
 
   it('have no key with the keyboard in the add grid', async () => {
     const { user } = await open()
-    render(<Strip />)
 
     await user.keyboard(`${prefix}2`)
     await user.keyboard(prefix)
     expect(pillOn('Examples')).toBe('')
-    expect(under('This pane')).not.toContain(examplesKey)
+    expect(worksIn('pane')).not.toContain(examplesKey)
     await user.keyboard('h')
     expect(examples().getAttribute('aria-expanded')).toBe('false')
   })
 
   it('have no key while the details cover the add pane, from the list or from the details', async () => {
     const { user } = await open()
-    render(<Strip />)
     await user.keyboard(`${prefix}1`)
     await user.keyboard('{Enter}')
     await waitFor(() => expect(shownDetails()).toBeTruthy())
@@ -111,7 +90,7 @@ describe('the examples of the quick line', () => {
     for (const pane of ['1', '2']) {
       await user.keyboard(`${prefix}${pane}`)
       await user.keyboard(prefix)
-      expect([...under('This pane'), ...under('This page')]).not.toContain(examplesKey)
+      expect([...worksIn('pane'), ...worksIn('page')]).not.toContain(examplesKey)
       expect(pillOn('Examples')).toBe('')
       await user.keyboard('h')
       expect(examples().getAttribute('aria-expanded')).toBe('false')
@@ -120,14 +99,13 @@ describe('the examples of the quick line', () => {
 })
 
 describe('the keys of the panes', () => {
-  it('leave the keys of the whole page under "This page", in the list', async () => {
+  it('leave the keys of the whole page working in the list', async () => {
     const { user } = await open()
-    render(<Strip />)
 
     await user.keyboard(`${prefix}1`)
     await user.keyboard(prefix)
 
-    expect(under('This page')).toEqual([
+    expect(worksIn('page')).toEqual([
       '/ Search transactions',
       '\\ Advanced search',
       'Q Transactions to finish',
@@ -142,14 +120,13 @@ describe('the keys of the panes', () => {
 
   it('act on a selection from the list and from the selection pane', async () => {
     const { user } = await open()
-    render(<Strip />)
     await user.keyboard(`${prefix}1`)
     await user.keyboard('x{ArrowDown}x')
 
     for (const pane of ['1', '2']) {
       await user.keyboard(`${prefix}${pane}`)
       await user.keyboard(prefix)
-      expect(under('This pane')).toEqual(
+      expect(worksIn('pane')).toEqual(
         expect.arrayContaining([
           'E Selected transactions: change',
           'X Selected transactions: delete',
@@ -165,7 +142,6 @@ describe('the keys of the panes', () => {
 
   it('show "empty the field" only while the selection pane is active', async () => {
     const { user } = await open()
-    render(<Strip />)
     await user.keyboard(`${prefix}1`)
     await user.keyboard('x')
     await user.keyboard(`${prefix}e`)
@@ -174,31 +150,30 @@ describe('the keys of the panes', () => {
 
     await user.keyboard(`${prefix}1`)
     await user.keyboard(prefix)
-    expect(under('This pane')).not.toContain(emptyKey)
+    expect(worksIn('pane')).not.toContain(emptyKey)
     expect(pillOn('Empty the note')).toBe('')
     await user.keyboard('h')
     expect(stored.changeMany).not.toHaveBeenCalled()
 
     await user.keyboard(`${prefix}2`)
     await user.keyboard(prefix)
-    expect(under('This pane')).toContain(emptyKey)
+    expect(worksIn('pane')).toContain(emptyKey)
     expect(pillOn('Empty the note')).toBe('H')
   })
 
   it('show "clear all" only while the search form is active', async () => {
     const { user } = await openForm()
-    render(<Strip />)
     await user.type(field('Text'), 'ride')
     const clearKey = 'Z Advanced search: clear all'
 
     await user.keyboard(prefix)
-    expect(under('This pane')).toContain(clearKey)
+    expect(worksIn('pane')).toContain(clearKey)
     expect(pillOn('Clear all')).toBe('Z')
     await user.keyboard('{Escape}')
 
     await user.keyboard(`${prefix}1`)
     await user.keyboard(prefix)
-    expect(under('This pane')).not.toContain(clearKey)
+    expect(worksIn('pane')).not.toContain(clearKey)
     expect(pillOn('Clear all')).toBe('')
     const before = chips().length
     await user.keyboard('z')
@@ -208,17 +183,16 @@ describe('the keys of the panes', () => {
 
   it('show the export of the matches in the list and not in the quick line', async () => {
     const { user } = await search('ride{Enter}')
-    render(<Strip />)
     const exportKey = 'Y Export the matches as CSV'
 
     await user.keyboard(prefix)
-    expect(under('This pane')).toContain(exportKey)
+    expect(worksIn('pane')).toContain(exportKey)
     expect(pillOn('CSV')).toBe('Y')
     await user.keyboard('{Escape}')
 
     await user.keyboard(`${prefix}3`)
     await user.keyboard(prefix)
-    expect(under('This pane')).not.toContain(exportKey)
+    expect(worksIn('pane')).not.toContain(exportKey)
     expect(pillOn('CSV')).toBe('')
   })
 

@@ -106,7 +106,7 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 `shared` is grouped by topic, not by the seven feature folders:
 
 - `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, other primitives with their stories
-- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the strip of prefix keys, the pill that shows the key of a button, and the command palette
+- `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the pill that shows the key of a button, and the command palette
 - `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, and the starts and the Enter key of a page with a list and a form
 - `shared/profile`: the profile that the tab has open, which `db`, the `profiles` and `backup` features and `main.tsx` read, and what Exit waits for before it leaves the page: the database's writes, which `db` gives, and what a feature still has to write
 - `shared/password`: how a password is stretched into the key of a database and how a wrong one is told, which the `profiles` feature uses, and the file of a protected backup, which the `backup` feature writes and reads with the same key
