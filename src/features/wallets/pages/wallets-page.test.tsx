@@ -6,7 +6,7 @@ import { calendarDate } from '@/shared/date/calendar-date'
 import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
-import { useUndoStore } from '@/shared/undo/undo-store'
+import { runAction, useUndoStore } from '@/shared/undo/undo-store'
 import { useWalletCommands } from '../commands'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
@@ -538,6 +538,18 @@ describe('archiving from the pane', () => {
 
     await useUndoStore.getState().message?.action?.()
     expect(unarchiveWallet).toHaveBeenCalledWith('2')
+  })
+
+  it('says why when Undo is refused because the wallet is gone', async () => {
+    unarchiveWallet.mockRejectedValueOnce(
+      new IntegrityError('This no longer exists. It may have been deleted in another tab.'),
+    )
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Archive' }))
+    await runAction(useUndoStore.getState().message!.action!)
+    expect(useUndoStore.getState().message?.text).toBe(
+      'Not undone. This no longer exists. It may have been deleted in another tab.',
+    )
   })
 
   it('says why when it is refused, without the text for a used name', async () => {

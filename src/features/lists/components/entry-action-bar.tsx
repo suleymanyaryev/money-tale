@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { Button } from '@/shared/ui/button'
 import { Combobox } from '@/shared/ui/combobox'
-import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
+import { mergeChoices, whyNotDelete, withArticle, type Entry } from '../logic/entries'
 import { useMergeSelect } from '../stores/merge-select'
 import { openMergeSelect } from '../utils/open-merge-select'
 
@@ -47,7 +47,7 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
           <Combobox
             ref={selectRef}
             label="Merge into"
-            placeholder={`Choose a ${noun}`}
+            placeholder={`Choose ${withArticle(noun)}`}
             options={choices.map(({ id, name }) => ({ value: id, label: name }))}
             value={keepId}
             onChange={setKeepId}

@@ -619,9 +619,9 @@ describe('merging a category with transactions', () => {
     const a = await addTransaction(eating)
     const b = await addTransaction(eating)
     await addTransaction(food)
-    const { movedIds } = await mergeCategory(eating, food)
-    expect(movedIds).toHaveLength(2)
-    expect(movedIds).toEqual(expect.arrayContaining([a, b]))
+    const { move } = await mergeCategory(eating, food)
+    expect(move.transactionIds).toHaveLength(2)
+    expect(move.transactionIds).toEqual(expect.arrayContaining([a, b]))
     const stored = await categoryOfTransactions()
     expect(stored.every((row) => row.category_id === food)).toBe(true)
   })
@@ -629,8 +629,8 @@ describe('merging a category with transactions', () => {
   it('returns no ids when nothing was in the category', async () => {
     const food = await add('Food')
     const eating = await add('Eating out')
-    const { movedIds } = await mergeCategory(eating, food)
-    expect(movedIds).toEqual([])
+    const { move } = await mergeCategory(eating, food)
+    expect(move.transactionIds).toEqual([])
   })
 
   it('undoes by moving exactly the same transactions back, not the kept ones own', async () => {
@@ -639,14 +639,30 @@ describe('merging a category with transactions', () => {
     const eating = await add('Eating out')
     const moved = await addTransaction(eating)
     const own = await addTransaction(food)
-    const { row, movedIds } = await mergeCategory(eating, food)
+    const { row, move } = await mergeCategory(eating, food)
     // Entered after the merge, so it belongs to the kept category.
     const later = await addTransaction(food)
 
-    await restoreCategory(row, movedIds)
+    await restoreCategory(row, move)
     const stored = await categoryOfTransactions()
     const categories = Object.fromEntries(stored.map((r) => [r.id, r.category_id]))
     expect(categories).toEqual({ [moved]: eating, [own]: food, [later]: food })
+  })
+
+  it('leaves a transaction that was given a third category since', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const home = await add('Home')
+    const eating = await add('Eating out')
+    const moved = await addTransaction(eating)
+    const changed = await addTransaction(eating)
+    const { row, move } = await mergeCategory(eating, food)
+    await tx.execute('UPDATE transactions SET category_id = ? WHERE id = ?', [home, changed])
+
+    await restoreCategory(row, move)
+    const stored = await categoryOfTransactions()
+    const categories = Object.fromEntries(stored.map((r) => [r.id, r.category_id]))
+    expect(categories).toEqual({ [moved]: eating, [changed]: home })
   })
 
   it('does not move transactions back when the undo is refused', async () => {
@@ -654,9 +670,9 @@ describe('merging a category with transactions', () => {
     const food = await add('Food')
     const eating = await add('Eating out')
     const moved = await addTransaction(eating)
-    const { row, movedIds } = await mergeCategory(eating, food)
+    const { row, move } = await mergeCategory(eating, food)
     await add('Eating out')
-    await expect(restoreCategory(row, movedIds)).rejects.toThrow(NameTakenError)
+    await expect(restoreCategory(row, move)).rejects.toThrow(NameTakenError)
     const [stored] = await categoryOfTransactions()
     expect(stored).toEqual({ id: moved, category_id: food })
   })
@@ -714,8 +730,8 @@ describe('undoing a delete or a merge', () => {
     const bread = await add('Bread', { parentId: food })
     const home = await add('Home')
     const [before] = await readAll(bread)
-    const { row, movedIds } = await mergeCategory(bread, home)
-    await restoreCategory(row, movedIds)
+    const { row, move } = await mergeCategory(bread, home)
+    await restoreCategory(row, move)
     expect(await readAll(bread)).toEqual([before])
   })
 

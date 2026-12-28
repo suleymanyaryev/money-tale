@@ -5,7 +5,7 @@ import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { ScrollArea } from '@/shared/ui/scroll-area'
-import { sortEntries } from '../logic/entries'
+import { sortEntries, withArticle } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useTabRow } from '../stores/tab-row'
 import { chooseEntry } from '../utils/choose-entry'
@@ -109,7 +109,7 @@ export function ListTab({ list }: ListTabProps) {
           {entry ? (
             <ChosenEntry key={entry.id} list={list} entry={entry} entries={entries} />
           ) : (
-            `Choose a ${noun}.`
+            `Choose ${withArticle(noun)}.`
           )}
         </ScrollArea>
       </Pane>
