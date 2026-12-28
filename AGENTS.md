@@ -65,7 +65,13 @@ Story tests pass on a screen that looks wrong. After changing how a component lo
 
 ## Releases
 
-A change that the user can notice adds a line to `CHANGELOG.md` in the same commit: the rules are at its top. Only the user makes a release (README.md, "Release it"): never run `pnpm release` without `--dry-run`, push a `v*` tag or change the version unless asked.
+What stands under `## [Unreleased]` in `CHANGELOG.md` is what the next release delivers. An issue or spec is done only when its changes that the user can notice are there. How to write a line is at the top of that file.
+
+- **An issue on its own, or a small change without one:** add its lines in the same commit.
+- **A spec:** its tickets add no lines. After the last ticket is resolved and reviewed, hold a changelog session with the user: read the spec and the whole branch diff, propose the full list of lines for the spec, and settle it together. Commit the agreed lines on the spec's branch, before it is merged. A subagent cannot hold this session.
+- **Nothing the user can notice:** add no line, and say so in the report.
+
+Only the user makes a release (README.md, "Release it"): never run `pnpm release` without `--dry-run`, push a `v*` tag or change the version unless asked.
 
 ## Data
 
