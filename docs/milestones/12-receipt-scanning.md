@@ -1,4 +1,4 @@
-# 12. Receipt scanning
+# 12.1. Receipt scanning
 
 **Goal:** a photo of a receipt becomes proposed rows that only need checking.
 
@@ -25,7 +25,7 @@ This is the one milestone that needs a connection: the reader is an AI model cal
 ## Not included
 
 - Scanning on the phone and a queue of photos (later versions, with sync)
-- Reading without a connection
+- Reading without a connection (milestone 12.2)
 - Photos inside the backup file (later versions)
 
 ## Done when
@@ -33,6 +33,7 @@ This is the one milestone that needs a connection: the reader is an AI model cal
 - [ ] A scanned receipt appears as proposed rows, and nothing is saved until it is accepted with one key
 - [ ] Discarding a scan leaves no transaction, item, product, shop or photo
 - [ ] A line seen before at the same shop gets the item, product, category, unit and size of its newest earlier transaction
+- [ ] A line whose printed text differs by a letter from an earlier one at the same shop gets the same proposal and is marked "check this"
 - [ ] A row is marked "check this" when quantity times unit price does not equal the amount
 - [ ] A receipt with the same shop, date and printed total as a saved one gives a warning
 - [ ] Only the photo and the names of items, products and categories are sent; no amount, person or note
