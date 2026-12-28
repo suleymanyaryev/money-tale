@@ -34,10 +34,12 @@ export function ProfileChoice({
 }: ProfileChoiceProps) {
   const [openField, setOpenField] = useState<{ id: string; kind: 'password' | 'name' }>()
   const [lastFocused, setLastFocused] = useState(lastOpened)
-  const focused = profiles.find(({ id }) => id === lastFocused) ?? profiles[0]!
+  const current = profiles.find(({ id }) => id === lastFocused) ?? profiles[0]!
   // Kept as they were: the list no longer has the profile by the time the dialog closes.
   const [toDelete, setToDelete] = useState<{ profile: Profile; after?: string }>()
 
+  // Another tab may have deleted the profile whose field was open.
+  const hasOpenField = profiles.some(({ id }) => id === openField?.id)
   const closeField = () => setOpenField(undefined)
   const rename = ({ id }: Profile) => setOpenField({ id, kind: 'name' })
   function askToDelete(profile: Profile) {
@@ -51,13 +53,13 @@ export function ProfileChoice({
       id: 'rename-profile',
       title: 'Rename profile',
       shortcut: 'prefix e',
-      run: () => rename(focused),
+      run: () => rename(current),
     },
     {
       id: 'delete-profile',
       title: 'Delete profile',
       shortcut: 'prefix x',
-      run: () => askToDelete(focused),
+      run: () => askToDelete(current),
     },
   ]
   // A new list on a render is fine here: registering it renders only the pills.
@@ -68,7 +70,7 @@ export function ProfileChoice({
     <>
       <ProfileScreen
         title="Choose a profile"
-        onEmptySpot={() => !openField && row(focused.id)?.focus({ preventScroll: true })}
+        onEmptySpot={() => !hasOpenField && row(current.id)?.focus({ preventScroll: true })}
         onKeyDown={keepTabInside}
       >
         <ul aria-label="Profiles" className="rounded-xl border border-edge bg-surface">
@@ -76,14 +78,18 @@ export function ProfileChoice({
             <ProfileRow
               key={profile.id}
               profile={profile}
-              isFocused={profile === focused}
+              isCurrent={profile === current}
               openField={openField?.id === profile.id ? openField.kind : undefined}
               onFocus={() => setLastFocused(profile.id)}
-              onOpen={() =>
-                profile.password
-                  ? setOpenField({ id: profile.id, kind: 'password' })
-                  : onOpen(profile.id)
-              }
+              onOpen={() => {
+                // WebKit gives a clicked button no focus.
+                setLastFocused(profile.id)
+                if (profile.password) {
+                  setOpenField({ id: profile.id, kind: 'password' })
+                } else {
+                  onOpen(profile.id)
+                }
+              }}
               onPassword={(password) => onPassword(profile, password)}
               onCloseField={closeField}
               takenNames={otherNames(profiles, profile.id)}

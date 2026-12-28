@@ -102,9 +102,9 @@ async function enterProfile(page: Page) {
   await reloaded
 }
 
-/** By keyboard, as WebKit gives a clicked checkbox no focus. Enter then creates the profile. */
+/** Enter then creates the profile, as the focus is on the box. */
 export async function tickNoPassword(page: Page) {
-  await page.getByRole('checkbox', { name: 'No password' }).press('Space')
+  await page.getByRole('checkbox', { name: 'No password' }).check()
   await expect(page.getByLabel('Password again')).toBeHidden()
 }
 

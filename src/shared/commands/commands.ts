@@ -202,6 +202,7 @@ export function useShortcutListener(openPath?: string) {
     globalThis.addEventListener('keydown', listen)
     globalThis.addEventListener('blur', disarm)
     return () => {
+      disarm()
       globalThis.removeEventListener('keydown', listenFirst, { capture: true })
       globalThis.removeEventListener('keydown', listen)
       globalThis.removeEventListener('blur', disarm)

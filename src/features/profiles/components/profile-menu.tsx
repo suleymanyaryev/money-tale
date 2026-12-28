@@ -33,7 +33,12 @@ export function ProfileMenu({ name, onRename, onDelete, finalFocus }: ProfileMen
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} className="z-50">
-          <Menu.Popup finalFocus={finalFocus} className={cn(popupClass, 'min-w-32 py-1')}>
+          <Menu.Popup
+            finalFocus={finalFocus}
+            // Tab would leave the menu open, with the focus on a profile behind it.
+            onKeyDown={(event) => event.key === 'Tab' && event.preventDefault()}
+            className={cn(popupClass, 'min-w-32 py-1')}
+          >
             <HoldShortcuts />
             <Menu.Item className={itemClass} onClick={onRename}>
               Rename

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCommandStore } from '@/shared/commands/commands'
@@ -601,6 +601,52 @@ describe('ProfilesPage by keyboard', () => {
     expect(screen.queryByRole('heading', { name: 'New profile' })).toBeNull()
   })
 
+  it('leaves Tab to an open menu', async () => {
+    const user = await start()
+    await user.click(button('Actions for Testing'))
+    await renameItem()
+
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
+
+    const first = screen.getByRole('button', { name: 'Main', hidden: true })
+    expect(first.matches(':focus')).toBe(false)
+  })
+
+  // WebKit gives a clicked button no focus, as a bare click event here.
+  it('has the focus in the password field of a profile clicked during a rename', async () => {
+    store({ profiles: [locked, main], lastOpened: 'main' })
+    const user = await start()
+    await user.keyboard(prefix + 'e')
+    await vi.waitFor(() => expect(nameField().matches(':focus')).toBe(true))
+
+    fireEvent.click(lockedRow())
+
+    expect(passwordField()!.matches(':focus')).toBe(true)
+  })
+
+  it('goes to a profile from an empty spot after another tab deleted the one being renamed', async () => {
+    const user = await start()
+    await user.keyboard(prefix + 'e')
+    store({ profiles: [real, testing] })
+    act(() => {
+      globalThis.dispatchEvent(new StorageEvent('storage', { key: 'profiles' }))
+    })
+
+    await user.click(heading())
+
+    expect(button('Real').matches(':focus')).toBe(true)
+  })
+
+  it('is no longer armed after a click opened the new profile form', async () => {
+    const user = await start()
+    await user.keyboard(prefix)
+    await user.click(button('New profile'))
+    await user.keyboard('{Escape}x')
+
+    expect(heading()).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('shows its keys while armed, those of a profile on the focused one', async () => {
     const user = await start()
     expect(rows()).toEqual(['Main', 'Real', 'Testing'])
@@ -733,6 +779,17 @@ describe('ProfilesPage adding a profile with a password', () => {
     expect(passwordField()).toBeNull()
     expect(screen.queryByLabelText('Password again')).toBeNull()
     expect(warning()).toBeNull()
+  })
+
+  // WebKit gives a clicked checkbox no focus, as a bare click event here.
+  it('goes back on Escape after "No password" was clicked', async () => {
+    const user = await openNewProfile()
+    act(() => nameField().blur())
+
+    fireEvent.click(noPassword())
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('heading', { name: 'Choose a profile' })).toBeTruthy()
   })
 
   it.each([

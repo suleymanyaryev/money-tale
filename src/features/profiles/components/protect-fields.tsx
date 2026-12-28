@@ -34,7 +34,13 @@ export function ProtectFields({ control, register, errors }: ProtectFieldsProps)
         </>
       )}
       <label className="flex min-h-11 items-center gap-2 lg:min-h-8">
-        <input type="checkbox" className="size-4 accent-accent" {...register('noPassword')} />
+        <input
+          type="checkbox"
+          className="size-4 accent-accent"
+          // WebKit gives a clicked checkbox no focus, and Enter and Escape need it in the form.
+          onClick={(event) => event.currentTarget.focus()}
+          {...register('noPassword')}
+        />
         No password
       </label>
     </>

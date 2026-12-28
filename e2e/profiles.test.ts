@@ -730,6 +730,9 @@ test('renames "Main" in its row, and a tab that has it open shows the new name',
 
   // With the mouse, which leaves the menu for the profile.
   await row('Actions for Main').click()
+  await expect(other.getByRole('menu')).toBeFocused()
+  // Tab does not go to a profile behind the open menu.
+  await other.keyboard.press('Tab')
   await expect(menuItem).toBeVisible()
   await other.keyboard.press('Escape')
   await expect(menuItem).toBeHidden()

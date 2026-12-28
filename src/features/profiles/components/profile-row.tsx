@@ -8,8 +8,8 @@ import { RenameProfile } from './rename-profile'
 
 interface ProfileRowProps {
   profile: Profile
-  /** Or was the last profile that had the focus. */
-  isFocused: boolean
+  /** The last profile that had the focus, which the prefix keys act on. */
+  isCurrent: boolean
   openField?: 'password' | 'name'
   /** The names of the other profiles, which this one cannot be renamed to. */
   takenNames: string[]
@@ -27,7 +27,7 @@ export const profileRowId = (id: string) => `profile-${id}`
 
 export function ProfileRow({
   profile,
-  isFocused,
+  isCurrent,
   openField,
   takenNames,
   onFocus,
@@ -61,7 +61,7 @@ export function ProfileRow({
               id={profileRowId(profile.id)}
               type="button"
               // Also when it comes back in place of the name field.
-              autoFocus={isFocused}
+              autoFocus={isCurrent}
               onClick={() => {
                 onOpen()
                 // There when it is asked for already.
@@ -79,7 +79,7 @@ export function ProfileRow({
                 />
               )}
             </button>
-            {isFocused && (
+            {isCurrent && (
               <>
                 <span className="relative right-7">
                   <KeyPill command="rename-profile" place="left" />
