@@ -351,10 +351,7 @@ async function moveTransactions(
   }
 }
 
-/**
- * Refuses when the tree has changed since the row was removed. After a merge, `move` brings back the
- * transactions that still have the kept category.
- */
+/** Refuses when the tree has changed since the row was removed. */
 export async function restoreCategory(row: CategoryRow, move?: CategoryMove) {
   await powerSync.writeTransaction(async (tx) => {
     if (row.parent_id) {
