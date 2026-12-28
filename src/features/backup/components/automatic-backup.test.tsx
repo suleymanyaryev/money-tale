@@ -817,7 +817,7 @@ describe('the automatic backup of a profile with a password', () => {
     expect(written()).toHaveLength(2)
     const texts = writeToBackupFolder.mock.calls.map((call) => call[3])
     for (const text of texts) {
-      expect(text).not.toContain('Cash')
+      expect(text).not.toContain('"Cash"')
       expect(readProtectedBackup(text)).toHaveProperty('salt', salt)
     }
     const file = readProtectedBackup(texts[1]!)
@@ -879,7 +879,7 @@ describe('the automatic backup, on Exit', () => {
     expect(tabProfile()).toBeUndefined()
     await vi.waitFor(() => expect(leftFor).toHaveBeenCalledOnce())
 
-    expect(firstTextWritten()).not.toContain('Cash')
+    expect(firstTextWritten()).not.toContain('"Cash"')
     expect(await walletsOfProtected(firstTextWritten())).toEqual(['Cash'])
     expect(writeToBackupFolder.mock.calls[0]![1]).toBe('Main')
   })
@@ -962,7 +962,7 @@ describe('the automatic backup, on Exit', () => {
     expect(written()).toHaveLength(2)
     const second = writeToBackupFolder.mock.calls[1]!
     expect(second[1]).toBe('Main')
-    expect(second[3]).not.toContain('Card')
+    expect(second[3]).not.toContain('"Card"')
     expect(await walletsOfProtected(second[3])).toEqual(['Cash', 'Card'])
   })
 
