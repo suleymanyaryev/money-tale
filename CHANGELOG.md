@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
 ### Added
 
 - `Ctrl+B`, then `Shift+Q` exits the profile from every page, also while typing. Before, this key opened the transactions to finish, which stay on `Ctrl+B`, then `Q`.
