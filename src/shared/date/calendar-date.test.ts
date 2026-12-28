@@ -16,18 +16,15 @@ import {
   whyNotDate,
 } from './calendar-date'
 
-// 02:00 in Ashgabat is still the day before in UTC. Where the runner's zone is UTC, the two days never differ.
+// The tests run in Ashgabat, where 02:00 is still the day before in UTC.
 const lateNight = new Date('2026-12-21T02:00:00+05:00')
-const pinZone = () => vi.stubEnv('TZ', 'Asia/Ashgabat')
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllEnvs()
 })
 
 describe('calendarDate', () => {
   it('is the day on the device calendar, not the UTC day', () => {
-    pinZone()
     expect(calendarDate(lateNight)).toBe('2026-12-21')
   })
 
@@ -38,7 +35,6 @@ describe('calendarDate', () => {
 
 describe('today', () => {
   it('is the day on the device calendar late at night, not the UTC day', () => {
-    pinZone()
     vi.useFakeTimers({ toFake: ['Date'], now: lateNight })
     expect(today()).toBe('2026-12-21')
   })

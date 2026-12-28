@@ -30,5 +30,5 @@ Each text is given for Sunday 20 December 2026, with today being that day unless
 
 - **`src/shared/date/calendar-date.ts`** holds `today()`, `dateOf` (the one conversion, at local midnight) and every format as a function with no options: `dayHeading`, `fullDayText`, `weekdayName`, `monthYearText`, `monthName`, `shortMonthName`, `shortMonthYearText` and `dayMonthText`, beside `dayText`, `weekdayText` and `dateTimeText`.
 - The last price's private function is now `purchaseDay`. The currencies feature lost `formatDate`, its month list and its test.
-- The code review found that the late-night test could not fail in `bun test`, which runs in UTC. That test and the first `calendarDate` test now pin the zone to Asia/Ashgabat, and both fail in Bun and in Vitest when the code takes the UTC day.
+- The code review found that the late-night test could not fail in `bun test`, which runs in UTC. Both runners now run every test in Asia/Ashgabat, and those two tests fail in Bun and in Vitest when the code takes the UTC day.
 - `lists/logic/entries.ts` still reads `T00:00:00Z` to count days. It makes a number, not a `Date`, and the spec leaves counting days out.
