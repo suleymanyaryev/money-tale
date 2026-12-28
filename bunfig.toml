@@ -3,7 +3,8 @@
 __APP_VERSION__ = "'test'"
 
 [test]
-root = "src"
+root = "."
+pathIgnorePatterns = ["e2e/**"]
 environment = "happy-dom"
 preload = ["./src/bun-test-setup.ts"]
 reactCompiler = true

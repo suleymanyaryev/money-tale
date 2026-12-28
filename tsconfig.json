@@ -16,5 +16,5 @@
     "noEmit": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "e2e", ".storybook/*", "*.config.ts", "*.config.js"]
+  "include": ["src", "e2e", "scripts", ".storybook/*", "*.config.ts", "*.config.js"]
 }
