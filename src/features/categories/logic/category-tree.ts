@@ -12,7 +12,7 @@ export interface CategoryRow {
   id: string
   name: string
   kind: CategoryKind
-  parent_id: string | null
+  parentId: string | null
   icon: CategoryIconName
   color: CategoryColor | null
   archived: number
@@ -23,16 +23,35 @@ export interface TreeRow extends CategoryRow {
   color: CategoryColor
 }
 
+/** Whether a transaction has the category, 1 or 0. */
+export interface CategoryUses {
+  hasTransactions: number
+}
+
+/** Undefined when the category can be deleted. */
+export function whyNotDelete(
+  category: CategoryRow,
+  rows: CategoryRow[],
+  { hasTransactions }: CategoryUses,
+) {
+  if (rows.some(({ parentId }) => parentId === category.id)) {
+    return 'Cannot be deleted while it has categories under it.'
+  }
+  return hasTransactions
+    ? 'Cannot be deleted while it has transactions. Merge it into another category.'
+    : undefined
+}
+
 export function categoryTree(rows: CategoryRow[], kind: CategoryKind) {
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const parentOf = (row: CategoryRow) => (row.parent_id ? byId.get(row.parent_id)! : undefined)
+  const parentOf = (row: CategoryRow) => (row.parentId ? byId.get(row.parentId)! : undefined)
 
   const ordered = rows
     .filter((row) => row.kind === kind)
     .toSorted(
       (a, b) =>
         compareNames((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
-        Number(Boolean(a.parent_id)) - Number(Boolean(b.parent_id)) ||
+        Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)) ||
         compareNames(a.name, b.name),
     )
     .map((row): TreeRow => ({ ...row, color: (parentOf(row) ?? row).color! }))

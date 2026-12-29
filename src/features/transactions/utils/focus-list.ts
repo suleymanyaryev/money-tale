@@ -1,7 +1,7 @@
 import { receiptStop, transactionStop } from '../logic/day-entries'
-import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
+import { releaseDetailsCursor } from './details-state'
 
 const list = () => document.querySelector<HTMLElement>('section[aria-label="Transactions"]')
 
@@ -11,7 +11,7 @@ const rows = `:is([id^="${CSS.escape(transactionStop(''))}"], [id^="${CSS.escape
 const tabbableRow = () => list()?.querySelector<HTMLElement>(`${rows}[tabindex="0"]`)
 
 export function focusList() {
-  useDetails.setState({ focus: false })
+  releaseDetailsCursor()
   // A month with no transactions has no row; the list still takes the keys.
   ;(tabbableRow() ?? list())?.focus()
 }
@@ -28,11 +28,14 @@ export function followCurrentRow() {
 export const transactionOfRow = ({ id }: Element) =>
   id.startsWith(transactionStop('')) ? id.slice(transactionStop('').length) : undefined
 
+/** Of the row that Shift and a click select from. */
+export const noteLastStop = (stop: string) => useSelection.setState({ lastStop: stop })
+
 /** Of any part of the list, when it takes the keyboard. */
 export function noteFocus(target: Element) {
   useList.setState({ focusedRow: transactionOfRow(target) })
   if (target.matches(rows)) {
-    useSelection.setState({ lastStop: target.id })
+    noteLastStop(target.id)
   }
 }
 
@@ -44,7 +47,7 @@ export function placeOfChosen() {
 
 /** For a row that is about to go, so the keys keep working when it has. */
 export function focusListBox() {
-  useDetails.setState({ focus: false })
+  releaseDetailsCursor()
   list()?.focus()
 }
 

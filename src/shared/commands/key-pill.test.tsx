@@ -15,12 +15,12 @@ afterEach(cleanup)
 
 const arm = (armed: boolean) => act(() => useCommandStore.setState({ armed }))
 
-function WithPill({ commands }: { commands: Command[] }) {
+function WithPill({ commands, stays }: { commands: Command[]; stays?: boolean }) {
   useCommands(commands)
   return (
     <button type="button">
       Delete
-      <KeyPill command="delete-wallet" />
+      <KeyPill command="delete-wallet" keptWhileUnusable={stays} />
     </button>
   )
 }
@@ -50,6 +50,13 @@ describe('the pill of a key', () => {
     render(<WithPill commands={commands} />)
     arm(true)
     expect(screen.queryByText('X')).toBeNull()
+  })
+
+  it('stays on a button that keeps its key while the command cannot run', () => {
+    const commands = [command({ usable: false })]
+    render(<WithPill commands={commands} stays />)
+    arm(true)
+    expect(screen.getByText('X')).toBeTruthy()
   })
 })
 

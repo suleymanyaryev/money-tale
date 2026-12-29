@@ -4,7 +4,7 @@ import { LatestTransactions } from './latest-transactions'
 
 interface MeasurePaneProps {
   name: string
-  latest: LatestTransaction[]
+  latest: LatestTransaction[] | undefined
 }
 
 export function MeasurePane({ name, latest }: MeasurePaneProps) {

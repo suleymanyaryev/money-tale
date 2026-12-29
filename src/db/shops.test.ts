@@ -197,7 +197,7 @@ describe('merging a shop', () => {
 
     expect(await mergeShop(old.id, kept.id)).toEqual({
       row: old,
-      moved: { keptId: kept.id, transactions: [], receipts: [] },
+      move: { keptId: kept.id, transactions: [], receipts: [] },
     })
     expect(await read(old.id)).toBeNull()
     expect(await read(kept.id)).toEqual(keptBefore)
@@ -213,9 +213,9 @@ describe('merging a shop', () => {
     const onOther = await addTransaction(other.id)
     const none = await addTransaction(null)
 
-    const { moved } = await mergeShop(old.id, kept.id)
-    expect(moved.transactions).toHaveLength(2)
-    expect(moved.transactions).toEqual(expect.arrayContaining([a, b]))
+    const { move } = await mergeShop(old.id, kept.id)
+    expect(move.transactions).toHaveLength(2)
+    expect(move.transactions).toEqual(expect.arrayContaining([a, b]))
     expect(await Promise.all([a, b, onKept, onOther, none].map((id) => shopOf(id)))).toEqual([
       kept.id,
       kept.id,
@@ -243,9 +243,9 @@ describe('undoing a merge', () => {
     const kept = await addShop('Bereket bazaar')
     const onOld = await addTransaction(old.id)
     const alreadyKept = await addTransaction(kept.id)
-    const { row, moved } = await mergeShop(old.id, kept.id)
+    const { row, move } = await mergeShop(old.id, kept.id)
 
-    await restoreShop(row, moved)
+    await restoreShop(row, move)
     expect(await read(old.id)).toEqual(old)
     expect(await shopOf(onOld)).toBe(old.id)
     expect(await shopOf(alreadyKept)).toBe(kept.id)
@@ -255,10 +255,10 @@ describe('undoing a merge', () => {
     const old = await addShop('Bereket')
     const kept = await addShop('Bereket bazaar')
     await addTransaction(old.id)
-    const { row, moved } = await mergeShop(old.id, kept.id)
+    const { row, move } = await mergeShop(old.id, kept.id)
     const later = await addTransaction(kept.id)
 
-    await restoreShop(row, moved)
+    await restoreShop(row, move)
     expect(await shopOf(later)).toBe(kept.id)
   })
 
@@ -266,10 +266,10 @@ describe('undoing a merge', () => {
     const old = await addShop('Bereket')
     const kept = await addShop('Bereket bazaar')
     const onOld = await addTransaction(old.id)
-    const { row, moved } = await mergeShop(old.id, kept.id)
+    const { row, move } = await mergeShop(old.id, kept.id)
     await addShop('BEREKET')
 
-    await expect(restoreShop(row, moved)).rejects.toThrow(NameTakenError)
+    await expect(restoreShop(row, move)).rejects.toThrow(NameTakenError)
     expect(await shopOf(onOld)).toBe(kept.id)
   })
 })

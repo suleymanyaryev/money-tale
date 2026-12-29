@@ -48,6 +48,26 @@ async function saveRefused(refusal: Error, entry = wife, noun = 'person') {
   return user
 }
 
+const deleteButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+
+describe('Delete of an entry', () => {
+  it('is disabled for a used entry, and described by the reason', () => {
+    render(pane(wife, 'person'))
+
+    const reason = screen.getByText('Cannot be deleted while it has transactions.')
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBe(reason.id)
+  })
+
+  it('is not disabled for an entry that nothing uses, which has no reason', () => {
+    render(pane(wedding, 'event'))
+
+    expect(deleteButton().disabled).toBe(false)
+    expect(deleteButton().getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+})
+
 describe('an entry form that is refused', () => {
   it('shows a used name at the name field, and keeps the typed text', async () => {
     await saveRefused(new NameTakenError('Another person already has this name.'))

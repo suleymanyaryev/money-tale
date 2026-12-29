@@ -1,14 +1,16 @@
 import { useStorage } from '../stores/storage'
 
+const notePersisted = (persisted: boolean) => useStorage.setState({ persisted })
+
 export async function requestPersistentStorage() {
   const storage = navigator.storage
   if (!storage?.persist) {
-    return useStorage.setState({ persisted: false })
+    return notePersisted(false)
   }
   try {
-    useStorage.setState({ persisted: (await storage.persisted()) || (await storage.persist()) })
+    notePersisted((await storage.persisted()) || (await storage.persist()))
   } catch (error) {
     console.error('Could not ask for persistent storage', error)
-    useStorage.setState({ persisted: false })
+    notePersisted(false)
   }
 }

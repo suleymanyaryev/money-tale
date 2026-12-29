@@ -34,9 +34,9 @@ A feature is one folder in `src/features`. Today there are twelve, and they are 
 | Feature | Holds |
 |---|---|
 | `profiles` | The screens before a profile is open (the profile choice and the new profile screen), opening a profile, **Exit** with its message to the other tabs, the open profile's name and its group of Settings, the list of profiles that the browser keeps outside every database, and its rules |
-| `theme` | Light and dark theme: the choice, applying it and saving it |
-| `pwa` | The service worker, the update prompt, persistent storage and the command that asks for it again |
-| `settings` | The settings page, which mounts sections from other features |
+| `theme` | Light and dark theme: the choice, applying it and saving it, its commands, and the Theme group of Settings |
+| `pwa` | The service worker, the update prompt, persistent storage, the commands that ask for it again and that update the app, and the "Your data" and "App" groups of Settings |
+| `settings` | The settings page, which mounts the groups that `currencies`, `theme`, `backup`, `pwa` and `profiles` build, and itself only the row of the keyboard shortcuts. It gives the group of `pwa` the date the data was first stored: `main.tsx` imports `pwa`, so `pwa` may not read the database |
 | `backup` | The backup file, "Back up now" and "Restore a backup": the Backup group of Settings, the restore dialog with the password of a protected backup, checking a chosen file, the two commands, the offer of a backup, the reminder line with its days, "Restore a backup" for the first start screen, and the automatic backup of the desktop app, into a folder of each profile, which the root route mounts above that screen, with the message of its failure, which the app shell mounts |
 | `transactions` | The Transactions page: day cards with the list by keyboard, the search line and the advanced search over the same filters (in the URL), with the matches in place of the month and their CSV file, the selection of many with its sum and the form that changes them all, the add pane (date, grid of what was just entered with quantities and prices, quick line, what it reads and the last price hint), receipts (the slip with the header, total check and discount), transfers as one row with their fee and the offer of their rate, the details pane, and the transaction commands |
 | `wallets` | The Wallets page: list, total, the totals of the debts, form, counting, moving, archiving and deleting, and the wallet commands |
@@ -60,14 +60,17 @@ Every feature uses the same folders. A folder exists only when it has a file.
 Two files sit at the feature root:
 
 - `index.ts` is the public face of the feature. It exports only what other code needs.
-- `commands.ts` registers the feature's keyboard commands, when it has any.
+- `commands.ts` holds every command of the feature, when it has any, in a hook named `use<Folder>Commands`, such as `useWalletsCommands`, which the app shell mounts. A hook for a screen that stands outside the shell says which it is for: `useProfileChoiceCommands` is named for its screen, and `useExitKey` for the one key that a screen in place of the shell keeps. A command that presses a button of one part of a page is listed there with `onlyListed`, and the button registers it with `useButtonCommand`.
+
+Every feature with a part on Settings exports it as a component from its `index.ts`. The settings page mounts these and reads no feature's store.
 
 ### Rules inside a feature
 
 - Imports go one way: `pages` → `components` → `hooks` → `utils` → `stores` → `logic`. A file may import from its own folder or from folders to the right of it.
 - `logic` is pure: no React, no `@/db`, no stores, no browser APIs. It imports only `shared` and other files in its own `logic` folder.
-- `stores` may not import `@/db`. A store file contains only the store. The functions that change it live in `utils`.
+- `stores` may not import `@/db`. A store file contains only the store. A change to it that is written in more than one place is one named function in `utils`.
 - `pages`, `components`, `hooks` and `utils` may import `@/db`.
+- Why the chosen row of a list with a pane cannot be deleted is one pure function, `whyNotDelete`, in `logic`. The Delete button, the reason under it and the command all read it.
 - There is no global store and there are no slices.
 - Imports inside a feature are relative. Imports across a border use `@/`.
 - A file inside a feature never imports its own feature's `index.ts`. It imports the file it needs directly.
@@ -78,7 +81,7 @@ Two files sit at the feature root:
 Code outside `features/<name>` imports only `features/<name>/index.ts`:
 
 ```ts
-import { useThemeChoice } from '@/features/theme'
+import { ThemeSettings } from '@/features/theme'
 ```
 
 Features may import each other this way. There are no cycles.
@@ -137,7 +140,7 @@ Milestone 2 added wallets, and milestone 9 the count and the totals of the debts
 ```
 src/
   db/
-    wallets.ts                  SQL: walletsQuery, saveWallet, moveWallet, countWallet, archiveWallet, deleteWallet
+    wallets.ts                  SQL: walletsQuery, walletUsesQuery, saveWallet, moveWallet, countWallet, archiveWallet, deleteWallet
   shared/
     money/
       currencies.ts             the seven currencies
@@ -149,7 +152,7 @@ src/
       amount-text.ts            an amount with its sign and its currency, for reading
   features/
     wallets/
-      index.ts                  exports WalletsPage, useWalletCommands, and the totals and MissingRates for other pages
+      index.ts                  exports WalletsPage, useWalletsCommands, and the totals and MissingRates for other pages
       commands.ts               new wallet, count, move, archive, delete: the wallet commands
       pages/
         wallets-page.tsx        the list in pane 1 and the form in pane 2, mounted by routes/wallets.tsx
@@ -168,8 +171,11 @@ src/
         wallet-form.tsx         the form of one wallet, with its state
         wallet-action-bar.tsx   move, archive and delete
         wallet-pane.stories.tsx  several visual states, so it has stories
+      hooks/
+        use-wallet-uses.ts      what uses the chosen wallet, for its Delete and the command
       utils/
         wallet-actions.ts       count, move, archive, bring back and delete, reporting in the Undo message
+        choose-wallet.ts        chooses the wallet of the pane, the empty form, or none
         focus-wallet.ts         puts the keyboard on a wallet's row
         request-count.ts        asks for the count form
       stores/
@@ -180,6 +186,8 @@ src/
         read-count.ts           reads the counted amount: it and its difference, or a reason
         debt-totals.ts          the two totals of the debts and the currencies left out
         wallet-total.ts         the total, each wallet's value and the currencies left out
+        wallet-moves.ts         whether a wallet can move up or down
+        wallet-uses.ts          why a wallet cannot be deleted
 ```
 
 How the pieces connect:

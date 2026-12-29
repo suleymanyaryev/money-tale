@@ -13,6 +13,7 @@ import {
   kindTitles,
   type CategoryKind,
   type CategoryRow,
+  type CategoryUses,
   type TreeRow,
 } from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
@@ -28,6 +29,8 @@ export interface CategoryFormProps {
   kind: CategoryKind
   /** The group a new category starts in. */
   parentId?: string
+  /** Of the category, undefined until the database has answered. */
+  uses: CategoryUses | undefined
   onArchive: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
   onMerge: (keepId: string) => void
@@ -39,6 +42,7 @@ export function CategoryForm({
   categories,
   kind,
   parentId = '',
+  uses,
   onArchive,
   onSave,
   onMerge,
@@ -46,7 +50,7 @@ export function CategoryForm({
 }: CategoryFormProps) {
   const stored: CategoryValues = {
     name: category?.name ?? '',
-    parentId: category ? (category.parent_id ?? '') : parentId,
+    parentId: category ? (category.parentId ?? '') : parentId,
     kind: category?.kind ?? kind,
     icon: category?.icon ?? 'tag',
     color: category?.color ?? 'slate',
@@ -70,7 +74,7 @@ export function CategoryForm({
 
   const parent = categories.find(({ id }) => id === chosenParentId)
   const hasChildren =
-    category !== undefined && categories.some(({ parent_id }) => parent_id === category.id)
+    category !== undefined && categories.some(({ parentId }) => parentId === category.id)
   const reasonId = useId()
   // A child is shown in its parent's colour.
   const shownColor = parent?.color ?? color
@@ -140,7 +144,7 @@ export function CategoryForm({
           </p>
         ) : (
           <>
-            {!category?.parent_id && (
+            {!category?.parentId && (
               <fieldset className="flex gap-5">
                 <legend className="mb-1">Kind</legend>
                 {categoryKinds.map((groupKind) => (
@@ -176,6 +180,7 @@ export function CategoryForm({
         <CategoryActionBar
           category={category}
           categories={categories}
+          uses={uses}
           onArchive={onArchive}
           onMerge={onMerge}
           onDelete={onDelete}

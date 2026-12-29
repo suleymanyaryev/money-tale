@@ -3,11 +3,11 @@ import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
-import { useList } from '../stores/list'
 import { returnToEntered } from './entered-actions'
 import { noteRowsEntered } from './entering-visit'
 import { setReceiptUnfolded, unfoldOpenReceipt } from './fold-receipt'
 import { leaveSelectedRow } from './grid-selection'
+import { showCurrentMonth } from './list-view'
 import { returnLine } from './receipt-actions'
 
 export async function takeOut(id: string, inAddPane: boolean) {
@@ -37,7 +37,7 @@ export async function addIn(id: string) {
     useEntered.setState(({ ids }) => ({ ids: ids.filter((other) => other !== id) }))
     unfoldOpenReceipt()
     // The list follows the date of the receipt, which the line has now.
-    useList.setState({ month: undefined })
+    showCurrentMonth()
     showMessage('Added to the receipt.', () =>
       undo(async () => {
         await undoAddToReceipt(added)

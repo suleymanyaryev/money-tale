@@ -41,5 +41,5 @@ export const mergePerson = (mergedId: string, keepId: string) =>
 
 export const deletePerson = (id: string) => deleteNamed(people, id)
 
-export const restorePerson = (row: Database['people'], moved?: LinkedMove) =>
-  restoreLinked(people, row, moved)
+export const restorePerson = (row: Database['people'], move?: LinkedMove) =>
+  restoreLinked(people, row, move)

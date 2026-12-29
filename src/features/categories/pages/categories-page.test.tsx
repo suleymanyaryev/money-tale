@@ -5,15 +5,24 @@ import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
-import { useCategoryCommands } from '../commands'
+import { useCategoriesCommands } from '../commands'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
 import { CategoriesPage } from './categories-page'
 import { offered, pick, shownIn } from '@/shared/ui/test-pick'
 
 // The live query needs the real database, which cannot start under test.
-const stored = vi.hoisted(() => ({ categories: undefined as unknown[] | undefined }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.categories }))
+const stored = vi.hoisted(() => ({
+  categories: undefined as unknown[] | undefined,
+  uses: { hasTransactions: 0 },
+}))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => stored.categories,
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && [stored.uses],
+    isCurrent: true,
+  }),
+}))
 const saveCategory = vi.hoisted(() => vi.fn())
 const archiveCategory = vi.hoisted(() => vi.fn<(id: string) => Promise<string[]>>())
 const unarchiveCategories = vi.hoisted(() => vi.fn<(ids: string[]) => Promise<void>>())
@@ -23,6 +32,7 @@ const deleteCategory = vi.hoisted(() => vi.fn())
 const restoreCategory = vi.hoisted(() => vi.fn())
 vi.mock('@/db/categories', () => ({
   categoriesQuery: {},
+  categoryUsesQuery: () => ({}),
   saveCategory,
   archiveCategory,
   unarchiveCategories,
@@ -49,14 +59,14 @@ const top = (id: string, name: string, color: CategoryRow['color'], extra = {}):
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'tag',
   color,
   archived: 0,
   ...extra,
 })
 const child = (id: string, name: string, parent: string, extra = {}): CategoryRow =>
-  top(id, name, null, { parent_id: parent, ...extra })
+  top(id, name, null, { parentId: parent, ...extra })
 
 const food = top('food', 'Food', 'green')
 const home = top('home', 'Home', 'amber')
@@ -72,6 +82,7 @@ beforeEach(() => {
     child('salary', 'Salary', 'income', { kind: 'income' }),
   ]
   useChosenCategory.setState({ chosen: undefined, tab: 'expense', newParent: undefined })
+  stored.uses = { hasTransactions: 0 }
   saveCategory.mockReset().mockResolvedValue({ id: 'saved', kind: 'expense' })
   archiveCategory.mockReset().mockResolvedValue(['food', 'bread'])
   unarchiveCategories.mockReset().mockResolvedValue()
@@ -454,7 +465,7 @@ describe('moving a category', () => {
     render(<CategoriesPage />)
     await user.click(screen.getByRole('button', { name: 'Food' }))
     expect(parentField().disabled).toBe(true)
-    const reason = within(pane()).getByText(/has categories under it/)
+    const reason = within(pane()).getByText(/has categories under it, so it cannot go under/)
     expect(parentField().getAttribute('aria-describedby')).toBe(reason.id)
     await user.click(within(pane()).getByRole('button', { name: 'Save' }))
     expect(saveCategory).toHaveBeenCalledWith(
@@ -501,22 +512,45 @@ describe('deleting', () => {
     expect(restoreCategory).toHaveBeenCalledWith(storedBread())
   })
 
-  it('says why a category with children is not deleted and keeps it chosen', async () => {
-    deleteCategory.mockRejectedValue(
-      new IntegrityError('“Food” has children. Move or delete its children first.'),
-    )
+  it('says at the bottom why, when the database refuses what this tab has not heard of', async () => {
+    const reason = '“Bread” has transactions. Merge it into another category first.'
+    deleteCategory.mockRejectedValue(new IntegrityError(reason))
     const user = userEvent.setup()
     render(<CategoriesPage />)
-    await user.click(screen.getByRole('button', { name: 'Food' }))
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
     await user.click(within(pane()).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() =>
-      expect(useUndoStore.getState().message).toEqual({
-        text: '“Food” has children. Move or delete its children first.',
-        action: undefined,
-      }),
+      expect(useUndoStore.getState().message).toEqual({ text: reason, action: undefined }),
     )
-    expect(useChosenCategory.getState().chosen).toBe('food')
+    expect(useChosenCategory.getState().chosen).toBe('bread')
+  })
+
+  it('has a live Delete once the last transaction is gone, without choosing the category again', async () => {
+    stored.uses = { hasTransactions: 1 }
+    const user = userEvent.setup()
+    const { rerender } = render(<CategoriesPage />)
+    await user.click(screen.getByRole('button', { name: 'Bread' }))
+    expect(within(pane()).getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true)
+
+    stored.uses = { hasTransactions: 0 }
+    rerender(<CategoriesPage />)
+    expect(within(pane()).getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', false)
+    expect(within(pane()).queryByText(/Cannot be deleted/)).toBeNull()
+  })
+
+  it('keeps the key on the dimmed Delete of a used category, and prefix x does nothing', async () => {
+    stored.uses = { hasTransactions: 1 }
+    useChosenCategory.setState({ chosen: 'bread' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    const button = screen.getByRole('button', { name: 'Delete' })
+    expect(button).toHaveProperty('disabled', true)
+    expect(button.textContent.trim()).toBe('Delete X')
+    await user.keyboard('x')
+    expect(deleteCategory).not.toHaveBeenCalled()
   })
 
   it('says it could not delete when something else fails', async () => {
@@ -685,7 +719,7 @@ describe('"Merge into"', () => {
 })
 
 function WithCommands() {
-  useCategoryCommands()
+  useCategoriesCommands()
   usePaneCommands()
   useShortcutListener('/categories')
   return <CategoriesPage />

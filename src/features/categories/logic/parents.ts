@@ -9,7 +9,7 @@ export function parentChoices(
     .map((groupKind) => ({
       kind: groupKind,
       parents: categoryTree(rows, groupKind).shown.filter(
-        ({ id, parent_id }) => !parent_id && id !== exceptId,
+        ({ id, parentId }) => !parentId && id !== exceptId,
       ),
     }))
     .filter(({ parents }) => parents.length > 0)
@@ -25,5 +25,5 @@ export function newCategoryParent(
     return openParent
   }
   const chosen = rows.find(({ id }) => id === chosenId)
-  return chosen && !chosen.archived ? (chosen.parent_id ?? chosen.id) : undefined
+  return chosen && !chosen.archived ? (chosen.parentId ?? chosen.id) : undefined
 }

@@ -3,6 +3,7 @@ import { extended, selectedOf, toggled } from '../logic/selection'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusListBox } from './focus-list'
+import { closePhonePane, closeSearchForm } from './list-view'
 
 export function selectIds(ids: string[]) {
   useSelection.setState(({ selecting }) => ({
@@ -11,7 +12,7 @@ export function selectIds(ids: string[]) {
     selecting: selecting || ids.length > 0,
   }))
   // The form would cover what is selected.
-  useList.setState({ searchFormOpen: false })
+  closeSearchForm()
 }
 
 export const toggleSelected = (ids: string[]) =>
@@ -33,7 +34,7 @@ export function bringSelectionBack(ids: string[], putBack: string[]) {
   const back = new Set(putBack)
   selectIds(ids.filter((id) => !back.has(id)))
   useSelection.setState({ awaited: ids.filter((id) => back.has(id)), selecting: true })
-  useList.setState({ paneOpen: false })
+  closePhonePane()
 }
 
 export const dropSelection = () => useSelection.setState({ ids: [], awaited: [], selecting: false })
@@ -56,7 +57,7 @@ export const leaveList = () =>
 /** On a phone the pane that showed the selection is over the list. */
 export function leaveSelection() {
   dropSelection()
-  useList.setState({ paneOpen: false })
+  closePhonePane()
 }
 
 /** The button that was tapped goes, and the list keeps the keyboard. */
@@ -88,7 +89,7 @@ export function askForChange() {
 export function askForAll() {
   // First, as an edited field keeps its text when the keyboard leaves it.
   focusListBox()
-  useList.setState({ paneOpen: false })
+  closePhonePane()
   useSelection.setState({ allAsked: true })
 }
 
@@ -98,7 +99,7 @@ export const focusSelection = (pane: HTMLElement) =>
 /** From a row. The advanced search may still cover the selection, and then this only shows it. */
 export function enterSelection() {
   if (useList.getState().searchFormOpen) {
-    useList.setState({ searchFormOpen: false })
+    closeSearchForm()
   } else {
     moveToPane(2)
   }

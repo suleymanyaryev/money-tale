@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   archiveCategory,
   bringCategoryBack,
+  categoriesQuery,
   deleteCategory,
   mergeCategory,
   restoreCategory,
   saveCategory,
   unarchiveCategories,
   type CategoryDraft,
+  categoryUsesQuery,
 } from './categories'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
@@ -57,6 +59,23 @@ const archive = (id: string) => tx.execute('UPDATE categories SET archived = 1 W
 
 beforeEach(() => {
   tx = testDb()
+})
+
+describe('reading categories', () => {
+  it('gives the parent of each as parentId', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    const { sql, parameters } = categoriesQuery.compile()
+
+    const rows = await tx.getAll<{ id: string; parentId: string | null }>(sql, [...parameters])
+
+    expect(rows.map(({ id, parentId }) => ({ id, parentId }))).toEqual(
+      expect.arrayContaining([
+        { id: food, parentId: null },
+        { id: bread, parentId: food },
+      ]),
+    )
+  })
 })
 
 describe('adding a top-level category', () => {
@@ -894,4 +913,21 @@ describe('the built-in categories', () => {
       expect(await read(pets)).toMatchObject({ name })
     },
   )
+})
+
+const usesOf = (id: string) => {
+  const { sql, parameters } = categoryUsesQuery(id).compile()
+  return tx.getAll(sql, [...parameters])
+}
+
+describe('the uses of one category', () => {
+  it('tells its transactions from those of other categories', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const home = await add('Home')
+    await addTransaction(food)
+
+    expect(await usesOf(home)).toEqual([{ hasTransactions: 0 }])
+    expect(await usesOf(food)).toEqual([{ hasTransactions: 1 }])
+  })
 })

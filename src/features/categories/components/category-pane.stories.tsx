@@ -9,7 +9,7 @@ const food: TreeRow = {
   id: 'food',
   name: 'Food',
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'utensils',
   color: 'green',
   archived: 0,
@@ -18,7 +18,7 @@ const bread: TreeRow = {
   ...food,
   id: 'bread',
   name: 'Bread',
-  parent_id: 'food',
+  parentId: 'food',
   icon: 'croissant',
 }
 const income: CategoryRow = { ...food, id: 'income', name: 'Income', kind: 'income', color: 'teal' }
@@ -34,6 +34,7 @@ const meta = preview.meta({
   args: {
     categories,
     kind: 'expense',
+    uses: { hasTransactions: 0 },
     onSave: fn(async () => {}),
     onArchive: fn(),
     onMerge: fn(),
@@ -49,6 +50,8 @@ export const NewInAGroup = meta.story({ args: { parentId: 'food' } })
 export const ParentWithChildren = meta.story({ args: { category: food } })
 
 export const Child = meta.story({ args: { category: bread } })
+
+export const Used = meta.story({ args: { category: bread, uses: { hasTransactions: 1 } } })
 
 export const Merging = meta.story({
   args: { category: bread },

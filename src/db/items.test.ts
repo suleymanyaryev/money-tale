@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addItem, deleteItem, mergeItem, restoreItem, saveItem } from './items'
+import { addItem, deleteItem, itemUsesQuery, mergeItem, restoreItem, saveItem } from './items'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
@@ -108,6 +108,25 @@ describe('changing an item', () => {
     const { id } = await addItem('Potato')
     await expect(saveItem({ id, name: '  ', parentId: null })).rejects.toThrow('needs a name')
     expect(await read(id)).toMatchObject({ name: 'Potato' })
+  })
+
+  it('refuses _ in a name, with the words of adding', async () => {
+    const { id } = await addItem('Bread')
+    await expect(saveItem({ id, name: 'white_bread', parentId: null })).rejects.toThrow(
+      'An item name cannot have _ in it. Use a space.',
+    )
+    expect(await read(id)).toMatchObject({ name: 'Bread' })
+  })
+
+  it('refuses a stored name that has _, also when only the parent changes', async () => {
+    const parent = await addItem('Cheese')
+    const { id } = await addItem('Bread')
+    await tx.execute("UPDATE items SET name = 'white_bread' WHERE id = ?", [id])
+
+    await expect(saveItem({ id, name: 'white_bread', parentId: parent.id })).rejects.toThrow(
+      'An item name cannot have _ in it. Use a space.',
+    )
+    expect(await read(id)).toMatchObject({ name: 'white_bread', parent_id: null })
   })
 
   it('refuses a name another item has, in any case and alphabet', async () => {
@@ -340,5 +359,24 @@ describe('deleting an item', () => {
     const potato = await addItem('Potato')
     await restoreItem(await deleteItem(potato.id))
     expect(await read(potato.id)).toEqual(potato)
+  })
+})
+
+const usesOf = (id: string) => {
+  const { sql, parameters } = itemUsesQuery(id).compile()
+  return tx.getAll(sql, [...parameters])
+}
+
+describe('the uses of one item', () => {
+  it('tells its transactions and its products from those of other items', async () => {
+    const potato = await addItem('Potato')
+    const apple = await addItem('Apple')
+    await addTransaction(apple.id)
+    await tx.execute("INSERT INTO products (id, item_id, name) VALUES ('lays', ?, 'Lays')", [
+      apple.id,
+    ])
+
+    expect(await usesOf(potato.id)).toEqual([{ hasTransactions: 0, hasProducts: 0 }])
+    expect(await usesOf(apple.id)).toEqual([{ hasTransactions: 1, hasProducts: 1 }])
   })
 })

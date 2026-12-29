@@ -19,16 +19,14 @@ interface TopRowProps {
   date: string
   /** Where a new transaction or receipt goes. The total is in its currency. */
   walletId: string
-  /** The entered rows that are saved. */
-  rows: GridRow[]
+  /** The entered rows that are saved. Undefined until they are read. */
+  rows: GridRow[] | undefined
 }
 
 const arrowClass =
   'grid size-11 place-items-center rounded-ui border border-field bg-surface hover:bg-tint lg:size-8'
 
-export function TopRow({ wallets, date, walletId, rows }: TopRowProps) {
-  useTakeFocus('top-row', topDateId)
-  const wallet = wallets.find(({ id }) => id === walletId)!
+function totalText(rows: GridRow[], wallets: TopRowProps['wallets'], currency: CurrencyCode) {
   // As in the totals of the list, a debt is no spending, and of a transfer only the fee is.
   const outRows = rows.flatMap((row) => {
     if (row.transfer) {
@@ -40,15 +38,21 @@ export function TopRow({ wallets, date, walletId, rows }: TopRowProps) {
     return row.amount! < 0 || row.refund ? row : []
   })
   const sameCurrency = outRows.filter(
-    (row) => wallets.find(({ id }) => id === row.walletId)?.currency === wallet.currency,
+    (row) => wallets.find(({ id }) => id === row.walletId)?.currency === currency,
   )
   const out = sameCurrency.reduce((sum, row) => sum - row.amount!, 0)
   const left = outRows.length - sameCurrency.length
-  const total = [
+  return [
     `${rows.length} entered`,
-    `${minusOnlyAmount(out, wallet.currency)} out`,
+    `${minusOnlyAmount(out, currency)} out`,
     ...(left > 0 ? [`${left} in another currency`] : []),
   ].join(' · ')
+}
+
+export function TopRow({ wallets, date, walletId, rows }: TopRowProps) {
+  useTakeFocus('top-row', topDateId)
+  const wallet = wallets.find(({ id }) => id === walletId)!
+  const total = rows && totalText(rows, wallets, wallet.currency)
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3">
@@ -80,7 +84,13 @@ export function TopRow({ wallets, date, walletId, rows }: TopRowProps) {
       </div>
       <div className="flex min-w-0 items-center gap-x-3">
         <span className="min-w-0 tabular-nums">
-          <span>{wallet.name}</span> · <span>{total}</span>
+          <span>{wallet.name}</span>
+          {total && (
+            <>
+              {' '}
+              · <span>{total}</span>
+            </>
+          )}
         </span>
         <Button onClick={clearEntered}>
           Clear <Kbd shortcut="alt+c" />

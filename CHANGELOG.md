@@ -26,6 +26,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - A screen reader says why a value was refused as soon as the reason appears.
 - "Merge into" on categories, items and the Lists page has a Cancel button, and Escape closes it. It also closes when you choose another row or leave the page.
 - While a backup is being restored, the dialog says "Restoring…" and its buttons are dimmed.
+- Delete is dimmed on an item, a wallet, a category or an entry of the Lists page that cannot be deleted, and the reason stands under the buttons. Before, Delete was hidden on Lists, and elsewhere it was refused only after you pressed it.
+- The palette no longer offers "Move wallet up" or "Move wallet down" when the wallet cannot move.
 
 ### Fixed
 
@@ -37,6 +39,9 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - Enter in "Merge into" on a category no longer saves the category, and picking there no longer clears the reason a save was refused.
 - When you change many transactions at once, the first Escape goes back to the list when no suggestions show. Before, it did nothing.
 - In Chrome, confirming text from an input method, such as Japanese, no longer takes a suggestion or saves the line.
+- "New wallet" in the palette works from every page. Before, it did nothing outside Wallets.
+- "Clear entered", "Date back" and "Date forward" in the palette open Transactions first. Before, they changed the add pane where you could not see it.
+- An item can no longer be renamed to a name with `_`, which was already refused when adding one.
 
 ## [0.2.1] - 2026-12-28
 

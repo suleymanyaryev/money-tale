@@ -39,5 +39,5 @@ export const mergeShop = (mergedId: string, keepId: string) =>
 
 export const deleteShop = (id: string) => deleteNamed(shops, id)
 
-export const restoreShop = (row: Database['shops'], moved?: ColumnMove) =>
-  restoreOnColumn(shops, row, moved)
+export const restoreShop = (row: Database['shops'], move?: ColumnMove) =>
+  restoreOnColumn(shops, row, move)

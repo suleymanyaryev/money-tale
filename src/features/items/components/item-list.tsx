@@ -5,6 +5,7 @@ import { ListRow } from '@/shared/panes/list-row'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { ProductCount } from './product-count'
+import { chooseItem } from '../utils/choose-item'
 
 interface ItemListProps {
   items: ItemRow[]
@@ -20,7 +21,7 @@ export function ItemList({ items, products }: ItemListProps) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = items[index]!
     if (event.key === 'Enter') {
-      enterRow(event, chosenId === id, () => useChosenItem.setState({ chosen: id }))
+      enterRow(event, chosenId === id, () => chooseItem(id))
       return
     }
     const next = arrowRow(event, items, index)
@@ -28,7 +29,7 @@ export function ItemList({ items, products }: ItemListProps) {
       return
     }
 
-    useChosenItem.setState({ chosen: next.id })
+    chooseItem(next.id)
     document.querySelector<HTMLElement>(`#item-${next.id}`)?.focus()
   }
 
@@ -46,7 +47,7 @@ export function ItemList({ items, products }: ItemListProps) {
             id={`item-${id}`}
             chosen={chosenId === id}
             tabbable={id === tabbableId}
-            onChoose={() => useChosenItem.setState({ chosen: id })}
+            onChoose={() => chooseItem(id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn('min-h-9 px-3', parentId ? 'pl-9' : 'min-h-11 font-semibold')}
           >

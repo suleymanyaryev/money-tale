@@ -2,7 +2,7 @@ import { editableAmount } from '@/shared/money/money'
 import { showMessage } from '@/shared/undo/undo-store'
 import { activeWalletsOf, type DebtWallet } from '../logic/active-wallets'
 import type { Balance } from '../logic/balance-words'
-import { useOpenForm } from '../stores/open-form'
+import { openDebtForm } from './debt-form'
 
 export function openSettle(personId: string, { currency, debt }: Balance, wallets: DebtWallet[]) {
   if (activeWalletsOf(currency, wallets).length === 0) {
@@ -12,8 +12,5 @@ export function openSettle(personId: string, { currency, debt }: Balance, wallet
     )
     return
   }
-  useOpenForm.setState(({ requests }) => ({
-    open: { form: 'settle', personId, currency },
-    requests: requests + 1,
-  }))
+  openDebtForm({ form: 'settle', personId, currency })
 }

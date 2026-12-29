@@ -4,6 +4,11 @@ import { continueWithTmt, createFirstProfile, expect, openMain, test } from './s
 
 const since = (page: Page) =>
   page.getByText('Stored on this device since').locator('xpath=following-sibling::span')
+/** The date comes a moment after its row. */
+async function sinceText(page: Page) {
+  await expect(since(page)).not.toBeEmpty()
+  return (await since(page).textContent())!
+}
 const html = (page: Page) => page.locator('html')
 
 /** Chooses a theme and waits until it is stored, not just shown. */
@@ -32,7 +37,7 @@ test('opens and saves with no connection', async ({ page, app }) => {
   await start(page, app.url)
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
-  const firstDate = await since(page).textContent()
+  const firstDate = await sinceText(page)
 
   await app.stop()
   await expect(fetch(app.url)).rejects.toThrow()
@@ -42,7 +47,7 @@ test('opens and saves with no connection', async ({ page, app }) => {
   await page.keyboard.press('Control+b')
   await page.keyboard.press('s')
   await expect(page.getByLabel('Dark')).toBeChecked()
-  await expect(since(page)).toHaveText(firstDate!)
+  await expect(since(page)).toHaveText(firstDate)
 
   await chooseTheme(page, 'Light')
   await page.reload()
@@ -59,7 +64,7 @@ test('keeps data after the browser restarts', async ({ browserName, playwright, 
   await start(page, app.url)
   await openSettings(page, app.url)
   await chooseTheme(page, 'Dark')
-  const firstDate = await since(page).textContent()
+  const firstDate = await sinceText(page)
   await context.close()
 
   await app.stop()
@@ -68,7 +73,7 @@ test('keeps data after the browser restarts', async ({ browserName, playwright, 
   await page.goto(`${app.url}/settings`)
   await openMain(page)
   await expect(page.getByLabel('Dark')).toBeChecked()
-  await expect(since(page)).toHaveText(firstDate!)
+  await expect(since(page)).toHaveText(firstDate)
   await context.close()
 })
 
@@ -116,7 +121,7 @@ test('shares changes between open tabs', async ({ page, context, app }) => {
   await expect(html(other)).toHaveAttribute('data-theme', 'dark')
   await chooseTheme(other, 'Light')
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
-  await expect(since(other)).toHaveText((await since(page).textContent())!)
+  await expect(since(other)).toHaveText(await sinceText(page))
 })
 
 test('works by keyboard alone', async ({ page, app }) => {

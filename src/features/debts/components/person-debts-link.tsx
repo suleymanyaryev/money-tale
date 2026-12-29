@@ -5,7 +5,7 @@ import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { balanceWords } from '../logic/balance-words'
 import { personDebtsKey } from '../logic/person-debts-key'
-import { useChosenPerson } from '../stores/chosen-person'
+import { choosePerson } from '../utils/choose-person'
 
 /** For the pane of a person on another page. Nothing for a person with no debt transaction. */
 export function PersonDebtsLink({ personId }: { personId: string }) {
@@ -22,7 +22,7 @@ export function PersonDebtsLink({ personId }: { personId: string }) {
     <Link
       ref={ref}
       to="/debts"
-      onClick={() => useChosenPerson.setState({ chosen: personId })}
+      onClick={() => choosePerson(personId)}
       className="relative grid gap-0.5 rounded-xl border border-edge bg-surface px-3 py-2 text-sm text-anchor tabular-nums underline"
     >
       {balances.length === 0

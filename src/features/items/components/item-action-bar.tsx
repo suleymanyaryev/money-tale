@@ -1,20 +1,27 @@
 import { GitMerge, Trash2 } from 'lucide-react'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { MergeInto } from '@/shared/panes/merge-into'
 import { requestMerge } from '@/shared/panes/merge-request'
 import { Button } from '@/shared/ui/button'
-import { mergeChoices, type ItemRow } from '../logic/item-tree'
+import { mergeChoices, whyNotDelete, type ItemRow, type ItemUses } from '../logic/item-tree'
+import { useFocusedProduct } from '../stores/focused-product'
 
 interface ItemActionBarProps {
   item: ItemRow
   items: ItemRow[]
+  /** Undefined until the database has answered. */
+  uses: ItemUses | undefined
   onMerge: (keepId: string) => void
   onDelete: () => void
 }
 
-export function ItemActionBar({ item, items, onMerge, onDelete }: ItemActionBarProps) {
+export function ItemActionBar({ item, items, uses, onMerge, onDelete }: ItemActionBarProps) {
   const mergeRef = useRef<HTMLButtonElement>(null)
+  const reasonId = useId()
+  const keptBecause = uses && whyNotDelete(item, items, uses)
+  // The key is the product's then.
+  const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
 
   return (
     <div className="grid gap-3 border-t border-edge pt-5">
@@ -22,10 +29,20 @@ export function ItemActionBar({ item, items, onMerge, onDelete }: ItemActionBarP
         <Button ref={mergeRef} onClick={() => requestMerge(item.id)}>
           <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-item" />
         </Button>
-        <Button onClick={onDelete}>
-          <Trash2 size={14} aria-hidden /> Delete <KeyPill command="delete-item" />
+        <Button
+          disabled={!uses || keptBecause !== undefined}
+          aria-describedby={keptBecause && reasonId}
+          onClick={onDelete}
+        >
+          <Trash2 size={14} aria-hidden /> Delete{' '}
+          <KeyPill command="delete-item" keptWhileUnusable={!inProductRow} />
         </Button>
       </div>
+      {keptBecause && (
+        <p id={reasonId} className="text-sm text-muted">
+          {keptBecause}
+        </p>
+      )}
       <MergeInto
         rowId={item.id}
         placeholder="Choose an item"

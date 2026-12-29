@@ -5,7 +5,11 @@ import { WalletPane } from './wallet-pane'
 
 const meta = preview.meta({
   component: WalletPane,
-  args: { mainCurrency: 'TMT', onSave: fn(async () => {}) },
+  args: {
+    mainCurrency: 'TMT',
+    uses: { hasTransactions: 0, inHeader: 0 },
+    onSave: fn(async () => {}),
+  },
   parameters: { layout: 'padded' },
 })
 
@@ -14,6 +18,15 @@ export const New = meta.story()
 export const Existing = meta.story({
   args: {
     wallet: { name: 'Home Balance', currency: 'USD', openingBalance: 500_000, balance: 650_000 },
+    canMoveUp: true,
+    canMoveDown: true,
+  },
+})
+
+export const Used = meta.story({
+  args: {
+    wallet: { name: 'Home Balance', currency: 'USD', openingBalance: 500_000, balance: 650_000 },
+    uses: { hasTransactions: 1, inHeader: 0 },
     canMoveUp: true,
     canMoveDown: true,
   },

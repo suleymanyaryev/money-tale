@@ -26,12 +26,12 @@ import type { Named } from '@/shared/names/named'
 import type { LastUsed } from '../logic/filled-by-name'
 import { useDetailsFields } from '../hooks/use-details-fields'
 import { useLastPrice } from '../hooks/use-last-price'
-import { useDetails } from '../stores/details'
 import { editCell, editStart, switchMark } from '../utils/edit-cell'
 import { continueReceipt } from '../utils/receipt-actions'
 import { DetailsFrame } from './details-frame'
 import { DetailsRow } from './details-row'
 import { isDebt } from '../logic/is-debt'
+import { editDetailsField } from '../utils/details-state'
 
 interface DetailsPaneProps {
   row: ListedTransaction
@@ -102,7 +102,7 @@ export function DetailsPane({
 
   function act(kind: 'edit' | 'switch') {
     if (kind === 'edit') {
-      useDetails.setState({ editing: editStart(saved, current as CellField, lists) })
+      editDetailsField(editStart(saved, current as CellField, lists))
     } else {
       void switchMark(saved, current as MarkField)
     }

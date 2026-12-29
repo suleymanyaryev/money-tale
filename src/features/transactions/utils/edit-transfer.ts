@@ -7,6 +7,7 @@ import { walletsOf, type Transfer, type TransferFieldChange } from '../logic/tra
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { sayAndMakeNewNames, foldedInMore, forgetRejected, keepOrReject, reject } from './edit-cell'
+import { noteKeeping } from './keep-edited-field'
 import { offerRate } from './offer-rate'
 
 type Lists = Parameters<typeof readTransferCell>[3] & Parameters<typeof transferCellText>[2]
@@ -21,7 +22,7 @@ export function editTransfer(transfer: Transfer, cell: TransferCell, end: CellEn
   const kept = keepTransfer(transfer, cell, end, lists)
   // The change of a transfer has other fields than that of a row, and nobody reads more than whether it was kept.
   const change = kept.then((isKept) => (isKept ? {} : undefined))
-  useGrid.setState({ keeping: { row: transferRow(transfer), change } })
+  noteKeeping(transferRow(transfer), change)
   return change
 }
 

@@ -7,7 +7,7 @@ const category = (
   kind: 'expense' | 'income' | null = 'expense',
   parentId: string | null = null,
   archived = 0,
-) => ({ id, name, kind, parent_id: parentId, archived })
+) => ({ id, name, kind, parentId, archived })
 
 const pathsOf = (categories: ReturnType<typeof category>[]) =>
   Object.fromEntries(withPaths(categories).map(({ id, path }) => [id, path]))

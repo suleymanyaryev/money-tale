@@ -6,7 +6,7 @@ const row = (id: string, name: string, extra: Partial<CategoryRow> = {}): Catego
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'tag',
   color: 'green',
   archived: 0,
@@ -16,10 +16,10 @@ const row = (id: string, name: string, extra: Partial<CategoryRow> = {}): Catego
 const rows = [
   row('home', 'Home'),
   row('food', 'Food'),
-  row('bread', 'Bread', { parent_id: 'food', color: null }),
+  row('bread', 'Bread', { parentId: 'food', color: null }),
   row('old', 'Old', { archived: 1 }),
   row('income', 'Income', { kind: 'income' }),
-  row('bonus', 'Bonus', { kind: 'income', parent_id: 'income', color: null }),
+  row('bonus', 'Bonus', { kind: 'income', parentId: 'income', color: null }),
 ]
 
 describe('the parents offered', () => {
@@ -40,7 +40,7 @@ describe('the parents offered', () => {
   })
 
   it('leave out a kind that has none', () => {
-    expect(parentChoices([row('bread', 'Bread', { parent_id: 'food', color: null })])).toEqual([])
+    expect(parentChoices([row('bread', 'Bread', { parentId: 'food', color: null })])).toEqual([])
   })
 })
 

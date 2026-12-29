@@ -17,6 +17,7 @@ import { CategoryList } from '../components/category-list'
 import { CategoryPane } from '../components/category-pane'
 import { CategoryTabs } from '../components/category-tabs'
 import { NoCategories } from '../components/no-categories'
+import { useCategoryUses } from '../hooks/use-category-uses'
 import { categoryTree } from '../logic/category-tree'
 import { ownCategories } from '../logic/own-categories'
 import { useChosenCategory } from '../stores/chosen-category'
@@ -27,10 +28,12 @@ import {
   mergeWithUndo,
 } from '../utils/category-actions'
 import { startNewCategory } from '../utils/start-new-category'
+import { chooseCategory } from '../utils/choose-category'
 
 export function CategoriesPage() {
   const stored = useLiveQuery(categoriesQuery)
   const { tab, chosen: chosenId, newParent } = useChosenCategory()
+  const uses = useCategoryUses(chosenId)
   if (!stored) {
     return null
   }
@@ -98,16 +101,14 @@ export function CategoriesPage() {
           >
             {paneShown ? (
               <>
-                <BackToList
-                  label="Categories"
-                  onClick={() => useChosenCategory.setState({ chosen: undefined })}
-                />
+                <BackToList label="Categories" onClick={() => chooseCategory(undefined)} />
                 <CategoryPane
                   key={category?.id ?? `new-${newParent}`}
                   category={category}
                   categories={categories}
                   kind={tab}
                   parentId={newParent}
+                  uses={uses}
                   onArchive={() => void archiveWithUndo(category!.id)}
                   onBringBack={() => void bringBack(category!.id)}
                   onMerge={mergeInto}

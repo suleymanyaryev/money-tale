@@ -31,6 +31,8 @@ export const Unused = meta.story({
   args: { entry: { id: 'wife', name: 'Wife', uses: 0, inHeader: 0 }, latest: [] },
 })
 
+export const LatestNotReadYet = meta.story({ args: { latest: undefined } })
+
 export const OnlyInTheHeaderOfAReceipt = meta.story({
   args: { entry: { id: 'wife', name: 'Wife', uses: 0, inHeader: 1 }, latest: [] },
 })

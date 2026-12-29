@@ -4,6 +4,7 @@ import { ListRow } from '@/shared/panes/list-row'
 import { balanceWords } from '../logic/balance-words'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
+import { choosePerson } from '../utils/choose-person'
 
 interface PersonRowProps {
   person: PersonWithDebts
@@ -20,7 +21,7 @@ export function PersonRow({ person: { id, name, balances }, tabbable, onKeyDown 
         id={`person-${id}`}
         chosen={chosen}
         tabbable={tabbable}
-        onChoose={() => useChosenPerson.setState({ chosen: id })}
+        onChoose={() => choosePerson(id)}
         onKeyDown={onKeyDown}
         className="min-h-13 gap-3 px-4 py-1.5"
       >

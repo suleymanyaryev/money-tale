@@ -10,6 +10,7 @@ import { sortEntries } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { useTabRow } from '../stores/tab-row'
 import { chooseEntry } from '../utils/choose-entry'
+import { forgetOpenedTab } from '../utils/forget-opened-tab'
 import type { List } from '../utils/lists'
 import { ChosenEntry } from './chosen-entry'
 import { EntryList } from './entry-list'
@@ -47,7 +48,7 @@ export function ListTab({ list }: ListTabProps) {
     const fromTabRow = useTabRow.getState().opening === list.to
     if (!fromTabRow) {
       // An empty list never takes the keyboard, which would forget the tab opened before this one.
-      useTabRow.setState({ opening: undefined })
+      forgetOpenedTab()
     }
     if (fromTabRow || shown.length === 0) {
       pane.querySelector<HTMLElement>('a[tabindex="0"]')?.focus()
@@ -71,7 +72,7 @@ export function ListTab({ list }: ListTabProps) {
         <ScrollArea
           role="region"
           aria-label={title}
-          onFocus={() => useTabRow.setState({ opening: undefined })}
+          onFocus={() => forgetOpenedTab()}
           className="flex-1"
           contentClassName="px-3.5 pb-3.5"
         >

@@ -4,8 +4,8 @@ import { addTransfer } from '@/db/transfers'
 import type { TransactionLine } from '../logic/read-ordinary-line'
 import type { TransferLine } from '../logic/read-transfer'
 import { useEntered } from '../stores/entered'
-import { useList } from '../stores/list'
 import { noteRowsEntered } from './entering-visit'
+import { showCurrentMonth } from './list-view'
 import { saveReceiptLine } from './save-receipt-line'
 
 const joinEntered = (id: string) => useEntered.setState(({ ids }) => ({ ids: [...ids, id] }))
@@ -22,5 +22,5 @@ export const enterLine = (line: TransactionLine | TransferLine, onReceipt: boole
       joinEntered(id)
     }
     noteRowsEntered()
-    useList.setState({ month: undefined })
+    showCurrentMonth()
   }, 'could not save the line')

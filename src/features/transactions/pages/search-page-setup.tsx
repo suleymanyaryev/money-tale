@@ -40,6 +40,8 @@ const stored = vi.hoisted(() => ({
   late: false,
   /** The search has had no answer at all. */
   unfound: false,
+  /** The fields of the filters of each search that was asked. */
+  asked: [] as string[],
   /** The rows to draw have not been read yet, though it is known which they are. */
   unread: false,
   /** Those read last, which stay until the next are. */
@@ -110,6 +112,7 @@ const isMatch =
 vi.mock('@/db/find', () => ({
   readCsvRows: stored.readCsvRows,
   findQuery: (filters: { field: string; value: string }[]) => () => {
+    stored.asked.push(filters.map(({ field }) => field).join(' '))
     if (stored.unfound) {
       return undefined
     }
@@ -218,7 +221,7 @@ vi.mock('@/db/categories', () => ({
       id,
       name,
       kind: 'expense',
-      parent_id: null,
+      parentId: null,
       icon: 'car',
       color: 'blue',
       archived,
@@ -298,6 +301,7 @@ export function setUpPage() {
   stored.late = false
   stored.settings = {}
   stored.unfound = false
+  stored.asked = []
   stored.unread = false
   stored.read = undefined
   stored.changeTransfer.mockReset()

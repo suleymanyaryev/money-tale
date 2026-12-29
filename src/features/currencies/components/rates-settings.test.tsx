@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
-import { useCurrencyCommands } from '../commands'
+import { useCurrenciesCommands } from '../commands'
 import { RatesSettings } from './rates-settings'
 
 // The live queries and the tables need the real database, which cannot start under test.
@@ -47,7 +47,7 @@ describe('the rates in Settings', () => {
 })
 
 function WithKeys() {
-  useCurrencyCommands()
+  useCurrenciesCommands()
   useShortcutListener('/settings')
   return <RatesSettings />
 }

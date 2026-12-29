@@ -3,10 +3,12 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { isMeasure, measures, whyNotUnitName } from '@/shared/quantity/quantity'
 import type { Named } from '@/shared/names/named'
 import { db, powerSync } from './database'
-import { assertExists, assertUnique } from './integrity'
+import { assertExists } from './integrity'
 import type { WriteTx } from './migrations'
-import { latestTransactions } from './named-lists'
+import { assertNameFree, latestTransactions } from './named-lists'
 import type { Database } from './schema'
+
+const unitNames = { table: 'units', noun: 'unit' } as const
 
 export const unitsQuery = db
   .selectFrom('units')
@@ -56,9 +58,9 @@ export const latestTransactionsOfUnitQuery = (unitId: string) =>
 
 /** Made only by choosing "Create unit …" in the suggestions. */
 export async function addUnit(name: string) {
-  const checked = checkedName(name)
+  const checked = checkedUnitName(name)
   return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, checked)
+    await assertNameFree(tx, unitNames, checked)
     const now = new Date().toISOString()
     const row: Database['units'] = {
       id: crypto.randomUUID(),
@@ -110,10 +112,10 @@ export async function assertUnitsExist(
 }
 
 export async function saveUnit({ id, name }: Named) {
-  const checked = checkedName(name)
+  const checked = checkedUnitName(name)
   await powerSync.writeTransaction(async (tx) => {
     await readCounted(tx, id)
-    await assertNameFree(tx, checked, id)
+    await assertNameFree(tx, unitNames, checked, id)
     await tx.execute('UPDATE units SET name = ?, updated_at = ? WHERE id = ?', [
       checked,
       new Date().toISOString(),
@@ -129,16 +131,16 @@ export async function mergeUnit(mergedId: string, keepId: string) {
     if (removed.id === kept.id) {
       throw new IntegrityError('A unit cannot be merged into itself.')
     }
-    const moved: UnitMove = { keptId: kept.id, ids: [] }
+    const move: UnitMove = { keptId: kept.id, ids: [] }
     for (const { table, column } of uses) {
       const rows = await tx.getAll<{ id: string }>(`SELECT id FROM ${table} WHERE ${column} = ?`, [
         removed.id,
       ])
-      moved.ids.push(rows.map(({ id }) => id))
+      move.ids.push(rows.map(({ id }) => id))
     }
-    await moveUses(tx, moved, removed.id, kept.id)
+    await moveUses(tx, move, removed.id, kept.id)
     await tx.execute('DELETE FROM units WHERE id = ?', [removed.id])
-    return { row: removed, moved }
+    return { row: removed, move }
   })
 }
 
@@ -157,15 +159,15 @@ export async function deleteUnit(id: string) {
 }
 
 /**
- * Refuses when the name is used again. After a merge, `moved` goes back to the row, except what no
+ * Refuses when the name is used again. After a merge, `move` goes back to the row, except what no
  * longer has the kept unit.
  */
-export async function restoreUnit(row: Database['units'], moved?: UnitMove) {
+export async function restoreUnit(row: Database['units'], move?: UnitMove) {
   await powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, row.name)
+    await assertNameFree(tx, unitNames, row.name)
     await insertRow(tx, row)
-    if (moved) {
-      await moveUses(tx, moved, moved.keptId, row.id)
+    if (move) {
+      await moveUses(tx, move, move.keptId, row.id)
     }
   })
 }
@@ -201,7 +203,7 @@ async function readCounted(tx: WriteTx, id: string) {
   return row
 }
 
-function checkedName(name: string) {
+function checkedUnitName(name: string) {
   const trimmed = name.trim()
   if (!trimmed) {
     throw new IntegrityError('A unit needs a name')
@@ -211,11 +213,4 @@ function checkedName(name: string) {
     throw new IntegrityError(refused)
   }
   return trimmed
-}
-
-async function assertNameFree(tx: WriteTx, name: string, exceptId?: string) {
-  await assertUnique(tx, 'units', 'name', name, {
-    exceptId,
-    message: 'Another unit already has this name.',
-  })
 }

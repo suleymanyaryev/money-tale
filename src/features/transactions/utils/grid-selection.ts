@@ -10,6 +10,8 @@ export function selectCell(rowId: string, col: number) {
 
 export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
 
+export const endGridEdit = () => useGrid.setState({ editing: undefined })
+
 export const topDateId = 'date-for-all'
 
 export function focusQuickLine(pane: HTMLElement) {

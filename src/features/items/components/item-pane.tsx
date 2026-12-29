@@ -7,12 +7,14 @@ import { Combobox } from '@/shared/ui/combobox'
 import { FieldError } from '@/shared/ui/field-error'
 import { TextField } from '@/shared/ui/text-field'
 import { checkItemForm, type ItemDraft, type ItemValues } from '../logic/item-form'
-import { parentChoices, type ItemRow } from '../logic/item-tree'
+import { parentChoices, type ItemRow, type ItemUses } from '../logic/item-tree'
 import { ItemActionBar } from './item-action-bar'
 
 interface ItemPaneProps {
   item: ItemRow
   items: ItemRow[]
+  /** Undefined until the database has answered. */
+  uses: ItemUses | undefined
   onSave: (draft: ItemDraft) => Promise<void>
   onMerge: (keepId: string) => void
   onDelete: () => void
@@ -21,7 +23,15 @@ interface ItemPaneProps {
 }
 
 /** Give it a new `key` for each item, so that the fields start again. */
-export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: ItemPaneProps) {
+export function ItemPane({
+  item,
+  items,
+  uses,
+  onSave,
+  onMerge,
+  onDelete,
+  children,
+}: ItemPaneProps) {
   const stored: ItemValues = { name: item.name, parentId: item.parentId ?? '' }
   const {
     register,
@@ -102,7 +112,7 @@ export function ItemPane({ item, items, onSave, onMerge, onDelete, children }: I
         </div>
       </form>
       {children}
-      <ItemActionBar item={item} items={items} onMerge={onMerge} onDelete={onDelete} />
+      <ItemActionBar item={item} items={items} uses={uses} onMerge={onMerge} onDelete={onDelete} />
     </div>
   )
 }

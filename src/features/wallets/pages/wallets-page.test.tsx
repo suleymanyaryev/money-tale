@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import { useCommandStore, useShortcutListener } from '@/shared/commands/commands
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { runAction, useUndoStore } from '@/shared/undo/undo-store'
-import { useWalletCommands } from '../commands'
+import { useWalletsCommands } from '../commands'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
 import { pick, shownIn } from '@/shared/ui/test-pick'
@@ -17,6 +17,7 @@ const stored = vi.hoisted(() => ({
   wallets: undefined as unknown[] | undefined,
   rates: [] as { currency: string; rate: number; startDate: string }[],
   debts: [] as unknown[],
+  uses: { hasTransactions: 0, inHeader: 0 },
 }))
 const saveWallet = vi.hoisted(() => vi.fn<(draft: unknown) => Promise<string>>())
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
@@ -39,6 +40,10 @@ vi.mock('@/db/use-live-query', () => ({
     }
     return query === walletsQuery ? stored.wallets : stored.rates
   },
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && [stored.uses],
+    isCurrent: true,
+  }),
 }))
 vi.mock('@/db/debts', () => ({ debtBalancesQuery }))
 vi.mock('@/db/transactions', () => ({ undoAdd }))
@@ -51,9 +56,11 @@ vi.mock('@/db/wallets', () => ({
   deleteWallet,
   restoreWallet,
   walletsQuery,
+  walletUsesQuery: () => ({}),
 }))
 vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useRouterState: ({
     select,
@@ -82,6 +89,7 @@ beforeEach(() => {
   stored.wallets = []
   stored.rates = []
   stored.debts = []
+  stored.uses = { hasTransactions: 0, inHeader: 0 }
   saveWallet.mockReset().mockResolvedValue('saved-id')
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
@@ -593,6 +601,44 @@ describe('deleting from the pane', () => {
   })
 })
 
+describe('a wallet that cannot be deleted', () => {
+  it('keeps the key on its dimmed Delete, and prefix x does nothing', async () => {
+    stored.uses = { hasTransactions: 1, inHeader: 0 }
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    useChosenWallet.setState({ chosen: '1' })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    const button = screen.getByRole('button', { name: 'Delete' })
+    expect(button).toHaveProperty('disabled', true)
+    expect(button.textContent.trim()).toBe('Delete X')
+    await user.keyboard('x')
+    expect(deleteWallet).not.toHaveBeenCalled()
+  })
+
+  it('has a live Delete once its last transaction is gone, without being chosen again', () => {
+    stored.uses = { hasTransactions: 1, inHeader: 0 }
+    stored.wallets = [wallet('1', 'Cash', 'TMT', 0)]
+    useChosenWallet.setState({ chosen: '1' })
+    const { rerender } = render(<WalletsPage />)
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true)
+
+    stored.uses = { hasTransactions: 0, inHeader: 0 }
+    rerender(<WalletsPage />)
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', false)
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+
+  it('says at the bottom why, when the database refuses what this tab has not heard of', async () => {
+    const reason = 'This wallet has transactions, so it cannot be deleted.'
+    deleteWallet.mockRejectedValueOnce(new IntegrityError(reason))
+    const { user, pane } = await choose(/Card/)
+    await user.click(pane.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(useUndoStore.getState().message?.text).toBe(reason))
+  })
+})
+
 describe('saving a wallet that cannot be changed', () => {
   it('shows the reason, not the text for a used name', async () => {
     saveWallet.mockRejectedValueOnce(new IntegrityError('An archived wallet cannot be changed.'))
@@ -608,7 +654,7 @@ describe('saving a wallet that cannot be changed', () => {
 })
 
 function WithCommands() {
-  useWalletCommands()
+  useWalletsCommands()
   usePaneCommands()
   useShortcutListener('/wallets')
   return <WalletsPage />
@@ -686,6 +732,45 @@ describe('panes', () => {
     await user.tab()
     await user.tab({ shift: true })
     expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
+  it.each([
+    ['the first wallet', '1', '{Alt>}{ArrowUp}{/Alt}'],
+    ['the last wallet', '2', '{Alt>}{ArrowDown}{/Alt}'],
+    ['an archived wallet', '3', '{Alt>}{ArrowUp}{/Alt}'],
+    ['an archived wallet', '3', '{Alt>}{ArrowDown}{/Alt}'],
+    ['no chosen wallet', undefined, '{Alt>}{ArrowUp}{/Alt}'],
+    ['no chosen wallet', undefined, '{Alt>}{ArrowDown}{/Alt}'],
+  ])('changes nothing with %s (%s) and %s', async (_, chosen, keys) => {
+    stored.wallets = [...stored.wallets!, { ...wallet('3', 'Old', 'TMT', 0), archived: 1 }]
+    useChosenWallet.setState({ chosen })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const name = { '2': /Card/, '3': /Old/ }[chosen ?? ''] ?? /Cash/
+    if (chosen === '3') {
+      await user.click(screen.getByText(/^Archived \(/))
+    }
+    const row = screen.getByRole('button', { name })
+    act(() => row.focus())
+
+    await user.keyboard(keys)
+
+    expect(moveWallet).not.toHaveBeenCalled()
+    expect(useChosenWallet.getState().chosen).toBe(chosen)
+    expect(hasFocus(row)).toBe(true)
+  })
+
+  it.each([
+    ['the first', '1', /Cash/, 'ArrowUp'],
+    ['the last', '2', /Card/, 'ArrowDown'],
+  ])('keeps the key of a move from the browser on %s wallet', (_, chosen, name, key) => {
+    useChosenWallet.setState({ chosen })
+    render(<WithCommands />)
+
+    const taken = !fireEvent.keyDown(screen.getByRole('button', { name }), { key, altKey: true })
+
+    expect(taken).toBe(true)
+    expect(moveWallet).not.toHaveBeenCalled()
   })
 
   it('shows the keys of the chosen wallet in the list and in the form', async () => {

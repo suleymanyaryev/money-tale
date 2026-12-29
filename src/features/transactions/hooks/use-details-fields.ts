@@ -4,6 +4,7 @@ import { detailsEditKey, detailsKey, type DetailsAction } from '../logic/details
 import type { TransferField } from '../logic/transfer-details'
 import { useDetails } from '../stores/details'
 import { selectField } from '../utils/details-selection'
+import { leaveDetails } from '../utils/details-state'
 import { focusList } from '../utils/focus-list'
 
 /** The fields of the details pane under the keyboard. `all` is every field there can be, `fields` those shown. */
@@ -48,7 +49,7 @@ export function useDetailsFields<Field extends DetailField | TransferField>(
   function endEdit(key: Parameters<typeof detailsEditKey>[0] | undefined) {
     if (!key) {
       // The focus moved elsewhere, and stays there.
-      useDetails.setState({ editing: undefined, focus: false })
+      leaveDetails()
       return true
     }
     const action = detailsEditKey(key, { at, count: fields.length })

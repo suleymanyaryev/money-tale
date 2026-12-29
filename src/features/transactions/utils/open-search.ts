@@ -1,14 +1,15 @@
 import type { FocusEvent } from 'react'
 import { moveToPane } from '@/shared/panes/pane-moves'
-import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
+import { releaseDetailsCursor } from './details-state'
 import { focusList, focusListBox } from './focus-list'
 import { keepEditedField } from './keep-edited-field'
+import { closePhonePane, uncoverList } from './list-view'
 
 export function openSearch() {
-  useList.setState({ paneOpen: false })
-  useDetails.setState({ focus: false })
+  closePhonePane()
+  releaseDetailsCursor()
   useSearchLine.setState({ focus: true, toList: false })
 }
 
@@ -22,11 +23,13 @@ export function leaveSearch() {
 export const isInSearch = (element: Element | null) =>
   element !== null && element.matches('[data-search] *')
 
+export const forgetStartedSearch = () => useSearchLine.setState({ started: false })
+
 export function endEmptySearch({ relatedTarget }: FocusEvent) {
   // A window losing the focus leaves the field the active element.
   const goesTo = relatedTarget ?? document.activeElement
   if (useSearchLine.getState().applied.length === 0 && !isInSearch(goesTo)) {
-    useSearchLine.setState({ started: false })
+    forgetStartedSearch()
   }
 }
 
@@ -40,7 +43,7 @@ export function openAdvancedSearch() {
 }
 
 export function closeAdvancedSearch() {
-  useList.setState({ searchFormOpen: false, paneOpen: false })
+  uncoverList()
   leaveSearch()
 }
 

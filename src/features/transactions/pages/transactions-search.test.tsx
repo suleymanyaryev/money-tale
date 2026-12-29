@@ -1142,6 +1142,26 @@ describe('the URL', () => {
     )
   })
 
+  it.each([
+    ['with other filters', '/?tag=["home-ag"]&text=["air"]', ['tag text']],
+    ['alone', '/?tag=["home-ag"]', ['tag']],
+  ])('waits for the lists before it asks for a name %s', async (_, path, searches) => {
+    const { tags } = stored
+    stored.tags = undefined as never
+    useList.setState({ chosen: 'airport' })
+    await open(path)
+    expect(stored.asked).toEqual([])
+
+    act(() => {
+      stored.tags = tags
+      changed.tell()
+    })
+    expect([...new Set(stored.asked)]).toEqual(searches)
+    expect(listed()).toEqual(['airport'])
+    // It is not in the month, which shows while the name is not read.
+    expect(useList.getState().chosen).toBe('airport')
+  })
+
   it('shows the month when no filter is left', async () => {
     await open('/?category=["gone"]')
     expect(listed()).toEqual(['now'])

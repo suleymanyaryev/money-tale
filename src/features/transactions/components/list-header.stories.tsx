@@ -7,7 +7,7 @@ import { ListHeader } from './list-header'
 import { SearchLine } from './search-line'
 
 const lists: ComponentProps<typeof SearchLine>['lists'] = {
-  category: [{ id: 'taxi', name: 'Taxi', kind: 'expense', parent_id: null }],
+  category: [{ id: 'taxi', name: 'Taxi', kind: 'expense', parentId: null }],
   item: [],
   person: [],
   tag: [{ id: 'home-ag', name: 'home-ag' }],

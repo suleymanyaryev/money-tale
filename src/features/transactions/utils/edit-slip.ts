@@ -11,18 +11,19 @@ import {
 import { shiftDay } from '../logic/days'
 import { changesLines, headerRowId } from '../logic/slip'
 import { useGrid } from '../stores/grid'
-import { useList } from '../stores/list'
 import { discountLines } from './discount-lines'
 import { sayAndMakeNewNames, keepOrReject, readTyped } from './edit-cell'
 import { noteRowsEntered } from './entering-visit'
 import { trackHeaderChange } from './header-changes'
+import { noteKeeping } from './keep-edited-field'
+import { showCurrentMonth } from './list-view'
 
 type Lists = Parameters<typeof readTyped>[3]
 
 export function editSlip(header: GridRow, field: CellField, end: CellEnd, lists: Lists) {
   const change = keepSlipField(header, field, end, lists)
   trackHeaderChange(change, header, lists.wallets)
-  useGrid.setState({ keeping: { row: header, change } })
+  noteKeeping(header, change)
   return change
 }
 
@@ -66,7 +67,7 @@ async function save(change: CellChange, currency: CurrencyCode) {
     noteRowsEntered()
   }
   if (change.date) {
-    useList.setState({ month: undefined })
+    showCurrentMonth()
   }
 }
 
@@ -80,7 +81,7 @@ export async function stepReceiptDate(days: number) {
       async () => {
         await stepDate((from) => (date = shiftDay(from, days)))
         noteRowsEntered()
-        useList.setState({ month: undefined })
+        showCurrentMonth()
       },
     )
     return kept ? { date } : undefined

@@ -8,12 +8,15 @@ import {
 } from '@/shared/commands/commands'
 import { useMergeRequest } from '@/shared/panes/merge-request'
 import { useUndoStore } from '@/shared/undo/undo-store'
-import { useItemCommands } from './commands'
+import { useItemsCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
-const stored = vi.hoisted(() => ({ items: [] as unknown[] }))
+const stored = vi.hoisted(() => ({
+  items: [] as unknown[],
+  uses: undefined as { hasTransactions: number; hasProducts: number } | undefined,
+}))
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: ({
     select,
@@ -21,10 +24,17 @@ vi.mock('@tanstack/react-router', () => ({
     select: (state: { location: { pathname: string } }) => unknown
   }) => select({ location: { pathname: route.pathname } }),
 }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.items }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => stored.items,
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && stored.uses && [stored.uses],
+    isCurrent: stored.uses !== undefined,
+  }),
+}))
 const deleteItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({
   itemsQuery: {},
+  itemUsesQuery: () => ({}),
   deleteItem,
   mergeItem: vi.fn(),
   restoreItem: vi.fn(),
@@ -39,6 +49,7 @@ beforeEach(() => {
     { id: 'labneh', name: 'Labneh', parentId: 'cheese' },
     { id: 'apple', name: 'Apple', parentId: null },
   ]
+  stored.uses = { hasTransactions: 0, hasProducts: 0 }
   deleteItem.mockReset().mockResolvedValue({ id: 'apple', name: 'Apple' })
   useUndoStore.setState({ message: undefined })
   useMergeRequest.setState({ rowId: undefined, requests: 0 })
@@ -47,7 +58,7 @@ beforeEach(() => {
 })
 
 const find = (title: string) => {
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   return usableCommands(useCommandStore.getState().groups).find(
     (command) => command.title === title,
   )
@@ -76,10 +87,21 @@ const keysIn = (pane: string | undefined) =>
 
 it('has Merge and Delete as keys of the list and of the form alone', () => {
   useChosenItem.setState({ chosen: 'apple' })
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   expect(keysIn('list')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn('form')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn(undefined)).toEqual([])
+})
+
+it.each([
+  ['with transactions', { hasTransactions: 1, hasProducts: 0 }],
+  ['with products', { hasTransactions: 0, hasProducts: 1 }],
+  ['whose uses are not known yet', undefined],
+])('does not offer Delete for an item %s, but still Merge', (_, uses) => {
+  stored.uses = uses
+  useChosenItem.setState({ chosen: 'apple' })
+  expect(find('Delete item')).toBeUndefined()
+  expect(find('Merge item')).toBeDefined()
 })
 
 it('offers neither Merge nor Delete for an item with children', () => {
@@ -116,7 +138,7 @@ it('offers neither while the keyboard is in the row of a product, which has the 
 })
 
 it('lists every key of the page, whatever is chosen', () => {
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
   expect(keys).toEqual(['prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
 })

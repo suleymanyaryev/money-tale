@@ -10,9 +10,9 @@ const meta = preview.meta({
     starting: [],
     lists: {
       category: [
-        { id: 'taxi', name: 'Taxi', kind: 'expense', parent_id: null },
-        { id: 'food', name: 'Food & beverage', kind: 'expense', parent_id: null },
-        { id: 'transfer', name: 'Transfer', kind: null, parent_id: null },
+        { id: 'taxi', name: 'Taxi', kind: 'expense', parentId: null },
+        { id: 'food', name: 'Food & beverage', kind: 'expense', parentId: null },
+        { id: 'transfer', name: 'Transfer', kind: null, parentId: null },
       ],
       item: [{ id: 'powder', name: 'Washing powder' }],
       person: [{ id: 'wife', name: 'Wife' }],

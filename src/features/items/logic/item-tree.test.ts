@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { itemTree, mergeChoices, parentChoices, type ItemRow } from './item-tree'
+import { itemTree, mergeChoices, parentChoices, whyNotDelete, type ItemRow } from './item-tree'
 
 const item = (id: string, name: string, parentId: string | null = null): ItemRow => ({
   id,
@@ -52,5 +52,25 @@ describe('the choices for a merge', () => {
       { id: 'feta', label: 'Cheese / feta' },
       { id: 'labneh', label: 'Cheese / Labneh cheese' },
     ])
+  })
+})
+
+const why = (id: string, hasTransactions: number, hasProducts: number) =>
+  whyNotDelete(item(id, id), rows, { hasTransactions, hasProducts })
+
+describe('why an item cannot be deleted', () => {
+  it('names the items under it first, then its transactions, then its products', () => {
+    expect(why('cheese', 1, 1)).toBe('Cannot be deleted while it has items under it.')
+    expect(why('apple', 1, 1)).toBe(
+      'Cannot be deleted while it has transactions. Merge it into another item.',
+    )
+    expect(why('apple', 0, 1)).toBe(
+      'Cannot be deleted while it has products. Move or merge them first.',
+    )
+  })
+
+  it('gives no reason for an item that nothing uses, also one under another', () => {
+    expect(why('apple', 0, 0)).toBeUndefined()
+    expect(why('feta', 0, 0)).toBeUndefined()
   })
 })

@@ -9,12 +9,13 @@ import {
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenCategory } from '../stores/chosen-category'
+import { chooseCategory } from './choose-category'
 
 export const deleteWithUndo = (id: string) =>
   attempt('Could not delete the category', async () => {
     const row = await deleteCategory(id)
     if (useChosenCategory.getState().chosen === id) {
-      useChosenCategory.setState({ chosen: undefined })
+      chooseCategory(undefined)
     }
     showMessage('Category deleted.', () => undo(() => restoreCategory(row)))
   })
@@ -22,7 +23,7 @@ export const deleteWithUndo = (id: string) =>
 export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string) =>
   attempt('Could not merge the category', async () => {
     const { row, move } = await mergeCategory(mergedId, keepId)
-    useChosenCategory.setState({ chosen: keepId })
+    chooseCategory(keepId)
     showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
       undo(() => restoreCategory(row, move)),
     )

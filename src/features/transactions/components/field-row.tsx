@@ -2,7 +2,7 @@ import type { ReactNode, RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { DetailField } from '../logic/details'
 import type { TransferField } from '../logic/transfer-details'
-import { useDetails } from '../stores/details'
+import { makeFieldCurrent } from '../utils/details-state'
 
 interface FieldRowProps {
   field: DetailField | TransferField
@@ -45,8 +45,8 @@ export function FieldRow({
         tabIndex={current ? 0 : -1}
         aria-selected={current}
         aria-invalid={rejection ? true : undefined}
-        onClick={() => useDetails.setState({ field })}
-        onFocus={() => !current && useDetails.setState({ field })}
+        onClick={() => makeFieldCurrent(field)}
+        onFocus={() => !current && makeFieldCurrent(field)}
         className={cn(
           'border-l border-edge px-2 outline-none',
           current && !editor && 'ring-2 ring-accent ring-inset',

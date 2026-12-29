@@ -7,7 +7,7 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
-import { useItemCommands } from '../commands'
+import { useItemsCommands } from '../commands'
 import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
@@ -19,13 +19,18 @@ vi.mock('@tanstack/react-router', () => ({
 const stored = vi.hoisted(() => ({
   items: undefined as unknown[] | undefined,
   products: [] as unknown[],
+  uses: { hasTransactions: 0, hasProducts: 0 },
   units: [
     { id: 'kg', name: 'kg' },
     { id: 'u1', name: 'pack' },
   ],
 }))
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: ({ of }: { of: keyof typeof stored }) => stored[of],
+  useLiveQuery: ({ of }: { of: 'items' | 'products' | 'units' }) => stored[of],
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && [stored.uses],
+    isCurrent: true,
+  }),
 }))
 const saveItem = vi.hoisted(() => vi.fn())
 const mergeItem = vi.hoisted(() => vi.fn())
@@ -33,6 +38,7 @@ const deleteItem = vi.hoisted(() => vi.fn())
 const restoreItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({
   itemsQuery: { of: 'items' },
+  itemUsesQuery: () => ({}),
   saveItem,
   mergeItem,
   deleteItem,
@@ -65,6 +71,7 @@ beforeEach(() => {
     item('apple', 'Apple'),
   ]
   stored.products = []
+  stored.uses = { hasTransactions: 0, hasProducts: 0 }
   useChosenItem.setState({ chosen: undefined })
   useUndoStore.setState({ message: undefined })
   saveItem.mockReset().mockResolvedValue(undefined)
@@ -209,7 +216,7 @@ describe('renaming and moving', () => {
     await user.click(screen.getByRole('button', { name: 'Cheese' }))
 
     expect(within(pane()).getByLabelText('Parent')).toHaveProperty('disabled', true)
-    expect(within(pane()).getByText(/has items under it/)).toBeTruthy()
+    expect(within(pane()).getByText(/has items under it, so it cannot go under/)).toBeTruthy()
   })
 })
 
@@ -605,7 +612,7 @@ function PaneKeys() {
 }
 
 function WithItemKeys() {
-  useItemCommands()
+  useItemsCommands()
   useShortcutListener('/items')
   return <ItemsPage />
 }
@@ -695,5 +702,33 @@ describe('the keys of a product and of its item', () => {
     await user.keyboard('{Control>}b{/Control}')
     expect(['Move Laus', 'Merge', 'Delete'].map((name) => lettersOf(name))).toEqual(['', 'M', 'X'])
     await user.keyboard('{Escape}')
+  })
+})
+
+describe('an item that cannot be deleted', () => {
+  it('keeps the key on its dimmed Delete, and prefix x does nothing', async () => {
+    stored.uses = { hasTransactions: 1, hasProducts: 0 }
+    useChosenItem.setState({ chosen: 'apple' })
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true)
+    expect(lettersOf('Delete')).toBe('X')
+    await user.keyboard('x')
+    expect(deleteItem).not.toHaveBeenCalled()
+  })
+
+  it('shows no key on its Delete while the keyboard is in the row of a product', async () => {
+    stored.products = [product('laus', 'Laus', 'apple')]
+    stored.uses = { hasTransactions: 0, hasProducts: 1 }
+    useChosenItem.setState({ chosen: 'apple' })
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+
+    await user.click(textbox('Name of Laus'))
+    await user.keyboard('{Control>}b{/Control}')
+    expect(lettersOf('Delete Laus')).toBe('X')
+    expect(lettersOf('Delete')).toBe('')
   })
 })

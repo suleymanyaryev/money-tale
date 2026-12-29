@@ -89,6 +89,8 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   // Delete and undo, then delete for good.
   await row(page, 'Documentation').focus()
   await page.keyboard.press('Enter')
+  // Not offered until the app knows that nothing uses the category.
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled()
   await command(page, 'delete category')
   await expect(page.getByRole('status')).toContainText('Category deleted.')
   await expect(row(page, 'Documentation')).toBeHidden()
@@ -96,6 +98,7 @@ test('changes the category tree by keyboard with no connection and keeps it afte
   await expect(row(page, 'Documentation')).toBeVisible()
   await row(page, 'Marriage').focus()
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled()
   await command(page, 'delete category')
   await expect(row(page, 'Marriage')).toBeHidden()
 

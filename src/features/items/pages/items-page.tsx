@@ -11,6 +11,7 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
 import { ProductsTable } from '../components/products-table'
+import { useItemUses } from '../hooks/use-item-uses'
 import { itemTree } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
@@ -20,12 +21,14 @@ import {
   moveProductWithUndo,
   saveProductCell,
 } from '../utils/product-actions'
+import { chooseItem } from '../utils/choose-item'
 
 export function ItemsPage() {
   const items = useLiveQuery(itemsQuery)
   const products = useLiveQuery(productsUsesQuery)
   const units = useLiveQuery(unitsQuery)
   const chosenId = useChosenItem((state) => state.chosen)
+  const uses = useItemUses(chosenId)
   if (!items || !products || !units) {
     return null
   }
@@ -87,14 +90,12 @@ export function ItemsPage() {
           >
             {item ? (
               <>
-                <BackToList
-                  label="Items"
-                  onClick={() => useChosenItem.setState({ chosen: undefined })}
-                />
+                <BackToList label="Items" onClick={() => chooseItem(undefined)} />
                 <ItemPane
                   key={item.id}
                   item={item}
                   items={items}
+                  uses={uses}
                   onMerge={mergeInto}
                   onDelete={() => void deleteWithUndo(item.id)}
                   onSave={(draft) => saveItem({ ...draft, id: item.id })}

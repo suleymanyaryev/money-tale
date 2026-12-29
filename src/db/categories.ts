@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { builtInCategories, isBuiltInCategory } from '@/shared/category/built-in-categories'
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
@@ -10,7 +11,15 @@ import type { Database } from './schema'
 /** Every category, archived and built-in ones too. The tree and the colour of a child are worked out by the page. */
 export const categoriesQuery = db
   .selectFrom('categories')
-  .select(['id', 'name', 'kind', 'parent_id', 'icon', 'color', 'archived'])
+  .select(['id', 'name', 'kind', 'parent_id as parentId', 'icon', 'color', 'archived'])
+
+/** One row, for `whyNotDelete`: whether a transaction has this category. */
+export const categoryUsesQuery = (id: string) =>
+  db.selectNoFrom(
+    sql<number>`EXISTS (SELECT 1 FROM transactions WHERE category_id = ${id})`.as(
+      'hasTransactions',
+    ),
+  )
 
 export interface CategoryDraft {
   /** Missing for a new category. */
@@ -48,7 +57,7 @@ async function insertCategory(tx: WriteTx, name: string, draft: CategoryDraft) {
   const parent = draft.parentId ? await readParent(tx, draft.parentId) : undefined
   assertNotReserved(name)
   const kind = parent?.kind ?? draft.kind
-  await assertNameFree(tx, name, { kind, parentId: draft.parentId })
+  await assertCategoryNameFree(tx, name, { kind, parentId: draft.parentId })
 
   if (!parent && !draft.color) {
     throw new IntegrityError('A top-level category needs a colour.')
@@ -102,7 +111,7 @@ async function updateCategory(tx: WriteTx, id: string, name: string, draft: Cate
       `“${row.name}” or a category under it has transactions. Its kind is locked.`,
     )
   }
-  await assertNameFree(tx, name, { kind, parentId: draft.parentId }, id)
+  await assertCategoryNameFree(tx, name, { kind, parentId: draft.parentId }, id)
 
   let color: CategoryColor | null = null
   if (!draft.parentId) {
@@ -173,7 +182,7 @@ function assertNotReserved(name: string) {
 }
 
 /** A name is used once under a parent, and once among the top-level categories of a kind. */
-async function assertNameFree(
+async function assertCategoryNameFree(
   tx: WriteTx,
   name: string,
   place: { kind: CategoryKind; parentId: string | null },
@@ -360,7 +369,7 @@ export async function restoreCategory(row: CategoryRow, move?: CategoryMove) {
         throw new IntegrityError(`“${parent.name}” is of another kind now.`)
       }
     }
-    await assertNameFree(tx, row.name, { kind: row.kind, parentId: row.parent_id }, row.id)
+    await assertCategoryNameFree(tx, row.name, { kind: row.kind, parentId: row.parent_id }, row.id)
     await insertRow(tx, row)
     if (move) {
       await moveTransactions(tx, move, move.keptId, row.id)

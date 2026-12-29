@@ -73,5 +73,5 @@ export const mergeEvent = (mergedId: string, keepId: string) =>
 
 export const deleteEvent = (id: string) => deleteNamed(events, id)
 
-export const restoreEvent = (row: Database['events'], moved?: ColumnMove) =>
-  restoreOnColumn(events, row, moved)
+export const restoreEvent = (row: Database['events'], move?: ColumnMove) =>
+  restoreOnColumn(events, row, move)

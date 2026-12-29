@@ -8,6 +8,7 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
+import { useListsCommands } from '../commands'
 import { PeoplePage } from './people-page'
 import { describeMergeInto } from './test-merge-into'
 import { offered, pick } from '@/shared/ui/test-pick'
@@ -15,7 +16,8 @@ import { offered, pick } from '@/shared/ui/test-pick'
 // The live queries need the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
   people: undefined as unknown[] | undefined,
-  latest: new Map<string, unknown[]>(),
+  /** An id set to undefined has not been answered yet. */
+  latest: new Map<string, unknown[] | undefined>(),
   balances: [] as unknown[],
   debts: new Map<string, unknown[]>(),
 }))
@@ -32,7 +34,10 @@ vi.mock('@/db/use-live-query', () => ({
     if (query.debtsOf !== undefined) {
       return stored.debts.get(query.debtsOf) ?? []
     }
-    return query.latestOf === undefined ? stored.people : (stored.latest.get(query.latestOf) ?? [])
+    if (query.latestOf === undefined) {
+      return stored.people
+    }
+    return stored.latest.has(query.latestOf) ? stored.latest.get(query.latestOf) : []
   },
 }))
 const debtBalancesQuery = vi.hoisted(() => ({}))
@@ -43,6 +48,9 @@ vi.mock('@/db/debts', () => ({
 const search = vi.hoisted((): { person?: string } => ({}))
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => search,
+  useNavigate: () => vi.fn(),
+  useRouterState: ({ select }: { select: (state: object) => unknown }) =>
+    select({ location: { pathname: '/lists/people' } }),
   Link: ({ to, tabIndex, children }: { to: string; tabIndex: number; children: ReactNode }) => (
     <a href={to} tabIndex={tabIndex}>
       {children}
@@ -103,6 +111,11 @@ const rows = () =>
     .filter((button) => button.hasAttribute('aria-pressed'))
     .map((button) => button.textContent)
 const pane = () => screen.getByRole('region', { name: 'Person' })
+const expectKept = (reason: string) => {
+  const button = within(pane()).getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-describedby')).toBe(within(pane()).getByText(reason).id)
+}
 const message = () => useUndoStore.getState().message
 // A row's name is the person followed by the number of transactions.
 const entry = (label: string) =>
@@ -196,6 +209,15 @@ describe('the debts of a person', () => {
 })
 
 describe('the latest transactions', () => {
+  it('show only their heading until they are read', () => {
+    stored.latest = new Map([['mom', undefined]])
+    useChosenEntry.setState({ chosen: 'mom' })
+    render(<PeoplePage />)
+
+    expect(within(pane()).getByRole('heading', { name: 'Latest transactions' })).toBeTruthy()
+    expect(within(pane()).queryByText(/^None/)).toBeNull()
+  })
+
   it('shows what each was for, its date and its signed amount in its currency', async () => {
     const user = userEvent.setup()
     render(<PeoplePage />)
@@ -268,8 +290,8 @@ const mergeIntoMother = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('merging', () => {
   it('merges into the kept person, chooses it and offers Undo that puts everything back', async () => {
     const removed = { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' }
-    const moved = { transactions: { ids: ['l1'], deletedLinks: [] } }
-    mergePerson.mockResolvedValue({ row: removed, moved })
+    const move = { transactions: { ids: ['l1'], deletedLinks: [] } }
+    mergePerson.mockResolvedValue({ row: removed, move })
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Mom')
@@ -280,7 +302,7 @@ describe('merging', () => {
     expect(message()?.text).toBe('“Mom” merged into “Mother”.')
     expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
     await message()?.action?.()
-    expect(restorePerson).toHaveBeenCalledWith(removed, moved)
+    expect(restorePerson).toHaveBeenCalledWith(removed, move)
   })
 
   it('offers every other person to merge into, sorted', async () => {
@@ -318,7 +340,7 @@ describe('merging', () => {
   it('says why the undo is refused', async () => {
     mergePerson.mockResolvedValue({
       row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
-      moved: {},
+      move: {},
     })
     restorePerson.mockRejectedValue(new NameTakenError('Another person already has this name.'))
     const user = userEvent.setup()
@@ -365,26 +387,22 @@ describe('deleting', () => {
     expect(useChosenEntry.getState().chosen).toBe('mom')
   })
 
-  it('is not offered for a person with transactions, and the pane says why', async () => {
+  it('is dimmed for a person with transactions, and the pane says why', async () => {
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Wife')
 
-    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-    expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+    expectKept('Cannot be deleted while it has transactions.')
     expect(within(pane()).getByRole('button', { name: 'Merge' })).toBeTruthy()
   })
 
-  it('is not offered for a person that only a receipt header uses, and the pane says why', async () => {
+  it('is dimmed for a person that only a receipt header uses, and the pane says why', async () => {
     stored.people = [person('mom', 'Mom', 0, 1), person('wife', 'Wife')]
     const user = userEvent.setup()
     render(<PeoplePage />)
     await choose(user, '@Mom')
 
-    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-    expect(
-      within(pane()).getByText('Cannot be deleted while it is in the header of a receipt.'),
-    ).toBeTruthy()
+    expectKept('Cannot be deleted while it is in the header of a receipt.')
     expect(within(pane()).queryByText('None, so it can be deleted')).toBeNull()
     expect(within(pane()).getByText('None')).toBeTruthy()
   })
@@ -501,4 +519,24 @@ describeMergeInto({
   row: '@Wife',
   above: '@My_son',
   name: 'Wife',
+})
+
+function WithListKeys() {
+  useListsCommands()
+  useShortcutListener('/lists/people')
+  return <PeoplePage />
+}
+
+describe('a person that cannot be deleted', () => {
+  it('keeps the key on the dimmed Delete, and prefix x does nothing', async () => {
+    const user = userEvent.setup()
+    render(<WithListKeys />)
+    await choose(user, '@Wife')
+
+    await user.keyboard('{Control>}b{/Control}')
+    const button = within(pane()).getByRole('button', { name: 'Delete' })
+    expect(button.textContent.trim()).toBe('Delete X')
+    await user.keyboard('x')
+    expect(deletePerson).not.toHaveBeenCalled()
+  })
 })

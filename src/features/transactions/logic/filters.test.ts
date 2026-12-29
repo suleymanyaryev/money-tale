@@ -11,7 +11,7 @@ import {
 } from './filters'
 
 const lists: FilterLists = {
-  category: [{ id: 'c1', name: 'Taxi', kind: 'expense', parent_id: null }],
+  category: [{ id: 'c1', name: 'Taxi', kind: 'expense', parentId: null }],
   person: [{ id: 'p1', name: 'My son' }],
   tag: [{ id: 't1', name: 'home-ag' }],
   event: [{ id: 'e1', name: 'Ramadan 2026' }],
@@ -99,7 +99,7 @@ const category = (id: string, name: string, extra: object = {}) => ({
   id,
   name,
   kind: 'expense' as const,
-  parent_id: null,
+  parentId: null,
   ...extra,
 })
 
@@ -109,7 +109,7 @@ it('tells categories that share a name apart, an archived one too', () => {
     category: [
       category('food', 'Food'),
       category('other', 'Other'),
-      category('other-food', 'Other', { parent_id: 'food', archived: 1 }),
+      category('other-food', 'Other', { parentId: 'food', archived: 1 }),
       category('other-in', 'other', { kind: 'income' }),
       category('debt', 'Debt', { kind: null }),
       category('own-debt', 'Debt'),

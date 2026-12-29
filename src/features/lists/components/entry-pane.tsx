@@ -19,7 +19,7 @@ interface EntryPaneProps {
   noun: string
   /** Where a person's debts are. Only a person has it. */
   debts?: ReactNode
-  latest: LatestTransaction[]
+  latest: LatestTransaction[] | undefined
   check: (values: EntryValues) => EntryFormResult
   onSave: (draft: EntryDraft) => Promise<void>
   onMerge: (keepId: string) => void

@@ -14,6 +14,7 @@ import {
   unarchiveWallet,
   usedCurrenciesQuery,
   walletsQuery,
+  walletUsesQuery,
 } from './wallets'
 
 vi.mock('./database', async () => {
@@ -561,5 +562,41 @@ describe('counting a wallet', () => {
     await changeTransaction(correction.id, { categoryId: 'taxi' })
     await expect(undoAdd(correction)).rejects.toThrow('The transaction has changed since.')
     expect(await balances()).toEqual([400])
+  })
+})
+
+const usesOf = (id: string) => {
+  const { sql, parameters } = walletUsesQuery(id).compile()
+  return tx.getAll(sql, [...parameters])
+}
+
+describe('the uses of one wallet', () => {
+  it('tells its transactions from those of other wallets', async () => {
+    const [cash, card] = await three()
+    await addTransaction(card!, -100)
+
+    expect(await usesOf(cash!)).toEqual([{ hasTransactions: 0, inHeader: 0 }])
+    expect(await usesOf(card!)).toEqual([{ hasTransactions: 1, inHeader: 0 }])
+  })
+
+  it.each([
+    [
+      'a stored receipt',
+      (id: string) =>
+        tx.execute("INSERT INTO receipts (id, wallet_id) VALUES ('receipt', ?)", [id]),
+    ],
+    [
+      'the open one',
+      (id: string) =>
+        tx.execute("INSERT INTO settings (id, value) VALUES ('open-receipt', ?)", [
+          JSON.stringify({ walletId: id }),
+        ]),
+    ],
+  ])('tells the header of %s', async (_, name) => {
+    const [cash, card] = await three()
+    await name(card!)
+
+    expect(await usesOf(cash!)).toEqual([{ hasTransactions: 0, inHeader: 0 }])
+    expect(await usesOf(card!)).toEqual([{ hasTransactions: 0, inHeader: 1 }])
   })
 })

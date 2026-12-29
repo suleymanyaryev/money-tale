@@ -22,3 +22,7 @@ The test picks Dark right after it opens Settings and waits for `aria-busy`, so 
 **First step**
 
 Reproduce it with a test that holds the first answer of the query, picks Dark, then lets the old theme arrive. If it does not go wrong, look for another cause of the failed run.
+
+## Comments
+
+Seen again on 2026-12-29, in the retro of code consistency, piece 4: `e2e/app-shell.test.ts`, "opens and saves with no connection", failed 1 of 5 repeats in WebKit, with Chrome running beside it. The test clicked Dark right after Settings opened, and Playwright reported "Clicking the checkbox did not change its state": the choice was put back at once. That fits the cause above, but it is still not reproduced on purpose. The test is left as it is, so that it does not hide the fault.

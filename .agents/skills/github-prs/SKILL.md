@@ -1,9 +1,9 @@
 ---
 name: github-prs
-description: Opening or updating a GitHub pull request with `gh`, from checks to push to report. Use when about to open a PR; for only the text of a PR body, use the `pr` skill.
+description: Opening or updating a GitHub pull request with `gh`, from checks to push to report. Use when about to open a PR, or when writing only its body.
 ---
 
-A PR is read by a reviewer with none of this chat. It says what changed and why in the user's words, shows that each acceptance criterion is met, and lists what is still open. The diff carries the how. The body follows step 3 here, not the `pr` skill's template. Go through the steps in order.
+A PR is read by a reviewer with none of this chat. It says what changed and why in the user's words, shows that each acceptance criterion is met, and lists what is still open. The diff carries the how. Go through the steps in order.
 
 1. **Ground it.** Read these four things:
    - The source of the work: the GitHub issue (`gh issue view N --json title,body,labels`) when there is one, and the milestone file in `docs/milestones/` when the branch delivers a milestone.

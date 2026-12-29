@@ -127,11 +127,11 @@ describe('a unit that a product uses', () => {
     const usual = await addProduct(pak.id, 'kg')
     const sized = await addProduct(pack.id, pak.id)
 
-    const { row, moved } = await mergeUnit(pak.id, pack.id)
+    const { row, move } = await mergeUnit(pak.id, pack.id)
     expect(await unitsOfProduct(usual)).toEqual({ unit: pack.id, sizeUnit: 'kg' })
     expect(await unitsOfProduct(sized)).toEqual({ unit: pack.id, sizeUnit: pack.id })
 
-    await restoreUnit(row, moved)
+    await restoreUnit(row, move)
     expect(await unitsOfProduct(usual)).toEqual({ unit: pak.id, sizeUnit: 'kg' })
     expect(await unitsOfProduct(sized)).toEqual({ unit: pack.id, sizeUnit: pak.id })
   })
@@ -266,10 +266,10 @@ describe('undoing a merge', () => {
     const counted = await addTransaction(pak.id, pack.id)
     const sized = await addTransaction(pack.id, pak.id)
     const kept = await addTransaction(pack.id, pack.id)
-    const { row, moved } = await mergeUnit(pak.id, pack.id)
+    const { row, move } = await mergeUnit(pak.id, pack.id)
     const later = await addTransaction(pack.id)
 
-    await restoreUnit(row, moved)
+    await restoreUnit(row, move)
     expect(await read(pak.id)).toEqual(pak)
     expect(await unitsOf(counted)).toEqual({ unit: pak.id, sizeUnit: pack.id })
     expect(await unitsOf(sized)).toEqual({ unit: pack.id, sizeUnit: pak.id })
@@ -281,10 +281,10 @@ describe('undoing a merge', () => {
     const pak = await addUnit('pak')
     const pack = await addUnit('pack')
     const id = await addTransaction(pak.id)
-    const { row, moved } = await mergeUnit(pak.id, pack.id)
+    const { row, move } = await mergeUnit(pak.id, pack.id)
     await tx.execute("UPDATE transactions SET unit_id = 'kg' WHERE id = ?", [id])
 
-    await restoreUnit(row, moved)
+    await restoreUnit(row, move)
     expect(await unitsOf(id)).toEqual({ unit: 'kg', sizeUnit: null })
   })
 
@@ -292,10 +292,10 @@ describe('undoing a merge', () => {
     const pak = await addUnit('pak')
     const pack = await addUnit('pack')
     const id = await addTransaction(pak.id)
-    const { row, moved } = await mergeUnit(pak.id, pack.id)
+    const { row, move } = await mergeUnit(pak.id, pack.id)
     await addUnit('PAK')
 
-    await expect(restoreUnit(row, moved)).rejects.toThrow(NameTakenError)
+    await expect(restoreUnit(row, move)).rejects.toThrow(NameTakenError)
     expect(await unitsOf(id)).toEqual({ unit: pack.id, sizeUnit: null })
   })
 })

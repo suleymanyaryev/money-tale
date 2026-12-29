@@ -2,7 +2,7 @@ import { attempt } from '@/shared/undo/undo-actions'
 import { neighbourOfGone } from '../logic/neighbour'
 import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
-import { chooseTransaction } from './choose-transaction'
+import { chooseTransaction, unchooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
 import { listedIds } from './focus-list'
 import { unlessInProgress } from './in-progress'
@@ -37,7 +37,7 @@ async function deleteSelected(ids: string[]) {
     if (next && isSameList) {
       chooseTransaction(next)
     } else {
-      useList.setState({ chosen: undefined })
+      unchooseTransaction()
     }
   }
   if (isSameList) {

@@ -13,7 +13,7 @@ const food: TreeRow = {
   id: 'food',
   name: 'Food',
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'utensils',
   color: 'green',
   archived: 0,
@@ -22,7 +22,7 @@ const bread: TreeRow = {
   ...food,
   id: 'bread',
   name: 'Bread',
-  parent_id: 'food',
+  parentId: 'food',
   icon: 'croissant',
   color: 'green',
 }
@@ -35,6 +35,7 @@ const pane = (category: TreeRow | undefined, onSave = vi.fn().mockResolvedValue(
     category={category}
     categories={categories}
     kind="expense"
+    uses={{ hasTransactions: 0 }}
     onSave={onSave}
     onArchive={vi.fn()}
     onMerge={vi.fn()}
@@ -241,6 +242,7 @@ describe('the pane of an archived category', () => {
         category={{ ...bread, archived: 1 }}
         categories={categories}
         kind="expense"
+        uses={undefined}
         onSave={vi.fn()}
         onArchive={vi.fn()}
         onMerge={vi.fn()}
@@ -254,6 +256,8 @@ describe('the pane of an archived category', () => {
   })
 })
 
+const unused = { hasTransactions: 0 }
+
 const withActions = (onMerge = vi.fn(), onDelete = vi.fn(), onSave = vi.fn()) => (
   <CategoryPane
     category={bread}
@@ -263,6 +267,7 @@ const withActions = (onMerge = vi.fn(), onDelete = vi.fn(), onSave = vi.fn()) =>
     onArchive={vi.fn()}
     onMerge={onMerge}
     onDelete={onDelete}
+    uses={unused}
   />
 )
 
@@ -349,5 +354,44 @@ describe('the actions under the form', () => {
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(onSave).not.toHaveBeenCalled()
+  })
+})
+
+const deleteButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+const withUses = (category: TreeRow, uses: typeof unused | undefined) => (
+  <CategoryPane
+    category={category}
+    categories={categories}
+    kind="expense"
+    uses={uses}
+    onSave={vi.fn()}
+    onArchive={vi.fn()}
+    onMerge={vi.fn()}
+    onDelete={vi.fn()}
+  />
+)
+
+describe('Delete of a category that cannot be deleted', () => {
+  it.each([
+    [food, unused, 'Cannot be deleted while it has categories under it.'],
+    [
+      bread,
+      { hasTransactions: 1 },
+      'Cannot be deleted while it has transactions. Merge it into another category.',
+    ],
+  ])('is disabled and described by the reason, for %#', (category, uses, text) => {
+    render(withUses(category, uses))
+
+    const reason = screen.getByText(text)
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBe(reason.id)
+  })
+
+  it('is disabled with no reason until it is known whether the category is used', () => {
+    render(withUses(bread, undefined))
+
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
   })
 })

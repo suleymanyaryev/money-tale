@@ -22,7 +22,9 @@ import { MissingRates } from '../components/missing-rates'
 import { NoWallets } from '../components/no-wallets'
 import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
+import { useWalletUses } from '../hooks/use-wallet-uses'
 import { debtTotals } from '../logic/debt-totals'
+import { walletMoves } from '../logic/wallet-moves'
 import { walletsTotal } from '../logic/wallet-total'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import {
@@ -32,6 +34,7 @@ import {
   deleteWithUndo,
   move,
 } from '../utils/wallet-actions'
+import { chooseWallet } from '../utils/choose-wallet'
 
 export function WalletsPage() {
   const wallets = useLiveQuery(walletsQuery)
@@ -40,6 +43,7 @@ export function WalletsPage() {
   const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
+  const uses = useWalletUses(chosenId)
   if (!wallets || !debts || !listedRates || !main) {
     return null
   }
@@ -52,10 +56,11 @@ export function WalletsPage() {
   const wallet = wallets.find(({ id }) => id === chosenId)
   // A wallet deleted in another tab is no longer chosen.
   const chosen = wallet || chosenId === 'new' ? chosenId : undefined
-  const place = shown.findIndex(({ id }) => id === chosen)
+  const { canMoveUp, canMoveDown } = walletMoves(wallets, chosen)
 
   return (
-    <Panes entry={1}>
+    // The empty form is where a new wallet is typed, also when its command opened the page.
+    <Panes entry={chosen === 'new' ? 2 : 1}>
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
@@ -71,7 +76,7 @@ export function WalletsPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <h1 className="text-xl font-bold">Wallets</h1>
-              <Button onClick={() => useChosenWallet.setState({ chosen: 'new' })}>
+              <Button onClick={() => chooseWallet('new')}>
                 <Plus size={14} aria-hidden /> New{' '}
                 <KeyPill command="new-wallet" place="leftCorner" />
               </Button>
@@ -112,16 +117,14 @@ export function WalletsPage() {
           >
             {chosen ? (
               <>
-                <BackToList
-                  label="Wallets"
-                  onClick={() => useChosenWallet.setState({ chosen: undefined })}
-                />
+                <BackToList label="Wallets" onClick={() => chooseWallet(undefined)} />
                 <WalletPane
                   key={wallet?.id ?? 'new'}
                   wallet={wallet}
                   mainCurrency={main.code}
-                  canMoveUp={place > 0}
-                  canMoveDown={place !== -1 && place < shown.length - 1}
+                  canMoveUp={canMoveUp}
+                  canMoveDown={canMoveDown}
+                  uses={uses}
                   onMove={(direction) => void move(wallet!.id, direction)}
                   onArchive={() => void archiveWithUndo(wallet!.id)}
                   onCount={(counted) => countWithUndo(wallet!, counted)}
@@ -133,7 +136,7 @@ export function WalletsPage() {
                       // The form of the new wallet takes the place of the empty one.
                       moveToPaneOnceShown(2)
                     }
-                    useChosenWallet.setState({ chosen: id })
+                    chooseWallet(id)
                   }}
                 />
               </>

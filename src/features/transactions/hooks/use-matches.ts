@@ -14,7 +14,7 @@ const step = 60
  * is on, and only then, as the month shows in its place. `isSettled` is false while they
  * are still those of the filters before.
  */
-export function useMatches(filters: Filter[]) {
+export function useMatches(filters: Filter[], canAsk: boolean) {
   const key = JSON.stringify(filters)
   const start = { key, count: step, unfolded: {} as Record<string, boolean> }
   const [shown, setShown] = useState(start)
@@ -22,7 +22,7 @@ export function useMatches(filters: Filter[]) {
   if (shown.key !== key) {
     setShown(start)
   }
-  const found = useLiveAnswer(filters.length > 0 ? findQuery(filters) : undefined)
+  const found = useLiveAnswer(canAsk && filters.length > 0 ? findQuery(filters) : undefined)
   const drawn = drawnMatches(found.rows ?? [], shown.count)
   const read = useLiveAnswer(
     drawn.length > 0 ? listedByIdsQuery(drawn.map(({ id }) => id)) : undefined,

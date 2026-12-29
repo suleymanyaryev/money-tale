@@ -4,10 +4,10 @@ import { readSearchLine, withoutText } from './search-line'
 
 const lists: FilterLists = {
   category: [
-    { id: 'taxi', name: 'Taxi', kind: 'expense', parent_id: null },
-    { id: 'transfer', name: 'Transfer', kind: null, parent_id: null },
-    { id: 'other-food', name: 'Other', kind: 'expense', parent_id: null },
-    { id: 'other-home', name: 'Other', kind: 'expense', parent_id: null },
+    { id: 'taxi', name: 'Taxi', kind: 'expense', parentId: null },
+    { id: 'transfer', name: 'Transfer', kind: null, parentId: null },
+    { id: 'other-food', name: 'Other', kind: 'expense', parentId: null },
+    { id: 'other-home', name: 'Other', kind: 'expense', parentId: null },
   ],
   person: [{ id: 'son', name: 'My son' }],
   tag: [{ id: 'home-ag', name: 'home-ag' }],

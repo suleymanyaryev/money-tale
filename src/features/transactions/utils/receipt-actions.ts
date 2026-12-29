@@ -17,7 +17,15 @@ import { openAdd, showAddPane } from './open-add'
 
 type AskedFor = string | null | undefined
 
-const nothingWaits = { to: undefined, enterWaits: false, rowWaits: undefined, daysWait: 0 }
+const dropWaits = () =>
+  useReceiptSwitch.setState({ to: undefined, enterWaits: false, rowWaits: undefined, daysWait: 0 })
+
+/** The receipt asked for is no longer waited for. */
+const endSwitch = () => useReceiptSwitch.setState({ to: undefined })
+
+const forgetHeaderChanges = () => useReceiptSwitch.setState({ header: [] })
+
+const focusWhenDrawn = (part: 'slip' | 'top-row') => useNextFocus.setState({ part })
 
 async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id }
@@ -27,7 +35,7 @@ async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
     // Another tab may change the receipt before it shows here, and then it never does.
     setTimeout(() => giveUp(to), showLimit)
   } catch (error) {
-    useReceiptSwitch.setState(nothingWaits)
+    dropWaits()
     throw error
   }
 }
@@ -46,7 +54,7 @@ export async function returnLine(
   }
   await holdEntryUntil(removed.row.id, async () => {
     if (!(await work())) {
-      useReceiptSwitch.setState({ to: undefined })
+      endSwitch()
       return
     }
     const { ids, empty } = useEntered.getState()
@@ -63,7 +71,7 @@ function giveUp(on: { id: AskedFor }) {
   if (to !== on) {
     return
   }
-  useReceiptSwitch.setState(nothingWaits)
+  dropWaits()
   if (enterWaits || rowWaits || daysWait) {
     showMessage(
       'Nothing saved. The receipt did not open or close. It may have been changed in another tab.',
@@ -75,7 +83,7 @@ function giveUp(on: { id: AskedFor }) {
 export function settleReceipt(shown: OpenReceipt | undefined) {
   const { to, header } = useReceiptSwitch.getState()
   if (to && shown?.id === to.id) {
-    useReceiptSwitch.setState({ to: undefined })
+    endSwitch()
   }
   const changes = header.map(({ change }) => change)
   // Together, as a later change may take back an earlier one.
@@ -85,7 +93,7 @@ export function settleReceipt(shown: OpenReceipt | undefined) {
     !changes.includes(undefined) &&
     headerShows(shown, Object.assign({}, ...changes) as CellChange)
   ) {
-    useReceiptSwitch.setState({ header: [] })
+    forgetHeaderChanges()
   }
 }
 
@@ -104,14 +112,14 @@ export async function startReceipt(top: { date: string; walletId: string }) {
     })
     // The rows just entered leave the grid while the receipt is open.
     clearSelection()
-    useNextFocus.setState({ part: 'slip' })
+    focusWhenDrawn('slip')
   })
 }
 
 type Left = Awaited<ReturnType<typeof receipts.closeReceipt>>
 
 function leaveReceipt(left: Left) {
-  useReceiptSwitch.setState({ header: [] })
+  forgetHeaderChanges()
   clearSelection()
   const { ids, empty } = useEntered.getState()
   leaveEntered([headerRowId, ...ids.filter((id) => empty[id]?.onReceipt)])
@@ -130,7 +138,7 @@ export async function closeReceipt() {
   await switchReceipt(undefined, 'Could not close the receipt', async () => {
     leaveReceipt(await receipts.closeReceipt())
     if (fieldGoes) {
-      useNextFocus.setState({ part: 'top-row' })
+      focusWhenDrawn('top-row')
     }
   })
 }
