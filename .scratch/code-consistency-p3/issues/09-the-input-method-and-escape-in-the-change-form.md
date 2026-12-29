@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -39,3 +39,8 @@ Seen, and left as it is:
 
 - WebKit (Safari, the desktop app) is known to send the confirming Enter after the composition has ended, with `isComposing` false and `keyCode` 229. If so, the check of this ticket, and the ones that were there before, do not stop that Enter there. Not verified here.
 - In the chip fields and in the value field of the change form, an Escape that is composing is left unused by the field, so what is around it takes it: the advanced search closes, or the keyboard moves to the list. This was so before and is outside the four fields of this ticket.
+
+## Comments
+
+- Code review of the branch: a composing Tab in the quick line and in the product field bubbled to the pane, which moved the focus out (story 38); `keepTabInside` now returns while composing.
+- The Enter of WebKit is `.scratch/interface-backlog/issues/25-the-confirming-enter-of-an-input-method-in-webkit.md`.

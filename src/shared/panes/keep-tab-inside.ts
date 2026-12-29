@@ -2,8 +2,10 @@ import type { KeyboardEvent } from 'react'
 
 export function keepTabInside(event: KeyboardEvent<HTMLElement>) {
   // A control that uses Tab itself, such as the quick line taking a suggestion, has prevented it.
+  // While an input method composes, Tab is its own, such as to pick among its candidates.
   if (
     event.key !== 'Tab' ||
+    event.nativeEvent.isComposing ||
     event.defaultPrevented ||
     event.altKey ||
     event.metaKey ||

@@ -10,6 +10,10 @@ interface NameFieldOptions {
   names: Suggestion[]
   text: string
   onTake: (suggestion: Suggestion) => void
+  /**
+   * For a field that drops its typed text on closing. Passing it also makes Escape taken when text
+   * is typed and nothing matches, as there is text to drop.
+   */
   onClose?: () => void
 }
 

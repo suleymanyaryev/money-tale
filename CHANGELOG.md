@@ -24,6 +24,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - Save dims while a wallet, a category, an item, a rate or an entry of the Lists page is being saved, and a second press does nothing.
 - Forgive shows a missing category under Category.
 - A screen reader says why a value was refused as soon as the reason appears.
+- "Merge into" on categories, items and the Lists page has a Cancel button, and Escape closes it. It also closes when you choose another row or leave the page.
+- While a backup is being restored, the dialog says "Restoring…" and its buttons are dimmed.
 
 ### Fixed
 
@@ -31,6 +33,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - When a rate is refused, the form says why.
 - Settling a debt can no longer record the repayment twice when the debt changes in another tab during the save.
 - After a refused save, the reason above Save goes away as soon as you change something in the form.
+- Moving with the arrow keys onto a row whose "Merge into" was left open no longer takes the keyboard out of the list.
+- Enter in "Merge into" on a category no longer saves the category, and picking there no longer clears the reason a save was refused.
+- When you change many transactions at once, the first Escape goes back to the list when no suggestions show. Before, it did nothing.
+- In Chrome, confirming text from an input method, such as Japanese, no longer takes a suggestion or saves the line.
 
 ## [0.2.1] - 2026-12-28
 

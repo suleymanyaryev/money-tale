@@ -1,6 +1,6 @@
 # Code consistency, piece 3: shared parts
 
-Status: ready-for-agent
+Status: resolved
 
 Piece 3 of `.scratch/code-consistency/audit.md`: entries 6, 7 and 3, the merge part of entry 8, and the defect D7. Its "Decisions" section holds, and "The test for every spec" there was applied to every part below: what failed it is under "Out of Scope" with the reason. What the user sees was settled in a grilling on 2026-12-29, and its answers are in this spec. Code layout and import rules: `docs/architecture.md`. Review rules: `CODING_STANDARDS.md`.
 

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { composing } from '@/shared/ui/test-composing'
 import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
 
@@ -119,9 +120,7 @@ describe('a cell editor', () => {
     await user.type(input, 'Cheese')
     const before = highlighted()
 
-    for (const key of ['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']) {
-      fireEvent.keyDown(input, { key, isComposing: true })
-    }
+    composing(input, 'ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter')
     expect(highlighted()).toBe(before)
     expect(input.value).toBe('Cheese')
     expect(onEnd).not.toHaveBeenCalled()

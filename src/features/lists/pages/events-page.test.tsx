@@ -7,6 +7,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { EventsPage } from './events-page'
+import { describeMergeInto } from './test-merge-into'
 import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({ events: [] as unknown[] }))
@@ -244,33 +245,11 @@ describe('merging and deleting', () => {
   })
 })
 
-const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
-const mergeField = () => within(pane()).queryByLabelText('Merge into')
-
-describe('"Merge into"', () => {
-  it('closes on Cancel and gives the focus to Merge', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<EventsPage />)
-    await choose(user, '\\^Wedding')
-    await user.click(mergeButton())
-    expect(mergeField()).toHaveProperty('placeholder', 'Choose an event')
-    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
-
-    expect(mergeField()).toBeNull()
-    expect(mergeButton().matches(':focus')).toBe(true)
-  })
-
-  it('is closed when another row is chosen, and the arrows stay in the list', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<EventsPage />)
-    await choose(user, '\\^Wedding')
-    await user.click(mergeButton())
-    await choose(user, '\\^Trip')
-    expect(mergeField()).toBeNull()
-
-    await user.keyboard('{ArrowDown}')
-    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Wedding')
-    expect(mergeField()).toBeNull()
-    expect(screen.getByRole('button', { name: /^\^Wedding/ }).matches(':focus')).toBe(true)
-  })
+describeMergeInto({
+  Page: EventsPage,
+  region: 'Event',
+  placeholder: 'Choose an event',
+  row: '\\^Wedding',
+  above: '\\^Trip',
+  name: 'Wedding',
 })

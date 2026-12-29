@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -45,3 +45,7 @@ The category and entry action bars render the shared `MergeInto` and ask with `r
 - `e2e` has "Merge into" in the categories and lists flows. Both pass in Chrome with no change.
 - "Another tab" is tested by changing what the page's query returns, not in two real tabs.
 - Unit tests of `lists`, `categories`, `items` and `shared/panes` pass in Vitest and in Bun. The full runs are for the integration branch.
+
+## Comments
+
+- 2026-12-29: the user accepted that Cancel stands on a second line when the name of the target is long.

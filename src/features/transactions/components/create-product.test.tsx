@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { composing } from '@/shared/ui/test-composing'
 import { CreateProduct } from './create-product'
 
 const stored = vi.hoisted(() => ({ createListName: vi.fn(), createProduct: vi.fn() }))
@@ -36,12 +37,6 @@ function open() {
     />,
   )
   return { user: userEvent.setup(), input: screen.getByRole('textbox'), onCreated, onCancel }
-}
-
-const composing = (input: Element, ...keys: string[]) => {
-  for (const key of keys) {
-    fireEvent.keyDown(input, { key, isComposing: true })
-  }
 }
 
 describe('the item field of "Create product" while an input method composes', () => {

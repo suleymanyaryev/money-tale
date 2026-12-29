@@ -9,6 +9,7 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { PeoplePage } from './people-page'
+import { describeMergeInto } from './test-merge-into'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 // The live queries need the real database, which cannot start under test.
@@ -302,6 +303,18 @@ describe('merging', () => {
     expect(useChosenEntry.getState().chosen).toBe('mom')
   })
 
+  it('has "Merge into" closed after the tab is left and the person is chosen again', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+    unmount()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+  })
+
   it('says why the undo is refused', async () => {
     mergePerson.mockResolvedValue({
       row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
@@ -481,45 +494,11 @@ describe('panes', () => {
   })
 })
 
-const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
-const mergeField = () => within(pane()).queryByLabelText('Merge into')
-
-describe('"Merge into"', () => {
-  it('closes on Cancel and gives the focus to Merge', async () => {
-    const user = userEvent.setup()
-    render(<PeoplePage />)
-    await choose(user, '@Wife')
-    await user.click(mergeButton())
-    expect(mergeField()).toHaveProperty('placeholder', 'Choose a person')
-    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
-
-    expect(mergeField()).toBeNull()
-    expect(mergeButton().matches(':focus')).toBe(true)
-  })
-
-  it('is closed when another row is chosen, and the arrows stay in the list', async () => {
-    const user = userEvent.setup()
-    render(<PeoplePage />)
-    await choose(user, '@Wife')
-    await user.click(mergeButton())
-    await choose(user, '@My_son')
-    expect(mergeField()).toBeNull()
-
-    await user.keyboard('{ArrowDown}')
-    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Wife')
-    expect(mergeField()).toBeNull()
-    expect(entry('@Wife').matches(':focus')).toBe(true)
-  })
-
-  it('is closed after the tab is left and the person is chosen again', async () => {
-    const user = userEvent.setup()
-    const { unmount } = render(<PeoplePage />)
-    await choose(user, '@Wife')
-    await user.click(mergeButton())
-    unmount()
-    render(<PeoplePage />)
-    await choose(user, '@Wife')
-
-    expect(mergeField()).toBeNull()
-  })
+describeMergeInto({
+  Page: PeoplePage,
+  region: 'Person',
+  placeholder: 'Choose a person',
+  row: '@Wife',
+  above: '@My_son',
+  name: 'Wife',
 })
