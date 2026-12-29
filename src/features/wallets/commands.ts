@@ -1,11 +1,13 @@
-import { useRouterState } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { switchDetails } from '@/shared/ui/switch-details'
+import { walletMoves } from './logic/wallet-moves'
 import { useChosenWallet } from './stores/chosen-wallet'
+import { chooseWallet } from './utils/choose-wallet'
 import { focusWallet } from './utils/focus-wallet'
 import { requestCount } from './utils/request-count'
 import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet-actions'
@@ -13,7 +15,8 @@ import { archiveWithUndo, bringBack, deleteWithUndo, move } from './utils/wallet
 const chosenWalletPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
-export function useWalletCommands() {
+export function useWalletsCommands() {
+  const navigate = useNavigate()
   // The chosen wallet is not visible on other pages.
   const onWalletsPage = useRouterState({
     select: (state) => state.location.pathname === '/wallets',
@@ -23,14 +26,11 @@ export function useWalletCommands() {
   const wallets = useLiveQuery(walletsQuery)
   const archived = wallets?.find(({ id }) => id === chosen)?.archived
   const hasArchived = onWalletsPage && wallets?.some((wallet) => wallet.archived) === true
+  const { canMoveUp, canMoveDown } = walletMoves(wallets ?? [], chosen)
   const commands = useMemo<Command[]>(() => {
-    const moveChosen = (direction: 'up' | 'down') => {
-      if (!chosen || archived !== 0) {
-        return
-      }
-      // The palette closing takes the focus away from the list.
-      void move(chosen, direction).then(() => focusWallet(chosen))
-    }
+    // The palette closing takes the focus away from the list.
+    const moveChosen = (direction: 'up' | 'down') =>
+      void move(chosen!, direction).then(() => focusWallet(chosen!))
     return [
       {
         id: 'new-wallet',
@@ -39,12 +39,14 @@ export function useWalletCommands() {
         group: 'Wallets',
         shortcutPage: '/wallets',
         run: () => {
-          if (!onWalletsPage) {
-            return
+          chooseWallet('new')
+          if (onWalletsPage) {
+            // A new form focuses its name as it opens; one already open is gone back to.
+            moveToPane(2)
+          } else {
+            // The page starts in the empty form.
+            void navigate({ to: '/wallets' })
           }
-          useChosenWallet.setState({ chosen: 'new' })
-          // A new form focuses its name as it opens; one already open is gone back to.
-          moveToPane(2)
         },
       },
       {
@@ -52,6 +54,7 @@ export function useWalletCommands() {
         title: 'Move wallet up',
         shortcut: 'alt+arrowup',
         group: 'Wallets',
+        usable: canMoveUp,
         run: () => moveChosen('up'),
       },
       {
@@ -59,6 +62,7 @@ export function useWalletCommands() {
         title: 'Move wallet down',
         shortcut: 'alt+arrowdown',
         group: 'Wallets',
+        usable: canMoveDown,
         run: () => moveChosen('down'),
       },
       {
@@ -111,6 +115,6 @@ export function useWalletCommands() {
         run: () => switchDetails('#archived-wallets'),
       },
     ]
-  }, [onWalletsPage, chosen, archived, hasArchived])
+  }, [navigate, onWalletsPage, chosen, archived, canMoveUp, canMoveDown, hasArchived])
   useCommands(commands)
 }

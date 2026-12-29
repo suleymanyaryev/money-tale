@@ -4,7 +4,7 @@ import type { CategoryIconName } from '@/shared/category/category-icons'
 interface LookedUpCategory {
   id: string
   name: string
-  parent_id: string | null
+  parentId: string | null
   icon: CategoryIconName
   color: CategoryColor | null
   /** Set while other categories share its name. */
@@ -23,8 +23,8 @@ export interface CategoryLook {
 export function categoryLooks(categories: LookedUpCategory[]) {
   const byId = new Map(categories.map((category) => [category.id, category]))
   return new Map<string, CategoryLook>(
-    categories.map(({ id, name, icon, color, parent_id, path }) => {
-      const parent = byId.get(parent_id!)
+    categories.map(({ id, name, icon, color, parentId, path }) => {
+      const parent = byId.get(parentId!)
       return [
         id,
         {

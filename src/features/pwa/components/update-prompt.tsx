@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import { useCommands } from '@/shared/commands/commands'
+import { useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { MessageBox } from '@/shared/ui/message-box'
 import { usePwa } from '../stores/pwa'
@@ -8,16 +7,6 @@ import { applyUpdate } from '../utils/update'
 export function UpdatePrompt() {
   const update = usePwa((state) => state.update)
   const [dismissed, setDismissed] = useState<typeof update>('none')
-
-  useCommands(
-    useMemo(
-      () =>
-        update === 'none'
-          ? []
-          : [{ id: 'update', title: 'Update Money Tale now', run: applyUpdate }],
-      [update],
-    ),
-  )
 
   if (update === 'none' || update === dismissed) {
     return null

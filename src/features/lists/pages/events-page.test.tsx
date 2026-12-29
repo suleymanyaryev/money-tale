@@ -210,7 +210,7 @@ describe('merging and deleting', () => {
 
   it('merges into the kept event and offers Undo that moves the same transactions back', async () => {
     const row = { id: 'wed', name: 'Wedding', start_date: null, end_date: null }
-    mergeEvent.mockResolvedValue({ row, moved: { transactions: ['t1', 't2'] } })
+    mergeEvent.mockResolvedValue({ row, move: { transactions: ['t1', 't2'] } })
     render(<EventsPage />)
     await choose(user, '\\^Wedding')
     await user.click(within(pane()).getByRole('button', { name: 'Merge' }))

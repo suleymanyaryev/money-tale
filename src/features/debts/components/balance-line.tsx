@@ -15,6 +15,7 @@ import { openForgive } from '../utils/open-forgive'
 import { openSettle } from '../utils/open-settle'
 import { ForgiveForm } from './forgive-form'
 import { SettleForm } from './settle-form'
+import { closeDebtForm } from '../utils/debt-form'
 
 interface BalanceLineProps {
   person: Named
@@ -77,7 +78,7 @@ export function BalanceLine({
           wallets={activeWallets}
           onSettle={onSettle}
           onCancel={() => {
-            useOpenForm.setState({ open: undefined })
+            closeDebtForm()
             settleRef.current?.focus()
           }}
         />
@@ -89,7 +90,7 @@ export function BalanceLine({
           categories={categories}
           onForgive={onForgive}
           onCancel={() => {
-            useOpenForm.setState({ open: undefined })
+            closeDebtForm()
             forgiveRef.current?.focus()
           }}
         />

@@ -4,6 +4,7 @@ import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { focusWallet } from '../utils/focus-wallet'
 import { WalletRow, type PricedWallet } from './wallet-row'
+import { chooseWallet } from '../utils/choose-wallet'
 
 interface WalletListProps {
   wallets: PricedWallet[]
@@ -17,7 +18,7 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     if (event.key === 'Enter') {
       enterRow(event, useChosenWallet.getState().chosen === wallets[index]!.id, () =>
-        useChosenWallet.setState({ chosen: wallets[index]!.id }),
+        chooseWallet(wallets[index]!.id),
       )
       return
     }
@@ -27,7 +28,7 @@ export function WalletList({ wallets, mainCurrency }: WalletListProps) {
       return
     }
 
-    useChosenWallet.setState({ chosen: next.id })
+    chooseWallet(next.id)
     focusWallet(next.id)
   }
 

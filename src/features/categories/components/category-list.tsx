@@ -3,6 +3,7 @@ import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import type { TreeRow } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
 import { CategoryListItem } from './category-list-item'
+import { chooseCategory } from '../utils/choose-category'
 
 export function CategoryList({ categories }: { categories: TreeRow[] }) {
   const chosenId = useChosenCategory((state) => state.chosen)
@@ -11,9 +12,7 @@ export function CategoryList({ categories }: { categories: TreeRow[] }) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = categories[index]!
     if (event.key === 'Enter') {
-      enterRow(event, useChosenCategory.getState().chosen === id, () =>
-        useChosenCategory.setState({ chosen: id }),
-      )
+      enterRow(event, useChosenCategory.getState().chosen === id, () => chooseCategory(id))
       return
     }
     const next = arrowRow(event, categories, index)
@@ -21,7 +20,7 @@ export function CategoryList({ categories }: { categories: TreeRow[] }) {
       return
     }
 
-    useChosenCategory.setState({ chosen: next.id })
+    chooseCategory(next.id)
     document.querySelector<HTMLElement>(`#category-${next.id}`)?.focus()
   }
 

@@ -6,7 +6,7 @@ import {
   useCommandStore,
   prefixCommands,
 } from '@/shared/commands/commands'
-import { useWalletCommands } from './commands'
+import { useWalletsCommands } from './commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenWallet } from './stores/chosen-wallet'
 
@@ -16,7 +16,9 @@ const stored = vi.hoisted(() => ({ wallets: [] as { id: string; archived: number
 const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
+const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
   useRouterState: ({
     select,
   }: {
@@ -39,6 +41,7 @@ afterEach(cleanup)
 
 beforeEach(() => {
   route.pathname = '/wallets'
+  navigate.mockReset()
   moveWallet.mockReset().mockResolvedValue()
   archiveWallet.mockReset().mockResolvedValue()
   unarchiveWallet.mockReset().mockResolvedValue()
@@ -52,7 +55,7 @@ beforeEach(() => {
 })
 
 it('offers New wallet on the n key, which opens the empty form', () => {
-  renderHook(() => useWalletCommands())
+  renderHook(() => useWalletsCommands())
   const command = allCommands(useCommandStore.getState().groups).find(
     ({ title }) => title === 'New wallet',
   )
@@ -61,24 +64,37 @@ it('offers New wallet on the n key, which opens the empty form', () => {
 
   command?.run()
   expect(useChosenWallet.getState().chosen).toBe('new')
+  expect(navigate).not.toHaveBeenCalled()
 })
 
-it('keeps New wallet listed on other pages, where it does nothing', () => {
+it('takes the user to the Wallets page with the empty form when run from another page', () => {
   route.pathname = '/settings'
-  const command = find('New wallet')
-  expect(command?.shortcut).toBe('prefix n')
-  command?.run()
-  expect(useChosenWallet.getState().chosen).toBeUndefined()
+  renderHook(() => useWalletsCommands())
+  expect(titles()).toContain('New wallet')
+  find('New wallet')?.run()
+  expect(navigate).toHaveBeenCalledWith({ to: '/wallets' })
+  expect(useChosenWallet.getState().chosen).toBe('new')
 })
 
 const find = (title: string) => {
-  renderHook(() => useWalletCommands())
+  renderHook(() => useWalletsCommands())
   return allCommands(useCommandStore.getState().groups).find((command) => command.title === title)
 }
 
+const movesOffered = () => titles().filter((title) => title.startsWith('Move wallet'))
+
 describe('moving the chosen wallet', () => {
+  beforeEach(() => {
+    stored.wallets = [
+      { id: 'a', archived: 0 },
+      { id: 'z', archived: 1 },
+      { id: 'b', archived: 0 },
+      { id: 'c', archived: 0 },
+    ]
+  })
+
   it('moves it up on Alt + Up and down on Alt + Down', () => {
-    useChosenWallet.setState({ chosen: 'a' })
+    useChosenWallet.setState({ chosen: 'b' })
     const up = find('Move wallet up')
     const down = find('Move wallet down')
     expect([up?.shortcut, down?.shortcut]).toEqual(['alt+arrowup', 'alt+arrowdown'])
@@ -86,42 +102,43 @@ describe('moving the chosen wallet', () => {
     up?.run()
     down?.run()
     expect(moveWallet.mock.calls).toEqual([
-      ['a', 'up'],
-      ['a', 'down'],
+      ['b', 'up'],
+      ['b', 'down'],
     ])
+  })
+
+  it.each([
+    ['a', ['Move wallet down']],
+    ['b', ['Move wallet up', 'Move wallet down']],
+    ['c', ['Move wallet up']],
+  ])('offers for the wallet %s, among the active ones, only %j', (chosen, offered) => {
+    useChosenWallet.setState({ chosen })
+    renderHook(() => useWalletsCommands())
+    expect(movesOffered()).toEqual(offered)
   })
 
   it('keeps the wallet chosen and focuses it in the list afterwards', async () => {
-    render(<button id="wallet-a">Cash</button>)
-    useChosenWallet.setState({ chosen: 'a' })
+    render(<button id="wallet-b">Cash</button>)
+    useChosenWallet.setState({ chosen: 'b' })
     find('Move wallet up')?.run()
     await vi.waitFor(() => expect(screen.getByRole('button').matches(':focus')).toBe(true))
-    expect(useChosenWallet.getState().chosen).toBe('a')
+    expect(useChosenWallet.getState().chosen).toBe('b')
   })
 
-  it('does nothing for an archived wallet', () => {
-    useChosenWallet.setState({ chosen: 'z' })
-    find('Move wallet up')?.run()
-    find('Move wallet down')?.run()
-    expect(moveWallet).not.toHaveBeenCalled()
-  })
+  it.each([undefined, 'new', 'gone', 'z'])(
+    'offers neither while the chosen wallet is %s, where z is archived',
+    (chosen) => {
+      useChosenWallet.setState({ chosen })
+      renderHook(() => useWalletsCommands())
+      expect(movesOffered()).toEqual([])
+    },
+  )
 
-  it('stays listed with its keys on other pages, where it does nothing', () => {
+  it('offers neither on other pages', () => {
     route.pathname = '/settings'
-    useChosenWallet.setState({ chosen: 'a' })
-    const up = find('Move wallet up')
-    expect([up?.shortcut, find('Move wallet down')?.shortcut]).toEqual([
-      'alt+arrowup',
-      'alt+arrowdown',
-    ])
-    up?.run()
-    expect(moveWallet).not.toHaveBeenCalled()
-  })
-
-  it.each([undefined, 'new'])('does nothing while the chosen wallet is %s', (chosen) => {
-    useChosenWallet.setState({ chosen })
-    find('Move wallet up')?.run()
-    expect(moveWallet).not.toHaveBeenCalled()
+    useChosenWallet.setState({ chosen: 'b' })
+    renderHook(() => useWalletsCommands())
+    expect(movesOffered()).toEqual([])
   })
 })
 
@@ -159,7 +176,7 @@ const titles = () => usableCommands(useCommandStore.getState().groups).map(({ ti
 describe('archiving, bringing back and deleting the chosen wallet', () => {
   it('offers Archive on prefix a and Delete on prefix x for a wallet in the list', () => {
     useChosenWallet.setState({ chosen: 'a' })
-    renderHook(() => useWalletCommands())
+    renderHook(() => useWalletsCommands())
     expect(titles()).toEqual(expect.arrayContaining(['Archive wallet', 'Delete wallet']))
     expect(titles()).not.toContain('Bring wallet back')
     expect(find('Archive wallet')).toMatchObject({
@@ -172,7 +189,7 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
   it.each([['a'], ['z']])('offers none of them on other pages, for the wallet %s', (chosen) => {
     route.pathname = '/settings'
     useChosenWallet.setState({ chosen })
-    renderHook(() => useWalletCommands())
+    renderHook(() => useWalletsCommands())
     expect(titles()).not.toContain('Archive wallet')
     expect(titles()).not.toContain('Bring wallet back')
     expect(titles()).not.toContain('Delete wallet')
@@ -180,7 +197,7 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
 
   it('offers only Bring back for an archived wallet', () => {
     useChosenWallet.setState({ chosen: 'z' })
-    renderHook(() => useWalletCommands())
+    renderHook(() => useWalletsCommands())
     expect(titles()).toContain('Bring wallet back')
     expect(titles()).not.toContain('Archive wallet')
     expect(titles()).not.toContain('Delete wallet')
@@ -190,7 +207,7 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
     'offers none of them while the chosen wallet is %s',
     (chosen) => {
       useChosenWallet.setState({ chosen })
-      renderHook(() => useWalletCommands())
+      renderHook(() => useWalletsCommands())
       expect(titles()).not.toContain('Archive wallet')
       expect(titles()).not.toContain('Bring wallet back')
       expect(titles()).not.toContain('Delete wallet')
@@ -214,7 +231,7 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
     ['z', ['Bring wallet back']],
   ])('has the keys of the wallet %s in the list and in the form alone', (chosen, keys) => {
     useChosenWallet.setState({ chosen })
-    renderHook(() => useWalletCommands())
+    renderHook(() => useWalletsCommands())
     for (const pane of ['list', 'form']) {
       expect(keysIn(pane)).toEqual(expect.arrayContaining(['New wallet', ...keys]))
     }
@@ -233,7 +250,7 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
 
 it('lists every key of the page on other pages too', () => {
   route.pathname = '/settings'
-  renderHook(() => useWalletCommands())
+  renderHook(() => useWalletsCommands())
   const keys = allCommands(useCommandStore.getState().groups)
     .filter(({ shortcutPage }) => shortcutPage === '/wallets')
     .map(({ shortcut }) => shortcut)

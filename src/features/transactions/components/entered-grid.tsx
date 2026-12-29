@@ -23,7 +23,7 @@ import { useFolded } from '../hooks/use-folded'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { keepGridCell, startGridEdit } from '../utils/grid-cell-edit'
-import { selectCell } from '../utils/grid-selection'
+import { endGridEdit, selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { EnteredHead } from './entered-head'
 import { EnteredRow } from './entered-row'
@@ -172,7 +172,7 @@ export function EnteredGrid({
   ) {
     if (!key) {
       leftRef.current = true
-      useGrid.setState({ editing: undefined })
+      endGridEdit()
       await keepGridCell(row, field, end, listsFor(row))
       return
     }
@@ -181,7 +181,7 @@ export function EnteredGrid({
       selectCell(rows[action.to.row]!.id, action.to.col)
       await keepGridCell(row, field, end, listsFor(row))
     } else {
-      useGrid.setState({ editing: undefined })
+      endGridEdit()
     }
   }
 

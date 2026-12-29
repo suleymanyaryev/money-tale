@@ -1,9 +1,9 @@
-import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
+import { leaveDetails } from './details-state'
 
 export function noteReceiptRow(id: string) {
   useList.setState({ receiptRow: id, chosen: undefined })
-  useDetails.setState({ editing: undefined, focus: false })
+  leaveDetails()
 }
 
 export function setReceiptUnfolded(id: string, unfolded: boolean) {

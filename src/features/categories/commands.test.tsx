@@ -11,12 +11,12 @@ import {
   prefixCommands,
 } from '@/shared/commands/commands'
 import { CategoryTabs } from './components/category-tabs'
-import { useCategoryCommands } from './commands'
+import { useCategoriesCommands } from './commands'
 import { useChosenCategory } from './stores/chosen-category'
 
 const route = vi.hoisted(() => ({ pathname: '/categories' }))
 const navigate = vi.hoisted(() => vi.fn())
-const stored = vi.hoisted(() => ({ categories: [] as unknown[] }))
+const stored = vi.hoisted(() => ({ categories: [] as unknown[] | undefined }))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useRouterState: ({
@@ -44,9 +44,9 @@ afterEach(cleanup)
 beforeEach(() => {
   route.pathname = '/categories'
   stored.categories = [
-    { id: 'food', name: 'Food', kind: 'expense', parent_id: null, archived: 0 },
-    { id: 'bread', name: 'Bread', kind: 'expense', parent_id: 'food', archived: 0 },
-    { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
+    { id: 'food', name: 'Food', kind: 'expense', parentId: null, archived: 0 },
+    { id: 'bread', name: 'Bread', kind: 'expense', parentId: 'food', archived: 0 },
+    { id: 'old', name: 'Old', kind: 'expense', parentId: null, archived: 1 },
   ]
   archiveCategory.mockReset().mockResolvedValue(['food'])
   bringCategoryBack.mockReset().mockResolvedValue()
@@ -58,7 +58,7 @@ beforeEach(() => {
 })
 
 const newCategory = () => {
-  renderHook(() => useCategoryCommands())
+  renderHook(() => useCategoriesCommands())
   return allCommands(useCommandStore.getState().groups).find(
     ({ title }) => title === 'New category',
   )
@@ -88,8 +88,19 @@ it('takes the user to the Categories page with the empty form when run from anot
   expect(useChosenCategory.getState().chosen).toBe('new')
 })
 
+it('does not offer New category until the categories have loaded', () => {
+  stored.categories = undefined
+  renderHook(() => useCategoriesCommands())
+  expect(titles()).not.toContain('New category')
+  cleanup()
+
+  stored.categories = []
+  renderHook(() => useCategoriesCommands())
+  expect(titles()).toContain('New category')
+})
+
 function Page() {
-  useCategoryCommands()
+  useCategoriesCommands()
   useShortcutListener('/categories')
   return <CategoryTabs />
 }
@@ -111,17 +122,17 @@ const titles = () => usableCommands(useCommandStore.getState().groups).map(({ ti
 describe('archiving and bringing back the chosen category', () => {
   beforeEach(() => {
     stored.categories = [
-      { id: 'food', name: 'Food', kind: 'expense', parent_id: null, archived: 0 },
-      { id: 'bread', name: 'Bread', kind: 'expense', parent_id: 'food', archived: 0 },
-      { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
-      { id: 'old-child', name: 'Old child', kind: 'expense', parent_id: 'old', archived: 1 },
-      { id: 'lone', name: 'Lone', kind: 'expense', parent_id: 'food', archived: 1 },
+      { id: 'food', name: 'Food', kind: 'expense', parentId: null, archived: 0 },
+      { id: 'bread', name: 'Bread', kind: 'expense', parentId: 'food', archived: 0 },
+      { id: 'old', name: 'Old', kind: 'expense', parentId: null, archived: 1 },
+      { id: 'old-child', name: 'Old child', kind: 'expense', parentId: 'old', archived: 1 },
+      { id: 'lone', name: 'Lone', kind: 'expense', parentId: 'food', archived: 1 },
     ]
   })
 
   it('offers Archive on prefix a for a category in the list', () => {
     useChosenCategory.setState({ chosen: 'bread' })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     expect(titles()).toContain('Archive category')
     expect(titles()).not.toContain('Bring category back')
     expect(find('Archive category')).toMatchObject({
@@ -132,19 +143,19 @@ describe('archiving and bringing back the chosen category', () => {
 
   it('offers only Bring back for an archived category', () => {
     useChosenCategory.setState({ chosen: 'old' })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     expect(titles()).toContain('Bring category back')
     expect(titles()).not.toContain('Archive category')
   })
 
   it('offers Bring back for a child whose parent is active, but not whose parent is archived', () => {
     useChosenCategory.setState({ chosen: 'lone' })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     expect(titles()).toContain('Bring category back')
 
     cleanup()
     useChosenCategory.setState({ chosen: 'old-child' })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     expect(titles()).not.toContain('Bring category back')
   })
 
@@ -152,7 +163,7 @@ describe('archiving and bringing back the chosen category', () => {
     'offers neither while the chosen category is %s',
     (chosen) => {
       useChosenCategory.setState({ chosen })
-      renderHook(() => useCategoryCommands())
+      renderHook(() => useCategoriesCommands())
       expect(titles()).not.toContain('Archive category')
       expect(titles()).not.toContain('Bring category back')
     },
@@ -161,7 +172,7 @@ describe('archiving and bringing back the chosen category', () => {
   it('offers neither on other pages', () => {
     route.pathname = '/settings'
     useChosenCategory.setState({ chosen: 'bread' })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     expect(titles()).not.toContain('Archive category')
   })
 
@@ -170,7 +181,7 @@ describe('archiving and bringing back the chosen category', () => {
     ['old', ['Bring category back']],
   ])('has the keys of the category %s in the list and in the form alone', (chosen, keys) => {
     useChosenCategory.setState({ chosen })
-    renderHook(() => useCategoryCommands())
+    renderHook(() => useCategoriesCommands())
     for (const pane of ['list', 'form']) {
       expect(keysIn(pane)).toEqual(expect.arrayContaining(['New category', ...keys]))
     }
@@ -193,7 +204,7 @@ describe('archiving and bringing back the chosen category', () => {
 })
 
 const find = (title: string) => {
-  renderHook(() => useCategoryCommands())
+  renderHook(() => useCategoriesCommands())
   return usableCommands(useCommandStore.getState().groups).find(
     (command) => command.title === title,
   )
@@ -225,10 +236,10 @@ it('offers Archive but not Merge or Delete for a category with children', () => 
 
 it('does not offer Merge when no active category of the same kind is left to merge into', () => {
   stored.categories = [
-    { id: 'solo', name: 'Solo', kind: 'expense', parent_id: null, archived: 0 },
-    { id: 'old', name: 'Old', kind: 'expense', parent_id: null, archived: 1 },
-    { id: 'pay', name: 'Pay', kind: 'income', parent_id: null, archived: 0 },
-    { id: 'commission', name: 'Commission', kind: 'expense', parent_id: null, archived: 0 },
+    { id: 'solo', name: 'Solo', kind: 'expense', parentId: null, archived: 0 },
+    { id: 'old', name: 'Old', kind: 'expense', parentId: null, archived: 1 },
+    { id: 'pay', name: 'Pay', kind: 'income', parentId: null, archived: 0 },
+    { id: 'commission', name: 'Commission', kind: 'expense', parentId: null, archived: 0 },
   ]
   useChosenCategory.setState({ chosen: 'solo' })
   expect(find('Merge category')).toBeUndefined()
@@ -252,7 +263,7 @@ it('does not offer Merge or Delete without a chosen, active category on the Cate
 
 it('lists every key of the page on other pages too', () => {
   route.pathname = '/settings'
-  renderHook(() => useCategoryCommands())
+  renderHook(() => useCategoriesCommands())
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
   expect(keys).toEqual(['n', '[', ']', 'h', 'm', 'a', 'a', 'x'].map((key) => `prefix ${key}`))
 })

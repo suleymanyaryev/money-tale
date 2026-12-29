@@ -13,6 +13,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenWallet } from '../stores/chosen-wallet'
+import { chooseWallet } from './choose-wallet'
 
 export const move = (id: string, direction: 'up' | 'down') =>
   attempt('Could not move the wallet', () => moveWallet(id, direction))
@@ -48,7 +49,7 @@ export const deleteWithUndo = (id: string) =>
   attempt('Could not delete the wallet', async () => {
     const row = await deleteWallet(id)
     if (useChosenWallet.getState().chosen === id) {
-      useChosenWallet.setState({ chosen: undefined })
+      chooseWallet(undefined)
     }
     showMessage('Wallet deleted.', () => undo(() => restoreWallet(row)))
   })

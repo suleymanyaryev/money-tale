@@ -2,11 +2,11 @@ import { useEffect, type KeyboardEvent } from 'react'
 import { matchesShortcut } from '@/shared/commands/shortcut'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { transactionStop } from '../logic/day-entries'
-import { shiftMonth } from '../logic/months'
 import { useList } from '../stores/list'
 import { chooseTransaction } from '../utils/choose-transaction'
 import { enterDetails } from '../utils/details-selection'
 import { followCurrentRow } from '../utils/focus-list'
+import { browseMonth } from '../utils/list-view'
 import {
   dropSelection,
   enterSelection,
@@ -117,9 +117,9 @@ export function useListKeys({
     if (search && matchesShortcut(event, 'escape')) {
       search.clear()
     } else if (!search && matchesShortcut(event, '[')) {
-      useList.setState({ month: shiftMonth(month, -1) })
+      browseMonth(-1, month)
     } else if (!search && matchesShortcut(event, ']')) {
-      useList.setState({ month: shiftMonth(month, 1) })
+      browseMonth(1, month)
     } else {
       return false
     }

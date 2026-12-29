@@ -29,14 +29,14 @@ vi.mock('@/features/backup', () => ({
     </button>
   ),
 }))
-vi.mock('@/features/categories', () => ({ useCategoryCommands: () => {} }))
-vi.mock('@/features/currencies', () => ({ useCurrencyCommands: () => {} }))
+vi.mock('@/features/categories', () => ({ useCategoriesCommands: () => {} }))
+vi.mock('@/features/currencies', () => ({ useCurrenciesCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
-vi.mock('@/features/items', () => ({ useItemCommands: () => {} }))
+vi.mock('@/features/items', () => ({ useItemsCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
-vi.mock('@/features/wallets', () => ({ useWalletCommands: () => {} }))
+vi.mock('@/features/wallets', () => ({ useWalletsCommands: () => {} }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabsToExit: () => {} }))
 vi.mock('@/features/profiles/hooks/use-profile-name', () => ({ useProfileName: () => 'Real' }))
@@ -50,7 +50,7 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
     return build.isDesktopApp
   },
 }))
-vi.mock('@/features/theme', () => ({ saveTheme: () => {} }))
+vi.mock('@/features/theme', () => ({ useThemeCommands: () => {} }))
 
 /** The rows of the settings table. Undefined until the database answers. */
 const useStored = create<{ settings: Record<string, string> | undefined }>(() => ({ settings: {} }))

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { addFilters, startingFilters, type Filter, type FilterLists } from '../logic/filters'
 import { readSearchLine, withoutText } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
-import { isInSearch } from '../utils/open-search'
+import { forgetStartedSearch, isInSearch } from '../utils/open-search'
 import { useFilters } from './use-filters'
 import { useMatches } from './use-matches'
 
@@ -30,7 +30,7 @@ export function useTransactionSearch(lists: FilterLists, shownWalletId: string |
 
   const clear = () => {
     void edit([])
-    useSearchLine.setState({ started: false })
+    forgetStartedSearch()
   }
 
   return { filters, starting, edit, applied, editApplied, clear, matches }

@@ -96,7 +96,7 @@ const category = (id: string, name: string, extra = {}) => ({
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'tag',
   color: 'green',
   archived: 0,
@@ -134,7 +134,7 @@ beforeEach(() => {
   ]
   stored.categories = [
     category('family', 'Family'),
-    category('gifts', 'Gifts', { parent_id: 'family', color: null }),
+    category('gifts', 'Gifts', { parentId: 'family', color: null }),
     category('gone', 'Gone', { archived: 1 }),
     category('commission', 'Commission'),
     category('debt', 'Debt', { kind: null }),

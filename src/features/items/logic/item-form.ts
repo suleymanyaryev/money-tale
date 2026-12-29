@@ -14,7 +14,12 @@ export type ItemFormResult =
 
 export function checkItemForm(values: ItemValues): ItemFormResult {
   const name = values.name.trim()
-  return name
-    ? { ok: true, draft: { name, parentId: values.parentId || null } }
-    : { ok: false, errors: { name: 'Type a name.' } }
+  if (!name) {
+    return { ok: false, errors: { name: 'Type a name.' } }
+  }
+  // The words of `src/db`, which refuses it too.
+  if (name.includes('_')) {
+    return { ok: false, errors: { name: 'An item name cannot have _ in it. Use a space.' } }
+  }
+  return { ok: true, draft: { name, parentId: values.parentId || null } }
 }

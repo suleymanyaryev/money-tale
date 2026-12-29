@@ -46,7 +46,7 @@ export function CategoryForm({
 }: CategoryFormProps) {
   const stored: CategoryValues = {
     name: category?.name ?? '',
-    parentId: category ? (category.parent_id ?? '') : parentId,
+    parentId: category ? (category.parentId ?? '') : parentId,
     kind: category?.kind ?? kind,
     icon: category?.icon ?? 'tag',
     color: category?.color ?? 'slate',
@@ -70,7 +70,7 @@ export function CategoryForm({
 
   const parent = categories.find(({ id }) => id === chosenParentId)
   const hasChildren =
-    category !== undefined && categories.some(({ parent_id }) => parent_id === category.id)
+    category !== undefined && categories.some(({ parentId }) => parentId === category.id)
   const reasonId = useId()
   // A child is shown in its parent's colour.
   const shownColor = parent?.color ?? color
@@ -140,7 +140,7 @@ export function CategoryForm({
           </p>
         ) : (
           <>
-            {!category?.parent_id && (
+            {!category?.parentId && (
               <fieldset className="flex gap-5">
                 <legend className="mb-1">Kind</legend>
                 {categoryKinds.map((groupKind) => (

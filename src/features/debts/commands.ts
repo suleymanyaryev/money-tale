@@ -33,7 +33,7 @@ export function useDebtsCommands() {
         shortcutPage: '/debts',
         panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
-        run: () => first && wallets && openSettle(first.personId, first, wallets),
+        run: () => openSettle(first!.personId, first!, wallets!),
       },
       {
         id: 'forgive-debt',
@@ -43,7 +43,7 @@ export function useDebtsCommands() {
         shortcutPage: '/debts',
         panes: chosenPersonPanes,
         usable: first !== undefined && wallets !== undefined,
-        run: () => first && wallets && openForgive(first.personId, first.currency, wallets),
+        run: () => openForgive(first!.personId, first!.currency, wallets!),
       },
       {
         id: 'open-in-people',

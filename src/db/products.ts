@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { db, powerSync } from './database'
 import { assertExists } from './integrity'
-import { assertNameFree, moveProduct } from './items'
+import { assertItemOrProductNameFree, moveProduct } from './items'
 import type { WriteTx } from './migrations'
 import type { Database } from './schema'
 import { assertSize, assertUnitsExist } from './units'
@@ -46,7 +46,7 @@ export async function addProduct({
   const now = new Date().toISOString()
   const row: ProductRow = {
     id: crypto.randomUUID(),
-    name: checkedName(name),
+    name: checkedProductName(name),
     item_id: itemId,
     unit_id: unitId,
     size_quantity: sizeQuantity,
@@ -55,7 +55,7 @@ export async function addProduct({
     updated_at: now,
   }
   return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, 'products', row.name)
+    await assertItemOrProductNameFree(tx, 'products', row.name)
     await assertItemAndUnits(tx, row)
     await insertRow(tx, row)
     return row
@@ -68,13 +68,13 @@ export async function saveProduct(id: string, changes: Partial<ProductDraft>) {
     const old = await readProduct(tx, id)
     const row: ProductRow = {
       ...old,
-      name: changes.name === undefined ? old.name : checkedName(changes.name),
+      name: changes.name === undefined ? old.name : checkedProductName(changes.name),
       item_id: changes.itemId ?? old.item_id,
       unit_id: changes.unitId === undefined ? old.unit_id : changes.unitId,
       size_quantity: changes.sizeQuantity === undefined ? old.size_quantity : changes.sizeQuantity,
       size_unit_id: changes.sizeUnitId === undefined ? old.size_unit_id : changes.sizeUnitId,
     }
-    await assertNameFree(tx, 'products', row.name, id)
+    await assertItemOrProductNameFree(tx, 'products', row.name, id)
     await assertItemAndUnits(tx, row)
     await tx.execute(
       'UPDATE products SET name = ?, unit_id = ?, size_quantity = ?, size_unit_id = ?, updated_at = ? WHERE id = ?',
@@ -129,7 +129,7 @@ export async function deleteProduct(id: string) {
  */
 export async function restoreProduct(row: ProductRow, move?: ProductMove) {
   await powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, 'products', row.name)
+    await assertItemOrProductNameFree(tx, 'products', row.name)
     await assertItemAndUnits(tx, row)
     await insertRow(tx, row)
     if (move) {
@@ -148,7 +148,7 @@ async function changeProduct(tx: WriteTx, ids: string[], fromId: string, to: Pro
   }
 }
 
-function checkedName(name: string) {
+function checkedProductName(name: string) {
   const trimmed = name.trim()
   if (!trimmed) {
     throw new IntegrityError('A product needs a name')

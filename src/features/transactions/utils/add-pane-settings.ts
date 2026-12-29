@@ -2,20 +2,20 @@ import { listWalletKey, quickLineTextKey, rememberedWalletKey } from '@/db/setti
 import { changeSetting, saveSetting } from '@/db/settings'
 import { attempt } from '@/shared/undo/undo-actions'
 import { shiftDay } from '../logic/days'
-import { useList } from '../stores/list'
+import { showCurrentMonth } from './list-view'
 
 export const dateKey = 'add-pane-date'
 const dateFailure = 'Could not change the date'
 
 // The list shows the month of the add pane's date, until the user browses to another one.
 export function setDate(date: string) {
-  useList.setState({ month: undefined })
+  showCurrentMonth()
   return attempt(dateFailure, () => saveSetting(dateKey, date))
 }
 
 /** Steps from the stored date, so a key pressed again before the screen has caught up still counts. */
 export function stepDate(days: number, today: string) {
-  useList.setState({ month: undefined })
+  showCurrentMonth()
   return attempt(dateFailure, () => changeSetting(dateKey, (date = today) => shiftDay(date, days)))
 }
 

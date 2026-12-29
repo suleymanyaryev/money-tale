@@ -1,6 +1,7 @@
 import { KeyPill } from '@/shared/commands/key-pill'
 import { categoryKinds, kindTitles } from '../logic/category-tree'
 import { useChosenCategory } from '../stores/chosen-category'
+import { showCategoryTab } from '../utils/choose-category'
 
 /** Radio buttons give one Tab stop, and Left and Right change the tab. */
 export function CategoryTabs() {
@@ -21,7 +22,7 @@ export function CategoryTabs() {
             name="category-kind"
             className="sr-only"
             checked={openKind === kind}
-            onChange={() => useChosenCategory.setState({ tab: kind, chosen: undefined })}
+            onChange={() => showCategoryTab(kind)}
           />
           {kindTitles[kind]}
         </label>

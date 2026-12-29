@@ -225,8 +225,8 @@ describe('the fields of the advanced search', () => {
   it('tell categories of one name apart, as the line does, and take them all', async () => {
     const other = { name: 'Other', kind: 'expense', icon: 'car', color: 'blue', archived: 0 }
     stored.moreCategories = [
-      { ...other, id: 'other', parent_id: null },
-      { ...other, id: 'other-food', parent_id: 'food' },
+      { ...other, id: 'other', parentId: null },
+      { ...other, id: 'other-food', parentId: 'food' },
     ]
     const { user } = await search('/taxi /other ')
     expect(lineChips()).toEqual(['/Taxi', '/Other (expense)', '/Other (Food, expense)'])

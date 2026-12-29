@@ -57,13 +57,15 @@ vi.mock('@/db/use-live-query', () => ({
 vi.mock('./utils/receipt-actions', () => ({ startReceipt, closeReceipt, continueReceipt }))
 vi.mock('./utils/move-line', () => ({ addIn: vi.fn(), takeOut: vi.fn() }))
 const repeatRow = vi.hoisted(() => vi.fn())
-vi.mock('./utils/entered-actions', () => ({ addEmptyRow: vi.fn(), clearEntered: vi.fn() }))
+const clearEntered = vi.hoisted(() => vi.fn())
+vi.mock('./utils/entered-actions', () => ({ addEmptyRow: vi.fn(), clearEntered }))
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))
 const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
 vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
 const page = vi.hoisted(() => ({ pathname: '/' }))
+const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useRouterState: ({ select }: { select: (state: object) => unknown }) =>
     select({ location: { pathname: page.pathname, search: {} } }),
 }))
@@ -71,6 +73,8 @@ vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-18' }))
 
 beforeEach(() => {
   page.pathname = '/'
+  navigate.mockReset()
+  clearEntered.mockReset()
   remembered.value = { date: '2026-12-31' }
   stepDate.mockReset()
   stepReceiptDate.mockReset()
@@ -147,6 +151,42 @@ describe('the commands of just entered', () => {
       shortcutPage: '/',
       worksWhileTyping: true,
     })
+  })
+})
+
+describe('the add pane’s commands that the palette runs from another page', () => {
+  it.each([
+    ['Add pane: clear just entered', clearEntered, []],
+    ['Add pane: date a day back', stepDate, [-1, '2026-12-18']],
+    ['Add pane: date a day forward', stepDate, [1, '2026-12-18']],
+  ])('%s goes to Transactions first, and then acts', (title, act, args) => {
+    page.pathname = '/wallets'
+    command(title).run()
+    expect(navigate).toHaveBeenCalledWith({ to: '/' })
+    expect(act).toHaveBeenCalledWith(...args)
+    expect(navigate.mock.invocationCallOrder[0]).toBeLessThan(act.mock.invocationCallOrder[0]!)
+  })
+
+  it.each([
+    'Add pane: clear just entered',
+    'Add pane: date a day back',
+    'Add pane: date a day forward',
+  ])('%s does not navigate on Transactions, which would drop the filters', (title) => {
+    command(title).run()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('opening the details', () => {
+  it('is not offered with no current transaction, or while some are selected', () => {
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Transaction: open the details')
+    cleanup()
+
+    useList.setState({ chosen: 'a' })
+    useSelection.setState({ ids: ['a', 'b'] })
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Transaction: open the details')
   })
 })
 

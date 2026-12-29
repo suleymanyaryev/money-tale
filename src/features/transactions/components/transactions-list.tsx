@@ -22,6 +22,7 @@ import { DayCard } from './day-card'
 import { FlowCard } from './flow-card'
 import { MatchesTotal } from './matches-total'
 import { MoreMatches } from './more-matches'
+import { noteLastStop } from '../utils/focus-list'
 
 interface TransactionsListProps {
   /** What stands fixed above the list. */
@@ -131,7 +132,7 @@ export function TransactionsList({
     } else {
       toggleSelected(idsOf(stop))
     }
-    useSelection.setState({ lastStop: stop })
+    noteLastStop(stop)
   }
 
   const boxRef = useListScroll({

@@ -40,5 +40,5 @@ export const mergeTag = (mergedId: string, keepId: string) => mergeLinked(tags, 
 
 export const deleteTag = (id: string) => deleteNamed(tags, id)
 
-export const restoreTag = (row: Database['tags'], moved?: LinkedMove) =>
-  restoreLinked(tags, row, moved)
+export const restoreTag = (row: Database['tags'], move?: LinkedMove) =>
+  restoreLinked(tags, row, move)

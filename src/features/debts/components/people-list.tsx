@@ -3,6 +3,7 @@ import { arrowRow, enterRow } from '@/shared/panes/list-panes'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
 import { PersonRow } from './person-row'
+import { choosePerson } from '../utils/choose-person'
 
 export function PeopleList({ people }: { people: PersonWithDebts[] }) {
   const chosenId = useChosenPerson((state) => state.chosen)
@@ -12,7 +13,7 @@ export function PeopleList({ people }: { people: PersonWithDebts[] }) {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const { id } = people[index]!
     if (event.key === 'Enter') {
-      enterRow(event, chosenId === id, () => useChosenPerson.setState({ chosen: id }))
+      enterRow(event, chosenId === id, () => choosePerson(id))
       return
     }
     const next = arrowRow(event, people, index)
@@ -20,7 +21,7 @@ export function PeopleList({ people }: { people: PersonWithDebts[] }) {
       return
     }
 
-    useChosenPerson.setState({ chosen: next.id })
+    choosePerson(next.id)
     document.querySelector<HTMLElement>(`#person-${next.id}`)?.focus()
   }
 

@@ -218,7 +218,7 @@ vi.mock('@/db/categories', () => ({
       id,
       name,
       kind: 'expense',
-      parent_id: null,
+      parentId: null,
       icon: 'car',
       color: 'blue',
       archived,

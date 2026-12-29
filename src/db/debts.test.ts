@@ -147,10 +147,10 @@ describe('the balances of debts', () => {
     await enter('in', 20_000, { person: 'guests' })
     const before = await balances()
 
-    const { row, moved } = await mergePerson('guests', 'ali')
+    const { row, move } = await mergePerson('guests', 'ali')
     expect(await balances()).toEqual(['ali 30000 TMT'])
 
-    await restorePerson(row, moved)
+    await restorePerson(row, move)
     expect(await balances()).toEqual(before)
     expect(before).toEqual(['ali 50000 TMT', 'guests -20000 TMT'])
   })

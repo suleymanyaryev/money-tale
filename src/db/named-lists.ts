@@ -104,9 +104,10 @@ export function checkedName({ noun }: Pick<NamedList<NamedTable>, 'noun'>, name:
   return trimmed
 }
 
-export async function assertNameFree<T extends NamedTable>(
+/** Wallets and units use it too, though neither is a `NamedList`. */
+export async function assertNameFree(
   tx: WriteTx,
-  { table, noun }: Pick<NamedList<T>, 'table' | 'noun'>,
+  { table, noun }: { table: NamedTable | 'units' | 'wallets'; noun: string },
   name: string,
   exceptId?: string,
 ) {
@@ -287,36 +288,36 @@ export async function mergeLinked<T extends NamedTable>(
   const links = linkTables(list)
   return powerSync.writeTransaction(async (tx) => {
     const { removed, kept } = await readPair(tx, list, mergedId, keepId)
-    const moved: LinkedMove = {
+    const move: LinkedMove = {
       keptId: kept.id,
       transactions: await moveLinks(tx, links.transactions, removed.id, kept.id),
       receipts: await moveLinks(tx, links.receipts, removed.id, kept.id),
       openHeader: await mergeInOpenHeader(tx, list.header, removed.id, kept.id),
     }
     await tx.execute(`DELETE FROM ${list.table} WHERE id = ?`, [removed.id])
-    return { row: removed, moved }
+    return { row: removed, move }
   })
 }
 
 /**
- * Refuses when the name is used again. After a merge, `moved` goes back to the row, except where
+ * Refuses when the name is used again. After a merge, `move` goes back to the row, except where
  * the kept name has been removed since.
  */
 export async function restoreLinked<T extends NamedTable>(
   list: NamedList<T>,
   row: Database[T],
-  moved?: LinkedMove,
+  move?: LinkedMove,
 ) {
   const links = linkTables(list)
   await powerSync.writeTransaction(async (tx) => {
     await assertNameFree(tx, list, row.name, row.id)
     await insertRow(tx, list, row)
-    if (moved) {
-      await moveLinksBack(tx, links.transactions, moved.transactions, moved.keptId, row.id)
-      await moveLinksBack(tx, links.receipts, moved.receipts, moved.keptId, row.id)
+    if (move) {
+      await moveLinksBack(tx, links.transactions, move.transactions, move.keptId, row.id)
+      await moveLinksBack(tx, links.receipts, move.receipts, move.keptId, row.id)
     }
-    if (moved?.openHeader) {
-      await restoreOpenHeader(tx, moved.openHeader)
+    if (move?.openHeader) {
+      await restoreOpenHeader(tx, move.openHeader)
     }
   })
 }
@@ -364,38 +365,38 @@ export async function mergeOnColumn<T extends NamedTable>(
   const { use, header } = list
   return powerSync.writeTransaction(async (tx) => {
     const { removed, kept } = await readPair(tx, list, mergedId, keepId)
-    const moved: ColumnMove = {
+    const move: ColumnMove = {
       keptId: kept.id,
       transactions: await idsWith(tx, use.table, use.column, removed.id),
       receipts: await idsWith(tx, header.table, header.column, removed.id),
       openHeader: await mergeInOpenHeader(tx, header, removed.id, kept.id),
     }
-    await moveRows(tx, list, moved, removed.id, kept.id)
+    await moveRows(tx, list, move, removed.id, kept.id)
     await tx.execute(`DELETE FROM ${list.table} WHERE id = ?`, [removed.id])
-    return { row: removed, moved }
+    return { row: removed, move }
   })
 }
 
 /**
- * Refuses when the name is used again. After a merge, `moved` goes back to the row, except what no
+ * Refuses when the name is used again. After a merge, `move` goes back to the row, except what no
  * longer has the kept name.
  */
 export async function restoreOnColumn<T extends NamedTable>(
   list: NamedList<T>,
   row: Database[T],
-  moved?: ColumnMove,
+  move?: ColumnMove,
 ) {
   await powerSync.writeTransaction(async (tx) => {
     await assertNameFree(tx, list, row.name, row.id)
     await insertRow(tx, list, row)
-    if (moved) {
-      await moveRows(tx, list, moved, moved.keptId, row.id)
+    if (move) {
+      await moveRows(tx, list, move, move.keptId, row.id)
       if (list.table === 'shops') {
         await alignShops(tx)
       }
     }
-    if (moved?.openHeader) {
-      await restoreOpenHeader(tx, moved.openHeader)
+    if (move?.openHeader) {
+      await restoreOpenHeader(tx, move.openHeader)
     }
   })
 }

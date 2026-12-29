@@ -14,6 +14,7 @@ import {
   type GridRow,
   type MarkField,
 } from '../logic/cell-value'
+import type { EmptyRow } from '../logic/grid-rows'
 import { blockedOn } from '../logic/quantity-cells'
 import { replacedInRow, type KeptField } from '../logic/same-value'
 import { createdSentence } from '../logic/typed-name'
@@ -22,6 +23,7 @@ import { useGrid } from '../stores/grid'
 import { createListName } from './create-list-name'
 import { noteRowsEntered } from './entering-visit'
 import { afterHeaderChanges } from './header-changes'
+import { noteKeeping } from './keep-edited-field'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
@@ -77,7 +79,7 @@ export function editCell(row: GridRow, field: CellField, end: CellEnd, lists: Li
     // An unchanged cell is kept at once, so the keeps before it are still waited for.
     newRowKeeps.set(row.id, Promise.all([newRowKeeps.get(row.id), change]))
   }
-  useGrid.setState({ keeping: { row, change } })
+  noteKeeping(row, change)
   return change
 }
 
@@ -216,6 +218,9 @@ export async function keepOrReject(
   return false
 }
 
+const keepNewRow = (rowId: string, fields: EmptyRow) =>
+  useEntered.setState(({ empty }) => ({ empty: { ...empty, [rowId]: fields } }))
+
 /** The row is saved once it has an amount, and then it is a row like the others. */
 async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
   const row = await afterHeaderChanges(shown)
@@ -235,7 +240,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     ...(!typed.rate && wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
   if (!filled.amount) {
-    useEntered.setState(({ empty }) => ({ empty: { ...empty, [row.id]: filled } }))
+    keepNewRow(row.id, filled)
     return
   }
 
@@ -270,9 +275,7 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
   })
   noteRowsEntered()
   // Swapped only once the live query has the saved row, so the row and its focus never leave the grid.
-  useEntered.setState(({ empty }) => ({
-    empty: { ...empty, [row.id]: { ...filled, savedAs: id } },
-  }))
+  keepNewRow(row.id, { ...filled, savedAs: id })
 }
 
 export function swapSavedRows(found: { id: string }[]) {

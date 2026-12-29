@@ -9,6 +9,8 @@ import { defineConfig } from 'vite'
  * It leaves out the PWA plugin (no service worker) and the router plugin (it rewrites src/routeTree.gen.ts).
  */
 export default defineConfig({
+  // Not the real version, so a release does not change the pictures of the stories.
+  define: { __APP_VERSION__: JSON.stringify('1.0.0') },
   resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
   plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
 })

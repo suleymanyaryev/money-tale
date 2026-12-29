@@ -8,9 +8,9 @@ import type { DebtTransaction } from '../logic/debt-history'
 import type { ForgiveValues } from '../logic/forgive-form'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import type { SettleDraft } from '../logic/settle-form'
-import { useOpenForm } from '../stores/open-form'
 import { BalanceLine } from './balance-line'
 import { DebtTable } from './debt-table'
+import { closeDebtForm } from '../utils/debt-form'
 
 interface PersonDebtsProps {
   person: PersonWithDebts
@@ -39,7 +39,7 @@ export function PersonDebts({
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   const closeForm = () => {
-    useOpenForm.setState({ open: undefined })
+    closeDebtForm()
     // The buttons of the balance go away once nothing is left.
     headingRef.current?.focus()
   }

@@ -10,7 +10,7 @@ import { showMessage } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
 import { saveBackup } from './back-up-now'
-import { checkText } from './choose-backup'
+import { askToRestore, checkText } from './choose-backup'
 
 // Another tab of the profile still holds rows and fields of the data before, and crashes on a wallet
 // that is gone. The message is the id of the profile.
@@ -35,7 +35,7 @@ export async function answerPassword(password: string) {
   const text = await openProtectedBackup(waiting.protectedBackup, password)
   // Not for a dialog that was cancelled in the meantime.
   if (text !== undefined && useRestore.getState().waiting === waiting) {
-    useRestore.setState({ waiting: { check: checkText(text), savesCopy: waiting.savesCopy } })
+    askToRestore({ check: checkText(text), savesCopy: waiting.savesCopy })
   }
   return text !== undefined
 }

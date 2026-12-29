@@ -563,7 +563,7 @@ it('a change that is still running is not run over by a delete', async () => {
 })
 
 describe('two categories of the same name in the change form', () => {
-  const other = { name: 'Other', parent_id: null, icon: 'car', color: 'blue', archived: 0 }
+  const other = { name: 'Other', parentId: null, icon: 'car', color: 'blue', archived: 0 }
   beforeEach(() => {
     stored.moreCategories = [
       { ...other, id: 'other-out', kind: 'expense' },

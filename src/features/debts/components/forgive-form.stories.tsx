@@ -4,7 +4,7 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { ForgiveForm } from './forgive-form'
 import { pick } from '@/shared/ui/test-pick'
 
-const category = { parent_id: null, icon: 'tag', color: 'green', archived: 0 } as const
+const category = { parentId: null, icon: 'tag', color: 'green', archived: 0 } as const
 
 const meta = preview.meta({
   component: ForgiveForm,
@@ -16,7 +16,7 @@ const meta = preview.meta({
     ],
     categories: [
       { ...category, id: 'family', name: 'Family', kind: 'expense' },
-      { ...category, id: 'gifts', name: 'Gifts', kind: 'expense', parent_id: 'family' },
+      { ...category, id: 'gifts', name: 'Gifts', kind: 'expense', parentId: 'family' },
       { ...category, id: 'presents', name: 'Presents', kind: 'income' },
     ],
     onForgive: fn(async () => {}),

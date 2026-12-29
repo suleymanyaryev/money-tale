@@ -17,12 +17,12 @@ import {
   type TypedTransferField,
 } from '../logic/transfer-details'
 import type { Wallet } from '../logic/wallet'
-import { useDetails } from '../stores/details'
 import { useGrid } from '../stores/grid'
 import { editTransfer, transferEditStart } from '../utils/edit-transfer'
 import { CellEditor } from './cell-editor'
 import { DetailsFrame } from './details-frame'
 import { FieldRow } from './field-row'
+import { editDetailsField } from '../utils/details-state'
 
 const titles: Record<TransferField, string> = {
   from: 'From',
@@ -104,9 +104,7 @@ export function TransferDetails({ transfer, today, names, wallets, rates }: Tran
       }
       onKeyDown={(event) =>
         onKeyDown(event, () =>
-          useDetails.setState({
-            editing: transferEditStart(transfer, current as TypedTransferField, lists),
-          }),
+          editDetailsField(transferEditStart(transfer, current as TypedTransferField, lists)),
         )
       }
       quickLine={transferAsQuickLine(transfer, lists)}

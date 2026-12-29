@@ -16,7 +16,6 @@ import { enteringWalletId } from './logic/entering-wallet'
 import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
 import { addFilters, startingFilters, toFinishFilter } from './logic/filters'
-import { shiftMonth } from './logic/months'
 import { walletSelectId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
@@ -37,6 +36,7 @@ import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-searc
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
 import { askForAll, askForChange, dropSelection, leaveSelection } from './utils/select-rows'
+import { browseMonth } from './utils/list-view'
 
 const currentTransactionPanes = ['list', 'details', 'add']
 const selectionPanes = ['list', 'selection']
@@ -101,7 +101,7 @@ export function useTransactionsCommands() {
     }
     const stepMonth = (by: number) => {
       goToList()
-      useList.setState(({ month = dateMonth }) => ({ month: shiftMonth(month, by) }))
+      browseMonth(by, dateMonth)
     }
     // The receipt and the last row known here are of before the switch, until the page shows it.
     const addRow = (row: 'empty' | 'repeated', add: () => Promise<void>) => {
@@ -112,6 +112,7 @@ export function useTransactionsCommands() {
       }
     }
     const step = (days: number) => {
+      goToList()
       if (useReceiptSwitch.getState().to) {
         useReceiptSwitch.setState(({ daysWait }) => ({ daysWait: daysWait + days }))
       } else {
@@ -269,7 +270,10 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
-        run: clearEntered,
+        run: () => {
+          goToList()
+          clearEntered()
+        },
       },
       {
         id: 'date-back',
@@ -318,18 +322,15 @@ export function useTransactionsCommands() {
           askForAll()
         },
       },
-      ...(currentId && !selecting
-        ? [
-            {
-              id: 'open-details',
-              title: 'Transaction: open the details',
-              run: () => {
-                goToList()
-                enterDetails(currentId)
-              },
-            },
-          ]
-        : []),
+      {
+        id: 'open-details',
+        title: 'Transaction: open the details',
+        usable: currentId !== undefined && !selecting,
+        run: () => {
+          goToList()
+          enterDetails(currentId!)
+        },
+      },
       // By the active pane too, for the palette, which `panes` does not narrow.
       {
         id: 'delete-transaction',

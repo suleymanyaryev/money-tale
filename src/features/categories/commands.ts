@@ -11,19 +11,20 @@ import { categoryKinds } from './logic/category-tree'
 import { mergeChoices } from './logic/merge-choices'
 import { ownCategories } from './logic/own-categories'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
+import { showCategoryTab } from './utils/choose-category'
 import { startNewCategory } from './utils/start-new-category'
 
 function stepTab(by: 1 | -1) {
   const { tab } = useChosenCategory.getState()
   const next = categoryKinds.at((categoryKinds.indexOf(tab) + by) % categoryKinds.length)!
   startPaneOnceShown(1)
-  useChosenCategory.setState({ tab: next, chosen: undefined })
+  showCategoryTab(next)
 }
 
 const chosenCategoryPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
-export function useCategoryCommands() {
+export function useCategoriesCommands() {
   const navigate = useNavigate()
   const onCategoriesPage = useRouterState({
     select: (state) => state.location.pathname === '/categories',
@@ -36,8 +37,8 @@ export function useCategoryCommands() {
   const categories = useMemo(() => stored && ownCategories(stored), [stored])
   const chosen = onCategoriesPage ? categories?.find(({ id }) => id === chosenId) : undefined
   const isActive = chosen !== undefined && !chosen.archived
-  const parentArchived = categories?.find(({ id }) => id === chosen?.parent_id)?.archived
-  const hasChildren = chosen && categories?.some(({ parent_id }) => parent_id === chosen.id)
+  const parentArchived = categories?.find(({ id }) => id === chosen?.parentId)?.archived
+  const hasChildren = chosen && categories?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget =
     chosen !== undefined && mergeChoices(categories ?? [], chosen.id).length > 0
   const hasArchived =
@@ -50,12 +51,10 @@ export function useCategoryCommands() {
         shortcut: 'prefix n',
         group: 'Categories',
         shortcutPage: '/categories',
+        usable: categories !== undefined,
         run: () => {
-          if (!categories) {
-            return
-          }
           void navigate({ to: '/categories' })
-          startNewCategory(categories)
+          startNewCategory(categories!)
           // A new form focuses its name as it opens; one already open is gone back to.
           moveToPane(2)
         },

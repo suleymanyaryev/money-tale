@@ -27,6 +27,7 @@ import {
   mergeWithUndo,
 } from '../utils/category-actions'
 import { startNewCategory } from '../utils/start-new-category'
+import { chooseCategory } from '../utils/choose-category'
 
 export function CategoriesPage() {
   const stored = useLiveQuery(categoriesQuery)
@@ -98,10 +99,7 @@ export function CategoriesPage() {
           >
             {paneShown ? (
               <>
-                <BackToList
-                  label="Categories"
-                  onClick={() => useChosenCategory.setState({ chosen: undefined })}
-                />
+                <BackToList label="Categories" onClick={() => chooseCategory(undefined)} />
                 <CategoryPane
                   key={category?.id ?? `new-${newParent}`}
                   category={category}

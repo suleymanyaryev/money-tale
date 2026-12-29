@@ -1,3 +1,3 @@
-export { useApplyTheme, useThemeChoice } from './hooks/use-theme'
-export { themes, type Theme } from './logic/theme'
-export { saveTheme } from './utils/save-theme'
+export { useThemeCommands } from './commands'
+export { ThemeSettings } from './components/theme-settings'
+export { useApplyTheme } from './hooks/use-theme'

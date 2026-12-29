@@ -12,7 +12,7 @@ import { deleteWithUndo } from './utils/item-actions'
 const chosenItemPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
-export function useItemCommands() {
+export function useItemsCommands() {
   const onItemsPage = useRouterState({ select: (state) => state.location.pathname === '/items' })
   // The chosen item is not visible on other pages.
   const chosenId = useChosenItem((state) => state.chosen)

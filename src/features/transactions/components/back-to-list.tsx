@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
-import { useList } from '../stores/list'
+import { uncoverList } from '../utils/list-view'
 
 /** On a phone, where the pane is over the list. */
 export function BackToList({ onBack }: { onBack?: () => void }) {
@@ -8,7 +8,7 @@ export function BackToList({ onBack }: { onBack?: () => void }) {
     <Button
       className="m-3 lg:hidden"
       onClick={() => {
-        useList.setState({ searchFormOpen: false, paneOpen: false })
+        uncoverList()
         onBack?.()
       }}
     >

@@ -6,7 +6,7 @@ const row = (id: string, name: string, extra: Partial<CategoryRow> = {}): Catego
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'tag',
   color: 'green',
   archived: 0,
@@ -16,11 +16,11 @@ const row = (id: string, name: string, extra: Partial<CategoryRow> = {}): Catego
 const rows = [
   row('home', 'Home'),
   row('food', 'Food'),
-  row('bread', 'Bread', { parent_id: 'food', color: null }),
-  row('apples', 'Apples', { parent_id: 'food', color: null }),
+  row('bread', 'Bread', { parentId: 'food', color: null }),
+  row('apples', 'Apples', { parentId: 'food', color: null }),
   row('old', 'Old', { archived: 1 }),
   row('income', 'Income', { kind: 'income' }),
-  row('salary', 'Salary', { kind: 'income', parent_id: 'income', color: null }),
+  row('salary', 'Salary', { kind: 'income', parentId: 'income', color: null }),
 ]
 
 describe('the categories offered to merge into', () => {

@@ -7,7 +7,7 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
-import { useItemCommands } from '../commands'
+import { useItemsCommands } from '../commands'
 import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
@@ -605,7 +605,7 @@ function PaneKeys() {
 }
 
 function WithItemKeys() {
-  useItemCommands()
+  useItemsCommands()
   useShortcutListener('/items')
   return <ItemsPage />
 }

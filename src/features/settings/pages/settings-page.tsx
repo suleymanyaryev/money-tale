@@ -4,26 +4,18 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { ProfileSettings } from '@/features/profiles'
-import { requestPersistentStorage, usePwa, useStorage } from '@/features/pwa'
-import { themes, useThemeChoice, type Theme } from '@/features/theme'
+import { PwaSettings } from '@/features/pwa'
+import { ThemeSettings } from '@/features/theme'
 import { useCommandStore } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
-import { dateTimeText } from '@/shared/date/calendar-date'
-import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
-import { SettingGroup } from '@/shared/ui/setting-group'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 
-const themeNames: Record<Theme, string> = { system: 'Follow system', light: 'Light', dark: 'Dark' }
-
 export function SettingsPage() {
-  const { theme, saving, choose } = useThemeChoice()
   const createdAt = useLiveQuery(metaQuery('created_at'))?.[0]?.value
-  const persisted = useStorage((state) => state.persisted)
-  const offlineReady = usePwa((state) => state.offlineReady)
   const openShortcuts = useCommandStore((state) => state.setShortcutsOpen)
   const pageRef = useRef<HTMLElement>(null)
 
@@ -38,54 +30,9 @@ export function SettingsPage() {
 
               <MainCurrencySettings />
               <RatesSettings />
-
-              <fieldset aria-busy={saving}>
-                <legend className="mb-2 font-semibold">Theme</legend>
-                <div className="flex flex-wrap gap-2">
-                  {themes.map((option) => (
-                    <label
-                      key={option}
-                      className="flex min-h-11 items-center gap-2 rounded-ui border border-field bg-surface px-3 has-checked:border-accent has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-accent lg:min-h-9"
-                    >
-                      <input
-                        type="radio"
-                        name="theme"
-                        className="accent-(--color-action) outline-none"
-                        checked={theme === option}
-                        onChange={() => void choose(option)}
-                      />
-                      {themeNames[option]}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
+              <ThemeSettings />
               <BackupSettings />
-
-              <SettingGroup title="Your data">
-                <SettingRow name="Stored on this device since">
-                  {createdAt && dateTimeText(createdAt)}
-                </SettingRow>
-                {!isDesktopApp && (
-                  <>
-                    <SettingRow name="Protected from automatic clearing">
-                      <PersistedStatus persisted={persisted} />
-                    </SettingRow>
-                    {persisted === false && (
-                      <p className="text-sm text-muted">
-                        Browsers usually agree after you install Money Tale or use it regularly.
-                      </p>
-                    )}
-                  </>
-                )}
-              </SettingGroup>
-
-              <SettingGroup title="App">
-                {!isDesktopApp && (
-                  <SettingRow name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</SettingRow>
-                )}
-                <SettingRow name="Version">{__APP_VERSION__}</SettingRow>
-              </SettingGroup>
+              <PwaSettings createdAt={createdAt} />
 
               <SettingRow name="Keyboard shortcuts">
                 <Button onClick={() => openShortcuts(true)}>
@@ -102,22 +49,5 @@ export function SettingsPage() {
         </ScrollArea>
       </Pane>
     </Panes>
-  )
-}
-
-function PersistedStatus({ persisted }: { persisted: boolean | undefined }) {
-  if (persisted === undefined) {
-    return 'Checking…'
-  }
-  if (persisted) {
-    return <span className="text-good">Yes</span>
-  }
-  return (
-    <span className="flex flex-wrap items-center gap-3">
-      <span className="text-caution">No, the browser may clear it</span>
-      <Button onClick={() => void requestPersistentStorage()}>
-        Ask again <KeyPill command="ask-storage" />
-      </Button>
-    </span>
   )
 }

@@ -1,10 +1,11 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useCommands, useShortcutListener, type Command } from '@/shared/commands/commands'
+import { useShortcutListener } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { keepTabInside } from '@/shared/panes/keep-tab-inside'
 import { arrowRow } from '@/shared/panes/list-panes'
 import { Button } from '@/shared/ui/button'
+import { useProfileChoiceCommands } from '../commands'
 import { otherNames, rowAfter, type Profile } from '../logic/profile-list'
 import { DeleteProfileDialog } from './delete-profile-dialog'
 import { ProfileRow, profileRowId } from './profile-row'
@@ -47,23 +48,11 @@ export function ProfileChoice({
     setToDelete({ profile, after: rowAfter(profiles, profile.id)?.id })
   }
 
-  const commands: Command[] = [
-    { id: 'new-profile', title: 'New profile', shortcut: 'prefix n', run: onNew },
-    {
-      id: 'rename-profile',
-      title: 'Rename profile',
-      shortcut: 'prefix e',
-      run: () => rename(current),
-    },
-    {
-      id: 'delete-profile',
-      title: 'Delete profile',
-      shortcut: 'prefix x',
-      run: () => askToDelete(current),
-    },
-  ]
-  // A new list on a render is fine here: registering it renders only the pills.
-  useCommands(commands)
+  useProfileChoiceCommands({
+    onNew,
+    onRename: () => rename(current),
+    onDelete: () => askToDelete(current),
+  })
   useShortcutListener()
 
   return (

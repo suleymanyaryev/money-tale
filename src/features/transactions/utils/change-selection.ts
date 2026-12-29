@@ -6,10 +6,10 @@ import { showMessage } from '@/shared/undo/undo-store'
 import type { ChangeTexts } from '../logic/many-fields'
 import { matchCount } from '../logic/matches-total'
 import { createdSentence } from '../logic/typed-name'
-import { useList } from '../stores/list'
 import { useSelection } from '../stores/selection'
 import { focusList } from './focus-list'
 import { unlessInProgress } from './in-progress'
+import { closePhonePane } from './list-view'
 import { bringSelectionBack } from './select-rows'
 
 /** Returns who refused. Nothing is changed then, and the keyboard stays where it is. */
@@ -38,7 +38,7 @@ async function changeWithUndo(
     return refusals
   }
   // On a phone the form is over the list.
-  useList.setState({ paneOpen: false })
+  closePhonePane()
   focusList()
   if (changed.length === 0) {
     showMessage(already)

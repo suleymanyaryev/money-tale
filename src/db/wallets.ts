@@ -2,9 +2,10 @@ import { correctionCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
 import { isInHeader, type HeaderUse } from './header-uses'
-import { assertExists, assertUnique } from './integrity'
+import { assertExists } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
+import { assertNameFree } from './named-lists'
 import type { Database } from './schema'
 import { insertRow, newRow, readWallet } from './transaction-rows'
 
@@ -48,7 +49,7 @@ export async function saveWallet(draft: WalletDraft) {
   }
 
   return powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, name, draft.id)
+    await assertNameFree(tx, walletNames, name, draft.id)
     const now = new Date().toISOString()
 
     if (draft.id) {
@@ -114,18 +115,13 @@ export async function moveWallet(id: string, direction: 'up' | 'down') {
 }
 
 const header: HeaderUse = { table: 'receipts', column: 'wallet_id', key: 'walletId' }
+const walletNames = { table: 'wallets', noun: 'wallet' } as const
 
 async function hasTransactions(tx: WriteTx, walletId: string) {
   return Boolean(
     await tx.getOptional('SELECT id FROM transactions WHERE wallet_id = ? LIMIT 1', [walletId]),
   )
 }
-
-const assertNameFree = (tx: WriteTx, name: string, exceptId?: string) =>
-  assertUnique(tx, 'wallets', 'name', name, {
-    exceptId,
-    message: 'Another wallet already has this name.',
-  })
 
 async function assertNotArchived(tx: WriteTx, id: string) {
   const row = await tx.getOptional<{ archived: number }>(
@@ -222,7 +218,7 @@ export async function deleteWallet(id: string) {
 
 export async function restoreWallet(row: Database['wallets']) {
   await powerSync.writeTransaction(async (tx) => {
-    await assertNameFree(tx, row.name, row.id)
+    await assertNameFree(tx, walletNames, row.name, row.id)
     // A wallet added after the delete may hold this position; it and those after it move down.
     const taken = await tx.getOptional('SELECT id FROM wallets WHERE position = ?', [row.position])
     if (taken) {

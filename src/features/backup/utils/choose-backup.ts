@@ -24,15 +24,20 @@ export function chooseBackup() {
 export const checkText = (text: string) =>
   checkBackup(text, { databaseVersion: latestVersion, columns: backupColumns })
 
+/** Opens the restore dialog on a chosen file, or moves it on. */
+export const askToRestore = (
+  waiting: NonNullable<ReturnType<typeof useRestore.getState>['waiting']>,
+) => useRestore.setState({ waiting })
+
 const openBackup = (file: File) =>
   attempt('Could not read the file', async () => {
     const text = await file.text()
     const found = readProtectedBackup(text)
     const savesCopy = !(await holdsNoData())
     if (typeof found === 'object') {
-      useRestore.setState({ waiting: { protectedBackup: found, savesCopy } })
+      askToRestore({ protectedBackup: found, savesCopy })
       return
     }
     const check: CheckedBackup = found ? { ok: false, refusal: found } : checkText(text)
-    useRestore.setState({ waiting: { check, savesCopy } })
+    askToRestore({ check, savesCopy })
   })

@@ -3,6 +3,9 @@ import { usePwa } from '../stores/pwa'
 let registration: ServiceWorkerRegistration | undefined
 const hourly = 60 * 60 * 1000
 
+const noteOfflineReady = () => usePwa.setState({ offlineReady: true })
+const offerUpdate = () => usePwa.setState({ update: 'waiting' })
+
 /**
  * Registers the service worker. A new version never reloads the page by itself, in this tab or any
  * other: it only shows a prompt, so nothing being typed is lost.
@@ -24,19 +27,19 @@ export async function registerServiceWorker() {
   registration = await container.register('/sw.js')
   const reg = registration
   if (reg.active) {
-    usePwa.setState({ offlineReady: true })
+    noteOfflineReady()
   }
   if (reg.waiting && reg.active) {
-    usePwa.setState({ update: 'waiting' })
+    offerUpdate()
   }
 
   const follow = (worker: ServiceWorker | null) =>
     worker?.addEventListener('statechange', () => {
       if (worker.state === 'installed' && reg.active) {
-        usePwa.setState({ update: 'waiting' })
+        offerUpdate()
       }
       if (worker.state === 'activated') {
-        usePwa.setState({ offlineReady: true })
+        noteOfflineReady()
       }
     })
   follow(reg.installing)

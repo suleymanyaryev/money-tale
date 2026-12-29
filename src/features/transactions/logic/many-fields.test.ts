@@ -6,7 +6,7 @@ const category = (id: string, name: string, extra: object = {}) => ({
   id,
   name,
   kind: 'expense' as const,
-  parent_id: null,
+  parentId: null,
   archived: 0,
   ...extra,
 })
@@ -129,7 +129,7 @@ describe('categories of the same name', () => {
       category('food', 'Food'),
       category('other-out', 'Other'),
       category('other-in', 'other', { kind: 'income' }),
-      category('other-food', 'Other', { parent_id: 'food' }),
+      category('other-food', 'Other', { parentId: 'food' }),
       category('commission', 'Commission'),
       category('own-commission', 'Commission'),
       category('gym', 'Food', { archived: 1 }),

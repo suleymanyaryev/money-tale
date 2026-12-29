@@ -11,7 +11,7 @@ const category = (id: string, name: string, extra: object = {}) => ({
   id,
   name,
   kind: 'expense' as const,
-  parent_id: null,
+  parentId: null,
   archived: 0,
   ...extra,
 })
@@ -25,7 +25,7 @@ const meta = preview.meta({
         category('taxi', 'Taxi'),
         category('food', 'Food & beverage'),
         category('other', 'Other'),
-        category('other-food', 'Other', { parent_id: 'food' }),
+        category('other-food', 'Other', { parentId: 'food' }),
         category('gym', 'Gym', { archived: 1 }),
         category('transfer', 'Transfer'),
       ],

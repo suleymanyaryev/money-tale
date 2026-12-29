@@ -7,7 +7,7 @@ import { useCommandStore, useShortcutListener } from '@/shared/commands/commands
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { runAction, useUndoStore } from '@/shared/undo/undo-store'
-import { useWalletCommands } from '../commands'
+import { useWalletsCommands } from '../commands'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { WalletsPage } from './wallets-page'
 import { pick, shownIn } from '@/shared/ui/test-pick'
@@ -54,6 +54,7 @@ vi.mock('@/db/wallets', () => ({
 }))
 vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useRouterState: ({
     select,
@@ -608,7 +609,7 @@ describe('saving a wallet that cannot be changed', () => {
 })
 
 function WithCommands() {
-  useWalletCommands()
+  useWalletsCommands()
   usePaneCommands()
   useShortcutListener('/wallets')
   return <WalletsPage />
@@ -686,6 +687,32 @@ describe('panes', () => {
     await user.tab()
     await user.tab({ shift: true })
     expect(hasFocus(screen.getByRole('button', { name: /Card/ }))).toBe(true)
+  })
+
+  it.each([
+    ['the first wallet', '1', '{Alt>}{ArrowUp}{/Alt}'],
+    ['the last wallet', '2', '{Alt>}{ArrowDown}{/Alt}'],
+    ['an archived wallet', '3', '{Alt>}{ArrowUp}{/Alt}'],
+    ['an archived wallet', '3', '{Alt>}{ArrowDown}{/Alt}'],
+    ['no chosen wallet', undefined, '{Alt>}{ArrowUp}{/Alt}'],
+    ['no chosen wallet', undefined, '{Alt>}{ArrowDown}{/Alt}'],
+  ])('changes nothing with %s (%s) and %s', async (_, chosen, keys) => {
+    stored.wallets = [...stored.wallets!, { ...wallet('3', 'Old', 'TMT', 0), archived: 1 }]
+    useChosenWallet.setState({ chosen })
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    const name = { '2': /Card/, '3': /Old/ }[chosen ?? ''] ?? /Cash/
+    if (chosen === '3') {
+      await user.click(screen.getByText(/^Archived \(/))
+    }
+    const row = screen.getByRole('button', { name })
+    act(() => row.focus())
+
+    await user.keyboard(keys)
+
+    expect(moveWallet).not.toHaveBeenCalled()
+    expect(useChosenWallet.getState().chosen).toBe(chosen)
+    expect(hasFocus(row)).toBe(true)
   })
 
   it('shows the keys of the chosen wallet in the list and in the form', async () => {

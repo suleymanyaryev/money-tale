@@ -14,7 +14,7 @@ export const addItem = (name: string) => powerSync.writeTransaction((tx) => inse
 export async function insertItem(tx: WriteTx, name: string) {
   const trimmed = checkedName({ noun: 'item' }, name)
 
-  await assertNameFree(tx, 'items', trimmed)
+  await assertItemOrProductNameFree(tx, 'items', trimmed)
   const now = new Date().toISOString()
   const row: ItemRow = {
     id: crypto.randomUUID(),
@@ -35,10 +35,7 @@ interface ItemDraft {
 }
 
 export async function saveItem({ id, name, parentId }: ItemDraft) {
-  const trimmed = name.trim()
-  if (!trimmed) {
-    throw new IntegrityError('An item needs a name')
-  }
+  const trimmed = checkedName({ noun: 'item' }, name)
 
   await powerSync.writeTransaction(async (tx) => {
     const row = await readItem(tx, id)
@@ -49,7 +46,7 @@ export async function saveItem({ id, name, parentId }: ItemDraft) {
       await assertNoChildren(tx, row, 'Move or merge them first to put it under another.')
       await readParent(tx, parentId)
     }
-    await assertNameFree(tx, 'items', trimmed, id)
+    await assertItemOrProductNameFree(tx, 'items', trimmed, id)
     await tx.execute('UPDATE items SET name = ?, parent_id = ?, updated_at = ? WHERE id = ?', [
       trimmed,
       parentId,
@@ -72,7 +69,7 @@ async function readParent(tx: WriteTx, id: string) {
 }
 
 /** Items and products share one set of names, because they are typed in one field. */
-export async function assertNameFree(
+export async function assertItemOrProductNameFree(
   tx: WriteTx,
   table: 'items' | 'products',
   name: string,
@@ -192,7 +189,7 @@ export async function restoreItem(row: ItemRow, move?: ItemMove) {
     if (row.parent_id) {
       await readParent(tx, row.parent_id)
     }
-    await assertNameFree(tx, 'items', row.name, row.id)
+    await assertItemOrProductNameFree(tx, 'items', row.name, row.id)
     await insertRow(tx, row)
     if (move) {
       await moveToItem(tx, move, move.keptId, row.id)

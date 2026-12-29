@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import { ListRow } from '@/shared/panes/list-row'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { Amount } from './amount'
+import { chooseWallet } from '../utils/choose-wallet'
 
 /** A wallet with its value in the main currency, when it has a rate. */
 export interface PricedWallet {
@@ -35,7 +36,7 @@ export function WalletRow({
         id={`wallet-${id}`}
         chosen={chosen}
         tabbable={tabbable}
-        onChoose={() => useChosenWallet.setState({ chosen: id })}
+        onChoose={() => chooseWallet(id)}
         onKeyDown={onKeyDown}
         className="min-h-13 gap-3 px-4 py-1"
       >

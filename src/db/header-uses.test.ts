@@ -135,7 +135,7 @@ describe.each(columns)(
       expect(await named()).toEqual({ [moved]: kept.id, [alreadyKept]: kept.id })
 
       const later = await storeReceipt({ [key]: kept.id })
-      await restore(merged.row as never, merged.moved)
+      await restore(merged.row as never, merged.move)
       expect(await named()).toEqual({
         [moved]: old.id,
         [alreadyKept]: kept.id,
@@ -152,7 +152,7 @@ describe.each(columns)(
       const merged = await merge(old.id, kept.id)
       expect(await openSetting()).toEqual({ ...typed, [key]: kept.id })
 
-      await restore(merged.row as never, merged.moved)
+      await restore(merged.row as never, merged.move)
       expect(await openSetting()).toEqual(typed)
     })
 
@@ -164,7 +164,7 @@ describe.each(columns)(
       const next = header({ [key]: kept.id, date: '2026-12-11' })
       await startReceipt(next)
 
-      await restore(merged.row as never, merged.moved)
+      await restore(merged.row as never, merged.move)
       expect(await openSetting()).toEqual(next)
     })
 
@@ -179,7 +179,7 @@ describe.each(columns)(
       await changeReceiptHeader({ [key]: other.id })
       await changeTransaction(single, { [key]: other.id })
 
-      await restore(merged.row as never, merged.moved)
+      await restore(merged.row as never, merged.move)
       expect(await named()).toEqual({ [id]: other.id })
       expect(await onTransaction(single)).toBe(other.id)
     })
@@ -191,7 +191,7 @@ it('leaves no receipt with two shops when a merge is undone after a line was add
   const kept = await addShop('Kept')
   const id = await storeReceipt({ shopId: old.id })
   const { id: single } = await addTransaction({ ...draft, walletId: cash, shopId: old.id })
-  const { row, moved } = await mergeShop(old.id, kept.id)
+  const { row, move } = await mergeShop(old.id, kept.id)
   await continueReceipt(id)
   await addLine()
   await closeReceipt()
@@ -200,7 +200,7 @@ it('leaves no receipt with two shops when a merge is undone after a line was add
   await continueReceipt(other)
   await addToReceipt(single)
 
-  await restoreShop(row, moved)
+  await restoreShop(row, move)
   const lines = await tx.getAll(
     `SELECT DISTINCT receipts.id, receipts.shop_id AS header, line.shop_id AS line
      FROM receipts JOIN transactions AS line ON line.receipt_id = receipts.id`,
@@ -247,12 +247,12 @@ describe.each(linked)(
       const onlyKept = await storeReceipt({ [key]: [kept.id] })
       const before = await links()
 
-      const { row, moved } = await merge(old.id, kept.id)
+      const { row, move } = await merge(old.id, kept.id)
       expect(await namedOn(onlyOld)).toEqual([kept.id])
       expect(await namedOn(both)).toEqual([kept.id])
       expect(await namedOn(onlyKept)).toEqual([kept.id])
 
-      await restore(row, moved)
+      await restore(row, move)
       expect(await links()).toEqual(before)
     })
 
@@ -260,11 +260,11 @@ describe.each(linked)(
       const old = await add('Old')
       const kept = await add('Kept')
       await storeReceipt({ [key]: [old.id, kept.id] })
-      const { row, moved } = await merge(old.id, kept.id)
+      const { row, move } = await merge(old.id, kept.id)
       await tx.execute('DELETE FROM receipts')
       await tx.execute(`DELETE FROM ${table}`)
 
-      await restore(row, moved)
+      await restore(row, move)
       expect(await links()).toEqual([])
     })
 
@@ -275,12 +275,12 @@ describe.each(linked)(
       const names = { [key]: [old.id, kept.id] }
       const id = await storeReceipt(names)
       const { id: single } = await addTransaction({ ...draft, walletId: cash, ...names })
-      const { row, moved } = await merge(old.id, kept.id)
+      const { row, move } = await merge(old.id, kept.id)
       await continueReceipt(id)
       await changeReceiptHeader({ [key]: [other.id] })
       await changeTransaction(single, { [key]: [other.id] })
 
-      await restore(row, moved)
+      await restore(row, move)
       expect(await namedOn(id)).toEqual([other.id])
       const onSingle = await tx.getAll(
         `SELECT ${column} AS other FROM transaction_${table.slice('receipt_'.length)} WHERE transaction_id = ?`,
@@ -295,10 +295,10 @@ describe.each(linked)(
       const typed = header({ [key]: [old.id, kept.id] })
       await startReceipt(typed)
 
-      const { row, moved } = await merge(old.id, kept.id)
+      const { row, move } = await merge(old.id, kept.id)
       expect(await openSetting()).toEqual({ ...typed, [key]: [kept.id] })
 
-      await restore(row, moved)
+      await restore(row, move)
       expect(await openSetting()).toEqual(typed)
     })
   },

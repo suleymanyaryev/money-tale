@@ -4,7 +4,7 @@ import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
 import { leaveEntered } from './entered-actions'
-import { chooseTransaction } from './choose-transaction'
+import { chooseTransaction, unchooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
 import { savedIdOfNewRow, swapSavedRows } from './edit-cell'
 import { focusListBox, listedIds, placeOfChosen, transactionOfRow } from './focus-list'
@@ -35,7 +35,7 @@ const deleteUnlessInProgress = (id: string) =>
 async function deleteSaved(id: string) {
   const gone = await deleteRows([id])
   if (gone.has(useList.getState().chosen ?? '')) {
-    useList.setState({ chosen: undefined })
+    unchooseTransaction()
   }
 }
 

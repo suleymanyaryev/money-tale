@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   archiveCategory,
   bringCategoryBack,
+  categoriesQuery,
   deleteCategory,
   mergeCategory,
   restoreCategory,
@@ -57,6 +58,23 @@ const archive = (id: string) => tx.execute('UPDATE categories SET archived = 1 W
 
 beforeEach(() => {
   tx = testDb()
+})
+
+describe('reading categories', () => {
+  it('gives the parent of each as parentId', async () => {
+    const food = await add('Food')
+    const bread = await add('Bread', { parentId: food })
+    const { sql, parameters } = categoriesQuery.compile()
+
+    const rows = await tx.getAll<{ id: string; parentId: string | null }>(sql, [...parameters])
+
+    expect(rows.map(({ id, parentId }) => ({ id, parentId }))).toEqual(
+      expect.arrayContaining([
+        { id: food, parentId: null },
+        { id: bread, parentId: food },
+      ]),
+    )
+  })
 })
 
 describe('adding a top-level category', () => {

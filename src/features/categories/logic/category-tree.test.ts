@@ -7,14 +7,14 @@ const top = (name: string, color: CategoryRow['color'], extra: Partial<CategoryR
     id: name,
     name,
     kind: 'expense',
-    parent_id: null,
+    parentId: null,
     icon: 'tag',
     color,
     archived: 0,
     ...extra,
   }) satisfies CategoryRow
 const child = (name: string, parent: string, extra: Partial<CategoryRow> = {}) =>
-  top(name, null, { id: `${parent}/${name}${next++}`, parent_id: parent, ...extra })
+  top(name, null, { id: `${parent}/${name}${next++}`, parentId: parent, ...extra })
 
 const names = (rows: { name: string }[]) => rows.map(({ name }) => name)
 

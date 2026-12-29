@@ -1,4 +1,5 @@
 import { useCommandStore } from '@/shared/commands/commands'
+import type { CellChange, GridRow } from '../logic/cell-value'
 import { useGrid } from '../stores/grid'
 
 /**
@@ -11,6 +12,9 @@ export function keepEditedField() {
     field.closest<HTMLElement>('[tabindex]')?.focus()
   }
 }
+
+export const noteKeeping = (row: GridRow, change: Promise<CellChange | undefined>) =>
+  useGrid.setState({ keeping: { row, change } })
 
 /** Waits until the value of the field being edited is stored or refused. */
 export async function finishEdit() {

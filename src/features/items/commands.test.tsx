@@ -8,7 +8,7 @@ import {
 } from '@/shared/commands/commands'
 import { useMergeRequest } from '@/shared/panes/merge-request'
 import { useUndoStore } from '@/shared/undo/undo-store'
-import { useItemCommands } from './commands'
+import { useItemsCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 
@@ -47,7 +47,7 @@ beforeEach(() => {
 })
 
 const find = (title: string) => {
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   return usableCommands(useCommandStore.getState().groups).find(
     (command) => command.title === title,
   )
@@ -76,7 +76,7 @@ const keysIn = (pane: string | undefined) =>
 
 it('has Merge and Delete as keys of the list and of the form alone', () => {
   useChosenItem.setState({ chosen: 'apple' })
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   expect(keysIn('list')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn('form')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn(undefined)).toEqual([])
@@ -116,7 +116,7 @@ it('offers neither while the keyboard is in the row of a product, which has the 
 })
 
 it('lists every key of the page, whatever is chosen', () => {
-  renderHook(() => useItemCommands())
+  renderHook(() => useItemsCommands())
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
   expect(keys).toEqual(['prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
 })

@@ -6,8 +6,8 @@ export function categoryChoices(rows: StoredCategory[], kind: CategoryKind) {
   return categoryTree(
     rows.filter((row): row is CategoryRow => row.kind === kind),
     kind,
-  ).shown.map(({ id, name, parent_id }) => ({
+  ).shown.map(({ id, name, parentId }) => ({
     id,
-    label: parent_id ? `${names.get(parent_id)} / ${name}` : name,
+    label: parentId ? `${names.get(parentId)} / ${name}` : name,
   }))
 }

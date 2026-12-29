@@ -12,7 +12,7 @@ export interface CategoryRow {
   id: string
   name: string
   kind: CategoryKind
-  parent_id: string | null
+  parentId: string | null
   icon: CategoryIconName
   color: CategoryColor | null
   archived: number
@@ -25,14 +25,14 @@ export interface TreeRow extends CategoryRow {
 
 export function categoryTree(rows: CategoryRow[], kind: CategoryKind) {
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const parentOf = (row: CategoryRow) => (row.parent_id ? byId.get(row.parent_id)! : undefined)
+  const parentOf = (row: CategoryRow) => (row.parentId ? byId.get(row.parentId)! : undefined)
 
   const ordered = rows
     .filter((row) => row.kind === kind)
     .toSorted(
       (a, b) =>
         compareNames((parentOf(a) ?? a).name, (parentOf(b) ?? b).name) ||
-        Number(Boolean(a.parent_id)) - Number(Boolean(b.parent_id)) ||
+        Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)) ||
         compareNames(a.name, b.name),
     )
     .map((row): TreeRow => ({ ...row, color: (parentOf(row) ?? row).color! }))

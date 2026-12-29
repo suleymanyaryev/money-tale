@@ -1,26 +1,22 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { requestPersistentStorage } from '@/features/pwa'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { SettingsPage } from './settings-page'
 
 // The page reads the database and the other features, which cannot start under test.
-vi.mock('@/db/settings', () => ({ metaQuery: () => ({}) }))
+vi.mock('@/db/settings', () => ({
+  metaQuery: () => ({}),
+  saveSetting: () => {},
+  settingQuery: () => ({}),
+}))
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => [] }))
 vi.mock('@/features/backup', () => ({ BackupSettings: () => null }))
 vi.mock('@/features/currencies', () => ({
   MainCurrencySettings: () => <button type="button">Main currency</button>,
   RatesSettings: () => null,
-}))
-vi.mock('@/features/pwa', () => ({
-  requestPersistentStorage: () => {},
-  usePwa: () => false,
-  useStorage: () => false,
-}))
-vi.mock('@/features/theme', () => ({
-  themes: ['system', 'light', 'dark'],
-  useThemeChoice: () => ({ theme: 'system', saving: false, choose: () => {} }),
 }))
 const build = vi.hoisted(() => ({ isDesktopApp: false }))
 vi.mock('@/shared/desktop/is-desktop-app', () => ({
@@ -78,7 +74,9 @@ it('has one row for the keys, with a button, and no list', () => {
   expect(screen.queryByText(/is the prefix/)).toBeNull()
 })
 
-it('says in the web app whether the data is protected and the app works offline', () => {
+it('says in the web app whether the data is protected and the app works offline', async () => {
+  // With no storage to ask, the browser has not promised anything, so the row offers to ask again.
+  await requestPersistentStorage()
   render(<SettingsPage />)
   expect(screen.getByText('Protected from automatic clearing')).toBeTruthy()
   expect(screen.getByRole('button', { name: /Ask again/ })).toBeTruthy()

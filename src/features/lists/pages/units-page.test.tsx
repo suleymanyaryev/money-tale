@@ -108,8 +108,8 @@ it('shows a name that another unit has under the field', async () => {
 
 it('merges into another counted unit, never a measure, and offers Undo', async () => {
   const row = { id: 'pk', name: 'pak' }
-  const moved = { keptId: 'pack', ids: [['t1'], []] }
-  merge.mockResolvedValue({ row, moved })
+  const move = { keptId: 'pack', ids: [['t1'], []] }
+  merge.mockResolvedValue({ row, move })
   const user = userEvent.setup()
   render(<UnitsPage />)
   await choose(user, 'pak')
@@ -122,7 +122,7 @@ it('merges into another counted unit, never a measure, and offers Undo', async (
   expect(merge).toHaveBeenCalledWith('pk', 'pack')
   await waitFor(() => expect(message()?.text).toBe('“pak” merged into “pack”.'))
   await message()?.action?.()
-  expect(restore).toHaveBeenCalledWith(row, moved)
+  expect(restore).toHaveBeenCalledWith(row, move)
 })
 
 it('deletes a unit nothing uses, with Undo', async () => {

@@ -35,6 +35,22 @@ async function saveRefused(refusal: Error) {
 }
 
 describe('an item form that is refused', () => {
+  it('refuses _ at the name field before anything is saved, until a field changes', async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(pane(onSave))
+
+    await user.clear(nameField())
+    await user.type(nameField(), 'white_bread{Enter}')
+    const reason = await screen.findByText('An item name cannot have _ in it. Use a space.')
+    expect(nameField().getAttribute('aria-describedby')).toBe(reason.id)
+    expect(nameField().matches(':focus')).toBe(true)
+    expect(onSave).not.toHaveBeenCalled()
+
+    await user.type(nameField(), 's')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('shows a used name at the name field, and keeps the typed text', async () => {
     await saveRefused(new NameTakenError('Another item already has this name.'))
 

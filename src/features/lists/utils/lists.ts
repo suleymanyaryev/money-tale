@@ -71,8 +71,8 @@ interface ListDefinition<Row extends { name: string }, Move> {
   check: (values: EntryValues) => EntryFormResult
   save: (id: string, draft: EntryDraft) => Promise<void>
   remove: (id: string) => Promise<Row>
-  merge: (mergedId: string, keepId: string) => Promise<{ row: Row; moved: Move }>
-  restore: (row: Row, moved?: Move) => Promise<void>
+  merge: (mergedId: string, keepId: string) => Promise<{ row: Row; move: Move }>
+  restore: (row: Row, move?: Move) => Promise<void>
 }
 
 /** The list, with the actions that delete and merge an entry and offer Undo. */
@@ -92,10 +92,10 @@ function listOf<Row extends { name: string }, Move>(definition: ListDefinition<R
       }),
     mergeWithUndo: (mergedId: string, keepId: string, keptName: string) =>
       attempt(`Could not merge the ${noun}`, async () => {
-        const { row, moved } = await merge(mergedId, keepId)
+        const { row, move } = await merge(mergedId, keepId)
         chooseEntry(keepId)
         showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
-          undo(() => restore(row, moved)),
+          undo(() => restore(row, move)),
         )
       }),
   }

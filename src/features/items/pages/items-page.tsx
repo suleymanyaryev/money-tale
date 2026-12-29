@@ -20,6 +20,7 @@ import {
   moveProductWithUndo,
   saveProductCell,
 } from '../utils/product-actions'
+import { chooseItem } from '../utils/choose-item'
 
 export function ItemsPage() {
   const items = useLiveQuery(itemsQuery)
@@ -87,10 +88,7 @@ export function ItemsPage() {
           >
             {item ? (
               <>
-                <BackToList
-                  label="Items"
-                  onClick={() => useChosenItem.setState({ chosen: undefined })}
-                />
+                <BackToList label="Items" onClick={() => chooseItem(undefined)} />
                 <ItemPane
                   key={item.id}
                   item={item}

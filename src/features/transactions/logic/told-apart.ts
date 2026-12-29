@@ -4,7 +4,7 @@ export interface PlacedCategory {
   id: string
   name: string
   kind: 'expense' | 'income' | null
-  parent_id: string | null
+  parentId: string | null
 }
 
 /** The names of some categories. One that others of them have too says what tells it apart. */
@@ -17,7 +17,7 @@ export function toldApart(some: PlacedCategory[], all: PlacedCategory[]) {
   })
 }
 
-function placeOf({ id, kind, parent_id: parentId }: PlacedCategory, all: PlacedCategory[]) {
+function placeOf({ id, kind, parentId }: PlacedCategory, all: PlacedCategory[]) {
   if (isBuiltInCategory(id)) {
     return 'built in'
   }
@@ -25,7 +25,7 @@ function placeOf({ id, kind, parent_id: parentId }: PlacedCategory, all: PlacedC
   return parent ? `${parent.name}, ${kind}` : kind
 }
 
-const shortPath = ({ name, kind, parent_id: parentId }: PlacedCategory, all: PlacedCategory[]) =>
+const shortPath = ({ name, kind, parentId }: PlacedCategory, all: PlacedCategory[]) =>
   `${all.find(({ id }) => id === parentId)?.name ?? kind}/${name}`
 
 /**
@@ -47,6 +47,6 @@ export function withPaths<T extends PlacedCategory & { archived: number }>(
     }
     // A parent may be named as a kind is, or as a parent of the other kind.
     const isAlone = read.get(path.toLowerCase())!.length === 1
-    return { ...category, path: isAlone || !category.parent_id ? path : `${category.kind}/${path}` }
+    return { ...category, path: isAlone || !category.parentId ? path : `${category.kind}/${path}` }
   })
 }

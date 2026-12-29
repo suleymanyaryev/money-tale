@@ -5,7 +5,7 @@ import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
-import { useCategoryCommands } from '../commands'
+import { useCategoriesCommands } from '../commands'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
 import { CategoriesPage } from './categories-page'
@@ -49,14 +49,14 @@ const top = (id: string, name: string, color: CategoryRow['color'], extra = {}):
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'tag',
   color,
   archived: 0,
   ...extra,
 })
 const child = (id: string, name: string, parent: string, extra = {}): CategoryRow =>
-  top(id, name, null, { parent_id: parent, ...extra })
+  top(id, name, null, { parentId: parent, ...extra })
 
 const food = top('food', 'Food', 'green')
 const home = top('home', 'Home', 'amber')
@@ -685,7 +685,7 @@ describe('"Merge into"', () => {
 })
 
 function WithCommands() {
-  useCategoryCommands()
+  useCategoriesCommands()
   usePaneCommands()
   useShortcutListener('/categories')
   return <CategoriesPage />

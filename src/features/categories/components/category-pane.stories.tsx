@@ -9,7 +9,7 @@ const food: TreeRow = {
   id: 'food',
   name: 'Food',
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'utensils',
   color: 'green',
   archived: 0,
@@ -18,7 +18,7 @@ const bread: TreeRow = {
   ...food,
   id: 'bread',
   name: 'Bread',
-  parent_id: 'food',
+  parentId: 'food',
   icon: 'croissant',
 }
 const income: CategoryRow = { ...food, id: 'income', name: 'Income', kind: 'income', color: 'teal' }

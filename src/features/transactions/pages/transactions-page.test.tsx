@@ -273,7 +273,7 @@ const category = (id: string, name: string, extra = {}) => ({
   id,
   name,
   kind: 'expense',
-  parent_id: null,
+  parentId: null,
   icon: 'car',
   color: 'blue',
   archived: 0,
@@ -1949,7 +1949,7 @@ describe('suggestions', () => {
     stored.categories = [
       category('taxi', 'Taxi'),
       category('old', 'Taxi old', { archived: 1 }),
-      category('child', 'Taxi night', { parent_id: 'taxi' }),
+      category('child', 'Taxi night', { parentId: 'taxi' }),
     ]
     stored.wallets = [wallet('cash', 'Cash', 0), wallet('old', 'Old', 0, { archived: 1 })]
     const user = userEvent.setup()
@@ -9750,7 +9750,7 @@ describe('categories of one name', () => {
       category('food', 'Food'),
       category('out', 'Other'),
       category('in', 'Other', { kind: 'income' }),
-      category('of-food', 'Other', { parent_id: 'food' }),
+      category('of-food', 'Other', { parentId: 'food' }),
     ]
   })
   it.each([

@@ -10,16 +10,16 @@ import {
   RestoreBackup,
   useBackupCommands,
 } from '@/features/backup'
-import { useCategoryCommands } from '@/features/categories'
-import { useCurrencyCommands } from '@/features/currencies'
+import { useCategoriesCommands } from '@/features/categories'
+import { useCurrenciesCommands } from '@/features/currencies'
 import { useDebtsCommands } from '@/features/debts'
-import { useItemCommands } from '@/features/items'
+import { useItemsCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
-import { exitProfile, useExitCommand, useProfileName } from '@/features/profiles'
+import { exitProfile, useProfilesCommands, useProfileName } from '@/features/profiles'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
-import { saveTheme } from '@/features/theme'
+import { useThemeCommands } from '@/features/theme'
 import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
-import { useWalletCommands } from '@/features/wallets'
+import { useWalletsCommands } from '@/features/wallets'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
@@ -69,22 +69,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         group: 'Navigation',
         run: switchSidebar,
       },
-      { id: 'theme-light', title: 'Use light theme', run: () => void saveTheme('light') },
-      { id: 'theme-dark', title: 'Use dark theme', run: () => void saveTheme('dark') },
-      { id: 'theme-system', title: 'Follow system theme', run: () => void saveTheme('system') },
     ],
     [navigate, openPath, folded],
   )
   useCommands(commands)
-  useExitCommand()
+  useThemeCommands()
+  useProfilesCommands()
   usePaneCommands()
-  useWalletCommands()
+  useWalletsCommands()
   useDebtsCommands()
-  useCategoryCommands()
-  useItemCommands()
+  useCategoriesCommands()
+  useItemsCommands()
   useListsCommands()
   useTransactionsCommands()
-  useCurrencyCommands()
+  useCurrenciesCommands()
   useBackupCommands()
   usePwaCommands()
   useShortcutListener(openPath)

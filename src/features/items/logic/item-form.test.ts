@@ -22,4 +22,11 @@ describe('checking the item form', () => {
       errors: { name: 'Type a name.' },
     })
   })
+
+  it('refuses _ in a name', () => {
+    expect(checkItemForm({ name: 'white_bread', parentId: '' })).toEqual({
+      ok: false,
+      errors: { name: 'An item name cannot have _ in it. Use a space.' },
+    })
+  })
 })

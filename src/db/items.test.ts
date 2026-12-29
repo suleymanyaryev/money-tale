@@ -110,6 +110,25 @@ describe('changing an item', () => {
     expect(await read(id)).toMatchObject({ name: 'Potato' })
   })
 
+  it('refuses _ in a name, with the words of adding', async () => {
+    const { id } = await addItem('Bread')
+    await expect(saveItem({ id, name: 'white_bread', parentId: null })).rejects.toThrow(
+      'An item name cannot have _ in it. Use a space.',
+    )
+    expect(await read(id)).toMatchObject({ name: 'Bread' })
+  })
+
+  it('refuses a stored name that has _, also when only the parent changes', async () => {
+    const parent = await addItem('Cheese')
+    const { id } = await addItem('Bread')
+    await tx.execute("UPDATE items SET name = 'white_bread' WHERE id = ?", [id])
+
+    await expect(saveItem({ id, name: 'white_bread', parentId: parent.id })).rejects.toThrow(
+      'An item name cannot have _ in it. Use a space.',
+    )
+    expect(await read(id)).toMatchObject({ name: 'white_bread', parent_id: null })
+  })
+
   it('refuses a name another item has, in any case and alphabet', async () => {
     await addItem('Картошка')
     const { id } = await addItem('Potato')
