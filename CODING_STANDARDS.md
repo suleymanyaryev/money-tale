@@ -16,6 +16,7 @@ What a reviewer checks and no tool can. A second way to do the same job, found i
 ## One way for each
 
 - A live read is `undefined` until it has answered, and is never drawn as an empty list, or "None" shows before the rows do. `?? []` is for a computation whose result does not show, such as a command's `usable`. The exception is rows that only come a moment later, with no words for "none" and no wrong value.
+- A part that can hold typed text or the focus stays mounted while its live query changes, such as when a new row gets its id. The new query has no answer for a moment, and a part that goes away then takes what was typed with it.
 - A command that cannot run says so with `usable`, and its `run` never returns early, so that the palette and the key agree with what happens.
 - A delete that is not allowed is a disabled button with its reason beside it, from a pure `whyNotDelete` that the command reads too, so that the three cannot disagree. The database still refuses, for a tab that has not yet heard of the use.
 - A change to a store that is written in more than one place is one named function, so that what it means is changed in one place.
@@ -41,6 +42,10 @@ The app runs in many tabs at once, and a tab has more lives than open and closed
 ## Keys
 
 - A change to which keys a field takes or leaves is tested with the field inside its `Pane`. A key that the field leaves goes on to the pane, which may move the focus.
+
+## Tests of live reads
+
+- A change to what shows while a live read has not answered is tested with a late answer, on the first read and after the query changes. The fakes of the page tests answer at once by default, which the app never does.
 
 ## Words in end-to-end tests
 

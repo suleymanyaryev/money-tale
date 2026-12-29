@@ -135,6 +135,14 @@ export default {
       to: { path: '(^|node_modules/)(@powersync/|kysely(/|$))' },
     },
     {
+      name: 'no-db-before-a-profile',
+      severity: 'error',
+      comment:
+        'main.tsx loads the profiles and pwa features before a profile is open, and src/db/database.ts opens the database of the open one. So nothing that their index.ts reaches may import it, however long the way. Fix it by reading the value where a profile is open, and passing it in as a prop or a parameter, as the settings page does for PwaSettings.',
+      from: { path: String.raw`^src/features/(profiles|pwa)/index\.ts$` },
+      to: { path: String.raw`^src/db/database\.ts$`, reachable: true },
+    },
+    {
       name: 'tauri-only-in-desktop',
       severity: 'error',
       comment:

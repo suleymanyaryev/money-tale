@@ -1,4 +1,4 @@
-# 15: The main currency looks open before it locks
+# 27: The main currency looks open before it locks
 
 **Type:** task
 
