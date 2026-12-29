@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -40,3 +40,5 @@ Unmet and deviations:
 - **`PwaSettings` takes `createdAt` as a prop**, and the settings page still reads `metaQuery('created_at')`. `main.tsx` imports `@/features/pwa` statically and `database.ts` throws in a tab with no profile, so nothing that the index of `pwa` reaches may import `@/db`. The date is the database's own, not a feature's data.
 - `.storybook/vite.config.ts` now defines `__APP_VERSION__`, as a fixed `1.0.0`, for the stories of `PwaSettings`.
 - The tests were run for the touched files, `src/app` and `profiles`, in both runners. The full runs are left to the integration branch.
+
+Resolved with one criterion unmet as written: `pwa` still exports `requestPersistentStorage`, because `src/main.tsx` asks for storage at every start. Its two stores are no longer exported.

@@ -13,6 +13,14 @@ What a reviewer checks and no tool can. A second way to do the same job, found i
 - React Compiler memoizes components. Use `useMemo` or `useCallback` only when an effect needs a stable value, or to keep an object that holds state from one render to the next (a cache); the compiler keeps neither. Never for speed alone.
 - Style with Tailwind utility classes. Write CSS by hand only when Tailwind has no way to do it.
 
+## One way for each
+
+- A live read is `undefined` until it has answered, and is never drawn as an empty list, or "None" shows before the rows do. `?? []` is for a computation whose result does not show, such as a command's `usable`. The exception is rows that only come a moment later, with no words for "none" and no wrong value.
+- A command that cannot run says so with `usable`, and its `run` never returns early, so that the palette and the key agree with what happens.
+- A delete that is not allowed is a disabled button with its reason beside it, from a pure `whyNotDelete` that the command reads too, so that the three cannot disagree. The database still refuses, for a tab that has not yet heard of the use.
+- A change to a store that is written in more than one place is one named function, so that what it means is changed in one place.
+- A new text that tells the user something is a sentence with a capital and a full stop, so that reasons and messages read alike. A title or a label takes no full stop.
+
 ## Comments
 
 - Comment only non-obvious reasons: why the code is this way. The names and the code say what a function does.

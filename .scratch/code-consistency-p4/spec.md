@@ -1,6 +1,6 @@
 # Code consistency, piece 4: small rules
 
-Status: ready-for-agent
+Status: resolved
 
 Piece 4 of `.scratch/code-consistency/audit.md`: entries 9, 15, 16, 10 and 2, the Delete part of entry 8, and the defect D2. Its "Decisions" section holds, and "The test for every spec" there applies to every part below. This spec takes over GitHub issue #92: each of its acceptance criteria is met by a story below, and its open question is answered in story 31. What the user sees was settled in a grilling on 2026-12-29, and its answers are in this spec. Code layout and import rules: `docs/architecture.md`. Review rules: `CODING_STANDARDS.md`.
 

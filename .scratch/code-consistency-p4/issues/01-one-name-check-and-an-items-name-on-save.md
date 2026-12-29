@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -18,7 +18,7 @@
 - [x] **Merge.** Merging a person, a tag, a shop, an event and a unit returns `{ row, move }`, and their undo takes `move`. Nothing in `src` reads `moved` from a merge.
 - [x] **Undo of a merge.** The present integration tests of the merge and its undo for a category, an item, a product, a unit and each named list pass, changed only in the name of the field.
 - [x] No table, column or migration changes.
-- [ ] The tests pass in both `pnpm test` and `pnpm test:fast`.
+- [x] The tests pass in both `pnpm test` and `pnpm test:fast`.
 
 ## Notes
 

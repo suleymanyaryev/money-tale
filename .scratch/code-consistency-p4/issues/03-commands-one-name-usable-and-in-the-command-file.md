@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -49,3 +49,5 @@ Deviations:
 
 Seen in tests only (happy-dom), not in a browser. `New category` from another page was not changed or checked: its page has `entry={1}`, so the cursor probably ends in the list there.
 
+
+After the code review: `Alt+↑` on the first wallet and `Alt+↓` on the last reached the browser once the commands were not usable. The list prevents them now. The palette with nothing typed lists the theme commands earlier after a page change, since they register once; left as it is.
