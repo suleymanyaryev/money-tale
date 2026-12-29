@@ -194,6 +194,15 @@ describe('changing the selection', () => {
     expect(selected()).toEqual(['a', 'b', 'c'])
   })
 
+  it('goes back to the list with one Esc when no suggestion shows, and keeps the text', async () => {
+    const user = await openChange('zzz')
+    expect(within(selection()).queryByRole('listbox', { name: 'Suggestions' })).toBeNull()
+    expect(within(selection()).getByText('no category')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe('transaction-a')
+    expect(category().value).toBe('zzz')
+  })
+
   it('has one line per reason when some refuse, and one button deselects those', async () => {
     const transfer = 'A transfer has no category to change.'
     const debt = 'A debt transaction stays in Debt.'

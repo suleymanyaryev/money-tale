@@ -7,5 +7,8 @@ interface OpenForm {
   currency: CurrencyCode
 }
 
-/** The one form open under a balance. Asking for it again sets a new object, which takes the focus. */
-export const useOpenForm = create<{ open: OpenForm | undefined }>(() => ({ open: undefined }))
+/** The one form open under a balance. `requests` is raised each time one is asked for. */
+export const useOpenForm = create<{ open: OpenForm | undefined; requests: number }>(() => ({
+  open: undefined,
+  requests: 0,
+}))

@@ -8,5 +8,8 @@ export function openForgive(personId: string, currency: CurrencyCode, wallets: D
     showMessage(`No active wallet in ${currency}. Forgiving this debt needs one.`)
     return
   }
-  useOpenForm.setState({ open: { form: 'forgive', personId, currency } })
+  useOpenForm.setState(({ requests }) => ({
+    open: { form: 'forgive', personId, currency },
+    requests: requests + 1,
+  }))
 }

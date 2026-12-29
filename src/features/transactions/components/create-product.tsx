@@ -71,7 +71,7 @@ export function CreateProduct({
     if (!event.altKey && !event.metaKey && !event.ctrlKey) {
       event.stopPropagation()
     }
-    if (event.key === 'Tab' && suggestions.length === 0) {
+    if (event.key === 'Tab' && suggestions.length === 0 && !event.nativeEvent.isComposing) {
       event.preventDefault()
       void create(undefined, inputProps.value)
     } else {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CellField } from '../logic/cell-value'
@@ -34,6 +34,8 @@ function open(field: CellField, initial: string) {
   render(<CellEditor field={field} initial={initial} lists={lists} onEnd={onEnd} />)
   return { onEnd, input: screen.getByRole<HTMLInputElement>('textbox') }
 }
+
+const highlighted = () => screen.getByRole('option', { selected: true }).textContent
 
 describe('a cell editor', () => {
   it('keeps an emptied category empty, and does not take the first one', async () => {
@@ -109,6 +111,23 @@ describe('a cell editor', () => {
     expect(input.value).toBe('? shop:Ak_gaya')
     await user.keyboard('{Enter}')
     expect(onEnd).toHaveBeenCalledWith({ text: '? shop:Ak_gaya' }, expect.anything())
+  })
+
+  it('leaves the keys to an input method that is composing', async () => {
+    const user = userEvent.setup()
+    const { onEnd, input } = open('item', '')
+    await user.type(input, 'Cheese')
+    const before = highlighted()
+
+    for (const key of ['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']) {
+      fireEvent.keyDown(input, { key, isComposing: true })
+    }
+    expect(highlighted()).toBe(before)
+    expect(input.value).toBe('Cheese')
+    expect(onEnd).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(input.value).toBe('Labneh cheese')
   })
 
   it('lets an Alt shortcut reach the app, but keeps typed keys to itself', async () => {

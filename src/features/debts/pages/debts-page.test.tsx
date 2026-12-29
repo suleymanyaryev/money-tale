@@ -563,6 +563,17 @@ describe('settling a debt', () => {
     expect(field('Amount, TMT').value).toBe('300.00')
   })
 
+  it('takes the keyboard back when asked again, with the amount selected and the typing kept', async () => {
+    const user = await openSettle('ali')
+    await user.keyboard('120')
+    await user.type(field('Note'), 'in cash')
+    await pressSettleKey(user)
+    const amount = field('Amount, TMT')
+    expect(hasFocus(amount)).toBe(true)
+    expect([amount.selectionStart, amount.selectionEnd]).toEqual([0, 3])
+    expect(field('Note').value).toBe('in cash')
+  })
+
   it('is closed for a person who is chosen again', async () => {
     await openSettle('ali')
     act(() => useChosenPerson.setState({ chosen: 'guests' }))
@@ -775,6 +786,17 @@ describe('forgiving the rest', () => {
     expect(hasFocus(forgiveField('Category'))).toBe(true)
   })
 
+  it('takes the keyboard back when asked again, with the typing kept', async () => {
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(<WithPaneKeys />)
+    await user.click(forgiveButtons()[0]!)
+    await user.type(forgiveField('Note'), ' today')
+    await user.keyboard(forgiveKey)
+    expect(hasFocus(forgiveField('Category'))).toBe(true)
+    expect(forgiveField('Note').value).toBe('Forgiven today')
+  })
+
   it('does not open without an active wallet of the currency, and says why', async () => {
     stored.wallets = stored.wallets.filter(({ id }) => id === 'old' || id === 'dollars')
     const user = userEvent.setup()
@@ -826,7 +848,9 @@ it.each(['settle', 'forgive'] as const)(
     const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'ali' })
     const { rerender } = render(page())
-    act(() => useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' } }))
+    act(() =>
+      useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' }, requests: 1 }),
+    )
     stored.wallets = wallets
     // The compiler skips the pane unless its person is a new object.
     stored.balances = [ali]
@@ -854,7 +878,9 @@ it.each([
     const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'ali' })
     render(page())
-    act(() => useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' } }))
+    act(() =>
+      useOpenForm.setState({ open: { form, personId: 'ali', currency: 'TMT' }, requests: 1 }),
+    )
     if (form === 'forgive') {
       await pick(user, forgiveField('Category'), 'Family / Gifts')
     }
@@ -880,7 +906,12 @@ it('records one repayment when the balance changes while the save runs', async (
   const user = userEvent.setup()
   useChosenPerson.setState({ chosen: 'ali' })
   const { rerender } = render(page())
-  act(() => useOpenForm.setState({ open: { form: 'settle', personId: 'ali', currency: 'TMT' } }))
+  act(() =>
+    useOpenForm.setState({
+      open: { form: 'settle', personId: 'ali', currency: 'TMT' },
+      requests: 1,
+    }),
+  )
   await user.click(screen.getByRole('button', { name: 'Record' }))
 
   stored.balances = [{ ...ali, debt: 20_000 }]

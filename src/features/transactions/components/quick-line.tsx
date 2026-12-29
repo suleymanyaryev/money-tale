@@ -322,7 +322,7 @@ export function QuickLine({
 
   function onKeyDown(event: KeyboardEvent) {
     // Shift+Enter is the browser's own line break, also while suggestions are open.
-    if (busy || (event.key === 'Enter' && event.shiftKey)) {
+    if (busy || event.nativeEvent.isComposing || (event.key === 'Enter' && event.shiftKey)) {
       return
     }
     const suggested = suggestionKey(event.key, suggestions, highlight)

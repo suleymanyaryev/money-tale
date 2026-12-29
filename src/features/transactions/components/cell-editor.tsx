@@ -138,6 +138,9 @@ export function CellEditor({
     if (!event.altKey && !event.metaKey && !event.ctrlKey) {
       event.stopPropagation()
     }
+    if (event.nativeEvent.isComposing) {
+      return
+    }
     const chosen = highlight === undefined ? undefined : suggestions[highlight]
     const suggested = suggestionKey(event.key, suggestions, highlight)
     if (suggested?.kind === 'move') {

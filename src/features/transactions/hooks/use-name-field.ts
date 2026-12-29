@@ -54,7 +54,9 @@ export function useNameField({ names, text, onTake, onClose }: NameFieldOptions)
       take(best)
     } else if (event.key === 'ArrowDown') {
       open()
-    } else if (isOpen && event.key === 'Escape' && (text || suggestions.length > 0)) {
+    } else if (isOpen && event.key === 'Escape' && (suggestions.length > 0 || (text && onClose))) {
+      // With no suggestions, only a field that drops its text on closing uses Esc. The others leave
+      // it to what is around them.
       close()
     } else {
       return
