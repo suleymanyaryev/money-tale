@@ -16,7 +16,8 @@ interface PersonDebtsProps {
   person: PersonWithDebts
   /** In date and entering order. */
   transactions: DebtTransaction[]
-  wallets: DebtWallet[]
+  /** Undefined until they are read. */
+  wallets: DebtWallet[] | undefined
   categories: StoredCategory[]
   onSettle: (balance: Balance, draft: SettleDraft) => Promise<void>
   onForgive: (balance: Balance, values: ForgiveValues) => Promise<void>

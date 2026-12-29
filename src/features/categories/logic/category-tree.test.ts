@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryTree, type CategoryRow } from './category-tree'
+import { categoryTree, whyNotDelete, type CategoryRow } from './category-tree'
 
 let next = 0
 const top = (name: string, color: CategoryRow['color'], extra: Partial<CategoryRow> = {}) =>
@@ -109,5 +109,27 @@ describe('categoryTree', () => {
 
   it('is empty when the kind has no categories', () => {
     expect(categoryTree([], 'income')).toEqual({ shown: [], archived: [] })
+  })
+})
+
+describe('why a category cannot be deleted', () => {
+  const food = top('Food', 'green')
+  const bread = child('Bread', 'Food')
+  const why = (category: CategoryRow, hasTransactions: number) =>
+    whyNotDelete(category, [food, bread], { hasTransactions })
+
+  it('names the categories under it first, also archived ones, then its transactions', () => {
+    expect(why(food, 1)).toBe('Cannot be deleted while it has categories under it.')
+    expect(whyNotDelete(food, [food, { ...bread, archived: 1 }], { hasTransactions: 0 })).toBe(
+      'Cannot be deleted while it has categories under it.',
+    )
+    expect(why(bread, 1)).toBe(
+      'Cannot be deleted while it has transactions. Merge it into another category.',
+    )
+  })
+
+  it('gives no reason for a category that nothing uses, also one under another', () => {
+    expect(why(bread, 0)).toBeUndefined()
+    expect(whyNotDelete(food, [food], { hasTransactions: 0 })).toBeUndefined()
   })
 })

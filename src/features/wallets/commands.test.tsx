@@ -12,7 +12,10 @@ import { useChosenWallet } from './stores/chosen-wallet'
 
 const moveWallet = vi.hoisted(() => vi.fn<(id: string, direction: string) => Promise<void>>())
 const route = vi.hoisted(() => ({ pathname: '/wallets' }))
-const stored = vi.hoisted(() => ({ wallets: [] as { id: string; archived: number }[] }))
+const stored = vi.hoisted(() => ({
+  wallets: [] as { id: string; archived: number }[],
+  uses: undefined as { hasTransactions: number; inHeader: number } | undefined,
+}))
 const archiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const unarchiveWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteWallet = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
@@ -25,7 +28,13 @@ vi.mock('@tanstack/react-router', () => ({
     select: (state: { location: { pathname: string } }) => unknown
   }) => select({ location: { pathname: route.pathname } }),
 }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.wallets }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => stored.wallets,
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && stored.uses && [stored.uses],
+    isCurrent: stored.uses !== undefined,
+  }),
+}))
 vi.mock('@/db/transactions', () => ({}))
 vi.mock('@/db/wallets', () => ({
   countWallet: vi.fn(),
@@ -35,6 +44,7 @@ vi.mock('@/db/wallets', () => ({
   deleteWallet,
   restoreWallet: vi.fn(),
   walletsQuery: {},
+  walletUsesQuery: () => ({}),
 }))
 
 afterEach(cleanup)
@@ -50,6 +60,7 @@ beforeEach(() => {
     { id: 'a', archived: 0 },
     { id: 'z', archived: 1 },
   ]
+  stored.uses = { hasTransactions: 0, inHeader: 0 }
   useUndoStore.setState({ message: undefined })
   useChosenWallet.setState({ chosen: undefined })
 })
@@ -213,6 +224,18 @@ describe('archiving, bringing back and deleting the chosen wallet', () => {
       expect(titles()).not.toContain('Delete wallet')
     },
   )
+
+  it.each([
+    ['with transactions', { hasTransactions: 1, inHeader: 0 }],
+    ['in the header of a receipt', { hasTransactions: 0, inHeader: 1 }],
+    ['whose uses are not known yet', undefined],
+  ])('does not offer Delete for a wallet %s, but still Archive', (_, uses) => {
+    stored.uses = uses
+    useChosenWallet.setState({ chosen: 'a' })
+    renderHook(() => useWalletsCommands())
+    expect(titles()).not.toContain('Delete wallet')
+    expect(titles()).toContain('Archive wallet')
+  })
 
   it('archives, brings back and deletes the chosen wallet, each with a message', async () => {
     useChosenWallet.setState({ chosen: 'a' })

@@ -13,6 +13,7 @@ import {
   kindTitles,
   type CategoryKind,
   type CategoryRow,
+  type CategoryUses,
   type TreeRow,
 } from '../logic/category-tree'
 import { parentChoices } from '../logic/parents'
@@ -28,6 +29,8 @@ export interface CategoryFormProps {
   kind: CategoryKind
   /** The group a new category starts in. */
   parentId?: string
+  /** Of the category, undefined until the database has answered. */
+  uses: CategoryUses | undefined
   onArchive: () => void
   onSave: (draft: CategoryDraft) => Promise<void>
   onMerge: (keepId: string) => void
@@ -39,6 +42,7 @@ export function CategoryForm({
   categories,
   kind,
   parentId = '',
+  uses,
   onArchive,
   onSave,
   onMerge,
@@ -176,6 +180,7 @@ export function CategoryForm({
         <CategoryActionBar
           category={category}
           categories={categories}
+          uses={uses}
           onArchive={onArchive}
           onMerge={onMerge}
           onDelete={onDelete}

@@ -6,16 +6,20 @@ import { forgetStartedSearch, isInSearch } from '../utils/open-search'
 import { useFilters } from './use-filters'
 import { useMatches } from './use-matches'
 
-/** The search of the open page. */
-export function useTransactionSearch(lists: FilterLists, shownWalletId: string | undefined) {
-  const { filters, edit } = useFilters(lists)
+/** The search of the open page. It is not asked before `areListsRead`. */
+export function useTransactionSearch(
+  lists: FilterLists,
+  shownWalletId: string | undefined,
+  areListsRead: boolean,
+) {
+  const { filters, edit } = useFilters(lists, areListsRead)
   const draft = useSearchLine((state) => state.draft)
   // Text applies while it is typed.
   const { text } = readSearchLine(draft, lists, false)
   const applied: Filter[] = text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
   const started = useSearchLine((state) => state.started)
   const starting = started ? [] : startingFilters(shownWalletId)
-  const matches = useMatches(applied)
+  const matches = useMatches(applied, areListsRead)
   useEffect(() => {
     useSearchLine.setState((state) => ({
       applied,

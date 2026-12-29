@@ -55,6 +55,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const pane = () => screen.getByRole('region', { name: 'Tag' })
+const expectKept = (reason: string) => {
+  const button = within(pane()).getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-describedby')).toBe(within(pane()).getByText(reason).id)
+}
 const message = () => useUndoStore.getState().message
 const choose = (user: ReturnType<typeof userEvent.setup>, label: string) =>
   user.click(screen.getByRole('button', { name: new RegExp(String.raw`^${label}\s*\d+$`) }))
@@ -106,13 +111,12 @@ it('deletes at once and offers Undo that puts the row back', async () => {
   expect(restore).toHaveBeenCalledWith(row)
 })
 
-it('does not offer Delete for a tag with transactions, and says why', async () => {
+it('dims Delete for a tag with transactions, and says why', async () => {
   const user = userEvent.setup()
   render(<TagsPage />)
   await choose(user, '#Alpha_one')
 
-  expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-  expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+  expectKept('Cannot be deleted while it has transactions.')
 })
 
 describeMergeInto({

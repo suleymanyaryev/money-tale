@@ -17,8 +17,8 @@ import { TotalCheckPanel } from './total-check-panel'
 
 interface SlipProps {
   receipt: OpenReceipt
-  /** The saved lines of the receipt. */
-  lines: { walletId: string; amount: number }[]
+  /** The saved lines of the receipt. Undefined until they are read. */
+  lines: { walletId: string; amount: number }[] | undefined
   today: string
   /** Every one, archived ones too, because the receipt may keep one. */
   wallets: { id: string; name: string; currency: CurrencyCode; archived: number }[]
@@ -71,7 +71,7 @@ export function Slip({ receipt, lines, today, wallets, names, rates }: SlipProps
         <div className="grid gap-2 border-field @md:grid-cols-2 @md:gap-x-4 @md:gap-y-1 @xl:row-span-2 @xl:content-start @xl:border-r-2 @xl:border-dashed @xl:pr-4 @3xl:grid-cols-3">
           {fieldsOf(false)}
         </div>
-        <TotalCheckPanel check={totalCheck(lines, receipt, wallets)} currency={currency}>
+        <TotalCheckPanel check={lines && totalCheck(lines, receipt, wallets)} currency={currency}>
           {fieldsOf(true)}
         </TotalCheckPanel>
         <div className="grid gap-2 empty:hidden @xl:col-span-2 @xl:row-start-3">

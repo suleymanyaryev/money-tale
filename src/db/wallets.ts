@@ -1,7 +1,8 @@
+import { sql } from 'kysely'
 import { correctionCategory } from '@/shared/category/built-in-categories'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { db, powerSync } from './database'
-import { isInHeader, type HeaderUse } from './header-uses'
+import { headerUseSql, isInHeader, type HeaderUse } from './header-uses'
 import { assertExists } from './integrity'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
@@ -33,6 +34,18 @@ export const walletsQuery = db
   .orderBy('position')
 
 export const usedCurrenciesQuery = db.selectFrom('wallets').select('currency').distinct()
+
+/** One row, for `whyNotDelete`: whether a transaction and whether a receipt header has this wallet. */
+export const walletUsesQuery = (id: string) =>
+  db
+    .selectFrom('wallets')
+    .select([
+      sql<number>`EXISTS (SELECT 1 FROM transactions WHERE wallet_id = wallets.id)`.as(
+        'hasTransactions',
+      ),
+      sql<number>`EXISTS (${sql.raw(headerUseSql(header, 'wallets.id'))})`.as('inHeader'),
+    ])
+    .where('id', '=', id)
 
 export interface WalletDraft {
   /** Missing for a new wallet. */

@@ -4,6 +4,8 @@ import { itemsQuery } from '@/db/items'
 import { useLiveQuery } from '@/db/use-live-query'
 import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
 import { requestMerge } from '@/shared/panes/merge-request'
+import { useItemUses } from './hooks/use-item-uses'
+import { whyNotDelete } from './logic/item-tree'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
@@ -21,7 +23,13 @@ export function useItemsCommands() {
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
   const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
-  const usable = chosen !== undefined && !hasChildren && !inProductRow
+  const uses = useItemUses(chosen?.id)
+  const mergeable = chosen !== undefined && !hasChildren && !inProductRow
+  const deletable =
+    chosen !== undefined &&
+    !inProductRow &&
+    uses !== undefined &&
+    !whyNotDelete(chosen, items!, uses)
   const commands = useMemo<Command[]>(
     () => [
       {
@@ -31,7 +39,7 @@ export function useItemsCommands() {
         group: 'Items',
         shortcutPage: '/items',
         panes: chosenItemPanes,
-        usable: usable && hasMergeTarget,
+        usable: mergeable && hasMergeTarget,
         run: () => requestMerge(chosen!.id),
       },
       {
@@ -41,12 +49,12 @@ export function useItemsCommands() {
         group: 'Items',
         shortcutPage: '/items',
         panes: chosenItemPanes,
-        usable,
+        usable: deletable,
         run: () => void deleteWithUndo(chosen!.id),
       },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [chosen, usable, hasMergeTarget],
+    [chosen, mergeable, hasMergeTarget, deletable],
   )
   useCommands(commands)
 }

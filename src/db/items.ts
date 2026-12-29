@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { db, powerSync } from './database'
 import { assertExists, assertUnique } from './integrity'
 import { checkedName } from './named-lists'
@@ -8,6 +9,13 @@ import type { Database } from './schema'
 type ItemRow = Database['items']
 
 export const itemsQuery = db.selectFrom('items').select(['id', 'name', 'parent_id as parentId'])
+
+/** One row, for `whyNotDelete`: whether a transaction and whether a product has this item. */
+export const itemUsesQuery = (id: string) =>
+  db.selectNoFrom([
+    sql<number>`EXISTS (SELECT 1 FROM transactions WHERE item_id = ${id})`.as('hasTransactions'),
+    sql<number>`EXISTS (SELECT 1 FROM products WHERE item_id = ${id})`.as('hasProducts'),
+  ])
 
 export const addItem = (name: string) => powerSync.writeTransaction((tx) => insertItem(tx, name))
 

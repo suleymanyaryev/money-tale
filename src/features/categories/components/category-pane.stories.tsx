@@ -34,6 +34,7 @@ const meta = preview.meta({
   args: {
     categories,
     kind: 'expense',
+    uses: { hasTransactions: 0 },
     onSave: fn(async () => {}),
     onArchive: fn(),
     onMerge: fn(),
@@ -49,6 +50,8 @@ export const NewInAGroup = meta.story({ args: { parentId: 'food' } })
 export const ParentWithChildren = meta.story({ args: { category: food } })
 
 export const Child = meta.story({ args: { category: bread } })
+
+export const Used = meta.story({ args: { category: bread, uses: { hasTransactions: 1 } } })
 
 export const Merging = meta.story({
   args: { category: bread },

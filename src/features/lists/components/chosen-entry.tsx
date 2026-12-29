@@ -21,14 +21,14 @@ export function ChosenEntry({ list, entry, entries }: ChosenEntryProps) {
     <>
       <BackToList label={list.title} onClick={() => chooseEntry(undefined)} />
       {entry.builtIn ? (
-        <MeasurePane name={entry.name} latest={latest ?? []} />
+        <MeasurePane name={entry.name} latest={latest} />
       ) : (
         <EntryPane
           entry={entry}
           entries={entries}
           noun={list.noun}
           debts={list === lists.people && <PersonDebtsLink personId={entry.id} />}
-          latest={latest ?? []}
+          latest={latest}
           check={list.check}
           onSave={(draft) => list.save(entry.id, draft)}
           onMerge={(keepId) =>

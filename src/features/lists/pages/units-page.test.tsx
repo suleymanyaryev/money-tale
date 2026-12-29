@@ -18,6 +18,8 @@ const stored = vi.hoisted(() => ({
     { id: 'kg', name: 'kg', uses: 5, builtIn: 1 },
     { id: 'g', name: 'g', uses: 0, builtIn: 1 },
   ] as unknown[],
+  /** Undefined while they are not read. */
+  latest: [] as unknown[] | undefined,
 }))
 // The tab row is links, which need a router.
 vi.mock('@tanstack/react-router', () => ({
@@ -34,7 +36,7 @@ vi.mock('@/db/database', async () => {
 })
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: { latestOf?: string }) =>
-    query.latestOf === undefined ? stored.entries : [],
+    query.latestOf === undefined ? stored.entries : stored.latest,
 }))
 const save = vi.hoisted(() => vi.fn())
 const merge = vi.hoisted(() => vi.fn())
@@ -49,7 +51,10 @@ vi.mock('@/db/units', () => ({
   restoreUnit: restore,
 }))
 
+const entries = stored.entries
 beforeEach(() => {
+  stored.latest = []
+  stored.entries = entries
   useChosenEntry.setState({ chosen: undefined })
   useUndoStore.setState({ message: undefined })
   save.mockReset().mockResolvedValue(undefined)
@@ -60,6 +65,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const pane = () => screen.getByRole('region', { name: 'Unit' })
+const expectKept = (reason: string) => {
+  const button = within(pane()).getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-describedby')).toBe(within(pane()).getByText(reason).id)
+}
 const message = () => useUndoStore.getState().message
 // A row's name is the unit, the mark of a measure and the number of uses.
 const row = (label: string) =>
@@ -138,12 +148,29 @@ it('deletes a unit nothing uses, with Undo', async () => {
   expect(restore).toHaveBeenCalledWith(row)
 })
 
-it('does not offer Delete for a unit in use, and says why', async () => {
+it('dims Delete for a unit in use, and says why', async () => {
   const user = userEvent.setup()
   render(<UnitsPage />)
   await choose(user, 'pack')
-  expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-  expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+  expectKept('Cannot be deleted while it has transactions.')
+})
+
+it('dims Delete for a unit that a product uses, and says why', async () => {
+  stored.entries = [{ id: 'box', name: 'box', uses: 1, productUses: 1, builtIn: 0 }]
+  const user = userEvent.setup()
+  render(<UnitsPage />)
+  await choose(user, 'box')
+  expectKept('Cannot be deleted while a product uses it.')
+})
+
+it('shows only the heading of the latest transactions of a measure until they are read', async () => {
+  stored.latest = undefined
+  const user = userEvent.setup()
+  render(<UnitsPage />)
+  await choose(user, 'kg')
+
+  expect(within(pane()).getByRole('heading', { name: 'Latest transactions' })).toBeTruthy()
+  expect(within(pane()).queryByText(/^None/)).toBeNull()
 })
 
 it.each(['kg', 'g'])('shows the measure %s read-only and offers nothing', async (name) => {

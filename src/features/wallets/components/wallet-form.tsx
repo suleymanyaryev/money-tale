@@ -8,6 +8,7 @@ import { FieldError } from '@/shared/ui/field-error'
 import { Select } from '@/shared/ui/select'
 import { TextField } from '@/shared/ui/text-field'
 import { checkWalletForm, type WalletDraft, type WalletValues } from '../logic/wallet-form'
+import type { WalletUses } from '../logic/wallet-uses'
 import { WalletActionBar } from './wallet-action-bar'
 
 export interface WalletFormProps {
@@ -16,6 +17,7 @@ export interface WalletFormProps {
   mainCurrency: CurrencyCode
   canMoveUp?: boolean
   canMoveDown?: boolean
+  uses?: WalletUses
   onMove?: (direction: 'up' | 'down') => void
   onArchive?: () => void
   onDelete?: () => void
@@ -27,6 +29,7 @@ export function WalletForm({
   mainCurrency,
   canMoveUp,
   canMoveDown,
+  uses,
   onMove,
   onArchive,
   onDelete,
@@ -115,6 +118,7 @@ export function WalletForm({
         <WalletActionBar
           canMoveUp={canMoveUp}
           canMoveDown={canMoveDown}
+          uses={uses}
           onMove={onMove}
           onArchive={onArchive}
           onDelete={onDelete}

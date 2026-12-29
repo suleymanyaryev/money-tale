@@ -13,11 +13,13 @@ afterEach(() => {
 
 const cheese: ItemRow = { id: 'cheese', name: 'Cheese', parentId: null }
 const potato: ItemRow = { id: 'potato', name: 'Potato', parentId: null }
+const unused = { hasTransactions: 0, hasProducts: 0 }
 
 const pane = (onSave: (draft: unknown) => Promise<void>) => (
   <ItemPane
     item={potato}
     items={[cheese, potato]}
+    uses={unused}
     onSave={onSave}
     onMerge={vi.fn()}
     onDelete={vi.fn()}
@@ -33,6 +35,48 @@ async function saveRefused(refusal: Error) {
   await user.type(nameField(), 's{Enter}')
   return user
 }
+
+const deleteButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+const withUses = (uses: typeof unused | undefined, onDelete = vi.fn()) => (
+  <ItemPane
+    item={potato}
+    items={[cheese, potato]}
+    uses={uses}
+    onSave={vi.fn()}
+    onMerge={vi.fn()}
+    onDelete={onDelete}
+  />
+)
+
+describe('Delete of an item', () => {
+  it('is disabled for a used item, and described by the reason', () => {
+    render(withUses({ hasTransactions: 1, hasProducts: 0 }))
+
+    const reason = screen.getByText(
+      'Cannot be deleted while it has transactions. Merge it into another item.',
+    )
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBe(reason.id)
+  })
+
+  it('deletes an item that nothing uses', async () => {
+    const onDelete = vi.fn()
+    const user = userEvent.setup()
+    render(withUses(unused, onDelete))
+
+    await user.click(deleteButton())
+    expect(onDelete).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+
+  it('is disabled with no reason until it is known whether the item is used', () => {
+    render(withUses(undefined))
+
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+})
 
 describe('an item form that is refused', () => {
   it('refuses _ at the name field before anything is saved, until a field changes', async () => {

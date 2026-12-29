@@ -100,9 +100,11 @@ export function TransactionsPage() {
     shop: shops ?? [],
     wallet: wallets ?? [],
   }
+  const areListsRead = [wallets, categories, items, people, tags, events, shops].every(Boolean)
   const { matches, filters, starting, edit, applied, editApplied, clear } = useTransactionSearch(
     lists,
     shownWallet?.id,
+    areListsRead,
   )
   const searchHasKeyboard = useSearchLine((state) => state.focus || state.toList)
 
@@ -118,7 +120,7 @@ export function TransactionsPage() {
   )
 
   const chosenReceiptId = chosenRows?.[0]?.receiptId
-  const [chosenReceipt] = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
+  const chosenReceipts = useReceipts(chosenReceiptId ? [chosenReceiptId] : [])
 
   if (
     !wallets ||
@@ -300,7 +302,7 @@ export function TransactionsPage() {
         {shows === 'details' && (
           <ChosenPane
             rows={chosenRows}
-            receipt={chosenReceipt}
+            receipt={chosenReceipts?.[0]}
             today={today}
             looks={looks}
             items={items}

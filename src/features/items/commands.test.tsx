@@ -13,7 +13,10 @@ import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
-const stored = vi.hoisted(() => ({ items: [] as unknown[] }))
+const stored = vi.hoisted(() => ({
+  items: [] as unknown[],
+  uses: undefined as { hasTransactions: number; hasProducts: number } | undefined,
+}))
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: ({
     select,
@@ -21,10 +24,17 @@ vi.mock('@tanstack/react-router', () => ({
     select: (state: { location: { pathname: string } }) => unknown
   }) => select({ location: { pathname: route.pathname } }),
 }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.items }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => stored.items,
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && stored.uses && [stored.uses],
+    isCurrent: stored.uses !== undefined,
+  }),
+}))
 const deleteItem = vi.hoisted(() => vi.fn())
 vi.mock('@/db/items', () => ({
   itemsQuery: {},
+  itemUsesQuery: () => ({}),
   deleteItem,
   mergeItem: vi.fn(),
   restoreItem: vi.fn(),
@@ -39,6 +49,7 @@ beforeEach(() => {
     { id: 'labneh', name: 'Labneh', parentId: 'cheese' },
     { id: 'apple', name: 'Apple', parentId: null },
   ]
+  stored.uses = { hasTransactions: 0, hasProducts: 0 }
   deleteItem.mockReset().mockResolvedValue({ id: 'apple', name: 'Apple' })
   useUndoStore.setState({ message: undefined })
   useMergeRequest.setState({ rowId: undefined, requests: 0 })
@@ -80,6 +91,17 @@ it('has Merge and Delete as keys of the list and of the form alone', () => {
   expect(keysIn('list')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn('form')).toEqual(['Merge item', 'Delete item'])
   expect(keysIn(undefined)).toEqual([])
+})
+
+it.each([
+  ['with transactions', { hasTransactions: 1, hasProducts: 0 }],
+  ['with products', { hasTransactions: 0, hasProducts: 1 }],
+  ['whose uses are not known yet', undefined],
+])('does not offer Delete for an item %s, but still Merge', (_, uses) => {
+  stored.uses = uses
+  useChosenItem.setState({ chosen: 'apple' })
+  expect(find('Delete item')).toBeUndefined()
+  expect(find('Merge item')).toBeDefined()
 })
 
 it('offers neither Merge nor Delete for an item with children', () => {

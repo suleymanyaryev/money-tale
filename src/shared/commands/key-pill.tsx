@@ -1,6 +1,6 @@
 import { cn } from '@/shared/lib/cn'
 import { usePaneStore } from '@/shared/panes/pane-moves'
-import { usableCommands, useCommandStore, worksInPane } from './commands'
+import { allCommands, usableCommands, useCommandStore, worksInPane } from './commands'
 import { prefixKey, shortcutLabel } from './shortcut'
 
 const places = {
@@ -16,6 +16,8 @@ interface KeyPillProps {
   /** The id of the command that the button runs. */
   command: string
   place?: keyof typeof places
+  /** For a button that is dimmed while it is not allowed: it shows its key also then. */
+  keptWhileUnusable?: boolean
 }
 
 /**
@@ -23,13 +25,13 @@ interface KeyPillProps {
  * has to be `relative`. Hidden from its accessible name. It lies over the border of the pane (z-20)
  * and under the bar of a scroll area (z-25).
  */
-export function KeyPill({ command, place = 'corner' }: KeyPillProps) {
+export function KeyPill({ command, place = 'corner', keptWhileUnusable }: KeyPillProps) {
   const activePane = usePaneStore((state) => state.activeName)
+  const commandsOf = keptWhileUnusable ? allCommands : usableCommands
   const shortcut = useCommandStore(({ armed, groups }) =>
     armed
-      ? usableCommands(groups).find(
-          (found) => found.id === command && worksInPane(found, activePane),
-        )?.shortcut
+      ? commandsOf(groups).find((found) => found.id === command && worksInPane(found, activePane))
+          ?.shortcut
       : undefined,
   )
   return (

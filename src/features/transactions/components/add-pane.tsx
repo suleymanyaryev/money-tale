@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { receiptLinesQuery } from '@/db/receipts'
 import { transactionsWithTransferPartsQuery } from '@/db/transfers'
+import { useLiveAnswer } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Pane } from '@/shared/panes/pane'
@@ -11,7 +12,7 @@ import type { RateList } from '@/shared/money/list-rate'
 import type { Named } from '@/shared/names/named'
 import type { LastUsed } from '../logic/filled-by-name'
 import type { OpenReceipt } from '../logic/slip'
-import { useTransactions } from '../hooks/use-transactions'
+import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useEntered } from '../stores/entered'
 import { useReceiptSwitch } from '../stores/receipt-switch'
 import { swapSavedRows } from '../utils/edit-cell'
@@ -64,22 +65,27 @@ export function AddPane({
   useEffect(() => settleReceipt(receipt), [headerChanges, receipt, switchTo])
   const ids = useEntered((state) => state.ids)
   const empty = useEntered((state) => state.empty)
-  const found = useTransactions(
-    transactionsWithTransferPartsQuery(
-      ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id)),
-    ),
-  )
-  const lines = useTransactions(receiptLinesQuery(receipt?.id ?? ''))
+  const stored = ids.map((id) => empty[id]?.savedAs ?? id).filter((id) => !Object.hasOwn(empty, id))
+  const answered = useTransactions(transactionsWithTransferPartsQuery(stored))
+  // With no row to read there is nothing to wait for, and a total that came late would move Clear.
+  const found = stored.length > 0 ? answered : []
+  const linesAnswer = useLiveAnswer(receiptLinesQuery(receipt?.id ?? ''))
+  // Until the lines of a newly opened receipt are read, those of the one before are still here.
+  const lines = linesAnswer.isCurrent ? linesAnswer.rows?.map((row) => withLinkIds(row)) : undefined
   // The query the grid shows decides, so a row is swapped only for one that is there.
   const shown = receipt ? lines : found
   useEffect(() => swapSavedRows(shown ?? []), [shown])
-  // Until the lines of a newly opened receipt are read, those of the one before are still here.
-  const receiptLines = (lines ?? []).filter(({ receiptId }) => receiptId === receipt?.id)
   const top = receipt ?? { date, walletId }
-  const rows = receipt
-    ? receiptRows(receipt.id, ids, lines ?? [], empty, top)
-    : gridRows(ids, found ?? [], empty, top)
-  useEffect(() => runWaitingKeys(receipt, rows, today), [receipt, rows, switchTo, today])
+  // A receipt gets its id with its first line, and its lines are asked for again. Its rows that are
+  // not saved yet stay meanwhile, so that an open cell keeps what is typed.
+  const drawn = shown ?? (receipt && ids.some((id) => empty[id]?.onReceipt) ? [] : undefined)
+  // Undefined until they are read: no rows would say that nothing was entered.
+  const rows =
+    drawn &&
+    (receipt ? receiptRows(receipt.id, ids, drawn, empty, top) : gridRows(ids, drawn, empty, top))
+  // "Repeat the last row" may not take the last of only a part of them.
+  const allRows = shown && rows
+  useEffect(() => runWaitingKeys(receipt, allRows, today), [receipt, allRows, switchTo, today])
 
   return (
     // eslint-disable-next-line no-restricted-syntax -- It scrolls only on a phone, with the bar of the browser.
@@ -100,7 +106,7 @@ export function AddPane({
         {receipt ? (
           <Slip
             receipt={receipt}
-            lines={receiptLines}
+            lines={drawn}
             today={today}
             wallets={wallets}
             names={names}
@@ -112,7 +118,7 @@ export function AddPane({
               wallets={wallets}
               date={date}
               walletId={walletId}
-              rows={rows.filter(({ saved }) => saved)}
+              rows={rows?.filter(({ saved }) => saved)}
             />
             <ClosedReceipts shops={names.shops} wallets={wallets} />
           </div>

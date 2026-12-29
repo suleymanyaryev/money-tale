@@ -21,6 +21,55 @@ const pane = (
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
 
+const unused = { hasTransactions: 0, inHeader: 0 }
+const deleteButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+const withUses = (uses: typeof unused | undefined, onDelete = vi.fn()) => (
+  <WalletPane
+    wallet={{ name: 'Cash', currency: 'TMT', openingBalance: 0, balance: 0 }}
+    mainCurrency="TMT"
+    uses={uses}
+    onSave={vi.fn()}
+    onDelete={onDelete}
+  />
+)
+
+describe('Delete of a wallet', () => {
+  it.each([
+    [
+      { hasTransactions: 1, inHeader: 0 },
+      'Cannot be deleted while it has transactions. Archive it instead.',
+    ],
+    [
+      { hasTransactions: 0, inHeader: 1 },
+      'Cannot be deleted while it is in the header of a receipt.',
+    ],
+  ])('is disabled for a wallet used as %j, and described by the reason', (uses, text) => {
+    render(withUses(uses))
+
+    const reason = screen.getByText(text)
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBe(reason.id)
+  })
+
+  it('deletes a wallet that nothing uses', async () => {
+    const onDelete = vi.fn()
+    const user = userEvent.setup()
+    render(withUses(unused, onDelete))
+
+    await user.click(deleteButton())
+    expect(onDelete).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+
+  it('is disabled with no reason until it is known whether the wallet is used', () => {
+    render(withUses(undefined))
+
+    expect(deleteButton().disabled).toBe(true)
+    expect(deleteButton().getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Cannot be deleted/)).toBeNull()
+  })
+})
+
 describe('a wallet changed in another tab while its pane is open', () => {
   it('shows the new opening balance and currency in fields that were not edited', () => {
     const { rerender } = render(pane(10_000, 'TMT'))

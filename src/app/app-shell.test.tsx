@@ -73,6 +73,7 @@ vi.mock('@/db/use-live-query', () => ({
     const value = settings?.[key]
     return settings && (value === undefined ? [] : [{ value }])
   },
+  useLiveAnswer: () => ({}),
 }))
 
 beforeEach(() => {

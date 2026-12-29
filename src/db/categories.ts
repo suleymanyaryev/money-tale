@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { builtInCategories, isBuiltInCategory } from '@/shared/category/built-in-categories'
 import type { CategoryColor } from '@/shared/category/category-colors'
 import type { CategoryIconName } from '@/shared/category/category-icons'
@@ -11,6 +12,14 @@ import type { Database } from './schema'
 export const categoriesQuery = db
   .selectFrom('categories')
   .select(['id', 'name', 'kind', 'parent_id as parentId', 'icon', 'color', 'archived'])
+
+/** One row, for `whyNotDelete`: whether a transaction has this category. */
+export const categoryUsesQuery = (id: string) =>
+  db.selectNoFrom(
+    sql<number>`EXISTS (SELECT 1 FROM transactions WHERE category_id = ${id})`.as(
+      'hasTransactions',
+    ),
+  )
 
 export interface CategoryDraft {
   /** Missing for a new category. */

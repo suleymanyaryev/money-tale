@@ -11,7 +11,7 @@ interface ClosedReceiptsProps {
 
 export function ClosedReceipts({ shops, wallets }: ClosedReceiptsProps) {
   const receipts = useReceipts(useEntered((state) => state.receipts))
-  if (receipts.length === 0) {
+  if (!receipts?.length) {
     return null
   }
   return (

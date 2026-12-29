@@ -23,13 +23,9 @@ const stored = vi.hoisted(() => ({
   rates: [] as { currency: string; rate: number; startDate: string }[],
   people: [] as Named[],
   history: new Map<string, unknown[]>(),
-  wallets: [] as {
-    id: string
-    name: string
-    currency: string
-    archived: number
-    balance: number
-  }[],
+  /** Undefined while they are not read. */
+  wallets: [] as
+    { id: string; name: string; currency: string; archived: number; balance: number }[] | undefined,
   categories: [] as unknown[],
 }))
 const addTransaction = vi.hoisted(() => vi.fn<(draft: TransactionDraft) => Promise<unknown>>())
@@ -583,7 +579,7 @@ describe('settling a debt', () => {
   })
 
   it('says how to type the repayment when no active wallet has the currency', async () => {
-    stored.wallets = stored.wallets.filter(({ id }) => id !== 'dollars')
+    stored.wallets = stored.wallets!.filter(({ id }) => id !== 'dollars')
     await openSettle('merdan')
     expect(settleForm()).toBeNull()
     expect(message()).toEqual({
@@ -798,7 +794,7 @@ describe('forgiving the rest', () => {
   })
 
   it('does not open without an active wallet of the currency, and says why', async () => {
-    stored.wallets = stored.wallets.filter(({ id }) => id === 'old' || id === 'dollars')
+    stored.wallets = stored.wallets!.filter(({ id }) => id === 'old' || id === 'dollars')
     const user = userEvent.setup()
     useChosenPerson.setState({ chosen: 'ali' })
     render(<WithPaneKeys />)
@@ -839,6 +835,20 @@ describe('forgiving the rest', () => {
     expect(screen.queryByRole('button', { name: 'Forgive the rest' })).toBeNull()
   })
 })
+
+it.each(['Settle', 'Forgive the rest'])(
+  'does not say there is no wallet when %s is pressed before the wallets are read',
+  async (name) => {
+    stored.wallets = undefined
+    const user = userEvent.setup()
+    useChosenPerson.setState({ chosen: 'ali' })
+    render(page())
+    await user.click(screen.getByRole('button', { name }))
+
+    expect(message()).toBeUndefined()
+    expect(settleForm()).toBeNull()
+  },
+)
 
 it.each(['settle', 'forgive'] as const)(
   'saves the %s form in the first wallet when the wallets load after it was asked for',

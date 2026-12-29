@@ -15,6 +15,7 @@ const meta = preview.meta({
   args: {
     items,
     item: potato,
+    uses: { hasTransactions: 0, hasProducts: 0 },
     onSave: fn(async () => {}),
     onMerge: fn(),
     onDelete: fn(),
@@ -23,6 +24,8 @@ const meta = preview.meta({
 })
 
 export const TopLevel = meta.story()
+
+export const Used = meta.story({ args: { uses: { hasTransactions: 1, hasProducts: 1 } } })
 
 export const Child = meta.story({ args: { item: labneh } })
 

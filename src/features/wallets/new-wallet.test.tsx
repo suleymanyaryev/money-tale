@@ -36,10 +36,11 @@ vi.mock('@/db/use-live-query', () => ({
     }
     return query === walletsQuery ? stored.wallets : stored.none
   },
+  useLiveAnswer: () => ({}),
 }))
 vi.mock('@/db/debts', () => ({ debtBalancesQuery: {} }))
 vi.mock('@/db/transactions', () => ({}))
-vi.mock('@/db/wallets', () => ({ walletsQuery }))
+vi.mock('@/db/wallets', () => ({ walletsQuery, walletUsesQuery: () => ({}) }))
 vi.mock('@/db/rates', () => ({ ratesQuery: {} }))
 vi.mock('@/features/currencies', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 

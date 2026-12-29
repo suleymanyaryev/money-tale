@@ -5,8 +5,11 @@ import { knownFilters, type Filter, type FilterLists } from '../logic/filters'
 import { useSearchLine } from '../stores/search-line'
 import { applyFilters } from '../utils/apply-filters'
 
-/** The filters of the open page. An edit takes the place of the history entry. */
-export function useFilters(lists: FilterLists) {
+/**
+ * The filters of the open page. An edit takes the place of the history entry. A name is looked up in
+ * its list, so before `areListsRead` they are all as given.
+ */
+export function useFilters(lists: FilterLists, areListsRead: boolean) {
   const params = useSearch({ from: '/' })
   const navigate = useNavigate()
   const pending = useSearchLine((state) => state.pending)
@@ -16,5 +19,7 @@ export function useFilters(lists: FilterLists) {
   const edit = (filters: Filter[], draft = '') =>
     applyFilters(navigate, filters, { draft, replace: true })
 
-  return { filters: knownFilters(pending ?? readFilters(params), lists), edit }
+  const given = pending ?? readFilters(params)
+
+  return { filters: areListsRead ? knownFilters(given, lists) : given, edit }
 }

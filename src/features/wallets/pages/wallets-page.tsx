@@ -22,6 +22,7 @@ import { MissingRates } from '../components/missing-rates'
 import { NoWallets } from '../components/no-wallets'
 import { WalletList } from '../components/wallet-list'
 import { WalletPane } from '../components/wallet-pane'
+import { useWalletUses } from '../hooks/use-wallet-uses'
 import { debtTotals } from '../logic/debt-totals'
 import { walletMoves } from '../logic/wallet-moves'
 import { walletsTotal } from '../logic/wallet-total'
@@ -42,6 +43,7 @@ export function WalletsPage() {
   const listedRates = useLiveQuery(ratesQuery)
   const main = useMainCurrency()
   const chosenId = useChosenWallet((state) => state.chosen)
+  const uses = useWalletUses(chosenId)
   if (!wallets || !debts || !listedRates || !main) {
     return null
   }
@@ -122,6 +124,7 @@ export function WalletsPage() {
                   mainCurrency={main.code}
                   canMoveUp={canMoveUp}
                   canMoveDown={canMoveDown}
+                  uses={uses}
                   onMove={(direction) => void move(wallet!.id, direction)}
                   onArchive={() => void archiveWithUndo(wallet!.id)}
                   onCount={(counted) => countWithUndo(wallet!, counted)}

@@ -24,7 +24,7 @@ export function ChosenPerson({ person }: { person: PersonWithDebts }) {
       <PersonDebts
         person={person}
         transactions={transactions ?? []}
-        wallets={wallets ?? []}
+        wallets={wallets}
         categories={categories ?? []}
         onSettle={(balance, draft) => settleWithUndo(person, balance, draft)}
         onForgive={({ currency }, values) =>

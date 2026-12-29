@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addItem, deleteItem, mergeItem, restoreItem, saveItem } from './items'
+import { addItem, deleteItem, itemUsesQuery, mergeItem, restoreItem, saveItem } from './items'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 import { testDb } from './test-db'
@@ -359,5 +359,24 @@ describe('deleting an item', () => {
     const potato = await addItem('Potato')
     await restoreItem(await deleteItem(potato.id))
     expect(await read(potato.id)).toEqual(potato)
+  })
+})
+
+const usesOf = (id: string) => {
+  const { sql, parameters } = itemUsesQuery(id).compile()
+  return tx.getAll(sql, [...parameters])
+}
+
+describe('the uses of one item', () => {
+  it('tells its transactions and its products from those of other items', async () => {
+    const potato = await addItem('Potato')
+    const apple = await addItem('Apple')
+    await addTransaction(apple.id)
+    await tx.execute("INSERT INTO products (id, item_id, name) VALUES ('lays', ?, 'Lays')", [
+      apple.id,
+    ])
+
+    expect(await usesOf(potato.id)).toEqual([{ hasTransactions: 0, hasProducts: 0 }])
+    expect(await usesOf(apple.id)).toEqual([{ hasTransactions: 1, hasProducts: 1 }])
   })
 })

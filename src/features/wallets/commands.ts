@@ -5,7 +5,9 @@ import { walletsQuery } from '@/db/wallets'
 import { useCommands, type Command } from '@/shared/commands/commands'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { switchDetails } from '@/shared/ui/switch-details'
+import { useWalletUses } from './hooks/use-wallet-uses'
 import { walletMoves } from './logic/wallet-moves'
+import { whyNotDelete } from './logic/wallet-uses'
 import { useChosenWallet } from './stores/chosen-wallet'
 import { chooseWallet } from './utils/choose-wallet'
 import { focusWallet } from './utils/focus-wallet'
@@ -24,7 +26,10 @@ export function useWalletsCommands() {
   const chosenWallet = useChosenWallet((state) => state.chosen)
   const chosen = onWalletsPage ? chosenWallet : undefined
   const wallets = useLiveQuery(walletsQuery)
-  const archived = wallets?.find(({ id }) => id === chosen)?.archived
+  const wallet = wallets?.find(({ id }) => id === chosen)
+  const archived = wallet?.archived
+  const uses = useWalletUses(wallet?.id)
+  const deletable = archived === 0 && uses !== undefined && !whyNotDelete(uses)
   const hasArchived = onWalletsPage && wallets?.some((wallet) => wallet.archived) === true
   const { canMoveUp, canMoveDown } = walletMoves(wallets ?? [], chosen)
   const commands = useMemo<Command[]>(() => {
@@ -102,7 +107,7 @@ export function useWalletsCommands() {
         group: 'Wallets',
         shortcutPage: '/wallets',
         panes: chosenWalletPanes,
-        usable: chosen !== undefined && archived === 0,
+        usable: deletable,
         run: () => void deleteWithUndo(chosen!),
       },
       {
@@ -115,6 +120,6 @@ export function useWalletsCommands() {
         run: () => switchDetails('#archived-wallets'),
       },
     ]
-  }, [navigate, onWalletsPage, chosen, archived, canMoveUp, canMoveDown, hasArchived])
+  }, [navigate, onWalletsPage, chosen, archived, deletable, canMoveUp, canMoveDown, hasArchived])
   useCommands(commands)
 }

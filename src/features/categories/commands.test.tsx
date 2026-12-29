@@ -16,7 +16,10 @@ import { useChosenCategory } from './stores/chosen-category'
 
 const route = vi.hoisted(() => ({ pathname: '/categories' }))
 const navigate = vi.hoisted(() => vi.fn())
-const stored = vi.hoisted(() => ({ categories: [] as unknown[] | undefined }))
+const stored = vi.hoisted(() => ({
+  categories: [] as unknown[] | undefined,
+  uses: undefined as { hasTransactions: number } | undefined,
+}))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useRouterState: ({
@@ -25,12 +28,19 @@ vi.mock('@tanstack/react-router', () => ({
     select: (state: { location: { pathname: string } }) => unknown
   }) => select({ location: { pathname: route.pathname } }),
 }))
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => stored.categories }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => stored.categories,
+  useLiveAnswer: (query: object | undefined) => ({
+    rows: query && stored.uses && [stored.uses],
+    isCurrent: stored.uses !== undefined,
+  }),
+}))
 const archiveCategory = vi.hoisted(() => vi.fn<(id: string) => Promise<string[]>>())
 const bringCategoryBack = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>())
 const deleteCategory = vi.hoisted(() => vi.fn())
 vi.mock('@/db/categories', () => ({
   categoriesQuery: {},
+  categoryUsesQuery: () => ({}),
   archiveCategory,
   bringCategoryBack,
   unarchiveCategories: vi.fn(),
@@ -48,6 +58,7 @@ beforeEach(() => {
     { id: 'bread', name: 'Bread', kind: 'expense', parentId: 'food', archived: 0 },
     { id: 'old', name: 'Old', kind: 'expense', parentId: null, archived: 1 },
   ]
+  stored.uses = { hasTransactions: 0 }
   archiveCategory.mockReset().mockResolvedValue(['food'])
   bringCategoryBack.mockReset().mockResolvedValue()
   deleteCategory.mockReset().mockResolvedValue({ id: 'bread', name: 'Bread' })
@@ -225,6 +236,16 @@ it('deletes the chosen category with Delete category, and offers Undo', async ()
   command?.run()
   expect(deleteCategory).toHaveBeenCalledWith('bread')
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Category deleted.'))
+})
+
+it.each([
+  ['with transactions', { hasTransactions: 1 }],
+  ['whose uses are not known yet', undefined],
+])('does not offer Delete for a category %s, but still Merge', (_, uses) => {
+  stored.uses = uses
+  useChosenCategory.setState({ chosen: 'bread' })
+  expect(find('Delete category')).toBeUndefined()
+  expect(find('Merge category')).toBeDefined()
 })
 
 it('offers Archive but not Merge or Delete for a category with children', () => {

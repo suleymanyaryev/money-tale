@@ -241,6 +241,8 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
   // Delete and undo with the keyboard alone, through the palette.
   await page.getByRole('button', { name: /Jar/ }).focus()
   await page.keyboard.press('ArrowUp')
+  // Not offered until the app knows that nothing uses the wallet.
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('delete wallet')
   await page.keyboard.press('Enter')
@@ -253,6 +255,8 @@ test('archives, brings back, deletes and undoes by keyboard, and keeps it after 
   await expect(message).toBeEmpty()
 
   await page.getByRole('button', { name: /Card/ }).click()
+  // Dimmed, so not to be focused, until the app knows that nothing uses the wallet.
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled()
   await page.getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(message).toContainText('Wallet deleted.')
@@ -276,6 +280,8 @@ test('puts the keyboard in the list after a button deleted the wallet', async ({
   await expect(page.getByRole('heading', { name: 'Cash' })).toBeVisible()
   await expect(page.getByLabel('Name')).toBeFocused()
 
+  // Dimmed, so not to be focused, until the app knows that nothing uses the wallet.
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled()
   await page.getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toContainText('Wallet deleted.')

@@ -37,7 +37,8 @@ interface EnteredGridProps {
   walletId: string
   /** The rows are those of the open receipt. */
   onReceipt?: boolean
-  rows: GridRow[]
+  /** Undefined until they are read, when nothing shows. */
+  rows: GridRow[] | undefined
   looks: Map<string, CategoryLook>
   items: Named[]
   names: MarkerNames
@@ -79,11 +80,14 @@ export function EnteredGrid({
   }, [selected, editing])
   const { folded, watchWidth } = useFolded(onReceipt, leaveFoldedCell)
   const columns = shownColumns(folded)
-  const newestId = rows.findLast(({ saved }) => saved)?.id
+  const newestId = rows?.findLast(({ saved }) => saved)?.id
   useEffect(() => {
     const row = document.querySelector(`[data-row="${CSS.escape(newestId ?? '')}"]`)
     row?.scrollIntoView({ block: 'nearest' })
   }, [newestId])
+  if (!rows) {
+    return null
+  }
   const selectedRow = rows.findIndex(({ id }) => id === selected?.rowId)
   // A swapped row keeps the key it had while it was new, so a cell being edited keeps what is typed.
   const firstKeys = new Map(Object.entries(swapped).map(([first, id]) => [id, first]))
@@ -147,7 +151,7 @@ export function EnteredGrid({
     }
   }
 
-  function onKeyDown(event: KeyboardEvent) {
+  const onKeyDown = (event: KeyboardEvent) => {
     if (!selected || selectedRow === -1) {
       return
     }
@@ -164,12 +168,12 @@ export function EnteredGrid({
     }
   }
 
-  async function onEnd(
+  const onEnd = async (
     row: GridRow,
     field: GridField,
     end: CellEnd,
     key: Parameters<typeof gridKey>[1] | undefined,
-  ) {
+  ) => {
     if (!key) {
       leftRef.current = true
       endGridEdit()

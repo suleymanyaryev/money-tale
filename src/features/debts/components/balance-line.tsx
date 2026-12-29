@@ -20,7 +20,8 @@ import { closeDebtForm } from '../utils/debt-form'
 interface BalanceLineProps {
   person: Named
   balance: Balance
-  wallets: DebtWallet[]
+  /** Undefined until they are read. */
+  wallets: DebtWallet[] | undefined
   categories: StoredCategory[]
   /** The keys act on this balance. */
   hasKeys: boolean
@@ -38,7 +39,7 @@ export function BalanceLine({
   onForgive,
 }: BalanceLineProps) {
   const { currency, debt } = balance
-  const activeWallets = activeWalletsOf(currency, wallets)
+  const activeWallets = activeWalletsOf(currency, wallets ?? [])
   const askedForm = useOpenForm(({ open }) =>
     open?.personId === person.id && open.currency === currency ? open.form : undefined,
   )
@@ -60,12 +61,15 @@ export function BalanceLine({
           <Button
             ref={settleRef}
             primary={!openForm}
-            onClick={() => openSettle(person.id, balance, wallets)}
+            onClick={() => wallets && openSettle(person.id, balance, wallets)}
           >
             <HandCoins size={14} aria-hidden /> Settle{' '}
             {hasKeys && <KeyPill command="settle-debt" />}
           </Button>
-          <Button ref={forgiveRef} onClick={() => openForgive(person.id, currency, wallets)}>
+          <Button
+            ref={forgiveRef}
+            onClick={() => wallets && openForgive(person.id, currency, wallets)}
+          >
             <HeartHandshake size={14} aria-hidden /> Forgive the rest{' '}
             {hasKeys && <KeyPill command="forgive-debt" />}
           </Button>

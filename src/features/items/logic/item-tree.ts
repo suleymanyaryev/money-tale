@@ -6,6 +6,29 @@ export interface ItemRow {
   parentId: string | null
 }
 
+/** Whether a transaction and whether a product has the item, each 1 or 0. */
+export interface ItemUses {
+  hasTransactions: number
+  hasProducts: number
+}
+
+/** Undefined when the item can be deleted. */
+export function whyNotDelete(
+  item: ItemRow,
+  rows: ItemRow[],
+  { hasTransactions, hasProducts }: ItemUses,
+) {
+  if (rows.some(({ parentId }) => parentId === item.id)) {
+    return 'Cannot be deleted while it has items under it.'
+  }
+  if (hasTransactions) {
+    return 'Cannot be deleted while it has transactions. Merge it into another item.'
+  }
+  return hasProducts
+    ? 'Cannot be deleted while it has products. Move or merge them first.'
+    : undefined
+}
+
 export function itemTree(rows: ItemRow[]) {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const parentOf = (row: ItemRow) => (row.parentId ? byId.get(row.parentId)! : undefined)

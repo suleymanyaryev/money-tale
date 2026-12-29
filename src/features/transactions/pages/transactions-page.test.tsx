@@ -68,6 +68,11 @@ const stored = vi.hoisted(() => ({
   openReceipt: undefined as OpenReceipt | undefined,
   /** The stored receipts, by id. */
   receipts: Object.fromEntries<OpenReceipt>([]),
+  /**
+   * The live queries of the add pane and of the receipts that have not been answered. With
+   * `receipt before`, the lines still are those of the query before.
+   */
+  unread: new Set<'entered' | 'lines' | 'receipts' | 'receipt before'>(),
 }))
 // A live query rerenders its component when the stored rows change, which the mock imitates.
 const live = vi.hoisted(() => {
@@ -100,6 +105,10 @@ interface RowQuery {
 vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
+  const isUnread = ({ partIds, receiptId, receiptIds, linesOf }: RowQuery) =>
+    (stored.unread.has('entered') && Boolean(partIds?.length)) ||
+    (stored.unread.has('lines') && Boolean(receiptId)) ||
+    (stored.unread.has('receipts') && Boolean(receiptIds ?? linesOf))
   const useLiveQuery = (query: object | undefined) => {
     // The compiler would keep the answer of a query after the stored rows change.
     'use no memo'
@@ -133,6 +142,9 @@ vi.mock('@/db/use-live-query', async () => {
     if (purchasesOf !== undefined) {
       return stored.purchases.filter(({ itemId }) => itemId === purchasesOf)
     }
+    if (isUnread(query)) {
+      return
+    }
     if (partIds) {
       const transferOf = (row: object) => 'transferId' in row && row.transferId
       const transfers = stored.rows
@@ -161,7 +173,10 @@ vi.mock('@/db/use-live-query', async () => {
   }
   return {
     useLiveQuery,
-    useLiveAnswer: (query: object | undefined) => ({ rows: useLiveQuery(query), isCurrent: true }),
+    useLiveAnswer: (query: object | undefined) => ({
+      rows: useLiveQuery(query),
+      isCurrent: !(query && 'receiptId' in query && stored.unread.has('receipt before')),
+    }),
   }
 })
 const saveSetting = vi.hoisted(() => vi.fn())
@@ -403,6 +418,7 @@ const removedReceipt = (was: OpenReceipt | undefined) =>
   was?.id && !stored.openReceipt?.id ? { row: { id: was.id }, wasOpen: true } : undefined
 
 beforeEach(() => {
+  stored.unread.clear()
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
   stored.listedRates = []
@@ -9840,5 +9856,91 @@ describe('categories of one name', () => {
     await user.keyboard('{Enter}{Control>}a{/Control}other{ArrowDown}{Tab}')
 
     expect(changeTransaction).toHaveBeenLastCalledWith('a', { categoryId: 'in' })
+  })
+})
+
+/** The cell being edited. */
+const gridEditor = () => within(grid()).getByRole<HTMLInputElement>('textbox')
+
+const answerAll = () =>
+  act(() => {
+    stored.unread.clear()
+    live.changed()
+  })
+
+describe('what is not read yet', () => {
+  it('is not drawn as no entered rows and no money out', () => {
+    stored.rows = [entry('a', '2026-12-18', 'cash', -2000, { categoryId: 'taxi' })]
+    useEntered.setState({ ids: ['a'] })
+    stored.unread.add('entered')
+    render(<TransactionsPage />)
+
+    expect(screen.queryByText('Nothing entered yet')).toBeNull()
+    expect(screen.queryByRole('grid', { name: 'Just entered' })).toBeNull()
+    expect(dateButton()).toBeTruthy()
+    expect(screen.queryByText(/\d entered/)).toBeNull()
+
+    answerAll()
+    expect(grid()).toBeTruthy()
+    expect(screen.getByText('1 entered · 20.00 TMT out')).toBeTruthy()
+  })
+
+  it.each(['lines', 'receipt before'] as const)(
+    'is not drawn as a receipt with no lines (%s)',
+    (unread) => {
+      const open = receiptOf('r', { printedTotal: 1000 })
+      stored.openReceipt = open
+      stored.receipts = { r: open }
+      stored.rows = [lineOf('a', 'r', 1, { categoryId: 'taxi' })]
+      stored.unread.add(unread)
+      render(<TransactionsPage />)
+
+      expect(screen.queryByText('No lines on this receipt yet')).toBeNull()
+      expect(screen.queryByRole('grid', { name: 'Just entered' })).toBeNull()
+      expect(totalCheck().textContent).not.toMatch(/paid|missing|matches/)
+
+      answerAll()
+      expect(grid()).toBeTruthy()
+      expect(totalCheck().textContent).toContain('1 line, paid10.00')
+      expect(totalCheck().textContent).toContain('matches')
+    },
+  )
+
+  it('takes no row or typed text away when the first line gives a receipt its id', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = await startReceiptByKey()
+    stored.unread.add('lines')
+    await user.keyboard('{Alt>}r{/Alt}{Enter}potato{Tab}ll{Enter}25{Tab}')
+    expect(receipts.addReceiptLine).toHaveBeenCalledOnce()
+    await user.keyboard('{Enter}tax')
+
+    const typedIn = gridEditor()
+    expect(typedIn.value).toBe('tax')
+    expect(hasFocus(typedIn)).toBe(true)
+    expect(receiptLines()).toHaveLength(1)
+    expect(receiptLines()[0]!.textContent).toContain('Potato')
+    expect(totalCheck().textContent).toContain('0 lines, paid0.00')
+
+    answerAll()
+    expect(gridEditor()).toBe(typedIn)
+    expect(typedIn.value).toBe('tax')
+    expect(hasFocus(typedIn)).toBe(true)
+    expect(receiptLines()).toHaveLength(1)
+    expect(totalCheck().textContent).toContain('1 line, paid25.00')
+  })
+
+  it('is not drawn as no receipt in the details of a line', async () => {
+    stored.receipts = { r1: receiptOf('r1') }
+    stored.rows = [lineOf('milk', 'r1', 1, { categoryId: 'taxi' })]
+    stored.unread.add('receipts')
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.click(receiptRow())
+    await choose(user, /Taxi/)
+
+    expect(valueOf('Receipt').textContent).toBe('')
+
+    answerAll()
+    expect(valueOf('Receipt').textContent).toBe('Ak gaya · 1 line · 10.00 TMT')
   })
 })

@@ -70,6 +70,11 @@ afterEach(() => {
 })
 
 const pane = () => screen.getByRole('region', { name: 'Event' })
+const expectKept = (reason: string) => {
+  const button = within(pane()).getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-describedby')).toBe(within(pane()).getByText(reason).id)
+}
 const message = () => useUndoStore.getState().message
 const choose = (user: ReturnType<typeof userEvent.setup>, label: string) =>
   user.click(screen.getByRole('button', { name: new RegExp(String.raw`^${label}\s*\d+$`) }))
@@ -236,12 +241,11 @@ describe('merging and deleting', () => {
     expect(restoreEvent).toHaveBeenCalledWith(row)
   })
 
-  it('does not offer Delete for an event with transactions, and says why', async () => {
+  it('dims Delete for an event with transactions, and says why', async () => {
     render(<EventsPage />)
     await choose(user, '\\^Trip')
 
-    expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
-    expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+    expectKept('Cannot be deleted while it has transactions.')
   })
 })
 

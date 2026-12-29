@@ -9,6 +9,7 @@ import {
   saveCategory,
   unarchiveCategories,
   type CategoryDraft,
+  categoryUsesQuery,
 } from './categories'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
@@ -912,4 +913,21 @@ describe('the built-in categories', () => {
       expect(await read(pets)).toMatchObject({ name })
     },
   )
+})
+
+const usesOf = (id: string) => {
+  const { sql, parameters } = categoryUsesQuery(id).compile()
+  return tx.getAll(sql, [...parameters])
+}
+
+describe('the uses of one category', () => {
+  it('tells its transactions from those of other categories', async () => {
+    await addWallet()
+    const food = await add('Food')
+    const home = await add('Home')
+    await addTransaction(food)
+
+    expect(await usesOf(home)).toEqual([{ hasTransactions: 0 }])
+    expect(await usesOf(food)).toEqual([{ hasTransactions: 1 }])
+  })
 })

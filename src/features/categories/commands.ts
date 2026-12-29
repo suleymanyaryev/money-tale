@@ -6,8 +6,9 @@ import { useCommands, type Command } from '@/shared/commands/commands'
 import { requestMerge } from '@/shared/panes/merge-request'
 import { moveToPane, startPaneOnceShown } from '@/shared/panes/pane-moves'
 import { switchDetails } from '@/shared/ui/switch-details'
+import { useCategoryUses } from './hooks/use-category-uses'
 import { useChosenCategory } from './stores/chosen-category'
-import { categoryKinds } from './logic/category-tree'
+import { categoryKinds, whyNotDelete } from './logic/category-tree'
 import { mergeChoices } from './logic/merge-choices'
 import { ownCategories } from './logic/own-categories'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
@@ -41,6 +42,8 @@ export function useCategoriesCommands() {
   const hasChildren = chosen && categories?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget =
     chosen !== undefined && mergeChoices(categories ?? [], chosen.id).length > 0
+  const uses = useCategoryUses(chosen?.id)
+  const deletable = isActive && uses !== undefined && !whyNotDelete(chosen, categories!, uses)
   const hasArchived =
     onCategoriesPage && categories?.some(({ kind, archived }) => archived && kind === tab) === true
   const commands = useMemo<Command[]>(
@@ -123,7 +126,7 @@ export function useCategoriesCommands() {
         group: 'Categories',
         shortcutPage: '/categories',
         panes: chosenCategoryPanes,
-        usable: isActive && !hasChildren,
+        usable: deletable,
         run: () => void deleteWithUndo(chosen!.id),
       },
     ],
@@ -135,6 +138,7 @@ export function useCategoriesCommands() {
       isActive,
       hasChildren,
       hasMergeTarget,
+      deletable,
       hasArchived,
       parentArchived,
     ],

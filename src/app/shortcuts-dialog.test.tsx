@@ -21,7 +21,10 @@ vi.mock('@/db/database', async () => {
   const { databaseMock } = await import('@/db/test-db')
   return databaseMock()
 })
-vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => undefined }))
+vi.mock('@/db/use-live-query', () => ({
+  useLiveQuery: () => undefined,
+  useLiveAnswer: () => ({}),
+}))
 
 beforeEach(() => {
   useCommandStore.setState({

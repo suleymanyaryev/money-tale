@@ -49,6 +49,10 @@ export function DetailValue({ field, row, text, look, currency, mainCurrency }: 
   if (field === 'date') {
     return fullDayText(row.date)
   }
+  // A line of a receipt has no text only until its receipt is read.
+  if (field === 'receipt' && row.receiptId) {
+    return <span className="block truncate">{text}</span>
+  }
   return text ? (
     <span className="block truncate">{text}</span>
   ) : (
