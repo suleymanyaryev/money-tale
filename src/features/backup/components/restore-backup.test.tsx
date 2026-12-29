@@ -306,6 +306,42 @@ it('restores once, however often it is asked while it works', async () => {
   expect(onRestored).toHaveBeenCalledOnce()
 })
 
+it('shows that it restores, takes no press meanwhile, and keeps the keyboard in the dialog', async () => {
+  await saveWallet({ name: 'Here', currency: 'TMT', openingBalance: 0 })
+  choose(file)
+  const restore = await button('Restore')
+  // Another write keeps the database busy, so the restore is still working.
+  let release: (() => void) | undefined
+  const busy = powerSync.writeTransaction(() => new Promise<void>((resolve) => (release = resolve)))
+
+  await userEvent.click(restore)
+
+  const dialog = screen.getByRole('dialog')
+  const cancel = await button('Cancel')
+  const focused = (element: HTMLElement) =>
+    waitFor(() => expect(element.matches(':focus')).toBe(true))
+  expect(restore.textContent).toBe('Restoring…')
+  expect(restore.getAttribute('aria-disabled')).toBe('true')
+  expect(cancel.getAttribute('aria-disabled')).toBe('true')
+  await focused(restore)
+  // Tab goes round the dialog, and not to the page behind.
+  await userEvent.tab()
+  await focused(cancel)
+  await userEvent.tab()
+  await focused(restore)
+  await userEvent.click(cancel)
+  await userEvent.click(restore)
+  await userEvent.click(document.body)
+  expect(screen.getByRole('dialog')).toBe(dialog)
+
+  release!()
+  await busy
+  await closed()
+  expect(downloadFile).toHaveBeenCalledOnce()
+  expect(onRestored).toHaveBeenCalledOnce()
+  expect(useUndoStore.getState().message?.text).toBe('Backup restored.')
+})
+
 it('refuses a file that is no backup, with nothing to restore', async () => {
   choose('date,amount')
 

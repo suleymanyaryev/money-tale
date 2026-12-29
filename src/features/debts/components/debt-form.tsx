@@ -36,10 +36,10 @@ export function DebtForm<Values extends FieldValues, Draft>({
   className,
   children,
 }: DebtFormProps<Values, Draft>) {
-  const open = useOpenForm((state) => state.open)
+  const requests = useOpenForm((state) => state.requests)
 
   // The palette closing returns the focus to where it was, so the focus is taken in an effect.
-  useEffect(() => setFocus(startField, { shouldSelect: true }), [open, setFocus, startField])
+  useEffect(() => setFocus(startField, { shouldSelect: true }), [requests, setFocus, startField])
 
   const submit = handleSubmit(async (draft) => {
     await saveForm(() => onSave(draft), failure, setError)

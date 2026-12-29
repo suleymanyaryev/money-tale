@@ -33,6 +33,9 @@ export function useSuggestionField({
   useEffect(() => inputRef.current?.focus(), [])
 
   function onKeyDown(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing) {
+      return
+    }
     const suggested = suggestionKey(event.key, suggestions, highlight)
     if (suggested?.kind === 'move') {
       event.preventDefault()

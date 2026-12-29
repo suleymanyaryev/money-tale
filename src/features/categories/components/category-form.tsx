@@ -84,92 +84,94 @@ export function CategoryForm({
   })
 
   return (
-    <form
-      className="grid max-w-md gap-5"
-      onChange={() => clearErrors()}
-      onSubmit={(event) => void submit(event)}
-    >
-      <h2 className="flex items-center gap-3 text-lg font-bold">
-        <CategoryIcon icon={icon} color={shownColor} size={40} />
-        {category?.name ?? 'New category'}
-      </h2>
-      <TextField
-        label="Name"
-        autoFocus={!category}
-        autoComplete="off"
-        error={errors.name?.message}
-        {...register('name')}
-      />
-      <div className="grid gap-1">
-        <Controller
-          control={control}
-          name="parentId"
-          render={({ field: { onChange, ...field } }) => (
-            <Select
-              label="Parent"
-              options={[
-                { value: '', label: 'None (top level)' },
-                ...parentChoices(categories, {
-                  kind: category?.kind,
-                  exceptId: category?.id,
-                }).map(({ kind: groupKind, parents }) => ({
-                  label: kindTitles[groupKind],
-                  options: parents.map(({ id, name }) => ({ value: id, label: name })),
-                })),
-              ]}
-              onChange={(chosenId) => {
-                onChange(chosenId)
-                clearErrors()
-              }}
-              {...field}
-              disabled={hasChildren}
-              aria-describedby={hasChildren ? reasonId : undefined}
-            />
-          )}
+    <div className="grid max-w-md gap-5">
+      <form
+        className="grid gap-5"
+        onChange={() => clearErrors()}
+        onSubmit={(event) => void submit(event)}
+      >
+        <h2 className="flex items-center gap-3 text-lg font-bold">
+          <CategoryIcon icon={icon} color={shownColor} size={40} />
+          {category?.name ?? 'New category'}
+        </h2>
+        <TextField
+          label="Name"
+          autoFocus={!category}
+          autoComplete="off"
+          error={errors.name?.message}
+          {...register('name')}
         />
-        {hasChildren && (
-          <p id={reasonId} className="text-sm text-muted">
-            {category?.name} has categories under it, so it cannot go under another one.
-          </p>
-        )}
-      </div>
-      {parent ? (
-        <p className="text-sm text-muted">
-          {kindTitles[parent.kind]} and the colour come from {parent.name}.
-        </p>
-      ) : (
-        <>
-          {!category?.parent_id && (
-            <fieldset className="flex gap-5">
-              <legend className="mb-1">Kind</legend>
-              {categoryKinds.map((groupKind) => (
-                <label key={groupKind} className="flex items-center gap-2">
-                  <input type="radio" value={groupKind} {...register('kind')} />
-                  {kindTitles[groupKind]}
-                </label>
-              ))}
-            </fieldset>
-          )}
+        <div className="grid gap-1">
           <Controller
             control={control}
-            name="color"
-            render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />}
+            name="parentId"
+            render={({ field: { onChange, ...field } }) => (
+              <Select
+                label="Parent"
+                options={[
+                  { value: '', label: 'None (top level)' },
+                  ...parentChoices(categories, {
+                    kind: category?.kind,
+                    exceptId: category?.id,
+                  }).map(({ kind: groupKind, parents }) => ({
+                    label: kindTitles[groupKind],
+                    options: parents.map(({ id, name }) => ({ value: id, label: name })),
+                  })),
+                ]}
+                onChange={(chosenId) => {
+                  onChange(chosenId)
+                  clearErrors()
+                }}
+                {...field}
+                disabled={hasChildren}
+                aria-describedby={hasChildren ? reasonId : undefined}
+              />
+            )}
           />
-        </>
-      )}
-      <Controller
-        control={control}
-        name="icon"
-        render={({ field }) => (
-          <IconPicker value={field.value} color={shownColor} onChange={field.onChange} />
+          {hasChildren && (
+            <p id={reasonId} className="text-sm text-muted">
+              {category?.name} has categories under it, so it cannot go under another one.
+            </p>
+          )}
+        </div>
+        {parent ? (
+          <p className="text-sm text-muted">
+            {kindTitles[parent.kind]} and the colour come from {parent.name}.
+          </p>
+        ) : (
+          <>
+            {!category?.parent_id && (
+              <fieldset className="flex gap-5">
+                <legend className="mb-1">Kind</legend>
+                {categoryKinds.map((groupKind) => (
+                  <label key={groupKind} className="flex items-center gap-2">
+                    <input type="radio" value={groupKind} {...register('kind')} />
+                    {kindTitles[groupKind]}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <Controller
+              control={control}
+              name="color"
+              render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />}
+            />
+          </>
         )}
-      />
-      {errors.root && <FieldError>{errors.root.message}</FieldError>}
-      <div>
-        <Button primary type="submit" busy={isSubmitting}>
-          {category ? 'Save' : 'Add category'}
-        </Button>
-      </div>
+        <Controller
+          control={control}
+          name="icon"
+          render={({ field }) => (
+            <IconPicker value={field.value} color={shownColor} onChange={field.onChange} />
+          )}
+        />
+        {errors.root && <FieldError>{errors.root.message}</FieldError>}
+        <div>
+          <Button primary type="submit" busy={isSubmitting}>
+            {category ? 'Save' : 'Add category'}
+          </Button>
+        </div>
+      </form>
       {category && (
         <CategoryActionBar
           category={category}
@@ -179,6 +181,6 @@ export function CategoryForm({
           onDelete={onDelete}
         />
       )}
-    </form>
+    </div>
   )
 }

@@ -269,7 +269,7 @@ A change deletes more code than it adds, or fixes a defect. A new shared part ha
 | 1 | Dates and small helpers | 13, 14 |
 | 2 | Failed writes, refused values and the form conventions | 1, 4, 5, with D4, D6, D8 |
 | 3 | Shared parts: `Dialog`, `ListRow`, `BackToList`, the `TextField` look, the suggestion hook, the merge part, requests | 6, 7, 3, part of 8, with D7 |
-| 4 | Small rules: commands, Settings groups, loading, the disabled Delete, name checks and merge result in `src/db`, repeated store changes | 9, 15, 16, part of 8, 10, 2, with D2 |
+| 4 | Small rules: commands, Settings groups, loading, the disabled Delete, name checks and merge result in `src/db`, repeated store changes. GitHub issue #92 | 9, 15, 16, part of 8, 10, 2, with D2 |
 
 Pieces 0 to 2 come before milestone 12 starts. Pieces 3 and 4 fit between the milestones. Each piece is one branch and one pull request, built in a fresh session that reads this file. Pieces 0 and 1 go straight to `/to-spec`; pieces 2, 3 and 4 start with one short round of questions on what the user sees. Every spec's acceptance criteria are walked as concrete scenarios before its tickets are saved.
 

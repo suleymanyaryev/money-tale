@@ -5,6 +5,7 @@ import { KeyPill } from '@/shared/commands/key-pill'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, matching, suggestionKey } from '@/shared/suggestions/suggestions'
 import { Kbd } from '@/shared/ui/kbd'
+import { TextInput } from '@/shared/ui/text-input'
 import {
   addFilters,
   filterText,
@@ -163,7 +164,7 @@ export function SearchLine({ filters, starting, lists, edit, clear }: SearchLine
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
         />
-        <input
+        <TextInput
           ref={inputRef}
           type="text"
           aria-label="Search"
@@ -177,7 +178,7 @@ export function SearchLine({ filters, starting, lists, edit, clear }: SearchLine
           onChange={(event) => type(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={() => useSearchLine.setState({ focus: false })}
-          className="min-h-11 w-full rounded-ui border border-field bg-surface pr-12 pl-8.5 aria-invalid:border-danger lg:min-h-9 lg:pr-10"
+          className="w-full pr-12 pl-8.5 lg:pr-10"
         />
         {armed && (
           <span className="pointer-events-none absolute top-1/2 right-11 -translate-y-1/2 bg-surface">

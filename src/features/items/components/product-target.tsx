@@ -2,6 +2,7 @@ import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
 import { FieldError } from '@/shared/ui/field-error'
+import { TextInput } from '@/shared/ui/text-input'
 
 interface ProductTargetProps {
   /** Such as "Move “Persil” to". */
@@ -39,11 +40,7 @@ export function ProductTarget({
     <div className="relative grid gap-1 px-2 py-2">
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {label}
-        <input
-          {...inputProps}
-          placeholder={noun}
-          className="min-h-11 min-w-40 flex-1 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-8"
-        />
+        <TextInput {...inputProps} placeholder={noun} className="min-w-40 flex-1" />
       </label>
       {refusal && <FieldError>{refusal}</FieldError>}
       {suggestions.length > 0 && (

@@ -127,6 +127,19 @@ export const RefusedOnAPhone = meta.story({
   },
 })
 
+export const Restoring = meta.story({
+  args: { restoring: true },
+  play: async () => {
+    await expect(await screen.findByRole('button', { name: 'Restoring…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    await waitFor(() => expect(cancel).toHaveFocus())
+  },
+})
+
 const passwordField = () => screen.findByLabelText('Password of this backup')
 
 export const AsksPassword = meta.story({

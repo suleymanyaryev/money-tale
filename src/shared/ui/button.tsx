@@ -4,8 +4,9 @@ import { cn } from '@/shared/lib/cn'
 interface ButtonProps extends ComponentProps<'button'> {
   primary?: boolean
   /**
-   * For Save while it saves: dimmed, and a press does nothing. Not `disabled`, which takes the
-   * keyboard off the button for good, in Chrome and in WebKit.
+   * While work runs, such as Save while it saves and the buttons of the restore dialog while it
+   * restores: dimmed, and a press does nothing. Not `disabled`, which takes the keyboard off the
+   * button for good, in Chrome and in WebKit.
    */
   busy?: boolean
 }

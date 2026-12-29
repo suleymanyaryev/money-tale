@@ -12,5 +12,8 @@ export function openSettle(personId: string, { currency, debt }: Balance, wallet
     )
     return
   }
-  useOpenForm.setState({ open: { form: 'settle', personId, currency } })
+  useOpenForm.setState(({ requests }) => ({
+    open: { form: 'settle', personId, currency },
+    requests: requests + 1,
+  }))
 }

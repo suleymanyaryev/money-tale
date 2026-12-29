@@ -1,17 +1,10 @@
-import { Dialog } from '@base-ui/react/dialog'
 import { useRouterState } from '@tanstack/react-router'
-import { useId, useRef, useState, type ReactNode } from 'react'
-import {
-  allCommands,
-  useCommands,
-  useCommandStore,
-  useHoldShortcuts,
-  type Command,
-} from '@/shared/commands/commands'
-import { giveKeyboardBack, usePaneStore } from '@/shared/panes/pane-moves'
+import { useId, useState, type ReactNode } from 'react'
+import { allCommands, useCommands, useCommandStore, type Command } from '@/shared/commands/commands'
+import { usePaneStore } from '@/shared/panes/pane-moves'
 import { Button } from '@/shared/ui/button'
+import { Dialog } from '@/shared/ui/dialog'
 import { Kbd } from '@/shared/ui/kbd'
-import { ScrollArea } from '@/shared/ui/scroll-area'
 import { sections } from './sections'
 
 const commands: Command[] = [
@@ -28,15 +21,8 @@ const commands: Command[] = [
 export function ShortcutsDialog() {
   useCommands(commands)
   const open = useCommandStore((state) => state.shortcutsOpen)
-  const setOpen = useCommandStore((state) => state.setShortcutsOpen)
 
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Portal>
-        <KeyListPopup close={() => setOpen(false)} />
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
+  return open && <KeyList close={() => useCommandStore.getState().setShortcutsOpen(false)} />
 }
 
 interface Key {
@@ -86,33 +72,14 @@ const subheadings: { title: string; pane?: string }[] = [
 const toTop = <Item,>(items: Item[], isTop: (item: Item) => boolean) =>
   items.toSorted((a, b) => Number(isTop(b)) - Number(isTop(a)))
 
-function KeyListPopup({ close }: { close: () => void }) {
-  useHoldShortcuts()
-  // The keyboard starts on the content, so the arrows scroll the list at once.
-  const listRef = useRef<HTMLDivElement>(null)
+function KeyList({ close }: { close: () => void }) {
   const groups = useCommandStore((state) => state.groups)
   const openPath = useRouterState({ select: (state) => state.location.pathname })
-  // Both as they were when the dialog opened.
+  // As it was when the dialog opened.
   const [activePane] = useState(() => usePaneStore.getState().activeName)
-  const [openedFrom] = useState(() => document.activeElement)
   const openPage = sections.find(
     ({ to }) => openPath === to || openPath.startsWith(`${to}/`),
   )?.title
-
-  // By hand: Base UI would give the keyboard to the first control of a part that holds it, and
-  // to nothing after the palette, whose field is gone by the time the dialog closes.
-  const giveBack = () => {
-    if (
-      openedFrom instanceof HTMLElement &&
-      openedFrom !== document.body &&
-      openedFrom.isConnected
-    ) {
-      openedFrom.focus()
-    } else {
-      giveKeyboardBack()
-    }
-    return false
-  }
 
   // A command that a part of a page registers is also in the list of its feature.
   const byId = new Map(allCommands(groups).map((command) => [command.id, command]))
@@ -128,49 +95,42 @@ function KeyListPopup({ close }: { close: () => void }) {
       : subheadings
 
   return (
-    <>
-      <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
-      <Dialog.Popup
-        initialFocus={listRef}
-        finalFocus={giveBack}
-        className="fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page"
-      >
-        <ScrollArea>
-          <div ref={listRef} tabIndex={-1} className="grid gap-5 p-4 outline-none">
-            <div className="grid gap-1">
-              <Dialog.Title className="text-lg font-bold">Keyboard shortcuts</Dialog.Title>
-              <Dialog.Description className="text-sm text-muted [&_kbd]:text-ink">
-                <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits, the
-                keys show in the navigation and on the buttons.
-              </Dialog.Description>
-            </div>
-            {toTop(headings, (heading) => heading === openPage).map((heading) => (
-              <Headed key={heading} level="h3" title={heading}>
-                {heading === 'Transactions' ? (
-                  shownSubheadings.map(({ title, pane }) => (
-                    <Headed key={title} level="h4" title={title}>
-                      <Rows
-                        keys={keys.filter(
-                          ({ group, panes }) =>
-                            // A key with no panes to tell it by, such as one with Alt, names its heading.
-                            group === title ||
-                            (group === heading && (pane ? panes?.includes(pane) : !panes)),
-                        )}
-                      />
-                    </Headed>
-                  ))
-                ) : (
-                  <Rows keys={keys.filter(({ group }) => group === heading)} />
-                )}
-              </Headed>
-            ))}
-          </div>
-          <div className="sticky bottom-0 flex justify-end border-t border-edge bg-page p-3">
-            <Button onClick={close}>Close</Button>
-          </div>
-        </ScrollArea>
-      </Dialog.Popup>
-    </>
+    <Dialog
+      title="Keyboard shortcuts"
+      description={
+        <>
+          <Kbd shortcut="prefix" /> is the prefix: press it, then one key. While it waits, the keys
+          show in the navigation and on the buttons.
+        </>
+      }
+      // So that the arrows scroll the list at once.
+      initialFocus="content"
+      footer={<Button onClick={close}>Close</Button>}
+      onClose={close}
+    >
+      <div className="grid gap-5 pt-2">
+        {toTop(headings, (heading) => heading === openPage).map((heading) => (
+          <Headed key={heading} level="h3" title={heading}>
+            {heading === 'Transactions' ? (
+              shownSubheadings.map(({ title, pane }) => (
+                <Headed key={title} level="h4" title={title}>
+                  <Rows
+                    keys={keys.filter(
+                      ({ group, panes }) =>
+                        // A key with no panes to tell it by, such as one with Alt, names its heading.
+                        group === title ||
+                        (group === heading && (pane ? panes?.includes(pane) : !panes)),
+                    )}
+                  />
+                </Headed>
+              ))
+            ) : (
+              <Rows keys={keys.filter(({ group }) => group === heading)} />
+            )}
+          </Headed>
+        ))}
+      </div>
+    </Dialog>
   )
 }
 

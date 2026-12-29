@@ -7,8 +7,8 @@ import { NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { UnitsPage } from './units-page'
+import { describeMergeInto } from './test-merge-into'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({
@@ -51,7 +51,6 @@ vi.mock('@/db/units', () => ({
 
 beforeEach(() => {
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   save.mockReset().mockResolvedValue(undefined)
   merge.mockReset()
@@ -176,4 +175,13 @@ it('works by keyboard: the arrows choose, Enter goes to the name', async () => {
   expect(row('pack').matches(':focus')).toBe(true)
   await user.keyboard('{Enter}')
   expect(within(pane()).getByLabelText('Name').matches(':focus')).toBe(true)
+})
+
+describeMergeInto({
+  Page: UnitsPage,
+  region: 'Unit',
+  placeholder: 'Choose a unit',
+  row: 'pak',
+  above: 'pack',
+  name: 'pak',
 })

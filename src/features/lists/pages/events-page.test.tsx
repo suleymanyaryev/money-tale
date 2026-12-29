@@ -6,8 +6,8 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { EventsPage } from './events-page'
+import { describeMergeInto } from './test-merge-into'
 import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({ events: [] as unknown[] }))
@@ -58,7 +58,6 @@ beforeEach(() => {
     event('trip', 'Trip', 2, null, '2026-05-10'),
   ]
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   saveEvent.mockReset().mockResolvedValue(undefined)
   mergeEvent.mockReset()
@@ -244,4 +243,13 @@ describe('merging and deleting', () => {
     expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
     expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
   })
+})
+
+describeMergeInto({
+  Page: EventsPage,
+  region: 'Event',
+  placeholder: 'Choose an event',
+  row: '\\^Wedding',
+  above: '\\^Trip',
+  name: 'Wedding',
 })

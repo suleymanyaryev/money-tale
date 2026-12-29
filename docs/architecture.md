@@ -105,9 +105,9 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 
 `shared` is grouped by topic, not by the seven feature folders:
 
-- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, the reason of a refused value (`field-error.tsx`), other primitives with their stories
+- `shared/ui`: buttons, text fields, date fields with their calendar, selects and comboboxes (ours at the desktop width, the browser's below it), whether the window has that width (`use-desktop.ts`), the open state and the keys of a popup in a pane (`use-popup.ts`), key labels, the scroll area that every scrolling container uses (but not the text field of the quick line, nor the box around the add pane, which scrolls only on a phone), the logo, the groups and rows of Settings, opening and closing folded parts, the reason of a refused value (`field-error.tsx`), `Dialog` (`dialog.tsx`), which gives every dialog one look, holds the app's shortcuts and gives the focus back, the input of `TextField` on its own (`text-input.tsx`), for a place with no label above it, other primitives with their stories
 - `shared/commands`: the command registry, shortcuts, the prefix and whether the app is armed, the pill that shows the key of a button, and the command palette
-- `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, keeping Tab inside a pane or the profile choice, and the starts and the Enter key of a page with a list and a form
+- `shared/panes`: the numbered pane a page wraps its parts in, which one is active, the pane keys, where each pane takes the keyboard back, keeping Tab inside a pane or the profile choice, the starts and the Enter key of a page with a list and a form, `ListRow` (`list-row.tsx`), the button of a row in such a list with its focus and chosen look, `BackToList` (`back-to-list.tsx`), the phone's way from pane 2 back to the list, and "Merge into" (`merge-into.tsx` and `merge-request.ts`), which asks for the row that the chosen one is merged into
 - `shared/profile`: the profile that the tab has open, which `db`, the `profiles` and `backup` features and `main.tsx` read, and what Exit waits for before it leaves the page: the database's writes, which `db` gives, and what a feature still has to write
 - `shared/password`: how a password is stretched into the key of a database and how a wrong one is told, which the `profiles` feature uses, and the file of a protected backup, which the `backup` feature writes and reads with the same key
 - `shared/names`: a name that was typed and that its list does not have yet, a name written as one word with `_`, a noun with its article, the order of names outside SQL (`compare-names.ts`), and `Named`, the type of a row with an id and a name
@@ -127,6 +127,8 @@ The SQL that moves a product to another item is in `items.ts`, not in `products.
 Put code in `shared` when two or more features need it and it knows nothing about either of them. Code that one feature uses stays in that feature.
 
 Outside SQL, dates, counts and the order of names are written only in `shared`, also a date format that has one user, and lint checks it. Queries that sort by name use `COLLATE NOCASE`.
+
+A dialog is made from `Dialog`. The command palette is the exception and uses Base UI's dialog itself. A row of a list with a pane is a `ListRow` and the phone's Back button of a pane 2 is a `BackToList`, except on Transactions, which has rows and a Back button of its own. A text input with no label above it is a `TextInput`, unless it has a look of its own, as a cell or a chip field does.
 
 ## Worked example: the `wallets` feature
 
@@ -216,6 +218,18 @@ A settings write is wrapped where it is made, so every caller reports alike. Two
 - `Select`, `Combobox` and `DateField` go in a `Controller`, not in `register`: they do not see a value that RHF writes into the input, such as a stored row that changed.
 - React Compiler keeps the result of `register('name')` until `register` changes. A `reset` after a save has to pass `keepFieldsRef: true`, or the fields lose their refs. Read `formState` in the component body (`formState: { errors }`), not inside a handler.
 - No validation library is added. See `docs/planning/preferred-tech-stack.md`.
+
+## Requests
+
+What a command or a button asks of another part, such as to open or to take the focus, is a request: a counter in a store, raised each time it is asked for, so that asking again is seen. When more than one part could answer, the store holds the target beside the counter.
+
+Count is the example. `stores/count-request.ts` of the `wallets` feature holds the counter, `utils/request-count.ts` raises it and `components/wallet-count.tsx` answers. It keeps the number it was mounted with, so it is open from the first ask after it was mounted until it is closed, and an earlier ask is not for it. "Merge into" does the same, with the row's id as its target. The Settle and Forgive forms of `debts` also keep in their store which one is open, as only one may be and an ask by key has to hold until the wallets load, and there the counter only moves the focus.
+
+These are not requests:
+
+- a boolean that stays up, which is state
+- the fields of the receipt switch that wait (`enterWaits`, `rowWaits`, `daysWait`), which are a queue
+- an ask that has to be kept until it is answered, also when it comes from another page, such as `allAsked`, `changeAsked` and `toList` of the transactions list
 
 ## Checks
 

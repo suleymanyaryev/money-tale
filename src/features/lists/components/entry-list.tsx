@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { oneWord } from '@/shared/names/one-word'
 import { arrowRow, enterRow } from '@/shared/panes/list-panes'
+import { ListRow } from '@/shared/panes/list-row'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
 import { chooseEntry } from '../utils/choose-entry'
@@ -38,23 +39,18 @@ export function EntryList({ entries, marker }: EntryListProps) {
           key={id}
           className="border-t border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] first:border-0"
         >
-          <button
+          <ListRow
             id={`entry-${id}`}
-            type="button"
-            aria-pressed={chosenId === id}
-            tabIndex={id === tabbableId ? 0 : -1}
-            onClick={(event) => {
-              // Safari does not focus a button when it is clicked, and the arrows need the focus.
-              event.currentTarget.focus()
-              chooseEntry(id)
-            }}
+            chosen={chosenId === id}
+            tabbable={id === tabbableId}
+            onChoose={() => chooseEntry(id)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[inherit] px-3.5 py-2 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+            className="min-h-11 justify-between gap-3 px-3.5 py-2"
           >
             <span className="truncate font-mono">{`${marker}${oneWord(name)}`}</span>
             {builtIn ? <span className="ml-auto text-xs text-muted">Built in</span> : null}
             <span className="text-xs text-muted tabular-nums">{uses}</span>
-          </button>
+          </ListRow>
         </li>
       ))}
     </ul>

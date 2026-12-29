@@ -6,10 +6,10 @@ import {
   useCommandStore,
   prefixCommands,
 } from '@/shared/commands/commands'
+import { useMergeRequest } from '@/shared/panes/merge-request'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemCommands } from './commands'
 import { useChosenItem } from './stores/chosen-item'
-import { useMergeSelect } from './stores/merge-select'
 import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
@@ -41,7 +41,7 @@ beforeEach(() => {
   ]
   deleteItem.mockReset().mockResolvedValue({ id: 'apple', name: 'Apple' })
   useUndoStore.setState({ message: undefined })
-  useMergeSelect.setState({ itemId: undefined, focusRequest: 0 })
+  useMergeRequest.setState({ rowId: undefined, requests: 0 })
   useChosenItem.setState({ chosen: undefined })
   useFocusedProduct.setState({ focused: undefined })
 })
@@ -53,12 +53,12 @@ const find = (title: string) => {
   )
 }
 
-it('opens the Merge into select of the chosen item with Merge item', () => {
+it('asks for "Merge into" of the chosen item with Merge item', () => {
   useChosenItem.setState({ chosen: 'apple' })
   const command = find('Merge item')
   expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/items' })
   command?.run()
-  expect(useMergeSelect.getState().itemId).toBe('apple')
+  expect(useMergeRequest.getState().rowId).toBe('apple')
 })
 
 it('deletes the chosen item with Delete item, and offers Undo', async () => {

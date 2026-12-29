@@ -7,7 +7,6 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
-import { useMergeSelect } from '../stores/merge-select'
 import { useItemCommands } from '../commands'
 import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
@@ -67,7 +66,6 @@ beforeEach(() => {
   ]
   stored.products = []
   useChosenItem.setState({ chosen: undefined })
-  useMergeSelect.setState({ itemId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   saveItem.mockReset().mockResolvedValue(undefined)
   mergeItem.mockReset()
@@ -218,8 +216,11 @@ describe('renaming and moving', () => {
 const choose = (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(screen.getByRole('button', { name }))
 
+const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
+const openMerge = (user: ReturnType<typeof userEvent.setup>) => user.click(mergeButton())
+
 const merge = async (user: ReturnType<typeof userEvent.setup>, into: string) => {
-  await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+  await openMerge(user)
   await pick(user, within(pane()).getByLabelText('Merge into'), into)
   await user.click(within(pane()).getByRole('button', { name: `Merge into ${into}` }))
 }
@@ -265,6 +266,44 @@ describe('merging', () => {
       ),
     )
     expect(useChosenItem.getState().chosen).toBe('cheese')
+    expect(within(pane()).getByLabelText('Merge into')).toHaveProperty('value', 'Apple')
+  })
+
+  it('closes "Merge into" on Cancel and gives the focus to Merge', async () => {
+    const user = userEvent.setup()
+    render(<ItemsPage />)
+    await choose(user, 'Apple')
+    await openMerge(user)
+    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
+
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+    expect(hasFocus(mergeButton())).toBe(true)
+  })
+
+  it('closes "Merge into" when another item is chosen, and the arrows stay in the list', async () => {
+    const user = userEvent.setup()
+    render(<ItemsPage />)
+    await choose(user, 'Apple')
+    await openMerge(user)
+    await choose(user, 'Cheese')
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+
+    await user.keyboard('{ArrowUp}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Apple')
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+    expect(hasFocus(screen.getByRole('button', { name: 'Apple' }))).toBe(true)
+  })
+
+  it('has "Merge into" closed when the page is opened again, with the item still chosen', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<ItemsPage />)
+    await choose(user, 'Apple')
+    await openMerge(user)
+    unmount()
+    render(<ItemsPage />)
+
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Apple')
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
   })
 
   it('says why the undo is refused', async () => {

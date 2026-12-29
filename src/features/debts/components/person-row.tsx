@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { ListRow } from '@/shared/panes/list-row'
 import { balanceWords } from '../logic/balance-words'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
@@ -15,18 +16,13 @@ export function PersonRow({ person: { id, name, balances }, tabbable, onKeyDown 
 
   return (
     <li className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0">
-      <button
+      <ListRow
         id={`person-${id}`}
-        type="button"
-        aria-pressed={chosen}
-        tabIndex={tabbable ? 0 : -1}
-        onClick={(event) => {
-          // Safari does not focus a button when it is clicked, and the arrows need the focus.
-          event.currentTarget.focus()
-          useChosenPerson.setState({ chosen: id })
-        }}
+        chosen={chosen}
+        tabbable={tabbable}
+        onChoose={() => useChosenPerson.setState({ chosen: id })}
         onKeyDown={onKeyDown}
-        className="flex min-h-13 w-full items-center gap-3 rounded-[inherit] px-4 py-1.5 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+        className="min-h-13 gap-3 px-4 py-1.5"
       >
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <span className="text-right text-sm tabular-nums">
@@ -36,7 +32,7 @@ export function PersonRow({ person: { id, name, balances }, tabbable, onKeyDown 
             </span>
           ))}
         </span>
-      </button>
+      </ListRow>
     </li>
   )
 }

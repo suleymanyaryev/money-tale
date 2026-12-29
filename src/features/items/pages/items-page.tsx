@@ -1,13 +1,12 @@
-import { ArrowLeft } from 'lucide-react'
 import { itemsQuery, saveItem } from '@/db/items'
 import { productsUsesQuery } from '@/db/products'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
+import { BackToList } from '@/shared/panes/back-to-list'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
-import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
@@ -88,13 +87,10 @@ export function ItemsPage() {
           >
             {item ? (
               <>
-                <Button
-                  data-phone-back
-                  className="mb-4 lg:hidden"
+                <BackToList
+                  label="Items"
                   onClick={() => useChosenItem.setState({ chosen: undefined })}
-                >
-                  <ArrowLeft size={14} aria-hidden /> Items
-                </Button>
+                />
                 <ItemPane
                   key={item.id}
                   item={item}

@@ -33,6 +33,7 @@ While working, check only what you touched:
 
 - `pnpm typecheck` (the whole project, in well under a second)
 - `bun test --isolate <test files>` (without `--isolate`, files share their stores and can fail falsely)
+- `pnpm test <test files>`: the same in Vitest
 - `pnpm eslint <files>`
 
 After a good chunk of work (for example a finished milestone section) and before handing over, run `pnpm check`. It stops at the first failure and runs, cheapest first: dependency-cruiser (import cycles), knip (unused files, exports and dependencies), typecheck, unit and integration tests beside lint, and the story tests. Its workers are limited, since several agents share one laptop. Do not run it after every edit, or again when nothing has changed since it passed.
@@ -63,7 +64,7 @@ Write many unit tests, some integration tests on real SQLite (`src/db/test-db.ts
 
 Every new UI primitive gets a `*.stories.tsx` beside it that covers its visual states. A feature component gets stories only when it has several visual states. Stories fail `pnpm check` on accessibility problems, so give icon-only buttons a name.
 
-Story tests pass on a screen that looks wrong. After changing how a component looks, run `pnpm story:shot <part of the story id> [width]` and read the light and dark pictures it prints the paths of.
+Story tests pass on a screen that looks wrong. After changing how a component looks, run `pnpm story:shot <part of the story id> [width] [folder of an earlier run]` and read the light and dark pictures it prints the paths of. For a look that must stay, run it before the change and give that run's folder to the next: it says which pictures differ.
 
 ## Releases
 
@@ -90,6 +91,10 @@ Only the user makes a release (README.md, "Release it"): never run `pnpm release
 ### Issue tracker
 
 Issues and specs live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Building a spec with several agents
+
+Read `docs/agents/building-a-spec.md` before starting an implementer subagent.
 
 ### Grilling
 

@@ -4,6 +4,7 @@ import { RestoreDialog } from './restore-dialog'
 
 export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
   const waiting = useRestore((state) => state.waiting)
+  const restoring = useRestore((state) => state.restoring)
   if (!waiting) {
     return null
   }
@@ -12,6 +13,7 @@ export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
     <RestoreDialog
       check={check}
       savesCopy={savesCopy}
+      restoring={restoring}
       onCancel={cancelRestore}
       onRestore={() => check?.ok && void confirmRestore(check.backup, onRestored)}
       onPassword={answerPassword}

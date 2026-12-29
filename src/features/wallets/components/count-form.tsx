@@ -7,6 +7,7 @@ import { signedAmount } from '@/shared/money/amount-text'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { Button } from '@/shared/ui/button'
 import { FieldError } from '@/shared/ui/field-error'
+import { TextInput } from '@/shared/ui/text-input'
 import { readCount } from '../logic/read-count'
 import { Amount } from './amount'
 
@@ -75,14 +76,14 @@ export function CountForm({ wallet, focusRequest, onCount, onClose }: CountFormP
         </dt>
         <dd>
           {/* No `inputMode="decimal"`: that keypad has no plus or minus key on an iPhone. */}
-          <input
+          <TextInput
             id={id}
             autoComplete="off"
             placeholder="300+80+20"
             aria-invalid={refused || undefined}
             aria-describedby={`${id}-difference`}
             {...register('counted')}
-            className="min-h-11 w-full min-w-0 rounded-ui border border-field bg-surface px-3 text-right tabular-nums aria-invalid:border-danger lg:min-h-9"
+            className="w-full text-right tabular-nums"
           />
         </dd>
         <dt className="text-muted">Difference</dt>

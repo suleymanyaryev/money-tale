@@ -15,6 +15,9 @@ const storyProject = (theme: 'light' | 'dark') => ({
     env: { STORYBOOK_THEME: theme },
     // Several agents run the checks at once on one laptop, and each worker is a Chrome page of its own.
     maxWorkers: 2,
+    // Vitest refuses projects with different worker limits in one group. This lets a run without
+    // `--project` take a folder that has both tests and stories.
+    sequence: { groupOrder: 1 },
     browser: {
       enabled: true,
       headless: true,

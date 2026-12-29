@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { categoryColorStyle, type CategoryColor } from '@/shared/category/category-colors'
 import { categoryIcons, type CategoryIconName } from '@/shared/category/category-icons'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+import { TextInput } from '@/shared/ui/text-input'
 import { searchIcons } from '../logic/icon-search'
 
 interface IconPickerProps {
@@ -18,7 +19,7 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-1">Icon</legend>
-      <input
+      <TextInput
         type="search"
         aria-label="Search icons"
         placeholder="Search icons"
@@ -27,7 +28,6 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
         onChange={(event) => setSearch(event.target.value)}
         // Enter in the search must not save the category.
         onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
-        className="min-h-11 rounded-ui border border-field bg-surface px-3 lg:min-h-9"
       />
       <ScrollArea
         className="max-h-44 rounded-ui border border-edge"

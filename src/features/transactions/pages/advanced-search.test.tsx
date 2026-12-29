@@ -218,6 +218,8 @@ describe('the fields of the advanced search', () => {
     await user.keyboard('{Escape}')
     expect(field('Category').value).toBe('')
     expect(form()).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(form()).toBeNull()
   })
 
   it('tell categories of one name apart, as the line does, and take them all', async () => {

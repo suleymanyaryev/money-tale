@@ -1,7 +1,6 @@
-import { ArrowLeft } from 'lucide-react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { PersonDebtsLink } from '@/features/debts'
-import { Button } from '@/shared/ui/button'
+import { BackToList } from '@/shared/panes/back-to-list'
 import type { Entry } from '../logic/entries'
 import { chooseEntry } from '../utils/choose-entry'
 import { lists, type List } from '../utils/lists'
@@ -20,9 +19,7 @@ export function ChosenEntry({ list, entry, entries }: ChosenEntryProps) {
 
   return (
     <>
-      <Button data-phone-back className="mb-4 lg:hidden" onClick={() => chooseEntry(undefined)}>
-        <ArrowLeft size={14} aria-hidden /> {list.title}
-      </Button>
+      <BackToList label={list.title} onClick={() => chooseEntry(undefined)} />
       {entry.builtIn ? (
         <MeasurePane name={entry.name} latest={latest ?? []} />
       ) : (

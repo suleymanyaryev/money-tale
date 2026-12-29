@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { TagsPage } from './tags-page'
+import { describeMergeInto } from './test-merge-into'
 import { pick } from '@/shared/ui/test-pick'
 
 const stored = vi.hoisted(() => ({
@@ -46,7 +46,6 @@ vi.mock('@/db/tags', () => ({
 
 beforeEach(() => {
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   save.mockReset().mockResolvedValue(undefined)
   merge.mockReset()
@@ -114,4 +113,13 @@ it('does not offer Delete for a tag with transactions, and says why', async () =
 
   expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
   expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+})
+
+describeMergeInto({
+  Page: TagsPage,
+  region: 'Tag',
+  placeholder: 'Choose a tag',
+  row: '#Beta',
+  above: '#Alpha_one',
+  name: 'Beta',
 })

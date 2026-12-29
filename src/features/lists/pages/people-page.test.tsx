@@ -8,8 +8,8 @@ import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import type { Entry } from '../logic/entries'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { PeoplePage } from './people-page'
+import { describeMergeInto } from './test-merge-into'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 // The live queries need the real database, which cannot start under test.
@@ -89,7 +89,6 @@ beforeEach(() => {
   stored.balances = []
   stored.debts = new Map()
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   savePerson.mockReset().mockResolvedValue(undefined)
   mergePerson.mockReset()
@@ -304,6 +303,18 @@ describe('merging', () => {
     expect(useChosenEntry.getState().chosen).toBe('mom')
   })
 
+  it('has "Merge into" closed after the tab is left and the person is chosen again', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<PeoplePage />)
+    await choose(user, '@Wife')
+    await user.click(within(pane()).getByRole('button', { name: 'Merge' }))
+    unmount()
+    render(<PeoplePage />)
+    await choose(user, '@Wife')
+
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
+  })
+
   it('says why the undo is refused', async () => {
     mergePerson.mockResolvedValue({
       row: { id: 'mom', name: 'Mom', created_at: 'a', updated_at: 'b' },
@@ -481,4 +492,13 @@ describe('panes', () => {
     // The mocked database still has the person, so its row is still there to go back to.
     expect(hasFocus(entry('@My_son'))).toBe(true)
   })
+})
+
+describeMergeInto({
+  Page: PeoplePage,
+  region: 'Person',
+  placeholder: 'Choose a person',
+  row: '@Wife',
+  above: '@My_son',
+  name: 'Wife',
 })

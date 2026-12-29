@@ -6,7 +6,6 @@ import { IntegrityError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useCategoryCommands } from '../commands'
-import { useMergeSelect } from '../stores/merge-select'
 import { useChosenCategory } from '../stores/chosen-category'
 import type { CategoryRow } from '../logic/category-tree'
 import { CategoriesPage } from './categories-page'
@@ -81,7 +80,6 @@ beforeEach(() => {
   deleteCategory.mockReset()
   restoreCategory.mockReset().mockResolvedValue(undefined)
   useUndoStore.setState({ message: undefined })
-  useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 })
 })
 afterEach(cleanup)
 
@@ -616,6 +614,73 @@ describe('merging', () => {
       ),
     )
     expect(useChosenCategory.getState().chosen).toBe('food')
+  })
+})
+
+const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
+const mergeField = () => within(pane()).queryByLabelText('Merge into')
+const categoryRow = (name: string) => screen.getByRole('button', { name })
+
+async function openOnBread() {
+  const user = userEvent.setup()
+  const view = render(<CategoriesPage />)
+  await user.click(categoryRow('Bread'))
+  await user.click(mergeButton())
+  return { user, ...view }
+}
+
+describe('"Merge into"', () => {
+  it('closes on Cancel and gives the focus to Merge', async () => {
+    const { user } = await openOnBread()
+    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
+
+    expect(mergeField()).toBeNull()
+    expect(mergeButton().matches(':focus')).toBe(true)
+  })
+
+  it('is closed when another row is chosen, and the arrows stay in the list', async () => {
+    const { user } = await openOnBread()
+    await user.click(categoryRow('Home'))
+    expect(mergeField()).toBeNull()
+
+    await user.keyboard('{ArrowUp}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Bread')
+    expect(mergeField()).toBeNull()
+    expect(categoryRow('Bread').matches(':focus')).toBe(true)
+  })
+
+  it('is closed when the page is opened again, with the category still chosen', async () => {
+    const { unmount } = await openOnBread()
+    unmount()
+    render(<CategoriesPage />)
+
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Bread')
+    expect(mergeField()).toBeNull()
+  })
+
+  it('is closed after the other kind is shown and the category is chosen again', async () => {
+    const { user } = await openOnBread()
+    await user.click(screen.getByRole('radio', { name: 'Income' }))
+    await user.click(screen.getByRole('radio', { name: 'Expense' }))
+    expect(useChosenCategory.getState().chosen).toBeUndefined()
+    await user.click(categoryRow('Bread'))
+
+    expect(mergeField()).toBeNull()
+  })
+
+  it('is closed after the category is archived and brought back in another tab', async () => {
+    const { rerender } = await openOnBread()
+    const before = stored.categories!
+    stored.categories = [food, child('bread', 'Bread', 'food', { archived: 1 })]
+    rerender(<CategoriesPage />)
+    expect(within(pane()).queryByRole('button', { name: 'Merge' })).toBeNull()
+
+    stored.categories = before
+    rerender(<CategoriesPage />)
+    expect(mergeButton()).toBeTruthy()
+    expect(mergeField()).toBeNull()
+    // The pane took no focus back.
+    expect(hasFocus(document.body)).toBe(true)
   })
 })
 

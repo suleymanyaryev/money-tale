@@ -15,6 +15,10 @@ The exception is the GitHub milestone `v1`, with one issue per file in `docs/mil
 - A ticket that adds a lint rule holds its selector, files and message, so approving the tickets approves the rule
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
+## Before writing a spec
+
+Search GitHub for an open issue on the same work (`gh issue list`). When there is one, name it in the spec and take over its acceptance criteria and open questions: each is met by a ticket, or is under "Out of Scope" with its reason. The pull request closes that issue and answers its list.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).

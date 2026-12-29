@@ -9,7 +9,6 @@ import {
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useChosenCategory } from '../stores/chosen-category'
-import { useMergeSelect } from '../stores/merge-select'
 
 export const deleteWithUndo = (id: string) =>
   attempt('Could not delete the category', async () => {
@@ -24,7 +23,6 @@ export const mergeWithUndo = (mergedId: string, keepId: string, keptName: string
   attempt('Could not merge the category', async () => {
     const { row, move } = await mergeCategory(mergedId, keepId)
     useChosenCategory.setState({ chosen: keepId })
-    useMergeSelect.setState({ categoryId: undefined })
     showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
       undo(() => restoreCategory(row, move)),
     )

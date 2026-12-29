@@ -1,10 +1,9 @@
-import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { debtTransactionsQuery } from '@/db/debts'
 import { useLiveQuery } from '@/db/use-live-query'
 import { walletsQuery } from '@/db/wallets'
-import { Button } from '@/shared/ui/button'
+import { BackToList } from '@/shared/panes/back-to-list'
 import type { PersonWithDebts } from '../logic/people-with-debts'
 import { useChosenPerson } from '../stores/chosen-person'
 import { useOpenForm } from '../stores/open-form'
@@ -21,13 +20,7 @@ export function ChosenPerson({ person }: { person: PersonWithDebts }) {
 
   return (
     <>
-      <Button
-        data-phone-back
-        className="mb-4 lg:hidden"
-        onClick={() => useChosenPerson.setState({ chosen: undefined })}
-      >
-        <ArrowLeft size={14} aria-hidden /> Debts
-      </Button>
+      <BackToList label="Debts" onClick={() => useChosenPerson.setState({ chosen: undefined })} />
       <PersonDebts
         person={person}
         transactions={transactions ?? []}
