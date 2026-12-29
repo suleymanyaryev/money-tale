@@ -4,56 +4,83 @@
 
 ## Stories
 
-- From the entering place I can scan a receipt from an image file, the clipboard or the laptop camera.
+- From the entering place I can scan a receipt from an image file.
 - The proposed lines appear in the grid under a new receipt, and I check and fix them like typed rows.
 - I can scan a long receipt from several images, and several receipts at once.
 - The app remembers how I named a printed line at a shop and proposes the same next time.
-- I see which rows to check, and the photo beside the grid while I check.
-- I can look at a receipt's photo later.
-- I can export the photos apart from the backup.
+- I see which rows to check and why, and the photo beside the grid while I check.
 
 ## Rules
 
 [Receipt scanning](../planning/feature-scope.md#receipt-scanning).
 
-This is the one milestone that needs a connection: the reader is an AI model called straight from the app with the user's own key, at an endpoint the user sets. There is no server of ours in between.
+This is the one milestone that needs a connection: the reader is an AI model called with the user's own key, at an endpoint the user sets. There is no server of ours in between. The web app calls from the page; the desktop app sends through its own core.
 
 ## Check early
 
-- **The reader:** test about ten real receipts in Turkmen and Russian with a throwaway script outside the app, on a few models, to choose the model the user scans with.
-- **Calls from a browser:** check that the endpoints to be used answer a call from a browser, and list their models.
+Done before the build, with the results in `.scratch/receipt-scanning/`:
+
+- **The reader:** 13 real receipts in Turkmen and Russian were read by nine models with a throwaway script (`prototype/RESULTS.md`).
+- **Calls from a browser:** which endpoints answer a browser and list their models (`research.md`).
+
+To do first in the build:
+
+- **The desktop app's core:** send one real scan to an endpoint that refuses a browser (OpenCode Go) through Tauri's HTTP plugin, with a streamed reply. If the `Origin` header that the plugin adds does harm, an own command replaces the plugin.
+- **The reader's suggestions:** run the script once with the user's real names of items, products, categories and shops. The test sent no names.
 
 ## Not included
 
-- Scanning on the phone and a queue of photos (later versions, with sync)
+- Keeping a receipt's photo, looking at it later and exporting the photos (later versions)
+- Scanning from the camera inside the app, from the clipboard or from a dropped file (later versions)
+- A queue of photos taken on the phone (later versions, with sync)
 - Reading without a connection (milestone 12.2)
-- Photos inside the backup file (later versions)
 
 ## Done when
 
+The scan:
+
 - [ ] A scanned receipt appears as proposed rows, and nothing is saved until it is accepted with one key
-- [ ] Discarding a scan leaves no transaction, item, product, shop or photo
+- [ ] Accepting saves the receipt and all its rows in one go and leaves the receipt open
+- [ ] A row with no amount makes Accept refuse, move to that row and say why, and nothing is saved
+- [ ] Discarding a scan asks first and leaves no transaction, and no item or shop that the scan proposed
 - [ ] A line seen before at the same shop gets the item, product, category, unit and size of its newest earlier transaction
 - [ ] A line whose printed text differs by a letter from an earlier one at the same shop gets the same proposal and is marked "check this"
 - [ ] A row is marked "check this" when quantity times unit price does not equal the amount
+- [ ] A marked row says why it is marked, a key jumps to the next marked row, and no mark is left once the scan is accepted
+- [ ] Changing the shop of a proposal matches again the rows not yet edited
 - [ ] A receipt with the same shop, date and printed total as a saved one gives a warning
-- [ ] Only the photo and the names of items, products and categories are sent; no amount, person or note
-- [ ] Without a connection or a key the app says why, and the receipt can be typed by hand
+- [ ] A receipt-wide discount and lines the reader could not place show at the foot of the grid and are in no row
+- [ ] Several files scan as one receipt each or as one long receipt, at most three at a time, and their proposals show one after another
+- [ ] A running scan can be stopped, and one that takes longer than 3 minutes fails and can be scanned again
+- [ ] A refresh or closing the tab while a scan waits asks first
+- [ ] A HEIC photo scans in Chrome, Firefox, Safari and the desktop app
+
+What is sent:
+
+- [ ] Only the photo and the names of items, products, categories and shops are sent; no amount, person or note
+- [ ] A reply in a wrong format is sent back to the model once with the error, and a scan that still fails says so and leaves nothing
+- [ ] Without a ready endpoint "Scan a receipt" says "No scanning endpoint is set" and offers "Open Settings"; a scan that got no answer says so; the receipt can be typed by hand
+
+The scanning endpoint:
+
 - [ ] An endpoint of the Anthropic style and one of the OpenAI style can each be set and scan a receipt
-- [ ] "Test" says whether the key is valid and the endpoint answers a browser, and the model can be chosen only after it passed
+- [ ] "Test" says whether the key is valid and the endpoint answers, and the model can be chosen only after it passed
 - [ ] The models to choose from come from the endpoint, and a model can be typed when the endpoint lists none
 - [ ] A model that cannot read images fails the image test in Settings, not in a scan
+- [ ] A change of the API style, the base URL or the key clears the model and both tests
 - [ ] With the effort level at "Provider default" no effort level is sent
-- [ ] A reply in a wrong format is sent back to the model with the error, and a scan that still fails says so and leaves nothing
+- [ ] The cap on reply tokens and the extra headers of the advanced settings are sent with every request
+- [ ] In the desktop app an endpoint that refuses a browser scans a receipt
 - [ ] The scanning key is in no backup
-- [ ] "Export photos" downloads one archive, and restore can take it as a second step
+
+The aim:
+
 - [ ] The evening with 4 long receipts is entered with scanning and timed. The aim is about 15 minutes
 
 ## Tables released
 
 | Table | Columns |
 |---|---|
-| `receipt_photos` | `receipt_id`, `position`, `created_at` |
 | `transactions` (added) | `printed_text` |
 
-Device settings added: the scanning endpoint (its API style, base URL, key, model and effort level) and "keep receipt photos".
+Device settings added: the scanning endpoint (its API style, base URL, key, model, effort level, cap on reply tokens and extra headers, with the results of its two tests).

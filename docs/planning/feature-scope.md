@@ -236,7 +236,7 @@ Stories:
 Rules:
 
 - A receipt is optional and made only on purpose. A spend from memory is a single transaction with its own date, wallet and optional shop. A receipt of one line is never needed.
-- The header holds date, wallet, shop, tags, people and event. The printed total, a note and photos are optional.
+- The header holds date, wallet, shop, tags, people and event. The printed total and a note are optional.
 - Every line stores its own values and is complete without the receipt.
 - Date and shop are always the same on every line. Wallet, tags, people and event may differ on a line.
 - Changing a header value changes every line that still had the old value.
@@ -578,7 +578,7 @@ Stories:
 Rules:
 
 - A backup is one readable JSON file with every table and the data settings, named like `money-tale-2026-12-20.json`. It has no password, except the backup of a **Profile** that has one (see [Profiles](#profiles)).
-- It never holds the scanning key or receipt photos.
+- It never holds the scanning key.
 - Restore replaces everything on the device. Nothing is merged.
 - Before anything changes, the app shows a summary of the file (date made, number of transactions, wallets with their balances, date of the last transaction) and asks for confirmation.
 - Before replacing, the app downloads a backup of the current data (the safety copy), unless the app is empty.
@@ -597,37 +597,68 @@ Built after every other recording feature.
 
 Stories:
 
-- From the entering place I can scan a receipt from an image file, the clipboard or the laptop camera.
+- From the entering place I can scan a receipt from an image file.
 - The proposed lines appear in the grid under a new receipt, and I check and fix them like typed rows.
 - I can scan a long receipt from several images, and several receipts at once.
 - The app remembers how I named a printed line at a shop and proposes the same next time.
-- I see which rows to check, and the photo beside the grid while I check.
-- I can look at a receipt's photo later.
-- I can export the photos apart from the backup.
+- I see which rows to check and why, and the photo beside the grid while I check.
 
 Rules:
 
-- A **Scan** reads the shop name, date and printed total, and per line the **Printed text**, quantity, unit, size, paid amount, and the price before discount when one is printed.
-- A receipt-wide discount and lines the reader cannot place are listed as a warning, not spread over lines.
-- For each line the app first looks for an earlier transaction with the same printed text at the same shop and copies its item, product, category, unit and size. The newest one wins.
-- When no earlier printed text at that shop is the same, the app takes the nearest one, so a line read with a wrong letter or cut short still finds its match. A row matched this way is marked.
-- Only when there is none either, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked.
+What a scan reads:
+
+- A **Scan** reads the shop name, date and printed total, and per line the **Printed text**, quantity, unit, size, unit price, the printed amount, and a discount on the line when one is printed.
+- A line with a discount gets the paid amount as its amount (the printed amount less the discount) and the printed amount as its price before discount.
+- A receipt-wide discount and lines the reader cannot place are listed at the foot of the grid as a warning, not spread over lines.
+- In a printed number, a lone separator with three digits after it is thousands in an amount ("1,234" is 1234) and a decimal in a quantity ("0,456" is 0.456).
+
+What a scan proposes:
+
+- The reader picks the shop from the user's shops. A shop it does not find is proposed as "Create ..." with the printed name.
+- For each line the app first looks for an earlier transaction with the same printed text at the same shop and copies its item, product, category, unit and size. The newest one wins. The same means equal after ignoring upper and lower case and repeated spaces.
+- When no earlier printed text at that shop is the same, the app takes a near one, so a line read with a wrong letter or cut short still finds its match. Near means one letter differs, or one text is the beginning of the other and at least 6 letters long. A row matched this way is marked.
+- Only when there is none either, the reader suggests from the user's existing items, products and categories. A line with no match keeps the printed text as a proposed new item name and is marked. A printed text that cannot be an item name leaves the item empty, and the row is marked.
+- A scan proposes only a new item name or a new shop, never a new product or unit. A printed unit the app does not know leaves the unit empty and marks the row.
+- When the user changes the shop of a proposal, the rows not yet edited are matched again against the new shop.
 - Every transaction saved from a scan keeps its printed text. That is the whole memory: fixing a wrong match is fixing that transaction.
-- Scanned rows are proposals. Nothing is saved until the user accepts the scanned receipt with one key; that saves every row, marked ones included, and from then on they behave like typed rows. Discarding the scan before that leaves nothing.
-- A scan never creates an item, product or shop by itself. A new name shows as "Create ..." and is created when the scanned receipt is accepted.
-- A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match or only a near one, or when quantity times unit price does not equal the amount. Marked rows do not block saving.
 - The scanned receipt takes the wallet used last; the user changes it in the header.
-- The app warns when a scanned receipt has the same shop, date and printed total as a saved one, and lets the user continue.
-- The photo is kept on the device in a reduced size and linked to the receipt. A device setting "keep receipt photos" is on by default.
-- "Export photos" downloads them as one archive. Restore accepts that archive as an optional second step.
-- The reader is an AI model called straight from the app with the user's own key, kept only on that device. No server of ours stands in between, also not for an endpoint that refuses a call from a browser.
-- The user sets one endpoint: its API style (the Anthropic style or the OpenAI style), its base URL and the key. The app has no list of providers. Which model the user scans with is chosen after testing about ten real receipts in Turkmen and Russian.
-- "Test" checks that the key is valid and that the endpoint answers a browser. Only then the model is chosen, from the models the endpoint lists, or typed when it lists none. Only then a small image is sent, to check that the model reads images.
-- An effort level is chosen beside the model. "Provider default" comes first and sends none. Where the endpoint says which levels a model has, only those are offered.
-- A receipt is one request with all its photos, each made smaller first. Several receipts at once are one request each.
-- The reader returns the header and the lines as data, with amounts as printed, and the app builds the rows. A reply in a wrong format is sent back to the reader with the error; a scan that still fails says so and leaves nothing.
-- Only the photo and the names of the user's items, products and categories are sent. Amounts, people and notes are never sent. Settings says this and shows the rough cost per receipt.
-- Without a connection or a key the app says why. The receipt can then be typed by hand in the same grid.
+
+A proposal:
+
+- Scanned rows are a **Proposal**. Nothing is saved until the user accepts it with one key, Cmd+Enter (Ctrl+Enter on Windows and Linux). That saves the receipt and every row in one go, marked ones included, and leaves the receipt open like a typed one. From then on the rows behave like typed rows.
+- Proposed rows follow the rules of typed rows: a row with no category is saved as "to finish". A row with no amount cannot be saved, so Accept refuses, moves to that row and says why, and saves nothing.
+- "Discard the scan" asks first and then leaves nothing.
+- A scan never creates an item or shop by itself. A new name shows as "Create ..." and is created when the proposal is accepted. A name the user creates by hand in a cell of a proposed row is created at once, as in a typed row, and stays when the scan is discarded.
+- A row is marked "check this" when the reader was unsure of a number, when the line had no earlier match or only a near one, when its unit is unknown, or when quantity times unit price does not equal the amount. The mark says why. Marked rows do not block saving, a key jumps to the next one, and the mark is gone once the proposal is accepted.
+- The app warns when a proposal has the same shop, date and printed total as a saved receipt, and lets the user continue.
+- A proposal lives only in the tab that scanned. A refresh or closing the tab loses it, and the browser asks first. Other tabs show nothing of it. A scan closes the open receipt first, and the proposal becomes the open receipt only when it is accepted.
+- While a proposal is open the quick line is hidden. A missing line is added as an empty row in the grid.
+
+The photo:
+
+- A photo comes from the file chooser, on a laptop and on a phone. Taking it with the camera inside the app, pasting it and dropping it onto the page are for later versions.
+- The web app can open HEIC photos in every browser; it carries a decoder for the browsers that cannot.
+- The photo shows beside the grid while the proposal is checked, in the place of the list of days, and can be scrolled and zoomed. It is not kept: after the proposal is accepted or discarded the photo is gone from the app.
+- Several chosen files are one receipt each, unless the user says "These are one long receipt" before the scan starts. At most three scans run at once. Their proposals wait in a queue and show one at a time.
+
+The reader:
+
+- The reader is an AI model called with the user's own key, kept only on that device. No server of ours stands in between.
+- The web app calls the endpoint straight from the page, so it works only with an endpoint that answers a call from a browser. The **Desktop app** sends every request through its own core, which also reaches an endpoint that refuses a browser.
+- The user sets one **Scanning endpoint**: its API style, its base URL and the key. The API style is the Anthropic style or the OpenAI style, which means Chat Completions. The base URL is typed up to and including its version part, such as `https://openrouter.ai/api/v1`. The app has no list of providers, and which model to scan with is the user's choice.
+- "Test" checks that the key is valid and that the endpoint answers. Only then the model is chosen, from the models the endpoint lists, or typed when it lists none. Only then a small image is sent, to check that the model reads images.
+- A change of the API style, the base URL or the key clears the model and both tests. A change of the model clears the image test. Each field is saved as it is changed, and so are the results of the tests.
+- An effort level is chosen beside the model. "Provider default" comes first and sends none. Where the endpoint says which levels a model has, only those are offered; otherwise low, medium and high.
+- Advanced settings hold the cap on the reply's tokens, 16,000 unless changed, and extra headers that are sent with every request.
+- A receipt is one request with all its photos, each made 2048 pixels on its longest side first. Several receipts at once are one request each.
+- The reply is read as it arrives. A running scan shows the photo, the seconds passed and "Stop". Stop ends the request and removes that receipt from the queue. A scan that takes longer than 3 minutes fails and can be scanned again.
+- The reader returns the header and the lines as data, with amounts as printed, and the app builds the rows. The rows show when the whole reply has passed the app's check. A reply in a wrong format is sent back to the reader once with the error. A scan that still fails, that got no answer or whose reply was cut off says so and leaves nothing, and the receipt can be scanned again.
+- A running scan finishes with the endpoint it started with. A change in Settings holds from the next scan.
+- Only the photo and the names of the user's items, products, categories and shops are sent. Amounts, people and notes are never sent. Settings says this and advises a key with a low spend limit.
+- Without a ready endpoint "Scan a receipt" opens no file chooser: it says "No scanning endpoint is set" and offers "Open Settings". A scan that got no answer says "The endpoint did not answer. Check the connection and the base URL". The receipt can then be typed by hand in the same grid.
+
+The on-device reader:
+
 - The **Desktop app** on a Mac has a second reader that works on the device: Apple's text recognition and the Apple Intelligence model. It needs no connection and no key, and it sends nothing. It is built as the second part of the milestone, and only after about ten real receipts in Turkmen and Russian read well enough.
 - The on-device reader is added beside the first reader and does not replace it. It takes an image file put into the file field, fills the same grid and follows every rule above. One exception: for a line with no earlier match it may suggest nothing, and the line then keeps its printed text as a proposed new item name and is marked.
 - A device setting "reader" chooses between the two. It starts at the on-device reader where that one can work. Where it cannot (not a Mac, a Mac without Apple Intelligence, or Apple Intelligence switched off) the choice is shown disabled with the reason, and the first reader still works.
@@ -689,8 +720,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Main currency | **Data setting** | locked once a transaction exists |
 | Own rates | data | a list per currency with start dates |
 | Theme | **Device setting** | already built |
-| Scanning endpoint | device | API style, base URL, key, model and effort level; never in a backup |
-| Keep receipt photos | device | on by default |
+| Scanning endpoint | device | API style, base URL, key, model, effort level, the cap on reply tokens and extra headers, with the results of its two tests; never in a backup |
 | Reader | device | desktop app on a Mac only; the on-device reader where it can work, else the reader with the key |
 | Backup reminder days | device | 7 by default, or off |
 | Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen; the profile's own folder is inside it |
@@ -740,6 +770,7 @@ None of these changes what version 1 stores; each only adds to it.
 |---|---|
 | Sync | For one person's devices. The first device uploads its data; every later device downloads a safety backup and replaces its own data. Nothing is merged. The same name made on two devices shows as duplicates, fixed with merge. |
 | Phone quick add and scanning | A quick entry "before I forget" and a queue of receipt photos, picked up in the evening session. |
+| Receipt photos | Keeping a receipt's photo to look at later, exporting the photos as one archive and putting it back after a restore. Scanning from the camera, the clipboard or a file dropped onto the page. |
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |

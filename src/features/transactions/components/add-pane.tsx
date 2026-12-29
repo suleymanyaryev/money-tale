@@ -25,6 +25,8 @@ import { ClosedReceipts } from './closed-receipts'
 import { QuickLine } from './quick-line'
 import { Slip } from './slip'
 import { TopRow } from './top-row'
+// PROTOTYPE (receipt scanning): remove with `../prototype-scan`.
+import { ScanPrototype } from '../prototype-scan/scan-prototype'
 
 interface AddPaneProps {
   /** Every wallet, archived ones too, because an entered row may sit in one. */
@@ -88,7 +90,9 @@ export function AddPane({
   useEffect(() => runWaitingKeys(receipt, allRows, today), [receipt, allRows, switchTo, today])
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- It scrolls only on a phone, with the bar of the browser.
+    // PROTOTYPE (receipt scanning): this wrap draws a variant in place of the pane when the address has `?variant=`.
+    <ScanPrototype wallet={wallets.find(({ id }) => id === walletId)?.name ?? ''}>
+    {/* eslint-disable-next-line no-restricted-syntax -- It scrolls only on a phone, with the bar of the browser. */}
     <div className="@container/pane grid h-full grid-rows-[auto] content-start overflow-y-auto sm:grid-rows-[minmax(0,1fr)_auto] sm:overflow-visible">
       <Pane
         number={2}
@@ -156,5 +160,6 @@ export function AddPane({
         />
       </Pane>
     </div>
+    </ScanPrototype>
   )
 }

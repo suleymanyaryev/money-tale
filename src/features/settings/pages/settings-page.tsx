@@ -13,6 +13,8 @@ import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+// PROTOTYPE (receipt scanning): remove with `../prototype-scan`.
+import { ScanSettingsPrototype } from '../prototype-scan/scan-settings-prototype'
 
 export function SettingsPage() {
   const createdAt = useLiveQuery(metaQuery('created_at'))?.[0]?.value
@@ -33,6 +35,8 @@ export function SettingsPage() {
               <ThemeSettings />
               <BackupSettings />
               <PwaSettings createdAt={createdAt} />
+              {/* PROTOTYPE (receipt scanning): shows with `?variant=` in the address. */}
+              <ScanSettingsPrototype />
 
               <SettingRow name="Keyboard shortcuts">
                 <Button onClick={() => openShortcuts(true)}>
