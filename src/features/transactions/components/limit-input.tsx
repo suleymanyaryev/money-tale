@@ -1,3 +1,5 @@
+import { TextInput } from '@/shared/ui/text-input'
+
 interface LimitInputProps {
   label: string
   placeholder: string
@@ -22,7 +24,7 @@ export function LimitInput({
   onRefuse,
 }: LimitInputProps) {
   return (
-    <input
+    <TextInput
       type="text"
       aria-label={label}
       aria-invalid={reasonId ? true : undefined}
@@ -40,7 +42,7 @@ export function LimitInput({
         onRefuse()
       }}
       onBlur={() => isUnread && onRefuse()}
-      className="min-h-11 w-full min-w-0 flex-1 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-9"
+      className="w-full flex-1"
     />
   )
 }

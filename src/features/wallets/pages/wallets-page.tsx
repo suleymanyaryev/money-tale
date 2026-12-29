@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { debtBalancesQuery } from '@/db/debts'
 import { ratesQuery } from '@/db/rates'
 import { saveWallet, walletsQuery } from '@/db/wallets'
@@ -6,6 +6,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { useMainCurrency } from '@/features/currencies'
 import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
+import { BackToList } from '@/shared/panes/back-to-list'
 import { Pane } from '@/shared/panes/pane'
 import { moveToPaneOnceShown } from '@/shared/panes/pane-moves'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
@@ -111,13 +112,10 @@ export function WalletsPage() {
           >
             {chosen ? (
               <>
-                <Button
-                  data-phone-back
-                  className="mb-4 lg:hidden"
+                <BackToList
+                  label="Wallets"
                   onClick={() => useChosenWallet.setState({ chosen: undefined })}
-                >
-                  <ArrowLeft size={14} aria-hidden /> Wallets
-                </Button>
+                />
                 <WalletPane
                   key={wallet?.id ?? 'new'}
                   wallet={wallet}

@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { arrowRow, enterRow } from '@/shared/panes/list-panes'
+import { ListRow } from '@/shared/panes/list-row'
 import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { ProductCount } from './product-count'
@@ -41,25 +42,17 @@ export function ItemList({ items, products }: ItemListProps) {
             !parentId && 'border-t border-edge first:border-0',
           )}
         >
-          <button
+          <ListRow
             id={`item-${id}`}
-            type="button"
-            aria-pressed={chosenId === id}
-            tabIndex={id === tabbableId ? 0 : -1}
-            onClick={(event) => {
-              // Safari does not focus a button when it is clicked, and the arrows need the focus.
-              event.currentTarget.focus()
-              useChosenItem.setState({ chosen: id })
-            }}
+            chosen={chosenId === id}
+            tabbable={id === tabbableId}
+            onChoose={() => useChosenItem.setState({ chosen: id })}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={cn(
-              'flex min-h-9 w-full items-center rounded-[inherit] px-3 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]',
-              parentId ? 'pl-9' : 'min-h-11 font-semibold',
-            )}
+            className={cn('min-h-9 px-3', parentId ? 'pl-9' : 'min-h-11 font-semibold')}
           >
             <span className="flex-1 truncate">{name}</span>
             <ProductCount count={productsOf(id)} />
-          </button>
+          </ListRow>
         </li>
       ))}
     </ul>

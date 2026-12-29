@@ -1,6 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { FieldError } from './field-error'
+import { TextInput } from './text-input'
 
 interface TextFieldProps extends ComponentProps<'input'> {
   label: ReactNode
@@ -29,14 +30,11 @@ export function TextField({
         {label}
       </label>
       <div className="relative grid">
-        <input
+        <TextInput
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={cn(
-            'min-h-11 min-w-0 rounded-ui border border-field bg-surface px-3 aria-invalid:border-danger lg:min-h-9',
-            className,
-          )}
+          className={className}
           {...props}
         />
         {button}

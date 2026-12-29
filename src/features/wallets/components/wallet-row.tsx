@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
+import { ListRow } from '@/shared/panes/list-row'
 import { useChosenWallet } from '../stores/chosen-wallet'
 import { Amount } from './amount'
 
@@ -30,18 +31,13 @@ export function WalletRow({
 
   return (
     <li className="border-b border-edge first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-0">
-      <button
+      <ListRow
         id={`wallet-${id}`}
-        type="button"
-        aria-pressed={chosen}
-        tabIndex={tabbable ? 0 : -1}
-        onClick={(event) => {
-          // Safari does not focus a button when it is clicked, and the arrows need the focus.
-          event.currentTarget.focus()
-          useChosenWallet.setState({ chosen: id })
-        }}
+        chosen={chosen}
+        tabbable={tabbable}
+        onChoose={() => useChosenWallet.setState({ chosen: id })}
         onKeyDown={onKeyDown}
-        className="flex min-h-13 w-full items-center gap-3 rounded-[inherit] px-4 py-1 text-left -outline-offset-2 hover:bg-tint aria-pressed:bg-tint aria-pressed:shadow-[inset_3px_0_var(--color-action)]"
+        className="min-h-13 gap-3 px-4 py-1"
       >
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <span className="text-right">
@@ -60,7 +56,7 @@ export function WalletRow({
             </span>
           )}
         </span>
-      </button>
+      </ListRow>
     </li>
   )
 }

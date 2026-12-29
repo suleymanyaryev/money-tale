@@ -1,8 +1,9 @@
-import { ArrowLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { categoriesQuery, saveCategory } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
+import { BackToList } from '@/shared/panes/back-to-list'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { moveToPaneOnceShown } from '@/shared/panes/pane-moves'
@@ -97,13 +98,10 @@ export function CategoriesPage() {
           >
             {paneShown ? (
               <>
-                <Button
-                  data-phone-back
-                  className="mb-4 lg:hidden"
+                <BackToList
+                  label="Categories"
                   onClick={() => useChosenCategory.setState({ chosen: undefined })}
-                >
-                  <ArrowLeft size={14} aria-hidden /> Categories
-                </Button>
+                />
                 <CategoryPane
                   key={category?.id ?? `new-${newParent}`}
                   category={category}

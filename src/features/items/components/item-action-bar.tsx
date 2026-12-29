@@ -1,11 +1,10 @@
 import { GitMerge, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
+import { MergeInto } from '@/shared/panes/merge-into'
+import { requestMerge } from '@/shared/panes/merge-request'
 import { Button } from '@/shared/ui/button'
-import { Combobox } from '@/shared/ui/combobox'
 import { mergeChoices, type ItemRow } from '../logic/item-tree'
-import { useMergeSelect } from '../stores/merge-select'
-import { openMergeSelect } from '../utils/open-merge-select'
 
 interface ItemActionBarProps {
   item: ItemRow
@@ -15,40 +14,25 @@ interface ItemActionBarProps {
 }
 
 export function ItemActionBar({ item, items, onMerge, onDelete }: ItemActionBarProps) {
-  const mergeOpen = useMergeSelect((state) => state.itemId === item.id)
-  const focusRequest = useMergeSelect((state) => state.focusRequest)
-  const [keepId, setKeepId] = useState('')
-  const selectRef = useRef<HTMLElement>(null)
-
-  // The palette closing returns the focus to where it was, so the focus is taken in an effect.
-  useEffect(() => selectRef.current?.focus(), [focusRequest, mergeOpen])
-
-  const choices = mergeChoices(items, item.id)
-  const kept = choices.find(({ id }) => id === keepId)
+  const mergeRef = useRef<HTMLButtonElement>(null)
 
   return (
     <div className="grid gap-3 border-t border-edge pt-5">
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => openMergeSelect(item.id)}>
+        <Button ref={mergeRef} onClick={() => requestMerge(item.id)}>
           <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-item" />
         </Button>
         <Button onClick={onDelete}>
           <Trash2 size={14} aria-hidden /> Delete <KeyPill command="delete-item" />
         </Button>
       </div>
-      {mergeOpen && (
-        <div className="flex flex-wrap items-end gap-2">
-          <Combobox
-            ref={selectRef}
-            label="Merge into"
-            placeholder="Choose an item"
-            options={choices.map(({ id, label }) => ({ value: id, label }))}
-            value={keepId}
-            onChange={setKeepId}
-          />
-          {kept && <Button onClick={() => onMerge(kept.id)}>Merge into {kept.label}</Button>}
-        </div>
-      )}
+      <MergeInto
+        rowId={item.id}
+        placeholder="Choose an item"
+        options={mergeChoices(items, item.id).map(({ id, label }) => ({ value: id, label }))}
+        onMerge={onMerge}
+        mergeButton={mergeRef}
+      />
     </div>
   )
 }

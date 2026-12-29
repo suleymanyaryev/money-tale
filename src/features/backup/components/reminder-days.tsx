@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { reminderDaysQuery, saveReminderDays } from '@/db/backup'
 import { useLiveQuery } from '@/db/use-live-query'
+import { TextInput } from '@/shared/ui/text-input'
 import { attempt } from '@/shared/undo/undo-actions'
 import { defaultReminderDays, isReminderDays, readReminderDays } from '../logic/backup-due'
 
@@ -29,7 +30,7 @@ export function ReminderDays() {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <label className="flex items-center gap-2">
         After
-        <input
+        <TextInput
           aria-label="Reminder days"
           inputMode="numeric"
           autoComplete="off"
@@ -38,7 +39,7 @@ export function ReminderDays() {
           onChange={(event) => setTyped(event.target.value)}
           onBlur={keep}
           onKeyDown={(event) => event.key === 'Enter' && keep()}
-          className="min-h-11 w-20 rounded-ui border border-field bg-surface px-3 disabled:opacity-50 lg:min-h-9"
+          className="w-20 disabled:opacity-50"
         />
         days
       </label>

@@ -3,11 +3,11 @@ import { useMemo } from 'react'
 import { itemsQuery } from '@/db/items'
 import { useLiveQuery } from '@/db/use-live-query'
 import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
+import { requestMerge } from '@/shared/panes/merge-request'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 import { deleteWithUndo } from './utils/item-actions'
-import { openMergeSelect } from './utils/open-merge-select'
 
 const chosenItemPanes = ['list', 'form']
 
@@ -32,7 +32,7 @@ export function useItemCommands() {
         shortcutPage: '/items',
         panes: chosenItemPanes,
         usable: usable && hasMergeTarget,
-        run: () => openMergeSelect(chosen!.id),
+        run: () => requestMerge(chosen!.id),
       },
       {
         id: 'delete-item',
