@@ -1,13 +1,12 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { UnitsPage } from './units-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
@@ -51,7 +50,6 @@ vi.mock('@/db/units', () => ({
 
 beforeEach(() => {
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   save.mockReset().mockResolvedValue(undefined)
   merge.mockReset()
@@ -176,4 +174,35 @@ it('works by keyboard: the arrows choose, Enter goes to the name', async () => {
   expect(row('pack').matches(':focus')).toBe(true)
   await user.keyboard('{Enter}')
   expect(within(pane()).getByLabelText('Name').matches(':focus')).toBe(true)
+})
+
+const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
+const mergeField = () => within(pane()).queryByLabelText('Merge into')
+
+describe('"Merge into"', () => {
+  it('closes on Cancel and gives the focus to Merge', async () => {
+    const user = userEvent.setup()
+    render(<UnitsPage />)
+    await choose(user, 'pak')
+    await user.click(mergeButton())
+    expect(mergeField()).toHaveProperty('placeholder', 'Choose a unit')
+    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
+
+    expect(mergeField()).toBeNull()
+    expect(mergeButton().matches(':focus')).toBe(true)
+  })
+
+  it('is closed when another row is chosen, and the arrows stay in the list', async () => {
+    const user = userEvent.setup()
+    render(<UnitsPage />)
+    await choose(user, 'pak')
+    await user.click(mergeButton())
+    await choose(user, 'pack')
+    expect(mergeField()).toBeNull()
+
+    await user.keyboard('{ArrowDown}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'pak')
+    expect(mergeField()).toBeNull()
+    expect(row('pak').matches(':focus')).toBe(true)
+  })
 })

@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { categoriesQuery } from '@/db/categories'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { requestMerge } from '@/shared/panes/merge-request'
 import { moveToPane, startPaneOnceShown } from '@/shared/panes/pane-moves'
 import { switchDetails } from '@/shared/ui/switch-details'
 import { useChosenCategory } from './stores/chosen-category'
@@ -10,7 +11,6 @@ import { categoryKinds } from './logic/category-tree'
 import { mergeChoices } from './logic/merge-choices'
 import { ownCategories } from './logic/own-categories'
 import { archiveWithUndo, bringBack, deleteWithUndo } from './utils/category-actions'
-import { openMergeSelect } from './utils/open-merge-select'
 import { startNewCategory } from './utils/start-new-category'
 
 function stepTab(by: 1 | -1) {
@@ -95,7 +95,7 @@ export function useCategoryCommands() {
         shortcutPage: '/categories',
         panes: chosenCategoryPanes,
         usable: isActive && !hasChildren && hasMergeTarget,
-        run: () => openMergeSelect(chosen!.id),
+        run: () => requestMerge(chosen!.id),
       },
       {
         id: 'archive-category',

@@ -1,12 +1,11 @@
 import { GitMerge, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { withArticle } from '@/shared/names/with-article'
+import { MergeInto } from '@/shared/panes/merge-into'
+import { requestMerge } from '@/shared/panes/merge-request'
 import { Button } from '@/shared/ui/button'
-import { Combobox } from '@/shared/ui/combobox'
 import { mergeChoices, whyNotDelete, type Entry } from '../logic/entries'
-import { useMergeSelect } from '../stores/merge-select'
-import { openMergeSelect } from '../utils/open-merge-select'
 
 interface EntryActionBarProps {
   entry: Entry
@@ -18,22 +17,13 @@ interface EntryActionBarProps {
 }
 
 export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: EntryActionBarProps) {
-  const mergeOpen = useMergeSelect((state) => state.entryId === entry.id)
-  const focusRequest = useMergeSelect((state) => state.focusRequest)
-  const [keepId, setKeepId] = useState('')
-  const selectRef = useRef<HTMLElement>(null)
-
-  // The palette closing returns the focus to where it was, so the focus is taken in an effect.
-  useEffect(() => selectRef.current?.focus(), [focusRequest, mergeOpen])
-
+  const mergeRef = useRef<HTMLButtonElement>(null)
   const keptBecause = whyNotDelete(entry)
-  const choices = mergeChoices(entries, entry.id)
-  const kept = choices.find(({ id }) => id === keepId)
 
   return (
     <div className="grid gap-3 border-t border-edge pt-5">
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => openMergeSelect(entry.id)}>
+        <Button ref={mergeRef} onClick={() => requestMerge(entry.id)}>
           <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-entry" />
         </Button>
         {!keptBecause && (
@@ -43,19 +33,16 @@ export function EntryActionBar({ entry, entries, noun, onMerge, onDelete }: Entr
         )}
       </div>
       {keptBecause && <p className="text-sm text-muted">{keptBecause}</p>}
-      {mergeOpen && (
-        <div className="flex flex-wrap items-end gap-2">
-          <Combobox
-            ref={selectRef}
-            label="Merge into"
-            placeholder={`Choose ${withArticle(noun)}`}
-            options={choices.map(({ id, name }) => ({ value: id, label: name }))}
-            value={keepId}
-            onChange={setKeepId}
-          />
-          {kept && <Button onClick={() => onMerge(kept.id)}>Merge into {kept.name}</Button>}
-        </div>
-      )}
+      <MergeInto
+        rowId={entry.id}
+        placeholder={`Choose ${withArticle(noun)}`}
+        options={mergeChoices(entries, entry.id).map(({ id, name }) => ({
+          value: id,
+          label: name,
+        }))}
+        onMerge={onMerge}
+        mergeButton={mergeRef}
+      />
     </div>
   )
 }

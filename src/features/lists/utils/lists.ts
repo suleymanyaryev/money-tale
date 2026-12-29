@@ -51,7 +51,6 @@ import {
   type EntryValues,
 } from '../logic/entry-form'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { chooseEntry } from './choose-entry'
 
 type Query<T> = Parameters<typeof useLiveQuery<T>>[0]
@@ -95,7 +94,6 @@ function listOf<Row extends { name: string }, Move>(definition: ListDefinition<R
       attempt(`Could not merge the ${noun}`, async () => {
         const { row, moved } = await merge(mergedId, keepId)
         chooseEntry(keepId)
-        useMergeSelect.setState({ entryId: undefined })
         showMessage(`“${row.name}” merged into “${keptName}”.`, () =>
           undo(() => restore(row, moved)),
         )

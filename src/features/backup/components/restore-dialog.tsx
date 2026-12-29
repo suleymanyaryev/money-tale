@@ -1,13 +1,11 @@
-import { Dialog } from '@base-ui/react/dialog'
 import { useId, useRef } from 'react'
-import { useHoldShortcuts } from '@/shared/commands/commands'
 import { dateTimeText, dayText } from '@/shared/date/calendar-date'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { cn } from '@/shared/lib/cn'
 import { countText } from '@/shared/lib/count-text'
 import { minusOnlyAmount } from '@/shared/money/amount-text'
 import { Button } from '@/shared/ui/button'
-import { ScrollArea } from '@/shared/ui/scroll-area'
+import { Dialog } from '@/shared/ui/dialog'
 import type { RestoreCheck } from '../logic/restore-check'
 import { BackupPassword } from './backup-password'
 
@@ -22,6 +20,7 @@ interface RestoreDialogProps {
   check: RestoreCheck | undefined
   /** False when the app is empty, as there is nothing to keep a copy of. */
   savesCopy: boolean
+  restoring?: boolean
   onCancel: () => void
   onRestore: () => void
   onPassword: (password: string) => Promise<boolean>
@@ -31,11 +30,11 @@ interface RestoreDialogProps {
 export function RestoreDialog({
   check,
   savesCopy,
+  restoring,
   onCancel,
   onRestore,
   onPassword,
 }: RestoreDialogProps) {
-  useHoldShortcuts()
   const passwordFormId = useId()
   // The keyboard starts here, so that Enter alone never replaces the data.
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -49,44 +48,34 @@ export function RestoreDialog({
   }
 
   return (
-    <Dialog.Root open onOpenChange={onCancel}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
-        <Dialog.Popup
-          // With no summary yet, the first field: the password.
-          initialFocus={check && cancelRef}
-          className="fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page"
-        >
-          <ScrollArea>
-            <div className="grid gap-3 p-4">
-              <Dialog.Title className="text-lg font-bold">{titleOf(check)}</Dialog.Title>
-              {!check && <BackupPassword id={passwordFormId} onSubmit={answer} />}
-              {check?.ok && <Summary summary={check.summary} savesCopy={savesCopy} />}
-              {check?.ok === false && (
-                <Dialog.Description>
-                  {refusals[check.refusal]} Nothing was changed.
-                </Dialog.Description>
-              )}
-            </div>
-            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-edge bg-page p-3">
-              <Button ref={cancelRef} onClick={onCancel}>
-                {check?.ok === false ? 'Close' : 'Cancel'}
-              </Button>
-              {!check && (
-                <Button primary type="submit" form={passwordFormId}>
-                  Open
-                </Button>
-              )}
-              {check?.ok && (
-                <Button primary onClick={onRestore}>
-                  Restore
-                </Button>
-              )}
-            </div>
-          </ScrollArea>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog
+      title={titleOf(check)}
+      description={descriptionOf(check, savesCopy)}
+      // With no summary yet, the first field: the password.
+      initialFocus={check && cancelRef}
+      onClose={onCancel}
+      footer={
+        <>
+          {/* `busy`: the keyboard stays on the button it is on, and so in the dialog. */}
+          <Button ref={cancelRef} busy={restoring} onClick={onCancel}>
+            {check?.ok === false ? 'Close' : 'Cancel'}
+          </Button>
+          {!check && (
+            <Button primary type="submit" form={passwordFormId}>
+              Open
+            </Button>
+          )}
+          {check?.ok && (
+            <Button primary busy={restoring} onClick={onRestore}>
+              {restoring ? 'Restoring…' : 'Restore'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {!check && <BackupPassword id={passwordFormId} onSubmit={answer} />}
+      {check?.ok && <Summary summary={check.summary} />}
+    </Dialog>
   )
 }
 
@@ -97,19 +86,23 @@ function titleOf(check: RestoreCheck | undefined) {
   return check.ok ? 'Restore this backup?' : 'Can’t restore this file'
 }
 
-type SummaryProps = Pick<RestoreDialogProps, 'savesCopy'> & {
-  summary: Extract<RestoreCheck, { ok: true }>['summary']
+/** None for the password step. */
+function descriptionOf(check: RestoreCheck | undefined, savesCopy: boolean) {
+  if (!check) {
+    return undefined
+  }
+  if (!check.ok) {
+    return `${refusals[check.refusal]} Nothing was changed.`
+  }
+  const replaces = 'Restore replaces everything in Money Tale with this file.'
+  const copy = `A safety copy of the data you have now is ${isDesktopApp ? 'saved in Downloads' : 'downloaded'} first.`
+  return savesCopy ? `${replaces} ${copy}` : replaces
 }
 
-function Summary({ summary, savesCopy }: SummaryProps) {
+function Summary({ summary }: { summary: Extract<RestoreCheck, { ok: true }>['summary'] }) {
   const { madeAt, transactions, wallets, lastTransaction } = summary
   return (
     <>
-      <Dialog.Description>
-        Restore replaces everything in Money Tale with this file.
-        {savesCopy &&
-          ` A safety copy of the data you have now is ${isDesktopApp ? 'saved in Downloads' : 'downloaded'} first.`}
-      </Dialog.Description>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         <dt className="text-muted">Made on</dt>
         <dd className="text-right">{dateTimeText(madeAt)}</dd>

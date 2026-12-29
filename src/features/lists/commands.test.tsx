@@ -6,10 +6,10 @@ import {
   useCommandStore,
   usableCommands,
 } from '@/shared/commands/commands'
+import { useMergeRequest } from '@/shared/panes/merge-request'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useListsCommands } from './commands'
 import { useChosenEntry } from './stores/chosen-entry'
-import { useMergeSelect } from './stores/merge-select'
 
 const route = vi.hoisted(() => ({ pathname: '/lists/people', navigate: vi.fn() }))
 const stored = vi.hoisted(() => ({ people: [] as unknown[] }))
@@ -78,7 +78,7 @@ beforeEach(() => {
   ]
   deletePerson.mockReset().mockResolvedValue({ id: 'mom', name: 'Mom' })
   useUndoStore.setState({ message: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
+  useMergeRequest.setState({ rowId: undefined, requests: 0 })
   useChosenEntry.setState({ chosen: undefined })
 })
 
@@ -131,7 +131,7 @@ it('opens the Merge into select of the chosen person with Merge person', () => {
   const command = find('Merge person')
   expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/lists' })
   command?.run()
-  expect(useMergeSelect.getState().entryId).toBe('wife')
+  expect(useMergeRequest.getState().rowId).toBe('wife')
 })
 
 it('deletes a person no transaction uses with Delete person, and offers Undo', async () => {
@@ -192,7 +192,7 @@ describe('on another tab', () => {
     cleanup()
 
     find('Merge event')?.run()
-    expect(useMergeSelect.getState().entryId).toBe('wed')
+    expect(useMergeRequest.getState().rowId).toBe('wed')
     cleanup()
 
     find('Delete event')?.run()

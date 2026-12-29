@@ -2,10 +2,10 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLiveQuery } from '@/db/use-live-query'
 import { useCommands, type Command } from '@/shared/commands/commands'
+import { requestMerge } from '@/shared/panes/merge-request'
 import { mergeChoices, whyNotDelete } from './logic/entries'
 import { useChosenEntry } from './stores/chosen-entry'
 import { listTabs, lists } from './utils/lists'
-import { openMergeSelect } from './utils/open-merge-select'
 
 const chosenEntryPanes = ['list', 'form']
 
@@ -63,7 +63,7 @@ export function useListsCommands() {
         shortcutPage: '/lists',
         panes: chosenEntryPanes,
         usable: hasMergeTarget,
-        run: () => openMergeSelect(chosen!.id),
+        run: () => requestMerge(chosen!.id),
       },
       {
         id: 'delete-entry',

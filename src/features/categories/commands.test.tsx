@@ -1,6 +1,7 @@
 import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useMergeRequest } from '@/shared/panes/merge-request'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import {
   allCommands,
@@ -12,7 +13,6 @@ import {
 import { CategoryTabs } from './components/category-tabs'
 import { useCategoryCommands } from './commands'
 import { useChosenCategory } from './stores/chosen-category'
-import { useMergeSelect } from './stores/merge-select'
 
 const route = vi.hoisted(() => ({ pathname: '/categories' }))
 const navigate = vi.hoisted(() => vi.fn())
@@ -53,7 +53,7 @@ beforeEach(() => {
   deleteCategory.mockReset().mockResolvedValue({ id: 'bread', name: 'Bread' })
   navigate.mockReset()
   useUndoStore.setState({ message: undefined })
-  useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 })
+  useMergeRequest.setState({ rowId: undefined, requests: 0 })
   useChosenCategory.setState({ tab: 'expense', chosen: undefined, newParent: undefined })
 })
 
@@ -204,7 +204,7 @@ it('opens the Merge into select of the chosen category with Merge category', () 
   const command = find('Merge category')
   expect(command).toMatchObject({ shortcut: 'prefix m', shortcutPage: '/categories' })
   command?.run()
-  expect(useMergeSelect.getState().categoryId).toBe('bread')
+  expect(useMergeRequest.getState().rowId).toBe('bread')
 })
 
 it('deletes the chosen category with Delete category, and offers Undo', async () => {

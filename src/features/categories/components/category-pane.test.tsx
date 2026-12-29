@@ -1,15 +1,13 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
+import { requestMerge } from '@/shared/panes/merge-request'
 import type { CategoryRow, TreeRow } from '../logic/category-tree'
-import { useMergeSelect } from '../stores/merge-select'
-import { openMergeSelect } from '../utils/open-merge-select'
 import { CategoryPane } from './category-pane'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 afterEach(cleanup)
-beforeEach(() => useMergeSelect.setState({ categoryId: undefined, focusRequest: 0 }))
 
 const food: TreeRow = {
   id: 'food',
@@ -256,12 +254,12 @@ describe('the pane of an archived category', () => {
   })
 })
 
-const withActions = (onMerge = vi.fn(), onDelete = vi.fn()) => (
+const withActions = (onMerge = vi.fn(), onDelete = vi.fn(), onSave = vi.fn()) => (
   <CategoryPane
     category={bread}
     categories={categories}
     kind="expense"
-    onSave={vi.fn()}
+    onSave={onSave}
     onArchive={vi.fn()}
     onMerge={onMerge}
     onDelete={onDelete}
@@ -312,18 +310,44 @@ describe('the actions under the form', () => {
 
   it('open the select when the palette asks, and focus it again when asked twice', () => {
     render(withActions())
-    act(() => openMergeSelect('bread'))
+    act(() => requestMerge('bread'))
     const select = screen.getByLabelText('Merge into')
     expect(hasFocus(select)).toBe(true)
 
     screen.getByRole('button', { name: 'Merge' }).focus()
-    act(() => openMergeSelect('bread'))
+    act(() => requestMerge('bread'))
     expect(hasFocus(select)).toBe(true)
   })
 
   it('keep the select closed for another category', () => {
     render(withActions())
-    act(() => openMergeSelect('home'))
+    act(() => requestMerge('home'))
     expect(screen.queryByLabelText('Merge into')).toBeNull()
+  })
+
+  it('leave a refusal of the form as it is while a target is picked', async () => {
+    const onSave = vi
+      .fn()
+      .mockRejectedValue(new NameTakenError('Another category here already has this name.'))
+    const user = userEvent.setup()
+    render(withActions(vi.fn(), vi.fn(), onSave))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Another category here already has this name.')
+
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    await user.type(screen.getByLabelText('Merge into'), 'Hom')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Merge into Home' })).toBeTruthy()
+    expect(screen.getByText('Another category here already has this name.')).toBeTruthy()
+  })
+
+  it('do not save the form with Enter in "Merge into", its popup closed', async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(withActions(vi.fn(), vi.fn(), onSave))
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onSave).not.toHaveBeenCalled()
   })
 })

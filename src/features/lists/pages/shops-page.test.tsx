@@ -1,10 +1,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useChosenEntry } from '../stores/chosen-entry'
-import { useMergeSelect } from '../stores/merge-select'
 import { ShopsPage } from './shops-page'
 import { pick } from '@/shared/ui/test-pick'
 
@@ -46,7 +45,6 @@ vi.mock('@/db/shops', () => ({
 
 beforeEach(() => {
   useChosenEntry.setState({ chosen: undefined })
-  useMergeSelect.setState({ entryId: undefined, focusRequest: 0 })
   useUndoStore.setState({ message: undefined })
   save.mockReset().mockResolvedValue(undefined)
   merge.mockReset()
@@ -114,4 +112,35 @@ it('does not offer Delete for a shop with transactions, and says why', async () 
 
   expect(within(pane()).queryByRole('button', { name: 'Delete' })).toBeNull()
   expect(within(pane()).getByText('Cannot be deleted while it has transactions.')).toBeTruthy()
+})
+
+const mergeButton = () => within(pane()).getByRole('button', { name: 'Merge' })
+const mergeField = () => within(pane()).queryByLabelText('Merge into')
+
+describe('"Merge into"', () => {
+  it('closes on Cancel and gives the focus to Merge', async () => {
+    const user = userEvent.setup()
+    render(<ShopsPage />)
+    await choose(user, 'shop:Beta')
+    await user.click(mergeButton())
+    expect(mergeField()).toHaveProperty('placeholder', 'Choose a shop')
+    await user.click(within(pane()).getByRole('button', { name: 'Cancel' }))
+
+    expect(mergeField()).toBeNull()
+    expect(mergeButton().matches(':focus')).toBe(true)
+  })
+
+  it('is closed when another row is chosen, and the arrows stay in the list', async () => {
+    const user = userEvent.setup()
+    render(<ShopsPage />)
+    await choose(user, 'shop:Beta')
+    await user.click(mergeButton())
+    await choose(user, 'shop:Alpha_one')
+    expect(mergeField()).toBeNull()
+
+    await user.keyboard('{ArrowDown}')
+    expect(within(pane()).getByLabelText('Name')).toHaveProperty('value', 'Beta')
+    expect(mergeField()).toBeNull()
+    expect(screen.getByRole('button', { name: /^shop:Beta/ }).matches(':focus')).toBe(true)
+  })
 })
