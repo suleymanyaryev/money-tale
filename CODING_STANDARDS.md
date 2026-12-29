@@ -30,6 +30,10 @@ The app runs in many tabs at once, and a tab has more lives than open and closed
 - a save that is still running when its row changes in another tab, or when its form is closed or another one is opened
 - what stays when all tabs are closed: the storage, the browser's history with its addresses, and downloaded files
 
+## Keys
+
+- A change to which keys a field takes or leaves is tested with the field inside its `Pane`. A key that the field leaves goes on to the pane, which may move the focus.
+
 ## Words in end-to-end tests
 
 - A change to a text on the screen searches `e2e` for the old words. A wait for a text to go passes at once when the text no longer exists, and the test then fails only now and then.

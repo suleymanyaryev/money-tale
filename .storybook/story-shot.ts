@@ -1,14 +1,16 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
-// pnpm story:shot <part of a story id> [width]
+// pnpm story:shot <part of a story id> [width] [folder of an earlier run]
 // Saves a light and a dark picture of every story whose id has that part, and prints their paths.
-const [part, width = '1280'] = process.argv.slice(2)
+// Dashes do not count. With the folder of an earlier run at the same width, it says of each picture
+// whether it is the same, differs or is new.
+const [part, width = '1280', earlier] = process.argv.slice(2)
 if (!part) {
   throw new Error('Give a part of a story id, such as quick-line--marked')
 }
@@ -36,13 +38,23 @@ const storybook = spawn(
   },
 )
 
+const withoutDashes = (id: string) => id.replaceAll('-', '')
+
+async function comparedWithEarlier(name: string, picture: Buffer) {
+  const before = await readFile(join(earlier!, name)).catch(() => undefined)
+  if (!before) {
+    return 'new'
+  }
+  return before.equals(picture) ? 'same' : 'differs'
+}
+
 async function storyIds() {
   for (let tries = 0; tries < 120; tries++) {
     const answer = await fetch(`${url}/index.json`).catch(() => undefined)
     if (answer?.ok) {
       const { entries } = (await answer.json()) as { entries: Record<string, { type: string }> }
       return Object.keys(entries).filter(
-        (id) => entries[id]!.type === 'story' && id.includes(part!),
+        (id) => entries[id]!.type === 'story' && withoutDashes(id).includes(withoutDashes(part!)),
       )
     }
     await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -52,6 +64,9 @@ async function storyIds() {
 
 try {
   const ids = await storyIds()
+  if (ids.length === 0) {
+    throw new Error(`No story id has “${part}”`)
+  }
   const folder = await mkdtemp(join(tmpdir(), 'story-shot-'))
   // Playwright's own Chromium is not installed here; the story tests use Chrome too.
   const browser = await chromium.launch({ channel: 'chrome' })
@@ -68,16 +83,14 @@ try {
           .__STORYBOOK_PREVIEW__
         return ['finished', 'errored'].includes(preview?.currentRender?.phase ?? '')
       })
-      const path = join(folder, `${id}-${theme}.png`)
-      await page.screenshot({ path })
-      console.log(path)
+      const name = `${id}-${theme}.png`
+      const path = join(folder, name)
+      const picture = await page.screenshot({ path })
+      console.log(earlier ? `${await comparedWithEarlier(name, picture)} ${path}` : path)
       await page.close()
     }
   }
   await browser.close()
-  if (ids.length === 0) {
-    console.log(`No story id has “${part}”`)
-  }
 } finally {
   storybook.kill()
 }
