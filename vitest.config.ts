@@ -38,6 +38,7 @@ export default defineConfig({
           environment: 'happy-dom',
           // In UTC the day of the device and the UTC day never differ. src/bun-test-setup.ts sets the same.
           env: { TZ: 'Asia/Ashgabat' },
+          setupFiles: ['./src/fixed-date.ts'],
           include: ['{src,scripts}/**/*.test.{ts,tsx}'],
           // More workers take more memory and are no faster.
           maxWorkers: 4,

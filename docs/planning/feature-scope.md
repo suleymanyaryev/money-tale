@@ -115,7 +115,7 @@ Rules:
 - A rate typed on a transaction stays when its date changes, also when it equals mine for that date. One from my list follows the new date. Clearing a typed rate takes mine for the date again, and so does moving the transaction to a wallet of another currency.
 - Saving an exchange transfer offers to make its rate the current one.
 - An original amount is never in the wallet's own currency. A wallet with the currency of a stored original amount is refused, also when it comes from a receipt header.
-- Reports convert each transaction with its own stored rate. The total of all wallet balances, and the debt totals, use today's rate.
+- Reports convert each transaction with its own stored rate. The total of all wallet balances, and the debt totals, use today's rate. The report's total at the end of a past month uses the rate valid on that day.
 
 ## Categories
 
@@ -543,27 +543,33 @@ Rules:
 
 Stories:
 
-- I can see income, expense and the difference for a period, beside the previous period.
-- I can group spending or income by one field and see a bar per row.
-- I can narrow a report with the same filters as the search.
-- I can open the transactions behind any row.
-- I can compare the two homes, or see what one home cost by category.
+- I can see at once how a month is going: what I spent and earned, what is left, and how that compares with my usual.
+- I can see where the current month will end at its pace.
+- I can see which categories took more or less than usual.
+- I can see how one category, item, shop, person or tag has moved over the last 12 months.
+- I can see which items and shops a category's money went to.
+- I can see what an event cost in total and by category.
+- I can see how much I have in all wallets and how it has moved.
+- I can open the transactions behind any category.
 
 Rules:
 
-- There is one report page. A report is a period, any of the search filters, one "group by" field, and a switch between expense (default) and income.
-- Group by is one of: category (default), item, person, event, tag, shop, wallet, month. Categories and items group by the parent, and a parent row opens to show its children.
-- The period opens on the current month, with a step to the previous and the next one. The other choices are a year, a custom date range and "all time". There is no week view and no group by day.
+- There is one report page, for a monthly review. A report is a **Report period** and any of the search filters except the two dates. It is kept in the address, and nothing is stored for it.
+- The report period opens on the current month, with a step to the previous and the next one. The other choices are a year and "all time". There is no week view and no custom date range.
 - A transaction counts in the month of its date. Amounts are not spread over a period.
-- The top shows income, expense and the difference. Corrections are a fourth line, shown only when there are any. The top always shows both sides, and group by month shows both.
-- Transfers and debt transactions are left out entirely. Fees count as expenses in Commission. A refund stays on the expense side and lowers it.
-- "To finish" lines with no category count under a row "No category". Grouping by item, person, event, tag or shop has a last row "None".
-- A transaction with several tags or people counts in full under each. Such rows can add up to more than the total, so they show no share of it, and the page says so.
-- Every total is in the main currency, each transaction converted with its own stored rate. The transaction list still shows each amount in its own currency.
-- Each total and row also shows the amount of the previous period of the same length. "All time" has none. There are no averages and no forecasts.
-- Group by item shows the total quantity of a row when all its lines share one comparable unit.
-- Charts: horizontal bars beside the rows; a bar per month for income and expense when grouped by month. No pie charts.
-- Reports are worked out from the transactions. Nothing is stored for them.
+- Transfers and debt transactions are left out entirely, also with one wallet filtered. Fees count as expenses in Commission.
+- The category kind decides the side. A refund stays on the expense side and lowers it, and an income taken back lowers the income. A "to finish" line with no category goes by its sign and counts under a row "No category".
+- Every number is in the main currency, each transaction converted with its own stored rate. The transaction list still shows each amount in its own currency. The report shows whole numbers; a chart point and a transaction show the exact amount.
+- A month is compared with its **Usual**: the average of the six months before it, a month with nothing counting as zero. With fewer months of data it uses those there are, and with none it shows no comparison. A month that is not over is compared with the usual up to the same day, and says so. In a shorter month that day is its last one.
+- A year is compared with the year before, and a year that is not over with the same span of the year before. "All time" has no comparison.
+- The top is a verdict of at most three sentences from fixed patterns: what was spent and earned and what is left, how the spending compares, and which categories took more or less. On the current month it leads with the forecast. It states facts and never judges: more than usual is red, less is green, and within 5% it says "about as usual". The last sentence names up to three categories on each side, largest difference first, and skips a difference smaller than 1% of the usual expense.
+- A card shows income, expense and the difference, each beside its comparison. Corrections are a fourth line, shown only when there are any, and are in none of the other numbers.
+- The forecast is shown only on the current month: what is spent so far plus what the rest of the month usually costs, taken from the same six months. It is for the whole expense, not per category.
+- "What I have" is the total of all wallets at the end of each month: the 12 months up to the shown one, the months of the shown year, or every month for "all time". Archived wallets count, debts do not. Each month's end is converted with the rate valid on that day. It is hidden while a filter is set.
+- The list shows the expense categories and, under its own heading, the income categories. Every category with an amount in the report period or in its comparison is listed. Parents are listed, and a parent opens to show its children. The order is by the size of the difference in money, and by amount where there is no comparison. Each row's bar is drawn against its own comparison, or against the largest row where there is none.
+- Choosing a category shows its months as bars with the usual across them, its items and its shops in the report period, and its transactions, which are exactly the ones that make up its amount. A list of items or shops whose only row would be "None" is left out. A parent shows the lines of all its children.
+- Choosing an item or a shop there adds it as a filter. The transactions are read-only, and opening one goes to it on the Transactions page.
+- Charts: a line for the forecast, an area for "what I have", bars for a category's months. A chart shows the exact amount of a point, and choosing a month in it moves the report there. No pie charts.
 
 ## Backup, restore and CSV export
 
@@ -776,7 +782,7 @@ None of these changes what version 1 stores; each only adds to it.
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |
 | Profiles | Unlocking with a passkey, locking after some idle minutes, adding or changing a password on an existing profile. |
 | Backup | Automatic backup to a chosen folder in the web app (the desktop app has it), a password on the file of a profile that has none, photos in the backup. |
-| Reports | Spreading an amount over its period, a chart of the total balance per month, saved reports, exporting a report, two group-by fields, AI analysis. |
+| Reports | Spreading an amount over its period, a custom date range, grouping by any field, a total quantity per item, saved reports, exporting a report, AI analysis. |
 | Wallets and rates | Wallet kinds, fetched rates. |
 | Products | Barcode, shop article number, a brand list. |
 | Debts | Due dates, reminders, interest, repayment schedules, separate loans per person. |

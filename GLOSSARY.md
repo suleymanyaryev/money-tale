@@ -219,6 +219,18 @@ _Avoid_: Default wallet, entering wallet
 One field and one value that a **Transaction** is searched by, such as the **Tag** home-ag or an amount of at least 50. Filters of different fields must all match, and of several in one field any may.
 _Avoid_: Condition, criterion, query
 
+**Report**:
+The review of income and expense over one **Report period**, in the **Main currency**, narrowed by any **Filters**. It is worked out from the **Transactions** and never stored.
+_Avoid_: Statistics, analytics, dashboard
+
+**Report period**:
+The dates a **Report** covers: one month, one year, or all time. It is not the **Period** of a transaction.
+_Avoid_: Period, range, date range
+
+**Usual**:
+What a month is compared with in a **Report**: the average of the six months before it, a month with nothing counting as zero. A year has no usual and is compared with the year before.
+_Avoid_: Average, baseline, normal, previous period
+
 **Selection**:
 The **Transactions** the user has picked in the list to change or delete together. A **Transfer** is in it whole, and the one transaction whose details are open is not a selection.
 _Avoid_: Marked transactions, bulk, batch

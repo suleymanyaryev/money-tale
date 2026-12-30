@@ -17,6 +17,7 @@ import { useItemsCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { exitProfile, useProfilesCommands, useProfileName } from '@/features/profiles'
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
+import { useReportsCommands } from '@/features/reports'
 import { useThemeCommands } from '@/features/theme'
 import {
   dropScans,
@@ -84,6 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   usePaneCommands()
   useWalletsCommands()
   useDebtsCommands()
+  useReportsCommands()
   useCategoriesCommands()
   useItemsCommands()
   useListsCommands()

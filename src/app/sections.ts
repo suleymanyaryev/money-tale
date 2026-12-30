@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   HandCoins,
   List,
   ListTree,
@@ -25,6 +26,7 @@ export const sections: Section[] = [
   { to: '/', title: 'Transactions', icon: List, shortcut: 'prefix t' },
   { to: '/wallets', title: 'Wallets', icon: Wallet, shortcut: 'prefix w' },
   { to: '/debts', title: 'Debts', icon: HandCoins, shortcut: 'prefix d' },
+  { to: '/reports', title: 'Reports', icon: ChartColumn, shortcut: 'prefix f' },
   { to: '/categories', title: 'Categories', icon: Tags, shortcut: 'prefix c' },
   { to: '/items', title: 'Items', icon: Package, shortcut: 'prefix i' },
   { to: '/lists', title: 'Lists', icon: ListTree, shortcut: 'prefix l', exact: false },

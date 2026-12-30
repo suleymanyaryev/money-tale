@@ -19,6 +19,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ### Added
 
+- Reports, on `Ctrl+B`, then `F`: a page that says in a few sentences what you spent, earned and have left in a month, and how that compares with your usual, the average of the six months before.
+- On the current month, Reports says about how much you will have spent by its end, with a chart.
+- Reports lists the categories by how far they are from their usual. Choosing one shows its last 12 months, its items, its shops and the transactions behind its amount.
+- Reports shows how much you have in all wallets, with a chart of the month ends.
+- A report can also cover a year, compared with the year before, or all time.
+- The filters of the search work in Reports too, for example to see what an event cost in total and by category.
 - Scan a receipt: `Ctrl+B`, then `F` on Transactions takes photos of receipts, HEIC too, and fills in the shop, the date, the total and a row for each line. You check them beside the photo, and `Cmd+Enter` (`Ctrl+Enter`) saves it all. Nothing is saved before that.
 - A line that the shop printed before gets the item, product, category, unit and size you gave it last time. A row to check says why, and `Option+M` (`Alt+M`) goes to the next one.
 - Several photos scan as one receipt each, or together as one long receipt.
@@ -28,6 +34,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ### Changed
 
+- "Forgive the rest" on Debts is now on `Ctrl+B`, then `G`. `F` opens Reports.
+- On narrow phones, the words in the navigation are a little smaller, to make room for Reports.
 - The date of a rate writes September like every other date in the app, for example "5 Sept 2026" in Chrome.
 - When the theme or the main currency in Settings cannot be saved, the message at the bottom says so, like for every other action.
 - Save dims while a wallet, a category, an item, a rate or an entry of the Lists page is being saved, and a second press does nothing.

@@ -33,6 +33,7 @@ vi.mock('@/features/categories', () => ({ useCategoriesCommands: () => {} }))
 vi.mock('@/features/currencies', () => ({ useCurrenciesCommands: () => {} }))
 vi.mock('@/features/debts', () => ({ useDebtsCommands: () => {} }))
 vi.mock('@/features/items', () => ({ useItemsCommands: () => {} }))
+vi.mock('@/features/reports', () => ({ useReportsCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
 const dropScans = vi.hoisted(() => vi.fn<() => void>())
@@ -132,6 +133,7 @@ const open = async (path: string) => {
       page('/items', () => <input aria-label="Typed" />),
       page('/wallets', () => <PageWithPanes entry={3} />),
       page('/debts'),
+      page('/reports'),
       page('/lists'),
       page('/lists/people', () => <PageWithPanes />),
     ]),
@@ -170,6 +172,27 @@ it('puts Debts after Wallets and opens it with its letter', async () => {
   await user.keyboard('{Control>}b{/Control}d')
   expect(router.state.location.pathname).toBe('/debts')
 })
+
+it('puts Reports after Debts, also on the phone', async () => {
+  await open('/')
+  const navigations = screen.getAllByRole('navigation', { name: 'Main' })
+  for (const navigation of navigations) {
+    const titles = within(navigation)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(titles.indexOf('Reports')).toBe(titles.indexOf('Debts') + 1)
+  }
+})
+
+it.each(['/', '/items', '/debts', '/lists/people'])(
+  'opens Reports from %s with its letter',
+  async (path) => {
+    const user = userEvent.setup()
+    const router = await open(path)
+    await user.keyboard('{Control>}b{/Control}f')
+    expect(router.state.location.pathname).toBe('/reports')
+  },
+)
 
 it('marks Lists current on a child route, in the sidebar and on the phone', async () => {
   await open('/lists/people')
@@ -494,6 +517,7 @@ describe('the folded sidebar', () => {
       'Transactions',
       'Wallets',
       'Debts',
+      'Reports',
       'Categories',
       'Items',
       'Lists',

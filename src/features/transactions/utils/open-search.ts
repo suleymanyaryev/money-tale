@@ -13,6 +13,9 @@ export function openSearch() {
   useSearchLine.setState({ focus: true, toList: false })
 }
 
+/** For a part that takes the keyboard itself: neither the line nor the matches may take it then. */
+export const keepKeyboardFromSearch = () => useSearchLine.setState({ focus: false, toList: false })
+
 /** The rows may still be those from before the last key, and Enter on one would open it. */
 export function leaveSearch() {
   focusListBox()
@@ -38,7 +41,7 @@ export function openAdvancedSearch() {
   if (useList.getState().searchFormOpen) {
     moveToPane(2)
   }
-  useSearchLine.setState({ focus: false, toList: false })
+  keepKeyboardFromSearch()
   useList.setState({ searchFormOpen: true, paneOpen: true })
 }
 

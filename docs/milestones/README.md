@@ -20,7 +20,7 @@ On GitHub, the milestone `v1` holds one issue per milestone here. The issues onl
 | 12.1 | [Receipt scanning](12-receipt-scanning.md) | A scan fills the grid |
 | 12.2 | [On-device receipt reading](12.2-on-device-receipt-reading.md) | The desktop app on a Mac reads a receipt with no connection and no key |
 | 13 | [Price history](13-price-history.md) | A page per item with its prices over time |
-| 14 | [Reports](14-reports.md) | The report page and its charts |
+| 14 | [Reports](14-reports.md) | The monthly review: a verdict, the usual, a forecast, the wallets over time |
 | 15 | [MoneyLover import](15-moneylover-import.md) | The whole old history |
 
 ## How the order was chosen

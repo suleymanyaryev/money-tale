@@ -188,3 +188,19 @@ it('leaves the words that are no text yet, when a form takes the text over', () 
   expect(withoutText('half /taxi price itme:', lists)).toBe('/taxi itme:')
   expect(withoutText('half price ', lists)).toBe('')
 })
+
+it('refuses the markers of the fields that a page leaves out, and reads the others', () => {
+  const line = 'from:2026-10 to:2026-10-15 period:2026-06 >50'
+  expect(readSearchLine(line, lists, true, ['from', 'to'])).toEqual({
+    filters: [
+      { field: 'period', value: '2026-06' },
+      { field: 'min', value: '50' },
+    ],
+    text: '',
+    unreadable: [
+      { word: 'from:2026-10', reason: '“from:” is not a filter.' },
+      { word: 'to:2026-10-15', reason: '“to:” is not a filter.' },
+    ],
+    left: 'from:2026-10 to:2026-10-15',
+  })
+})

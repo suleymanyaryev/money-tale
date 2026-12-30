@@ -55,6 +55,20 @@ export function formatAmount(minor: number, code: CurrencyCode) {
   return `${negative ? '−' : ''}${whole.toLocaleString('en-US')}.${fraction}`
 }
 
+/** Rounded to whole units with a half going away from zero, and with no sign on a nought. */
+export function formatWhole(minor: number, code: CurrencyCode) {
+  const whole = Math.round(Math.abs(minor) / 10 ** decimalsOf(code))
+  return `${minor < 0 && whole > 0 ? '−' : ''}${whole.toLocaleString('en-US')}`
+}
+
+/** In thousands or millions, such as `1.5K`, for the axis of a chart. */
+export function formatShort(minor: number, code: CurrencyCode) {
+  const short = (Math.abs(minor) / 10 ** decimalsOf(code)).toLocaleString('en-US', {
+    notation: 'compact',
+  })
+  return `${minor < 0 ? '−' : ''}${short}`
+}
+
 /** For a text field: what parseAmount reads back to the same amount. */
 export function editableAmount(minor: number, code: CurrencyCode) {
   const { negative, whole, fraction } = split(minor, code)

@@ -319,7 +319,7 @@ describe('the keyboard', () => {
         lastLetter('button', 'Settle'),
         lastLetter('button', 'Forgive the rest'),
         lastLetter('link', 'Open in People'),
-      ]).toEqual(['P', 'F', 'J'])
+      ]).toEqual(['P', 'G', 'J'])
       await user.keyboard('{Escape}')
     }
   })
@@ -606,7 +606,7 @@ describe('settling a debt', () => {
 const forgiveButtons = () => screen.getAllByRole('button', { name: 'Forgive the rest' })
 const forgiveForm = () => screen.queryByRole('form', { name: /^Forgive the rest/ })
 const forgiveField = (name: string) => within(forgiveForm()!).getByLabelText<HTMLInputElement>(name)
-const forgiveKey = '{Control>}b{/Control}f'
+const forgiveKey = '{Control>}b{/Control}g'
 
 describe('forgiving the rest', () => {
   it('opens under the balance it closes, with the keyboard in the category', async () => {

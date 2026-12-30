@@ -33,6 +33,9 @@ export const walletsQuery = db
   ])
   .orderBy('position')
 
+/** Without the balances, which take long over many transactions. */
+export const walletNamesQuery = db.selectFrom('wallets').select(['id', 'name']).orderBy('position')
+
 export const usedCurrenciesQuery = db.selectFrom('wallets').select('currency').distinct()
 
 /** One row, for `whyNotDelete`: whether a transaction and whether a receipt header has this wallet. */

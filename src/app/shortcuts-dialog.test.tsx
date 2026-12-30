@@ -154,6 +154,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
     'Ctrl+B T Go to Transactions',
     'Ctrl+B W Go to Wallets',
     'Ctrl+B D Go to Debts',
+    'Ctrl+B F Go to Reports',
     'Ctrl+B C Go to Categories',
     'Ctrl+B I Go to Items',
     'Ctrl+B L Go to Lists',
@@ -233,9 +234,10 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
   ],
   Debts: [
     'Ctrl+B P Settle debt',
-    'Ctrl+B F Forgive the rest',
+    'Ctrl+B G Forgive the rest',
     'Ctrl+B J Open the person in People',
   ],
+  Reports: ['Ctrl+B [ Reports: previous month or year', 'Ctrl+B ] Reports: next month or year'],
   Categories: [
     'Ctrl+B N New category',
     'Ctrl+B [ Categories: previous tab',
@@ -307,7 +309,16 @@ const panes = [
   'Add pane',
   'Quick line',
 ]
-const pages = ['Transactions', 'Wallets', 'Debts', 'Categories', 'Items', 'Lists', 'Settings']
+const pages = [
+  'Transactions',
+  'Wallets',
+  'Debts',
+  'Reports',
+  'Categories',
+  'Items',
+  'Lists',
+  'Settings',
+]
 const first = (name: string, names: string[]) => [name, ...names.filter((other) => other !== name)]
 
 it.each([

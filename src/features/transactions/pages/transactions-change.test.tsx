@@ -421,10 +421,10 @@ describe('changing the selection', () => {
   it('takes the date from the calendar, where Esc only closes it', async () => {
     const user = await openChange()
     await choose(user, 'Date')
-    await user.keyboard('2026-12-18{ArrowDown}')
+    await user.keyboard('2026-12-17{ArrowDown}')
     const calendar = await screen.findByRole('dialog', { name: 'Calendar' })
     const day = (name: RegExp) => within(calendar).getByRole('button', { name })
-    await waitFor(() => expect(hasFocus(day(/^18 Dec/))).toBe(true))
+    await waitFor(() => expect(hasFocus(day(/^17 Dec/))).toBe(true))
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     const input = within(selection()).getByLabelText('Date')

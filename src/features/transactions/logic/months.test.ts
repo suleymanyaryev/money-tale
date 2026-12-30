@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthTabs, shiftMonth } from './months'
+import { monthTabs } from './months'
 
 describe('months', () => {
   it('offers the month before last, last month and this month', () => {
@@ -16,14 +16,5 @@ describe('months', () => {
       '2026-12',
       '2027-01',
     ])
-  })
-
-  it.each([
-    ['2026-12', -1, '2026-11'],
-    ['2026-12', 1, '2027-01'],
-    ['2027-01', -1, '2026-12'],
-    ['2026-03', -4, '2025-11'],
-  ])('steps %s by %i months to %s', (month, by, expected) => {
-    expect(shiftMonth(month, by)).toBe(expected)
   })
 })

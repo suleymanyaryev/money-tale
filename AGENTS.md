@@ -5,7 +5,7 @@ An offline-first personal finance web app: React, Vite, TypeScript, PowerSync (l
 - Product rules: `docs/planning/feature-scope.md`. Planned tables: `docs/planning/data-model.md`. Milestone order: `docs/milestones/README.md`
 - Layouts: `docs/layouts/`. Colours and type: `docs/branding/tokens.css`
 - Tables: `src/db/schema.ts`
-- Code layout and import rules: `docs/architecture.md`
+- Code layout and import rules: `docs/architecture.md`. Where something lives: `docs/code-map.md`
 
 ## Architecture
 
@@ -53,7 +53,8 @@ Other commands:
 - `pnpm storybook`: starts Storybook.
 - `pnpm build && pnpm e2e`: in Chrome, only when a change needs a real browser.
 - `pnpm build && pnpm e2e:webkit`: the same tests in WebKit, the engine of Safari and the iPhone. Run it too when a change touches storage, tabs, backup or offline. With more than its 2 workers, tests time out.
-- `pnpm build && pnpm speed`: times the built app in Chrome with 20,000 transactions. Not part of `pnpm check`. Run it when finding, the total or the list changes, and with little else running.
+- `pnpm build && pnpm speed`: times the built app in Chrome with 20,000 transactions. Not part of `pnpm check`. Run it when finding, the total or the list changes, on mains power (it stops on battery) and with little else running.
+- `pnpm build && pnpm app:shot <address> [width]`: a light and a dark picture of a page of the built app with 20,000 transactions, such as `/lists`. Use it to look at a whole page.
 - `pnpm cpd`: reports copy-pasted code in `src`. It always exits 0 and is not part of `pnpm check`. Run it when asked.
 
 pnpm stays the package manager. Do not run `bun install` or `bun add`. Bun runs a package script before its own command of the same name, so type check with `bun check --no-script`: plain `bun check` runs the whole `pnpm check`.
@@ -62,7 +63,7 @@ Fix the cause of a failure. Do not change lint config without asking the user. D
 
 ## Tests
 
-Write many unit tests, some integration tests on real SQLite (`src/db/test-db.ts`), and few e2e tests. Use e2e only for what needs a real browser: offline, restart, updates, several tabs, and one main flow per milestone. Tests sit beside their code as `*.test.ts(x)`.
+Write many unit tests, some integration tests on real SQLite (`src/db/test-db.ts`), and few e2e tests. Use e2e only for what needs a real browser: offline, restart, updates, several tabs, and one main flow per milestone. Tests sit beside their code as `*.test.ts(x)`. Unit tests run on 18 December 2026 at noon (`src/fixed-date.ts`), unless they set a day of their own.
 
 ## Stories
 
@@ -102,7 +103,7 @@ Read `docs/agents/building-a-spec.md` before starting an implementer subagent.
 
 ### Grilling
 
-A grilling ends only after each acceptance criterion is walked through the settled decisions as one concrete scenario: what is typed, where the cursor is, what shows.
+A grilling ends only after each acceptance criterion is walked through the settled decisions as one concrete scenario: what is typed, where the cursor is, what shows. Before that, settle what these do on each new screen: a transaction dated after today, an archived row, a period that is empty or not over, no data before it, the browser's Back, phone width.
 
 ### Domain docs
 
