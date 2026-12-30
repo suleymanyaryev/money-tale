@@ -18,6 +18,10 @@ export const useList = create<{
   searchFormOpen: boolean
   /** Phone width: the pane is open over the list. */
   paneOpen: boolean
+  /** Below the desktop width: the tab of the photo shows in the place of the grid. */
+  photoOpen: boolean
+  /** Where the list was when the photo of a scan took its place. */
+  placeBeforeScan: { month: string; top: number } | undefined
 }>(() => ({
   month: undefined,
   chosen: undefined,
@@ -27,4 +31,6 @@ export const useList = create<{
   unfolded: {},
   searchFormOpen: false,
   paneOpen: false,
+  photoOpen: false,
+  placeBeforeScan: undefined,
 }))

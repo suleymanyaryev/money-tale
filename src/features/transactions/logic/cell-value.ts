@@ -113,6 +113,12 @@ export interface GridRow extends QuantityOrNone, PeriodOrNone, OriginalAmount {
   transfer?: Transfer
   /** Only the header of a receipt has one. */
   printedTotal?: number | null
+  /** A row or the header of a proposal, which changes only in its store until it is accepted. */
+  proposed?: boolean
+  /** Names that a scan proposed, which are made when it is accepted. Until then their ids stand in the fields above. */
+  newNames?: NewName[]
+  /** Why a proposed row needs a look, each a sentence. */
+  reasons?: string[]
 }
 
 /** What decides which words a row has in its More cell. */
@@ -302,9 +308,12 @@ function readShopName(typed: string, shops: NamedLists['shops']): CellReading {
   return { ok: true, change: { shopId: made.id, newNames: [made] } }
 }
 
+export const noAmountReason = 'a row needs an amount'
+
 function readAmount(typed: string, currency: CurrencyCode, row: RowValues): CellReading {
   if (!typed) {
-    return { ok: false, reason: 'a saved amount cannot be cleared' }
+    const reason = row.saved ? 'a saved amount cannot be cleared' : noAmountReason
+    return { ok: false, reason }
   }
   const read = isDebt(row) ? readSignedAmount : sumAmount
   const amount = read(typed, currency)
@@ -638,6 +647,16 @@ export function typedInMore(
   ) as CellChange
 }
 
+/** Of an item or a shop that a scan proposed. */
+const waitingName = ({ newNames }: Pick<GridRow, 'newNames'>, wantedId: string | null) =>
+  newNames?.find(({ id }) => id === wantedId)?.name
+
+/** The same, unless the list has the name by now. */
+export function nameToCreate(row: GridRow, wantedId: string | null, list: Named[]) {
+  const name = waitingName(row, wantedId)
+  return name === undefined || byName(list, name) ? undefined : name
+}
+
 /** What the cell holds, and what editing it starts from. */
 export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   if (isQuantityField(field)) {
@@ -646,7 +665,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
   switch (field) {
     case 'item': {
       const product = lists.products.find(({ id }) => id === row.productId)
-      return (product ?? lists.items.find(({ id }) => id === row.itemId))?.name ?? ''
+      const item = lists.items.find(({ id }) => id === row.itemId)
+      return (product ?? item)?.name ?? waitingName(row, row.itemId) ?? ''
     }
     case 'amount': {
       if (row.amount === null) {
@@ -676,7 +696,8 @@ export function cellText(row: GridRow, field: CellField, lists: NamedLists) {
       return shopText(row.shopId, lists.shops)
     }
     case 'shop name': {
-      return lists.shops.find(({ id }) => id === row.shopId)?.name ?? ''
+      const shop = lists.shops.find(({ id }) => id === row.shopId)
+      return shop?.name ?? waitingName(row, row.shopId) ?? ''
     }
     case 'date': {
       return row.date

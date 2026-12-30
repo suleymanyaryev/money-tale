@@ -3,6 +3,7 @@ import { useCommandStore } from '@/shared/commands/commands'
 import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import { highlighted, suggestionKey, type Suggestion } from '@/shared/suggestions/suggestions'
 import type { Named } from '@/shared/names/named'
+import { isAppEnter } from '../logic/is-app-enter'
 import { typedName, type CellEnd, type CellField } from '../logic/cell-value'
 import type { Folded } from '../logic/folded'
 import type { KeyPress } from '../logic/key-press'
@@ -138,7 +139,7 @@ export function CellEditor({
     if (!event.altKey && !event.metaKey && !event.ctrlKey) {
       event.stopPropagation()
     }
-    if (event.nativeEvent.isComposing) {
+    if (isAppEnter(event) || event.nativeEvent.isComposing) {
       return
     }
     const chosen = highlight === undefined ? undefined : suggestions[highlight]

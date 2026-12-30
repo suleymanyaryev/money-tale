@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import type { CategoryLook } from '../logic/category-looks'
@@ -14,6 +14,7 @@ import {
 import type { Folded } from '../logic/folded'
 import { gridKey } from '../logic/grid-keys'
 import { editableColumns } from '../logic/editable-columns'
+import type { ProposalWarnings } from '../logic/proposal-warnings'
 import { transferCells } from '../logic/transfer-cells'
 import type { RateList } from '@/shared/money/list-rate'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -23,10 +24,12 @@ import { useFolded } from '../hooks/use-folded'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { keepGridCell, startGridEdit } from '../utils/grid-cell-edit'
-import { endGridEdit, selectCell } from '../utils/grid-selection'
+import { endGridEdit, enteredGridId, selectCell } from '../utils/grid-selection'
 import { finishEdit } from '../utils/keep-edited-field'
 import { EnteredHead } from './entered-head'
 import { EnteredRow } from './entered-row'
+import { NoRows } from './no-rows'
+import { ProposalFoot } from './proposal-foot'
 import { TransferEnteredRow } from './transfer-entered-row'
 
 interface EnteredGridProps {
@@ -37,6 +40,8 @@ interface EnteredGridProps {
   walletId: string
   /** The rows are those of the open receipt. */
   onReceipt?: boolean
+  /** The rows are those of a proposal, which has this under them. */
+  proposed?: Pick<ProposalWarnings, 'discount' | 'unplaced'>
   /** Undefined until they are read, when nothing shows. */
   rows: GridRow[] | undefined
   looks: Map<string, CategoryLook>
@@ -49,11 +54,32 @@ interface EnteredGridProps {
   rates: RateList
 }
 
+/** Around a cell that the keys scroll to. */
+const keptInView = (proposed: boolean) =>
+  cn(
+    // The head, which would cover it.
+    '*:data-scroll-viewport:scroll-pt-8',
+    // The line under a proposed row.
+    proposed && '*:data-scroll-viewport:scroll-pb-10',
+  )
+
+/** No key goes past the last row, so with the cursor in it what is under the rows shows too. */
+function showFootAtLastRow({ target, currentTarget }: FocusEvent<HTMLTableElement>) {
+  const lastRow = [...currentTarget.querySelectorAll('[data-row]')].at(-1)
+  if (!lastRow?.contains(target)) {
+    return
+  }
+  currentTarget.nextElementSibling?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  // A long foot must not push the cell out.
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 export function EnteredGrid({
   today,
   date,
   walletId,
   onReceipt = false,
+  proposed,
   rows,
   looks,
   items,
@@ -108,16 +134,7 @@ export function EnteredGrid({
   }
 
   if (rows.length === 0) {
-    return (
-      <div className="grid content-center justify-items-center gap-1 py-10 text-center text-muted">
-        <b className="text-ink">
-          {onReceipt ? 'No lines on this receipt yet' : 'Nothing entered yet'}
-        </b>
-        <span>
-          Each line is saved when you press Enter, shows here, and lands in its day on the left.
-        </span>
-      </div>
-    )
+    return <NoRows onReceipt={onReceipt} proposed={proposed} />
   }
 
   const active = {
@@ -198,8 +215,7 @@ export function EnteredGrid({
     >
       <ScrollArea
         ref={watchWidth}
-        // As high as the head, which would cover a cell that the keys scroll to.
-        className="*:data-scroll-viewport:scroll-pt-8"
+        className={keptInView(proposed !== undefined)}
         contentClassName={cn(
           // Below the desktop width the table is wider than the pane, and its padding goes with it.
           'min-w-fit lg:@container lg:min-w-0',
@@ -207,9 +223,11 @@ export function EnteredGrid({
         )}
       >
         <table
+          id={enteredGridId}
           role="grid"
-          aria-label="Just entered"
+          aria-label={proposed ? 'Proposed rows' : 'Just entered'}
           onKeyDown={onKeyDown}
+          onFocus={proposed && showFootAtLastRow}
           className="w-full min-w-[900px] text-left lg:min-w-0 lg:text-[13px]"
         >
           <EnteredHead columns={columns} folded={folded} />
@@ -238,6 +256,7 @@ export function EnteredGrid({
             })}
           </tbody>
         </table>
+        {proposed && <ProposalFoot {...proposed} />}
       </ScrollArea>
       {reason && (
         <p role="status" className="px-5 pt-1 text-xs font-semibold text-danger">

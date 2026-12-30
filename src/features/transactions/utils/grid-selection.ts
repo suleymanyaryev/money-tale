@@ -1,3 +1,5 @@
+import { usePaneStore } from '@/shared/panes/pane-moves'
+import { isDesktop } from '@/shared/ui/use-desktop'
 import { slipFields } from '../logic/slip'
 import { useGrid } from '../stores/grid'
 import { unfoldOpenReceipt } from './fold-receipt'
@@ -11,6 +13,12 @@ export function selectCell(rowId: string, col: number) {
 export const clearSelection = () => useGrid.setState({ selected: undefined, editing: undefined })
 
 export const endGridEdit = () => useGrid.setState({ editing: undefined })
+
+/** Of the table in the add pane, whichever rows it shows. */
+export const enteredGridId = 'entered-grid'
+
+export const focusEditedCell = () =>
+  document.querySelector<HTMLElement>(`#${enteredGridId} input`)?.focus()
 
 export const topDateId = 'date-for-all'
 
@@ -28,7 +36,7 @@ export function focusFirstField() {
 }
 
 const gridRowIds = () =>
-  [...document.querySelectorAll<HTMLElement>('[aria-label="Just entered"] [data-row]')].map(
+  [...document.querySelectorAll<HTMLElement>(`#${enteredGridId} [data-row]`)].map(
     ({ dataset }) => dataset.row!,
   )
 
@@ -49,7 +57,23 @@ export function leaveSelectedRow({ rowId, col }: { rowId: string; col: number })
   }
 }
 
-export function focusEntered(pane: HTMLElement) {
-  const cell = pane.querySelector<HTMLElement>(':scope [aria-label="Just entered"] [tabindex="0"]')
-  ;(cell ?? pane.querySelector<HTMLElement>(firstField))?.focus()
+export const gridStop = () =>
+  document.querySelector<HTMLElement>(`#${enteredGridId} [tabindex="0"]`)
+
+export const stopScanId = 'stop-scan'
+
+export const focusEntered = () =>
+  (gridStop() ?? document.querySelector<HTMLElement>(`${firstField}, #${stopScanId}`))?.focus()
+
+/**
+ * False while the user is on another page, in another pane or in a dialog, where nothing may take the
+ * keyboard from them. Below the desktop width the photo of a running scan gives its place to the rows.
+ */
+export function hasAddPaneKeyboard() {
+  const focused = document.activeElement
+  const panes = ['add', 'quick line', ...(isDesktop() ? [] : ['photo'])]
+  return (
+    panes.includes(usePaneStore.getState().activeName ?? '') &&
+    (!focused || focused === document.body || focused.closest('[data-pane]') !== null)
+  )
 }

@@ -23,7 +23,8 @@ export function startGridEdit(
   lists: Lists,
 ) {
   const { rejected, folded } = useGrid.getState()
-  const refused = rejected[keptAs(row, field)]
+  const rejection = rejected[keptAs(row, field)]
+  const refused = rejection?.text === undefined ? undefined : rejection
   useGrid.setState({
     editing: typed ?? gridEditStart(row, field, lists),
     showedWallet: refused ? refused.showedWallet : walletWord(row.walletId, lists) !== '',

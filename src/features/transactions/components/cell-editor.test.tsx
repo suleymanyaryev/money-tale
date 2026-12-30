@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Pane } from '@/shared/panes/pane'
 import { composing } from '@/shared/ui/test-composing'
 import type { CellField } from '../logic/cell-value'
 import { CellEditor } from './cell-editor'
@@ -141,3 +142,28 @@ describe('a cell editor', () => {
     globalThis.removeEventListener('keydown', seen)
   })
 })
+
+it.each(['Meta', 'Control'])(
+  'leaves Enter with %s to the app, with the field and its text as they are',
+  async (modifier) => {
+    const user = userEvent.setup()
+    const onEnd = vi.fn()
+    const heard = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+    addEventListener('keydown', heard)
+    render(
+      <Pane number={2} start={() => {}}>
+        <CellEditor field="item" initial="" lists={lists} onEnd={onEnd} />
+      </Pane>,
+    )
+    // With a suggestion that Enter alone would take.
+    await user.keyboard(['bread{', modifier, '>}{Enter}{/', modifier, '}'].join(''))
+    removeEventListener('keydown', heard)
+
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+    expect(onEnd).not.toHaveBeenCalled()
+    expect(input.value).toBe('bread')
+    expect(input.matches(':focus')).toBe(true)
+    const enter = heard.mock.calls.findIndex(([event]) => event.key === 'Enter')
+    expect(heard.mock.results[enter]!.value).toBe(false)
+  },
+)

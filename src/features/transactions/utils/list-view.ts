@@ -1,8 +1,12 @@
 import { shiftMonth } from '../logic/months'
 import { useList } from '../stores/list'
 
-/** The month of what is being added, and no longer one browsed to. */
-export const showCurrentMonth = () => useList.setState({ month: undefined })
+/** The month of what is being added, and no longer one browsed to or left for a scan. */
+export const showCurrentMonth = () =>
+  useList.setState({ month: undefined, placeBeforeScan: undefined })
+
+/** The same for a proposal, which leaves the place of the list as it is until it is accepted. */
+export const showProposalMonth = () => useList.setState({ month: undefined })
 
 /** `shown` is the month in the list while the user has not browsed to another. */
 export const browseMonth = (by: number, shown: string) =>

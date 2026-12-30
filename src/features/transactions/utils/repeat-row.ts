@@ -4,6 +4,7 @@ import { useGrid } from '../stores/grid'
 import { addUnsaved } from './entered-actions'
 import { afterHeaderChanges } from './header-changes'
 import { finishEdit } from './keep-edited-field'
+import { proposedRow } from './proposal'
 
 /** Nothing for a row that is typed whole. A value being edited is kept first. If it is refused, it stays in its cell and no row is added. */
 export async function repeatRow(row: GridRow, onReceipt: boolean) {
@@ -17,7 +18,9 @@ export async function repeatRow(row: GridRow, onReceipt: boolean) {
   if (refused) {
     return
   }
-  const latest = { ...(await followed), ...(edited?.id === row.id && change) }
-  const rowId = addUnsaved({ ...repeated(latest, onReceipt), unitFilled: true })
+  const latest = row.proposed
+    ? (proposedRow(row.id) ?? row)
+    : { ...(await followed), ...(edited?.id === row.id && change) }
+  const rowId = addUnsaved({ ...repeated(latest, onReceipt), unitFilled: true }, latest.newNames)
   useGrid.setState({ selected: { rowId, col: gridFields.indexOf('qty') }, editing: '' })
 }

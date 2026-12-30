@@ -1,6 +1,9 @@
-import { moveToPane } from '@/shared/panes/pane-moves'
+import { moveToPane, startPaneOnceShown } from '@/shared/panes/pane-moves'
 import { useList } from '../stores/list'
+import { holdsAddPane, useScanQueue } from '../stores/scan-queue'
 import { useSearchLine } from '../stores/search-line'
+import { useSelection } from '../stores/selection'
+import { focusEntered } from './grid-selection'
 import { dropSelection } from './select-rows'
 
 export function showAddPane() {
@@ -13,10 +16,20 @@ export function showAddPane() {
     ...(!isOn && { month: undefined }),
     searchFormOpen: false,
     paneOpen: true,
+    photoOpen: false,
   })
 }
 
 export function openAdd() {
+  const { searchFormOpen, chosen } = useList.getState()
+  const isCovered = searchFormOpen || chosen !== undefined || useSelection.getState().ids.length > 0
   showAddPane()
-  moveToPane(3)
+  if (!holdsAddPane(useScanQueue.getState())) {
+    moveToPane(3)
+  } else if (isCovered) {
+    // What covers it is pane 2 as well, until the page is drawn again.
+    startPaneOnceShown(2)
+  } else {
+    focusEntered()
+  }
 }

@@ -22,14 +22,15 @@ import { useMainCurrency } from '@/features/currencies'
 import { walletsTotal } from '@/features/wallets'
 import { useToday } from '@/shared/date/use-today'
 import { cn } from '@/shared/lib/cn'
-import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { placeMessageHere } from '@/shared/undo/undo-store'
-import { AddPane } from '../components/add-pane'
 import { AdvancedSearchPane } from '../components/advanced-search-pane'
+import { FilesDialog } from '../components/files-dialog'
 import { BackToList } from '../components/back-to-list'
 import { ChosenPane } from '../components/chosen-pane'
+import { EnteringPlace } from '../components/entering-place'
 import { ListHeader } from '../components/list-header'
+import { ListPlace } from '../components/list-place'
 import { SearchLine } from '../components/search-line'
 import { SelectionBar } from '../components/selection-bar'
 import { SelectionPane } from '../components/selection-pane'
@@ -42,15 +43,17 @@ import { monthTabs } from '../logic/months'
 import { entryPane, rightPane } from '../logic/right-pane'
 import { useAddPaneSettings } from '../hooks/use-add-pane-settings'
 import { useForgetChosen } from '../hooks/use-forget-chosen'
+import { useListMonth } from '../hooks/use-list-month'
 import { useReceipts } from '../hooks/use-receipts'
 import { useSelected } from '../hooks/use-selected'
 import { useTransactionSearch } from '../hooks/use-transaction-search'
 import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useEntered } from '../stores/entered'
 import { useList } from '../stores/list'
+import { holdsAddPane, openProposal, useScanQueue } from '../stores/scan-queue'
 import { useSearchLine } from '../stores/search-line'
 import { leaveEnteringPlace } from '../utils/entering-visit'
-import { leaveSearch, startList } from '../utils/open-search'
+import { leaveSearch } from '../utils/open-search'
 
 export function TransactionsPage() {
   // Going to another page leaves the entering place.
@@ -72,10 +75,12 @@ export function TransactionsPage() {
   const main = useMainCurrency()
   const remembered = useAddPaneSettings()
   const openReceipt = useTransactions(openReceiptQuery)
-  const receipt = openReceipt?.[0]
+  const proposal = useScanQueue(openProposal)
+  const isScanning = useScanQueue(holdsAddPane)
+  // Another tab may open one while a scan has the add pane here.
+  const receipt = isScanning ? undefined : openReceipt?.[0]
   const date = remembered?.date ?? today
-  const enteringDate = receipt?.date ?? date
-  const listMonth = useList((state) => state.month)
+  const enteringDate = proposal?.header.date ?? receipt?.date ?? date
   const chosenId = useList((state) => state.chosen)
   const unfolded = useList((state) => state.unfolded)
   const searchFormOpen = useList((state) => state.searchFormOpen)
@@ -83,7 +88,7 @@ export function TransactionsPage() {
   const newSingleId = useEntered((state) => state.ids.at(-1))
   const newLineId = useEntered((state) => state.newLine)
   const newId = receipt ? newLineId : newSingleId
-  const month = listMonth ?? enteringDate.slice(0, 7)
+  const month = useListMonth(enteringDate)
   const shownWallet = wallets?.find(
     ({ id, archived }) => id === remembered?.listWalletId && !archived,
   )
@@ -151,6 +156,7 @@ export function TransactionsPage() {
 
   const active = wallets.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(active, remembered.walletId)
+  const top = walletId === undefined ? undefined : { date, walletId }
   const typedCategories = withPaths(categories)
   const looks = categoryLooks(typedCategories)
   const itemNames = new Map(items.map(({ id, name }) => [id, name]))
@@ -177,19 +183,14 @@ export function TransactionsPage() {
 
   return (
     // With nothing chosen to come back to, the day's entering starts in the quick line.
-    <Panes entry={searchHasKeyboard ? 1 : entryPane[shows]}>
+    <Panes entry={searchHasKeyboard ? 1 : entryPane(shows, isScanning)}>
       <div className="grid h-full lg:grid-cols-[330px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
         {/*
         The undo message sits under the list at laptop width, so it never covers the quick line.
         On a phone the list may be hidden, so there the place is fixed above the bottom bar.
       */}
         <div className="contents min-h-0 lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:border-r lg:border-edge lg:bg-sunk">
-          <Pane
-            number={1}
-            name="list"
-            start={startList}
-            className={cn('grid min-h-0', paneOpen && 'hidden lg:grid')}
-          >
+          <ListPlace adding={adding} top={top}>
             <TransactionsList
               header={
                 <ListHeader
@@ -245,10 +246,10 @@ export function TransactionsPage() {
               addingDate={chosen ? undefined : enteringDate}
               newId={chosen ? undefined : newId}
             />
-          </Pane>
+          </ListPlace>
           <div
             ref={placeMessageHere}
-            className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5"
+            className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5 lg:empty:pb-0"
           />
         </div>
         <section
@@ -258,27 +259,20 @@ export function TransactionsPage() {
           <div className="flex h-full flex-col">
             {adding && <BackToList onBack={() => void leaveEnteringPlace()} />}
             <div className="min-h-0 flex-1">
-              {walletId ? (
-                <AddPane
-                  wallets={wallets}
-                  categories={typedCategories}
-                  items={items}
-                  names={names}
-                  lastUsed={lastUsed}
-                  rates={rateList}
-                  looks={looks}
-                  date={date}
-                  walletId={walletId}
-                  receipt={receipt}
-                  today={today}
-                  text={remembered.text}
-                  adding={adding}
-                />
-              ) : (
-                <p className="grid h-full place-content-center text-muted">
-                  Add a wallet to enter transactions.
-                </p>
-              )}
+              <EnteringPlace
+                wallets={wallets}
+                categories={typedCategories}
+                items={items}
+                names={names}
+                lastUsed={lastUsed}
+                rates={rateList}
+                looks={looks}
+                top={top}
+                receipt={receipt}
+                today={today}
+                text={remembered.text}
+                adding={adding}
+              />
             </div>
           </div>
         </section>
@@ -314,6 +308,7 @@ export function TransactionsPage() {
           />
         )}
       </div>
+      <FilesDialog />
     </Panes>
   )
 }

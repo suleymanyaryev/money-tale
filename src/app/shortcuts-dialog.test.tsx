@@ -66,7 +66,7 @@ const open = async (path: string) => {
     createRoute({ getParentRoute: () => root, path: route, component })
   const router = createRouter({
     routeTree: root.addChildren([
-      page('/', () => <PageOfPanes names={['list', 'add', 'quick line']} />),
+      page('/', () => <PageOfPanes names={['list', 'add', 'quick line', 'photo']} />),
       page('/wallets', () => <PageOfPanes names={['list', 'form']} />),
       page('/items', () => null),
       page('/settings', SettingsPage),
@@ -173,6 +173,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
       'Ctrl+B Q Transactions to finish',
       'Ctrl+B N Add transactions',
       'Ctrl+B R Receipt: start',
+      'Ctrl+B F Scan a receipt',
       'Ctrl+B V List: choose the wallet',
       'Ctrl+B [ List: previous month',
       'Ctrl+B ] List: next month',
@@ -205,14 +206,18 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
     'Add pane': [
       'Alt R Add pane: empty row',
       'Alt A Add pane: repeat the last row',
+      'Alt M Next row to check',
       'Alt C Add pane: clear just entered',
       'Alt [ Add pane: date a day back',
       'Alt ] Add pane: date a day forward',
+      'Ctrl+B Z Scan: stop',
+      'Ctrl+B G Failed scan: scan again',
       'Ctrl+B K Receipt: continue',
       'Ctrl+B O Transaction: take out of the receipt',
       'Ctrl+B P Transaction: add to the open receipt',
       'Ctrl+B X Transaction: delete',
       'Ctrl+B X Just entered: delete the row',
+      'Ctrl Enter Accept the scan',
     ],
     'Quick line': ['Ctrl+B H Quick line: show or hide the examples'],
   },
@@ -292,7 +297,16 @@ it('lists every key under its heading, also those that cannot be used now', asyn
   expect(titles).toEqual(expect.arrayContaining(withKey.map(({ title }) => title)))
 })
 
-const panes = ['Page', 'List', 'Search form', 'Selection', 'Details', 'Add pane', 'Quick line']
+const panes = [
+  'Page',
+  'List',
+  'Photo',
+  'Search form',
+  'Selection',
+  'Details',
+  'Add pane',
+  'Quick line',
+]
 const pages = ['Transactions', 'Wallets', 'Debts', 'Categories', 'Items', 'Lists', 'Settings']
 const first = (name: string, names: string[]) => [name, ...names.filter((other) => other !== name)]
 
@@ -300,6 +314,7 @@ it.each([
   ['add', 'Add pane'],
   ['quick line', 'Quick line'],
   ['list', 'List'],
+  ['photo', 'Photo'],
 ])('starts with Transactions, and in it with the pane of the keyboard: %s', async (pane, under) => {
   await openDialog('/', pane)
 

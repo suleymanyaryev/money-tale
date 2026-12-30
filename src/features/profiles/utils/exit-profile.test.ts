@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setWaitForWrites } from '@/shared/profile/pending-writes'
 import { setTabProfile, tabProfile } from '@/shared/profile/tab-profile'
+import { setDropUnsavedWork } from '@/shared/profile/unsaved-work'
 import { exitProfile, tellTabsToExit } from './exit-profile'
 import { profileOfTab } from './open-profile'
 
@@ -64,6 +65,21 @@ it('is blank and without its key at once, and leaves once the writes still waiti
   await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce())
 })
 
+it.each([
+  ['this tab', exitProfile],
+  ['another tab', () => other.postMessage('real')],
+])('drops what the browser would ask about when %s exits, before it waits', async (_, exit) => {
+  const drop = vi.fn<() => void>()
+  const forget = setDropUnsavedWork(drop)
+  setWaitForWrites(() => new Promise(() => {}))
+
+  exit()
+
+  await vi.waitFor(() => expect(drop).toHaveBeenCalledOnce())
+  expect(assign).not.toHaveBeenCalled()
+  forget()
+})
+
 it('leaves after a few seconds also when a write never ends', async () => {
   vi.useFakeTimers()
   setWaitForWrites(() => new Promise(() => {}))
@@ -106,13 +122,17 @@ it.each([
   ['its profile was exited since', () => tellTabsToExit('real')],
   ['the tab has opened another profile since', () => setTabProfile(listed[1]!)],
 ])('starts over, blank, when Back brings back a page and %s', (_, meanwhile) => {
+  const drop = vi.fn<() => void>(() => expect(reload).not.toHaveBeenCalled())
+  const forget = setDropUnsavedWork(drop)
   putAway()
   meanwhile()
 
   bringBack()
 
   expect(document.body.hidden).toBe(true)
+  expect(drop).toHaveBeenCalledOnce()
   expect(reload).toHaveBeenCalledOnce()
+  forget()
 })
 
 it.each([

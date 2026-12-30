@@ -11,11 +11,12 @@ export const useGrid = create<{
   showedWallet: boolean
   /** What More held for want of columns when the edit began. */
   startedFolded: Folded
-  /** What was typed and could not be read, by `rowId:field`. It stays in its cell. */
+  /** What was typed and could not be read, by `rowId:field`. It stays in its cell. Accept refuses a value of a proposal here too. */
   rejected: Record<
     string,
     {
-      text: string
+      /** Missing when the value that the cell holds is refused. */
+      text?: string
       reason: string
       /** Both of the first edit that was refused. */
       showedWallet?: boolean

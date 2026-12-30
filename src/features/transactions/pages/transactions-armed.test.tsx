@@ -111,6 +111,7 @@ describe('the keys of the panes', () => {
       'Q Transactions to finish',
       'N Add transactions',
       'R Receipt: start',
+      'F Scan a receipt',
       'V List: choose the wallet',
       '[ List: previous month',
       '] List: next month',

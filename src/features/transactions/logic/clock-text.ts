@@ -1,0 +1,3 @@
+/** `1:05` for 65 seconds. */
+export const clockText = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`

@@ -62,6 +62,7 @@ const headings = ['General', 'Navigation', ...sections.map(({ title }) => title)
 const subheadings: { title: string; pane?: string }[] = [
   { title: 'Page' },
   { title: 'List', pane: 'list' },
+  { title: 'Photo', pane: 'photo' },
   { title: 'Search form', pane: 'advanced search' },
   { title: 'Selection', pane: 'selection' },
   { title: 'Details', pane: 'details' },

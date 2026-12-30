@@ -25,6 +25,7 @@ const enterDetails = vi.hoisted(() => vi.fn())
 vi.mock('./hooks/use-add-pane-settings', () => ({ useAddPaneSettings: () => remembered.value }))
 vi.mock('./utils/add-pane-settings', () => ({ stepDate }))
 vi.mock('./utils/edit-slip', () => ({ stepReceiptDate }))
+vi.mock('./utils/edit-proposal-header', () => ({ stepProposalDate: vi.fn() }))
 vi.mock('./utils/delete-transaction', () => ({ deleteCurrent, deleteSelectedRow }))
 vi.mock('./utils/details-selection', () => ({ enterDetails }))
 const open = vi.hoisted(() => ({
@@ -44,6 +45,7 @@ const rows = vi.hoisted(() => ({
 vi.mock('@/db/transaction-queries', () => ({ transactionsByIdsQuery: () => rows.query }))
 vi.mock('@/db/find', () => ({}))
 vi.mock('@/db/many-transactions', () => ({}))
+vi.mock('@/db/proposals', () => ({}))
 vi.mock('@/db/receipts', () => ({ openReceiptQuery: {} }))
 vi.mock('@/db/wallets', () => ({ walletsQuery: wallets.query }))
 vi.mock('@/db/use-live-query', () => ({
@@ -60,6 +62,8 @@ const repeatRow = vi.hoisted(() => vi.fn())
 const clearEntered = vi.hoisted(() => vi.fn())
 vi.mock('./utils/entered-actions', () => ({ addEmptyRow: vi.fn(), clearEntered }))
 vi.mock('./utils/repeat-row', () => ({ repeatRow }))
+vi.mock('./utils/run-scan', () => ({}))
+vi.mock('@/db/scanning-endpoint', () => ({ scanningEndpointQuery: {}, readEndpoint: () => ({}) }))
 const last = vi.hoisted(() => ({ row: undefined as { id: string } | undefined }))
 vi.mock('./hooks/use-last-row', () => ({ useLastRow: () => last.row }))
 const page = vi.hoisted(() => ({ pathname: '/' }))
@@ -236,7 +240,7 @@ describe('prefix x', () => {
   it('deletes the chosen transaction while the list or the details is active', () => {
     useList.setState({ chosen: 'a' })
     for (const pane of [1, 2]) {
-      usePaneStore.setState({ activeNumber: pane })
+      usePaneStore.setState({ activeNumber: pane, activeName: ['list', 'details'][pane - 1] })
       renderHook(() => useTransactionsCommands())
       expect(deleting().map(({ title }) => title)).toEqual(['Transaction: delete'])
       cleanup()
@@ -248,7 +252,7 @@ describe('prefix x', () => {
     [2, 'a', 'the open transaction in its details'],
   ])('in pane %s deletes %s, %s', (pane, id) => {
     useList.setState({ chosen: 'a', chosenHasLeft: true, focusedRow: 'b' })
-    usePaneStore.setState({ activeNumber: pane })
+    usePaneStore.setState({ activeNumber: pane, activeName: ['list', 'details'][pane - 1] })
     command('Transaction: delete').run()
     expect(deleteCurrent).toHaveBeenCalledExactlyOnceWith(id)
     command('Transaction: open the details').run()
@@ -257,6 +261,7 @@ describe('prefix x', () => {
 
   it('is not there in the list for a chosen transaction that has left it, with no row having the keyboard', () => {
     useList.setState({ chosen: 'a', chosenHasLeft: true })
+    usePaneStore.setState({ activeNumber: 1, activeName: 'list' })
     renderHook(() => useTransactionsCommands())
     expect(deleting()).toEqual([])
   })
@@ -411,7 +416,7 @@ describe('the keys of the page', () => {
         ({ shortcut, shortcutPage }) => shortcut?.startsWith('prefix') && shortcutPage === '/',
       )
       .map(({ shortcut }) => shortcut!.slice('prefix '.length))
-    expect(keys.join(' ')).toBe('y n r k o p v [ ] a x e x x z h g z h')
+    expect(keys.join(' ')).toBe('y n r f k o p v [ ] a x e x x z h g z h z g + -')
   })
 
   it('step the month with [ and ] from any pane', () => {

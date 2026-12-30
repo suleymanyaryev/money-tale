@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { CellField } from '../logic/cell-value'
+import { doubtText } from '../logic/row-reasons'
 import type { slipFields } from '../logic/slip'
 import { SlipField } from './slip-field'
 
@@ -9,6 +10,8 @@ interface SlipRowProps extends Pick<
   'row' | 'lists' | 'editorLists' | 'last' | 'onMove'
 > {
   slipField: (typeof slipFields)[number]
+  /** The reader of a scan was not sure of it. */
+  unsure: boolean
 }
 
 const looks: Partial<Record<CellField, { placeholder: string; className?: string }>> = {
@@ -23,14 +26,16 @@ const looks: Partial<Record<CellField, { placeholder: string; className?: string
   discount: { placeholder: '10% or total' },
 }
 
-export function SlipRow({ slipField, ...fieldProps }: SlipRowProps) {
+export function SlipRow({ slipField, unsure, ...fieldProps }: SlipRowProps) {
   const { field, id, label } = slipField
   const inCheck = 'inCheck' in slipField
   const isShop = field === 'shop name'
   return (
     <div
       className={cn(
-        'grid items-center gap-2 text-[13px] text-muted',
+        'grid items-center gap-x-2 gap-y-0.5 text-[13px] text-muted',
+        // The field beside it may have a doubt under it.
+        fieldProps.row.proposed && 'content-start',
         inCheck ? 'grid-cols-[84px_minmax(0,1fr)]' : '@md:grid-cols-[46px_minmax(0,1fr)]',
         !inCheck && !isShop && '@max-md:grid-cols-[62px_minmax(0,1fr)]',
         '@md:[&_input]:py-0.5',
@@ -48,6 +53,16 @@ export function SlipRow({ slipField, ...fieldProps }: SlipRowProps) {
         placeholder={looks[field]?.placeholder}
         className={cn(looks[field]?.className, inCheck && 'tabular-nums [&_input]:text-right')}
       />
+      {unsure && (
+        <p
+          className={cn(
+            'col-start-2 text-xs leading-tight text-caution',
+            isShop && '@max-md:col-start-1',
+          )}
+        >
+          {doubtText(label.toLowerCase())}
+        </p>
+      )}
     </div>
   )
 }
