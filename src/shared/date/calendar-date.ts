@@ -20,6 +20,13 @@ export function readCalendarDate(text: string) {
   return /^\d{4}-/.test(text) && calendarDate(moment) === text ? moment : undefined
 }
 
+/** The month `by` months later, both as `2026-12`. */
+export function shiftMonth(month: string, by: number) {
+  const [year, number] = month.split('-').map(Number) as [number, number]
+  const moved = new Date(year, number - 1 + by, 1)
+  return `${moved.getFullYear()}-${String(moved.getMonth() + 1).padStart(2, '0')}`
+}
+
 export const whyNotDate = (text: string) =>
   readCalendarDate(text) ? undefined : 'not a date, such as 2026-12-18'
 

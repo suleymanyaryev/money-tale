@@ -6,6 +6,8 @@ interface ListRowProps {
   chosen: boolean
   /** Whether it is the list's one Tab stop. */
   tabbable: boolean
+  /** Of a row with others under it: whether they are shown. */
+  expanded?: boolean
   onChoose: () => void
   onKeyDown?: (event: KeyboardEvent) => void
   /** Its height, padding and gap. */
@@ -14,11 +16,19 @@ interface ListRowProps {
 }
 
 /** The button of a row in the list of pane 1. */
-export function ListRow({ chosen, tabbable, onChoose, className, ...props }: ListRowProps) {
+export function ListRow({
+  chosen,
+  tabbable,
+  expanded,
+  onChoose,
+  className,
+  ...props
+}: ListRowProps) {
   return (
     <button
       type="button"
       aria-pressed={chosen}
+      aria-expanded={expanded}
       tabIndex={tabbable ? 0 : -1}
       onClick={(event) => {
         // Safari does not focus a button when it is clicked, and the arrows need the focus.

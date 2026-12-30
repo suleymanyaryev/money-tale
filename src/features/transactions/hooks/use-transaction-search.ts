@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { addFilters, startingFilters, type Filter, type FilterLists } from '../logic/filters'
-import { readSearchLine, withoutText } from '../logic/search-line'
+import { withoutText, withTypedText } from '../logic/search-line'
 import { useSearchLine } from '../stores/search-line'
 import { forgetStartedSearch, isInSearch } from '../utils/open-search'
 import { useFilters } from './use-filters'
@@ -14,9 +14,7 @@ export function useTransactionSearch(
 ) {
   const { filters, edit } = useFilters(lists, areListsRead)
   const draft = useSearchLine((state) => state.draft)
-  // Text applies while it is typed.
-  const { text } = readSearchLine(draft, lists, false)
-  const applied: Filter[] = text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
+  const applied = withTypedText(filters, draft, lists)
   const started = useSearchLine((state) => state.started)
   const starting = started ? [] : startingFilters(shownWalletId)
   const matches = useMatches(applied, areListsRead)

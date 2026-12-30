@@ -8,6 +8,7 @@ import {
   monthName,
   monthYearText,
   readCalendarDate,
+  shiftMonth,
   shortMonthName,
   shortMonthYearText,
   today,
@@ -78,6 +79,15 @@ describe('writing the month of a day', () => {
     expect(shortMonthYearText('2026-10-01')).toBe('Oct 2026')
     expect(shortMonthName('2026-10-01')).toBe('Oct')
   })
+})
+
+it.each([
+  ['2026-12', -1, '2026-11'],
+  ['2026-12', 1, '2027-01'],
+  ['2027-01', -1, '2026-12'],
+  ['2026-03', -4, '2025-11'],
+])('steps %s by %i months to %s', (month, by, expected) => {
+  expect(shiftMonth(month, by)).toBe(expected)
 })
 
 describe('reading a typed day', () => {

@@ -178,6 +178,11 @@ describe('filters in the URL', () => {
     ).toEqual([])
   })
 
+  it('leave out the fields that the page does not take', () => {
+    const params = { from: ['2026-10'], to: ['2026-10-15'], min: ['50'], category: ['c1'] }
+    expect(readFilters(params, ['from', 'to'])).toEqual([{ field: 'min', value: '50' }, taxi])
+  })
+
   it('leaves out what cannot be read', () => {
     expect(
       readFilters({ person: { id: 'p1' }, tag: [null, '', 't1'], text: '  ', toString: 'x' }),
