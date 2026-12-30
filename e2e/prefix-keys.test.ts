@@ -8,7 +8,6 @@ const loaded = {
   w: 'Opening balance',
   c: 'Fees & charges',
   l: 'No people yet',
-  s: 'Add a rate for:',
 }
 
 const pill = '.pointer-events-none.absolute.z-22'
@@ -134,6 +133,13 @@ test('arming the app moves nothing, cuts no key off and covers no pane number', 
     await expect(page.locator('main').getByText(text).first()).toBeVisible()
     await expectNothingMoves()
   }
+
+  await prefix(page, 's')
+  // Each of the three comes once the database has answered it.
+  await expect(page.getByText('Add a rate for:')).toBeVisible()
+  await expect(page.getByLabel('Reminder days')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Set up' })).toBeVisible()
+  await expectNothingMoves()
 
   await prefix(page, '/')
   await expect(page.getByLabel('Search', { exact: true })).toBeFocused()

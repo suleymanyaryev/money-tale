@@ -14,6 +14,16 @@ pnpm build      # production build in dist/
 pnpm preview    # serves the build, with offline support
 ```
 
+## Scan receipts
+
+A photo of a receipt becomes rows to check. An AI model reads it, at an endpoint and with a key of your own: the app has neither, and no server of ours is in between.
+
+Set the endpoint up in Settings, under "Receipt scanning": its API style (Anthropic's, or OpenAI's Chat Completions), its base URL and the key, then a model that reads images. Then "Scan a receipt" on the Transactions page asks for the photos. The web app reaches only an endpoint that answers calls from a browser; the desktop app also reaches the others.
+
+- A scan sends the photo and the names of your items, products, categories and shops. It sends no amount, person or note.
+- The key stays on the device and is in no backup. Only a profile with a password has it encrypted, so use a key with a low spend limit.
+- The photo is not kept once the scan is accepted or discarded.
+
 ## The desktop app
 
 The same app in a window of its own, for macOS. It needs Rust, which `mise install` gets in the version from `mise.toml`, and Xcode's command line tools (`xcode-select --install`).
@@ -29,6 +39,7 @@ The app is not signed and does not update itself. To keep it, copy it to Applica
 - Its data is in `~/Library/WebKit/com.suleymanyaryev.moneytale`, apart from the data of the web app. A backup file moves data from one to the other. The dev window keeps its own in `~/Library/WebKit/money-tale`.
 - Its automatic backups are in a folder for each profile, such as `Documents/MoneyTale/Main`, or in such a folder inside the one that the profile chose in Settings. Each holds one file for each day, the newest 30 of them, protected with the password when the profile has one. They are written for the open profile: ten minutes after the last change, on Exit and when the window closes. The dev window writes into `Documents/MoneyTale-dev`.
 - The safety copy that a restore makes first is in Downloads.
+- Scanning sends its requests from the app's core, to any HTTPS address and by plain HTTP to this computer, since the user types the address.
 
 ## Check it
 
