@@ -1,3 +1,4 @@
+import { copyFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
@@ -15,6 +16,16 @@ export default defineConfig(({ mode }) => ({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
+    // The licence of the HEIC decoder goes along with it, and the desktop app has no decoder.
+    // The linked address must end in `.txt`, so that a browser shows the file.
+    mode !== 'desktop' && {
+      name: 'libheif-licence',
+      apply: 'build',
+      writeBundle({ dir }) {
+        // The one at the top of the package lacks the text of the GPL.
+        copyFileSync('node_modules/libheif-js/libheif-wasm/LICENSE', `${dir}/libheif-licence.txt`)
+      },
+    },
     // The desktop app brings its files with it, so it has nothing to install or to update by itself.
     mode !== 'desktop' &&
       VitePWA({
@@ -42,7 +53,7 @@ export default defineConfig(({ mode }) => ({
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+          globPatterns: ['**/*.{js,mjs,css,html,txt,svg,png,woff2,wasm}'],
           // SQLite builds for storage modes we don't use (see src/db/database.ts).
           globIgnores: ['**/*wa-sqlite-async-*.wasm'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

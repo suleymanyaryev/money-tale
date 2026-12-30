@@ -18,6 +18,7 @@ vi.mock('@/features/currencies', () => ({
   MainCurrencySettings: () => <button type="button">Main currency</button>,
   RatesSettings: () => null,
 }))
+vi.mock('@/features/scanning', () => ({ ScanningSettings: () => null }))
 const build = vi.hoisted(() => ({ isDesktopApp: false }))
 vi.mock('@/shared/desktop/is-desktop-app', () => ({
   get isDesktopApp() {

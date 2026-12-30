@@ -8,11 +8,9 @@ import { assertAllExist, personLinks, tagLinks } from './links'
 import type { WriteTx } from './migrations'
 import { makeNewNames, type WithNewNames } from './new-names'
 import {
-  assertNamesExist,
-  changeHeaderLinks,
   difference,
-  insertReceipt,
   linkedIds,
+  openNewReceipt,
   readHeader,
   readSetting,
   removeIfEmpty,
@@ -214,22 +212,7 @@ async function placeAtEnd(tx: WriteTx) {
   }
 
   const { formerId: id = crypto.randomUUID(), ...header } = open
-  await assertNamesExist(tx, header)
-  const now = new Date().toISOString()
-  await insertReceipt(tx, {
-    id,
-    date: header.date,
-    wallet_id: header.walletId,
-    shop_id: header.shopId,
-    event_id: header.eventId,
-    note: header.note,
-    printed_total: header.printedTotal,
-    created_at: now,
-    updated_at: now,
-  })
-  await changeHeaderLinks(tx, 'receipt_people', 'person_id', id, difference([], header.personIds))
-  await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, difference([], header.tagIds))
-  await writeOpen(tx, { id })
+  await openNewReceipt(tx, id, header)
   return { place: { receiptId: id, position: 1 }, date: header.date, shopId: header.shopId }
 }
 

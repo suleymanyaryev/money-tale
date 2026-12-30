@@ -1,5 +1,13 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { DummyDriver, Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely'
+import {
+  DummyDriver,
+  Kysely,
+  SqliteAdapter,
+  SqliteIntrospector,
+  SqliteQueryCompiler,
+  type CompiledQuery,
+  type DatabaseConnection,
+} from 'kysely'
 import type { WriteTx } from './migrations'
 import { appSchema, type Database } from './schema'
 
@@ -110,6 +118,21 @@ function makeTx(sqlite: DatabaseSync) {
   return tx
 }
 
+/** The writes of the app go through `writeTransaction`, never through a query of `db`. */
+class ReadingDriver extends DummyDriver {
+  override acquireConnection() {
+    const connection: DatabaseConnection = {
+      executeQuery: async <R>({ sql, parameters }: CompiledQuery) => ({
+        rows: await latest!.getAll<R>(sql, [...parameters]),
+      }),
+      streamQuery: () => {
+        throw new Error('No query of the app is streamed.')
+      },
+    }
+    return Promise.resolve(connection)
+  }
+}
+
 let queue: Promise<unknown> = Promise.resolve()
 
 /** One at a time, and a failed one leaves nothing behind, as in the real database. */
@@ -173,11 +196,11 @@ export function databaseMock() {
       getAll: <T>(sql: string, params?: unknown[]) => latest!.getAll<T>(sql, params),
       onChangeWithCallback,
     },
-    // Compiles queries as the app does, without running them.
+    // Compiles queries as the app does, and runs those that only read.
     db: new Kysely<Database>({
       dialect: {
         createAdapter: () => new SqliteAdapter(),
-        createDriver: () => new DummyDriver(),
+        createDriver: () => new ReadingDriver(),
         createIntrospector: (db) => new SqliteIntrospector(db),
         createQueryCompiler: () => new SqliteQueryCompiler(),
       },

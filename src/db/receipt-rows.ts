@@ -87,7 +87,7 @@ export function difference(before: string[], after: string[]): Difference {
 }
 
 /** A link that stays keeps its row, so a sync sees nothing change for it. */
-export async function changeHeaderLinks(
+async function changeHeaderLinks(
   tx: WriteTx,
   table: 'receipt_people' | 'receipt_tags',
   column: 'person_id' | 'tag_id',
@@ -129,7 +129,7 @@ export async function writeHeader(
   await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, tags)
 }
 
-export const insertReceipt = (tx: WriteTx, row: Database['receipts']) =>
+const insertReceipt = (tx: WriteTx, row: Database['receipts']) =>
   tx.execute(
     'INSERT INTO receipts (id, date, wallet_id, shop_id, event_id, note, printed_total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
@@ -145,7 +145,7 @@ export const insertReceipt = (tx: WriteTx, row: Database['receipts']) =>
     ],
   )
 
-export async function assertNamesExist(tx: WriteTx, header: ReceiptHeader) {
+async function assertNamesExist(tx: WriteTx, header: ReceiptHeader) {
   await assertExists(tx, 'wallets', header.walletId, 'The wallet')
   if (header.shopId) {
     await assertExists(tx, 'shops', header.shopId, 'The shop')
@@ -155,6 +155,26 @@ export async function assertNamesExist(tx: WriteTx, header: ReceiptHeader) {
   }
   await assertAllExist(tx, personLinks, header.personIds)
   await assertAllExist(tx, tagLinks, header.tagIds)
+}
+
+/** Stores a receipt that has no row yet, for the lines that the same write gives it. */
+export async function openNewReceipt(tx: WriteTx, id: string, header: ReceiptHeader) {
+  await assertNamesExist(tx, header)
+  const now = new Date().toISOString()
+  await insertReceipt(tx, {
+    id,
+    date: header.date,
+    wallet_id: header.walletId,
+    shop_id: header.shopId,
+    event_id: header.eventId,
+    note: header.note,
+    printed_total: header.printedTotal,
+    created_at: now,
+    updated_at: now,
+  })
+  await changeHeaderLinks(tx, 'receipt_people', 'person_id', id, difference([], header.personIds))
+  await changeHeaderLinks(tx, 'receipt_tags', 'tag_id', id, difference([], header.tagIds))
+  await writeOpen(tx, { id })
 }
 
 /** A receipt that went with its last line, for undo. */

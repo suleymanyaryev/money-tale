@@ -69,11 +69,12 @@ export interface TransactionDraft {
 export const addTransaction = (draft: TransactionDraft & WithNewNames) =>
   powerSync.writeTransaction((tx) => insertTransaction(tx, draft))
 
-/** Adds inside a write that does more. `place` is the line's place in its receipt. */
+/** Adds inside a write that does more. `place` is the line's place in its receipt. Only a scan gives a printed text. */
 export async function insertTransaction(
   tx: WriteTx,
   given: TransactionDraft & WithNewNames,
   place?: Place,
+  printedText: string | null = null,
 ) {
   const draft = await makeNewNames(tx, given)
   if (!draft.date) {
@@ -146,6 +147,7 @@ export async function insertTransaction(
     original_amount: original.amount && sign * original.amount,
     original_currency: original.currency,
     transfer_id: null,
+    printed_text: printedText,
   }
   await insertRow(tx, row)
   if (!draft.unitFilled) {

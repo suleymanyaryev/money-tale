@@ -1,13 +1,7 @@
-import {
-  sql,
-  type Expression,
-  type ExpressionBuilder,
-  type InferResult,
-  type SqlBool,
-} from 'kysely'
+import { sql, type Expression, type ExpressionBuilder, type SqlBool } from 'kysely'
 import { currencies } from '@/shared/money/currencies'
 import { parseAmount } from '@/shared/money/money'
-import { db, powerSync } from './database'
+import { db } from './database'
 import { personLinks, tagLinks } from './links'
 import type { Database } from './schema'
 import { linkedColumn, refundSql } from './transaction-queries'
@@ -198,8 +192,4 @@ const csvRowsQuery = (filters: Filter[]) =>
     .orderBy('transactions.date', 'desc')
     .orderBy('transactions.created_at')
 
-export function readCsvRows(filters: Filter[]) {
-  const query = csvRowsQuery(filters)
-  const { sql: text, parameters } = query.compile()
-  return powerSync.getAll<InferResult<typeof query>[number]>(text, [...parameters])
-}
+export const readCsvRows = (filters: Filter[]) => csvRowsQuery(filters).execute()

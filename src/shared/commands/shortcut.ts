@@ -2,7 +2,7 @@ type CharOf<Text extends string> = Text extends `${infer First}${infer Rest}`
   ? First | CharOf<Rest>
   : never
 type Key =
-  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/\\?'>
+  | CharOf<'abcdefghijklmnopqrstuvwxyz0123456789[]/\\?+-'>
   | 'enter'
   | 'escape'
   | 'tab'
@@ -34,6 +34,10 @@ function pressedKey({ key, code, shiftKey }: KeyInput) {
   // French AZERTY types it on the key of M, and Dvorak on the key of the left bracket.
   if (key === '?') {
     return key
+  }
+  // Without Shift, the key of the plus types an equals sign, as on the browser's own zoom keys.
+  if (key === '=') {
+    return '+'
   }
   const bracket = { BracketLeft: '[', BracketRight: ']' }[code]
   if (bracket) {

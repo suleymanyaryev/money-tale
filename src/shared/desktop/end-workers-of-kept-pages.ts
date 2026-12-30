@@ -1,3 +1,5 @@
+import { dropUnsavedWork } from '../profile/unsaved-work'
+
 /**
  * Call it before any worker is made. WebKit can keep a page that is left, for Back, with its
  * database worker, which holds the files: the page that follows then never gets past "Opening your
@@ -22,9 +24,11 @@ export function endWorkersOfKeptPages() {
     }
   })
   addEventListener('pageshow', ({ persisted }) => {
-    if (persisted) {
-      // Without its workers it can do nothing.
-      location.reload()
+    if (!persisted) {
+      return
     }
+    // Without its workers it can do nothing.
+    dropUnsavedWork()
+    location.reload()
   })
 }

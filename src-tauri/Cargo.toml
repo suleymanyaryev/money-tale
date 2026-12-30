@@ -8,7 +8,16 @@ publish = false
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+# For `generate_context!`, which writes the plugins' settings of `tauri.conf.json` with it.
+serde_json = "1"
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = { version = "2.9.0", features = [] }
 tauri-plugin-fs = { version = "2.8.0", features = [] }
+# Its default features without `cookies`, which would keep cookies in a file.
+tauri-plugin-http = { version = "2.10.0", default-features = false, features = [
+    "rustls-tls",
+    "http2",
+    "charset",
+    "system-proxy",
+] }
 tauri-plugin-persisted-scope = { version = "2.5.0", features = [] }

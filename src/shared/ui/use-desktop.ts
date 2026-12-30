@@ -9,4 +9,7 @@ function subscribe(onChange: () => void) {
   return () => width.removeEventListener('change', onChange)
 }
 
-export const useDesktop = () => useSyncExternalStore(subscribe, () => matchMedia(query).matches)
+/** For code outside a component. */
+export const isDesktop = () => matchMedia(query).matches
+
+export const useDesktop = () => useSyncExternalStore(subscribe, isDesktop)

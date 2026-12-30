@@ -25,6 +25,13 @@ describe('matchesShortcut', () => {
     expect(matchesShortcut(press('[', 'BracketLeft', { altKey: true }), 'alt+]')).toBe(false)
   })
 
+  it('reads the plus also without Shift, where its key types an equals sign', () => {
+    expect(matchesShortcut(press('=', 'Equal'), '+')).toBe(true)
+    expect(matchesShortcut(press('+', 'Equal', { shiftKey: true }), '+')).toBe(true)
+    expect(matchesShortcut(press('-', 'Minus'), '-')).toBe(true)
+    expect(shortcutLabel('prefix +')).toMatch(/ \+$/)
+  })
+
   it('accepts either Cmd or Ctrl for mod shortcuts', () => {
     expect(matchesShortcut(press('k', 'KeyK', { metaKey: true }), 'mod+k')).toBe(true)
     expect(matchesShortcut(press('k', 'KeyK', { ctrlKey: true }), 'mod+k')).toBe(true)

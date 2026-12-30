@@ -1,7 +1,9 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useHoldShortcuts } from '@/shared/commands/commands'
-import { giveKeyboardBack } from '@/shared/panes/pane-moves'
+import { cn } from '@/shared/lib/cn'
+import { keepTabInside } from '@/shared/panes/keep-tab-inside'
+import { giveKeyboardBack, usePaneStore } from '@/shared/panes/pane-moves'
 import { ScrollArea } from './scroll-area'
 
 interface DialogProps {
@@ -9,6 +11,8 @@ interface DialogProps {
   description?: ReactNode
   /** The buttons. */
   footer: ReactNode
+  /** For steps or fields side by side. On a phone it fills the screen. */
+  wide?: boolean
   children?: ReactNode
   /** Escape or a click outside. It stays open until its parent stops rendering it. */
   onClose: () => void
@@ -26,6 +30,7 @@ export function Dialog({
   title,
   description,
   footer,
+  wide,
   children,
   onClose,
   initialFocus,
@@ -45,7 +50,8 @@ export function Dialog({
       openedFrom.isConnected
     ) {
       openedFrom.focus()
-    } else {
+    } else if (usePaneStore.getState().pending === undefined) {
+      // Else a pane that is about to show takes it.
       giveKeyboardBack()
     }
     return false
@@ -58,13 +64,20 @@ export function Dialog({
         <BaseDialog.Popup
           initialFocus={initialFocus === 'content' ? contentRef : initialFocus}
           finalFocus={finalFocus ?? giveBack}
-          className="fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page"
+          // React sends a key on to the pane that mounts the dialog, which would move the keyboard.
+          onKeyDown={keepTabInside}
+          className={cn(
+            'fixed inset-x-4 top-[10dvh] z-50 mx-auto flex max-h-[80dvh] max-w-md flex-col overflow-hidden rounded-xl border border-field bg-page',
+            wide &&
+              'top-[6dvh] max-h-[88dvh] max-w-2xl max-sm:inset-0 max-sm:max-h-none max-sm:rounded-none max-sm:border-0',
+          )}
         >
           <ScrollArea>
             <div
               ref={contentRef}
               tabIndex={initialFocus === 'content' ? -1 : undefined}
-              className="grid gap-3 p-4 outline-none"
+              // The browser does not know that the buttons cover the foot of what scrolls.
+              className="grid gap-3 p-4 outline-none **:scroll-mb-20"
             >
               <div className="grid gap-1">
                 <BaseDialog.Title className="text-lg font-bold wrap-anywhere">

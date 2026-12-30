@@ -67,6 +67,7 @@ export const appSchema = new Schema({
    * `quantity` and `size_quantity` are whole thousandths. A size is what is inside one counted unit.
    * `period_start` and `period_end` are months as `2026-10`: both or neither, and equal for one month.
    * `transfer_id` is shared by the rows of one transfer. No table is behind it.
+   * `printed_text` is what the paper prints for the line, only when a scan read it.
    */
   local_transactions: local(
     'transactions',
@@ -97,6 +98,7 @@ export const appSchema = new Schema({
       original_currency: column.text,
       transfer_id: column.text,
       rate_typed: column.integer,
+      printed_text: column.text,
     },
     {
       date: ['date'],
@@ -272,6 +274,7 @@ export interface Database {
     original_currency: CurrencyCode | null
     transfer_id: string | null
     rate_typed: number | null
+    printed_text: string | null
   }
   items: {
     id: string
