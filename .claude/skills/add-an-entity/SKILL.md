@@ -3,7 +3,7 @@ name: add-an-entity
 description: Add an entity to `src/db`. Use when adding a table with its queries and writes, or a merge or a name check to one, for the reference module to copy and the tests it needs.
 ---
 
-1. **Read** "Where SQL lives" and "Failed writes" in `docs/architecture.md`, and "Data" in `AGENTS.md`.
+1. **Read** "Where SQL lives" and "Failed writes" in `docs/architecture.md`, "`src/db`" in `docs/code-map.md`, and "Data" in `AGENTS.md`.
 
 2. **Copy the reference**, `src/db/named-lists.ts` with `src/db/named-lists.test.ts`, and `src/db/people.ts` with `people.test.ts` for an entity built on it. A name that transactions point at is a `NamedList`. Any other entity takes these from it:
    - A name is checked with `checkedName`, on adding and on saving.

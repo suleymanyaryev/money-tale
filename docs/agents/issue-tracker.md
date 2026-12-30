@@ -13,6 +13,7 @@ The exception is the GitHub milestone `v1`, with one issue per file in `docs/mil
 - Triage state is recorded as a `Status:` line near the top of each issue file
 - Each acceptance criterion, also one that says "as today" or "unchanged", is walked through the code as it is today before the ticket is saved; one whose starting state cannot happen is rewritten
 - For a criterion that says "every", "all" or "no", search the code first, SQL too. Each hit is changed by a ticket or named there as staying
+- Before the tickets are saved, each user story and each sentence of the spec's "Implementation Decisions" is matched to a criterion of a ticket, or named under "Out of Scope". One that applies to several parts ("a chart …") is a criterion of each part's ticket
 - A ticket that adds a lint rule holds its selector, files and message, so approving the tickets approves the rule
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
@@ -32,7 +33,7 @@ Read the file at the referenced path. The user will normally pass the path or th
 
 Set `Status: resolved`, tick the acceptance criteria that hold, and say what was built under an `## Answer` heading.
 
-Tickets built in parallel do not see each other's code. After the last merge, check every criterion that says "every", "all" or "no" again, against the whole merged branch, before resolving its ticket.
+Tickets built in parallel do not see each other's code. After the last merge, check every criterion that says "every", "all" or "no" again, against the whole merged branch, before resolving its ticket. A box of a milestone is ticked after its whole sentence was followed in the code, for each part it covers, not from the answers of the tickets.
 
 ## Wayfinding operations
 
