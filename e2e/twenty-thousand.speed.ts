@@ -151,6 +151,57 @@ test('a plain month', async ({ page }) => {
   await expect(matches(page)).toBeHidden()
 })
 
+const verdict = (page: Page) => page.getByRole('region', { name: 'Verdict' })
+
+/** The span is chosen with the arrow keys, as one of three radio buttons. */
+async function changeSpan(page: Page, from: string, key: 'ArrowLeft' | 'ArrowRight') {
+  await page.getByRole('radio', { name: from, exact: true }).focus()
+  return timed(page, () => page.keyboard.press(key))
+}
+
+async function openReports(page: Page) {
+  // The reads of the Transactions page, about two seconds long, are over once it has its list.
+  await expect(list(page).getByRole('button').first()).toBeVisible()
+  await page.waitForTimeout(1000)
+  const time = await timed(page, () => prefix(page, 'f'))
+  await expect(verdict(page)).toContainText('On the way to about')
+  return time
+}
+
+test('a report', async ({ page, app }) => {
+  await repeat('Open Reports for the first time, with its code', async () => {
+    await page.goto(app.url)
+    return openReports(page)
+  })
+  await repeat('Open Reports', async () => {
+    await prefix(page, 't')
+    return openReports(page)
+  })
+
+  await prefix(page, 'f')
+  await expect(verdict(page)).toContainText('On the way to about')
+  let back = false
+  const step = () => {
+    back = !back
+    return timed(page, () => prefix(page, back ? '[' : ']'))
+  }
+  await repeat('Step a month', step)
+  const categories = page.getByRole('region', { name: 'Categories' }).getByRole('listitem')
+  await categories.first().getByRole('button', { pressed: false }).first().click()
+  await expect(page.getByRole('region', { name: 'Category', exact: true })).toBeVisible()
+  await page.waitForTimeout(1000)
+  await repeat('Step a month with a category open', step)
+
+  await changeSpan(page, 'Month', 'ArrowRight')
+  let isAll = false
+  await repeat('Change between Year and All time with a category open', () => {
+    isAll = !isAll
+    return isAll
+      ? changeSpan(page, 'Year', 'ArrowRight')
+      : changeSpan(page, 'All time', 'ArrowLeft')
+  })
+})
+
 const matches = (page: Page) => list(page).getByText(/ match(es)?$/)
 
 async function clearSearch(page: Page) {

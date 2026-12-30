@@ -6,6 +6,7 @@ import { continueWithTmt, expect, test } from './server'
 const loaded = {
   t: 'No transactions this month.',
   w: 'Opening balance',
+  f: 'So far you spent',
   c: 'Fees & charges',
   l: 'No people yet',
   s: 'Add a rate for:',
