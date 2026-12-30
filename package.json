@@ -17,6 +17,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "story:shot": "bun .storybook/story-shot.ts",
+    "app:shot": "bun e2e/app-shot.ts",
     "typecheck": "bun check --no-script",
     "lint": "eslint . --max-warnings 0 && bun fmt --check .",
     "format": "bun fmt",

@@ -26,7 +26,7 @@ export interface AppServer {
   stop(): Promise<void>
 }
 
-async function startServer(): Promise<AppServer> {
+export async function startServer(): Promise<AppServer> {
   let version = 1
   let caching = 'no-store'
   const serve = async (request: IncomingMessage, response: ServerResponse) => {

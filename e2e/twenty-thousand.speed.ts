@@ -1,46 +1,12 @@
 /* The waits are part of the measuring: the pace of typing, and a page left alone until it is quiet. */
 /* eslint-disable playwright/no-wait-for-timeout, sonarjs/no-fixed-wait-in-tests */
-/* What `evaluate` takes runs in the page, which has the globals of a browser. */
-/* eslint-disable unicorn/isolated-functions */
-import { writeFile, readFile } from 'node:fs/promises'
 import { loadavg } from 'node:os'
 import type { Page } from '@playwright/test'
+import { openFilledApp } from './filled-app'
 import { prefix } from './keys'
-import { continueWithTmt, expect, test } from './server'
-import { fillDatabase } from './speed-data'
+import { expect, test } from './server'
 
 const repeats = Number(process.env.REPEATS ?? 15)
-
-interface ProfileList {
-  profiles: { file: string }[]
-}
-
-/** The database is a plain file, and no page of the app may have it open. */
-async function fill(page: Page, url: string, path: string) {
-  await page.goto(`${url}/icons/app-icon-rounded-192.png`)
-  const file = await page.evaluate(
-    () => (JSON.parse(localStorage.getItem('profiles')!) as ProfileList).profiles[0]!.file,
-  )
-  const made = await page.evaluate(async (name) => {
-    const root = await navigator.storage.getDirectory()
-    const handle = await root.getFileHandle(name)
-    const stored = await handle.getFile()
-    return [...new Uint8Array(await stored.arrayBuffer())]
-  }, file)
-  await writeFile(path, Buffer.from(made))
-  const database = fillDatabase(path, new Date().toLocaleDateString('en-CA'))
-  database.close()
-  const filled = await readFile(path, 'base64')
-  await page.evaluate(
-    async ({ name, filled }) => {
-      const root = await navigator.storage.getDirectory()
-      const handle = await root.getFileHandle(name)
-      const content = await fetch(`data:;base64,${filled}`)
-      await content.body!.pipeTo(await handle.createWritable())
-    },
-    { name: file, filled },
-  )
-}
 
 const list = (page: Page) => page.getByRole('region', { name: 'Transactions', exact: true })
 
@@ -105,10 +71,7 @@ async function repeat(name: string | (() => string), once: () => Promise<number>
 
 test.beforeEach(async ({ page, app }, info) => {
   lines.length = 0
-  await page.goto(app.url)
-  await continueWithTmt(page)
-  await fill(page, app.url, info.outputPath('filled.db'))
-  await page.goto(app.url)
+  await openFilledApp(page, app.url, info.outputPath('filled.db'))
   await expect(list(page).getByRole('button').first()).toBeVisible()
   await page.waitForTimeout(2000)
 })
