@@ -9,6 +9,7 @@ The exception is the GitHub milestone `v1`, with one issue per file in `docs/mil
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
+- A spec and a ticket start with a few lines for people, written as `docs/agents/writing-for-people.md` says: what will change and why. The rest is for agents and can be as exact as the work needs
 - Triage state is recorded as a `Status:` line near the top of each issue file
 - Each acceptance criterion, also one that says "as today" or "unchanged", is walked through the code as it is today before the ticket is saved; one whose starting state cannot happen is rewritten
 - For a criterion that says "every", "all" or "no", search the code first, SQL too. Each hit is changed by a ticket or named there as staying
