@@ -107,6 +107,14 @@ _Avoid_: Receipt form, header panel
 Reading a photo of a paper receipt into proposed transactions, which the user checks and saves in the same grid as typed ones.
 _Avoid_: Import (that is bringing in data from another app), OCR, parse
 
+**Proposal**:
+The receipt and rows a **Scan** made, shown in the grid and not yet saved. Accepting it saves all of it at once; discarding it leaves nothing.
+_Avoid_: Draft, preview, scan result
+
+**Scanning endpoint**:
+The AI service a **Scan** sends its photos to, which the user sets up with their own key. It is a **Device setting**, and there is one at a time.
+_Avoid_: Provider, AI settings, model (that is one part of it)
+
 **Import**:
 Bringing the history from another app's file into Money Tale as ordinary transactions. Each imported transaction remembers the import that made it, so one import can be removed whole.
 _Avoid_: Migration, sync, restore
