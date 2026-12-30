@@ -49,11 +49,11 @@ const find = (name: string) => {
 }
 const forgiveCommand = () => find('Forgive the rest')
 
-it('forgives the first balance of the chosen person on the f key', () => {
+it('forgives the first balance of the chosen person on the g key', () => {
   useChosenPerson.setState({ chosen: 'guests' })
   const command = forgiveCommand()
   expect(command).toMatchObject({
-    shortcut: 'prefix f',
+    shortcut: 'prefix g',
     shortcutPage: '/debts',
     usable: true,
   })

@@ -1,10 +1,4 @@
-import { monthName } from '@/shared/date/calendar-date'
-
-export function shiftMonth(month: string, by: number) {
-  const [year, number] = month.split('-').map(Number) as [number, number]
-  const moved = new Date(year, number - 1 + by, 1)
-  return `${moved.getFullYear()}-${String(moved.getMonth() + 1).padStart(2, '0')}`
-}
+import { monthName, shiftMonth } from '@/shared/date/calendar-date'
 
 export function monthTabs(today: string) {
   const month = today.slice(0, 7)

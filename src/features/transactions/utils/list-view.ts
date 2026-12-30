@@ -1,4 +1,4 @@
-import { shiftMonth } from '../logic/months'
+import { shiftMonth } from '@/shared/date/calendar-date'
 import { useList } from '../stores/list'
 
 /** The month of what is being added, and no longer one browsed to. */

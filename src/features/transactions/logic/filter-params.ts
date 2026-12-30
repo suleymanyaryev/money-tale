@@ -1,7 +1,14 @@
-import { addFilters, filterMarkers, isLimit, limitMarkers, type Filter } from './filters'
+import {
+  addFilters,
+  filterMarkers,
+  isLimit,
+  limitMarkers,
+  type Filter,
+  type LimitField,
+} from './filters'
 import { readLimit } from './limits'
 
-type FilterParams = Partial<Record<Filter['field'], string[]>>
+export type FilterParams = Partial<Record<Filter['field'], string[]>>
 
 const fields = new Set<string>([
   'text',
@@ -18,8 +25,8 @@ function isReadable(field: Filter['field'], value: string) {
   return isLimit(field) ? 'value' in readLimit(field, value) : value !== ''
 }
 
-/** Drops what is no filter. A number is a text such as 50, which the router reads as one. */
-export function readFilters(params: Record<string, unknown>): Filter[] {
+/** Drops what is no filter, and the fields that the page leaves out. A number is a text such as 50, which the router reads as one. */
+export function readFilters(params: Record<string, unknown>, leftOut: LimitField[] = []): Filter[] {
   const read = Object.entries(params).flatMap(([field, values]) =>
     isField(field)
       ? [values]
@@ -29,10 +36,14 @@ export function readFilters(params: Record<string, unknown>): Filter[] {
           .filter(({ field, value }) => isReadable(field, value))
       : [],
   )
-  return addFilters([], read)
+  return addFilters(
+    [],
+    read.filter(({ field }) => !(isLimit(field) && leftOut.includes(field))),
+  )
 }
 
-export const readSearch = (params: Record<string, unknown>) => filterParams(readFilters(params))
+export const readSearch = (params: Record<string, unknown>, leftOut?: LimitField[]) =>
+  filterParams(readFilters(params, leftOut))
 
 export function filterParams(filters: Filter[]) {
   const params: FilterParams = {}

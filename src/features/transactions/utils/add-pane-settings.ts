@@ -30,5 +30,11 @@ export function chooseWallet(walletId: string) {
   })
 }
 
+/** A list of another wallet shows all wallets then, as it would leave out the transactions of this one. */
+export const showInList = (walletId: string) =>
+  attempt('Could not show all wallets', () =>
+    changeSetting(listWalletKey, (shown = '') => (shown === walletId ? shown : '')),
+  )
+
 export const setQuickLineText = (text: string) =>
   attempt('Could not keep the typed line', () => saveSetting(quickLineTextKey, text))

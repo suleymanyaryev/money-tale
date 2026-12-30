@@ -1,12 +1,14 @@
 import { oneWord } from '@/shared/names/one-word'
 import { withArticle } from '@/shared/names/with-article'
 import {
+  addFilters,
   filterMarkers,
   isLimit,
   limitMarkers,
   toFinishFilter,
   type Filter,
   type FilterLists,
+  type LimitField,
   type NamedField,
 } from './filters'
 import { readAmountRange, readLimit } from './limits'
@@ -24,11 +26,15 @@ export interface SearchLineReading {
 
 type ReadWord = 'text' | { filters: Filter[] } | { reason: string }
 
-/** A word is read at the space after it. The last one is still being typed, unless the line is done. */
+/**
+ * A word is read at the space after it. The last one is still being typed, unless the line is done.
+ * The page has no filters of the fields in `leftOut`.
+ */
 export function readSearchLine(
   line: string,
   lists: FilterLists,
   isDone: boolean,
+  leftOut: LimitField[] = [],
 ): SearchLineReading {
   const filters: Filter[] = []
   const text: string[] = []
@@ -36,7 +42,7 @@ export function readSearchLine(
   const left: string[] = []
   const words = line.split(' ')
   for (const [at, word] of words.entries()) {
-    const read = word === '' ? undefined : readWord(word, lists)
+    const read = word === '' ? undefined : readWord(word, lists, leftOut)
     if (read === 'text') {
       text.push(word)
     } else if (read && (isDone || at < words.length - 1)) {
@@ -58,6 +64,17 @@ export function readSearchLine(
   }
 }
 
+/** Text applies while it is typed. */
+export function withTypedText(
+  filters: Filter[],
+  line: string,
+  lists: FilterLists,
+  leftOut?: LimitField[],
+) {
+  const { text } = readSearchLine(line, lists, false, leftOut)
+  return text ? addFilters(filters, [{ field: 'text', value: text }]) : filters
+}
+
 /** The words that the filters do not have yet, once those have the text. */
 export const withoutText = (line: string, lists: FilterLists) =>
   line
@@ -65,7 +82,8 @@ export const withoutText = (line: string, lists: FilterLists) =>
     .filter((word) => word !== '' && readWord(word, lists) !== 'text')
     .join(' ')
 
-function typedName(word: string) {
+/** Undefined for a word with no marker of a name. */
+export function typedName(word: string) {
   const marked = filterMarkers.find(({ marker }) => word.startsWith(marker))
   return (
     marked && {
@@ -75,7 +93,7 @@ function typedName(word: string) {
   )
 }
 
-function readWord(word: string, lists: FilterLists): ReadWord {
+function readWord(word: string, lists: FilterLists, leftOut: LimitField[] = []): ReadWord {
   if (word === '?') {
     return { filters: [toFinishFilter] }
   }
@@ -85,7 +103,7 @@ function readWord(word: string, lists: FilterLists): ReadWord {
   }
   const limit = Object.keys(limitMarkers)
     .filter(isLimit)
-    .find((field) => word.startsWith(limitMarkers[field]))
+    .find((field) => !leftOut.includes(field) && word.startsWith(limitMarkers[field]))
   if (limit) {
     const read = readLimit(limit, word.slice(limitMarkers[limit].length))
     return 'value' in read ? { filters: [{ field: limit, value: read.value }] } : read

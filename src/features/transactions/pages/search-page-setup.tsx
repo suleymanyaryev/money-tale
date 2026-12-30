@@ -205,7 +205,11 @@ vi.mock('@/db/settings', () => ({
     changed.tell()
     return Promise.resolve()
   },
-  changeSetting: () => Promise.resolve(),
+  changeSetting: (key: string, change: (old: string | undefined) => string) => {
+    stored.settings = { ...stored.settings, [key]: change(stored.settings[key]) }
+    changed.tell()
+    return Promise.resolve()
+  },
 }))
 
 vi.mock('@/db/categories', () => ({

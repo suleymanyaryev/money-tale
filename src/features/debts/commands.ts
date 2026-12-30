@@ -38,7 +38,7 @@ export function useDebtsCommands() {
       {
         id: 'forgive-debt',
         title: 'Forgive the rest',
-        shortcut: 'prefix f',
+        shortcut: 'prefix g',
         group: 'Debts',
         shortcutPage: '/debts',
         panes: chosenPersonPanes,

@@ -4676,6 +4676,8 @@ describe('the grid', () => {
   })
 
   it('steps the date with the arrows and with Alt+[ and Alt+] while the calendar is open, which follows', async () => {
+    // The calendar reads the real day, and names it "Today, …".
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 18, 12) })
     stored.settings = { 'add-pane-date': '2026-12-31' }
     const user = userEvent.setup()
     render(<WithCommands />)
