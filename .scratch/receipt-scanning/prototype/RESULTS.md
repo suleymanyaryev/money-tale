@@ -152,7 +152,7 @@ My reference is unsure about these words. No number is in doubt.
 ## Not tested
 
 - The two Gemini models (OpenRouter's credit), and Mistral on the long receipt.
-- Suggestions from the user's names, since none were sent.
+- Suggestions from the user's own names. Made-up names were tried on 2026-12-30: see "The run with names".
 - A real discount, a unit column, a price before discount, a receipt in three or more photos, a photo taken at an angle or in bad light, a photo sent on its side.
 - The retry after a reply in a wrong format: it never happened.
 - Any call from a real browser.
@@ -162,3 +162,83 @@ My reference is unsure about these words. No number is in doubt.
 - Anthropic: about $0.73, worked out from the tokens (67 requests; Sonnet is nearly all of it).
 - OpenCode Go: $0.91 at list price over 131 requests, taken from the subscription's allowance, plus about $0.03 for the first tries with curl.
 - OpenRouter: $0.117, as its account reports.
+
+## The run with names
+
+Run on 2026-12-30 for ticket 02, on `claude-sonnet-5-6` at the provider's default effort, with the app's own code: `readReceipt` with its prompt, request and check, then `proposedHeader` and `proposedFields`. Photos at 2048 px, JPEG quality 80, as the app sends them (made with `sips`, not with the app's canvas).
+
+**The names are made up.** The user has no backup with enough data. The list was settled before any answer was seen: 62 items and 20 products of one household in Turkmenistan, in Turkmen and Russian with a few brand names, 5 shops, and the app's starting categories as `scanNames` gives them (63). Some items were near misses on purpose. What this leaves unproven:
+
+- how the user's own names do: shorter, misspelled, in another mix of languages, or with several names for the same goods
+- lists of many hundreds of names
+- products: only one of the 20 was on these receipts
+- how often an item fits. That says more about the made-up list than about the reader
+
+Right and wrong are the agent's judgement, not the user's.
+
+### Suggestions
+
+Lines that got a name with the first prompt. "Debatable" is a fresh food named for a preserved one, or a neighbour of the same kind. "Wrong" is a plausible item that is not the goods.
+
+| receipt | lines | item | right | debatable | wrong | product | category | shop |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | as printed |
+| 2 | 10 | 6 | 6 | 0 | 0 | 0 | 10 | as printed |
+| 3 | 3 | 2 | 2 | 0 | 0 | 0 | 3 | as printed |
+| 4 | 40 | 30 | 24 | 4 | 2 | 0 | 40 | as printed |
+| 5 | 3 | 3 | 3 | 0 | 0 | 1 | 3 | as printed |
+| 6 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | as printed |
+| 7 | 3 | 2 | 2 | 0 | 0 | 0 | 3 | as printed |
+| 8 | 4 | 2 | 2 | 0 | 0 | 0 | 4 | as printed |
+| 9 | 1 | 1 | 0 | 0 | 1 | 0 | 1 | as printed |
+| 10 | 7 | 5 | 5 | 0 | 0 | 1 | 7 | as printed |
+| 11 | 3 | 2 | 2 | 0 | 0 | 0 | 3 | as printed |
+| 12 | 2 | 2 | 2 | 0 | 0 | 1 | 2 | as printed |
+| 13 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | as printed |
+| all | 81 | 56 | 49 | 4 | 3 | 3 | 81 | |
+
+- **No name was invented**, in 22 readings. If one were, the app ignores it, and the user sees a new item with the printed text, or no category.
+- No line was left without an item that the list had, as far as can be judged. Near misses set on purpose were refused, also a product of another pack size.
+- All 3 products are right. Of the 81 categories 80 are right, and one is only the group ("Food & drink") where a narrower one fits.
+- None of the 5 made-up shops is on the receipts, and all 13 shops were rightly left as printed. For the second reading the four real shops were added, spelled shorter than printed or in another case: all 9 readings picked the right one.
+
+### What was changed in the prompt
+
+Round 1 read receipts 1, 2, 4, 9 and 10 again, round 2 receipts 2, 4, 9 and 10.
+
+1. **The unit of a pack size was given as the unit of the quantity**, on 14 lines of receipts 2 and 4. The runs without names did it at some sizes and not at others, so it is chance, not the names. It cost most: 3 rows read "1 ml" and 2 rows took a count of packs as litres, though the pack holds less, with no mark on the unit, and accepting would teach that unit to the next scan. The prompt now says that a unit belongs to the quantity. After it: 0 of 14 in both rounds, and goods sold by weight kept their unit. The price: 5 packs of exactly one kilogram or litre lost a unit that was right by luck.
+2. **An item was named after what the goods are made of.** The prompt now says that the item is what the goods are. In round 1 all 3 wrong items were gone, but 2 right ones too. In round 2 a sentence was added that a kind of an item is that item: the 2 came back, and one of the 3 wrong lines got another wrong item.
+3. A sentence that asks for the narrowest category was tried in round 1 and dropped: it gave the group on 3 lines in place of 1.
+
+With the final prompt (receipts 2, 4, 9 and 10 from round 2, the others from the first reading): 81 lines, 54 items (49 right, 4 debatable, 1 wrong), 3 products, 81 categories. The other nine receipts were not read again with it.
+
+### Numbers and texts
+
+As good as without names. All 13 receipts have every number, total, date and line right, with the first and with the final prompt. Texts exact: 67 of 72, against 69 at 1568 px. The 5 differ in one letter each, mostly `Y` for `Ý`. On the long receipt it is 37 of 38, the same as without names at 2048 px. No reply failed the check, and no scan failed.
+
+### Time and tokens
+
+At 2048 px, with the first prompt / with the final prompt / without names:
+
+| receipt | seconds | tokens in | tokens out |
+|---|---|---|---|
+| 2 | 13 / 11 / 11 | 6,121 / 6,331 / 5,124 | 1,830 / 1,713 / 1,372 |
+| 4 | 30 / 36 / 34 | 10,194 / 10,404 / 9,197 | 5,795 / 6,491 / 4,573 |
+| 10 | 9 / 9 / 9 | 6,121 / 6,331 / 5,124 | 1,425 / 1,446 / 1,157 |
+
+- 150 names are about 1,000 tokens, and the new sentences 200. The answer grows by a quarter to two fifths. The time does not change beyond chance; the median of all 13 was 5 s and the longest 30 s.
+- A receipt costs $0.025 on average, against $0.017 without names at 1568 px, and the 40-line one $0.086 against $0.058.
+- By this count 1,000 names would add about 7,000 tokens, or 1.4 cents a scan. That is a sum, not a test.
+
+### What the app makes of it
+
+All 81 readings of lines through `proposedFields` with these lists and no earlier match:
+
+- **No row is left "to finish"**: every row has a category. No row is without an item.
+- 27 rows would create an item (25 before the change), named by the whole printed text: up to 227 letters, half of them over 40. Accepting the long receipt would add 11 such items, and a delivery fee becomes one too. This is the rule of the spec, but it fills the list of items fast.
+- 5 rows have a unit, all of them kg and right. A pack size is read on most lines and shown on none, since the app takes a size only with a unit of the user's. The user types both once, and the next scan has them from the match.
+- 3 rows, all of receipt 1, are marked for a printed unit in Russian that is none of the user's.
+- 2 rows of receipt 2 are marked because its till rounds the weight, as found before.
+- Every header came out as expected: the date, the total, and the shop picked or waiting as "Create ...".
+
+Spent on this run: about $0.67 (22 requests), from the tokens at $2 / $10.
