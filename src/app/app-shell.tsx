@@ -19,7 +19,12 @@ import { exitProfile, useProfilesCommands, useProfileName } from '@/features/pro
 import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { useReportsCommands } from '@/features/reports'
 import { useThemeCommands } from '@/features/theme'
-import { forgetEntered, useTransactionsCommands } from '@/features/transactions'
+import {
+  dropScans,
+  forgetEntered,
+  useAskBeforeLeaving,
+  useTransactionsCommands,
+} from '@/features/transactions'
 import { useWalletsCommands } from '@/features/wallets'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
@@ -48,6 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The data was replaced under the page, so what its fields hold and what was entered is of before.
   function startOver() {
     forgetEntered()
+    dropScans()
     setRestores((count) => count + 1)
   }
 
@@ -84,6 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useItemsCommands()
   useListsCommands()
   useTransactionsCommands()
+  useAskBeforeLeaving()
   useCurrenciesCommands()
   useBackupCommands()
   usePwaCommands()

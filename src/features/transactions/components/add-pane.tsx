@@ -15,13 +15,16 @@ import type { OpenReceipt } from '../logic/slip'
 import { useTransactions, withLinkIds } from '../hooks/use-transactions'
 import { useEntered } from '../stores/entered'
 import { useReceiptSwitch } from '../stores/receipt-switch'
+import { shownScan, useScanQueue } from '../stores/scan-queue'
 import { swapSavedRows } from '../utils/edit-cell'
 import { focusEntered, focusQuickLine } from '../utils/grid-selection'
 import { showAddPane } from '../utils/open-add'
+import { showRowsTab } from '../utils/photo-tab'
 import { settleReceipt } from '../utils/receipt-actions'
 import { runWaitingKeys } from '../utils/run-waiting-keys'
 import { EnteredGrid } from './entered-grid'
 import { ClosedReceipts } from './closed-receipts'
+import { FailedScanCard } from './failed-scan-card'
 import { QuickLine } from './quick-line'
 import { Slip } from './slip'
 import { TopRow } from './top-row'
@@ -76,6 +79,8 @@ export function AddPane({
   const shown = receipt ? lines : found
   useEffect(() => swapSavedRows(shown ?? []), [shown])
   const top = receipt ?? { date, walletId }
+  const scan = useScanQueue(shownScan)
+  const failed = scan?.state === 'failed' ? scan : undefined
   // A receipt gets its id with its first line, and its lines are asked for again. Its rows that are
   // not saved yet stay meanwhile, so that an open cell keeps what is typed.
   const drawn = shown ?? (receipt && ids.some((id) => empty[id]?.onReceipt) ? [] : undefined)
@@ -95,14 +100,24 @@ export function AddPane({
         name="add"
         usable={adding}
         start={focusEntered}
+        open={showRowsTab}
         className={cn(
-          'grid content-start sm:min-h-0 sm:grid-rows-[auto_minmax(0,1fr)]',
+          'grid content-start sm:min-h-0',
+          failed ? 'sm:grid-rows-[auto_auto_minmax(0,1fr)]' : 'sm:grid-rows-[auto_minmax(0,1fr)]',
           // By the pane and not the window, as the sidebar may be folded. Only styles change, so a
           // field being typed in keeps its text and the focus.
           receipt &&
             'lg:@min-[1000px]/pane:grid-cols-[250px_minmax(0,1fr)] lg:@min-[1000px]/pane:grid-rows-[minmax(0,1fr)]',
+          receipt && failed && 'lg:@min-[1000px]/pane:grid-rows-[auto_minmax(0,1fr)]',
         )}
       >
+        {failed && (
+          <FailedScanCard
+            scan={failed}
+            top={{ date, walletId }}
+            className={cn(receipt && 'mb-3 lg:@min-[1000px]/pane:col-span-2')}
+          />
+        )}
         {receipt ? (
           <Slip
             receipt={receipt}

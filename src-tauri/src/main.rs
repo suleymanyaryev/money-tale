@@ -4,9 +4,15 @@ use tauri::{
 };
 
 fn main() {
+    // Scanning reaches a model on this computer directly, also when macOS has a proxy set, which
+    // could answer in its place.
+    // SAFETY: nothing else runs yet that could read the environment.
+    unsafe { std::env::set_var("NO_PROXY", "localhost,127.0.0.1") };
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init())
         // Keeps the right to write into the chosen backup folder after a restart. It needs the
         // file plugin before it.
         .plugin(tauri_plugin_persisted_scope::init())

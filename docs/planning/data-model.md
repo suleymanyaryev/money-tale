@@ -53,8 +53,7 @@ shops ────────────────┼──< transactions >�
 events ───────────────┤         │       >── transaction_tags ──── tags
 imports ──────────────┤         │
                       │         └── receipts >── receipt_people ── people
-                      │                │     >── receipt_tags ──── tags
-                      │                └──< receipt_photos
+                      │                      >── receipt_tags ──── tags
 rates    data_settings    settings    app_meta
 ```
 
@@ -76,7 +75,6 @@ rates    data_settings    settings    app_meta
 | `receipts` | receipt headers | yes |
 | `receipt_people` | which people a receipt header has | yes |
 | `receipt_tags` | which tags a receipt header has | yes |
-| `receipt_photos` | one row per kept photo; the image is outside the table | rows yes, images no |
 | `imports` | one row per MoneyLover import | yes |
 | `data_settings` | **Data settings** | yes |
 | `settings` | **Device settings** (exists today) | no |
@@ -190,17 +188,6 @@ One row is one **Receipt** header. A receipt exists only while it has lines.
 - The header's values are what "changing a header value changes every line that still had the old value" compares against. They are stored on the header for that reason only; a line never reads them.
 - The discount typed on a header is not stored. It is spread over the lines when typed and lives on as each line's `price_before_discount`.
 - Which receipt is open in the entering place is not stored here. It is interface state on the device.
-
-`receipt_photos`:
-
-| Column | Type | Meaning |
-|---|---|---|
-| `receipt_id` | text | the receipt the photo belongs to |
-| `position` | integer | order of the shots of one long receipt |
-| `created_at` | text | time |
-
-- The image is kept on the device outside the database, under the row's `id`. A row whose image is missing shows no photo.
-- The backup holds these rows and not the images, so the separate photo archive can be put back beside a restored backup.
 
 ## Link tables
 
@@ -343,7 +330,7 @@ A new transaction copies the rate valid on its date into its own `rate`, unless 
 | Table | Keys in version 1 |
 |---|---|
 | `data_settings` | `main_currency` |
-| `settings` | theme (stored today), whether the sidebar is folded (`sidebar-folded`), the scanning endpoint (API style, base URL, key, model, effort level), keep receipt photos, the reader of the desktop app, backup reminder days, time of the last backup, "changed since the last backup", both again for the automatic backup of the desktop app (`last-automatic-backup-at`, `changed-since-automatic-backup`) and its chosen folder (`automatic-backup-folder`), the import's kept choices, unsent quick-line text, the day, wallet and open receipt last worked on |
+| `settings` | theme (stored today), whether the sidebar is folded (`sidebar-folded`), the scanning endpoint (API style, base URL, key, model, effort level, cap on reply tokens, extra headers, and the results of its two tests), the reader of the desktop app, backup reminder days, time of the last backup, "changed since the last backup", both again for the automatic backup of the desktop app (`last-automatic-backup-at`, `changed-since-automatic-backup`) and its chosen folder (`automatic-backup-folder`), the import's kept choices, unsent quick-line text, the day, wallet and open receipt last worked on |
 | `app_meta` | database version and when the database was made (both stored today) |
 
 `settings` never leaves the device and is not in a backup. `data_settings` is restored and will sync.
@@ -414,9 +401,10 @@ No later feature renames, removes or changes the meaning of anything above.
 | Reminders, interest, repayment schedules | new tables |
 | Categories deeper than two levels | nothing; `parent_id` allows it and only the rule changes |
 | Hand-made category order | a position column on `categories` |
-| Custom icons | an image kept outside the tables, like photos |
+| Custom icons | an image kept outside the tables |
 | Saved reports | a new table |
 | Time of day | a column on `transactions` |
+| Kept receipt photos | a table `receipt_photos` (`receipt_id`, `position`, `created_at`); the images are kept outside the tables and outside the backup, with their own archive |
 | A photo on a transaction with no receipt | an optional `transaction_id` on `receipt_photos` |
 | Spreading an amount over its period, balance chart, two group-by fields | nothing; worked out from what is stored |
 | Phone quick add, photo queue | nothing new for quick add (a "to finish" transaction); a table for waiting photos |

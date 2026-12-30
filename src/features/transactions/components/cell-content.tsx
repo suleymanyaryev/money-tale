@@ -15,7 +15,9 @@ interface CellContentProps {
   below: string | undefined
   look: CategoryLook | undefined
   currency: CurrencyCode
-  rejection: { text: string; reason: string } | undefined
+  rejection: { text?: string; reason: string } | undefined
+  /** The word before a name that is not made yet. */
+  create: string | undefined
 }
 
 export function CellContent({
@@ -26,6 +28,7 @@ export function CellContent({
   look,
   currency,
   rejection,
+  create,
 }: CellContentProps) {
   function content(): ReactNode {
     if (field === 'category' && look) {
@@ -34,9 +37,15 @@ export function CellContent({
     if (field === 'amount' && row.amount !== null) {
       return <AmountWithCurrency row={{ ...row, amount: row.amount }} currency={currency} />
     }
-    return text
+    return create ? (
+      <>
+        <span className="font-normal text-muted">{create} </span>“{text}”
+      </>
+    ) : (
+      text
+    )
   }
-  if (rejection) {
+  if (rejection?.text !== undefined) {
     return rejection.text
   }
   if (!below) {

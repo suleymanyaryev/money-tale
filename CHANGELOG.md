@@ -25,6 +25,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - Reports shows how much you have in all wallets, with a chart of the month ends.
 - A report can also cover a year, compared with the year before, or all time.
 - The filters of the search work in Reports too, for example to see what an event cost in total and by category.
+- Scan a receipt: `Ctrl+B`, then `F` on Transactions takes photos of receipts, HEIC too, and fills in the shop, the date, the total and a row for each line. You check them beside the photo, and `Cmd+Enter` (`Ctrl+Enter`) saves it all. Nothing is saved before that.
+- A line that the shop printed before gets the item, product, category, unit and size you gave it last time. A row to check says why, and `Option+M` (`Alt+M`) goes to the next one.
+- Several photos scan as one receipt each, or together as one long receipt.
+- A proposal warns when its rows do not add up to the printed total, or when you already saved a receipt with the same shop, date and total.
+- "Scanning endpoint" in Settings connects scanning to an AI model with your own key, in the Anthropic or the OpenAI style. Only the photo and the names of your items, products, categories and shops are sent. The key is in no backup.
+- The desktop app can also scan with services that refuse browsers, such as OpenCode Go.
 
 ### Changed
 
@@ -53,6 +59,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - "New wallet" in the palette works from every page. Before, it did nothing outside Wallets.
 - "Clear entered", "Date back" and "Date forward" in the palette open Transactions first. Before, they changed the add pane where you could not see it.
 - An item can no longer be renamed to a name with `_`, which was already refused when adding one.
+- `Cmd+Enter` in a cell of a typed row no longer drops what you typed.
 
 ## [0.2.1] - 2026-12-28
 

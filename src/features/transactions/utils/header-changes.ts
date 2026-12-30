@@ -20,6 +20,19 @@ export function trackHeaderChange(
   useReceiptSwitch.setState(({ header }) => ({ header: [...header, { key, done }] }))
 }
 
+/** A rate is of one currency, so the rows that follow the header to a wallet of another lose theirs. */
+export function withRateOfWallet(
+  change: CellChange,
+  oldWalletId: string | undefined,
+  wallets: Wallet[],
+): CellChange {
+  const currencyOf = (walletId: string | undefined) =>
+    wallets.find(({ id }) => id === walletId)?.currency
+  const isOtherCurrency =
+    change.walletId !== undefined && currencyOf(change.walletId) !== currencyOf(oldWalletId)
+  return { ...change, ...(isOtherCurrency && { rate: null }) }
+}
+
 async function settle(
   key: symbol,
   kept: Promise<CellChange | undefined>,
@@ -39,11 +52,7 @@ async function settle(
   for (const earlier of header) {
     Object.assign(old, earlier.change)
   }
-  const currencyOf = (walletId: string | undefined) =>
-    wallets.find(({ id }) => id === walletId)?.currency
-  const isOtherCurrency =
-    stored.walletId !== undefined && currencyOf(stored.walletId) !== currencyOf(old.walletId)
-  const change = { ...stored, ...(isOtherCurrency && { rate: null }) }
+  const change = withRateOfWallet(stored, old.walletId, wallets)
   useEntered.setState(({ empty }) => ({
     empty: Object.fromEntries(
       Object.entries(empty).map(([id, unsaved]) => [

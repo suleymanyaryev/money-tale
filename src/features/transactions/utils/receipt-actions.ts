@@ -4,11 +4,13 @@ import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import type { CellChange } from '../logic/cell-value'
 import { headerRowId, headerShows, type OpenReceipt } from '../logic/slip'
+import type { Top } from '../logic/top'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
-import { useNextFocus } from '../stores/next-focus'
 import { useReceiptSwitch } from '../stores/receipt-switch'
+import { holdsAddPane, openProposal, useScanQueue } from '../stores/scan-queue'
 import { leaveEntered } from './entered-actions'
+import { focusWhenDrawn } from './focus-when-drawn'
 import { unfoldOpenReceipt } from './fold-receipt'
 import { clearSelection } from './grid-selection'
 import { showLimit } from './header-changes'
@@ -24,8 +26,6 @@ const dropWaits = () =>
 const endSwitch = () => useReceiptSwitch.setState({ to: undefined })
 
 const forgetHeaderChanges = () => useReceiptSwitch.setState({ header: [] })
-
-const focusWhenDrawn = (part: 'slip' | 'top-row') => useNextFocus.setState({ part })
 
 async function holdEntryUntil(id: AskedFor, work: () => Promise<void>) {
   const to = { id }
@@ -97,7 +97,7 @@ export function settleReceipt(shown: OpenReceipt | undefined) {
   }
 }
 
-export async function startReceipt(top: { date: string; walletId: string }) {
+export async function startReceipt(top: Top) {
   keepEditedField()
   showAddPane()
   await switchReceipt(null, 'Could not start the receipt', async () => {
@@ -130,6 +130,12 @@ function leaveReceipt(left: Left) {
   }))
 }
 
+/** For a scan, whose running state is in the place of the slip by now. */
+export const leaveOpenReceipt = () =>
+  switchReceipt(undefined, 'Could not close the receipt', async () =>
+    leaveReceipt(await receipts.closeReceipt()),
+  )
+
 export async function closeReceipt() {
   keepEditedField()
   // By the active pane, as the palette has the focus itself. Pane 2 loses the slip and the lines.
@@ -141,6 +147,22 @@ export async function closeReceipt() {
       focusWhenDrawn('top-row')
     }
   })
+}
+
+/**
+ * For the receipt that a proposal was saved as, which is the open one by now. The next proposal takes
+ * its place in the end, so it counts among the closed ones at once.
+ */
+export async function showAcceptedReceipt(id: string) {
+  const show = () => {
+    unfoldOpenReceipt()
+    leaveReceipt({ id })
+    return Promise.resolve()
+  }
+  // Behind the next proposal it does not show, and nothing waits for it.
+  await (holdsAddPane(useScanQueue.getState(), openProposal(useScanQueue.getState())?.id)
+    ? show()
+    : holdEntryUntil(id, show))
 }
 
 export async function continueReceipt(id: string) {

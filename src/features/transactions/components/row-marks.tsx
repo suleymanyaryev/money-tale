@@ -17,7 +17,8 @@ export function RowMarks({ row, refused }: RowMarksProps) {
         {refused && (
           <span className="rounded-sm bg-danger-soft px-1 text-xs text-danger">not kept</span>
         )}
-        {!row.saved && (
+        {/* The frame of a proposal says it for all its rows. */}
+        {!row.saved && !row.proposed && (
           <span className="rounded-sm bg-tint px-1 text-xs text-muted">not saved</span>
         )}
         {row.saved && row.toFinish && <FinishMark />}

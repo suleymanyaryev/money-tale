@@ -10,7 +10,7 @@ interface FieldRowProps {
   /** The field the keys go to. */
   current: boolean
   /** What was typed and not kept, which stands in place of the value. */
-  rejection: { text: string; reason: string } | undefined
+  rejection: { text?: string; reason: string } | undefined
   /** For the current field, which takes the focus when it is not edited. */
   focusRef: RefObject<HTMLTableCellElement | null>
   /** While the field is edited, in place of its value. */

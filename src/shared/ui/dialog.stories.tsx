@@ -42,4 +42,6 @@ export const WithDescription = meta.story({
   play: scrollsAboveTheFooter,
 })
 
+export const Wide = meta.story({ args: { wide: true }, play: scrollsAboveTheFooter })
+
 export const WithoutDescription = meta.story({ play: scrollsAboveTheFooter })

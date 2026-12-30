@@ -156,7 +156,8 @@ export function forgetPane(id: string) {
     return
   }
   usePaneStore.setState({ active: undefined, activeNumber: undefined, activeName: undefined })
-  if (pending === undefined) {
+  // The keyboard may be outside the panes by now, in a dialog.
+  if (pending === undefined && document.activeElement === document.body) {
     moveToPane(1)
   }
 }

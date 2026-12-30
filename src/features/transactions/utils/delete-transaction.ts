@@ -3,13 +3,15 @@ import { neighbour } from '../logic/neighbour'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
-import { leaveEntered } from './entered-actions'
+import { openProposal, useScanQueue } from '../stores/scan-queue'
+import { forgetRefusals, leaveEntered } from './entered-actions'
 import { chooseTransaction, unchooseTransaction } from './choose-transaction'
 import { deleteRows } from './delete-rows'
 import { savedIdOfNewRow, swapSavedRows } from './edit-cell'
 import { focusListBox, listedIds, placeOfChosen, transactionOfRow } from './focus-list'
 import { leaveSelectedRow } from './grid-selection'
 import { unlessInProgress } from './in-progress'
+import { dropProposedRow } from './proposal'
 
 /** The same for the grid and the list. A new row that was not saved is only dropped. */
 async function deleteWithUndo(id: string) {
@@ -81,5 +83,11 @@ export function deleteSelectedRow() {
     return
   }
   leaveSelectedRow(selected)
+  if (openProposal(useScanQueue.getState())) {
+    // Nothing of it is saved, so there is nothing to delete or to undo.
+    dropProposedRow(selected.rowId)
+    forgetRefusals([selected.rowId])
+    return
+  }
   void deleteWithUndo(selected.rowId)
 }

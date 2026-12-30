@@ -1,5 +1,6 @@
 import { waitForWrites, writeAtExit } from '@/shared/profile/pending-writes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
+import { dropUnsavedWork } from '@/shared/profile/unsaved-work'
 import { markExited } from '../logic/profile-list'
 import { profileOfTab } from './open-profile'
 import { readList, writeList } from './stored-list'
@@ -27,6 +28,7 @@ addEventListener('pageshow', ({ persisted }) => {
     return
   }
   document.body.hidden = true
+  dropUnsavedWork()
   location.reload()
 })
 
@@ -39,6 +41,7 @@ async function leave() {
   // Before the wait, so that the data and the key are not there while it lasts.
   document.body.hidden = true
   clearTabProfile()
+  dropUnsavedWork()
   try {
     // A reload drops the writes still waiting, such as the text just typed in the quick line.
     await Promise.race([

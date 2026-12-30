@@ -140,6 +140,7 @@ export const newRow = async (
   original_amount: null,
   original_currency: null,
   transfer_id: transferId,
+  printed_text: null,
 })
 
 export function insertLink(tx: WriteTx, { table, column }: Links, link: LinkRow) {

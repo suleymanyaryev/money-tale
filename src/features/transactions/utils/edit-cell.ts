@@ -24,6 +24,7 @@ import { createListName } from './create-list-name'
 import { noteRowsEntered } from './entering-visit'
 import { afterHeaderChanges } from './header-changes'
 import { noteKeeping } from './keep-edited-field'
+import { changeProposedRow, proposedRow } from './proposal'
 import { saveReceiptLine } from './save-receipt-line'
 import { withoutKey } from './without-key'
 
@@ -36,9 +37,13 @@ type Edit = [field: CellField, end: CellEnd, lists: Lists]
  */
 const newRowKeeps = new Map<string, Promise<unknown>>()
 
+export const keepsOfNewRow = async (rowId: string) => {
+  await newRowKeeps.get(rowId)
+}
+
 /** What a new row is saved as, once its keeps under way have ended. None if it is not saved. */
 export async function savedIdOfNewRow(rowId: string) {
-  await newRowKeeps.get(rowId)
+  await keepsOfNewRow(rowId)
   const { empty, swapped } = useEntered.getState()
   return empty[rowId]?.savedAs ?? swapped[rowId]
 }
@@ -52,6 +57,22 @@ export function reject(rowId: string, field: KeptField, text: string, reason: st
     rejected: { ...rejected, [keptUnder(rowId, field)]: { text, reason } },
   }))
 }
+
+/** Marks a value that the cell already holds. What was typed there and refused stays. */
+export const refuseHeld = (rowId: string, field: CellField, reason: string) =>
+  useGrid.setState(({ rejected }) => ({
+    rejected: { [rejectionKey(rowId, field)]: { reason }, ...rejected },
+  }))
+
+/** Of one row or of all. The next Accept finds again what still holds. */
+export const forgetRefusedHeld = (rowId = '') =>
+  useGrid.setState(({ rejected }) => ({
+    rejected: Object.fromEntries(
+      Object.entries(rejected).filter(
+        ([key, { text }]) => text !== undefined || !key.startsWith(rowId),
+      ),
+    ),
+  }))
 
 export function forgetRejected(rowId: string, ...fields: KeptField[]) {
   for (const field of fields) {
@@ -111,10 +132,14 @@ async function keepCell(
     row.id,
     field,
     () => text,
-    () =>
-      current.saved
+    () => {
+      if (row.proposed) {
+        return fillProposedRow(current, field, change, unitFilled, lists)
+      }
+      return current.saved
         ? changeTransaction(current.id, { ...change, ...(unitFilled && { unitFilled }) })
-        : fillEmptyRow(row, change, unitFilled, lists),
+        : fillEmptyRow(row, change, unitFilled, lists)
+    },
   )
   if (!kept) {
     return
@@ -178,6 +203,9 @@ async function afterLastEdit(row: GridRow): Promise<GridRow> {
   const newRowKeep = newRowKeeps.get(row.id)
   const change = keeping?.row.id === row.id ? await keeping.change : undefined
   await newRowKeep
+  if (row.proposed) {
+    return proposedRow(row.id) ?? row
+  }
   const { empty, swapped } = useEntered.getState()
   const savedAs = empty[row.id]?.savedAs ?? swapped[row.id]
   return {
@@ -221,17 +249,20 @@ export async function keepOrReject(
 const keepNewRow = (rowId: string, fields: EmptyRow) =>
   useEntered.setState(({ empty }) => ({ empty: { ...empty, [rowId]: fields } }))
 
-/** The row is saved once it has an amount, and then it is a row like the others. */
-async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
-  const row = await afterHeaderChanges(shown)
-  // A value with a new name is no amount, so the row stays unsaved and the name is made at once.
-  const typed: CellChange = await resolveNewNames(change)
+/** The unsaved row `fields`, which shows as `row`, with what was typed. */
+function withTyped<T extends EmptyRow>(
+  fields: T,
+  row: GridRow,
+  typed: CellChange,
+  unitFilled: boolean,
+  lists: Lists,
+) {
   const walletId = typed.walletId ?? row.walletId
   const wallet = lists.wallets.find(({ id }) => id === walletId)
   // None when the wallet of the row was deleted since, so what was typed for its currency goes too.
   const currencyBefore = lists.wallets.find(({ id }) => id === row.walletId)?.currency
-  const filled = {
-    ...useEntered.getState().empty[row.id]!,
+  return {
+    ...fields,
     ...typed,
     ...(typed.unitId !== undefined && { unitFilled }),
     // A rate is of one currency, so it stays with its wallet when the one at the top changes, and
@@ -239,6 +270,34 @@ async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: bool
     ...(typed.rate && { walletId }),
     ...(!typed.rate && wallet && wallet.currency !== currencyBefore && { rate: null }),
   }
+}
+
+/** Never saves, whatever the row has. */
+async function fillProposedRow(
+  row: GridRow,
+  field: CellField,
+  change: CellChange,
+  unitFilled: boolean,
+  lists: Lists,
+) {
+  const typed: CellChange = await resolveNewNames(change)
+  forgetRefusedHeld(row.id)
+  changeProposedRow(
+    row.id,
+    (fields) => withTyped(fields, row, typed, unitFilled, lists),
+    field,
+    typed,
+    unitFilled,
+  )
+}
+
+/** The row is saved once it has an amount, and then it is a row like the others. */
+async function fillEmptyRow(shown: GridRow, change: CellChange, unitFilled: boolean, lists: Lists) {
+  const row = await afterHeaderChanges(shown)
+  // A value with a new name is no amount, so the row stays unsaved and the name is made at once.
+  const typed: CellChange = await resolveNewNames(change)
+  const fields = useEntered.getState().empty[row.id]!
+  const filled = withTyped(fields, row, typed, unitFilled, lists)
   if (!filled.amount) {
     keepNewRow(row.id, filled)
     return

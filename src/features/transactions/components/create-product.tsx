@@ -3,6 +3,7 @@ import { SuggestionPopover } from '@/shared/suggestions/suggestion-popover'
 import type { Suggestion } from '@/shared/suggestions/suggestions'
 import { useSuggestionField } from '@/shared/suggestions/use-suggestion-field'
 import type { Named } from '@/shared/names/named'
+import { isAppEnter } from '../logic/is-app-enter'
 import type { Product } from '../logic/read-pieces'
 import { suggestionsFor } from '../logic/suggestions'
 import { createListName, createProduct } from '../utils/create-list-name'
@@ -70,6 +71,9 @@ export function CreateProduct({
     // As in a cell of the grid, where this may stand: only the app's shortcuts leave the field.
     if (!event.altKey && !event.metaKey && !event.ctrlKey) {
       event.stopPropagation()
+    }
+    if (isAppEnter(event)) {
+      return
     }
     if (event.key === 'Tab' && suggestions.length === 0 && !event.nativeEvent.isComposing) {
       event.preventDefault()

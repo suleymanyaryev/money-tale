@@ -9,25 +9,39 @@ import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useDesktop } from '@/shared/ui/use-desktop'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
 import { useLastRow } from './hooks/use-last-row'
+import { useListCovered } from './hooks/use-list-covered'
+import { useReadyEndpoint } from './hooks/use-ready-endpoint'
 import { useReceiptTargets } from './hooks/use-receipt-targets'
 import { useTransactions } from './hooks/use-transactions'
 import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
 import { clearSearchKey, deselectRefusedKey, emptyFieldKey, examplesKey } from './logic/form-keys'
 import { isRepeatable } from './logic/grid-rows'
+import {
+  acceptKey,
+  discardKey,
+  scanAgainKey,
+  stopScanKey,
+  zoomInKey,
+  zoomOutKey,
+} from './logic/scan-keys'
 import { addFilters, startingFilters, toFinishFilter } from './logic/filters'
 import { walletSelectId } from './utils/wallet-select'
 import { useGrid } from './stores/grid'
 import { useList } from './stores/list'
 import { useReceiptSwitch } from './stores/receipt-switch'
+import { holdsAddPane, openProposal, readsReceipts, useScanQueue } from './stores/scan-queue'
 import { useSearchLine } from './stores/search-line'
 import { useSelection } from './stores/selection'
 import { stepDate } from './utils/add-pane-settings'
 import { applyFilters } from './utils/apply-filters'
+import { goToNextToCheck } from './utils/check-rows'
+import { choosePhotos } from './utils/choose-photos'
 import { addEmptyRow, clearEntered } from './utils/entered-actions'
 import { deleteSelection } from './utils/delete-selection'
 import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
 import { enterDetails } from './utils/details-selection'
+import { stepProposalDate } from './utils/edit-proposal-header'
 import { stepReceiptDate } from './utils/edit-slip'
 import { exportMatches } from './utils/export-matches'
 import { addIn, takeOut } from './utils/move-line'
@@ -58,17 +72,31 @@ export function useTransactionsCommands() {
   const wallets = useLiveQuery(walletsQuery)?.filter(({ archived }) => !archived)
   const walletId = enteringWalletId(wallets ?? [], remembered?.walletId)
   const shownWalletId = wallets?.find(({ id }) => id === remembered?.listWalletId)?.id
-  const receipt = useTransactions(openReceiptQuery)?.[0]
+  const proposalDate = useScanQueue((state) => openProposal(state)?.header.date)
+  const inProposal = proposalDate !== undefined
+  const hasRowsToCheck = useScanQueue((state) =>
+    Boolean(openProposal(state)?.rows.some(({ reasons }) => reasons.length > 0)),
+  )
+  const openReceipt = useTransactions(openReceiptQuery)?.[0]
+  const isScanning = useScanQueue(holdsAddPane)
+  const isReading = useScanQueue(readsReceipts)
+  const withEndpoint = useReadyEndpoint()
+  // Another tab may open one while a scan has the add pane here.
+  const receipt = isScanning ? undefined : openReceipt
   const onReceipt = receipt !== undefined
   const switching = useReceiptSwitch((state) => state.to !== undefined)
   const lastRow = useLastRow(receipt, date, walletId ?? '')
-  const dateMonth = (receipt?.date ?? date).slice(0, 7)
+  const dateMonth = (proposalDate ?? receipt?.date ?? date).slice(0, 7)
   const chosenId = useList((state) => state.chosen)
   const chosenHasLeft = useList((state) => state.chosenHasLeft)
   const focusedRow = useList((state) => state.focusedRow)
   const searchFormOpen = useList((state) => state.searchFormOpen)
   const gridRowId = useGrid((state) => state.selected?.rowId)
+  const listCovered = useListCovered()
   const selecting = useSelection((state) => state.ids.length > 0)
+  const hasSelection = selecting && !listCovered
+  const canBrowse = !searching && !listCovered
+  const activePane = usePaneStore((state) => state.activeName)
   const activePaneNumber = usePaneStore((state) => state.activeNumber)
   const isDesktop = useDesktop()
   // The form, the selection, the details and the add pane are all pane 2. The form covers the others, and the
@@ -82,7 +110,7 @@ export function useTransactionsCommands() {
   const inGrid = onPage && activePaneNumber === 2 && shows === 'add'
   // In the list it is the row with the keyboard, which is another one once the chosen one has left.
   const idInList = focusedRow ?? (chosenHasLeft ? undefined : chosenId)
-  const currentId = onPage && activePaneNumber === 1 ? idInList : chosenId
+  const currentId = onPage && activePane === 'list' ? idInList : chosenId
   // The page shows what is current, but not while the list waits for the matches of a search, which
   // may leave it out.
   const canDeleteCurrent =
@@ -105,7 +133,7 @@ export function useTransactionsCommands() {
     }
     // The receipt and the last row known here are of before the switch, until the page shows it.
     const addRow = (row: 'empty' | 'repeated', add: () => Promise<void>) => {
-      if (useReceiptSwitch.getState().to) {
+      if (!inProposal && useReceiptSwitch.getState().to) {
         useReceiptSwitch.setState({ rowWaits: row })
       } else {
         void add()
@@ -113,7 +141,9 @@ export function useTransactionsCommands() {
     }
     const step = (days: number) => {
       goToList()
-      if (useReceiptSwitch.getState().to) {
+      if (inProposal) {
+        stepProposalDate(days)
+      } else if (useReceiptSwitch.getState().to) {
         useReceiptSwitch.setState(({ daysWait }) => ({ daysWait: daysWait + days }))
       } else {
         void (onReceipt ? stepReceiptDate(days) : stepDate(days, today))
@@ -125,6 +155,7 @@ export function useTransactionsCommands() {
         title: 'Search transactions',
         shortcut: 'prefix /',
         group: 'Transactions',
+        usable: !listCovered,
         run: () => {
           goToList()
           // The bar of the selection is in the place of the search line there.
@@ -139,6 +170,7 @@ export function useTransactionsCommands() {
         title: 'Advanced search',
         shortcut: 'prefix \\',
         group: 'Transactions',
+        usable: !listCovered,
         run: () => {
           goToList()
           openAdvancedSearch()
@@ -149,6 +181,7 @@ export function useTransactionsCommands() {
         title: 'Transactions to finish',
         shortcut: 'prefix q',
         group: 'Transactions',
+        usable: !listCovered,
         run: () => {
           openToFinish()
           // A search of its own, also in place of one that is on.
@@ -163,7 +196,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: ['list'],
-        usable: isSearchOn,
+        usable: isSearchOn && !listCovered,
         run: () => void exportMatches(),
       },
       {
@@ -184,9 +217,10 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
+        usable: !isReading,
         run: () => {
           goToList()
-          addRow('empty', () => addEmptyRow(onReceipt))
+          addRow('empty', () => addEmptyRow(onReceipt || inProposal))
         },
       },
       {
@@ -196,10 +230,24 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
-        usable: (lastRow && isRepeatable(lastRow)) || switching,
+        usable: !isReading && ((lastRow && isRepeatable(lastRow)) || (switching && !inProposal)),
         run: () => {
           goToList()
-          addRow('repeated', () => repeatRow(lastRow!, onReceipt))
+          addRow('repeated', () => repeatRow(lastRow!, onReceipt || inProposal))
+        },
+      },
+      {
+        id: 'next-to-check',
+        title: 'Next row to check',
+        // Not alt+n: on a Mac Option+N starts an accent, which would be typed into the cell.
+        shortcut: 'alt+m',
+        group: 'Add pane',
+        shortcutPage: '/',
+        worksWhileTyping: true,
+        usable: hasRowsToCheck,
+        run: () => {
+          goToList()
+          void goToNextToCheck()
         },
       },
       {
@@ -208,11 +256,25 @@ export function useTransactionsCommands() {
         shortcut: 'prefix r',
         group: 'Transactions',
         shortcutPage: '/',
-        usable: onReceipt || walletId !== undefined,
+        usable: !isScanning && (onReceipt || walletId !== undefined),
         run: () => {
           goToList()
           void (onReceipt ? closeReceipt() : startReceipt({ date, walletId: walletId! }))
         },
+      },
+      {
+        id: 'scan-receipt',
+        title: 'Scan a receipt',
+        shortcut: 'prefix f',
+        group: 'Transactions',
+        shortcutPage: '/',
+        // With no endpoint it can run, to say so. More receipts join the queue.
+        usable: withEndpoint !== undefined && walletId !== undefined,
+        run: () =>
+          withEndpoint!(() => {
+            goToList()
+            choosePhotos({ date, walletId: walletId! })
+          }),
       },
       {
         id: 'continue-receipt',
@@ -221,7 +283,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: currentTransactionPanes,
-        usable: Boolean(continuable),
+        usable: !isScanning && Boolean(continuable),
         run: () => {
           goToList()
           void continueReceipt(continuable!)
@@ -234,7 +296,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: currentTransactionPanes,
-        usable: inReceiptId !== undefined,
+        usable: !isScanning && inReceiptId !== undefined,
         run: () => {
           goToList()
           // With no current transaction, the line is the one selected in the grid.
@@ -248,7 +310,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: currentTransactionPanes,
-        usable: addableId !== undefined,
+        usable: !isScanning && addableId !== undefined,
         run: () => {
           goToList()
           void addIn(addableId!)
@@ -260,7 +322,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix v',
         group: 'Transactions',
         shortcutPage: '/',
-        usable: onPage,
+        usable: onPage && !listCovered,
         run: () => document.querySelector<HTMLElement>(`#${walletSelectId}`)?.focus(),
       },
       {
@@ -270,6 +332,7 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
+        usable: !isScanning,
         run: () => {
           goToList()
           clearEntered()
@@ -282,6 +345,7 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
+        usable: !isReading,
         run: () => step(-1),
       },
       {
@@ -291,6 +355,7 @@ export function useTransactionsCommands() {
         group: 'Add pane',
         shortcutPage: '/',
         worksWhileTyping: true,
+        usable: !isReading,
         run: () => step(1),
       },
       {
@@ -299,7 +364,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix [',
         group: 'Transactions',
         shortcutPage: '/',
-        usable: !searching,
+        usable: canBrowse,
         run: () => stepMonth(-1),
       },
       {
@@ -308,7 +373,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix ]',
         group: 'Transactions',
         shortcutPage: '/',
-        usable: !searching,
+        usable: canBrowse,
         run: () => stepMonth(1),
       },
       {
@@ -317,6 +382,7 @@ export function useTransactionsCommands() {
         shortcut: 'prefix a',
         group: 'Transactions',
         shortcutPage: '/',
+        usable: !listCovered,
         run: () => {
           goToList()
           askForAll()
@@ -349,7 +415,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: selectionPanes,
-        usable: selecting,
+        usable: hasSelection,
         run: askForChange,
       },
       {
@@ -359,7 +425,7 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: selectionPanes,
-        usable: selecting && !inForm,
+        usable: hasSelection && !inForm,
         run: () => void deleteSelection(),
       },
       {
@@ -379,37 +445,53 @@ export function useTransactionsCommands() {
         group: 'Transactions',
         shortcutPage: '/',
         panes: selectionPanes,
-        usable: onPage && selecting && !searchFormOpen,
+        usable: onPage && hasSelection && !searchFormOpen,
         run: leaveSelection,
       },
-      ...[emptyFieldKey, deselectRefusedKey, clearSearchKey, examplesKey].map((key) =>
-        onlyListed(key),
-      ),
+      ...[
+        acceptKey,
+        discardKey,
+        emptyFieldKey,
+        deselectRefusedKey,
+        clearSearchKey,
+        examplesKey,
+        stopScanKey,
+        scanAgainKey,
+        zoomInKey,
+        zoomOutKey,
+      ].map((key) => onlyListed(key)),
     ]
   }, [
     addableId,
+    canBrowse,
     canDeleteCurrent,
     continuable,
     currentId,
     date,
     dateMonth,
     gridRowId,
+    hasRowsToCheck,
+    hasSelection,
     inForm,
     inGrid,
+    inProposal,
     inReceiptId,
     isDesktop,
+    isReading,
+    isScanning,
     isSearchOn,
     lastRow,
+    listCovered,
     navigate,
     onPage,
     onReceipt,
     searchFormOpen,
-    searching,
     selecting,
     shownWalletId,
     switching,
     today,
     walletId,
+    withEndpoint,
   ])
   useCommands(commands)
 }

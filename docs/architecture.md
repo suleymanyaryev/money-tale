@@ -23,13 +23,15 @@ A file imports only from its own layer or a lower one. `shared` imports nothing 
 
 `src/main.tsx` asks which profile the tab has open. With one, it loads `src/open-app.tsx`, the router and every page behind it. With none, it mounts `ProfilesPage`. The database is created when `src/db/database.ts` loads, from the file of the open profile, so nothing that `main.tsx` imports statically may reach that file, also not through a feature's `index.ts`. The profile choice reads a profile's files through `src/db/profile-files.ts`, which does not import it. For the same reason **Exit** does not import the database: `database.ts` says in `shared/profile` how to wait for its writes, and Exit waits for them before it leaves the page. In the desktop app the `backup` feature says there too what to write on the way out, which is the automatic backup: `backup` imports `profiles`, so Exit cannot import it.
 
+While a scanned receipt waits, is read or is open as a proposal, the browser asks before the page is left. A page that an exit or a restore in another tab sends away drops the whole queue of scans first, or the user could stay on data that is gone. Neither may import `transactions`, so that feature says in `shared/profile` how to drop it.
+
 In the desktop app, WebKit can keep a page that was left, for Back, with its database worker, which holds the files, and the page that follows then never opens the database. So `database.ts` has the worker of such a page ended as it is put away, and the page reloads if it is brought back.
 
 A tab with a profile open holds a Web Lock of that profile until its page is gone, and `main.tsx` takes it before it loads the app. Deleting a profile removes its files only once it holds that lock alone. A removal that succeeds would not say that every tab has left: an idle tab holds no file, and in WebKit its next write makes a removed file again.
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are thirteen, and they are small. Each later milestone adds its own. What each one holds is in `docs/code-map.md`.
+A feature is one folder in `src/features`. Today there are fourteen, and they are small. Each later milestone adds its own. What each one holds is in `docs/code-map.md`.
 
 Every feature uses the same folders. A folder exists only when it has a file.
 

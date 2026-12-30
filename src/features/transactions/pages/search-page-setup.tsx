@@ -11,14 +11,18 @@ import userEvent from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
 import { CommandPalette } from '@/shared/commands/command-palette'
 import { useShortcutListener } from '@/shared/commands/commands'
+import type { Named } from '@/shared/names/named'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useTransactionsCommands } from '../commands'
+import { useAskBeforeLeaving } from '../hooks/use-ask-before-leaving'
 import { readSearch } from '../logic/filter-params'
+import type { EarlierLine } from '../logic/proposal'
 import { useDetails } from '../stores/details'
 import { useList } from '../stores/list'
 import { useSearchLine } from '../stores/search-line'
+import { useScanQueue } from '../stores/scan-queue'
 import { useSelection } from '../stores/selection'
 import { TransactionsPage } from './transactions-page'
 
@@ -36,6 +40,18 @@ export interface Row {
 const stored = vi.hoisted(() => ({
   rows: [] as Row[],
   tags: [] as object[],
+  /** Of each kind that a page has none of unless its test gives it some. */
+  item: [] as Named[],
+  shop: [] as Named[],
+  person: [] as Named[],
+  event: [] as Named[],
+  units: [] as object[],
+  openReceipt: [] as object[],
+  /** Answers with the printed texts of a shop. */
+  readPrintedTexts: vi.fn<(shopId: string) => Promise<EarlierLine[]>>(),
+  receiptLines: [] as Row[],
+  /** Whether a saved receipt has these three. */
+  isSameSaved: vi.fn<(asked: { shopId: string; date: string; printedTotal: number }) => boolean>(),
   /** The database has not answered the last query yet. */
   late: false,
   /** The search has had no answer at all. */
@@ -54,6 +70,9 @@ const stored = vi.hoisted(() => ({
   moreCategories: [] as object[],
   readCsvRows: vi.fn(),
   settings: Object.fromEntries<string>([]),
+  /** The scanning endpoint has not been read yet. */
+  isEndpointLate: false,
+  hasNoWallet: false,
 }))
 
 const changed = vi.hoisted(() => {
@@ -146,15 +165,14 @@ vi.mock('@/db/transaction-queries', () => ({
   lastUnitOfItemsQuery: none,
   purchasesQuery: () => none,
 }))
-// Loaded with the cells, which these pages do not give new names.
 vi.mock('@/db/new-names', () => ({ resolveNewNames: vi.fn() }))
 vi.mock('@/db/transactions', () => ({
   addTransaction: vi.fn(),
-  changeTransaction: (id: string, change: Partial<Row>) => {
+  changeTransaction: vi.fn((id: string, change: Partial<Row>) => {
     stored.rows = stored.rows.map((row) => (row.id === id ? { ...row, ...change } : row))
     changed.tell()
     return Promise.resolve({})
-  },
+  }),
 }))
 
 vi.mock('@/db/transfers', () => ({
@@ -179,8 +197,8 @@ vi.mock('@/db/many-transactions', () => ({
 }))
 
 vi.mock('@/db/receipts', () => ({
-  openReceiptQuery: none,
-  receiptLinesQuery: () => none,
+  openReceiptQuery: () => stored.openReceipt,
+  receiptLinesQuery: () => () => stored.receiptLines,
   receiptsByIdsQuery: () => none,
   linesOfReceiptsQuery: () => none,
   startReceipt: vi.fn(),
@@ -197,19 +215,40 @@ vi.mock('@/db/receipts', () => ({
   undoAddToReceipt: vi.fn(),
 }))
 
+vi.mock('@/db/proposals', () => ({
+  acceptProposal: vi.fn(),
+  sameReceiptQuery: (asked: Parameters<typeof stored.isSameSaved>[0]) => () =>
+    stored.isSameSaved(asked) ? [{ id: 'saved' }] : [],
+  readScanLists: vi.fn(),
+  readOtherLists: () =>
+    Promise.resolve({
+      people: stored.person,
+      events: stored.event,
+      tags: stored.tags,
+      wallets: [
+        { id: 'cash', currency: 'TMT' },
+        { id: 'usd', currency: 'USD' },
+      ],
+    }),
+  printedTextsQuery: (shopId: string) => ({ execute: () => stored.readPrintedTexts(shopId) }),
+}))
+
 vi.mock('@/db/settings', () => ({
-  settingQuery: (key: string) => () =>
-    stored.settings[key] === undefined ? [] : [{ value: stored.settings[key] }],
-  saveSetting: (key: string, value: string) => {
+  settingQuery: (key: string) => {
+    const read = () => (stored.settings[key] === undefined ? [] : [{ value: stored.settings[key] }])
+    const live = () => (key === 'scanning-endpoint' && stored.isEndpointLate ? undefined : read())
+    return Object.assign(live, { execute: () => Promise.resolve(read()) })
+  },
+  saveSetting: vi.fn((key: string, value: string) => {
     stored.settings = { ...stored.settings, [key]: value }
     changed.tell()
     return Promise.resolve()
-  },
-  changeSetting: (key: string, change: (old: string | undefined) => string) => {
+  }),
+  changeSetting: vi.fn((key: string, change: (old: string | undefined) => string) => {
     stored.settings = { ...stored.settings, [key]: change(stored.settings[key]) }
     changed.tell()
     return Promise.resolve()
-  },
+  }),
 }))
 
 vi.mock('@/db/categories', () => ({
@@ -236,22 +275,39 @@ vi.mock('@/db/categories', () => ({
 
 vi.mock('@/db/wallets', () => ({
   walletsQuery: () => [
-    { id: 'cash', name: 'Cash', currency: 'TMT', balance: 100_000, archived: 0 },
-    { id: 'usd', name: 'Dollars', currency: 'USD', balance: 0, archived: 0 },
+    {
+      id: 'cash',
+      name: 'Cash',
+      currency: 'TMT',
+      balance: 100_000,
+      archived: Number(stored.hasNoWallet),
+    },
+    {
+      id: 'usd',
+      name: 'Dollars',
+      currency: 'USD',
+      balance: 0,
+      archived: Number(stored.hasNoWallet),
+    },
     { id: 'old-card', name: 'Old card', currency: 'TMT', balance: 0, archived: 1 },
   ],
 }))
 
 vi.mock('@/db/tags', () => ({ tagsQuery: () => stored.tags, addTag: vi.fn() }))
-vi.mock('@/db/items', () => ({ itemsQuery: none, addItem: vi.fn() }))
+vi.mock('@/db/items', () => ({ itemsQuery: () => stored.item, addItem: vi.fn() }))
 vi.mock('@/db/products', () => ({ productsQuery: none, addProduct: vi.fn() }))
-vi.mock('@/db/people', () => ({ peopleQuery: none, addPerson: vi.fn() }))
-vi.mock('@/db/events', () => ({ eventsQuery: none, addEvent: vi.fn() }))
-vi.mock('@/db/shops', () => ({ shopsQuery: none, addShop: vi.fn() }))
-vi.mock('@/db/units', () => ({ unitsQuery: none, addUnit: vi.fn() }))
+vi.mock('@/db/people', () => ({ peopleQuery: () => stored.person, addPerson: vi.fn() }))
+vi.mock('@/db/events', () => ({ eventsQuery: () => stored.event, addEvent: vi.fn() }))
+vi.mock('@/db/shops', () => ({ shopsQuery: () => stored.shop, addShop: vi.fn() }))
+vi.mock('@/db/units', () => ({ unitsQuery: () => stored.units, addUnit: vi.fn() }))
 vi.mock('@/db/rates', () => ({
   ratesQuery: none,
   saveRate: vi.fn(),
+}))
+
+vi.mock('@/features/scanning', () => ({
+  scanReceipt: vi.fn(),
+  showablePhoto: vi.fn((file: Blob) => Promise.resolve(file)),
 }))
 
 vi.mock('@/db/debts', () => ({}))
@@ -304,6 +360,8 @@ export function setUpPage() {
   Element.prototype.scrollIntoView = vi.fn()
   stored.late = false
   stored.settings = {}
+  stored.isEndpointLate = false
+  stored.hasNoWallet = false
   stored.unfound = false
   stored.asked = []
   stored.unread = false
@@ -313,7 +371,18 @@ export function setUpPage() {
   stored.deleteMany.mockReset()
   stored.readCsvRows.mockReset()
   stored.readCsvRows.mockResolvedValue([])
+  stored.readPrintedTexts.mockReset()
+  stored.readPrintedTexts.mockResolvedValue([])
+  stored.isSameSaved.mockReset()
+  stored.isSameSaved.mockReturnValue(false)
   stored.moreCategories = []
+  stored.item = []
+  stored.shop = []
+  stored.person = []
+  stored.event = []
+  stored.units = []
+  stored.openReceipt = []
+  stored.receiptLines = []
   stored.tags = [{ id: 'home-ag', name: 'home-ag' }]
   stored.rows = [
     row('now', '2026-12-17', 'this month'),
@@ -365,6 +434,7 @@ export function tearDownPage() {
 export async function open(path = '/') {
   const Root = () => {
     useTransactionsCommands()
+    useAskBeforeLeaving()
     usePaneCommands()
     useShortcutListener(router.state.location.pathname)
     return (
@@ -384,6 +454,7 @@ export async function open(path = '/') {
         component: TransactionsPage,
       }),
       createRoute({ getParentRoute: () => root, path: '/wallets', component: () => 'Wallets' }),
+      createRoute({ getParentRoute: () => root, path: '/settings', component: () => 'Settings' }),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
@@ -520,6 +591,14 @@ export const category = () =>
 export const messageText = () => useUndoStore.getState().message?.text
 
 export type User = ReturnType<typeof userEvent.setup>
+
+/** As if the open proposal had been on the screen for a while, since Accept waits for that. */
+export const letProposalBeSeen = () =>
+  act(() =>
+    useScanQueue.setState(({ queue }) => ({
+      queue: queue.map((scan) => (scan.state === 'open' ? { ...scan, shownAt: -Infinity } : scan)),
+    })),
+  )
 
 /** An answer of the database that the test gives when it wants. */
 export function held<T>() {

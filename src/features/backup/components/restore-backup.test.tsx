@@ -13,6 +13,7 @@ import {
   readProtectedBackup,
 } from '@/shared/password/protected-backup'
 import { clearTabProfile, setTabProfile } from '@/shared/profile/tab-profile'
+import { setDropUnsavedWork } from '@/shared/profile/unsaved-work'
 import { showMessage, useUndoStore } from '@/shared/undo/undo-store'
 import { backupText } from '../logic/backup-file'
 import { useRestore } from '../stores/restore'
@@ -195,15 +196,20 @@ it('still tells the other tabs when the profile is exited while it restores', as
 it('starts over when another tab has restored this profile, and not another one', async () => {
   const reload = vi.fn()
   vi.stubGlobal('location', { reload })
+  const drop = vi.fn<() => void>(() => expect(reload).not.toHaveBeenCalled())
+  const forget = setDropUnsavedWork(drop)
   const { channel } = otherTab()
 
   channel.postMessage('testing')
   // A message would have come by now.
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(reload).not.toHaveBeenCalled()
+  expect(drop).not.toHaveBeenCalled()
 
   channel.postMessage('real')
   await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  expect(drop).toHaveBeenCalledOnce()
+  forget()
   channel.close()
 })
 

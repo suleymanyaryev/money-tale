@@ -1,0 +1,3 @@
+out/
+# names.json, expected.json and any backup of the app: they hold real names and receipts.
+*.json

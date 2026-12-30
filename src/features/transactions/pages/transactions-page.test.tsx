@@ -102,7 +102,9 @@ interface RowQuery {
   partIds?: string[]
   purchasesOf?: string
 }
+vi.mock('@/db/proposals', () => ({ printedTextsQuery: vi.fn() }))
 vi.mock('@/db/find', () => ({ findQuery: vi.fn() }))
+vi.mock('@/features/scanning', () => ({}))
 vi.mock('@/db/use-live-query', async () => {
   const { useSyncExternalStore } = await import('react')
   const isUnread = ({ partIds, receiptId, receiptIds, linesOf }: RowQuery) =>
@@ -418,6 +420,8 @@ const removedReceipt = (was: OpenReceipt | undefined) =>
   was?.id && !stored.openReceipt?.id ? { row: { id: was.id }, wasOpen: true } : undefined
 
 beforeEach(() => {
+  // The day of useToday above. The calendar and the offer of a backup read the clock themselves.
+  vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
   stored.unread.clear()
   stored.wallets = [wallet('cash', 'Cash', 100_000), wallet('card', 'Card', 5000)]
   stored.categories = [category('taxi', 'Taxi'), category('salary', 'Salary', { kind: 'income' })]
@@ -9542,7 +9546,6 @@ describe('the backup offer on leaving the entering place', () => {
   })
 
   it('does not come when the last backup is from today', async () => {
-    vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
     readLastBackup.mockResolvedValue('2026-12-18T08:00:00.000Z')
     const user = userEvent.setup()
     render(<WithCommands />)

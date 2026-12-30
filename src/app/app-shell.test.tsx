@@ -36,7 +36,13 @@ vi.mock('@/features/items', () => ({ useItemsCommands: () => {} }))
 vi.mock('@/features/reports', () => ({ useReportsCommands: () => {} }))
 vi.mock('@/features/lists', () => ({ useListsCommands: () => {} }))
 const forgetEntered = vi.hoisted(() => vi.fn<() => void>())
-vi.mock('@/features/transactions', () => ({ useTransactionsCommands: () => {}, forgetEntered }))
+const dropScans = vi.hoisted(() => vi.fn<() => void>())
+vi.mock('@/features/transactions', () => ({
+  useTransactionsCommands: () => {},
+  useAskBeforeLeaving: () => {},
+  forgetEntered,
+  dropScans,
+}))
 vi.mock('@/features/wallets', () => ({ useWalletsCommands: () => {} }))
 const exitProfile = vi.hoisted(() => vi.fn<() => void>())
 vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabsToExit: () => {} }))
@@ -341,6 +347,7 @@ it('starts the page over after a restore, and forgets what was just entered', as
 
   expect(field().value).toBe('')
   expect(forgetEntered).toHaveBeenCalledOnce()
+  expect(dropScans).toHaveBeenCalledOnce()
 })
 
 it.each([

@@ -23,6 +23,7 @@ import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { GridCell } from './grid-cell'
 import { RowMarks } from './row-marks'
+import { RowReasons } from './row-reasons'
 
 interface EnteredRowProps {
   row: GridRow
@@ -57,57 +58,61 @@ export function EnteredRow({
   const onDebt = isDebt(row)
   const editable = editableColumns(row, columns)
   const refused = gridFields.some((field) => rejected[rejectionKey(row.id, field)])
+  const { reasons = [] } = row
   return (
-    <tr data-row={row.id} className="h-10 border-b border-edge">
-      {columns.map((column) => {
-        const { field, col } = column
-        const isSelected = selected?.rowId === row.id && selected.col === col
-        return editable.includes(column) ? (
-          <GridCell
-            key={field}
-            row={row}
-            field={field}
-            col={col}
-            folded={folded}
-            tabbable={selected ? isSelected : first && column === editable[0]}
-            selected={isSelected}
-            editing={isSelected ? editing : undefined}
-            rejection={rejected[rejectionKey(row.id, field)]}
-            text={cellText(row, field, lists)}
-            look={look}
-            currency={lists.currency}
-            lists={{ ...editorLists, noShopOrEvent: onDebt }}
-            proposal={
-              field === 'amount' && last?.proposal
-                ? editableAmount(last.proposal, lists.currency)
-                : undefined
-            }
-            onEnd={(end, key) => onEnd(field, end, key)}
-            focusRef={focusRef}
-          />
-        ) : (
-          <td
-            key={field}
-            role="gridcell"
-            title={field === 'category' ? debtCategory.name : undefined}
-            className={cn('px-1', columnLook(field, folded))}
-          >
-            {field === 'category' && (
-              <>
-                {look && (
-                  <span className="hidden lg:@max-[520px]:block">
-                    <CategoryIcon icon={look.icon} color={look.color} size={24} />
+    <>
+      <tr data-row={row.id} className={cn('h-10 border-edge', reasons.length === 0 && 'border-b')}>
+        {columns.map((column) => {
+          const { field, col } = column
+          const isSelected = selected?.rowId === row.id && selected.col === col
+          return editable.includes(column) ? (
+            <GridCell
+              key={field}
+              row={row}
+              field={field}
+              col={col}
+              folded={folded}
+              tabbable={selected ? isSelected : first && column === editable[0]}
+              selected={isSelected}
+              editing={isSelected ? editing : undefined}
+              rejection={rejected[rejectionKey(row.id, field)]}
+              text={cellText(row, field, lists)}
+              look={look}
+              currency={lists.currency}
+              lists={{ ...editorLists, noShopOrEvent: onDebt }}
+              proposal={
+                field === 'amount' && last?.proposal
+                  ? editableAmount(last.proposal, lists.currency)
+                  : undefined
+              }
+              onEnd={(end, key) => onEnd(field, end, key)}
+              focusRef={focusRef}
+            />
+          ) : (
+            <td
+              key={field}
+              role="gridcell"
+              title={field === 'category' ? debtCategory.name : undefined}
+              className={cn('px-1', columnLook(field, folded))}
+            >
+              {field === 'category' && (
+                <>
+                  {look && (
+                    <span className="hidden lg:@max-[520px]:block">
+                      <CategoryIcon icon={look.icon} color={look.color} size={24} />
+                    </span>
+                  )}
+                  <span className="block truncate font-semibold lg:@max-[520px]:sr-only">
+                    {debtCategory.name}
                   </span>
-                )}
-                <span className="block truncate font-semibold lg:@max-[520px]:sr-only">
-                  {debtCategory.name}
-                </span>
-              </>
-            )}
-          </td>
-        )
-      })}
-      <RowMarks row={row} refused={refused} />
-    </tr>
+                </>
+              )}
+            </td>
+          )
+        })}
+        <RowMarks row={row} refused={refused} />
+      </tr>
+      {reasons.length > 0 && <RowReasons reasons={reasons} span={columns.length + 1} />}
+    </>
   )
 }

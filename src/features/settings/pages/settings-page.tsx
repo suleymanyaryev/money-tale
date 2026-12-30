@@ -5,6 +5,7 @@ import { BackupSettings } from '@/features/backup'
 import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
 import { ProfileSettings } from '@/features/profiles'
 import { PwaSettings } from '@/features/pwa'
+import { ScanningSettings } from '@/features/scanning'
 import { ThemeSettings } from '@/features/theme'
 import { useCommandStore } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
@@ -33,6 +34,7 @@ export function SettingsPage() {
               <ThemeSettings />
               <BackupSettings />
               <PwaSettings createdAt={createdAt} />
+              <ScanningSettings />
 
               <SettingRow name="Keyboard shortcuts">
                 <Button onClick={() => openShortcuts(true)}>

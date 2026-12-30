@@ -5,6 +5,7 @@ import { writeToDownloads } from '@/shared/desktop/write-to-downloads'
 import { saveFile } from '@/shared/download/save-file'
 import { openProtectedBackup } from '@/shared/password/protected-backup'
 import { tabProfile } from '@/shared/profile/tab-profile'
+import { dropUnsavedWork } from '@/shared/profile/unsaved-work'
 import { attempt } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
 import { safetyCopyName } from '../logic/backup-file'
@@ -16,9 +17,11 @@ import { askToRestore, checkText } from './choose-backup'
 // that is gone. The message is the id of the profile.
 const restores = new BroadcastChannel('money-tale-restore')
 restores.addEventListener('message', ({ data }) => {
-  if (data === tabProfile()?.id) {
-    location.reload()
+  if (data !== tabProfile()?.id) {
+    return
   }
+  dropUnsavedWork()
+  location.reload()
 })
 
 export function cancelRestore() {

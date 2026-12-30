@@ -4,7 +4,7 @@ import type { CurrencyCode } from '@/shared/money/currencies'
 import type { Named } from '@/shared/names/named'
 import type { CategoryLook } from '../logic/category-looks'
 import { columnLook } from '../logic/column-looks'
-import { gridFields, type GridField, type GridRow } from '../logic/cell-value'
+import { gridFields, nameToCreate, type GridField, type GridRow } from '../logic/cell-value'
 import type { Folded } from '../logic/folded'
 import { selectCell } from '../utils/grid-selection'
 import { CellContent } from './cell-content'
@@ -19,7 +19,7 @@ interface GridCellProps {
   selected: boolean
   /** The text the edit starts with, while this cell is edited. */
   editing: string | undefined
-  rejection: { text: string; reason: string } | undefined
+  rejection: { text?: string; reason: string } | undefined
   text: string
   /** A second line. The item cell has its own, which is the product. */
   below?: string
@@ -34,6 +34,10 @@ interface GridCellProps {
 
 const itemBesideProduct = ({ itemId, productId }: GridRow, items: Named[]) =>
   productId ? items.find(({ id }) => id === itemId)?.name : undefined
+
+/** "Create" before an item that is made when the proposal is accepted. */
+const createWord = (row: GridRow, field: GridField, items: Named[]) =>
+  field === 'item' && nameToCreate(row, row.itemId, items) !== undefined ? 'Create' : undefined
 
 export function GridCell({
   row,
@@ -56,7 +60,8 @@ export function GridCell({
   const itemOfProduct = field === 'item' ? itemBesideProduct(row, lists.items) : undefined
   // The product is what the cell holds and edits, and it stands under its item.
   const lines = itemOfProduct ? { text: itemOfProduct, below: text } : { text, below }
-  const whole = [lines.text, lines.below].filter(Boolean).join(' ')
+  const create = createWord(row, field, lists.items)
+  const whole = [create, lines.text, lines.below].filter(Boolean).join(' ')
   return (
     <td
       ref={selected && editing === undefined ? focusRef : undefined}
@@ -91,6 +96,7 @@ export function GridCell({
           look={look}
           currency={currency}
           rejection={rejection}
+          create={create}
         />
       </span>
       {editing !== undefined && (

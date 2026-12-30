@@ -18,7 +18,7 @@
 
 ## Not included
 
-- Receipt photos in or beside the backup (milestone 12)
+- Receipt photos in or beside the backup (later versions)
 - Automatic backup to a folder and a password on the file (later versions)
 - Sync. The phone's copy is one-way and goes stale
 

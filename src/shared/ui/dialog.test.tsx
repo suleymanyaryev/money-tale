@@ -120,6 +120,27 @@ function Page({ toElsewhere }: { toElsewhere?: boolean }) {
   )
 }
 
+it('keeps Tab inside, also when a pane mounts it', async () => {
+  const user = userEvent.setup()
+  render(
+    <Panes entry={1}>
+      <Pane number={1} start={() => {}}>
+        <button type="button">Of the pane</button>
+        <Dialog title="Leave?" footer={<Button>Stay</Button>} onClose={vi.fn()}>
+          <Button>In the body</Button>
+        </Dialog>
+      </Pane>
+    </Panes>,
+  )
+  await focused(button('In the body'))
+  await user.tab()
+  await focused(button('Stay'))
+  await user.tab()
+  await focused(button('In the body'))
+  await user.tab({ shift: true })
+  await focused(button('Stay'))
+})
+
 it('starts at the given place, and gives the keyboard back to what opened it', async () => {
   const user = userEvent.setup()
   render(<Page />)

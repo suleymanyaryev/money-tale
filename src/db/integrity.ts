@@ -1,3 +1,4 @@
+import { goneReason } from '@/shared/errors/gone-reason'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import type { WriteTx } from './migrations'
 
@@ -13,9 +14,7 @@ const safe = (name: string) => {
 export async function assertExists(tx: WriteTx, table: string, id: string, subject = 'This') {
   const row = await tx.getOptional(`SELECT id FROM ${safe(table)} WHERE id = ?`, [id])
   if (!row) {
-    throw new IntegrityError(
-      `${subject} no longer exists. It may have been deleted in another tab.`,
-    )
+    throw new IntegrityError(goneReason(subject))
   }
 }
 

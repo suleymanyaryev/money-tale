@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { cellText, rejectionKey, type CellField, type GridRow } from '../logic/cell-value'
+import {
+  cellText,
+  nameToCreate,
+  rejectionKey,
+  type CellField,
+  type GridRow,
+} from '../logic/cell-value'
 import { useGrid } from '../stores/grid'
+import { editProposalHeader } from '../utils/edit-proposal-header'
 import { editSlip } from '../utils/edit-slip'
 import { CellEditor } from './cell-editor'
 
@@ -35,6 +42,8 @@ export function SlipField({
 }: SlipFieldProps) {
   const rejection = useGrid((state) => state.rejected[rejectionKey(row.id, field)])
   const text = rejection?.text ?? cellText(row, field, lists)
+  const toCreate =
+    field === 'shop name' && !rejection ? nameToCreate(row, row.shopId, lists.shops) : undefined
   const [editing, setEditing] = useState<{ text: string; times: number }>()
   const edit = (from: string) =>
     setEditing((before) => ({ text: from, times: (before?.times ?? 0) + 1 }))
@@ -55,7 +64,8 @@ export function SlipField({
     }
     // An untouched text may be older than a save that came through since, so it is not kept.
     if (end.text !== editing?.text || (rejection && key?.key === 'Enter')) {
-      void editSlip(row, field, end, lists)
+      const save = row.proposed ? editProposalHeader : editSlip
+      void save(row, field, end, lists)
     }
     if (last && key?.key === 'Enter') {
       edit(end.text)
@@ -101,7 +111,7 @@ export function SlipField({
           aria-invalid={rejection ? true : undefined}
           title={rejection?.reason}
           placeholder={placeholder}
-          value={text}
+          value={toCreate === undefined ? text : `Create “${toCreate}”`}
           className={cn(
             'w-full min-w-0 border placeholder:font-normal placeholder:text-muted/60',
             rejection ? 'border-danger-edge bg-danger-soft text-danger' : 'border-field bg-surface',
