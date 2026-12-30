@@ -23,6 +23,10 @@ Read `docs/architecture.md` before adding a feature. The rules are checked by `p
 
 Read `CODING_STANDARDS.md` when you review a change, and before a grilling or a spec that touches tabs, the browser's storage, saving, or closing something.
 
+## Writing for people
+
+Issues, pull requests, commit messages and reports to the user are read by a person first. Keep them short, in casual everyday English, starting with what changed. What only an agent needs goes in a "For agents" part at the end. Read `docs/agents/writing-for-people.md` before writing an issue, a pull request, or the top of a spec or ticket.
+
 ## Node and Bun
 
 Node and Bun are installed with mise, and `mise.toml` sets their versions. Other copies may come first on the `PATH`, so before the first `node`, `pnpm` or `bun` command of a session, check that `node --version` and `bun --version` match `mise.toml`. If one does not match or is not found, run commands through mise, for example `mise exec -- pnpm check`. If mise says a version is missing, run `mise install`. A new worktree has no `node_modules`: run `pnpm install --frozen-lockfile` first.
