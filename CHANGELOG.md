@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - Reports, on `Ctrl+B`, then `F`: a page that says in a few sentences what you spent, earned and have left in a month, and how that compares with your usual, the average of the six months before.
