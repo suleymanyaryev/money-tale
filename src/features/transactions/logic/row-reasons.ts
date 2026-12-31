@@ -89,6 +89,7 @@ export function reasonsLeft(
     field,
     change.quantity !== undefined && 'qty',
     change.unitId !== undefined && !unitFilled && 'unit',
+    change.sizeQuantity !== undefined && 'size',
     change.amount !== undefined && 'amount',
     change.categoryId !== undefined && 'category',
     change.refund && 'refund',

@@ -118,7 +118,7 @@ export function readSize(
     : { ok: false, reason: `no unit “${name}”` }
 }
 
-export const whyNoSize = ({ id }: Unit) =>
+export const whyNoSize = ({ id }: Pick<Unit, 'id'>) =>
   isMeasure(id) ? 'only a counted unit has a size' : undefined
 
 /** `pack (3 kg)`, as the quick line writes it. Empty with no unit. */

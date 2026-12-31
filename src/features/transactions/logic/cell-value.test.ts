@@ -1690,7 +1690,7 @@ describe('the quantity cells', () => {
 
   it('refuses a size on a row with a measure or with no unit', () => {
     const reason = refused('needs a counted unit on the row first, such as pack')
-    expect(read('size', '40 item', kilos)).toEqual(reason)
+    expect(read('size', '40 item', kilos)).toEqual(refused('only a counted unit has a size'))
     expect(read('size', '40 item', { ...nothing, quantity: 2000 })).toEqual(reason)
     expect(read('size', '40 item')).toEqual(reason)
   })

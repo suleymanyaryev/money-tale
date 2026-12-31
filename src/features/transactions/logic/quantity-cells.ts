@@ -6,6 +6,7 @@ import {
   isMeasure,
   readSize,
   unitNamed,
+  whyNoSize,
   type QuantityOrNone,
   type Unit,
 } from '@/shared/quantity/quantity'
@@ -43,10 +44,12 @@ export function blockedOn(
   if (field === 'unit' && quantity === null) {
     return 'needs a quantity on the row first'
   }
-  if (field === 'size' && (unitId === null || isMeasure(unitId))) {
-    return 'needs a counted unit on the row first, such as pack'
+  if (field !== 'size') {
+    return undefined
   }
-  return undefined
+  return unitId === null
+    ? 'needs a counted unit on the row first, such as pack'
+    : whyNoSize({ id: unitId })
 }
 
 export function readQuantityField(
@@ -200,7 +203,8 @@ export function quantityFieldText(field: QuantityField, row: QuantityOrNone, uni
       return units.find(({ id }) => id === row.unitId)?.name ?? ''
     }
     case 'size': {
-      return quantityText({ quantity: row.sizeQuantity, unitId: row.sizeUnitId, ...noSize }, units)
+      const unit = units.find(({ id }) => id === row.sizeUnitId)?.name
+      return row.sizeQuantity === null ? '' : `${formatQuantity(row.sizeQuantity)} ${unit}`
     }
   }
 }

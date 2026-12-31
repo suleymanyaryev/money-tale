@@ -2870,6 +2870,14 @@ describe('a product', () => {
     expect(current()).toBe(valueOf('Item'))
   })
 
+  it('fills its usual unit and size, which the grid shows', async () => {
+    const user = userEvent.setup()
+    render(<WithCommands />)
+    await user.type(quickLine(), 'persil 3kg x1 185{Enter}')
+    const cells = within(within(grid()).getAllByRole('row')[1]!).getAllByRole('gridcell')
+    expect(cells.slice(1, 4).map(({ textContent }) => textContent)).toEqual(['1', 'pack', '3 kg'])
+  })
+
   it('is copied with its item in a repeated row', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -3132,6 +3140,15 @@ describe('the quantity', () => {
     })
   })
 
+  it('shows the size on a line of an open receipt too', async () => {
+    const user = await startReceiptByKey()
+    await prefix(user, '3')
+    await user.keyboard('potato x2 pack (3 kg) 300{Enter}')
+    await waitFor(() => expect(receiptLines()).toHaveLength(1))
+    const cells = within(receiptLines()[0]!).getAllByRole('gridcell')
+    expect(cells.slice(1, 4).map(({ textContent }) => textContent)).toEqual(['2', 'pack', '3 kg'])
+  })
+
   it('takes no size on a row whose unit is a measure, and says why', async () => {
     const user = userEvent.setup()
     render(<WithCommands />)
@@ -3140,9 +3157,7 @@ describe('the quantity', () => {
 
     await user.keyboard('lll{Enter}2 kg{Enter}')
     expect(changeTransaction).not.toHaveBeenCalled()
-    expect(
-      screen.getByText('Not kept: needs a counted unit on the row first, such as pack'),
-    ).toBeTruthy()
+    expect(screen.getByText('Not kept: only a counted unit has a size')).toBeTruthy()
   })
 
   it('works out the amount from a price per unit typed after it, in place of a refused amount', async () => {
