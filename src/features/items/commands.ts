@@ -1,10 +1,11 @@
-import { useRouterState } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
 import { itemsQuery } from '@/db/items'
 import { useLiveQuery } from '@/db/use-live-query'
-import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
+import { onlyListed, useCommands, useCommandStore, type Command } from '@/shared/commands/commands'
 import { requestMerge } from '@/shared/panes/merge-request'
 import { useItemUses } from './hooks/use-item-uses'
+import { useItemsEntry } from './hooks/use-items-entry'
 import { whyNotDelete } from './logic/item-tree'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
@@ -15,14 +16,22 @@ const chosenItemPanes = ['list', 'form']
 
 /** Mounted by the app shell, so the palette and the dialog of the keys list them on every page. */
 export function useItemsCommands() {
-  const onItemsPage = useRouterState({ select: (state) => state.location.pathname === '/items' })
+  const navigate = useNavigate()
+  const entry = useItemsEntry()
   // The chosen item is not visible on other pages.
   const chosenId = useChosenItem((state) => state.chosen)
   const items = useLiveQuery(itemsQuery)
-  const chosen = onItemsPage ? items?.find(({ id }) => id === chosenId) : undefined
+  const chosen = entry ? items?.find(({ id }) => id === chosenId) : undefined
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
-  const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
+  const productId = useFocusedProduct((state) => state.focused)
+  const inProductRow = productId !== undefined
+  // The palette takes the keyboard from the row, and the command is still for its product.
+  const paletteOpen = useCommandStore((state) => state.paletteOpen)
+  const [pricesOf, setPricesOf] = useState(productId)
+  if (!paletteOpen && pricesOf !== productId) {
+    setPricesOf(productId)
+  }
   const uses = useItemUses(chosen?.id)
   const mergeable = chosen !== undefined && !hasChildren && !inProductRow
   const deletable =
@@ -32,6 +41,20 @@ export function useItemsCommands() {
     !whyNotDelete(chosen, items!, uses)
   const commands = useMemo<Command[]>(
     () => [
+      {
+        id: 'item-prices',
+        title: 'Price history',
+        shortcut: 'prefix h',
+        group: 'Items',
+        shortcutPage: '/items',
+        usable: chosen !== undefined,
+        run: () => {
+          useFocusedProduct.setState({
+            rowForBack: pricesOf ? { entry, productId: pricesOf } : undefined,
+          })
+          void navigate({ to: '/prices', search: { item: chosen!.id, product: pricesOf } })
+        },
+      },
       {
         id: 'merge-item',
         title: 'Merge item',
@@ -54,7 +77,7 @@ export function useItemsCommands() {
       },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [chosen, mergeable, hasMergeTarget, deletable],
+    [navigate, entry, chosen, pricesOf, mergeable, hasMergeTarget, deletable],
   )
   useCommands(commands)
 }

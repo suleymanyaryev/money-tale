@@ -9,8 +9,12 @@ export interface ListedPart {
   transferId: string | null
 }
 
+/** The list then holds it as chosen. The keyboard and the pane stay as they are. */
+export const markChosen = (id: string) => useList.setState({ chosen: id, receiptRow: undefined })
+
 export function chooseTransaction(id: string) {
-  useList.setState({ chosen: id, receiptRow: undefined, paneOpen: true })
+  markChosen(id)
+  useList.setState({ paneOpen: true })
   leaveDetails()
   // Safari does not focus a button when it is clicked.
   const rowId = CSS.escape(transactionStop(id))

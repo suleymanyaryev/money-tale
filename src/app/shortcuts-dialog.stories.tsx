@@ -34,6 +34,7 @@ const listed = [
   key('Debts', 'prefix g', 'Forgive the rest'),
   key('Reports', 'prefix [', 'Reports: previous month or year'),
   key('Categories', 'prefix h', 'Show or hide the archived categories'),
+  key('Items', 'prefix h', 'Price history'),
   key('Items', 'prefix m', 'Merge item'),
   key('Lists', 'prefix p', 'People'),
   key('Settings', 'prefix a', 'Ask again to protect the data from clearing'),

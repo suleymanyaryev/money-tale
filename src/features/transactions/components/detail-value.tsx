@@ -43,7 +43,7 @@ export function DetailValue({ field, row, text, look, currency, mainCurrency }: 
   if (field === 'rate') {
     return transferRateText({ of: currency, in: mainCurrency, rate: row.rate })
   }
-  if (field === 'price per unit' || field === 'last price' || field === 'implied rate') {
+  if (field === 'price per unit' || field === 'implied rate') {
     return <span className="block truncate text-muted">{text}</span>
   }
   if (field === 'date') {

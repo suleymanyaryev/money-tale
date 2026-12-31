@@ -14,6 +14,7 @@ import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as DebtsRouteImport } from './routes/debts'
 import { Route as ItemsRouteImport } from './routes/items'
 import { Route as ListsRouteImport } from './routes/lists'
+import { Route as PricesRouteImport } from './routes/prices'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WalletsRouteImport } from './routes/wallets'
@@ -47,6 +48,11 @@ const ItemsRoute = ItemsRouteImport.update({
 const ListsRoute = ListsRouteImport.update({
   id: '/lists',
   path: '/lists',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricesRoute = PricesRouteImport.update({
+  id: '/prices',
+  path: '/prices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportsRoute = ReportsRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/debts': typeof DebtsRoute
   '/items': typeof ItemsRoute
   '/lists': typeof ListsRouteWithChildren
+  '/prices': typeof PricesRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/categories': typeof CategoriesRoute
   '/debts': typeof DebtsRoute
   '/items': typeof ItemsRoute
+  '/prices': typeof PricesRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/debts': typeof DebtsRoute
   '/items': typeof ItemsRoute
   '/lists': typeof ListsRouteWithChildren
+  '/prices': typeof PricesRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/wallets': typeof WalletsRoute
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/debts'
     | '/items'
     | '/lists'
+    | '/prices'
     | '/reports'
     | '/settings'
     | '/wallets'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/debts'
     | '/items'
+    | '/prices'
     | '/reports'
     | '/settings'
     | '/wallets'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/debts'
     | '/items'
     | '/lists'
+    | '/prices'
     | '/reports'
     | '/settings'
     | '/wallets'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   DebtsRoute: typeof DebtsRoute
   ItemsRoute: typeof ItemsRoute
   ListsRoute: typeof ListsRouteWithChildren
+  PricesRoute: typeof PricesRoute
   ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
   WalletsRoute: typeof WalletsRoute
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/lists'
       fullPath: '/lists'
       preLoaderRoute: typeof ListsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prices': {
+      id: '/prices'
+      path: '/prices'
+      fullPath: '/prices'
+      preLoaderRoute: typeof PricesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -333,6 +353,7 @@ const rootRouteChildren: RootRouteChildren = {
   DebtsRoute: DebtsRoute,
   ItemsRoute: ItemsRoute,
   ListsRoute: ListsRouteWithChildren,
+  PricesRoute: PricesRoute,
   ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
   WalletsRoute: WalletsRoute,

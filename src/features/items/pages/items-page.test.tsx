@@ -11,9 +11,11 @@ import { useItemsCommands } from '../commands'
 import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
+const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
   useRouterState: ({ select }: { select: (state: object) => unknown }) =>
-    select({ location: { pathname: '/items' } }),
+    select({ location: { pathname: '/items', state: { __TSR_key: 'entry' } } }),
 }))
 // The live query needs the real database, which cannot start under test.
 const stored = vi.hoisted(() => ({
@@ -74,6 +76,7 @@ beforeEach(() => {
   stored.uses = { hasTransactions: 0, hasProducts: 0 }
   useChosenItem.setState({ chosen: undefined })
   useUndoStore.setState({ message: undefined })
+  navigate.mockReset()
   saveItem.mockReset().mockResolvedValue(undefined)
   mergeItem.mockReset()
   deleteItem.mockReset()
@@ -137,6 +140,14 @@ describe('the list', () => {
     render(<ItemsPage />)
     expect(screen.getByText('Choose an item.')).toBeTruthy()
   })
+})
+
+it('opens the prices of the chosen item with the button of its pane', async () => {
+  const user = userEvent.setup()
+  render(<ItemsPage />)
+  await user.click(screen.getByRole('button', { name: 'Cheese' }))
+  await user.click(within(pane()).getByRole('button', { name: 'Price history' }))
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/prices', search: { item: 'cheese' } })
 })
 
 describe('renaming and moving', () => {

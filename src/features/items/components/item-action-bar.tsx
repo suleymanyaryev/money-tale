@@ -1,4 +1,4 @@
-import { GitMerge, Trash2 } from 'lucide-react'
+import { ChartLine, GitMerge, Trash2 } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { MergeInto } from '@/shared/panes/merge-into'
@@ -12,11 +12,19 @@ interface ItemActionBarProps {
   items: ItemRow[]
   /** Undefined until the database has answered. */
   uses: ItemUses | undefined
+  onOpenPrices: () => void
   onMerge: (keepId: string) => void
   onDelete: () => void
 }
 
-export function ItemActionBar({ item, items, uses, onMerge, onDelete }: ItemActionBarProps) {
+export function ItemActionBar({
+  item,
+  items,
+  uses,
+  onOpenPrices,
+  onMerge,
+  onDelete,
+}: ItemActionBarProps) {
   const mergeRef = useRef<HTMLButtonElement>(null)
   const reasonId = useId()
   const keptBecause = uses && whyNotDelete(item, items, uses)
@@ -26,6 +34,9 @@ export function ItemActionBar({ item, items, uses, onMerge, onDelete }: ItemActi
   return (
     <div className="grid gap-3 border-t border-edge pt-5">
       <div className="flex flex-wrap gap-2">
+        <Button onClick={onOpenPrices}>
+          <ChartLine size={14} aria-hidden /> Price history <KeyPill command="item-prices" />
+        </Button>
         <Button ref={mergeRef} onClick={() => requestMerge(item.id)}>
           <GitMerge size={14} aria-hidden /> Merge <KeyPill command="merge-item" />
         </Button>

@@ -16,6 +16,7 @@ interface ItemPaneProps {
   /** Undefined until the database has answered. */
   uses: ItemUses | undefined
   onSave: (draft: ItemDraft) => Promise<void>
+  onOpenPrices: () => void
   onMerge: (keepId: string) => void
   onDelete: () => void
   /** Between its fields and its actions. */
@@ -28,6 +29,7 @@ export function ItemPane({
   items,
   uses,
   onSave,
+  onOpenPrices,
   onMerge,
   onDelete,
   children,
@@ -112,7 +114,14 @@ export function ItemPane({
         </div>
       </form>
       {children}
-      <ItemActionBar item={item} items={items} uses={uses} onMerge={onMerge} onDelete={onDelete} />
+      <ItemActionBar
+        item={item}
+        items={items}
+        uses={uses}
+        onOpenPrices={onOpenPrices}
+        onMerge={onMerge}
+        onDelete={onDelete}
+      />
     </div>
   )
 }

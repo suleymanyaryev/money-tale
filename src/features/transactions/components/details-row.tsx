@@ -15,6 +15,7 @@ import { useGrid } from '../stores/grid'
 import { CellEditor } from './cell-editor'
 import { DetailValue } from './detail-value'
 import { FieldRow } from './field-row'
+import { LastPriceValue } from './last-price-value'
 import { isDebt } from '../logic/is-debt'
 
 const titles: Record<DetailField, string> = {
@@ -113,14 +114,18 @@ export function DetailsRow({
         )
       }
     >
-      <DetailValue
-        field={field}
-        row={row}
-        text={text()}
-        look={look}
-        currency={lists.currency}
-        mainCurrency={lists.rates.main}
-      />
+      {field === 'last price' && row.itemId ? (
+        <LastPriceValue text={text()} itemId={row.itemId} productId={row.productId} />
+      ) : (
+        <DetailValue
+          field={field}
+          row={row}
+          text={text()}
+          look={look}
+          currency={lists.currency}
+          mainCurrency={lists.rates.main}
+        />
+      )}
     </FieldRow>
   )
 }
