@@ -35,7 +35,7 @@ interface ProductDraft {
 
 type ProductRow = Database['products']
 
-/** Made only by choosing "Create product …" in the suggestions. */
+/** Made on the Items page, or by choosing "Create product …" in the suggestions. */
 export async function addProduct({
   name,
   itemId,

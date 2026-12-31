@@ -1,7 +1,6 @@
-import { useId, useRef, useState } from 'react'
-import { cn } from '@/shared/lib/cn'
+import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
-import { FieldError } from '@/shared/ui/field-error'
+import { CellInput } from './cell-input'
 
 /** The reason alone, or with a button that makes what is missing and saves again. */
 export type CellRefusal = string | { reason: string; label: string; fix: () => CellAnswer }
@@ -10,6 +9,8 @@ export type CellRefusal = string | { reason: string; label: string; fix: () => C
 export type CellAnswer = Promise<CellRefusal | undefined>
 
 interface ProductCellProps {
+  /** For a cell that takes the keyboard from elsewhere. */
+  id?: string
   label: string
   stored: string
   placeholder?: string
@@ -18,8 +19,14 @@ interface ProductCellProps {
 }
 
 /** Saved when it is left, or with Enter. A refused text stays in it with the reason. */
-export function ProductCell({ label, stored, placeholder, onSave, className }: ProductCellProps) {
-  const id = useId()
+export function ProductCell({
+  id,
+  label,
+  stored,
+  placeholder,
+  onSave,
+  className,
+}: ProductCellProps) {
   const [typed, setTyped] = useState<string>()
   const [refusal, setRefusal] = useState<CellRefusal>()
   const [fixing, setFixing] = useState(false)
@@ -57,15 +64,13 @@ export function ProductCell({ label, stored, placeholder, onSave, className }: P
 
   return (
     <>
-      <input
+      <CellInput
         ref={inputRef}
+        id={id}
         aria-label={label}
-        aria-invalid={refusal ? true : undefined}
-        aria-describedby={refusal ? id : undefined}
         placeholder={placeholder}
-        autoComplete="off"
-        spellCheck={false}
         value={typed ?? stored}
+        reason={typeof refusal === 'object' ? refusal.reason : refusal}
         onChange={(event) => {
           setTyped(event.target.value)
           setRefusal(undefined)
@@ -79,16 +84,8 @@ export function ProductCell({ label, stored, placeholder, onSave, className }: P
             setRefusal(undefined)
           }
         }}
-        className={cn(
-          'min-h-11 w-full min-w-0 rounded-sm border border-field bg-surface px-2 placeholder:text-muted aria-invalid:border-danger lg:min-h-8 lg:border-transparent lg:bg-transparent lg:hover:border-field lg:focus:border-field lg:focus:bg-surface',
-          className,
-        )}
+        className={className}
       />
-      {refusal && (
-        <FieldError id={id} className="px-2 pb-1">
-          {typeof refusal === 'object' ? refusal.reason : refusal}
-        </FieldError>
-      )}
       {offer && typed !== undefined && (
         <Button
           ref={fixRef}

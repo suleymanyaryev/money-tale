@@ -444,7 +444,7 @@ describe('the products of an item', () => {
     render(<ItemsPage />)
     await choose(user, 'Cheese')
     expect(screen.queryByRole('table')).toBeNull()
-    expect(within(pane()).getByText(/They are made with “Create product …”/)).toBeTruthy()
+    expect(within(pane()).getByText('No products. Add one with New product.')).toBeTruthy()
   })
 
   it('saves a name when its cell is left, and only when it changed', async () => {

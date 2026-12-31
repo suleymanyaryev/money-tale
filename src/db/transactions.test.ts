@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IntegrityError } from '@/shared/errors/integrity-error'
 import { deleteMany, restoreMany } from './many-transactions'
 import type { WriteTx } from './migrations'
+import { addProduct, readProduct } from './products'
 import { testDb } from './test-db'
 import {
   lastCategoryOfItemsQuery,
@@ -1639,6 +1640,18 @@ describe('the product', () => {
 
     await addTransaction(draft({ productId: 'ariel', quantity: 1000, unitId: 'bottle' }))
     expect(await usualOfAriel()).toEqual({ unitId: 'pack', ...size })
+  })
+
+  it('takes them also when it was added with a name and an item alone', async () => {
+    const pepsi = await addProduct({ name: 'Pepsi 0.5l', itemId: 'powder' })
+    const size = { sizeQuantity: 500, sizeUnitId: 'kg' }
+    await addTransaction(draft({ productId: pepsi.id, quantity: 4000, unitId: 'bottle', ...size }))
+
+    expect(await readProduct(tx, pepsi.id)).toMatchObject({
+      unit_id: 'bottle',
+      size_quantity: 500,
+      size_unit_id: 'kg',
+    })
   })
 
   it('takes them from a change of the product or the unit, but not of another field', async () => {

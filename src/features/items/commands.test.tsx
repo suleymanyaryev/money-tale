@@ -98,11 +98,11 @@ it.each(['/items', '/settings'])(
 const keysIn = (pane: string | undefined) =>
   prefixCommands(useCommandStore.getState().groups, '/items', pane).map(({ title }) => title)
 
-it('has Merge and Delete as keys of the list and of the form alone', () => {
+it('has Merge, Delete and New product as keys of the list and of the form alone', () => {
   useChosenItem.setState({ chosen: 'apple' })
   renderHook(() => useItemsCommands())
-  expect(keysIn('list')).toEqual(['New item', 'Merge item', 'Delete item'])
-  expect(keysIn('form')).toEqual(['New item', 'Merge item', 'Delete item'])
+  expect(keysIn('list')).toEqual(['New item', 'Merge item', 'Delete item', 'New product'])
+  expect(keysIn('form')).toEqual(['New item', 'Merge item', 'Delete item', 'New product'])
   expect(keysIn(undefined)).toEqual(['New item'])
 })
 
@@ -123,17 +123,19 @@ it('offers neither Merge nor Delete for an item with children', () => {
   expect(find('Delete item')).toBeUndefined()
 })
 
-it.each([undefined, 'gone', 'new'])('offers neither while the chosen item is %s', (chosen) => {
+it.each([undefined, 'gone', 'new'])('offers none while the chosen item is %s', (chosen) => {
   useChosenItem.setState({ chosen })
   expect(find('Merge item')).toBeUndefined()
   expect(find('Delete item')).toBeUndefined()
+  expect(find('New product')).toBeUndefined()
 })
 
-it('offers neither on other pages', () => {
+it('offers none on other pages', () => {
   route.pathname = '/settings'
   useChosenItem.setState({ chosen: 'apple' })
   expect(find('Merge item')).toBeUndefined()
   expect(find('Delete item')).toBeUndefined()
+  expect(find('New product')).toBeUndefined()
 })
 
 it('does not offer Merge when there is no other item to merge into', () => {
@@ -153,5 +155,13 @@ it('offers neither while the keyboard is in the row of a product, which has the 
 it('lists every key of the page, whatever is chosen', () => {
   renderHook(() => useItemsCommands())
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
-  expect(keys).toEqual(['prefix n', 'prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
+  expect(keys).toEqual([
+    'prefix n',
+    'prefix m',
+    'prefix x',
+    'prefix p',
+    'prefix m',
+    'prefix x',
+    'prefix v',
+  ])
 })

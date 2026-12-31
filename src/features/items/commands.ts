@@ -11,6 +11,7 @@ import { productDeleteKey, productMergeKey, productMoveKey } from './logic/produ
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 import { deleteWithUndo } from './utils/item-actions'
+import { startNewProduct } from './utils/new-product'
 import { startNewItem } from './utils/start-new-item'
 
 const chosenItemPanes = ['list', 'form']
@@ -23,6 +24,9 @@ export function useItemsCommands() {
   const chosenId = useChosenItem((state) => state.chosen)
   const items = useLiveQuery(itemsQuery)
   const chosen = onItemsPage ? items?.find(({ id }) => id === chosenId) : undefined
+  // The pane shows an item just added before the live query has it.
+  const isJustAdded = useChosenItem((state) => state.added !== undefined)
+  const itemShown = chosen !== undefined || (onItemsPage && isJustAdded)
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
   const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
@@ -72,9 +76,19 @@ export function useItemsCommands() {
         usable: deletable,
         run: () => void deleteWithUndo(chosen!.id),
       },
+      {
+        id: 'new-product',
+        title: 'New product',
+        shortcut: 'prefix p',
+        group: 'Items',
+        shortcutPage: '/items',
+        panes: chosenItemPanes,
+        usable: itemShown,
+        run: startNewProduct,
+      },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [navigate, onItemsPage, items, chosen, mergeable, hasMergeTarget, deletable],
+    [navigate, onItemsPage, items, chosen, mergeable, hasMergeTarget, deletable, itemShown],
   )
   useCommands(commands)
 }

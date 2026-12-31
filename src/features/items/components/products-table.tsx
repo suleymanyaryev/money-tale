@@ -1,7 +1,13 @@
-import { useId } from 'react'
+import { Plus } from 'lucide-react'
+import { useId, useRef } from 'react'
+import { KeyPill } from '@/shared/commands/key-pill'
 import type { Unit, UnitAndSize } from '@/shared/quantity/quantity'
+import { Button } from '@/shared/ui/button'
 import type { ItemRow } from '../logic/item-tree'
 import { mergeSuggestions, moveSuggestions, type Product } from '../logic/products'
+import { useNewProduct } from '../stores/new-product'
+import { startNewProduct } from '../utils/new-product'
+import { NewProductRow } from './new-product-row'
 import { ProductRow } from './product-row'
 
 interface ProductsTableProps {
@@ -10,6 +16,8 @@ interface ProductsTableProps {
   /** Of every item, as a product may be merged into one of another item. */
   products: Product[]
   units: Unit[]
+  /** Gives the reason when the name is refused. */
+  onAdd: (name: string) => Promise<{ id: string } | { refusal: string }>
   /** Gives the reason when the change is refused. */
   onSave: (
     id: string,
@@ -25,6 +33,7 @@ export function ProductsTable({
   items,
   products,
   units,
+  onAdd,
   onSave,
   onMove,
   onMerge,
@@ -32,16 +41,23 @@ export function ProductsTable({
 }: ProductsTableProps) {
   const headingId = useId()
   const reasonId = useId()
+  const newButtonRef = useRef<HTMLButtonElement>(null)
+  const adding = useNewProduct((state) => state.open)
   const own = products.filter(({ itemId }) => itemId === item.id)
 
   return (
     <div className="@container">
-      <h3 id={headingId} className="mb-1 font-semibold">
-        Products of {item.name}
-      </h3>
-      {own.length === 0 ? (
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 id={headingId} className="min-w-0 font-semibold wrap-anywhere">
+          Products of {item.name}
+        </h3>
+        <Button ref={newButtonRef} onClick={startNewProduct}>
+          <Plus size={14} aria-hidden /> New product <KeyPill command="new-product" />
+        </Button>
+      </div>
+      {!adding && own.length === 0 ? (
         <p className="rounded-xl border border-edge px-4 py-6 text-center text-muted">
-          No products. They are made with “Create product …” while you type a line in Transactions.
+          No products. Add one with New product.
         </p>
       ) : (
         <table aria-labelledby={headingId} className="block w-full text-left @xl:table">
@@ -80,6 +96,7 @@ export function ProductsTable({
                 reasonId={reasonId}
               />
             ))}
+            {adding && <NewProductRow products={products} onAdd={onAdd} newButton={newButtonRef} />}
           </tbody>
         </table>
       )}

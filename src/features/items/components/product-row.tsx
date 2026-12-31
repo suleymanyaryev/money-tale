@@ -25,6 +25,8 @@ interface ProductRowProps {
   reasonId: string
 }
 
+export const usualUnitId = (productId: string) => `usual-unit-${productId}`
+
 const leaveRow = (id: string) =>
   useFocusedProduct.setState(({ focused }) => ({ focused: focused === id ? undefined : focused }))
 
@@ -90,6 +92,7 @@ export function ProductRow({
         </td>
         <td className="@xl:w-36 @xl:py-1">
           <ProductCell
+            id={usualUnitId(id)}
             label={`Usual unit and size of ${name}`}
             stored={unitText(product, units)}
             placeholder="None"

@@ -20,7 +20,9 @@ import { itemTree } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { addNewItem } from '../utils/add-new-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
+import { closeNewProduct } from '../utils/new-product'
 import {
+  createProduct,
   deleteProductWithUndo,
   mergeProductWithUndo,
   moveProductWithUndo,
@@ -41,6 +43,8 @@ export function ItemsPage() {
       useChosenItem.setState({ added: undefined })
     }
   }, [addedIsStored])
+  // What was typed goes with the page, so its row does too.
+  useEffect(() => closeNewProduct, [])
   if (!items || !products || !units) {
     return null
   }
@@ -125,6 +129,7 @@ export function ItemsPage() {
                       items={items}
                       products={products}
                       units={units}
+                      onAdd={(name) => createProduct(name, item.id)}
                       onSave={saveProductCell}
                       onMove={(product, to) => void moveProductWithUndo(product, to)}
                       onMerge={(product, kept) => void mergeProductWithUndo(product, kept)}
