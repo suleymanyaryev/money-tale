@@ -1,13 +1,15 @@
-import { dayMonthText, dayText } from '@/shared/date/calendar-date'
+import { shortDayText } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatAmount } from '@/shared/money/money'
 import {
   contentOf,
+  exactPrice,
   isMeasure,
+  roundedPrice,
   roundedQuotient,
+  shownPer,
   type Quantity,
   type QuantityOrNone,
-  type UnitAndSize,
 } from '@/shared/quantity/quantity'
 import type { Named } from '@/shared/names/named'
 
@@ -44,10 +46,6 @@ export interface LastPrice {
   change?: { than: 'dearer' | 'cheaper' | 'equal'; percent: number }
 }
 
-/** The unit a price is shown per. */
-const shownPer = (unit: UnitAndSize): UnitAndSize =>
-  unit.unitId && isMeasure(unit.unitId) ? { ...unit, unitId: contentOf(unit).of } : unit
-
 /** `purchases` are of the item or product of the line, newest first. */
 export function lastPrice(purchases: Purchase[], line: PricedLine): LastPrice | undefined {
   const earlier = purchases.filter(
@@ -69,26 +67,30 @@ export function lastPrice(purchases: Purchase[], line: PricedLine): LastPrice | 
   }
 
   const per = shownPer(own ?? last)
-  const paid = BigInt(Math.abs(last.amount))
-  const bought = BigInt(last.quantity) * contentOf(last).each
-  const price = roundedQuotient(paid * 1000n * contentOf(per).each, bought)
+  const before = exactPrice(Math.abs(last.amount), last)
+  const price = roundedPrice(before, per)
   const isCounted = line.unitId !== null && !isMeasure(line.unitId)
   const proposal =
     isCounted && line.quantity !== null && !line.amount
-      ? roundedQuotient(paid * BigInt(line.quantity) * contentOf(line).each, bought)
+      ? roundedQuotient(before.paid * BigInt(line.quantity) * contentOf(line).each, before.bought)
       : 0
 
   function changeOf(amount: number, quantity: number) {
-    const paidNow = BigInt(-amount)
-    const boughtNow = BigInt(quantity) * contentOf(line).each
-    if (roundedQuotient(paidNow * 1000n * contentOf(per).each, boughtNow) === price) {
+    const now = exactPrice(-amount, { ...line, quantity })
+    if (roundedPrice(now, per) === price) {
       return { than: 'equal' as const, percent: 0 }
     }
-    const now = paidNow * bought
-    const before = paid * boughtNow
-    return now > before
-      ? { than: 'dearer' as const, percent: roundedQuotient((now - before) * 100n, before) }
-      : { than: 'cheaper' as const, percent: roundedQuotient((before - now) * 100n, before) }
+    const paidNow = now.paid * before.bought
+    const paidBefore = before.paid * now.bought
+    return paidNow > paidBefore
+      ? {
+          than: 'dearer' as const,
+          percent: roundedQuotient((paidNow - paidBefore) * 100n, paidBefore),
+        }
+      : {
+          than: 'cheaper' as const,
+          percent: roundedQuotient((paidBefore - paidNow) * 100n, paidBefore),
+        }
   }
 
   return {
@@ -112,10 +114,6 @@ function changeText({ than, percent }: NonNullable<LastPrice['change']>) {
   return `${than === 'dearer' ? '▲' : '▼'} ${percent === 0 ? '<1' : percent} %`
 }
 
-/** The day has its year when that is not the year of the line. */
-const purchaseDay = (date: string, lineDate: string) =>
-  date.slice(0, 4) === lineDate.slice(0, 4) ? dayMonthText(date) : dayText(date)
-
 type Names = Record<'units' | 'shops', Named[]>
 
 function priceText({ price, unitId }: LastPrice, units: Names['units'], currency: CurrencyCode) {
@@ -133,7 +131,7 @@ export function lastBoughtText(
   return [
     last.change ? `${price} ${changeText(last.change)}` : price,
     shops.find(({ id }) => id === last.shopId)?.name,
-    purchaseDay(last.date, line.date),
+    shortDayText(last.date, line.date),
   ]
     .filter(Boolean)
     .join(', ')
@@ -151,5 +149,5 @@ export function lastPriceText(
     priceText(last, units, line.currency),
     last.isShopOfLine ? 'here' : elsewhere,
   ]
-  return `${words.filter(Boolean).join(' ')}, ${purchaseDay(last.date, line.date)}`
+  return `${words.filter(Boolean).join(' ')}, ${shortDayText(last.date, line.date)}`
 }

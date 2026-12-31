@@ -7,13 +7,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import {
+  activeDotLook,
+  chartColors,
+  gridLook,
+  xAxisLook,
+  yAxisLook,
+} from '@/shared/charts/chart-look'
+import { ChartTip } from '@/shared/charts/chart-tip'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { shortMonthName, shortMonthYearText } from '@/shared/date/calendar-date'
 import { formatShort } from '@/shared/money/money'
 import { useMonthChoice } from '../hooks/use-month-choice'
 import type { WalletTotals } from '../logic/wallet-totals'
-import { activeDotLook, chartColors, gridLook, xAxisLook, yAxisLook } from './chart-look'
-import { ChartTip } from './chart-tip'
 import { TipMonth } from './tip-month'
 
 interface WalletsChartProps {
@@ -70,9 +76,9 @@ export function WalletsChart({ points, shown, currency, onChooseMonth }: Wallets
           />
           <Area
             dataKey="amount"
-            stroke={chartColors.wallets}
+            stroke={chartColors.success}
             strokeWidth={2}
-            fill={chartColors.wallets}
+            fill={chartColors.success}
             fillOpacity={0.15}
             activeDot={activeDotLook}
             isAnimationActive={false}
