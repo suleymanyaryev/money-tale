@@ -69,6 +69,25 @@ export const ARefusedName = meta.story({
   },
 })
 
+export const AnUnknownUnit = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const usual = canvas.getByRole('textbox', { name: 'Usual unit and size of Ariel 4kg' })
+    await userEvent.type(usual, 'bottle (0.5 kg){Enter}')
+    await expect(await canvas.findByRole('button', { name: 'Create unit “bottle”' })).toBeVisible()
+    await expect(canvas.getByRole('alert')).toHaveTextContent('no unit')
+  },
+})
+
+export const AnUnknownUnitAtPhoneWidth = AnUnknownUnit.extend({
+  decorators: [
+    (Story) => (
+      <div className="w-80">
+        <Story />
+      </div>
+    ),
+  ],
+})
+
 export const Moving = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Move Persil 3kg' }))

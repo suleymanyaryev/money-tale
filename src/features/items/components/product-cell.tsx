@@ -1,13 +1,19 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/button'
 import { FieldError } from '@/shared/ui/field-error'
+
+/** The reason alone, or with a button that makes what is missing and saves again. */
+export type CellRefusal = string | { reason: string; label: string; fix: () => CellAnswer }
+
+/** Undefined when it is saved. */
+export type CellAnswer = Promise<CellRefusal | undefined>
 
 interface ProductCellProps {
   label: string
   stored: string
   placeholder?: string
-  /** Gives the reason when the text is refused. */
-  onSave: (text: string) => Promise<string | undefined>
+  onSave: (text: string) => CellAnswer
   className?: string
 }
 
@@ -15,23 +21,44 @@ interface ProductCellProps {
 export function ProductCell({ label, stored, placeholder, onSave, className }: ProductCellProps) {
   const id = useId()
   const [typed, setTyped] = useState<string>()
-  const [refusal, setRefusal] = useState<string>()
+  const [refusal, setRefusal] = useState<CellRefusal>()
+  const [fixing, setFixing] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const fixRef = useRef<HTMLButtonElement>(null)
+  const offer = typeof refusal === 'object' ? refusal : undefined
 
-  async function save() {
-    if (typed === undefined) {
+  function show(text: string, answer: CellRefusal | undefined) {
+    // Letters typed while it was being saved stay, and the answer is not about them.
+    if (inputRef.current?.value !== text) {
       return
     }
-    const reason = typed.trim() === stored ? undefined : await onSave(typed)
-    setRefusal(reason)
-    if (!reason) {
-      // Letters typed while it was being saved stay.
-      setTyped((now) => (now === typed ? undefined : now))
+    setRefusal(answer)
+    if (!answer) {
+      setTyped(undefined)
     }
+  }
+
+  async function save() {
+    if (typed !== undefined) {
+      show(typed, typed.trim() === stored ? undefined : await onSave(typed))
+    }
+  }
+
+  async function takeOffer(text: string, fix: () => CellAnswer) {
+    setFixing(true)
+    const answer = await fix()
+    setFixing(false)
+    // The button goes unless there is another offer, and must not take the keyboard with it.
+    if (typeof answer !== 'object' && document.activeElement === fixRef.current) {
+      inputRef.current?.focus()
+    }
+    show(text, answer)
   }
 
   return (
     <>
       <input
+        ref={inputRef}
         aria-label={label}
         aria-invalid={refusal ? true : undefined}
         aria-describedby={refusal ? id : undefined}
@@ -59,8 +86,18 @@ export function ProductCell({ label, stored, placeholder, onSave, className }: P
       />
       {refusal && (
         <FieldError id={id} className="px-2 pb-1">
-          {refusal}
+          {typeof refusal === 'object' ? refusal.reason : refusal}
         </FieldError>
+      )}
+      {offer && typed !== undefined && (
+        <Button
+          ref={fixRef}
+          busy={fixing}
+          className="max-w-full px-2 text-left wrap-anywhere whitespace-normal"
+          onClick={() => void takeOffer(typed, offer.fix)}
+        >
+          {offer.label}
+        </Button>
       )}
     </>
   )

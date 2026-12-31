@@ -3,6 +3,7 @@ import {
   unitNamed,
   unitText,
   whyNoSize,
+  whyNotUnitName,
   type Unit,
   type UnitAndSize,
 } from '@/shared/quantity/quantity'
@@ -18,9 +19,15 @@ export interface Product extends UnitAndSize {
   uses: number
 }
 
-type UsualUnitReading = { ok: true; usual: UnitAndSize } | { ok: false; reason: string }
+type UsualUnitReading =
+  | { ok: true; usual: UnitAndSize }
+  /** `missing` names a unit that does not exist and could be made. */
+  | { ok: false; reason: string; missing?: string }
 
 const refused = (reason: string) => ({ ok: false as const, reason })
+
+const refusedUnit = (reason: string, name: string) =>
+  whyNotUnitName(name) ? refused(reason) : { ...refused(reason), missing: name }
 
 export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
   const typed = text.trim().replaceAll(/\s+/g, ' ')
@@ -34,7 +41,7 @@ export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
   const [, unitName, sizeText] = match
   const unit = unitNamed(units, unitName!)
   if (!unit) {
-    return refused('no unit')
+    return refusedUnit('no unit', unitName!)
   }
   if (!sizeText) {
     return { ok: true, usual: { unitId: unit.id, sizeQuantity: null, sizeUnitId: null } }
@@ -44,7 +51,10 @@ export function readUsualUnit(text: string, units: Unit[]): UsualUnitReading {
     return refused(noSize)
   }
   const size = readSize(sizeText, units)
-  return size.ok ? { ok: true, usual: { unitId: unit.id, ...size.size } } : size
+  if (size.ok) {
+    return { ok: true, usual: { unitId: unit.id, ...size.size } }
+  }
+  return size.noUnit ? refusedUnit(size.reason, size.noUnit) : refused(size.reason)
 }
 
 export const moveSuggestions = (text: string, product: Product, items: ItemRow[]): Suggestion[] =>

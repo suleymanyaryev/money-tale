@@ -187,6 +187,20 @@ describe('saving a product', () => {
     expect(await tx.getAll('SELECT * FROM transactions')).toEqual(before)
   })
 
+  it('takes units made just before, which stay when the save is refused', async () => {
+    const { id } = await addProduct({ name: 'Eggs 30', itemId: powder })
+    const box = await addUnit('box')
+    const egg = await addUnit('egg')
+    const usual = { unitId: box.id, sizeQuantity: 30_000, sizeUnitId: egg.id }
+    await expect(saveProduct(id, { ...usual, sizeQuantity: 0 })).rejects.toThrow(
+      'must be above zero',
+    )
+    expect(await listed()).toMatchObject([{ unitId: null, sizeQuantity: null, sizeUnitId: null }])
+
+    await saveProduct(id, usual)
+    expect(await listed()).toMatchObject([usual])
+  })
+
   it('refuses a size on a measure, a unit that is gone and a product that is gone', async () => {
     const { id } = await addProduct({ name: 'Persil', itemId: powder })
     await expect(

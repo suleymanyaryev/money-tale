@@ -97,7 +97,10 @@ const sizeExample = 'such as (40 item)'
 export function readSize(
   text: string,
   units: Unit[],
-): { ok: true; size: Omit<UnitAndSize, 'unitId'> } | { ok: false; reason: string } {
+):
+  | { ok: true; size: Omit<UnitAndSize, 'unitId'> }
+  /** `noUnit` is the typed name when no unit has it. */
+  | { ok: false; reason: string; noUnit?: string } {
   if (!text.endsWith(')')) {
     return { ok: false, reason: `needs a closing ), ${sizeExample}` }
   }
@@ -115,7 +118,7 @@ export function readSize(
   const unit = unitNamed(units, name)
   return unit
     ? { ok: true, size: { sizeQuantity: parsed.thousandths, sizeUnitId: unit.id } }
-    : { ok: false, reason: `no unit “${name}”` }
+    : { ok: false, reason: `no unit “${name}”`, noUnit: name }
 }
 
 export const whyNoSize = ({ id }: Unit) =>

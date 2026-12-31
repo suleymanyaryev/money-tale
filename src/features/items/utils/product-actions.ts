@@ -1,13 +1,23 @@
 import { deleteProduct, mergeProduct, restoreProduct, saveProduct } from '@/db/products'
+import { addUnit } from '@/db/units'
 import { refusalOf } from '@/shared/errors/refusal-of'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
+import type { Unit } from '@/shared/quantity/quantity'
 import type { Named } from '@/shared/names/named'
 import type { Product } from '../logic/products'
 
 /** The reason when it is refused, for the cell that holds the text. */
 export const saveProductCell = (id: string, changes: Parameters<typeof saveProduct>[1]) =>
   refusalOf(() => saveProduct(id, changes), 'The product could not be saved. Try again.')
+
+export async function createUnit(name: string): Promise<Unit | { refusal: string }> {
+  let created: Unit = { id: '', name }
+  const refusal = await refusalOf(async () => {
+    created = await addUnit(name)
+  }, 'The unit could not be created. Try again.')
+  return refusal === undefined ? created : { refusal }
+}
 
 export const moveProductWithUndo = (product: Product, item: Named) =>
   attempt('Could not move the product', async () => {
