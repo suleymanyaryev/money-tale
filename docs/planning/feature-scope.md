@@ -663,7 +663,7 @@ The reader:
 - Only the photo and the names of the user's items, products, categories and shops are sent. Amounts, people and notes are never sent. Settings says this and advises a key with a low spend limit.
 - Without a ready endpoint "Scan a receipt" opens no file chooser: it says "No scanning endpoint is set" and offers "Open Settings". A scan that got no answer says "The endpoint did not answer. Check the connection and the base URL". The receipt can then be typed by hand in the same grid.
 
-The on-device reader:
+The on-device reader is not built. Its check on real receipts failed in December 2026 (milestone 12.2), and these rules are kept for the day it is checked again:
 
 - The **Desktop app** on a Mac has a second reader that works on the device: Apple's text recognition and the Apple Intelligence model. It needs no connection and no key, and it sends nothing. It is built as the second part of the milestone, and only after about ten real receipts in Turkmen and Russian read well enough.
 - The on-device reader is added beside the first reader and does not replace it. It takes an image file put into the file field, fills the same grid and follows every rule above. One exception: for a line with no earlier match it may suggest nothing, and the line then keeps its printed text as a proposed new item name and is marked.
@@ -727,7 +727,7 @@ Where the old categories go (the starting rules, changeable in the preview):
 | Own rates | data | a list per currency with start dates |
 | Theme | **Device setting** | already built |
 | Scanning endpoint | device | API style, base URL, key, model, effort level, the cap on reply tokens and extra headers, with the results of its two tests; never in a backup |
-| Reader | device | desktop app on a Mac only; the on-device reader where it can work, else the reader with the key |
+| Reader | device | not built (milestone 12.2). Desktop app on a Mac only; the on-device reader where it can work, else the reader with the key |
 | Backup reminder days | device | 7 by default, or off |
 | Automatic backup folder | device | desktop app only, `Documents/MoneyTale` until another is chosen; the profile's own folder is inside it |
 
@@ -879,5 +879,5 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 **Not settled yet**
 
 - **Sync before the phone app:** a quick add on the phone is useful only when its entries reach the other devices. So sync and its document would have to come before the Swift app. Not confirmed.
-- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Scanning on the device is planned as the on-device reader of [Receipt scanning](#receipt-scanning) (milestone 12.2). Anything else that heavy needs a larger Rust side and is not decided.
+- **What only the desktop app does:** the save window and the automatic backup to a folder are in the first version. Automatic updates need signing and are not planned. Scanning on the device was planned as the on-device reader of [Receipt scanning](#receipt-scanning) (milestone 12.2) and is not built, because its early check failed. Anything else that heavy needs a larger Rust side and is not decided.
 - **Rust shared between the desktop app, the server and Swift:** possible only for some sync designs, so it waits for the sync decision.

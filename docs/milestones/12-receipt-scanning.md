@@ -33,7 +33,7 @@ To do first in the build:
 - Keeping a receipt's photo, looking at it later and exporting the photos (later versions)
 - Scanning from the camera inside the app, from the clipboard or from a dropped file (later versions)
 - A queue of photos taken on the phone (later versions, with sync)
-- Reading without a connection (milestone 12.2)
+- Reading without a connection (milestone 12.2, closed as not built)
 
 ## Done when
 
