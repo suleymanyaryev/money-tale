@@ -339,19 +339,19 @@ describe('a transfer', () => {
     expect(await find({ field: 'wallet', value: 'card' })).toEqual([into])
     expect(
       await find({ field: 'wallet', value: 'cash' }, { field: 'wallet', value: 'card' }),
-    ).toEqual([out, into])
+    ).toEqual([into, out])
   })
 
   it('is found by its tag and its note, without its fee', async () => {
     const { out, into } = await transfer({ tagIds: ['gift'], note: 'for rent', fee: 100 })
-    expect(await find({ field: 'tag', value: 'gift' })).toEqual([out, into])
-    expect(await find(text('rent'))).toEqual([out, into])
+    expect(await find({ field: 'tag', value: 'gift' })).toEqual([into, out])
+    expect(await find(text('rent'))).toEqual([into, out])
   })
 
   it('is found with its fee, and the fee without it', async () => {
     const { out, fee } = await transfer({ fee: 100 })
     const commission: Filter = { field: 'category', value: 'commission' }
-    expect(await find({ field: 'wallet', value: 'cash' })).toEqual([out, fee])
+    expect(await find({ field: 'wallet', value: 'cash' })).toEqual([fee, out])
     expect(await find(commission)).toEqual([fee])
   })
 })
@@ -381,17 +381,17 @@ it('gives what the total needs of every match', async () => {
 })
 
 describe('the order', () => {
-  it('has the newest day first, over all dates, and a day in entering order', async () => {
+  it('has the newest day first, over all dates, and the latest entered first in a day', async () => {
     const wallet: Filter = { field: 'wallet', value: 'cash' }
     const old = await add({ date: '2024-02-01' })
     const first = await add({ date: '2026-12-18' })
     await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', ['2026', first])
     const second = await add({ date: '2026-12-18' })
-    expect(await find(wallet)).toEqual([first, second, old])
+    expect(await find(wallet)).toEqual([second, first, old])
 
     const { sql, parameters } = listedByIdsQuery([old, second, first]).compile()
     const rows = await tx.getAll<{ id: string }>(sql, [...parameters])
-    expect(rows.map(({ id }) => id)).toEqual([first, second, old])
+    expect(rows.map(({ id }) => id)).toEqual([second, first, old])
   })
 })
 
@@ -476,10 +476,12 @@ describe('the rows of the CSV file', () => {
 
   it('has every match of the filters in the order of the list, and nothing with no filter', async () => {
     await add({ date: '2026-12-01', note: 'first' })
+    const earlier = await add({ date: '2026-12-18', note: 'earlier that day' })
+    await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', ['2026', earlier])
     await add({ date: '2026-12-18', note: 'last' })
     await add({ date: '2025-12-31', note: 'before' })
     const found = await rowsOf(everything)
-    expect(found.map(({ note }) => note)).toEqual(['last', 'first'])
+    expect(found.map(({ note }) => note)).toEqual(['last', 'earlier that day', 'first'])
     expect(await rowsOf()).toEqual([])
   })
 })

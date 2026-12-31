@@ -120,16 +120,17 @@ const compiled = (query: { compile: () => { sql: string; parameters: readonly un
 }
 
 describe('reading transactions', () => {
-  it('lists a month, newest day first and in entering order within a day', async () => {
+  it('lists a month, newest day first and the latest entered first within a day', async () => {
     const first = await addTransaction(draft({ date: '2026-12-02' }))
     const second = await addTransaction(draft({ date: '2026-12-18', amount: 100 }))
     const third = await addTransaction(draft({ date: '2026-12-18', amount: 200 }))
+    await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', ['2026', second.id])
     await addTransaction(draft({ date: '2026-11-30' }))
     await addTransaction(draft({ date: '2027-01-01' }))
 
     const rows = await compiled(transactionsOfMonthQuery('2026-12'))
-    expect(rows.map((row) => row.id)).toEqual([second.id, third.id, first.id])
-    expect(rows[0]).toMatchObject({
+    expect(rows.map((row) => row.id)).toEqual([third.id, second.id, first.id])
+    expect(rows[1]).toMatchObject({
       date: '2026-12-18',
       walletId: seed.tmtWallet,
       amount: -100,

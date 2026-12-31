@@ -58,7 +58,7 @@ export const reportRowsQuery = (first: string, last: string, filters: Filter[]) 
       return query.where('t.id', 'in', found.clearSelect().clearOrderBy().select('id'))
     })
     .orderBy('t.date', 'desc')
-    .orderBy('t.created_at')
+    .orderBy('t.created_at', 'desc')
 
 /** The date of the profile's first transaction of any kind, and no row before there is one. */
 export const firstTransactionQuery = db

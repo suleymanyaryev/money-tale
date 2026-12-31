@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Changed
+
+- Within a day, the transaction you entered last is now at the top, on Transactions, in a search and its CSV file, and in Reports. Debts still lists the oldest first.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

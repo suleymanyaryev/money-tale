@@ -107,7 +107,7 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await prefix(page, 'q')
   await expect(list(page).getByText('2 matches')).toBeVisible()
   await expect(chips(page)).toHaveText(['to finish'])
-  await expect(rows(page, /which train/)).toBeFocused()
+  await expect(rows(page, /which bus/)).toBeFocused()
   await page.keyboard.press('Enter')
   const details = page.getByRole('grid', { name: 'Fields' })
   await expect(details.getByRole('gridcell').first()).toBeFocused()
@@ -122,18 +122,18 @@ test('finds, changes, finishes and deletes transactions, with no connection and 
   await page.keyboard.press('Enter')
   await expect(list(page).getByText('1 match', { exact: true })).toBeVisible()
   await page.keyboard.press('h')
-  await expect(rows(page, /which bus/)).toBeFocused()
+  await expect(rows(page, /which train/)).toBeFocused()
 
   // Back to the month, then delete several and undo.
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Balance shown')).toHaveText('749.00 TMT')
   await expect(rows(page, /TMT/)).toHaveCount(6)
   await prefix(page, '1')
-  // The list goes on from the finished line, the last but one.
-  await expect(rows(page, /which train/)).toBeFocused()
+  // The list goes on from the finished line, the first.
+  await expect(rows(page, /which bus/)).toBeFocused()
   await page.keyboard.press('x')
-  await page.keyboard.press('Shift+ArrowUp')
-  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
   await expect(selection(page)).toContainText('3 selected')
   await prefix(page, 'x')
   await expect(page.getByText('3 transactions deleted.')).toBeVisible()

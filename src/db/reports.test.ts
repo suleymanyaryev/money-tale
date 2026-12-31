@@ -158,7 +158,7 @@ it('gives what a list shows of a transaction: its note, wallet, item and shop', 
   ])
 })
 
-it('gives the newest day first, and a day in entering order', async () => {
+it('gives the newest day first, and the latest entered first in a day', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 18, 12) })
   const ids: string[] = []
   for (const date of ['2026-12-02', '2026-12-18', '2026-12-18', '2026-12-05']) {
@@ -168,7 +168,7 @@ it('gives the newest day first, and a day in entering order', async () => {
   }
   vi.useRealTimers()
   const rows = await readDecember()
-  expect(rows.map((row) => row.id)).toEqual([ids[1]!, ids[2]!, ids[3]!, ids[0]!])
+  expect(rows.map((row) => row.id)).toEqual([ids[2]!, ids[1]!, ids[3]!, ids[0]!])
 })
 
 it('gives a child category with its parent, in the colour of the parent', async () => {

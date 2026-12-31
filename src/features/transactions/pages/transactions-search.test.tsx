@@ -762,7 +762,7 @@ describe('a transfer among the matches', () => {
     stored.changeTransfer.mockImplementation(() => {
       stored.rows = stored.rows.filter(({ id }) => id !== 'fee')
       changed.tell()
-      return Promise.resolve({ out: exchange()[0], into: exchange()[1] })
+      return Promise.resolve({ out: exchange()[2], into: exchange()[1] })
     })
     const { user } = await search('/commission {Enter}')
     await user.keyboard('{Enter}')
@@ -778,7 +778,7 @@ describe('a transfer among the matches', () => {
     stored.changeTransfer.mockImplementation(() => {
       stored.rows = stored.rows.filter(({ id }) => id !== 'fee')
       changed.tell()
-      return Promise.resolve({ out: exchange()[0], into: exchange()[1] })
+      return Promise.resolve({ out: exchange()[2], into: exchange()[1] })
     })
     const fee = { categoryId: 'commission', amount: -100 }
     stored.rows = [

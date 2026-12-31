@@ -25,7 +25,7 @@ export interface ReceiptEntry {
 
 interface TransferEntry {
   kind: 'transfer'
-  /** The first half the list has, which stands for the whole transfer. */
+  /** The half entered first of those the list has, which stands for the whole transfer. */
   half: MonthTransaction
   /** Missing in the list of the to wallet too. */
   fee?: MonthTransaction
@@ -33,26 +33,41 @@ interface TransferEntry {
 
 export type DayEntry = ReceiptEntry | TransferEntry | { kind: 'transaction'; row: MonthTransaction }
 
-/** Takes the rows of one day in entering order, so a receipt or a transfer is where its earliest row is. */
+const isHalf = (row: MonthTransaction) => row.categoryId === transferCategory.id
+
+/** By transfer id. A fee with no half in the list has none, as it is a row of its own. */
+function transferEntries(rows: MonthTransaction[]) {
+  const transfers = new Map<string, TransferEntry>()
+  // From the row entered first, whose half stands for the transfer.
+  for (const row of rows.toReversed()) {
+    if (row.transferId && isHalf(row) && !transfers.has(row.transferId)) {
+      transfers.set(row.transferId, { kind: 'transfer', half: row })
+    }
+  }
+  for (const row of rows) {
+    const transfer = row.transferId && !isHalf(row) && transfers.get(row.transferId)
+    if (transfer) {
+      transfer.fee = row
+    }
+  }
+  return transfers
+}
+
+/** Takes the rows of one day with the latest entered first, so a receipt or a transfer is where its latest row is. */
 export function dayEntries(
   rows: MonthTransaction[],
   { openId, unfolded, startUnfolded, inMain }: Folding & { inMain: boolean },
 ): DayEntry[] {
   const entries: DayEntry[] = []
   const receipts = new Map<string, ReceiptEntry>()
-  const transfers = new Map<string, TransferEntry>()
+  const transfers = transferEntries(rows)
+  const listed = new Set<TransferEntry>()
   for (const row of rows) {
-    if (row.transferId) {
-      const transfer = transfers.get(row.transferId)
-      const isHalf = row.categoryId === transferCategory.id
-      if (!transfer && !isHalf) {
-        entries.push({ kind: 'transaction', row })
-      } else if (!transfer) {
-        const entry: TransferEntry = { kind: 'transfer', half: row }
-        transfers.set(row.transferId, entry)
-        entries.push(entry)
-      } else if (!isHalf) {
-        transfer.fee = row
+    const transfer = row.transferId ? transfers.get(row.transferId) : undefined
+    if (transfer) {
+      if (!listed.has(transfer)) {
+        listed.add(transfer)
+        entries.push(transfer)
       }
       continue
     }

@@ -40,6 +40,7 @@ const row = (id: string, extra: Partial<MonthTransaction> = {}): MonthTransactio
 const line = (id: string, receiptId: string, position: number, extra = {}) =>
   row(id, { receiptId, position, shopId: 'ak-gaya', ...extra })
 
+// As the list has them: the row entered last is first.
 const rows = [
   row('taxi'),
   line('milk', 'r1', 2),
@@ -55,7 +56,7 @@ const states = (folding: object) =>
   )
 
 describe('the rows of a day card', () => {
-  it('has a receipt once, at its earliest line, with its lines by position', () => {
+  it('has a receipt once, at the line entered last, with its lines by position', () => {
     const entries = dayEntries(rows, all)
     expect(
       entries.map((entry) =>
@@ -95,7 +96,7 @@ describe('the rows of a day card', () => {
     ])
   })
 
-  it('has a transfer once, where the earlier half is, as one stop', () => {
+  it('has a transfer once, under the half entered first, as one stop', () => {
     const half = (id: string, extra: Partial<MonthTransaction>) =>
       row(id, { transferId: 't1', categoryId: 'transfer', ...extra })
     const out = half('out', { otherWalletId: 'home', amount: -520, otherAmount: 520 })
@@ -106,13 +107,13 @@ describe('the rows of a day card', () => {
       otherAmount: -520,
     })
 
-    const entries = dayEntries([row('taxi'), out, row('bread'), into], all)
+    const entries = dayEntries([row('bread'), into, out, row('taxi')], all)
     expect(entries).toEqual([
-      { kind: 'transaction', row: row('taxi') },
-      { kind: 'transfer', half: out },
       { kind: 'transaction', row: row('bread') },
+      { kind: 'transfer', half: out },
+      { kind: 'transaction', row: row('taxi') },
     ])
-    expect(listStops(entries)).toEqual(['transaction-taxi', 'transaction-out', 'transaction-bread'])
+    expect(listStops(entries)).toEqual(['transaction-bread', 'transaction-out', 'transaction-taxi'])
     expect(dayEntries([into], { ...all, inMain: false })).toEqual([
       { kind: 'transfer', half: into },
     ])
@@ -124,14 +125,25 @@ describe('the rows of a day card', () => {
     const into = row('into', { ...transfer, categoryId: 'transfer', walletId: 'home', amount: 100 })
     const fee = row('fee', { ...transfer, categoryId: 'commission', amount: -5 })
 
-    const entries = dayEntries([out, into, fee, row('taxi')], all)
+    const entries = dayEntries([row('taxi'), fee, into, out], all)
     expect(entries).toEqual([
-      { kind: 'transfer', half: out, fee },
       { kind: 'transaction', row: row('taxi') },
-    ])
-    expect(listStops(entries)).toEqual(['transaction-out', 'transaction-taxi'])
-    expect(dayEntries([out, fee], { ...all, inMain: false })).toEqual([
       { kind: 'transfer', half: out, fee },
+    ])
+    expect(listStops(entries)).toEqual(['transaction-taxi', 'transaction-out'])
+    expect(dayEntries([fee, out], { ...all, inMain: false })).toEqual([
+      { kind: 'transfer', half: out, fee },
+    ])
+  })
+
+  it('has a transfer where its fee is, when the fee was entered later', () => {
+    const transfer = { transferId: 't1' }
+    const out = row('out', { ...transfer, categoryId: 'transfer' })
+    const into = row('into', { ...transfer, categoryId: 'transfer', walletId: 'home' })
+    const fee = row('fee', { ...transfer, categoryId: 'commission' })
+    expect(dayEntries([fee, row('coffee'), into, out], all)).toEqual([
+      { kind: 'transfer', half: out, fee },
+      { kind: 'transaction', row: row('coffee') },
     ])
   })
 
@@ -139,7 +151,7 @@ describe('the rows of a day card', () => {
     const transfer = { transferId: 't1' }
     const out = row('out', { ...transfer, categoryId: 'transfer', otherId: 'into' })
     const fee = row('fee', { ...transfer, categoryId: 'commission' })
-    const together = dayEntries([row('taxi'), out, fee], all)
+    const together = dayEntries([row('taxi'), fee, out], all)
     expect(['taxi', 'out', 'into', 'fee', 'gone'].map((id) => listedId(together, id))).toEqual([
       'taxi',
       'out',
@@ -177,7 +189,7 @@ describe('the rows of a day card', () => {
       amount: -500,
     })
 
-    const entries = dayEntries([out, into, fee], all)
+    const entries = dayEntries([fee, into, out], all)
     expect(entries).toEqual([{ kind: 'transfer', half: out, fee }])
     expect(listStops(entries)).toEqual(['transaction-out'])
   })
