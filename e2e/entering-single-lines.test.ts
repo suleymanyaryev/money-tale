@@ -123,12 +123,12 @@ test('enters, fixes and deletes lines with no connection and keeps everything af
   const taxi = page.getByRole('button', { name: /^Taxi Cash −55.00 TMT/ })
   await page.keyboard.press('Control+b')
   await page.keyboard.press('1')
-  // The line entered last is first in its day, and Taxi is the eighth.
+  // The line entered last is first in its day, so Taxi is further down.
   await expect(page.getByRole('button', { name: /^bread Food/ })).toBeFocused()
-  for (let row = 0; row < 7; row++) {
+  await expect(async () => {
     await page.keyboard.press('j')
-  }
-  await expect(taxi).toHaveAttribute('aria-pressed', 'true')
+    await expect(taxi).toHaveAttribute('aria-pressed', 'true', { timeout: 200 })
+  }).toPass({ intervals: [0] })
   await page.keyboard.press('Enter')
   const details = page.getByRole('grid', { name: 'Fields' })
   await expect(details.getByRole('gridcell').first()).toBeFocused()

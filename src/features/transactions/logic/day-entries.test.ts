@@ -96,7 +96,7 @@ describe('the rows of a day card', () => {
     ])
   })
 
-  it('has a transfer once, under the half entered first, as one stop', () => {
+  it('has a transfer once, where its later half is, shown as the half entered first', () => {
     const half = (id: string, extra: Partial<MonthTransaction>) =>
       row(id, { transferId: 't1', categoryId: 'transfer', ...extra })
     const out = half('out', { otherWalletId: 'home', amount: -520, otherAmount: 520 })
@@ -107,13 +107,13 @@ describe('the rows of a day card', () => {
       otherAmount: -520,
     })
 
-    const entries = dayEntries([row('bread'), into, out, row('taxi')], all)
+    const entries = dayEntries([into, row('bread'), out, row('taxi')], all)
     expect(entries).toEqual([
-      { kind: 'transaction', row: row('bread') },
       { kind: 'transfer', half: out },
+      { kind: 'transaction', row: row('bread') },
       { kind: 'transaction', row: row('taxi') },
     ])
-    expect(listStops(entries)).toEqual(['transaction-bread', 'transaction-out', 'transaction-taxi'])
+    expect(listStops(entries)).toEqual(['transaction-out', 'transaction-bread', 'transaction-taxi'])
     expect(dayEntries([into], { ...all, inMain: false })).toEqual([
       { kind: 'transfer', half: into },
     ])

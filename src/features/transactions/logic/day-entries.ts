@@ -35,18 +35,18 @@ export type DayEntry = ReceiptEntry | TransferEntry | { kind: 'transaction'; row
 
 const isHalf = (row: MonthTransaction) => row.categoryId === transferCategory.id
 
-/** By transfer id. A fee with no half in the list has none, as it is a row of its own. */
+/** A fee whose transfer has no half in the list gets no entry: it shows as a row of its own. */
 function transferEntries(rows: MonthTransaction[]) {
   const transfers = new Map<string, TransferEntry>()
-  // From the row entered first, whose half stands for the transfer.
+  // Rows come latest first, and the half entered first stands for the transfer.
   for (const row of rows.toReversed()) {
     if (row.transferId && isHalf(row) && !transfers.has(row.transferId)) {
       transfers.set(row.transferId, { kind: 'transfer', half: row })
     }
   }
   for (const row of rows) {
-    const transfer = row.transferId && !isHalf(row) && transfers.get(row.transferId)
-    if (transfer) {
+    const transfer = row.transferId ? transfers.get(row.transferId) : undefined
+    if (transfer && !isHalf(row)) {
       transfer.fee = row
     }
   }

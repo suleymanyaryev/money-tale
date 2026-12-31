@@ -125,11 +125,18 @@ describe('reading transactions', () => {
     const second = await addTransaction(draft({ date: '2026-12-18', amount: 100 }))
     const third = await addTransaction(draft({ date: '2026-12-18', amount: 200 }))
     await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', ['2026', second.id])
+    await tx.execute('UPDATE transactions SET created_at = ? WHERE id = ?', ['2025', first.id])
+    const earlierDayEnteredLast = await addTransaction(draft({ date: '2026-12-02' }))
     await addTransaction(draft({ date: '2026-11-30' }))
     await addTransaction(draft({ date: '2027-01-01' }))
 
     const rows = await compiled(transactionsOfMonthQuery('2026-12'))
-    expect(rows.map((row) => row.id)).toEqual([third.id, second.id, first.id])
+    expect(rows.map((row) => row.id)).toEqual([
+      third.id,
+      second.id,
+      earlierDayEnteredLast.id,
+      first.id,
+    ])
     expect(rows[1]).toMatchObject({
       date: '2026-12-18',
       walletId: seed.tmtWallet,
