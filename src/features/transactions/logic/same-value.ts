@@ -20,6 +20,7 @@ const sameValues: SameValue[] = [
   { cell: 'qty', shows: 'quantity' },
   { cell: 'quantity', shows: 'quantity' },
   { cell: 'unit', shows: 'unitId' },
+  { cell: 'size', shows: 'sizeQuantity' },
   { cell: 'wallet', shows: 'walletId', inMore: 'always' },
   { cell: 'people', shows: 'personIds', inMore: 'folded' },
   { cell: 'tags', shows: 'tagIds', inMore: 'folded', inTransferMore: 'folded' },

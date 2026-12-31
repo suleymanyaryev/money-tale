@@ -195,6 +195,7 @@ export const ATransfer = meta.story({
       canvas.getByRole('gridcell', { name: 'Transfer Cash → Home balance' }),
     ).toBeVisible()
     await expect(canvas.getByRole('gridcell', { name: '> $Home_balance' })).toBeVisible()
+    await expect(canvas.getByRole('gridcell', { name: '40 item' })).toBeVisible()
     await expect(canvas.getByText('−520.00 TMT')).toBeVisible()
     await linesUp(canvas.getByRole('grid'))
     await neverSideways(canvas.getByRole('grid'))

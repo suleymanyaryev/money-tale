@@ -4,7 +4,9 @@ import {
   amountOfPrice,
   formatQuantity,
   isMeasure,
+  readSize,
   unitNamed,
+  whyNoSize,
   type QuantityOrNone,
   type Unit,
 } from '@/shared/quantity/quantity'
@@ -12,7 +14,7 @@ import { filledByName, usualUnitWithSize, type FillLists } from './filled-by-nam
 import type { RowValues } from './pick-item'
 import { wordsOf, type Product } from './read-pieces'
 import { quantityText } from './quantity-text'
-import { readQuantity } from './read-quantity'
+import { readQuantity, typedSizeUnit } from './read-quantity'
 
 interface Lists extends FillLists {
   units: Unit[]
@@ -20,7 +22,7 @@ interface Lists extends FillLists {
   currency: CurrencyCode
 }
 
-const quantityFields = ['qty', 'quantity', 'unit'] as const
+const quantityFields = ['qty', 'quantity', 'unit', 'size'] as const
 type QuantityField = (typeof quantityFields)[number]
 
 export const isQuantityField = (field: string): field is QuantityField =>
@@ -35,8 +37,20 @@ const noSize = { sizeQuantity: null, sizeUnitId: null }
 const refused = (reason: string) => ({ ok: false as const, reason })
 
 /** Why the cell takes no value on this row, whatever is typed. */
-export const blockedOn = (field: string, { quantity }: Pick<QuantityOrNone, 'quantity'>) =>
-  field === 'unit' && quantity === null ? 'needs a quantity on the row first' : undefined
+export function blockedOn(
+  field: string,
+  { quantity, unitId }: Pick<QuantityOrNone, 'quantity' | 'unitId'>,
+) {
+  if (field === 'unit' && quantity === null) {
+    return 'needs a quantity on the row first'
+  }
+  if (field !== 'size') {
+    return undefined
+  }
+  return unitId === null
+    ? 'needs a counted unit on the row first, such as pack'
+    : whyNoSize({ id: unitId })
+}
 
 export function readQuantityField(
   field: QuantityField,
@@ -55,6 +69,9 @@ export function readQuantityField(
     }
     case 'unit': {
       return readUnit(typed, lists.units)
+    }
+    case 'size': {
+      return readSizeCell(typed, lists.units)
     }
   }
 }
@@ -137,6 +154,16 @@ function readUnit(typed: string, units: Unit[]): QuantityReading {
     : refused('no unit')
 }
 
+/** With or without its brackets. */
+function readSizeCell(typed: string, units: Unit[]): QuantityReading {
+  const size = typed.trim().replaceAll(/\s+/g, ' ')
+  if (!size) {
+    return { ok: true, change: noSize }
+  }
+  const reading = readSize(size.startsWith('(') ? size : `(${size})`, units)
+  return reading.ok ? { ok: true, change: reading.size } : reading
+}
+
 /** The unit name at the end of the cell, and the cell's text once a name is taken for it, which closes its bracket. */
 export function typedUnit(
   field: QuantityField,
@@ -147,7 +174,7 @@ export function typedUnit(
     return { text, completed: (name) => name }
   }
   const open = text.replace(/\)$/, '')
-  const found = unitOf(open, units)
+  const found = field === 'size' ? typedSizeUnit(open) : unitOf(open, units)
   if (!found) {
     return undefined
   }
@@ -174,6 +201,10 @@ export function quantityFieldText(field: QuantityField, row: QuantityOrNone, uni
     }
     case 'unit': {
       return units.find(({ id }) => id === row.unitId)?.name ?? ''
+    }
+    case 'size': {
+      const unit = units.find(({ id }) => id === row.sizeUnitId)?.name
+      return row.sizeQuantity === null ? '' : `${formatQuantity(row.sizeQuantity)} ${unit}`
     }
   }
 }

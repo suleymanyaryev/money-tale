@@ -20,6 +20,13 @@ describe('the cells of a debt row', () => {
   it('are all there on an ordinary row, and fewer on a transfer', () => {
     const columns = shownColumns([])
     expect(editableColumns({ ...lent, categoryId: 'taxi' }, columns)).toEqual(columns)
+    expect(columns.map(({ field }) => field).slice(0, 5)).toEqual([
+      'item',
+      'qty',
+      'unit',
+      'size',
+      'amount',
+    ])
     const transfer = transferRow(transferOf([outHalf, { ...outHalf, id: 'into', amount: 52_000 }]))
     expect(editableColumns(transfer, columns).map(({ field }) => field)).toEqual([
       'amount',
