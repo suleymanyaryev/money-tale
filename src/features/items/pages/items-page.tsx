@@ -11,12 +11,13 @@ import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
+import { Kbd } from '@/shared/ui/kbd'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
 import { ProductsTable } from '../components/products-table'
 import { useItemUses } from '../hooks/use-item-uses'
-import { itemTree } from '../logic/item-tree'
+import { itemTree, shownItem } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { addNewItem } from '../utils/add-new-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
@@ -49,10 +50,10 @@ export function ItemsPage() {
     return null
   }
 
-  const shown = itemTree(items)
-  // An item deleted in another tab is no longer chosen.
-  const item = shown.find(({ id }) => id === chosenId) ?? added
-  const paneShown = item !== undefined || chosenId === 'new'
+  const tree = itemTree(items)
+  const shown = shownItem(items, chosenId, added?.id)
+  const item = shown === 'new' ? undefined : shown
+  const paneShown = shown !== undefined
   const mergeInto = (keepId: string) => {
     const kept = items.find(({ id }) => id === keepId)!
     void mergeWithUndo(chosenId!, kept.id, kept.name)
@@ -80,13 +81,13 @@ export function ItemsPage() {
                 <Plus size={14} aria-hidden /> New <KeyPill command="new-item" place="leftCorner" />
               </Button>
             </div>
-            {shown.length === 0 ? (
+            {tree.length === 0 ? (
               <p className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center text-muted">
                 No items yet. Add one with New, or type a line in Transactions.
               </p>
             ) : (
               <div className="mt-3">
-                <ItemList items={shown} products={products} />
+                <ItemList items={tree} products={products} />
               </div>
             )}
           </ScrollArea>
@@ -120,7 +121,10 @@ export function ItemsPage() {
                   onMerge={mergeInto}
                   onDelete={() => void deleteWithUndo(chosenId!)}
                   onSave={async (draft) => {
-                    await (item ? saveItem({ ...draft, id: item.id }) : addNewItem(draft))
+                    // An item just added has its id before the list has it, and is not added again.
+                    await (chosenId === 'new'
+                      ? addNewItem(draft)
+                      : saveItem({ ...draft, id: chosenId }))
                   }}
                 >
                   {item && (
@@ -139,7 +143,9 @@ export function ItemsPage() {
                 </ItemPane>
               </>
             ) : (
-              'Choose an item.'
+              <p>
+                Choose an item, or press <Kbd shortcut="prefix n" /> to add one.
+              </p>
             )}
           </ScrollArea>
         </Pane>

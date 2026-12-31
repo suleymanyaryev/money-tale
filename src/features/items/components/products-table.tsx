@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { KeyPill } from '@/shared/commands/key-pill'
+import type { CreatedOrRefused } from '@/shared/errors/created-or-refused'
 import type { Unit, UnitAndSize } from '@/shared/quantity/quantity'
 import { Button } from '@/shared/ui/button'
 import type { ItemRow } from '../logic/item-tree'
@@ -17,7 +18,7 @@ interface ProductsTableProps {
   products: Product[]
   units: Unit[]
   /** Gives the reason when the name is refused. */
-  onAdd: (name: string) => Promise<{ id: string } | { refusal: string }>
+  onAdd: (name: string) => Promise<CreatedOrRefused>
   /** Gives the reason when the change is refused. */
   onSave: (
     id: string,

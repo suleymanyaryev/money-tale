@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -21,7 +21,7 @@
 - [x] **Reading the cell** stays a pure function in the feature's `logic`. For a missing unit it also gives that unit's name, for the unit before the brackets and for the one inside them.
 - [x] **Editing the text or Escape** removes the reason and the button, as it removes the reason now.
 - [x] **When adding the unit is blocked** (another tab made it a moment ago, say), the reason of that shows under the cell and nothing else happens.
-- [ ] **The new unit** shows in the Units tab of Lists and in the suggestions on Transactions with no further change, since both read live.
+- [x] **The new unit** shows in the Units tab of Lists and in the suggestions on Transactions with no further change, since both read live.
 - [x] **The comment** on the add of a unit, which says it is made only by "Create unit ..." in the suggestions, is corrected.
 - [x] **Like before:** an empty text clears the unit and size; a known unit saves at once; the name cell; Move, Merge and Delete.
 - [x] **Tests.**
@@ -46,7 +46,7 @@
 A missing counted unit in a product's unit cell now comes with "Create unit “bottle”" under its reason. It adds the unit, saves the cell again, and offers the next missing unit if there is one.
 
 - After a press the keyboard goes back to the cell. While a second unit is offered it stays on the button, so Enter makes that one too.
-- **Not ticked:** the new unit in Lists and on Transactions was not seen in the app. No code changed there: both read the units live. The end-to-end test of the spec covers it on Transactions.
+- **The new unit in Lists and on Transactions** was seen later, in ticket 04, in the built app in Chrome and WebKit: `bottle` is in the Units tab, also in a second tab that was not refreshed, and typing `bot` on Transactions suggests it.
 - **Extra:** an answer about a text that was edited meanwhile is dropped. Without this an old "Create unit" could come back under a new text.
 
 ### For agents

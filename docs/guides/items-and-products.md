@@ -48,17 +48,19 @@ Without these there's no price per unit, so fill them every time.
 
 ## A full example
 
-Set up once:
+Set up once, on the Items page:
 
-1. On the Items page, make the item Cola and give it the parent Beverage.
-2. On the Lists page, Units tab, make the counted unit `bottle`. Or take "Create ..." when you first type it.
-3. Type the first purchase, and take "Create product ..." for `pepsi 0.5l`. It asks for the item: Cola.
+1. Press "+ New" and add the item Beverage. Then add Cola the same way, with Beverage as its Parent.
+2. With Cola chosen, press "+ New product", type `Pepsi 0.5l` and press Enter.
+3. In its "Usual unit and size", type `bottle (0.5 l)` and press Enter. If you don't have the unit `bottle` yet, press "Create unit “bottle”" under it.
+
+The product fills in the unit and the size, so the first purchase needs only the rest:
 
 ```
-pepsi 0.5l x4 bottle (0.5 l) 20 /snacks shop:Ak_gaya
+pepsi 0.5l x4 20 /snacks shop:Ak_gaya
 ```
 
-From then on the product fills in the unit, the size and the category:
+From then on it fills in the category too:
 
 ```
 pepsi 0.5l x4 20

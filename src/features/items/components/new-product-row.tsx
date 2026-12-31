@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import type { CreatedOrRefused } from '@/shared/errors/created-or-refused'
+import { showMessage } from '@/shared/undo/undo-store'
 import { useNewProduct } from '../stores/new-product'
 import { closeNewProduct } from '../utils/new-product'
+import { pressEnd } from '../utils/press-end'
 import { CellInput } from './cell-input'
 import { usualUnitId } from './product-row'
 
 interface NewProductRowProps {
   /** Of every item, as the live query has them. */
   products: { id: string }[]
-  onAdd: (name: string) => Promise<{ id: string } | { refusal: string }>
+  onAdd: (name: string) => Promise<CreatedOrRefused>
   /** Takes the focus on Escape. */
   newButton: RefObject<HTMLButtonElement | null>
 }
@@ -52,10 +55,24 @@ export function NewProductRow({ products, onAdd, newButton }: NewProductRowProps
     setAdding({ asked: requests })
     const answer = await onAdd(typed)
     if ('refusal' in answer) {
+      await pressEnd()
+      if (!inputRef.current) {
+        // The row went meanwhile, as when another item was chosen.
+        showMessage(answer.refusal)
+        return
+      }
       setRefusal(answer.refusal)
       setAdding(undefined)
     } else {
       setAdding({ asked: requests, id: answer.id })
+    }
+  }
+
+  async function closeOnceLeft() {
+    await pressEnd()
+    // The press may have been on "New product", which goes back to this row.
+    if (document.activeElement !== inputRef.current) {
+      closeNewProduct()
     }
   }
 
@@ -81,7 +98,7 @@ export function NewProductRow({ products, onAdd, newButton }: NewProductRowProps
             if (typed) {
               void add()
             } else {
-              closeNewProduct()
+              void closeOnceLeft()
             }
           }}
           onKeyDown={(event) => {

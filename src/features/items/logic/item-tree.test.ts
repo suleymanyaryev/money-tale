@@ -4,6 +4,7 @@ import {
   mergeChoices,
   newItemParent,
   parentChoices,
+  shownItem,
   whyNotDelete,
   type ItemRow,
 } from './item-tree'
@@ -64,11 +65,28 @@ describe('the parent a new item starts with', () => {
     ['none for an item that is gone', 'gone', undefined],
   ])('is %s', (_, chosenId, parent) => {
     // The parent of an earlier new form no longer counts.
-    expect(newItemParent(rows, chosenId, 'apple')).toBe(parent)
+    expect(newItemParent(rows, shownItem(rows, chosenId, undefined), 'apple')).toBe(parent)
   })
 
   it.each(['cheese', undefined])('stays %s while the new form is open', (openParent) => {
     expect(newItemParent(rows, 'new', openParent)).toBe(openParent)
+  })
+})
+
+describe('what the pane shows', () => {
+  it('is the chosen item, also one just added once the list has it', () => {
+    expect(shownItem(rows, 'apple', undefined)).toEqual(item('apple', 'Apple'))
+    expect(shownItem(rows, 'apple', 'apple')).toEqual(item('apple', 'Apple'))
+  })
+
+  it('is the form of a new item, also until the list has the one just added', () => {
+    expect(shownItem(rows, 'new', undefined)).toBe('new')
+    expect(shownItem(rows, 'cola', 'cola')).toBe('new')
+  })
+
+  it('is nothing while none is chosen, and for an item deleted in another tab', () => {
+    expect(shownItem(rows, undefined, undefined)).toBeUndefined()
+    expect(shownItem(rows, 'gone', undefined)).toBeUndefined()
   })
 })
 

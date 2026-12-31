@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
+import { pressEnd } from '../utils/press-end'
 import { CellInput } from './cell-input'
 
 /** The reason alone, or with a button that makes what is missing and saves again. */
@@ -46,9 +47,16 @@ export function ProductCell({
   }
 
   async function save() {
-    if (typed !== undefined) {
-      show(typed, typed.trim() === stored ? undefined : await onSave(typed))
+    if (typed === undefined) {
+      return
     }
+    const answer = typed.trim() === stored ? undefined : await onSave(typed)
+    // Only a reason that is not there yet moves what is below. With one shown, the press may be on the
+    // button beside it, whose answer must come last.
+    if (answer && !refusal) {
+      await pressEnd()
+    }
+    show(typed, answer)
   }
 
   async function takeOffer(text: string, fix: () => CellAnswer) {

@@ -1,6 +1,6 @@
 # Add items and products on the Items page
 
-Status: ready-for-agent
+Status: resolved
 
 You can make an item, a child item and a product right on the Items page, before any transaction exists.
 

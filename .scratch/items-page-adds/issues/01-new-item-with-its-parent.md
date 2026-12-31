@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -59,8 +59,8 @@
 "+ New", `prefix n` and "New item" in the palette open an empty form in pane 2. "Add item" writes the item with its parent in one write and chooses it, in the same form.
 
 - **The write:** `saveItem` in `src/db/items.ts` inserts when it gets no id, and returns the id.
-- **The store** (`stores/chosen-item.ts`) also holds `newForm`, the `key` that keeps the form mounted when the item gets its id, and `added`, the new item until the live query has it. `utils/start-new-item.ts` opens the form, `utils/add-new-item.ts` adds and chooses, and `utils/choose-item.ts` clears it all.
+- **The store** (`stores/chosen-item.ts`) also holds `newForm`, the `key` that keeps the form mounted when the item gets its id, and `added`, the ids of the new item and its parent until the live query has it. Until then the pane still shows the form of a new item, with what was saved, and Enter saves to the same item. `shownItem` in `logic/item-tree.ts` tells the page and the commands what is shown. `utils/start-new-item.ts` opens the form, `utils/add-new-item.ts` adds and chooses, and `utils/choose-item.ts` clears it all.
 - **Not as in wallets:** the wallets page chooses the new wallet even when another one was chosen while the add ran. Here the ticket's rule holds: the new item is chosen only while its own form is still open. Wallets was left as it is.
-- **Left as it is:** pane 2 with nothing chosen still reads "Choose an item.", without the "or press ... to add one" that Wallets has. The spec doesn't name it.
+- **Extra:** pane 2 with nothing chosen reads "Choose an item, or press `prefix n` to add one.", as Wallets does. The spec doesn't name it.
 - **Letters typed while an add runs** are dropped when it ends, as in every form that saves with `saveForm`.
 - **Changed test:** "one Tab stop" of the list now passes "+ New" on its way round the pane.

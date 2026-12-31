@@ -101,6 +101,7 @@ const rows = () =>
     .filter((button) => button.hasAttribute('aria-pressed'))
     .map((button) => button.textContent)
 const pane = () => screen.getByRole('region', { name: 'Item' })
+const emptyPane = () => within(pane()).getByText(/^Choose an item, or press/)
 const message = () => useUndoStore.getState().message
 
 describe('the list', () => {
@@ -141,13 +142,13 @@ describe('the list', () => {
 
   it('asks to choose an item while none is chosen', () => {
     render(<ItemsPage />)
-    expect(screen.getByText('Choose an item.')).toBeTruthy()
+    expect(emptyPane().textContent).toBe('Choose an item, or press Ctrl+B N to add one.')
   })
 
   it('no longer shows an item that was deleted in another tab', () => {
     useChosenItem.setState({ chosen: 'gone' })
     render(<ItemsPage />)
-    expect(screen.getByText('Choose an item.')).toBeTruthy()
+    expect(emptyPane()).toBeTruthy()
   })
 })
 
@@ -838,7 +839,7 @@ describe('a new item', () => {
     await prefix(user, 'n')
     await user.type(nameField(), 'Feta')
     await user.click(within(pane()).getByRole('button', { name: 'Items' }))
-    expect(screen.getByText('Choose an item.')).toBeTruthy()
+    expect(emptyPane()).toBeTruthy()
 
     await prefix(user, 'n')
     expect(nameValue()).toBe('')
@@ -877,14 +878,16 @@ describe('a new item', () => {
     await prefix(user, 'n')
     const typedIn = nameField()
     await user.keyboard('Feta{Enter}')
+    await waitFor(() => expect(useChosenItem.getState().chosen).toBe('feta'))
 
-    expect(await within(pane()).findByRole('heading', { name: 'Feta' })).toBeTruthy()
     expect(rows()).toHaveLength(before.length)
+    expect(nameValue()).toBe('Feta')
     expect(parentField().value).toBe('Cheese')
     expect(hasFocus(typedIn)).toBe(true)
     await user.keyboard(' x')
 
     answerItems([...before, item('feta', 'Feta', 'cheese')])
+    expect(within(pane()).getByRole('heading', { name: 'Products of Feta' })).toBeTruthy()
     expect(rows()).toHaveLength(before.length + 1)
     expect(nameField()).toBe(typedIn)
     expect(hasFocus(typedIn)).toBe(true)
@@ -895,7 +898,36 @@ describe('a new item', () => {
 
     // Deleted in another tab.
     answerItems(before)
-    expect(screen.getByText('Choose an item.')).toBeTruthy()
+    expect(emptyPane()).toBeTruthy()
+  })
+
+  it('is not added again by an Enter before the list has heard of it', async () => {
+    saveItem.mockResolvedValue('feta')
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard('Feta{Enter}')
+    await waitFor(() => expect(useChosenItem.getState().chosen).toBe('feta'))
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(saveItem).toHaveBeenCalledTimes(2))
+    expect(saveItem).toHaveBeenLastCalledWith({ id: 'feta', name: 'Feta', parentId: null })
+    expect(nameValue()).toBe('Feta')
+  })
+
+  it('starts the next one in the family of the one just added, before the list has heard of it', async () => {
+    saveItem.mockResolvedValue('feta')
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard('Feta')
+    await pick(user, parentField(), 'Cheese')
+    await user.click(within(pane()).getByRole('button', { name: 'Add item' }))
+    await waitFor(() => expect(useChosenItem.getState().chosen).toBe('feta'))
+    await prefix(user, 'n')
+
+    expect(nameValue()).toBe('')
+    expect(parentField().value).toBe('Cheese')
   })
 
   it('keeps an edit of the added item when its row is clicked', async () => {
@@ -987,7 +1019,7 @@ describe('a new item', () => {
     await user.keyboard('Feta{Enter}{Enter}')
     saving.resolve('feta')
 
-    expect(await within(pane()).findByRole('heading', { name: 'Feta' })).toBeTruthy()
+    await waitFor(() => expect(useChosenItem.getState().chosen).toBe('feta'))
     expect(saveItem).toHaveBeenCalledOnce()
   })
 

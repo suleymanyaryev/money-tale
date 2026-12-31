@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 
@@ -50,8 +50,10 @@
 - **Escape drops a typed name too**, not only an empty row. The keyboard goes to "+ New product".
 - **Asking for the next one while an add still runs** ("+ New product" clicked with a name typed) leaves an empty row, and the keyboard stays in it.
 - **Switching to another window or browser tab** is not leaving the row: a half-typed name is kept and not added. The other cells still save then, as before.
-- **Right after "Add item"** `prefix p` already works, before the list has the new item.
-- **A name typed and not entered is lost** when `prefix n` or a key that opens another page is pressed in the row, as in the other cells of the products.
+- **Right after "Add item"** the products and `prefix p` come a moment later, with the new item in the list.
+- **A name typed and not entered is lost** when a key that opens another page is pressed in the row, as in the other cells of the products. `prefix n` writes it.
+- **A name refused after the row is gone** (you chose another item meanwhile) shows its reason in the message at the bottom.
+- **A click on what is below the row** isn't lost: an empty row, or a reason, waits with moving the page until the press ends. The same goes for the unit cell.
 - **Seen in the built app** in Chrome and WebKit with a throwaway test: Enter, Escape, Tab, a taken name, the next row and phone width.
 
 ### For agents
@@ -59,4 +61,5 @@
 - `stores/new-product.ts` holds `open` and `requests`; `utils/new-product.ts` has `startNewProduct` and `closeNewProduct`. `chooseItem` and `startNewItem` close the row, and so does leaving the page. `addNewItem` need not: the row can't be open while the new item form is.
 - `components/new-product-row.tsx` stays mounted and read-only from Enter until the live query has the product, then focuses the unit cell by its id (`usualUnitId`) and closes.
 - `components/cell-input.tsx` is the input and reason that `ProductCell` and the new row share.
+- `utils/press-end.ts` waits for the end of a press. Only a real browser shows the lost click, so its test is in `e2e/quantity-units-and-products.test.ts`.
 - The page's tests are in `pages/new-product.test.tsx`.

@@ -46,22 +46,37 @@ export function parentChoices(rows: ItemRow[], exceptId?: string) {
 }
 
 /**
- * A new item starts in the family of the chosen one. A top-level item with no children is no family
+ * What the pane shows: an item, "new" for the empty form, or nothing. The form of an item just added
+ * stays until the list has the item. An item deleted in another tab is no longer shown.
+ */
+export function shownItem(
+  rows: ItemRow[],
+  chosenId: string | undefined,
+  addedId: string | undefined,
+): ItemRow | 'new' | undefined {
+  const chosen = rows.find(({ id }) => id === chosenId)
+  if (chosen) {
+    return chosen
+  }
+  return chosenId === 'new' || (chosenId && chosenId === addedId) ? 'new' : undefined
+}
+
+/**
+ * A new item starts in the family of the one shown. A top-level item with no children is no family
  * yet, and with the new form already open its parent stays.
  */
 export function newItemParent(
   rows: ItemRow[],
-  chosenId: string | undefined,
+  shown: ReturnType<typeof shownItem>,
   openParent: string | undefined,
 ) {
-  if (chosenId === 'new') {
+  if (shown === 'new') {
     return openParent
   }
-  const chosen = rows.find(({ id }) => id === chosenId)
-  if (chosen?.parentId) {
-    return chosen.parentId
+  if (!shown || shown.parentId) {
+    return shown?.parentId ?? undefined
   }
-  return rows.some(({ parentId }) => parentId && parentId === chosenId) ? chosenId : undefined
+  return rows.some(({ parentId }) => parentId === shown.id) ? shown.id : undefined
 }
 
 export function mergeChoices(rows: ItemRow[], chosenId: string) {

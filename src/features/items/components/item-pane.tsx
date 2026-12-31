@@ -26,8 +26,8 @@ interface ItemPaneProps {
 }
 
 /**
- * Give it a new `key` for each item, so that the fields start again. A new item keeps its key when it
- * gets its id, so that the keyboard stays where it is.
+ * Give it a new `key` for each item, so that the fields start again. A new item keeps its key when the
+ * list has it, so that the keyboard stays where it is.
  */
 export function ItemPane({
   item,
@@ -64,9 +64,13 @@ export function ItemPane({
 
   const submit = handleSubmit(async (draft) => {
     if (await saveForm(() => onSave(draft), 'The item could not be saved.', setError)) {
-      // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
-      // each field's `register` result, so the fields have to keep their refs.
-      reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
+      // To what was saved, as the live query has it only later. `resetOptions` apply here too, so
+      // the typed text is dropped on purpose. The compiler keeps each field's `register` result, so
+      // the fields have to keep their refs.
+      reset(
+        { name: draft.name, parentId: draft.parentId ?? '' },
+        { keepDirtyValues: false, keepFieldsRef: true },
+      )
     }
   })
 

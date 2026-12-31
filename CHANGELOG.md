@@ -17,6 +17,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Added
+
+- Items: "+ New", or `Ctrl+B`, then `N`, adds an item before you have any transaction for it. Pick a Parent to put it under another item.
+- Items: "+ New product", or `Ctrl+B`, then `P`, adds a product to the chosen item.
+- When a product's unit doesn't exist yet, "Create unit" under the cell makes it and saves the product.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

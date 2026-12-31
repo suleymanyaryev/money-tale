@@ -1,10 +1,11 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usableCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemsCommands } from '../commands'
 import { useChosenItem } from '../stores/chosen-item'
 import { ItemsPage } from './items-page'
@@ -71,6 +72,7 @@ beforeEach(() => {
   ]
   stored.products = [product('fanta', 'Fanta')]
   useChosenItem.setState({ ...useChosenItem.getInitialState(), chosen: 'cola' })
+  useUndoStore.setState({ message: undefined })
   addProduct.mockReset().mockResolvedValue({ id: 'pepsi' })
   saveItem.mockReset().mockResolvedValue('juice')
 })
@@ -113,6 +115,7 @@ const itemRow = (name: RegExp) =>
   within(screen.getByRole('region', { name: 'Items' })).getByRole('button', { name })
 // eslint-disable-next-line testing-library/no-node-access
 const hasFocus = (element: HTMLElement) => document.activeElement === element
+const message = () => useUndoStore.getState().message?.text
 
 describe('the empty row of a new product', () => {
   it('opens from the button, as the last row, with the keyboard in its name', async () => {
@@ -189,20 +192,19 @@ describe('prefix p', () => {
     expect(queryRow()).toBeNull()
   })
 
-  it('works for an item just added, before the list has heard of it', async () => {
+  it('works for an item just added once the list has heard of it', async () => {
     const { user } = open()
     await prefix(user, 'n')
     await user.keyboard('Juice{Enter}')
-    await within(pane()).findByRole('heading', { name: 'Products of Juice' })
+    await settle()
+    expect(offered()).toBe(false)
+
+    answer({ items: [...stored.items, { id: 'juice', name: 'Juice', parentId: 'beverage' }] })
+    expect(within(pane()).getByRole('heading', { name: 'Products of Juice' })).toBeTruthy()
     await prefix(user, 'p')
     expect(hasFocus(row())).toBe(true)
     await user.keyboard('Pago{Enter}')
     expect(addProduct).toHaveBeenCalledExactlyOnceWith({ name: 'Pago', itemId: 'juice' })
-
-    const typedIn = row()
-    answer({ items: [...stored.items, { id: 'juice', name: 'Juice', parentId: 'beverage' }] })
-    expect(row()).toBe(typedIn)
-    expect(hasFocus(typedIn)).toBe(true)
   })
 })
 
@@ -240,6 +242,63 @@ describe('leaving the row', () => {
     expect(queryRow()).toBeNull()
     expect(hasFocus(textbox('Name of Fanta'))).toBe(true)
     expect(addProduct).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['ends outside the window', (at: HTMLElement) => fireEvent.mouseUp(at.ownerDocument)],
+    ['is cancelled', (at: HTMLElement) => fireEvent.pointerCancel(at)],
+    ['opens the context menu', (at: HTMLElement) => fireEvent.contextMenu(at)],
+  ])('empty by a press removes it only once the press %s', async (_, end) => {
+    const { user } = open()
+    await prefix(user, 'p')
+    const other = textbox('Name of Fanta')
+    await user.pointer({ keys: '[MouseLeft>]', target: other })
+    await settle()
+    expect(hasFocus(other)).toBe(true)
+    expect(queryRow()).toBeTruthy()
+
+    end(other)
+    await settle()
+    expect(queryRow()).toBeNull()
+  })
+
+  it('with a taken name for another item says why it was not added', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('An item already has this name.'))
+    const { user } = open()
+    await prefix(user, 'p')
+    await user.keyboard('beverage')
+    await user.click(itemRow(/^Beverage/))
+    await settle()
+    expect(queryRow()).toBeNull()
+    expect(message()).toBe('An item already has this name.')
+  })
+
+  it('with prefix n writes the name under the item it was typed for', async () => {
+    const { user } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Pepsi 0.5l')
+    await prefix(user, 'n')
+    await settle()
+    expect(addProduct).toHaveBeenCalledExactlyOnceWith({ name: 'Pepsi 0.5l', itemId: 'cola' })
+    expect(within(pane()).getByRole('heading', { name: 'New item' })).toBeTruthy()
+    expect(hasFocus(textbox('Name'))).toBe(true)
+    expect(message()).toBeUndefined()
+  })
+
+  it('with prefix n says why a taken name was not added, and writes no empty one', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('An item already has this name.'))
+    const { user } = open()
+    await prefix(user, 'p')
+    await prefix(user, 'n')
+    expect(addProduct).not.toHaveBeenCalled()
+
+    await user.click(itemRow(/^Cola/))
+    await prefix(user, 'p')
+    await user.keyboard('beverage')
+    await prefix(user, 'n')
+    await settle()
+    expect(message()).toBe('An item already has this name.')
+    expect(hasFocus(textbox('Name'))).toBe(true)
   })
 
   it.each(['', 'Pepsi'])(
@@ -309,6 +368,7 @@ describe('the write', () => {
     expect(row().getAttribute('aria-describedby')).toBe(reason.id)
     expect(row().value).toBe(name)
     expect(hasFocus(row())).toBe(true)
+    expect(message()).toBeUndefined()
     await user.keyboard('s')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(row().value).toBe(name + 's')

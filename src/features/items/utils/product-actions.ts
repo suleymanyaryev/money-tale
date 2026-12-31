@@ -1,5 +1,6 @@
 import { addProduct, deleteProduct, mergeProduct, restoreProduct, saveProduct } from '@/db/products'
 import { addUnit } from '@/db/units'
+import { createdOrRefused, type CreatedOrRefused } from '@/shared/errors/created-or-refused'
 import { refusalOf } from '@/shared/errors/refusal-of'
 import { attempt, undo } from '@/shared/undo/undo-actions'
 import { showMessage } from '@/shared/undo/undo-store'
@@ -11,22 +12,11 @@ import type { Product } from '../logic/products'
 export const saveProductCell = (id: string, changes: Parameters<typeof saveProduct>[1]) =>
   refusalOf(() => saveProduct(id, changes), 'The product could not be saved. Try again.')
 
-export const createUnit = (name: string): Promise<Unit | { refusal: string }> =>
+export const createUnit = (name: string): Promise<CreatedOrRefused<Unit>> =>
   createdOrRefused(() => addUnit(name), 'The unit could not be created. Try again.')
 
 export const createProduct = (name: string, itemId: string) =>
   createdOrRefused(() => addProduct({ name, itemId }), 'The product could not be added. Try again.')
-
-async function createdOrRefused<Row>(
-  add: () => Promise<Row>,
-  fallback: string,
-): Promise<Row | { refusal: string }> {
-  let created: Row
-  const refusal = await refusalOf(async () => {
-    created = await add()
-  }, fallback)
-  return refusal === undefined ? created! : { refusal }
-}
 
 export const moveProductWithUndo = (product: Product, item: Named) =>
   attempt('Could not move the product', async () => {

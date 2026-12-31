@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
 import { closeNewProduct } from '../utils/new-product'
@@ -46,16 +47,18 @@ const meta = preview.meta({
   beforeEach: closeNewProduct,
 })
 
+const atPhoneWidth = [
+  (Story: () => ReactNode) => (
+    <div className="w-80">
+      <Story />
+    </div>
+  ),
+]
+
 export const Filled = meta.story()
 
 export const AtPhoneWidth = meta.story({
-  decorators: [
-    (Story) => (
-      <div className="w-80">
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: atPhoneWidth,
 })
 
 export const Empty = meta.story({ args: { products: [] } })
@@ -68,13 +71,7 @@ export const NewRow = meta.story({
 })
 
 export const NewRowAtPhoneWidth = NewRow.extend({
-  decorators: [
-    (Story) => (
-      <div className="w-80">
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: atPhoneWidth,
 })
 
 export const NewRowAlone = NewRow.extend({ args: { products: [] } })
@@ -112,13 +109,7 @@ export const AnUnknownUnit = meta.story({
 })
 
 export const AnUnknownUnitAtPhoneWidth = AnUnknownUnit.extend({
-  decorators: [
-    (Story) => (
-      <div className="w-80">
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: atPhoneWidth,
 })
 
 export const Moving = meta.story({

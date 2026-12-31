@@ -5,7 +5,7 @@ import { addProduct } from '@/db/products'
 import { addShop } from '@/db/shops'
 import { addTag } from '@/db/tags'
 import { addUnit } from '@/db/units'
-import { refusalOf } from '@/shared/errors/refusal-of'
+import { createdOrRefused } from '@/shared/errors/created-or-refused'
 import type { CreatableList } from '../logic/suggestions'
 
 const adders = {
@@ -19,18 +19,7 @@ const adders = {
 
 /** Makes the entry that "Create …" offered, in the list the name is typed for. */
 export const createListName = (list: CreatableList, name: string) =>
-  createdOrRefused(list, () => adders[list](name))
+  createdOrRefused(() => adders[list](name), `could not create the ${list}`)
 
 export const createProduct = (name: string, itemId: string) =>
-  createdOrRefused('product', () => addProduct({ name, itemId }))
-
-async function createdOrRefused(
-  noun: string,
-  add: () => Promise<{ id: string }>,
-): Promise<{ id: string } | { refusal: string }> {
-  let created = { id: '' }
-  const refusal = await refusalOf(async () => {
-    created = await add()
-  }, `could not create the ${noun}`)
-  return refusal === undefined ? created : { refusal }
-}
+  createdOrRefused(() => addProduct({ name, itemId }), 'could not create the product')

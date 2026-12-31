@@ -8,6 +8,6 @@ export async function addNewItem(draft: ItemDraft) {
   const id = await saveItem(draft)
   const now = useChosenItem.getState()
   if (now.chosen === 'new' && now.newForm === newForm) {
-    useChosenItem.setState({ chosen: id, added: { ...draft, id } })
+    useChosenItem.setState({ chosen: id, added: { id, parentId: draft.parentId ?? undefined } })
   }
 }

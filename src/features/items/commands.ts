@@ -6,7 +6,7 @@ import { onlyListed, useCommands, type Command } from '@/shared/commands/command
 import { requestMerge } from '@/shared/panes/merge-request'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { useItemUses } from './hooks/use-item-uses'
-import { whyNotDelete } from './logic/item-tree'
+import { shownItem, whyNotDelete } from './logic/item-tree'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
@@ -23,10 +23,9 @@ export function useItemsCommands() {
   // The chosen item is not visible on other pages.
   const chosenId = useChosenItem((state) => state.chosen)
   const items = useLiveQuery(itemsQuery)
-  const chosen = onItemsPage ? items?.find(({ id }) => id === chosenId) : undefined
-  // The pane shows an item just added before the live query has it.
-  const isJustAdded = useChosenItem((state) => state.added !== undefined)
-  const itemShown = chosen !== undefined || (onItemsPage && isJustAdded)
+  const addedId = useChosenItem((state) => state.added?.id)
+  const shown = onItemsPage ? shownItem(items ?? [], chosenId, addedId) : undefined
+  const chosen = shown === 'new' ? undefined : shown
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
   const inProductRow = useFocusedProduct((state) => state.focused !== undefined)
@@ -46,6 +45,7 @@ export function useItemsCommands() {
         group: 'Items',
         shortcutPage: '/items',
         run: () => {
+          // The items load with the app, so they are there before a key can be pressed.
           startNewItem(items ?? [])
           if (onItemsPage) {
             // A new form focuses its name as it opens; one already open is gone back to.
@@ -83,12 +83,12 @@ export function useItemsCommands() {
         group: 'Items',
         shortcutPage: '/items',
         panes: chosenItemPanes,
-        usable: itemShown,
+        usable: chosen !== undefined,
         run: startNewProduct,
       },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [navigate, onItemsPage, items, chosen, mergeable, hasMergeTarget, deletable, itemShown],
+    [navigate, onItemsPage, items, chosen, mergeable, hasMergeTarget, deletable],
   )
   useCommands(commands)
 }
