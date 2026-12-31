@@ -6,9 +6,10 @@ interface CurrencyOptionsProps {
   autoFocus?: boolean
 }
 
+/** The rows only: what holds them draws the box. */
 export function CurrencyOptions({ value, onChange, autoFocus }: CurrencyOptionsProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-edge bg-surface">
+    <div className="rounded-[inherit]">
       {currencies.map(({ code, name }) => (
         <label
           key={code}

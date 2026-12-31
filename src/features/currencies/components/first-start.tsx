@@ -44,7 +44,9 @@ export function FirstStart({ onStarted }: { onStarted: () => void }) {
             care.
           </p>
         </div>
-        <CurrencyOptions value={choice} onChange={setChoice} autoFocus />
+        <div className="overflow-hidden rounded-xl border border-edge bg-surface">
+          <CurrencyOptions value={choice} onChange={setChoice} autoFocus />
+        </div>
         {failed && <FieldError>Your choice could not be saved. Try again.</FieldError>}
         <Button primary type="submit" disabled={saving} className="justify-center">
           Continue with {choice}

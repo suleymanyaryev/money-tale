@@ -5,11 +5,13 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { MainCurrencySettings } from './main-currency-settings'
 
 // The live queries and the data settings table need the real database, which cannot start under test.
-const stored = vi.hoisted(() => ({
-  main: 'TMT',
-  rates: [] as unknown[] | undefined,
-  transactions: [] as unknown[] | undefined,
-}))
+// Undefined is a read that has not answered.
+interface Stored {
+  main: string | undefined
+  rates: unknown[] | undefined
+  transactions: unknown[] | undefined
+}
+const stored = vi.hoisted((): Stored => ({ main: 'TMT', rates: [], transactions: [] }))
 const transactionsExistQuery = vi.hoisted(() => ({}))
 const mainQuery = vi.hoisted(() => ({}))
 const setMainCurrency = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>())
@@ -17,7 +19,7 @@ const setMainCurrency = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>(
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: unknown) => {
     if (query === mainQuery) {
-      return [{ value: stored.main }]
+      return stored.main === undefined ? undefined : [{ value: stored.main }]
     }
     return query === transactionsExistQuery ? stored.transactions : stored.rates
   },
@@ -82,17 +84,17 @@ describe('the main currency in Settings', () => {
   })
 
   // Else the list of every currency shows for a moment above the rates of a locked one.
-  it.each(['rates', 'transactions'] as const)(
-    'shows nothing until the %s have been read',
+  it.each(['main', 'rates', 'transactions'] as const)(
+    'shows nothing until the %s is read',
     (late) => {
       stored.transactions = [{}]
-      const answer = stored[late]
+      const answers = { ...stored }
       stored[late] = undefined
       const { rerender } = render(<MainCurrencySettings />)
       expect(screen.queryByRole('radio')).toBeNull()
       expect(screen.queryByText('Main currency')).toBeNull()
 
-      stored[late] = answer
+      Object.assign(stored, answers)
       rerender(<MainCurrencySettings />)
       expect(screen.getByText('TMT · Turkmen manat')).toBeTruthy()
     },

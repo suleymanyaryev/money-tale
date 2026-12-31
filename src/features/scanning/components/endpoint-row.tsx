@@ -26,15 +26,16 @@ export function EndpointRow({ endpoint, onOpen }: EndpointRowProps) {
         words && <Button onClick={onOpen}>{words.tone === 'none' ? 'Set up' : 'Change'}</Button>
       }
     >
-      {words ? (
-        <span role="status">
-          <span className={cn(toneClasses[words.tone])}>{words.state}</span>
-          {words.detail && (words.tone === 'failed' ? ': ' : ' · ')}
-          {words.detail}
-        </span>
-      ) : (
-        ''
-      )}
+      {/* As high as the button from the start, so that the page does not move when it comes. */}
+      <span className="flex min-h-11 items-center lg:min-h-8">
+        {words && (
+          <span role="status">
+            <span className={cn(toneClasses[words.tone])}>{words.state}</span>
+            {words.detail && (words.tone === 'failed' ? ': ' : ' · ')}
+            {words.detail}
+          </span>
+        )}
+      </span>
     </SettingRow>
   )
 }

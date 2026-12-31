@@ -5,7 +5,7 @@ interface SettingRowProps {
   name: ReactNode
   /** The one button of the row, at its far right. */
   action?: ReactNode
-  /** The value. Without one the name takes its room. */
+  /** The value. Without one the name takes its room, so a value that is still read is `''`. */
   children?: ReactNode
 }
 
@@ -18,9 +18,7 @@ export function SettingRow({ name, action, children }: SettingRowProps) {
         {name}
       </span>
       {hasValue && <span className="min-w-0 wrap-anywhere">{children}</span>}
-      {action !== undefined && (
-        <span className="flex justify-self-end @md:col-start-3">{action}</span>
-      )}
+      {Boolean(action) && <span className="flex justify-self-end @md:col-start-3">{action}</span>}
     </div>
   )
 }

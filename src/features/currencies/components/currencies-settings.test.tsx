@@ -49,7 +49,13 @@ it('explains the rates behind the info button of its title', () => {
 
 it('has no info button until the main currency is known', () => {
   stored.main = undefined
-  render(<CurrenciesSettings />)
+  const { rerender } = render(<CurrenciesSettings />)
   expect(screen.getByRole('heading', { name: 'Currencies' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'About rates' })).toBeNull()
+
+  stored.main = [{ value: 'TMT' }]
+  rerender(<CurrenciesSettings />)
+  expect(screen.getByRole('button', { name: 'About rates' })).toBeTruthy()
+  // The button is beside the title, so its name is no part of it.
+  expect(screen.getByRole('heading', { name: 'Currencies' })).toBeTruthy()
 })

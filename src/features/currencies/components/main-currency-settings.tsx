@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { InfoTip } from '@/shared/ui/info-tip'
 import { SettingRow } from '@/shared/ui/setting-row'
@@ -18,6 +18,7 @@ export function MainCurrencySettings() {
   const transactions = useLiveQuery(transactionsExistQuery)
   // Shown only while saving, so a change from another tab is not hidden behind it.
   const [pending, setPending] = useState<CurrencyCode>()
+  const nameId = useId()
   if (!main || !rates || !transactions) {
     return null
   }
@@ -30,10 +31,12 @@ export function MainCurrencySettings() {
 
   if (rates.length === 0 && transactions.length === 0) {
     return (
-      <fieldset aria-busy={pending !== undefined} className="px-4 py-3">
-        <legend className="mb-2 text-muted">Main currency</legend>
+      <div role="group" aria-labelledby={nameId} aria-busy={pending !== undefined}>
+        <p id={nameId} className="border-b border-edge px-4 py-3 text-muted">
+          Main currency
+        </p>
         <CurrencyOptions value={pending ?? main.code} onChange={(code) => void choose(code)} />
-      </fieldset>
+      </div>
     )
   }
   return (
