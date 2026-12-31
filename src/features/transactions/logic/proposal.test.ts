@@ -463,6 +463,20 @@ describe('an edit takes away the reasons about', () => {
     expect(left('qty', { quantity: 1000, unitId: 'kg' })).toEqual([0, 5])
   })
 
+  it('the size, also when it is typed beside the quantity or goes with its unit', () => {
+    const { reasons } = rowOf({ unsure: ['size'] })
+    const size = { sizeQuantity: 40_000, sizeUnitId: 'kg' }
+    const none = { sizeQuantity: null, sizeUnitId: null }
+    expect(reasons.map(({ text }) => text)).toContain('The reader was not sure of the size.')
+    const sizeLeft = (...edit: [string, Parameters<typeof reasonsLeft>[2]]) =>
+      reasonsLeft(reasons, edit[0], edit[1], false).some(({ about }) => about.includes('size'))
+
+    expect(sizeLeft('size', size)).toBe(false)
+    expect(sizeLeft('qty', { quantity: 2000, unitId: 'kg', ...size })).toBe(false)
+    expect(sizeLeft('unit', { unitId: 'kg', ...none })).toBe(false)
+    expect(sizeLeft('qty', { quantity: 2000 })).toBe(true)
+  })
+
   it('the minus with !refund, and with nothing else in More', () => {
     expect(left('more', { refund: true })).toEqual([0, 1, 2, 4, 5, 6])
     expect(left('more', { refund: false })).toHaveLength(7)

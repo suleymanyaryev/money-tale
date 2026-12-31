@@ -60,7 +60,8 @@ function rowFault(
     ['item', gone('The item', withWaiting(lists.items, row), row.itemId)],
     ['item', gone('The product', lists.products, row.productId)],
     // Without a quantity neither is saved.
-    ['unit', Boolean(row.quantity) && gone('The unit', lists.units, row.unitId, row.sizeUnitId)],
+    ['unit', Boolean(row.quantity) && gone('The unit', lists.units, row.unitId)],
+    ['size', Boolean(row.quantity) && gone('The unit', lists.units, row.sizeUnitId)],
     ['amount', !amount && noAmountReason],
     ['amount', isNotAbove && 'The price before discount must be more than the amount.'],
     ['category', gone('The category', lists.categories, row.categoryId)],

@@ -35,6 +35,7 @@ export const gridFields = [
   'item',
   'qty',
   'unit',
+  'size',
   'amount',
   'category',
   'people',

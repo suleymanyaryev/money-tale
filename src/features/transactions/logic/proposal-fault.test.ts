@@ -76,7 +76,7 @@ it.each<[Partial<ProposalRow>, string, string]>([
   [{ itemId: 'x' }, 'item', gone('The item')],
   [{ productId: 'x' }, 'item', gone('The product')],
   [{ unitId: 'x' }, 'unit', gone('The unit')],
-  [{ sizeUnitId: 'x' }, 'unit', gone('The unit')],
+  [{ sizeUnitId: 'x' }, 'size', gone('The unit')],
   [{ amount: null }, 'amount', 'a row needs an amount'],
   [{ amount: 0 }, 'amount', 'a row needs an amount'],
   [

@@ -14,6 +14,18 @@ pnpm build      # production build in dist/
 pnpm preview    # serves the build, with offline support
 ```
 
+## Demo data
+
+`demo/seed.json` is four months of a made-up family's money, as a backup file. To get it with today's dates:
+
+```sh
+pnpm demo:seed
+```
+
+This writes `demo/money-tale-demo.json`. Make a new profile and load it with "Restore a backup". You get three full months plus this month up to today.
+
+The dates move by whole months, so pay stays on the 5th and rent on the 1st, but weekdays and seasons don't line up. To change the data, edit `demo/seed.json` by hand.
+
 ## Scan receipts
 
 A photo of a receipt becomes rows to check. An AI model reads it, at an endpoint and with a key of your own: the app has neither, and no server of ours is in between.

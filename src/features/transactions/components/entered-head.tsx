@@ -7,6 +7,7 @@ const titles: Record<GridField, string> = {
   item: 'Item',
   qty: 'Qty',
   unit: 'Unit',
+  size: 'Size',
   amount: 'Amount',
   category: 'Category',
   people: 'People',

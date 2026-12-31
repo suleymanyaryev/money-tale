@@ -68,7 +68,7 @@ export function readQuantity(words: Word[], units: Unit[]): QuantityWords {
 }
 
 /** The unit at the end of a size that is not closed yet, with or without its bracket. */
-const typedSizeUnit = (text: string) =>
+export const typedSizeUnit = (text: string) =>
   /^[\d.,]+\s?(\p{L}[^\s()]*)$/u.exec(text.replace(/^\s*\(?\s?/, ''))?.[1]
 
 /** The words of the bracket that `words` start with, up to the one that closes it. */

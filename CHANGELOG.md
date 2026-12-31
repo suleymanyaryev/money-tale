@@ -22,6 +22,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - Items: "+ New", or `Ctrl+B`, then `N`, adds an item before you have any transaction for it. Pick a Parent to put it under another item.
 - Items: "+ New product", or `Ctrl+B`, then `P`, adds a product to the chosen item.
 - When a product's unit doesn't exist yet, "Create unit" under the cell makes it and saves the product.
+- The grid of the add pane has a Size column after Unit. It shows the size of a quantity, such as `0.5 l` for `x3 bottle (0.5 l)`, and you can type or remove the size there.
 
 ## [0.3.0] - 2026-12-30
 
