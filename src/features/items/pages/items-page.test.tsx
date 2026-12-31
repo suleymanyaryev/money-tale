@@ -1,5 +1,6 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
@@ -12,6 +13,7 @@ import { ItemsPage } from './items-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   useRouterState: ({ select }: { select: (state: object) => unknown }) =>
     select({ location: { pathname: '/items' } }),
 }))
@@ -20,13 +22,21 @@ const stored = vi.hoisted(() => ({
   items: undefined as unknown[] | undefined,
   products: [] as unknown[],
   uses: { hasTransactions: 0, hasProducts: 0 },
+  listeners: new Set<() => void>(),
   units: [
     { id: 'kg', name: 'kg' },
     { id: 'u1', name: 'pack' },
   ],
 }))
 vi.mock('@/db/use-live-query', () => ({
-  useLiveQuery: ({ of }: { of: 'items' | 'products' | 'units' }) => stored[of],
+  useLiveQuery: ({ of }: { of: 'items' | 'products' | 'units' }) =>
+    useSyncExternalStore(
+      (listener) => {
+        stored.listeners.add(listener)
+        return () => stored.listeners.delete(listener)
+      },
+      () => stored[of],
+    ),
   useLiveAnswer: (query: object | undefined) => ({
     rows: query && [stored.uses],
     isCurrent: true,
@@ -72,7 +82,7 @@ beforeEach(() => {
   ]
   stored.products = []
   stored.uses = { hasTransactions: 0, hasProducts: 0 }
-  useChosenItem.setState({ chosen: undefined })
+  useChosenItem.setState(useChosenItem.getInitialState())
   useUndoStore.setState({ message: undefined })
   saveItem.mockReset().mockResolvedValue(undefined)
   mergeItem.mockReset()
@@ -108,7 +118,9 @@ describe('the list', () => {
   it('says where items come from when there are none', () => {
     stored.items = []
     render(<ItemsPage />)
-    expect(screen.getByText('No items yet')).toBeTruthy()
+    expect(
+      screen.getByText('No items yet. Add one with New, or type a line in Transactions.'),
+    ).toBeTruthy()
     expect(rows()).toEqual([])
   })
 
@@ -571,9 +583,13 @@ describe('panes', () => {
     const user = userEvent.setup()
     render(<WithPaneKeys />)
 
+    // Round the pane, whose other stop is New.
+    await user.tab()
+    expect(hasFocus(newButton())).toBe(true)
     await user.tab()
     expect(hasFocus(screen.getByRole('button', { name: 'Apple' }))).toBe(true)
     await user.keyboard('{ArrowDown}')
+    await user.tab()
     await user.tab()
     expect(hasFocus(screen.getByRole('button', { name: 'Cheese' }))).toBe(true)
   })
@@ -730,5 +746,282 @@ describe('an item that cannot be deleted', () => {
     await user.keyboard('{Control>}b{/Control}')
     expect(lettersOf('Delete Laus')).toBe('X')
     expect(lettersOf('Delete')).toBe('')
+  })
+})
+
+const newButton = () => screen.getByRole('button', { name: /^New/ })
+const parentField = () => within(pane()).getByLabelText<HTMLInputElement>('Parent')
+const nameValue = () => within(pane()).getByLabelText<HTMLInputElement>('Name').value
+
+/** The live query answers later than the write. */
+const answerItems = (items: ItemRow[]) =>
+  act(() => {
+    stored.items = items
+    for (const listener of stored.listeners) {
+      listener()
+    }
+  })
+
+/** As the database: the row is stored, and the live query has it at once. */
+const storeOnSave = () =>
+  saveItem.mockImplementation((draft: ItemRow) => {
+    const id = draft.id ?? draft.name.toLowerCase()
+    stored.items = [...(stored.items as ItemRow[]).filter((row) => row.id !== id), { ...draft, id }]
+    return Promise.resolve(id)
+  })
+
+describe('a new item', () => {
+  it('opens empty from the button, with the cursor in Name and nothing of a stored item', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.click(newButton())
+
+    expect(within(pane()).getByRole('heading', { name: 'New item' })).toBeTruthy()
+    expect(nameValue()).toBe('')
+    expect(hasFocus(nameField())).toBe(true)
+    expect(within(pane()).queryByText(/Products of/)).toBeNull()
+    expect(
+      within(pane())
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((text) => /Add|Save|Merge|Delete|Cancel/.test(text)),
+    ).toEqual(['Add item'])
+  })
+
+  it('opens with prefix n from the list and from the pane, and shows the key while armed', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.keyboard('{Control>}b{/Control}')
+    expect(newButton().textContent).toMatch(/New *N$/)
+    await user.keyboard('n')
+    expect(hasFocus(nameField())).toBe(true)
+
+    await choose(user, 'Apple')
+    await user.click(nameField())
+    await prefix(user, 'n')
+    expect(within(pane()).getByRole('heading', { name: 'New item' })).toBeTruthy()
+    expect(nameValue()).toBe('')
+    expect(hasFocus(nameField())).toBe(true)
+  })
+
+  it('writes nothing until it is added, and choosing another item drops it', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.type(nameField(), 'Bever{Escape}')
+    expect(nameValue()).toBe('Bever')
+    await choose(user, 'Apple')
+    expect(nameValue()).toBe('Apple')
+    await prefix(user, 'n')
+
+    expect(nameValue()).toBe('')
+    expect(saveItem).not.toHaveBeenCalled()
+  })
+
+  it('keeps what was typed when prefix n is pressed again', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await choose(user, 'Labneh cheese')
+    await prefix(user, 'n')
+    await user.type(nameField(), 'Feta')
+    await prefix(user, '1')
+    await prefix(user, 'n')
+
+    expect(nameValue()).toBe('Feta')
+    expect(hasFocus(nameField())).toBe(true)
+    expect(parentField().value).toBe('Cheese')
+  })
+
+  it('drops what was typed with Back, and when the page is left', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.type(nameField(), 'Feta')
+    await user.click(within(pane()).getByRole('button', { name: 'Items' }))
+    expect(screen.getByText('Choose an item.')).toBeTruthy()
+
+    await prefix(user, 'n')
+    expect(nameValue()).toBe('')
+    await user.type(nameField(), 'Feta')
+    unmount()
+    render(<WithItemKeys />)
+    expect(nameValue()).toBe('')
+  })
+
+  it('is added to an empty list with Enter and chosen, with the keyboard still in Name', async () => {
+    stored.items = []
+    storeOnSave()
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    const typedIn = nameField()
+    await user.keyboard('Beverage{Enter}')
+
+    expect(await within(pane()).findByRole('heading', { name: 'Beverage' })).toBeTruthy()
+    expect(saveItem).toHaveBeenCalledExactlyOnceWith({ name: 'Beverage', parentId: null })
+    expect(rows()).toEqual(['Beverage'])
+    expect(useChosenItem.getState().chosen).toBe('beverage')
+    expect(within(pane()).getByRole('heading', { name: 'Products of Beverage' })).toBeTruthy()
+    // The very same field, as one that is replaced loses the letters typed meanwhile.
+    expect(nameField()).toBe(typedIn)
+    expect(hasFocus(typedIn)).toBe(true)
+    expect(nameValue()).toBe('Beverage')
+  })
+
+  it('keeps its form while the list has not heard of it yet, and gives way once it is gone', async () => {
+    const before = stored.items as ItemRow[]
+    saveItem.mockResolvedValue('feta')
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await choose(user, 'Labneh cheese')
+    await prefix(user, 'n')
+    const typedIn = nameField()
+    await user.keyboard('Feta{Enter}')
+
+    expect(await within(pane()).findByRole('heading', { name: 'Feta' })).toBeTruthy()
+    expect(rows()).toHaveLength(before.length)
+    expect(parentField().value).toBe('Cheese')
+    expect(hasFocus(typedIn)).toBe(true)
+    await user.keyboard(' x')
+
+    answerItems([...before, item('feta', 'Feta', 'cheese')])
+    expect(rows()).toHaveLength(before.length + 1)
+    expect(nameField()).toBe(typedIn)
+    expect(hasFocus(typedIn)).toBe(true)
+    expect(nameValue()).toBe('Feta x')
+
+    await user.keyboard('{Enter}')
+    expect(saveItem).toHaveBeenLastCalledWith({ id: 'feta', name: 'Feta x', parentId: 'cheese' })
+
+    // Deleted in another tab.
+    answerItems(before)
+    expect(screen.getByText('Choose an item.')).toBeTruthy()
+  })
+
+  it('keeps an edit of the added item when its row is clicked', async () => {
+    storeOnSave()
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard('Feta{Enter}')
+    await user.type(nameField(), ' x')
+    await user.click(await screen.findByRole('button', { name: 'Feta' }))
+    expect(nameValue()).toBe('Feta x')
+  })
+
+  it('offers the top level and every top-level item as its parent', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    expect(await offered(user, parentField())).toEqual([
+      'None (top level)',
+      'Apple',
+      'Cheese',
+      'potato',
+    ])
+  })
+
+  it('goes under the parent picked, and the next one starts there and can leave it', async () => {
+    stored.items = [item('beverage', 'Beverage')]
+    storeOnSave()
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await choose(user, 'Beverage')
+    await prefix(user, 'n')
+    expect(parentField().value).toBe('None (top level)')
+    await user.keyboard('Cola')
+    await pick(user, parentField(), 'Beverage')
+    await user.click(within(pane()).getByRole('button', { name: 'Add item' }))
+
+    expect(saveItem).toHaveBeenLastCalledWith({ name: 'Cola', parentId: 'beverage' })
+    expect(await within(pane()).findByRole('heading', { name: 'Cola' })).toBeTruthy()
+    expect(rows()).toEqual(['Beverage', 'Cola'])
+    expect(screen.getByRole('button', { name: 'Cola' }).className).toContain('pl-9')
+
+    await prefix(user, 'n')
+    expect(nameValue()).toBe('')
+    expect(hasFocus(nameField())).toBe(true)
+    expect(parentField().value).toBe('Beverage')
+    await pick(user, parentField(), 'None (top level)')
+    await user.type(nameField(), 'Tomato{Enter}')
+    expect(saveItem).toHaveBeenLastCalledWith({ name: 'Tomato', parentId: null })
+  })
+
+  it.each([
+    ['cola', 'Another item already has this name.'],
+    ['pepsi', 'A product already has this name.'],
+  ])('keeps the taken name %s with the reason under Name', async (name, reason) => {
+    saveItem.mockRejectedValue(new NameTakenError(reason))
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard(name + '{Enter}')
+
+    const shown = await screen.findByText(reason)
+    expect(nameField().getAttribute('aria-describedby')).toBe(shown.id)
+    expect(nameValue()).toBe(name)
+    expect(useChosenItem.getState().chosen).toBe('new')
+    await user.keyboard('s')
+    expect(screen.queryByText(reason)).toBeNull()
+  })
+
+  it.each([
+    ['', 'Type a name.'],
+    ['olive_oil', 'An item name cannot have _ in it. Use a space.'],
+  ])('refuses the name "%s" before anything is written', async (name, reason) => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard(name + '{Enter}')
+    const shown = await screen.findByText(reason)
+    expect(nameField().getAttribute('aria-describedby')).toBe(shown.id)
+    expect(saveItem).not.toHaveBeenCalled()
+  })
+
+  it('takes no second Enter while the add runs', async () => {
+    const saving = Promise.withResolvers<string>()
+    saveItem.mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard('Feta{Enter}{Enter}')
+    saving.resolve('feta')
+
+    expect(await within(pane()).findByRole('heading', { name: 'Feta' })).toBeTruthy()
+    expect(saveItem).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['another item', false],
+    ['another new form', true],
+  ])('is not chosen over %s opened while the add ran', async (_, startsAgain) => {
+    const saving = Promise.withResolvers<string>()
+    saveItem.mockReturnValue(saving.promise)
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await user.keyboard('Feta{Enter}')
+    await choose(user, 'Apple')
+    if (startsAgain) {
+      await prefix(user, 'n')
+      await user.keyboard('Gouda')
+    }
+    await act(async () => {
+      saving.resolve('feta')
+      await saving.promise
+    })
+
+    expect(useChosenItem.getState().chosen).toBe(startsAgain ? 'new' : 'apple')
+    expect(nameValue()).toBe(startsAgain ? 'Gouda' : 'Apple')
+  })
+
+  it('leaves the keys of a chosen item without effect while its form is open', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await prefix(user, 'n')
+    await prefix(user, 'x')
+    await prefix(user, 'm')
+    expect(deleteItem).not.toHaveBeenCalled()
+    expect(within(pane()).queryByLabelText('Merge into')).toBeNull()
   })
 })

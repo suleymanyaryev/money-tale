@@ -1,12 +1,16 @@
+import { Plus } from 'lucide-react'
+import { useEffect } from 'react'
 import { itemsQuery, saveItem } from '@/db/items'
 import { productsUsesQuery } from '@/db/products'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
+import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import { BackToList } from '@/shared/panes/back-to-list'
 import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
@@ -14,6 +18,7 @@ import { ProductsTable } from '../components/products-table'
 import { useItemUses } from '../hooks/use-item-uses'
 import { itemTree } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
+import { addNewItem } from '../utils/add-new-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
 import {
   deleteProductWithUndo,
@@ -22,33 +27,42 @@ import {
   saveProductCell,
 } from '../utils/product-actions'
 import { chooseItem } from '../utils/choose-item'
+import { startNewItem } from '../utils/start-new-item'
 
 export function ItemsPage() {
   const items = useLiveQuery(itemsQuery)
   const products = useLiveQuery(productsUsesQuery)
   const units = useLiveQuery(unitsQuery)
-  const chosenId = useChosenItem((state) => state.chosen)
+  const { chosen: chosenId, newParent, newForm, added } = useChosenItem()
   const uses = useItemUses(chosenId)
+  const addedIsStored = added !== undefined && items?.some(({ id }) => id === added.id) === true
+  useEffect(() => {
+    if (addedIsStored) {
+      useChosenItem.setState({ added: undefined })
+    }
+  }, [addedIsStored])
   if (!items || !products || !units) {
     return null
   }
 
   const shown = itemTree(items)
   // An item deleted in another tab is no longer chosen.
-  const item = shown.find(({ id }) => id === chosenId)
+  const item = shown.find(({ id }) => id === chosenId) ?? added
+  const paneShown = item !== undefined || chosenId === 'new'
   const mergeInto = (keepId: string) => {
     const kept = items.find(({ id }) => id === keepId)!
-    void mergeWithUndo(item!.id, kept.id, kept.name)
+    void mergeWithUndo(chosenId!, kept.id, kept.name)
   }
 
   return (
-    <Panes entry={1}>
+    // The empty form is where a new item is typed, also when its command opened the page.
+    <Panes entry={chosenId === 'new' ? 2 : 1}>
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
           name="list"
           start={focusChosenRow}
-          className={cn('min-h-0 min-w-0', item && 'hidden lg:block')}
+          className={cn('min-h-0 min-w-0', paneShown && 'hidden lg:block')}
         >
           <ScrollArea
             role="region"
@@ -56,14 +70,16 @@ export function ItemsPage() {
             className="h-full border-edge bg-sunk lg:border-r"
             contentClassName="p-3.5"
           >
-            <h1 className="text-xl font-bold">Items</h1>
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-xl font-bold">Items</h1>
+              <Button onClick={() => startNewItem(items)}>
+                <Plus size={14} aria-hidden /> New <KeyPill command="new-item" place="leftCorner" />
+              </Button>
+            </div>
             {shown.length === 0 ? (
-              <div className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center">
-                <p className="font-semibold">No items yet</p>
-                <p className="mt-1 text-muted">
-                  Items are made while you type a line in Transactions.
-                </p>
-              </div>
+              <p className="mt-3 rounded-xl border border-edge bg-surface px-4 py-10 text-center text-muted">
+                No items yet. Add one with New, or type a line in Transactions.
+              </p>
             ) : (
               <div className="mt-3">
                 <ItemList items={shown} products={products} />
@@ -75,9 +91,9 @@ export function ItemsPage() {
         <Pane
           number={2}
           name="form"
-          usable={item !== undefined}
+          usable={paneShown}
           start={focusFirstControl}
-          className={cn('min-h-0 min-w-0', !item && 'hidden lg:block')}
+          className={cn('min-h-0 min-w-0', !paneShown && 'hidden lg:block')}
         >
           <ScrollArea
             role="region"
@@ -85,31 +101,36 @@ export function ItemsPage() {
             className="h-full"
             contentClassName={cn(
               'p-5 lg:p-8',
-              !item && 'grid min-h-full place-content-center text-muted',
+              !paneShown && 'grid min-h-full place-content-center text-muted',
             )}
           >
-            {item ? (
+            {paneShown ? (
               <>
                 <BackToList label="Items" onClick={() => chooseItem(undefined)} />
                 <ItemPane
-                  key={item.id}
+                  key={newForm ?? item?.id}
                   item={item}
+                  newParent={newParent}
                   items={items}
                   uses={uses}
                   onMerge={mergeInto}
-                  onDelete={() => void deleteWithUndo(item.id)}
-                  onSave={(draft) => saveItem({ ...draft, id: item.id })}
+                  onDelete={() => void deleteWithUndo(chosenId!)}
+                  onSave={async (draft) => {
+                    await (item ? saveItem({ ...draft, id: item.id }) : addNewItem(draft))
+                  }}
                 >
-                  <ProductsTable
-                    item={item}
-                    items={items}
-                    products={products}
-                    units={units}
-                    onSave={saveProductCell}
-                    onMove={(product, to) => void moveProductWithUndo(product, to)}
-                    onMerge={(product, kept) => void mergeProductWithUndo(product, kept)}
-                    onDelete={(id) => void deleteProductWithUndo(id)}
-                  />
+                  {item && (
+                    <ProductsTable
+                      item={item}
+                      items={items}
+                      products={products}
+                      units={units}
+                      onSave={saveProductCell}
+                      onMove={(product, to) => void moveProductWithUndo(product, to)}
+                      onMerge={(product, kept) => void mergeProductWithUndo(product, kept)}
+                      onDelete={(id) => void deleteProductWithUndo(id)}
+                    />
+                  )}
                 </ItemPane>
               </>
             ) : (

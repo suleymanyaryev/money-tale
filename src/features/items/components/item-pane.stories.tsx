@@ -25,6 +25,28 @@ const meta = preview.meta({
 
 export const TopLevel = meta.story()
 
+export const New = meta.story({ args: { item: undefined, newParent: 'cheese' } })
+
+export const NewOnAPhone = meta.story({
+  args: { item: undefined, newParent: undefined },
+  globals: { viewport: { value: 'mobile1' } },
+})
+
+export const NewNameTaken = meta.story({
+  args: {
+    item: undefined,
+    onSave: fn(() => Promise.reject(new NameTakenError('A product already has this name.'))),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Name'), 'Pepsi')
+    const add = canvas.getByRole('button', { name: 'Add item' })
+    add.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(await canvas.findByText('A product already has this name.')).toBeVisible()
+    await expect(add).toHaveFocus()
+  },
+})
+
 export const Used = meta.story({ args: { uses: { hasTransactions: 1, hasProducts: 1 } } })
 
 export const Child = meta.story({ args: { item: labneh } })

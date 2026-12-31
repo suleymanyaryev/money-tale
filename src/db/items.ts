@@ -36,7 +36,8 @@ export async function insertItem(tx: WriteTx, name: string) {
 }
 
 interface ItemDraft {
-  id: string
+  /** Missing for a new item. */
+  id?: string
   name: string
   /** Null for a top-level item. */
   parentId: string | null
@@ -45,7 +46,24 @@ interface ItemDraft {
 export async function saveItem({ id, name, parentId }: ItemDraft) {
   const trimmed = checkedName({ noun: 'item' }, name)
 
-  await powerSync.writeTransaction(async (tx) => {
+  return powerSync.writeTransaction(async (tx) => {
+    const now = new Date().toISOString()
+    if (!id) {
+      if (parentId) {
+        await readParent(tx, parentId)
+      }
+      await assertItemOrProductNameFree(tx, 'items', trimmed)
+      const newId = crypto.randomUUID()
+      await insertRow(tx, {
+        id: newId,
+        name: trimmed,
+        parent_id: parentId,
+        created_at: now,
+        updated_at: now,
+      })
+      return newId
+    }
+
     const row = await readItem(tx, id)
     if (parentId && parentId !== row.parent_id) {
       if (parentId === id) {
@@ -58,9 +76,10 @@ export async function saveItem({ id, name, parentId }: ItemDraft) {
     await tx.execute('UPDATE items SET name = ?, parent_id = ?, updated_at = ? WHERE id = ?', [
       trimmed,
       parentId,
-      new Date().toISOString(),
+      now,
       id,
     ])
+    return id
   })
 }
 

@@ -14,10 +14,11 @@ import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
 const stored = vi.hoisted(() => ({
-  items: [] as unknown[],
+  items: [] as unknown[] | undefined,
   uses: undefined as { hasTransactions: number; hasProducts: number } | undefined,
 }))
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   useRouterState: ({
     select,
   }: {
@@ -53,7 +54,7 @@ beforeEach(() => {
   deleteItem.mockReset().mockResolvedValue({ id: 'apple', name: 'Apple' })
   useUndoStore.setState({ message: undefined })
   useMergeRequest.setState({ rowId: undefined, requests: 0 })
-  useChosenItem.setState({ chosen: undefined })
+  useChosenItem.setState(useChosenItem.getInitialState())
   useFocusedProduct.setState({ focused: undefined })
 })
 
@@ -81,6 +82,18 @@ it('deletes the chosen item with Delete item, and offers Undo', async () => {
   await vi.waitFor(() => expect(useUndoStore.getState().message?.text).toBe('Item deleted.'))
 })
 
+it.each(['/items', '/settings'])(
+  'offers New item on %s, also before the items load',
+  (pathname) => {
+    route.pathname = pathname
+    stored.items = undefined
+    const command = find('New item')
+    expect(command).toMatchObject({ shortcut: 'prefix n', shortcutPage: '/items' })
+    command?.run()
+    expect(useChosenItem.getState().chosen).toBe('new')
+  },
+)
+
 /** The keys after the prefix there, which alone go by the active pane. */
 const keysIn = (pane: string | undefined) =>
   prefixCommands(useCommandStore.getState().groups, '/items', pane).map(({ title }) => title)
@@ -88,9 +101,9 @@ const keysIn = (pane: string | undefined) =>
 it('has Merge and Delete as keys of the list and of the form alone', () => {
   useChosenItem.setState({ chosen: 'apple' })
   renderHook(() => useItemsCommands())
-  expect(keysIn('list')).toEqual(['Merge item', 'Delete item'])
-  expect(keysIn('form')).toEqual(['Merge item', 'Delete item'])
-  expect(keysIn(undefined)).toEqual([])
+  expect(keysIn('list')).toEqual(['New item', 'Merge item', 'Delete item'])
+  expect(keysIn('form')).toEqual(['New item', 'Merge item', 'Delete item'])
+  expect(keysIn(undefined)).toEqual(['New item'])
 })
 
 it.each([
@@ -110,7 +123,7 @@ it('offers neither Merge nor Delete for an item with children', () => {
   expect(find('Delete item')).toBeUndefined()
 })
 
-it.each([undefined, 'gone'])('offers neither while the chosen item is %s', (chosen) => {
+it.each([undefined, 'gone', 'new'])('offers neither while the chosen item is %s', (chosen) => {
   useChosenItem.setState({ chosen })
   expect(find('Merge item')).toBeUndefined()
   expect(find('Delete item')).toBeUndefined()
@@ -140,5 +153,5 @@ it('offers neither while the keyboard is in the row of a product, which has the 
 it('lists every key of the page, whatever is chosen', () => {
   renderHook(() => useItemsCommands())
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
-  expect(keys).toEqual(['prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
+  expect(keys).toEqual(['prefix n', 'prefix m', 'prefix x', 'prefix m', 'prefix x', 'prefix v'])
 })

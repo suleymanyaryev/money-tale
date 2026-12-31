@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { itemTree, mergeChoices, parentChoices, whyNotDelete, type ItemRow } from './item-tree'
+import {
+  itemTree,
+  mergeChoices,
+  newItemParent,
+  parentChoices,
+  whyNotDelete,
+  type ItemRow,
+} from './item-tree'
 
 const item = (id: string, name: string, parentId: string | null = null): ItemRow => ({
   id,
@@ -41,6 +48,27 @@ describe('the item tree', () => {
 describe('the choices for a parent', () => {
   it('are the top-level items, sorted, without the item itself', () => {
     expect(parentChoices(rows, 'apple').map(({ name }) => name)).toEqual(['Cheese', 'potato'])
+  })
+
+  it('are every top-level item for a new item', () => {
+    expect(parentChoices(rows).map(({ name }) => name)).toEqual(['Apple', 'Cheese', 'potato'])
+  })
+})
+
+describe('the parent a new item starts with', () => {
+  it.each([
+    ['the parent of a chosen child', 'labneh', 'cheese'],
+    ['a chosen item that has children', 'cheese', 'cheese'],
+    ['none for a chosen top-level item with no children', 'potato', undefined],
+    ['none while nothing is chosen', undefined, undefined],
+    ['none for an item that is gone', 'gone', undefined],
+  ])('is %s', (_, chosenId, parent) => {
+    // The parent of an earlier new form no longer counts.
+    expect(newItemParent(rows, chosenId, 'apple')).toBe(parent)
+  })
+
+  it.each(['cheese', undefined])('stays %s while the new form is open', (openParent) => {
+    expect(newItemParent(rows, 'new', openParent)).toBe(openParent)
   })
 })
 

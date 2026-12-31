@@ -41,8 +41,27 @@ export function itemTree(rows: ItemRow[]) {
   )
 }
 
-export function parentChoices(rows: ItemRow[], exceptId: string) {
+export function parentChoices(rows: ItemRow[], exceptId?: string) {
   return itemTree(rows).filter(({ id, parentId }) => !parentId && id !== exceptId)
+}
+
+/**
+ * A new item starts in the family of the chosen one. A top-level item with no children is no family
+ * yet, and with the new form already open its parent stays.
+ */
+export function newItemParent(
+  rows: ItemRow[],
+  chosenId: string | undefined,
+  openParent: string | undefined,
+) {
+  if (chosenId === 'new') {
+    return openParent
+  }
+  const chosen = rows.find(({ id }) => id === chosenId)
+  if (chosen?.parentId) {
+    return chosen.parentId
+  }
+  return rows.some(({ parentId }) => parentId && parentId === chosenId) ? chosenId : undefined
 }
 
 export function mergeChoices(rows: ItemRow[], chosenId: string) {
