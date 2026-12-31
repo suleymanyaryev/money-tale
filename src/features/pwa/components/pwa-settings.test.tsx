@@ -30,15 +30,31 @@ it('says since when the data is stored, that it is protected and that the app wo
   expect(row('Stored on this device since')).toBe('4 March 2026 at 10:11')
   expect(row('Protected from automatic clearing')).toBe('Yes')
   expect(row('Works offline')).toBe('Yes')
-  expect(screen.queryByText(/Browsers usually agree/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'About protection' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ask again/ })).toBeNull()
+})
+
+it('is one group, App, which ends with the rows it is given', () => {
+  render(
+    <PwaSettings createdAt={undefined}>
+      <p>Keyboard shortcuts</p>
+    </PwaSettings>,
+  )
+  expect(screen.getAllByRole('heading').map((title) => title.textContent)).toEqual(['App'])
+  const group = screen.getByRole('heading').parentElement?.textContent
+  expect(group?.endsWith(`Version${__APP_VERSION__}Keyboard shortcuts`)).toBe(true)
 })
 
 it('asks the browser again when it may clear the data', async () => {
   const user = userEvent.setup()
   useStorage.setState({ persisted: false })
   render(<PwaSettings createdAt={undefined} />)
-  expect(row('Protected from automatic clearing')).toContain('No, the browser may clear it')
-  expect(screen.getByText(/Browsers usually agree/)).toBeTruthy()
+  expect(row('Protected from automatic clearing')).toBe('No, the browser may clear it')
+  expect(screen.queryByText(/Browsers usually agree/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'About protection' }))
+  expect(
+    screen.getByText('Browsers usually agree after you install Money Tale or use it regularly.'),
+  ).toBeTruthy()
   vi.stubGlobal('navigator', {
     storage: { persisted: () => Promise.resolve(false), persist: () => Promise.resolve(true) },
   })

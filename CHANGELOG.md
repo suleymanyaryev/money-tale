@@ -17,6 +17,14 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Changed
+
+- Settings has one layout: every group is a card of the same width, with names, values and buttons each in a column of their own.
+- The main currency and the rates are one group, "Currencies". Once the main currency is locked it takes one row, and "Locked" says why when you press it.
+- The explanation of the rates is behind the info button beside "Currencies".
+- "Back up now" is on the "Last backup" row, and "Restore a backup" has a row of its own.
+- "Your data" and "App" are one group, "App", which also holds the keyboard shortcuts. The theme is under "Appearance".
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

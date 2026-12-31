@@ -41,10 +41,10 @@ export function RateCard({
   const changeRef = useButtonCommand<HTMLButtonElement>(changeRateKey, hasKey && !open)
 
   return (
-    <div className="rounded-xl border border-edge bg-surface p-4">
+    <div className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-lg font-bold">
+          <p className="font-semibold">
             {current
               ? `1 ${currency} = ${current.rate} ${mainCurrency}`
               : `${currency} has no rate today`}

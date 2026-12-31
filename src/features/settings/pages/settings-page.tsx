@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { metaQuery } from '@/db/settings'
 import { useLiveQuery } from '@/db/use-live-query'
 import { BackupSettings } from '@/features/backup'
-import { MainCurrencySettings, RatesSettings } from '@/features/currencies'
+import { CurrenciesSettings } from '@/features/currencies'
 import { ProfileSettings } from '@/features/profiles'
 import { PwaSettings } from '@/features/pwa'
 import { ScanningSettings } from '@/features/scanning'
@@ -29,18 +29,20 @@ export function SettingsPage() {
             <div className="grid max-w-2xl gap-8 p-5 lg:p-8">
               <h1 className="text-xl font-bold">Settings</h1>
 
-              <MainCurrencySettings />
-              <RatesSettings />
+              <CurrenciesSettings />
               <ThemeSettings />
               <BackupSettings />
-              <PwaSettings createdAt={createdAt} />
               <ScanningSettings />
-
-              <SettingRow name="Keyboard shortcuts">
-                <Button onClick={() => openShortcuts(true)}>
-                  Show <KeyPill command="keyboard-shortcuts" />
-                </Button>
-              </SettingRow>
+              <PwaSettings createdAt={createdAt}>
+                <SettingRow
+                  name="Keyboard shortcuts"
+                  action={
+                    <Button onClick={() => openShortcuts(true)}>
+                      Show <KeyPill command="keyboard-shortcuts" />
+                    </Button>
+                  }
+                />
+              </PwaSettings>
 
               {/* The sidebar has it at the desktop width. */}
               <div className="lg:hidden">

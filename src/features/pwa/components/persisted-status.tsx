@@ -1,6 +1,4 @@
-import { KeyPill } from '@/shared/commands/key-pill'
-import { Button } from '@/shared/ui/button'
-import { requestPersistentStorage } from '../utils/storage'
+import { InfoTip } from '@/shared/ui/info-tip'
 
 export function PersistedStatus({ persisted }: { persisted: boolean | undefined }) {
   if (persisted === undefined) {
@@ -10,11 +8,12 @@ export function PersistedStatus({ persisted }: { persisted: boolean | undefined 
     return <span className="text-good">Yes</span>
   }
   return (
-    <span className="flex flex-wrap items-center gap-3">
+    <span className="flex items-center gap-1.5">
       <span className="text-caution">No, the browser may clear it</span>
-      <Button onClick={() => void requestPersistentStorage()}>
-        Ask again <KeyPill command="ask-storage" />
-      </Button>
+      <InfoTip
+        name="About protection"
+        text="Browsers usually agree after you install Money Tale or use it regularly."
+      />
     </span>
   )
 }

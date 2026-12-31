@@ -13,6 +13,10 @@ const meta = preview.meta({
     onSave: fn(async () => {}),
   },
   parameters: { layout: 'padded' },
+  // As in the card of its group.
+  decorators: [
+    (Story) => <div className="max-w-2xl rounded-xl border border-edge bg-surface">{Story()}</div>,
+  ],
 })
 
 const earlier = { id: 'a', startDate: '2026-06-01', rate: 19.2 }

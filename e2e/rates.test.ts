@@ -32,8 +32,10 @@ test('keeps my own rates in Settings, locks the main currency, and keeps them af
   await expect(page.getByText(/^Since \d+ \w+ \d{4}\./)).toBeVisible()
   await expect(usd).toBeHidden()
 
-  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
-  await expect(page.getByText(/Locked while rates are saved/)).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeHidden()
+  await page.getByRole('button', { name: 'Locked' }).click()
+  await expect(page.getByText(/Delete the rates first/)).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Change rate' }).click()
   await usd.getByLabel('TMT for 1 USD').fill('19.8')
@@ -56,7 +58,7 @@ test('keeps my own rates in Settings, locks the main currency, and keeps them af
 
   await page.reload()
   await expect(page.getByText('Changes to 19.9 on 1 Jan 2099.')).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^EUR/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Locked' })).toBeVisible()
 
   // Only a real browser moves the focus in the middle of the click that closes the calendar.
   await page.getByRole('button', { name: 'Change rate' }).click()

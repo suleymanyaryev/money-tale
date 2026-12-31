@@ -15,6 +15,7 @@ const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { na
 it('shows the saved theme among the three, then the chosen one, busy while it is saved', async () => {
   const user = userEvent.setup()
   render(<ThemeSettings />)
+  expect(screen.getByRole('heading', { name: 'Appearance' })).toBeTruthy()
   const group = screen.getByRole('group', { name: 'Theme' })
   expect(screen.getAllByRole('radio')).toHaveLength(3)
   expect(radio('Follow system').checked).toBe(false)

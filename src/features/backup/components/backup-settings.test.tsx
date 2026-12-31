@@ -89,12 +89,13 @@ function listProfile(name: string) {
   localStorage.setItem('profiles', JSON.stringify({ profiles }))
 }
 
+const row = (name: string) => screen.getByText(name).parentElement?.textContent.trim()
 const backUp = () => fireEvent.click(screen.getByRole('button', { name: 'Back up now' }))
 
 describe('the Backup group of Settings', () => {
   it('says that there was never a backup', () => {
     render(<BackupSettings />)
-    expect(screen.getByText('Last backup').parentElement?.textContent).toBe('Last backupNever')
+    expect(screen.getByText('Last backup').nextElementSibling?.textContent).toBe('Never')
   })
 
   it('shows when the last backup was made', () => {
@@ -115,6 +116,12 @@ describe('the Backup group of Settings', () => {
     stored.lastAutomaticBackup = [{ value: evening.toISOString() }]
     rerender(<BackupSettings key="later" />)
     expect(row()).toBe('Last automatic backup20 December 2026 at 18:04')
+  })
+
+  it('has each of its two buttons in a row: on the last backup, and on a row to restore', () => {
+    render(<BackupSettings />)
+    expect(row('Last backup')).toBe('Last backupNeverBack up now')
+    expect(row('Restore')).toBe('RestoreRestore a backup')
   })
 
   it('asks for a backup file to restore', () => {

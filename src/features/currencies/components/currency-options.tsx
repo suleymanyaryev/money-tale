@@ -4,10 +4,9 @@ interface CurrencyOptionsProps {
   value: CurrencyCode | undefined
   onChange: (code: CurrencyCode) => void
   autoFocus?: boolean
-  disabled?: boolean
 }
 
-export function CurrencyOptions({ value, onChange, autoFocus, disabled }: CurrencyOptionsProps) {
+export function CurrencyOptions({ value, onChange, autoFocus }: CurrencyOptionsProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-edge bg-surface">
       {currencies.map(({ code, name }) => (
@@ -21,7 +20,6 @@ export function CurrencyOptions({ value, onChange, autoFocus, disabled }: Curren
             className="accent-(--color-action) outline-none"
             checked={value === code}
             autoFocus={autoFocus && value === code}
-            disabled={disabled}
             onChange={() => onChange(code)}
           />
           <span className="w-10">{code}</span>
