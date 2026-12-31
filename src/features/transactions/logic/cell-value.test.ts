@@ -1535,6 +1535,7 @@ describe('the quantity cells', () => {
     (['qty', 'unit', 'quantity'] as const).map((field) =>
       cellText({ ...baseRow, ...row }, field, withUnits),
     )
+  const size = (row: object) => cellText({ ...baseRow, ...row }, 'size', withUnits)
   const read = (field: Parameters<typeof readCell>[0], text: string, row = nothing as object) =>
     readCell(field, text, withUnits, { ...baseRow, ...row })
 
@@ -1668,6 +1669,32 @@ describe('the quantity cells', () => {
     expect(read('unit', 'kg')).toEqual(refused('needs a quantity on the row first'))
   })
 
+  it.each(['3 kg', '(3 kg)', ' ( 3kg ) ', '3  kg'])('reads the size "%s" in Size', (text) => {
+    expect(read('size', text, packs)).toEqual(kept({ sizeQuantity: 3000, sizeUnitId: 'kg' }))
+  })
+
+  it('removes the size with an empty Size, also on a row that can have none', () => {
+    const removed = kept({ sizeQuantity: null, sizeUnitId: null })
+    expect(read('size', '', packs)).toEqual(removed)
+    expect(read('size', '', kilos)).toEqual(removed)
+  })
+
+  it.each([
+    ['40', 'the size needs its own unit, such as (40 item)'],
+    ['40 bag', 'no unit “bag”'],
+    ['item', 'not a size, such as (40 item)'],
+    ['0 item', 'must be above zero'],
+  ])('refuses "%s" in Size', (text, reason) => {
+    expect(read('size', text, packs)).toEqual(refused(reason))
+  })
+
+  it('refuses a size on a row with a measure or with no unit', () => {
+    const reason = refused('needs a counted unit on the row first, such as pack')
+    expect(read('size', '40 item', kilos)).toEqual(reason)
+    expect(read('size', '40 item', { ...nothing, quantity: 2000 })).toEqual(reason)
+    expect(read('size', '40 item')).toEqual(reason)
+  })
+
   it.each(['qty', 'quantity'] as const)(
     'works out the amount in %s from a price per unit after the quantity',
     (field) => {
@@ -1695,6 +1722,12 @@ describe('the quantity cells', () => {
     expect(texts(kilos)).toEqual(['1.21', 'kg', '1.21 kg'])
   })
 
+  it('shows the size in its own cell, without the brackets', () => {
+    expect(size(packs)).toBe('40 item')
+    expect(size(kilos)).toBe('')
+    expect(size(nothing)).toBe('')
+  })
+
   it.each([
     ['qty', '2 pa', 'pa', '2 pack'],
     ['qty', 'x2pa', 'pa', 'x2pack'],
@@ -1702,6 +1735,8 @@ describe('the quantity cells', () => {
     ['qty', '2 box (40 it)', 'it', '2 box (40 pack)'],
     ['quantity', '2 pa', 'pa', '2 pack'],
     ['unit', 'pa', 'pa', 'pack'],
+    ['size', '40 it', 'it', '40 pack'],
+    ['size', '(40it', 'it', '(40pack)'],
   ] as const)('suggests units in %s for "%s"', (field, text, name, completed) => {
     const typed = typedName(field, text, withUnits)
     expect(typed).toMatchObject({ list: 'unit', text: name })
@@ -1712,6 +1747,8 @@ describe('the quantity cells', () => {
     ['qty', '2'],
     ['qty', 'pa'],
     ['qty', '2 kg pa'],
+    ['size', '40'],
+    ['size', 'it'],
   ] as const)('suggests nothing in %s for "%s"', (field, text) => {
     expect(typedName(field, text, withUnits)).toBeUndefined()
   })

@@ -222,7 +222,8 @@ test('scans, fixes and accepts a receipt by keyboard over a restart, and knows i
   await expect(breadCells.nth(1)).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(breadCells.nth(3)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(breadCells.nth(4)).toBeFocused()
   await page.keyboard.press('Backspace')
   await page.keyboard.type('6')
   // Accepted from the cell, which first keeps what is typed.

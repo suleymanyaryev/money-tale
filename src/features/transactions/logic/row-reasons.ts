@@ -40,8 +40,7 @@ const doubts: Record<string, Reason> = Object.fromEntries(
       ['printed_text', 'printed text', ['item']],
       ['quantity', 'quantity', ['qty']],
       ['unit', 'unit', ['unit']],
-      // It has no cell of its own. The quantity cell takes it as in "2 pack (40 item)".
-      ['size', 'size', ['unit', 'qty']],
+      ['size', 'size', ['size']],
       ['unit_price', 'unit price', ['qty', 'amount']],
       ['amount', 'amount', ['amount']],
       ['discount', 'discount', ['amount', 'more']],

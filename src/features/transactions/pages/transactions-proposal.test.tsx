@@ -280,7 +280,7 @@ describe('editing a proposal writes nothing', () => {
     await user.keyboard('k{ArrowRight}')
     await retype(user, '2{Tab}{Backspace}pack{Enter}')
     await waitFor(() => expect(textAt(0, 'unit')).toBe('pack'))
-    await user.keyboard('k{ArrowRight}')
+    await user.keyboard('k{ArrowRight}{ArrowRight}')
     await retype(
       user,
       '15{Tab}{Backspace}Food{Tab}{Backspace}@Wife{Tab}{ArrowRight}{ArrowRight}{Backspace}guests{Tab}{Backspace}was:20 ?{Enter}',
@@ -333,7 +333,7 @@ describe('editing a proposal writes nothing', () => {
   it('and a refused value stays in its place with its reason', async () => {
     const { user } = await scanned()
 
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, '{Enter}')
     expect(cellAt(0, 'amount').getAttribute('aria-invalid')).toBe('true')
     await user.keyboard('k')
@@ -445,7 +445,7 @@ describe('the commands of the add pane while a proposal is open', () => {
 
     await waitFor(() => expect(proposal().rows).toHaveLength(3))
     expect(hasFocus(cellAt(2, 'item'))).toBe(true)
-    await retype(user, 'Milk{Tab}{ArrowRight}{ArrowRight}5{Enter}')
+    await retype(user, 'Milk{Tab}{ArrowRight}{ArrowRight}{ArrowRight}5{Enter}')
     await waitFor(() =>
       expect(proposal().rows[2]).toMatchObject({
         itemId: 'milk',
@@ -463,7 +463,7 @@ describe('the commands of the add pane while a proposal is open', () => {
   it('repeat the last proposed row with the value that is being typed, and the name it waits with', async () => {
     const { user } = await scanned()
     await user.keyboard('j')
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await user.keyboard('{Backspace}Food{Alt>}a{/Alt}')
 
     await waitFor(() => expect(proposal().rows).toHaveLength(3))
@@ -722,7 +722,7 @@ describe('the rows of a proposal', () => {
     await waitFor(() => expect(whyAt(0)).not.toContain('The item is new.'))
     expect(whyAt(0)).toContain('Quantity times unit price')
 
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, '10{Enter}')
     await waitFor(() => expect(whyAt(0)).toBeUndefined())
     expect(add().queryByText(/to check/)).toBeNull()
@@ -755,7 +755,7 @@ describe('"Next row to check"', () => {
 
   it('stays with a value that is refused', async () => {
     const { user } = await scanned(threeLines)
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, 'abc')
     await toNext(user)
 
@@ -945,7 +945,7 @@ describe('accepting a proposal', () => {
 
   it('keeps the value being typed in a cell first', async () => {
     const { user } = await scanned()
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, `15${accept}`)
 
     await waitFor(() => expect(slip()).toBeTruthy())
@@ -965,7 +965,7 @@ describe('accepting a proposal', () => {
     'keeps the value of a cell that lost the keyboard to %s',
     async (to) => {
       const { user } = await scanned()
-      await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+      await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
       await retype(user, '15')
       if (to === 'the palette') {
         await user.keyboard('{Meta>}k{/Meta}')
@@ -989,7 +989,7 @@ describe('accepting a proposal', () => {
     const { promise, resolve } = Promise.withResolvers<void>()
     wait = promise
     await retype(user, 'Soap{Enter}')
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, `9${accept}`)
     await settled()
     expect(acceptProposal).not.toHaveBeenCalled()
@@ -1002,7 +1002,7 @@ describe('accepting a proposal', () => {
 
   it('saves nothing when the typed value is refused, also when asked again', async () => {
     const { user } = await scanned()
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, `abc${accept}`)
 
     await waitFor(() => expect(cellAt(0, 'amount').getAttribute('aria-invalid')).toBe('true'))
@@ -1071,7 +1071,7 @@ describe('accepting a proposal', () => {
 
   it('leaves a refused amount as typed on a row that has none', async () => {
     const { user } = await scanned({ lines: [line('CAY', '')] })
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
     await retype(user, `12x${accept}`)
     await settled()
 
