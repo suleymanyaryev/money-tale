@@ -308,10 +308,13 @@ it('lists every key under its heading, also those that cannot be used now', asyn
 it('gives no command the key that opens a section', async () => {
   await open('/items')
 
-  const sectionKeys = new Set<string>(sections.map(({ shortcut }) => shortcut))
-  const opensSection = new Set(sections.map(({ title }) => `Go to ${title}`))
+  const sectionKeys = new Set(sections.map(({ shortcut }) => shortcut))
+  // The commands that open the sections are the ones under Navigation that have these keys.
   const taken = allCommands(useCommandStore.getState().groups)
-    .filter(({ shortcut, title }) => sectionKeys.has(shortcut ?? '') && !opensSection.has(title))
+    .filter(
+      ({ shortcut, group }) =>
+        shortcut !== undefined && sectionKeys.has(shortcut) && group !== 'Navigation',
+    )
     .map(({ title }) => title)
   expect(taken).toEqual([])
 })

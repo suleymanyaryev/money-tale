@@ -29,4 +29,4 @@ Found while building the price history. It shipped in 0.3.0. The user chose `M`.
 
 ## Answer
 
-Built as GitHub issue #115. `scan-receipt` is on `prefix m`. `src/app/shortcuts-dialog.test.tsx` has the test "gives no command the key that opens a section". The docs named no key for the scan, so only `CHANGELOG.md` changed.
+Built as GitHub issue #115. `scan-receipt` is on `prefix m`. `src/app/shortcuts-dialog.test.tsx` has the test "gives no command the key that opens a section". The docs named no key for the scan, so only `CHANGELOG.md` changed. `pnpm check` and `pnpm build && pnpm e2e` passed (73 passed, 1 skipped).
