@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Added
 
 - Items: "+ New", or `Ctrl+B`, then `N`, adds an item before you have any transaction for it. Pick a Parent to put it under another item.
