@@ -116,7 +116,7 @@ test('exchanges money with a fee, takes its rate, enters a refund and moves, del
   await expect(quickLine(page)).toBeFocused()
   await prefix(page, '1')
   await expect(async () => {
-    await page.keyboard.press('k')
+    await page.keyboard.press('j')
     await expect(transfer(page)).toBeFocused({ timeout: 200 })
   }).toPass({ intervals: [0] })
   await page.keyboard.press('Enter')

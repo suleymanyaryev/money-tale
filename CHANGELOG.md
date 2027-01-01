@@ -36,6 +36,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 - The explanation of the rates is behind the info button beside "Currencies".
 - "Back up now" is on the "Last backup" row, and "Restore a backup" has a row of its own.
 - "Your data" and "App" are one group, "App", which also holds the keyboard shortcuts. The theme is under "Appearance".
+- Within a day, the transaction you entered last is now at the top, on Transactions, in a search and its CSV file, and in Reports. Debts still lists the oldest first.
 
 ## [0.3.0] - 2026-12-30
 

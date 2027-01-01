@@ -145,8 +145,8 @@ test('backs up, restores and exports with no connection and no mouse, and restor
   expect(csv.text).toBe(
     [
       `${byteOrderMark}date,wallet,amount,currency,category,parent category,item,product,quantity,unit,size,size unit,people,tags,event,shop,note,to finish,period start,period end,original amount,original currency,rate,receipt id,transfer id`,
-      `${today},cash,-60.00,TMT,Taxi,Transport,,,,,,,,,,,ride to the airport,,,,,,1,,`,
       `${today},cash,-40.00,TMT,Taxi,Transport,,,,,,,,,,,ride home,,,,,,1,,`,
+      `${today},cash,-60.00,TMT,Taxi,Transport,,,,,,,,,,,ride to the airport,,,,,,1,,`,
       '',
     ].join('\r\n'),
   )

@@ -146,7 +146,7 @@ export const findQuery = (filters: Filter[]) =>
           )
     })
     .orderBy('date', 'desc')
-    .orderBy('created_at')
+    .orderBy('created_at', 'desc')
 
 const csvRowsQuery = (filters: Filter[]) =>
   db
@@ -190,6 +190,6 @@ const csvRowsQuery = (filters: Filter[]) =>
     // The filters name their columns without a table, so they stay in a query of their own.
     .where('transactions.id', 'in', findQuery(filters).clearSelect().clearOrderBy().select('id'))
     .orderBy('transactions.date', 'desc')
-    .orderBy('transactions.created_at')
+    .orderBy('transactions.created_at', 'desc')
 
 export const readCsvRows = (filters: Filter[]) => csvRowsQuery(filters).execute()

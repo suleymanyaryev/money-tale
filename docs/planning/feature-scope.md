@@ -74,7 +74,7 @@ Rules:
 - A transaction is one amount, one category and at most one item. It never has item lines inside it. What MoneyLover kept as a list in the note becomes separate transactions.
 - A list written in a note is plain text. Reports ignore it.
 - The category gives the direction: an expense category is money out, an income category is money in. A minus sign is never typed, except for a debt.
-- Within a day, transactions keep the order in which they were entered.
+- Within a day, the transaction entered last is first. The lines of a receipt keep their order.
 - To be saved, a transaction needs a date, a wallet and an amount. With no category it is saved and marked "to finish", and counts as money out until it gets a category.
 - The "to finish" mark can also be set by hand on a complete line, for example for a guessed amount. It can be cleared only once the line has a category.
 

@@ -343,7 +343,7 @@ describe('a fee on a transfer', () => {
     await addTransfer(draft({ fee: 500 }))
     const feeRow = { amount: -500, categoryId: 'commission', otherWalletId: null }
 
-    expect(await month('cash')).toMatchObject([{ amount: -52_000, otherWalletId: 'home' }, feeRow])
+    expect(await month('cash')).toMatchObject([feeRow, { amount: -52_000, otherWalletId: 'home' }])
     expect(await month('home')).toMatchObject([{ amount: 52_000, otherWalletId: 'cash' }])
   })
 })
@@ -777,7 +777,7 @@ describe('the month’s transactions', () => {
     const outHalf = { ...half, amount: -52_000, otherWalletId: 'home', otherAmount: 52_000 }
     const inHalf = { ...half, amount: 52_000, otherWalletId: 'cash', otherAmount: -52_000 }
 
-    expect(await month()).toMatchObject([outHalf, inHalf])
+    expect(await month()).toMatchObject([inHalf, outHalf])
     expect(await month('cash')).toMatchObject([outHalf])
     expect(await month('home')).toMatchObject([inHalf])
   })

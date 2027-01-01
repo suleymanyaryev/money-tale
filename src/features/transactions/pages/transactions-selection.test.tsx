@@ -321,7 +321,7 @@ describe('Shift and a click', () => {
     expect(listed()).toEqual(['a', 'out'])
     expect(summary().count).toBe('3 selected')
     await clickWith(user, 'Shift', within(list()).getByRole('button', { name: /Dollars → Cash/ }))
-    expect(useSelection.getState().ids).toEqual(['a', 'tea', 'milk', 'out', 'into', 'fee'])
+    expect(useSelection.getState().ids).toEqual(['a', 'tea', 'milk', 'fee', 'into', 'out'])
   })
 
   it('selects no text of the page', async () => {

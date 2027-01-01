@@ -503,8 +503,16 @@ export async function search(typed: string, path?: string) {
 const transferPart = (id: string, extra: Partial<Row>) =>
   row(id, '2026-11-02', '', { transferId: 't1', ...extra })
 
-/** 100 dollars exchanged for 1950 manat, with a fee of one dollar. */
+/** 100 dollars exchanged for 1950 manat, with a fee of one dollar. The row entered last is first, as in the list. */
 export const exchange = () => [
+  transferPart('fee', { walletId: 'usd', categoryId: 'commission', amount: -100, rate: 19.5 }),
+  transferPart('into', {
+    categoryId: 'transfer',
+    amount: 195_000,
+    otherId: 'out',
+    otherWalletId: 'usd',
+    otherAmount: -10_000,
+  }),
   transferPart('out', {
     walletId: 'usd',
     categoryId: 'transfer',
@@ -514,14 +522,6 @@ export const exchange = () => [
     otherWalletId: 'cash',
     otherAmount: 195_000,
   }),
-  transferPart('into', {
-    categoryId: 'transfer',
-    amount: 195_000,
-    otherId: 'out',
-    otherWalletId: 'usd',
-    otherAmount: -10_000,
-  }),
-  transferPart('fee', { walletId: 'usd', categoryId: 'commission', amount: -100, rate: 19.5 }),
 ]
 
 export const receiptLine = (id: string, position: number, note: string) =>

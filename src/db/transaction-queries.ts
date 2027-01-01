@@ -53,7 +53,7 @@ export const linkedColumn = <Alias extends string>(
 export const personIdsColumn = linkedColumn(personLinks, 'id', 'personIds')
 export const tagIdsColumn = linkedColumn(tagLinks, 'id', 'tagIds')
 
-/** Inside a day the rows keep the order they were entered in. */
+/** Inside a day the row entered last is first. */
 const listedTransactions = () =>
   db
     .selectFrom('transactions')
@@ -74,7 +74,7 @@ const listedTransactions = () =>
       ]
     })
     .orderBy('date', 'desc')
-    .orderBy('created_at')
+    .orderBy('created_at', 'desc')
 
 export const transactionsOfMonthQuery = (month: string, walletId?: string) => {
   const query = listedTransactions()

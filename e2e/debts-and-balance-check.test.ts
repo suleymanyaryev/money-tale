@@ -93,7 +93,7 @@ test('records a debt, settles it, counts a wallet and gives the correction a cat
   await prefix(page, '1')
   const correction = page.getByRole('button', { name: /^Correction/ })
   await expect(async () => {
-    await page.keyboard.press('j')
+    await page.keyboard.press('k')
     await expect(correction).toBeFocused({ timeout: 200 })
   }).toPass({ intervals: [0] })
   await page.keyboard.press('Enter')

@@ -309,7 +309,7 @@ const inHalf = row('c', {
 })
 
 export const ATransfer = meta.story({
-  args: { card: card([row('a', { note: 'airport' }), outHalf, inHalf], -2000) },
+  args: { card: card([row('a', { note: 'airport' }), inHalf, outHalf], -2000) },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
     await expect(canvas.getByText('Cash → Home Balance')).toBeVisible()
@@ -355,7 +355,7 @@ const manatIn = row('c', {
 })
 
 export const AnExchange = meta.story({
-  args: { card: card([row('a', { note: 'airport' }), dollarsOut, manatIn], -2000) },
+  args: { card: card([row('a', { note: 'airport' }), manatIn, dollarsOut], -2000) },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
     await expect(
@@ -367,7 +367,7 @@ export const AnExchange = meta.story({
 const fee = row('d', { transferId: 't1', categoryId: 'commission', amount: -500 })
 
 export const ATransferWithAFee = meta.story({
-  args: { card: card([row('a', { note: 'airport' }), outHalf, inHalf, fee], -2500) },
+  args: { card: card([row('a', { note: 'airport' }), fee, inHalf, outHalf], -2500) },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
     await expect(canvas.getByText('520.00 TMT')).toBeVisible()
@@ -377,7 +377,7 @@ export const ATransferWithAFee = meta.story({
 
 export const AnExchangeWithAFee = meta.story({
   args: {
-    card: card([dollarsOut, manatIn, { ...fee, walletId: 'dollars', rate: 19.2 }], -9600),
+    card: card([{ ...fee, walletId: 'dollars', rate: 19.2 }, manatIn, dollarsOut], -9600),
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1)
