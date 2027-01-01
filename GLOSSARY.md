@@ -67,8 +67,16 @@ _Avoid_: Measure unit, packaging
 How much is inside one counted **Unit**, such as 3 kg in a pack or 40 pieces in a pack.
 _Avoid_: Pack size, volume, weight
 
+**Purchase**:
+A **Transaction** with money out and an **Item** that is not a **Refund**.
+_Avoid_: Buy, order
+
+**Comparable unit**:
+What a price is shown per: what is inside when the **Purchase** has a **Size** (kg, l or piece), otherwise its counted **Unit**. Prices in different comparable units are never compared.
+_Avoid_: Base unit, price unit
+
 **Price history**:
-The prices paid per comparable **Unit** for an **Item** over time, by **Product** and **Shop**.
+The prices paid per **Comparable unit** for an **Item** over time, by **Product** and **Shop**, worked out from its **Purchases** and never stored.
 _Avoid_: Price tracking, price list
 
 **Person**:

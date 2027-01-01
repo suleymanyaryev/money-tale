@@ -8,10 +8,10 @@ import { useToday } from '@/shared/date/use-today'
 import { usePaneStore } from '@/shared/panes/pane-moves'
 import { useDesktop } from '@/shared/ui/use-desktop'
 import { useAddPaneSettings } from './hooks/use-add-pane-settings'
+import { useCommandTargets } from './hooks/use-command-targets'
 import { useLastRow } from './hooks/use-last-row'
 import { useListCovered } from './hooks/use-list-covered'
 import { useReadyEndpoint } from './hooks/use-ready-endpoint'
-import { useReceiptTargets } from './hooks/use-receipt-targets'
 import { useTransactions } from './hooks/use-transactions'
 import { rightPane } from './logic/right-pane'
 import { enteringWalletId } from './logic/entering-wallet'
@@ -46,6 +46,7 @@ import { stepReceiptDate } from './utils/edit-slip'
 import { exportMatches } from './utils/export-matches'
 import { addIn, takeOut } from './utils/move-line'
 import { openAdd } from './utils/open-add'
+import { openPrices } from './utils/open-prices'
 import { openAdvancedSearch, openSearch, openToFinish } from './utils/open-search'
 import { closeReceipt, continueReceipt, startReceipt } from './utils/receipt-actions'
 import { repeatRow } from './utils/repeat-row'
@@ -119,7 +120,11 @@ export function useTransactionsCommands() {
   const isCovered = activePaneNumber === 2 && ['advanced search', 'selection'].includes(shows)
   const shownId = currentId ?? (inGrid ? gridRowId : undefined)
   const targetId = isCovered ? undefined : shownId
-  const { continuable, inReceiptId, addableId } = useReceiptTargets(targetId, onReceipt)
+  const { continuable, inReceiptId, addableId, itemId, productId } = useCommandTargets(
+    targetId,
+    onReceipt,
+  )
+  const hasPrices = onPage && currentId !== undefined && itemId !== undefined
   const commands = useMemo<Command[]>(() => {
     // A navigation to the open page would drop the filters from its URL.
     const goToList = () => {
@@ -397,6 +402,16 @@ export function useTransactionsCommands() {
           enterDetails(currentId!)
         },
       },
+      {
+        id: 'transaction-prices',
+        title: 'Price history',
+        shortcut: 'prefix h',
+        group: 'Transactions',
+        shortcutPage: '/',
+        panes: ['list', 'details'],
+        usable: hasPrices,
+        run: () => openPrices(navigate, { id: currentId!, itemId: itemId!, productId }),
+      },
       // By the active pane too, for the palette, which `panes` does not narrow.
       {
         id: 'delete-transaction',
@@ -470,6 +485,7 @@ export function useTransactionsCommands() {
     date,
     dateMonth,
     gridRowId,
+    hasPrices,
     hasRowsToCheck,
     hasSelection,
     inForm,
@@ -480,11 +496,13 @@ export function useTransactionsCommands() {
     isReading,
     isScanning,
     isSearchOn,
+    itemId,
     lastRow,
     listCovered,
     navigate,
     onPage,
     onReceipt,
+    productId,
     searchFormOpen,
     selecting,
     shownWalletId,

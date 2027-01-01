@@ -55,6 +55,10 @@ export const dayHeading = (date: string) =>
 export const dayMonthText = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
+/** `20 Dec`, or `20 Dec 2025` when that is not the year of `from`. */
+export const shortDayText = (date: string, from: string) =>
+  date.slice(0, 4) === from.slice(0, 4) ? dayMonthText(date) : dayText(date)
+
 /** `Sunday` */
 export const weekdayName = (date: string) =>
   dateOf(date).toLocaleDateString('en-GB', { weekday: 'long' })

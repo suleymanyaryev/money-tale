@@ -89,6 +89,36 @@ export function contentOf({ unitId, sizeQuantity, sizeUnitId }: UnitAndSize) {
   }
 }
 
+/** The unit a price is shown per: the base of a measure, and a counted unit with its size. */
+export const shownPer = (unit: UnitAndSize): UnitAndSize =>
+  unit.unitId && isMeasure(unit.unitId) ? { ...unit, unitId: contentOf(unit).of } : unit
+
+/** A fraction, never rounded. Only prices with the same comparable unit, `contentOf(...).of`, compare. */
+export interface ExactPrice {
+  paid: bigint
+  /** In thousandths of what `contentOf` counts in. */
+  bought: bigint
+}
+
+/** `paid` is in unsigned minor units. */
+export const exactPrice = (paid: number, bought: Quantity): ExactPrice => ({
+  paid: BigInt(paid),
+  bought: BigInt(bought.quantity) * contentOf(bought).each,
+})
+
+/** Below zero when `a` is the lower price, zero when they are equal. */
+export function comparePrices(a: ExactPrice, b: ExactPrice) {
+  const difference = a.paid * b.bought - b.paid * a.bought
+  if (difference === 0n) {
+    return 0
+  }
+  return difference < 0n ? -1 : 1
+}
+
+/** Whole minor units for one `per`, or for one comparable unit when that is left out. */
+export const roundedPrice = ({ paid, bought }: ExactPrice, per?: UnitAndSize) =>
+  roundedQuotient(paid * 1000n * (per ? contentOf(per).each : 1_000_000n), bought)
+
 export const unitNamed = (units: Unit[], name: string) =>
   units.find((unit) => unit.name.toLowerCase() === name.toLowerCase())
 
@@ -130,3 +160,9 @@ export function unitText({ unitId, sizeQuantity, sizeUnitId }: UnitAndSize, unit
   const size = sizeQuantity && `(${formatQuantity(sizeQuantity)} ${nameOf(sizeUnitId)})`
   return [nameOf(unitId), size].filter(Boolean).join(' ')
 }
+
+/** As the quick line writes it, without the `x`: `2 pack (40 item)`. Empty with no quantity. */
+export const quantityText = ({ quantity, ...unit }: QuantityOrNone, units: Unit[]) =>
+  quantity === null
+    ? ''
+    : [formatQuantity(quantity), unitText(unit, units)].filter(Boolean).join(' ')

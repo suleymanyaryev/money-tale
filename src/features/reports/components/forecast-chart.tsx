@@ -8,12 +8,18 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import {
+  activeDotLook,
+  chartColors,
+  gridLook,
+  xAxisLook,
+  yAxisLook,
+} from '@/shared/charts/chart-look'
+import { ChartTip } from '@/shared/charts/chart-tip'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { dayMonthText, monthYearText } from '@/shared/date/calendar-date'
 import { formatShort } from '@/shared/money/money'
 import type { Forecast } from '../logic/forecast'
-import { activeDotLook, chartColors, gridLook, xAxisLook, yAxisLook } from './chart-look'
-import { ChartTip } from './chart-tip'
 
 interface ForecastChartProps {
   forecast: Forecast

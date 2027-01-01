@@ -8,6 +8,7 @@ import {
   monthName,
   monthYearText,
   readCalendarDate,
+  shortDayText,
   shiftMonth,
   shortMonthName,
   shortMonthYearText,
@@ -118,4 +119,9 @@ describe('reading a typed day', () => {
   it('has nothing against a real day', () => {
     expect(whyNotDate('2026-12-18')).toBeUndefined()
   })
+})
+
+it('writes a day with its year only when that is another year', () => {
+  expect(shortDayText('2026-01-02', '2026-12-18')).toBe('2 Jan')
+  expect(shortDayText('2025-12-31', '2026-01-01')).toBe('31 Dec 2025')
 })

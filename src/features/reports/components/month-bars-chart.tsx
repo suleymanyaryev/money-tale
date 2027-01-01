@@ -10,13 +10,13 @@ import {
   YAxis,
   type BarShapeProps,
 } from 'recharts'
+import { chartColors, gridLook, xAxisLook, yAxisLook } from '@/shared/charts/chart-look'
+import { ChartTip } from '@/shared/charts/chart-tip'
 import { monthYearText, shortMonthName } from '@/shared/date/calendar-date'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatShort } from '@/shared/money/money'
 import { useMonthChoice } from '../hooks/use-month-choice'
 import type { MonthBars } from '../logic/chosen'
-import { chartColors, gridLook, xAxisLook, yAxisLook } from './chart-look'
-import { ChartTip } from './chart-tip'
 import { TipMonth } from './tip-month'
 
 type Month = MonthBars['months'][number]

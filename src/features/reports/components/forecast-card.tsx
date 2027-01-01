@@ -1,10 +1,10 @@
+import { useLoaded } from '@/shared/charts/use-loaded'
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { formatWhole } from '@/shared/money/money'
-import { useLoaded } from '../hooks/use-loaded'
 import type { Forecast } from '../logic/forecast'
 import { ForecastLegend } from './forecast-legend'
 
-// The chart library is large, and only this page uses it.
+// The chart library is large, and few pages use it.
 const loadChart = () => import('./forecast-chart')
 
 interface ForecastCardProps {

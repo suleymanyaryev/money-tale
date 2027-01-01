@@ -17,6 +17,7 @@ const meta = preview.meta({
     item: potato,
     uses: { hasTransactions: 0, hasProducts: 0 },
     onSave: fn(async () => {}),
+    onOpenPrices: fn(),
     onMerge: fn(),
     onDelete: fn(),
   },

@@ -40,7 +40,14 @@ const wallets = vi.hoisted(() => ({
 }))
 const rows = vi.hoisted(() => ({
   query: {},
-  stored: [] as { id: string; receiptId: string | null; transferId?: string }[],
+  stored: [] as {
+    id: string
+    receiptId: string | null
+    transferId?: string
+    itemId?: string | null
+    productId?: string | null
+    shopId?: string
+  }[],
 }))
 vi.mock('@/db/transaction-queries', () => ({ transactionsByIdsQuery: () => rows.query }))
 vi.mock('@/db/find', () => ({}))
@@ -321,6 +328,87 @@ describe('prefix x', () => {
   })
 })
 
+const inPane = (activeNumber: number, activeName: string) =>
+  usePaneStore.setState({ activeNumber, activeName })
+/** The commands that `prefix h` runs in the active pane. */
+const onPrefixH = () => {
+  const { groups } = useCommandStore.getState()
+  return prefixCommands(groups, '/', usePaneStore.getState().activeName)
+    .filter(({ shortcut }) => shortcut === 'prefix h')
+    .map(({ title }) => title)
+}
+
+describe('Price history', () => {
+  beforeEach(() => {
+    rows.stored = [
+      { id: 'a', receiptId: null, itemId: 'cola', productId: null, shopId: 'ak-gaya' },
+      { id: 'b', receiptId: null, itemId: 'cola', productId: 'pepsi' },
+      { id: 'none', receiptId: null, itemId: null, productId: null },
+      { id: 'out', receiptId: null, itemId: null, productId: null, transferId: 't1' },
+    ]
+    useList.setState({ chosen: 'a' })
+    inPane(1, 'list')
+  })
+
+  it.each([
+    [1, 'list'],
+    [2, 'details'],
+  ])('opens the prices of the item in pane %s, the %s, without its shop', (number, name) => {
+    inPane(number, name)
+    command('Price history').run()
+    expect(onPrefixH()).toEqual(['Price history'])
+    expect(navigate.mock.calls).toStrictEqual([
+      [{ to: '/prices', search: { item: 'cola', product: undefined } }],
+    ])
+  })
+
+  it('narrows them to the product of the row', () => {
+    useList.setState({ chosen: 'b' })
+    command('Price history').run()
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({
+      to: '/prices',
+      search: { item: 'cola', product: 'pepsi' },
+    })
+  })
+
+  it('takes the row with the keyboard, and chooses it for Back', () => {
+    useList.setState({ chosen: undefined, focusedRow: 'b' })
+    command('Price history').run()
+    expect(navigate.mock.calls[0]![0]).toMatchObject({ search: { product: 'pepsi' } })
+    expect(useList.getState().chosen).toBe('b')
+  })
+
+  it.each([
+    ['a transaction with no item', 'none'],
+    ['a transfer', 'out'],
+    ['no current transaction', undefined],
+  ])('is not there for %s', (_, chosen) => {
+    useList.setState({ chosen })
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Price history')
+    expect(onPrefixH()).toEqual([])
+    expect(
+      allCommands(useCommandStore.getState().groups).filter(
+        ({ title }) => title === 'Price history',
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('is not there for a row that is only in the grid of the add pane', () => {
+    useList.setState({ chosen: undefined })
+    useGrid.setState({ selected: { rowId: 'a', col: 0 } })
+    inPane(2, 'add')
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Price history')
+  })
+
+  it('is not offered on another page, where nothing shows which one is chosen', () => {
+    page.pathname = '/items'
+    renderHook(() => useTransactionsCommands())
+    expect(titles()).not.toContain('Price history')
+  })
+})
+
 describe('prefix r', () => {
   it('starts a receipt on the date of the add pane and the first active wallet', () => {
     const start = command('Receipt: start')
@@ -416,7 +504,7 @@ describe('the keys of the page', () => {
         ({ shortcut, shortcutPage }) => shortcut?.startsWith('prefix') && shortcutPage === '/',
       )
       .map(({ shortcut }) => shortcut!.slice('prefix '.length))
-    expect(keys.join(' ')).toBe('y n r f k o p v [ ] a x e x x z h g z h z g + -')
+    expect(keys.join(' ')).toBe('y n r f k o p v [ ] a h x e x x z h g z h z g + -')
   })
 
   it('step the month with [ and ] from any pane', () => {

@@ -20,13 +20,13 @@
 
 ## Done when
 
-- [ ] 2 packs of 40 for 300 show as 3.75 per piece
-- [ ] Purchases per kilogram and per pack of one item are in separate groups and never compared
-- [ ] A parent item shows the purchases of its child items
-- [ ] A refund is left out
-- [ ] A discounted purchase shows the paid price, with the price before discount beside it
-- [ ] A purchase in another currency is shown in the main currency with its own stored rate
-- [ ] The page opens from an item in a row and from the items page, by keyboard
+- [x] 2 packs of 40 for 300 show as 3.75 per piece
+- [x] Purchases per kilogram and per pack of one item are in separate groups and never compared
+- [x] A parent item shows the purchases of its child items
+- [x] A refund is left out
+- [x] A discounted purchase shows the paid price, with the price before discount beside it
+- [x] A purchase in another currency is shown in the main currency with its own stored rate
+- [x] The page opens from an item in a row and from the items page, by keyboard
 
 ## Tables released
 

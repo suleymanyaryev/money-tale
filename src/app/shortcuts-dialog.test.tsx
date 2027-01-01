@@ -184,6 +184,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
       'Ctrl+B Y Export the matches as CSV',
       'Ctrl+B K Receipt: continue',
       'Ctrl+B O Transaction: take out of the receipt',
+      'Ctrl+B H Price history',
       'Ctrl+B P Transaction: add to the open receipt',
       'Ctrl+B X Transaction: delete',
       'Ctrl+B E Selected transactions: change',
@@ -201,6 +202,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
     Details: [
       'Ctrl+B K Receipt: continue',
       'Ctrl+B O Transaction: take out of the receipt',
+      'Ctrl+B H Price history',
       'Ctrl+B P Transaction: add to the open receipt',
       'Ctrl+B X Transaction: delete',
     ],
@@ -250,6 +252,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
   ],
   Items: [
     'Ctrl+B N New item',
+    'Ctrl+B H Price history',
     'Ctrl+B M Merge item',
     'Ctrl+B X Delete item',
     'Ctrl+B P New product',

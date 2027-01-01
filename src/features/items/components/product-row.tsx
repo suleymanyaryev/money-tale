@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button'
 import { productDeleteKey, productMergeKey, productMoveKey } from '../logic/product-keys'
 import { readUsualUnit, type Product } from '../logic/products'
 import { useFocusedProduct } from '../stores/focused-product'
+import { productRowId } from '../utils/focus-form'
 import { createUnit } from '../utils/product-actions'
 import { ProductCell, type CellAnswer } from './product-cell'
 import { ProductTarget } from './product-target'
@@ -80,6 +81,7 @@ export function ProductRow({
     <>
       <tr
         {...keyboardProps}
+        id={productRowId(id)}
         className="grid grid-cols-[minmax(0,1fr)_auto] gap-1 border-t border-edge py-2 align-top @xl:table-row"
       >
         <td className="col-span-2 @xl:py-1">

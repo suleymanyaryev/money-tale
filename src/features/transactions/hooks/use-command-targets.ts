@@ -5,7 +5,7 @@ import { isDebt } from '../logic/is-debt'
 import { useList } from '../stores/list'
 
 /** Ids and not rows, which are new on every render and would offer the commands without end. */
-export function useReceiptTargets(targetId: string | undefined, onReceipt: boolean) {
+export function useCommandTargets(targetId: string | undefined, onReceipt: boolean) {
   const receiptRow = useList((state) => state.receiptRow)
   const target = useLiveQuery(transactionsByIdsQuery(targetId ? [targetId] : []))?.find(
     ({ id }) => id === targetId,
@@ -20,5 +20,7 @@ export function useReceiptTargets(targetId: string | undefined, onReceipt: boole
     continuable: target?.receiptId ?? receiptRow,
     inReceiptId: target?.receiptId ? target.id : undefined,
     addableId: onReceipt && isAddable ? target.id : undefined,
+    itemId: target?.itemId ?? undefined,
+    productId: target?.productId ?? undefined,
   }
 }

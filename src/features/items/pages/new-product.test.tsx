@@ -13,7 +13,7 @@ import { ItemsPage } from './items-page'
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
   useRouterState: ({ select }: { select: (state: object) => unknown }) =>
-    select({ location: { pathname: '/items' } }),
+    select({ location: { pathname: '/items', state: { __TSR_key: 'entry' } } }),
 }))
 // What the live queries have answered. A write reaches them only through `answer`, so every test
 // sees the time in between.

@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   amountOfPrice,
+  comparePrices,
+  contentOf,
+  exactPrice,
   formatQuantity,
   isMeasure,
   measures,
   parseQuantity,
   pricePerUnit,
+  quantityText,
+  roundedPrice,
+  shownPer,
 } from './quantity'
 
 describe('measures', () => {
@@ -97,5 +103,99 @@ describe('the amount from a price per unit', () => {
     [9_007_199_254_741, 1500, 13_510_798_882_112],
   ])('of %i minor units for %i thousandths is %i', (price, thousandths, minor) => {
     expect(amountOfPrice(price, thousandths)).toBe(minor)
+  })
+})
+
+const noSize = { sizeQuantity: null, sizeUnitId: null }
+const packOf40 = { unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'item' }
+const halfLitreBottle = { unitId: 'bottle', sizeQuantity: 500, sizeUnitId: 'l' }
+const grams = { unitId: 'g', ...noSize }
+const packs = { unitId: 'pack', ...noSize }
+const noUnit = { unitId: null, ...noSize }
+
+describe('the comparable unit', () => {
+  it.each([
+    ['a measure', grams, 'kg'],
+    ['a size in a measure', halfLitreBottle, 'l'],
+    ['a size in a counted unit', packOf40, 'item'],
+    ['a counted unit with no size', packs, 'pack'],
+    ['no unit', noUnit, null],
+  ])('of %s', (_name, unit, of) => {
+    expect(contentOf(unit).of).toBe(of)
+  })
+})
+
+describe('the unit a price is shown per', () => {
+  it('is the base of the kind for a measure', () => {
+    expect(shownPer(grams)).toEqual({ unitId: 'kg', ...noSize })
+  })
+
+  it.each([
+    ['a counted unit with its size', packOf40],
+    ['a counted unit with no size', packs],
+    ['no unit', noUnit],
+  ])('is the same for %s', (_name, unit) => {
+    expect(shownPer(unit)).toEqual(unit)
+  })
+})
+
+describe('the price of a paid amount', () => {
+  it.each([
+    ['2 packs of 40 items', 30_000, { quantity: 2000, ...packOf40 }, 375],
+    ['4 bottles of 0.5 l', 2000, { quantity: 4000, ...halfLitreBottle }, 1000],
+    ['500 g', 300, { quantity: 500_000, ...grams }, 600],
+    ['2 with no unit', 600, { quantity: 2000, ...noUnit }, 300],
+    ['2 packs, where a half goes up', 101, { quantity: 2000, ...packs }, 51],
+  ])('for %s is per one comparable unit', (_name, paid, bought, price) => {
+    expect(roundedPrice(exactPrice(paid, bought))).toBe(price)
+  })
+
+  it('is per another unit when asked', () => {
+    const price = exactPrice(30_000, { quantity: 2000, ...packOf40 })
+
+    expect(roundedPrice(price, shownPer(packOf40))).toBe(15_000)
+    expect(roundedPrice(price, { ...packOf40, sizeQuantity: 56_000 })).toBe(21_000)
+  })
+})
+
+describe('comparing two prices', () => {
+  const third = exactPrice(1000, { quantity: 3000, ...packs })
+  const rounded = exactPrice(333, { quantity: 1000, ...packs })
+
+  it('tells apart prices that round the same', () => {
+    expect(roundedPrice(third)).toBe(roundedPrice(rounded))
+    expect(comparePrices(third, rounded)).toBeGreaterThan(0)
+    expect(comparePrices(rounded, third)).toBeLessThan(0)
+  })
+
+  it('finds the same price in another quantity and unit equal', () => {
+    const halfKilo = exactPrice(300, { quantity: 500_000, ...grams })
+    const twoKilos = exactPrice(1200, { quantity: 2000, unitId: 'kg', ...noSize })
+
+    expect(comparePrices(halfKilo, twoKilos)).toBe(0)
+  })
+})
+
+describe('the text of a quantity', () => {
+  const units = ['pack', 'item'].map((name) => ({ id: name, name }))
+
+  it.each([
+    [
+      'with a size',
+      { quantity: 2000, unitId: 'pack', sizeQuantity: 40_000, sizeUnitId: 'item' },
+      '2 pack (40 item)',
+    ],
+    [
+      'with no unit',
+      { quantity: 1210, unitId: null, sizeQuantity: null, sizeUnitId: null },
+      '1.21',
+    ],
+    [
+      'with no quantity',
+      { quantity: null, unitId: 'pack', sizeQuantity: null, sizeUnitId: null },
+      '',
+    ],
+  ])('is as the quick line writes it %s', (_name, quantity, text) => {
+    expect(quantityText(quantity, units)).toBe(text)
   })
 })

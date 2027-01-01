@@ -4,6 +4,7 @@ import {
   amountOfPrice,
   formatQuantity,
   isMeasure,
+  quantityText,
   readSize,
   unitNamed,
   whyNoSize,
@@ -13,7 +14,6 @@ import {
 import { filledByName, usualUnitWithSize, type FillLists } from './filled-by-name'
 import type { RowValues } from './pick-item'
 import { wordsOf, type Product } from './read-pieces'
-import { quantityText } from './quantity-text'
 import { readQuantity, typedSizeUnit } from './read-quantity'
 
 interface Lists extends FillLists {

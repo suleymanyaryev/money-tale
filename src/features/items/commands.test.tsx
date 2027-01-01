@@ -13,17 +13,18 @@ import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 
 const route = vi.hoisted(() => ({ pathname: '/items' }))
+const navigate = vi.hoisted(() => vi.fn())
 const stored = vi.hoisted(() => ({
   items: [] as unknown[] | undefined,
   uses: undefined as { hasTransactions: number; hasProducts: number } | undefined,
 }))
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useRouterState: ({
     select,
   }: {
-    select: (state: { location: { pathname: string } }) => unknown
-  }) => select({ location: { pathname: route.pathname } }),
+    select: (state: { location: { pathname: string; state: object } }) => unknown
+  }) => select({ location: { pathname: route.pathname, state: { __TSR_key: 'entry' } } }),
 }))
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: () => stored.items,
@@ -51,6 +52,7 @@ beforeEach(() => {
     { id: 'apple', name: 'Apple', parentId: null },
   ]
   stored.uses = { hasTransactions: 0, hasProducts: 0 }
+  navigate.mockReset()
   deleteItem.mockReset().mockResolvedValue({ id: 'apple', name: 'Apple' })
   useUndoStore.setState({ message: undefined })
   useMergeRequest.setState({ rowId: undefined, requests: 0 })
@@ -101,9 +103,58 @@ const keysIn = (pane: string | undefined) =>
 it('has Merge, Delete and New product as keys of the list and of the form alone', () => {
   useChosenItem.setState({ chosen: 'apple' })
   renderHook(() => useItemsCommands())
-  expect(keysIn('list')).toEqual(['New item', 'Merge item', 'Delete item', 'New product'])
-  expect(keysIn('form')).toEqual(['New item', 'Merge item', 'Delete item', 'New product'])
-  expect(keysIn(undefined)).toEqual(['New item'])
+  expect(keysIn('list')).toEqual([
+    'New item',
+    'Price history',
+    'Merge item',
+    'Delete item',
+    'New product',
+  ])
+  expect(keysIn('form')).toEqual([
+    'New item',
+    'Price history',
+    'Merge item',
+    'Delete item',
+    'New product',
+  ])
+  expect(keysIn(undefined)).toEqual(['New item', 'Price history'])
+})
+
+it.each([
+  ['', undefined],
+  [', narrowed to the product whose row has the keyboard', 'cider'],
+])('opens the prices of the chosen item with Price history%s', (_, focused) => {
+  useChosenItem.setState({ chosen: 'apple' })
+  useFocusedProduct.setState({ focused })
+  const command = find('Price history')
+  expect(command).toMatchObject({ shortcut: 'prefix h', shortcutPage: '/items' })
+  command?.run()
+  expect(navigate.mock.calls).toStrictEqual([
+    [{ to: '/prices', search: { item: 'apple', product: focused } }],
+  ])
+})
+
+it('opens the prices of a child item itself, and not of its parent', () => {
+  useChosenItem.setState({ chosen: 'labneh' })
+  find('Price history')?.run()
+  expect(navigate.mock.calls[0]![0]).toMatchObject({ search: { item: 'labneh' } })
+})
+
+it('offers Price history for a parent too', () => {
+  useChosenItem.setState({ chosen: 'cheese' })
+  find('Price history')?.run()
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/prices', search: { item: 'cheese' } })
+})
+
+it.each([undefined, 'gone'])('has no Price history while the chosen item is %s', (chosen) => {
+  useChosenItem.setState({ chosen })
+  expect(find('Price history')).toBeUndefined()
+})
+
+it('has no Price history on other pages', () => {
+  route.pathname = '/prices'
+  useChosenItem.setState({ chosen: 'apple' })
+  expect(find('Price history')).toBeUndefined()
 })
 
 it.each([
@@ -157,6 +208,7 @@ it('lists every key of the page, whatever is chosen', () => {
   const keys = allCommands(useCommandStore.getState().groups).map(({ shortcut }) => shortcut)
   expect(keys).toEqual([
     'prefix n',
+    'prefix h',
     'prefix m',
     'prefix x',
     'prefix p',

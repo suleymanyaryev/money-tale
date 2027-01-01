@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect } from 'react'
 import { itemsQuery, saveItem } from '@/db/items'
@@ -7,7 +8,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { cn } from '@/shared/lib/cn'
 import { BackToList } from '@/shared/panes/back-to-list'
-import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
+import { focusChosenRow } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { Button } from '@/shared/ui/button'
@@ -17,8 +18,10 @@ import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
 import { ProductsTable } from '../components/products-table'
 import { useItemUses } from '../hooks/use-item-uses'
+import { useItemsEntry } from '../hooks/use-items-entry'
 import { itemTree, shownItem } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
+import { useFocusedProduct } from '../stores/focused-product'
 import { addNewItem } from '../utils/add-new-item'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
 import { closeNewProduct } from '../utils/new-product'
@@ -31,13 +34,17 @@ import {
 } from '../utils/product-actions'
 import { chooseItem } from '../utils/choose-item'
 import { startNewItem } from '../utils/start-new-item'
+import { focusForm } from '../utils/focus-form'
 
 export function ItemsPage() {
+  const navigate = useNavigate()
   const items = useLiveQuery(itemsQuery)
   const products = useLiveQuery(productsUsesQuery)
   const units = useLiveQuery(unitsQuery)
   const { chosen: chosenId, newParent, newForm, added } = useChosenItem()
   const uses = useItemUses(chosenId)
+  const entry = useItemsEntry()
+  const rowForBack = useFocusedProduct((state) => state.rowForBack)
   const addedIsStored = added !== undefined && items?.some(({ id }) => id === added.id) === true
   useEffect(() => {
     if (addedIsStored) {
@@ -54,6 +61,11 @@ export function ItemsPage() {
   const shown = shownItem(items, chosenId, added?.id)
   const item = shown === 'new' ? undefined : shown
   const paneShown = shown !== undefined
+  // Another item may have been chosen since.
+  const backToProduct =
+    rowForBack?.entry === entry
+      ? products.find(({ id, itemId }) => id === rowForBack?.productId && itemId === item?.id)?.id
+      : undefined
   const mergeInto = (keepId: string) => {
     const kept = items.find(({ id }) => id === keepId)!
     void mergeWithUndo(chosenId!, kept.id, kept.name)
@@ -61,7 +73,7 @@ export function ItemsPage() {
 
   return (
     // The empty form is where a new item is typed, also when its command opened the page.
-    <Panes entry={chosenId === 'new' ? 2 : 1}>
+    <Panes entry={shown === 'new' || backToProduct !== undefined ? 2 : 1}>
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
@@ -97,7 +109,7 @@ export function ItemsPage() {
           number={2}
           name="form"
           usable={paneShown}
-          start={focusFirstControl}
+          start={(pane) => focusForm(pane, backToProduct)}
           className={cn('min-h-0 min-w-0', !paneShown && 'hidden lg:block')}
         >
           <ScrollArea
@@ -118,6 +130,7 @@ export function ItemsPage() {
                   newParent={newParent}
                   items={items}
                   uses={uses}
+                  onOpenPrices={() => void navigate({ to: '/prices', search: { item: item!.id } })}
                   onMerge={mergeInto}
                   onDelete={() => void deleteWithUndo(chosenId!)}
                   onSave={async (draft) => {
