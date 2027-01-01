@@ -14,3 +14,4 @@ src-tauri/gen/
 .claude/worktrees/
 *.tsbuildinfo
 receipts/
+old-data/
