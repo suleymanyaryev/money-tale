@@ -249,7 +249,7 @@ export function TransactionsPage() {
           </ListPlace>
           <div
             ref={placeMessageHere}
-            className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:pb-3.5 lg:empty:pb-0"
+            className="fixed inset-x-4 bottom-18 z-30 mx-auto max-w-md lg:static lg:mx-0 lg:max-w-none lg:px-3.5 lg:has-[[role=status]>*]:pb-3.5"
           />
         </div>
         <section

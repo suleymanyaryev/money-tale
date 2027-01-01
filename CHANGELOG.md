@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Fixed
+
+- The transactions list reaches the bottom of the window, without an empty strip under it.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added
