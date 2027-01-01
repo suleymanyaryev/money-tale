@@ -68,3 +68,39 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Adds the desktop app to the release, so it comes after it. Nothing waits for this job: when it
+  # fails, the web app is published and the release is there, and it can be run again alone.
+  desktop-app:
+    needs: github-release
+    # Apple Silicon.
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Node, Bun and Rust in the versions of mise.toml
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node bun rust
+
+      - uses: pnpm/action-setup@v6
+
+      - run: pnpm install --frozen-lockfile
+
+      # The disk image is made only here: `pnpm desktop:build` stays quick and makes the app alone.
+      - name: Build the app and its disk image
+        run: pnpm exec tauri build --bundles app,dmg
+
+      # --clobber, so that a second run replaces the file of the first.
+      - name: Add the disk image to the release
+        run: |
+          image="$RUNNER_TEMP/Money-Tale-${GITHUB_REF_NAME#v}.dmg"
+          cp src-tauri/target/release/bundle/dmg/*.dmg "$image"
+          gh release upload "$GITHUB_REF_NAME" "$image" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

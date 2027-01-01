@@ -148,14 +148,14 @@ describe('DatabaseGate', () => {
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
   })
 
-  it('says in the desktop app to build the newer version, and offers no reload, only Exit', async () => {
+  it('says in the desktop app to install the newer version, and offers no reload, only Exit', async () => {
     build.isDesktopApp = true
     renderGate()
     await failed(new DatabaseTooNewError())
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toContain('Nothing was deleted')
     expect(alert.textContent).toContain('saved by a newer version of Money Tale')
-    expect(alert.textContent).toContain('Build the newer version of the app')
+    expect(alert.textContent).toContain('Install the newer version of the app')
     expect(alert.textContent).not.toMatch(/reload/i)
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Exit profile',

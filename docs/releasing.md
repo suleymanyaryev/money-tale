@@ -13,11 +13,13 @@ git push --atomic origin main v0.2.0   # publishes it
 
 Before the push, `git tag -d v0.2.0 && git reset --hard HEAD~1` takes the release back. After it, fix a bad release with a new patch. Do not publish an older version again: the newer one may already have changed the data on a device.
 
-The desktop app takes the same version, but is still built by hand. Its build writes into `dist/` too, so run `pnpm build` again before you publish the web app from the same folder.
+The desktop app takes the same version. A build of it by hand writes into `dist/` too, so run `pnpm build` again before you publish the web app from the same folder.
 
 ## Host it
 
 The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. Then it creates the GitHub release of that tag, with its part of `CHANGELOG.md` as the notes. It runs no tests. A push to `main` publishes nothing.
+
+Last, the job `desktop-app` builds the desktop app on a macOS runner and adds `Money-Tale-<version>.dmg` to the release. Nothing waits for it: when it fails, the web app and the release are out, and "Re-run failed jobs" on the run in GitHub Actions builds it again.
 
 It needs this set up once:
 

@@ -27,6 +27,9 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["../public/icons/app-icon-rounded-512.png"]
+    "icon": ["../public/icons/app-icon-rounded-512.png"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

@@ -19,6 +19,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ### Added
 
+- Desktop app: each release on GitHub has a `.dmg` for Macs with Apple Silicon, so you can install it without building it. `README.md` says how to get past the warning of macOS on the first open.
 - Desktop app: before a new version changes your stored data, it saves a backup of the profile as it was, as `money-tale-before-update-<version>.json` in the profile's backup folder. It keeps the newest 3.
 - Desktop app: when that backup can't be saved, the profile stays closed and nothing is changed. You can try again or choose another folder.
 

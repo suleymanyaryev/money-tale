@@ -808,7 +808,8 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 - The desktop app is the web app inside a Tauri window. It shares the pages and the logic of the web app and adds what only a desktop app can do.
 - It works fully offline. Nothing is loaded from a host.
 - The web app stays the main app. The desktop app is a second shell around it, and the tests of the web app stay the ones that count.
-- First for macOS only, and only for the user's own use: no signing and no automatic update at first.
+- For macOS on Apple Silicon only. It has no Apple signature and is not notarized, so macOS blocks the first open of a downloaded app until the user allows it in System Settings. It is signed ad hoc, or macOS would call it damaged and offer no way to allow it.
+- Each GitHub release carries it as `Money-Tale-<version>.dmg`, built by the release workflow. A build that fails holds back neither the web app nor the release.
 - The data stays in the same kind of storage as in the browser. A real file on disk comes from the automatic backup to a chosen folder, not from the database itself.
 - This holds only if a trial passes: inside the Tauri window on macOS the database opens, is still there after a restart, and is as fast as in the browser with 20,000 transactions. If the trial fails, the database becomes a file on disk that the Rust side opens.
 - The desktop app and the web app each hold their own data. Until sync is built, data moves between them with a backup file.
