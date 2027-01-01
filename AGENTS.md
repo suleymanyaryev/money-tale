@@ -79,7 +79,7 @@ What stands under `## [Unreleased]` in `CHANGELOG.md` is what the next release d
 - **A spec:** its tickets add no lines. After the last ticket is resolved and reviewed, hold a changelog session with the user: read the spec and the whole branch diff, propose the full list of lines for the spec, and settle it together. Commit the agreed lines on the spec's branch, before it is merged. A subagent cannot hold this session.
 - **Nothing the user can notice:** add no line, and say so in the report.
 
-Only the user makes a release (README.md, "Release it"): never run `pnpm release` without `--dry-run`, push a `v*` tag or change the version unless asked.
+Only the user makes a release (`docs/releasing.md`): never run `pnpm release` without `--dry-run`, push a `v*` tag or change the version unless asked.
 
 ## Data
 
