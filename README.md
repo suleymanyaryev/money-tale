@@ -1,6 +1,23 @@
-# Money Tale
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/logo-horizontal-on-dark.svg">
+    <img src="docs/branding/logo-horizontal-color.svg" alt="Money Tale" width="320">
+  </picture>
+</p>
 
 A personal finance tracker for the web, and for macOS as a desktop app. It works offline and keeps its data on your device.
+
+## Features
+
+- **Offline first.** Your data is on your device, with no account and no server.
+- **Made for the keyboard.** Every page and action has a key behind a prefix, like in tmux or herdr: `Ctrl+B` arms the app, and the next key opens a page, moves to a pane or starts an action, then disarms it. While it's armed, each button shows its key, and `Ctrl+B`, then `?` lists them all. The mouse and touch work too.
+- **Fast entry.** Type single lines or long receipts, with shops, people, events, tags, quantities and products.
+- **Wallets in several currencies**, with your own rates, transfers with fees, refunds and debts.
+- **Receipt scanning.** A photo becomes rows to check, read by an AI model with your own key.
+- **Price history.** What you paid for an item per kg, litre or piece, over time and by shop.
+- **Reports.** What you spent, earned and have left in a month or a year, compared with your usual.
+- **Search and filters**, and changing many transactions at once.
+- **Backup and restore**, CSV export, and profiles that can have a password.
 
 ## Run it
 
@@ -38,7 +55,7 @@ Set the endpoint up in Settings, under "Receipt scanning": its API style (Anthro
 
 ## The desktop app
 
-The same app in a window of its own, for macOS. It needs Rust, which `mise install` gets in the version from `mise.toml`, and Xcode's command line tools (`xcode-select --install`).
+The same app in a window of its own, for macOS. There's no download yet, so you build it yourself. It needs Rust, which `mise install` gets in the version from `mise.toml`, and Xcode's command line tools (`xcode-select --install`).
 
 ```sh
 pnpm desktop:build   # builds "src-tauri/target/release/bundle/macos/Money Tale.app"
@@ -46,12 +63,23 @@ open "src-tauri/target/release/bundle/macos/Money Tale.app"
 pnpm desktop         # the dev window, with its own data
 ```
 
-The app is not signed and does not update itself. To keep it, copy it to Applications. For a new version, build it again and replace the old app: the data stays, as it belongs to the identifier `com.suleymanyaryev.moneytale`, which must not change. The build writes into `dist/` too, so run `pnpm build` again before you publish the web app from this folder.
+To keep the app, copy it to Applications. It's not signed and doesn't update itself: for a new version, build it again and replace the old app. Your data stays.
 
-- Its data is in `~/Library/WebKit/com.suleymanyaryev.moneytale`, apart from the data of the web app. A backup file moves data from one to the other. The dev window keeps its own in `~/Library/WebKit/money-tale`.
-- Its automatic backups are in a folder for each profile, such as `Documents/MoneyTale/Main`, or in such a folder inside the one that the profile chose in Settings. Each holds one file for each day, the newest 30 of them, protected with the password when the profile has one. They are written for the open profile: ten minutes after the last change, on Exit and when the window closes. The dev window writes into `Documents/MoneyTale-dev`.
-- The safety copy that a restore makes first is in Downloads.
-- Scanning sends its requests from the app's core, to any HTTPS address and by plain HTTP to this computer, since the user types the address.
+What it does that the web app doesn't:
+
+- **Automatic backups.** Ten minutes after the last change, on Exit and when the window closes, it writes a backup of the open profile. It keeps one file for each day, the newest 30, protected with the profile's password if it has one.
+- **Scanning with any endpoint.** It also reaches the services that refuse calls from a browser.
+
+Where it keeps things:
+
+| What | Where |
+| --- | --- |
+| Data | `~/Library/WebKit/com.suleymanyaryev.moneytale` |
+| Automatic backups | A folder for each profile, such as `Documents/MoneyTale/Main`, or inside the folder chosen in Settings |
+| The safety copy a restore makes first | Downloads |
+| The dev window's data and backups | `~/Library/WebKit/money-tale` and `Documents/MoneyTale-dev` |
+
+The data is apart from the web app's. A backup file moves it from one to the other. It belongs to the identifier `com.suleymanyaryev.moneytale`, so a build with another identifier starts empty.
 
 ## Check it
 
@@ -63,40 +91,18 @@ pnpm build && pnpm e2e:webkit   # needs `pnpm exec playwright install webkit` on
 pnpm storybook           # the components, in light and dark
 ```
 
-## Release it
+## More
 
-What the version numbers mean, and how to keep the changelog, is at the top of `CHANGELOG.md`. On an up-to-date `main` with no uncommitted changes:
+- How to release and host it: [`docs/releasing.md`](docs/releasing.md)
+- How the code is laid out: [`docs/architecture.md`](docs/architecture.md)
+- What changed in each version: [`CHANGELOG.md`](CHANGELOG.md)
 
-```sh
-pnpm check                   # and the e2e tests: nothing tests the app after this
-pnpm release minor --dry-run # shows the version and its changes
-pnpm release minor           # or patch, or major: commits and tags, and prints the push command
-git push --atomic origin main v0.2.0   # publishes it
-```
+## Contributing
 
-Before the push, `git tag -d v0.2.0 && git reset --hard HEAD~1` takes the release back. After it, fix a bad release with a new patch. Do not publish an older version again: the newer one may already have changed the data on a device.
+This is a personal project, made public for anyone who might find it useful. It doesn't take contributions, so pull requests won't be merged. You're welcome to fork it and make it your own.
 
-The desktop app takes the same version, but is still built by hand.
+## License
 
-## Host it
+The code is under the [MIT License](LICENSE). The name "Money Tale" and the logo and icons in `docs/branding/` and `public/` are not: a fork needs its own name and icon.
 
-The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. Then it creates the GitHub release of that tag, with its part of `CHANGELOG.md` as the notes. It runs no tests. A push to `main` publishes nothing.
-
-It needs this set up once:
-
-- On GitHub, the Actions secrets `CLOUDFLARE_API_TOKEN` (a token with only the permission Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
-- In the Pages project, automatic production branch deployments turned off, under Settings, Build, Branch control.
-
-Cloudflare may still build previews of other branches by itself, with the variables `NODE_VERSION`, `BUN_VERSION` and, if needed, `PNPM_VERSION` from its dashboard. Keep them in step with `mise.toml` and `package.json`.
-
-Data belongs to the web address. Moving to another address starts empty, so choose a permanent one before real use. Branch previews have their own addresses and so their own, separate data.
-
-`dist/` is a static site. `public/_headers` works on Cloudflare Pages and Netlify. `public/_redirects` is for Netlify: Pages ignores its rule, with a warning in the build log, and sends unknown paths to `index.html` by itself as long as the build has no `404.html`. On other hosts, send unknown paths to `index.html` and do not cache `sw.js`.
-
-## Where things are
-
-- `docs/milestones/`: the order version 1 is built in
-- `docs/planning/feature-scope.md` and `docs/planning/data-model.md`: the agreed rules and the tables
-- `docs/layouts/`: the layout prototype
-- `docs/branding/tokens.css`: colours and type, used directly by the app
-- `src/db/schema.ts`: tables. Read the warning there before changing one
+What the app ships from others is in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

@@ -13,7 +13,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 ## Keeping it
 
 - `## [Unreleased]` holds what the next release delivers. Each finished issue or spec adds the changes that the user can notice (`AGENTS.md`, "Releases", says when), in one of the groups Added, Changed, Deprecated, Removed, Fixed and Security. Write what the user notices, not how the code changed. Refactors, tests, tooling and docs get no line.
-- How to release is in `README.md`, "Release it".
+- How to release is in `docs/releasing.md`.
 
 ## [Unreleased]
 
