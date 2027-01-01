@@ -123,6 +123,30 @@ describe('an item form that is refused', () => {
   })
 })
 
+describe('the form of a new item', () => {
+  it('says the item could not be saved when the add fails with no reason', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(
+      <ItemPane
+        items={[cheese, potato]}
+        uses={undefined}
+        onOpenPrices={vi.fn()}
+        onSave={vi.fn().mockRejectedValue(new Error('disk'))}
+        onMerge={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+    await user.type(nameField(), 'Feta{Enter}')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('The item could not be saved. Try again.')
+    expect(nameField().value).toBe('Feta')
+    await pick(user, screen.getByLabelText('Parent'), 'Cheese')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 const changes = [
   ['a letter in Name', (user: UserEvent) => user.type(nameField(), 's')],
   ['a chosen parent', (user: UserEvent) => pick(user, screen.getByLabelText('Parent'), 'Cheese')],

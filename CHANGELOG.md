@@ -19,6 +19,9 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ### Added
 
+- Items: "+ New", or `Ctrl+B`, then `N`, adds an item before you have any transaction for it. Pick a Parent to put it under another item.
+- Items: "+ New product", or `Ctrl+B`, then `P`, adds a product to the chosen item.
+- When a product's unit doesn't exist yet, "Create unit" under the cell makes it and saves the product.
 - Price history: `Ctrl+B`, then `H` on a transaction, an item or a product shows every purchase of that item with its price per kg, litre, piece or pack.
 - It shows the last, lowest and highest price, with when and where you paid it, and a chart of the price over time.
 - You can narrow it to one product or one shop. An item bought in different units, such as per kg and per pack, has a switch between them.

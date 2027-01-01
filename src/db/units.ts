@@ -56,7 +56,7 @@ export const latestTransactionsOfUnitQuery = (unitId: string) =>
     eb.or([eb('t.unit_id', '=', unitId), eb('t.size_unit_id', '=', unitId)]),
   )
 
-/** Made only by choosing "Create unit …" in the suggestions. */
+/** Made by "Create unit …": in the suggestions while entering, and under a product's unit cell. */
 export async function addUnit(name: string) {
   const checked = checkedUnitName(name)
   return powerSync.writeTransaction(async (tx) => {

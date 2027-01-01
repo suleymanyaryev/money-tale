@@ -145,6 +145,55 @@ describe('changing an item', () => {
   })
 })
 
+const addWith = (name: string, parentId: string | null = null) => saveItem({ name, parentId })
+
+describe('saving an item that has no id', () => {
+  it('adds it at the top level and returns its id', async () => {
+    const id = await addWith(' Beverage ')
+    expect(await stored()).toEqual([
+      expect.objectContaining({ id, name: 'Beverage', parent_id: null }),
+    ])
+  })
+
+  it('adds it under its parent in one write', async () => {
+    const beverage = await addWith('Beverage')
+    const cola = await read(await addWith('Cola', beverage))
+
+    expect(cola).toMatchObject({ name: 'Cola', parent_id: beverage })
+    // No second write, which would change `updated_at`.
+    expect(cola?.updated_at).toBe(cola?.created_at)
+  })
+
+  it.each(['cola', 'COLA'])('refuses %j when an item Cola exists', async (name) => {
+    await addWith('Cola')
+    await expect(addWith(name)).rejects.toThrow(
+      new NameTakenError('Another item already has this name.'),
+    )
+    expect(await stored()).toHaveLength(1)
+  })
+
+  it.each(['Pepsi', 'PEPSI'])('refuses %j when a product Pepsi exists', async (name) => {
+    await tx.execute("INSERT INTO products (id, name, item_id) VALUES ('p', 'Pepsi', 'cola')")
+    await expect(addWith(name)).rejects.toThrow(
+      new NameTakenError('A product already has this name.'),
+    )
+    expect(await stored()).toEqual([])
+  })
+
+  it('refuses an empty name and one with _', async () => {
+    await expect(addWith('  ')).rejects.toThrow('needs a name')
+    await expect(addWith('olive_oil')).rejects.toThrow('cannot have _ in it')
+    expect(await stored()).toEqual([])
+  })
+
+  it('refuses a parent that is gone and one that is itself a child', async () => {
+    const cola = await addWith('Cola', await addWith('Beverage'))
+    await expect(addWith('Pepsi', 'gone')).rejects.toThrow('The parent no longer exists')
+    await expect(addWith('Pepsi', cola)).rejects.toThrow('itself under another')
+    expect(await stored()).toHaveLength(2)
+  })
+})
+
 describe('putting an item under a parent', () => {
   it('moves it under a top-level item and back to the top level', async () => {
     const cheese = await addItem('Cheese')

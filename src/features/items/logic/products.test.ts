@@ -22,8 +22,10 @@ describe('the usual unit and size typed in a cell', () => {
   })
 
   it.each([
-    ['bottle', 'no unit'],
-    ['pack (3 box)', 'no unit “box”'],
+    ['bot:le', 'no unit'],
+    ['pack (3 b;x)', 'no unit “b;x”'],
+    ['pack (0 box)', 'must be above zero'],
+    ['two words', 'not a unit, such as pack (3 kg)'],
     ['kg (3 g)', 'only a counted unit has a size'],
     ['pack (0 kg)', 'must be above zero'],
     ['pack (3)', 'not a unit, such as pack (3 kg)'],
@@ -32,6 +34,15 @@ describe('the usual unit and size typed in a cell', () => {
     ['2 pack', 'not a unit, such as pack (3 kg)'],
   ])('refuses %j', (text, reason) => {
     expect(readUsualUnit(text, units)).toEqual({ ok: false, reason })
+  })
+
+  it.each([
+    ['Bottle', 'no unit', 'Bottle'],
+    ['bottle (0.5 l)', 'no unit', 'bottle'],
+    ['pack (3 box)', 'no unit “box”', 'box'],
+    ['bottle (3 box)', 'no unit', 'bottle'],
+  ])('refuses %j and gives the unit that is missing', (text, reason, missing) => {
+    expect(readUsualUnit(text, units)).toEqual({ ok: false, reason, missing })
   })
 })
 

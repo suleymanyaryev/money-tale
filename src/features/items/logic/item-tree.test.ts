@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { itemTree, mergeChoices, parentChoices, whyNotDelete, type ItemRow } from './item-tree'
+import {
+  itemTree,
+  mergeChoices,
+  newItemParent,
+  parentChoices,
+  shownItem,
+  whyNotDelete,
+  type ItemRow,
+} from './item-tree'
 
 const item = (id: string, name: string, parentId: string | null = null): ItemRow => ({
   id,
@@ -41,6 +49,44 @@ describe('the item tree', () => {
 describe('the choices for a parent', () => {
   it('are the top-level items, sorted, without the item itself', () => {
     expect(parentChoices(rows, 'apple').map(({ name }) => name)).toEqual(['Cheese', 'potato'])
+  })
+
+  it('are every top-level item for a new item', () => {
+    expect(parentChoices(rows).map(({ name }) => name)).toEqual(['Apple', 'Cheese', 'potato'])
+  })
+})
+
+describe('the parent a new item starts with', () => {
+  it.each([
+    ['the parent of a chosen child', 'labneh', 'cheese'],
+    ['a chosen item that has children', 'cheese', 'cheese'],
+    ['none for a chosen top-level item with no children', 'potato', undefined],
+    ['none while nothing is chosen', undefined, undefined],
+    ['none for an item that is gone', 'gone', undefined],
+  ])('is %s', (_, chosenId, parent) => {
+    // The parent of an earlier new form no longer counts.
+    expect(newItemParent(rows, shownItem(rows, chosenId, undefined), 'apple')).toBe(parent)
+  })
+
+  it.each(['cheese', undefined])('stays %s while the new form is open', (openParent) => {
+    expect(newItemParent(rows, 'new', openParent)).toBe(openParent)
+  })
+})
+
+describe('what the pane shows', () => {
+  it('is the chosen item, also one just added once the list has it', () => {
+    expect(shownItem(rows, 'apple', undefined)).toEqual(item('apple', 'Apple'))
+    expect(shownItem(rows, 'apple', 'apple')).toEqual(item('apple', 'Apple'))
+  })
+
+  it('is the form of a new item, also until the list has the one just added', () => {
+    expect(shownItem(rows, 'new', undefined)).toBe('new')
+    expect(shownItem(rows, 'cola', 'cola')).toBe('new')
+  })
+
+  it('is nothing while none is chosen, and for an item deleted in another tab', () => {
+    expect(shownItem(rows, undefined, undefined)).toBeUndefined()
+    expect(shownItem(rows, 'gone', undefined)).toBeUndefined()
   })
 })
 

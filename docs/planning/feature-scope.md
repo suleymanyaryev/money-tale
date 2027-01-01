@@ -179,7 +179,7 @@ Stories:
 - I can record how much I bought: a quantity, a **Unit** and the **Size** of one unit.
 - I can type the quantity and the price per unit and let the app work out the amount.
 - When I pick an item or product, the app fills in what I used with it last time and shows the last price as a hint.
-- I can rename, merge and delete items and products, and move a product to another item.
+- I can add, rename, merge and delete items and products on the Items page, and move a product to another item.
 
 Rules:
 
@@ -199,7 +199,8 @@ Rules:
 - The hint is the last price per unit at the current shop when there is one, otherwise the last price anywhere, with the shop and date it comes from. It uses only purchases in a comparable unit. A product is compared only with its own purchases, and an item with its purchases that have no product. For a counted unit the app proposes quantity times last price, which the user accepts or types over. It is never saved unless accepted.
 - Each transaction stores its own quantity, unit and size. Changing a product's usual unit and size never changes old transactions.
 - Moving a product to another item moves every transaction of it. Merging two products or two items keeps one and moves all transactions to it. An item or product can be deleted only when no transaction uses it, and an item only when it has no products.
-- Products are tidied on the Items page, in the pane of their item: rename, change the usual unit and size, move, merge and delete. Counted units are tidied on the Lists page, in the Units tab, which also shows the measures as built in.
+- An item can be added on the Items page before any transaction uses it, also under a parent item.
+- Products are added and tidied on the Items page, in the pane of their item: rename, change the usual unit and size, move, merge and delete. A counted unit that does not exist yet can be made there too, from the product's unit cell. Counted units are tidied on the Lists page, in the Units tab, which also shows the measures as built in.
 
 ## People, events, tags and shops
 
@@ -219,7 +220,7 @@ Rules:
 - **Tags** are flat, with no parent. A tag should not repeat the category, item, person, event or shop; this is advice to the user, and the app does not refuse such a tag.
 - The home (`home-ag`, `home-dz`) is a plain tag, set once for a whole receipt.
 - A **Shop** is a name only. Two branches are two shops only if the user names them so.
-- A new item, person, event, tag or shop is created by keeping its name, or by choosing "Create ..." in the suggestions. A product or a counted unit is created only by "Create ...", and "Create product ..." also asks for its item.
+- While entering, a new item, person, event, tag or shop is created by keeping its name, or by choosing "Create ..." in the suggestions. A product or a counted unit is created there only by "Create ...", and "Create product ..." also asks for its item. Items and products can also be added on the Items page, and a counted unit made there with "Create unit ..." under a product's unit cell.
 - A merge moves every transaction to the kept entry. An entry can be deleted only when nothing uses it.
 
 ## Receipts

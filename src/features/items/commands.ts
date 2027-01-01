@@ -4,13 +4,16 @@ import { itemsQuery } from '@/db/items'
 import { useLiveQuery } from '@/db/use-live-query'
 import { onlyListed, useCommands, useCommandStore, type Command } from '@/shared/commands/commands'
 import { requestMerge } from '@/shared/panes/merge-request'
+import { moveToPane } from '@/shared/panes/pane-moves'
 import { useItemUses } from './hooks/use-item-uses'
 import { useItemsEntry } from './hooks/use-items-entry'
-import { whyNotDelete } from './logic/item-tree'
+import { shownItem, whyNotDelete } from './logic/item-tree'
 import { productDeleteKey, productMergeKey, productMoveKey } from './logic/product-keys'
 import { useChosenItem } from './stores/chosen-item'
 import { useFocusedProduct } from './stores/focused-product'
 import { deleteWithUndo } from './utils/item-actions'
+import { startNewProduct } from './utils/new-product'
+import { startNewItem } from './utils/start-new-item'
 
 const chosenItemPanes = ['list', 'form']
 
@@ -18,10 +21,13 @@ const chosenItemPanes = ['list', 'form']
 export function useItemsCommands() {
   const navigate = useNavigate()
   const entry = useItemsEntry()
+  const onItemsPage = entry !== undefined
   // The chosen item is not visible on other pages.
   const chosenId = useChosenItem((state) => state.chosen)
   const items = useLiveQuery(itemsQuery)
-  const chosen = entry ? items?.find(({ id }) => id === chosenId) : undefined
+  const addedId = useChosenItem((state) => state.added?.id)
+  const shown = onItemsPage ? shownItem(items ?? [], chosenId, addedId) : undefined
+  const chosen = shown === 'new' ? undefined : shown
   const hasChildren = chosen && items?.some(({ parentId }) => parentId === chosen.id)
   const hasMergeTarget = items !== undefined && items.length > 1
   const productId = useFocusedProduct((state) => state.focused)
@@ -41,6 +47,24 @@ export function useItemsCommands() {
     !whyNotDelete(chosen, items!, uses)
   const commands = useMemo<Command[]>(
     () => [
+      {
+        id: 'new-item',
+        title: 'New item',
+        shortcut: 'prefix n',
+        group: 'Items',
+        shortcutPage: '/items',
+        run: () => {
+          // The items load with the app, so they are there before a key can be pressed.
+          startNewItem(items ?? [])
+          if (onItemsPage) {
+            // A new form focuses its name as it opens; one already open is gone back to.
+            moveToPane(2)
+          } else {
+            // The page starts in the empty form.
+            void navigate({ to: '/items' })
+          }
+        },
+      },
       {
         id: 'item-prices',
         title: 'Price history',
@@ -75,9 +99,19 @@ export function useItemsCommands() {
         usable: deletable,
         run: () => void deleteWithUndo(chosen!.id),
       },
+      {
+        id: 'new-product',
+        title: 'New product',
+        shortcut: 'prefix p',
+        group: 'Items',
+        shortcutPage: '/items',
+        panes: chosenItemPanes,
+        usable: chosen !== undefined,
+        run: startNewProduct,
+      },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [navigate, entry, chosen, pricesOf, mergeable, hasMergeTarget, deletable],
+    [navigate, entry, onItemsPage, items, chosen, pricesOf, mergeable, hasMergeTarget, deletable],
   )
   useCommands(commands)
 }

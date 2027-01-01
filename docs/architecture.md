@@ -162,7 +162,7 @@ A failed write is reported in one of three ways. `src/db` words each refusal as 
 |---|---|---|
 | A row action or a settings write | `attempt` in `shared/undo/undo-actions.ts`. Its Undo goes through `undo`, from the same file | In the message at the bottom: the reason, or the caller's failure text |
 | A form with a Save button | `saveForm` in `shared/form/save-form.ts` | A taken name under Name, any other reason above Save, and for a failure with no reason the form's sentence with "Try again." |
-| An edit in place: a cell, a line, a name made while typing | `refusalOf` in `shared/errors/refusal-of.ts`, which returns the reason | Where it was typed: the reason, or the caller's fallback |
+| An edit in place: a cell, a line, a name made while typing | `refusalOf` in `shared/errors/refusal-of.ts`, which returns the reason, or `createdOrRefused` beside it, which returns the new row or the reason | Where it was typed: the reason, or the caller's fallback |
 
 A settings write is wrapped where it is made, so every caller reports alike. Two places keep their own report: the automatic backup, whose message stays until closed, and the first start question, with one fixed sentence.
 

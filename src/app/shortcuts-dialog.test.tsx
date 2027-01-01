@@ -251,9 +251,11 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
     'Ctrl+B X Delete category',
   ],
   Items: [
+    'Ctrl+B N New item',
     'Ctrl+B H Price history',
     'Ctrl+B M Merge item',
     'Ctrl+B X Delete item',
+    'Ctrl+B P New product',
     'Ctrl+B M Merge product',
     'Ctrl+B X Delete product',
     'Ctrl+B V Move product',

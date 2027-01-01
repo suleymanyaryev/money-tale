@@ -161,7 +161,7 @@ function readSizeCell(typed: string, units: Unit[]): QuantityReading {
     return { ok: true, change: noSize }
   }
   const reading = readSize(size.startsWith('(') ? size : `(${size})`, units)
-  return reading.ok ? { ok: true, change: reading.size } : reading
+  return reading.ok ? { ok: true, change: reading.size } : refused(reading.reason)
 }
 
 /** The unit name at the end of the cell, and the cell's text once a name is taken for it, which closes its bracket. */

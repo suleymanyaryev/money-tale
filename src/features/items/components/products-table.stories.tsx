@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { expect, fn } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
+import { closeNewProduct } from '../utils/new-product'
 import { ProductsTable } from './products-table'
 
 const powder = { id: 'powder', name: 'Washing powder', parentId: null }
@@ -28,6 +30,7 @@ const meta = preview.meta({
       { id: 'kg', name: 'kg' },
       { id: 'pack', name: 'pack' },
     ],
+    onAdd: fn(() => Promise.resolve({ id: 'new' })),
     onSave: fn(() => Promise.resolve(undefined)),
     onMove: fn(),
     onMerge: fn(),
@@ -41,21 +44,48 @@ const meta = preview.meta({
     ),
   ],
   parameters: { layout: 'padded' },
+  beforeEach: closeNewProduct,
 })
+
+const atPhoneWidth = [
+  (Story: () => ReactNode) => (
+    <div className="w-80">
+      <Story />
+    </div>
+  ),
+]
 
 export const Filled = meta.story()
 
 export const AtPhoneWidth = meta.story({
-  decorators: [
-    (Story) => (
-      <div className="w-80">
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: atPhoneWidth,
 })
 
 export const Empty = meta.story({ args: { products: [] } })
+
+export const NewRow = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'New product' }))
+    await expect(canvas.getByRole('textbox', { name: 'Name of the new product' })).toHaveFocus()
+  },
+})
+
+export const NewRowAtPhoneWidth = NewRow.extend({
+  decorators: atPhoneWidth,
+})
+
+export const NewRowAlone = NewRow.extend({ args: { products: [] } })
+
+export const NewRowAloneAtPhoneWidth = NewRowAtPhoneWidth.extend({ args: { products: [] } })
+
+export const NewRowRefused = meta.story({
+  args: { onAdd: fn(() => Promise.resolve({ refusal: 'An item already has this name.' })) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'New product' }))
+    await userEvent.keyboard('Soap{Enter}')
+    await expect(await canvas.findByRole('alert')).toBeVisible()
+  },
+})
 
 export const ARefusedName = meta.story({
   args: { onSave: fn(() => Promise.resolve('Another product already has this name.')) },
@@ -67,6 +97,19 @@ export const ARefusedName = meta.story({
     await expect(await canvas.findByRole('alert')).toBeVisible()
     await expect(name).toHaveValue('persil 3kg')
   },
+})
+
+export const AnUnknownUnit = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const usual = canvas.getByRole('textbox', { name: 'Usual unit and size of Ariel 4kg' })
+    await userEvent.type(usual, 'bottle (0.5 kg){Enter}')
+    await expect(await canvas.findByRole('button', { name: 'Create unit “bottle”' })).toBeVisible()
+    await expect(canvas.getByRole('alert')).toHaveTextContent('no unit')
+  },
+})
+
+export const AnUnknownUnitAtPhoneWidth = AnUnknownUnit.extend({
+  decorators: atPhoneWidth,
 })
 
 export const Moving = meta.story({

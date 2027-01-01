@@ -11,7 +11,10 @@ import { parentChoices, type ItemRow, type ItemUses } from '../logic/item-tree'
 import { ItemActionBar } from './item-action-bar'
 
 interface ItemPaneProps {
-  item: ItemRow
+  /** Missing for a new item. */
+  item?: ItemRow
+  /** The parent a new item starts with. */
+  newParent?: string
   items: ItemRow[]
   /** Undefined until the database has answered. */
   uses: ItemUses | undefined
@@ -23,9 +26,13 @@ interface ItemPaneProps {
   children?: ReactNode
 }
 
-/** Give it a new `key` for each item, so that the fields start again. */
+/**
+ * Give it a new `key` for each item, so that the fields start again. A new item keeps its key when the
+ * list has it, so that the keyboard stays where it is.
+ */
 export function ItemPane({
   item,
+  newParent,
   items,
   uses,
   onSave,
@@ -34,7 +41,10 @@ export function ItemPane({
   onDelete,
   children,
 }: ItemPaneProps) {
-  const stored: ItemValues = { name: item.name, parentId: item.parentId ?? '' }
+  const stored: ItemValues = {
+    name: item?.name ?? '',
+    parentId: (item ? item.parentId : newParent) ?? '',
+  }
   const {
     register,
     control,
@@ -51,14 +61,18 @@ export function ItemPane({
     reValidateMode: 'onSubmit',
   })
 
-  const hasChildren = items.some(({ parentId }) => parentId === item.id)
+  const hasChildren = item !== undefined && items.some(({ parentId }) => parentId === item.id)
   const reasonId = useId()
 
   const submit = handleSubmit(async (draft) => {
     if (await saveForm(() => onSave(draft), 'The item could not be saved.', setError)) {
-      // `resetOptions` apply here too, so the typed text is dropped on purpose. The compiler keeps
-      // each field's `register` result, so the fields have to keep their refs.
-      reset(undefined, { keepDirtyValues: false, keepFieldsRef: true })
+      // To what was saved, as the live query has it only later. `resetOptions` apply here too, so
+      // the typed text is dropped on purpose. The compiler keeps each field's `register` result, so
+      // the fields have to keep their refs.
+      reset(
+        { name: draft.name, parentId: draft.parentId ?? '' },
+        { keepDirtyValues: false, keepFieldsRef: true },
+      )
     }
   })
 
@@ -69,9 +83,10 @@ export function ItemPane({
         onChange={() => clearErrors()}
         onSubmit={(event) => void submit(event)}
       >
-        <h2 className="text-lg font-bold">{item.name}</h2>
+        <h2 className="text-lg font-bold">{item?.name ?? 'New item'}</h2>
         <TextField
           label="Name"
+          autoFocus={!item}
           autoComplete="off"
           error={errors.name?.message}
           {...register('name')}
@@ -85,7 +100,7 @@ export function ItemPane({
                 label="Parent"
                 options={[
                   { value: '', label: 'None (top level)' },
-                  ...parentChoices(items, item.id).map(({ id, name }) => ({
+                  ...parentChoices(items, item?.id).map(({ id, name }) => ({
                     value: id,
                     label: name,
                   })),
@@ -109,19 +124,23 @@ export function ItemPane({
         {errors.root && <FieldError>{errors.root.message}</FieldError>}
         <div>
           <Button primary type="submit" busy={isSubmitting}>
-            Save
+            {item ? 'Save' : 'Add item'}
           </Button>
         </div>
       </form>
-      {children}
-      <ItemActionBar
-        item={item}
-        items={items}
-        uses={uses}
-        onOpenPrices={onOpenPrices}
-        onMerge={onMerge}
-        onDelete={onDelete}
-      />
+      {item && (
+        <>
+          {children}
+          <ItemActionBar
+            item={item}
+            items={items}
+            uses={uses}
+            onOpenPrices={onOpenPrices}
+            onMerge={onMerge}
+            onDelete={onDelete}
+          />
+        </>
+      )}
     </div>
   )
 }

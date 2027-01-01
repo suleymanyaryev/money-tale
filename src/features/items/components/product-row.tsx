@@ -9,7 +9,8 @@ import { productDeleteKey, productMergeKey, productMoveKey } from '../logic/prod
 import { readUsualUnit, type Product } from '../logic/products'
 import { useFocusedProduct } from '../stores/focused-product'
 import { productRowId } from '../utils/focus-form'
-import { ProductCell } from './product-cell'
+import { createUnit } from '../utils/product-actions'
+import { ProductCell, type CellAnswer } from './product-cell'
 import { ProductTarget } from './product-target'
 
 interface ProductRowProps {
@@ -24,6 +25,8 @@ interface ProductRowProps {
   /** The element that says why a used product cannot be deleted. */
   reasonId: string
 }
+
+export const usualUnitId = (productId: string) => `usual-unit-${productId}`
 
 const leaveRow = (id: string) =>
   useFocusedProduct.setState(({ focused }) => ({ focused: focused === id ? undefined : focused }))
@@ -54,9 +57,24 @@ export function ProductRow({
 
   const goBack = () => (open === 'move' ? moveRef : mergeRef).current?.focus()
 
-  async function saveUsual(text: string) {
-    const reading = readUsualUnit(text, units)
-    return reading.ok ? onSave(reading.usual) : reading.reason
+  /** `known` also has the units made here that the live query has not given yet. */
+  async function saveUsual(text: string, known: Unit[]): CellAnswer {
+    const reading = readUsualUnit(text, known)
+    if (reading.ok) {
+      return onSave(reading.usual)
+    }
+    const { reason, missing } = reading
+    if (!missing) {
+      return reason
+    }
+    return {
+      reason,
+      label: `Create unit “${missing}”`,
+      fix: async () => {
+        const created = await createUnit(missing)
+        return 'refusal' in created ? created.refusal : saveUsual(text, [...known, created])
+      },
+    }
   }
 
   return (
@@ -76,10 +94,11 @@ export function ProductRow({
         </td>
         <td className="@xl:w-36 @xl:py-1">
           <ProductCell
+            id={usualUnitId(id)}
             label={`Usual unit and size of ${name}`}
             stored={unitText(product, units)}
             placeholder="None"
-            onSave={saveUsual}
+            onSave={(text) => saveUsual(text, units)}
           />
         </td>
         <td className="self-center px-2 text-right text-muted tabular-nums @xl:pt-2.5">
