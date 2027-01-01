@@ -152,7 +152,7 @@ How the pieces connect:
 - `wallet-actions.ts` in `utils` writes through `@/db/wallets` and shows the Undo message through `@/shared/undo`.
 - `wallet-total.ts` and `wallet-form.ts` in `logic` import only from `@/shared/money` and each other. They can be tested with no setup.
 - `chosen-wallet.ts` in `stores` holds only the store.
-- `features/settings` mounts `MainCurrencySettings` and `RatesSettings` from `@/features/currencies`, never a file inside it.
+- `features/settings` mounts `CurrenciesSettings` from `@/features/currencies`, never a file inside it.
 
 ## Failed writes
 

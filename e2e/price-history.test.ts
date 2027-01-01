@@ -62,6 +62,7 @@ test('compares what one item cost at two shops, with no connection and no mouse'
 
   await prefix(page, '1')
   await expect(page.getByRole('button', { name: /^cola 1.5 l/ })).toBeVisible()
+  // The line entered last is first in its day, so this goes to the first one entered.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Control+b')
   // The key works once the row is read, which its pill shows.
@@ -101,7 +102,7 @@ test('compares what one item cost at two shops, with no connection and no mouse'
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^cola 1.5 l/ })).toBeFocused()
+  await expect(page.getByRole('button', { name: /^cola 4 bottle/ })).toBeFocused()
 
   await context.close()
 })
