@@ -1,4 +1,5 @@
 import { expect, fn } from 'storybook/test'
+import { SettingGroup } from '@/shared/ui/setting-group'
 import preview from '../../../../.storybook/preview'
 import { RateCard } from './rate-card'
 
@@ -13,6 +14,13 @@ const meta = preview.meta({
     onSave: fn(async () => {}),
   },
   parameters: { layout: 'padded' },
+  decorators: [
+    (Story) => (
+      <div className="max-w-2xl">
+        <SettingGroup title="Currencies">{Story()}</SettingGroup>
+      </div>
+    ),
+  ],
 })
 
 const earlier = { id: 'a', startDate: '2026-06-01', rate: 19.2 }

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { useCurrenciesCommands } from '../commands'
+import { CurrenciesSettings } from './currencies-settings'
 import { RatesSettings } from './rates-settings'
 
 // The live queries and the tables need the real database, which cannot start under test.
@@ -22,6 +23,8 @@ vi.mock('@tanstack/react-router', () => ({
     select({ location: { pathname: route.pathname } }),
 }))
 vi.mock('@/db/wallets', () => ({ usedCurrenciesQuery: {} }))
+vi.mock('@/db/data-settings', () => ({ setMainCurrency: vi.fn() }))
+vi.mock('@/db/transaction-queries', () => ({ transactionsExistQuery: {} }))
 vi.mock('../hooks/use-main-currency', () => ({ useMainCurrency: () => ({ code: 'TMT' }) }))
 vi.mock('@/shared/date/use-today', () => ({ useToday: () => '2026-12-20' }))
 
@@ -49,7 +52,8 @@ describe('the rates in Settings', () => {
 function WithKeys() {
   useCurrenciesCommands()
   useShortcutListener('/settings')
-  return <RatesSettings />
+  // The key looks for the rates in the group.
+  return <CurrenciesSettings />
 }
 const prefix = '{Control>}b{/Control}'
 const rate = (currency: string) => ({

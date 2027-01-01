@@ -20,18 +20,20 @@ interface EndpointRowProps {
 export function EndpointRow({ endpoint, onOpen }: EndpointRowProps) {
   const words = endpoint && endpointWords(endpoint)
   return (
-    <SettingRow name="Scanning endpoint">
+    <SettingRow
+      name="Scanning endpoint"
+      action={
+        words && <Button onClick={onOpen}>{words.tone === 'none' ? 'Set up' : 'Change'}</Button>
+      }
+    >
       {/* As high as the button from the start, so that the page does not move when it comes. */}
-      <span className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 lg:min-h-8">
+      <span className="flex min-h-11 items-center lg:min-h-8">
         {words && (
-          <>
-            <span role="status" className="min-w-0 flex-1 wrap-anywhere">
-              <span className={cn(toneClasses[words.tone])}>{words.state}</span>
-              {words.detail && (words.tone === 'failed' ? ': ' : ' · ')}
-              {words.detail}
-            </span>
-            <Button onClick={onOpen}>{words.tone === 'none' ? 'Set up' : 'Change'}</Button>
-          </>
+          <span role="status">
+            <span className={cn(toneClasses[words.tone])}>{words.state}</span>
+            {words.detail && (words.tone === 'failed' ? ': ' : ' · ')}
+            {words.detail}
+          </span>
         )}
       </span>
     </SettingRow>

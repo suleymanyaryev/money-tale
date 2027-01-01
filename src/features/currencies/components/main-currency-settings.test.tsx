@@ -5,11 +5,13 @@ import { useUndoStore } from '@/shared/undo/undo-store'
 import { MainCurrencySettings } from './main-currency-settings'
 
 // The live queries and the data settings table need the real database, which cannot start under test.
-const stored = vi.hoisted(() => ({
-  main: 'TMT',
-  rates: [] as unknown[],
-  transactions: [] as unknown[],
-}))
+// Undefined is a read that has not answered.
+interface Stored {
+  main: string | undefined
+  rates: unknown[] | undefined
+  transactions: unknown[] | undefined
+}
+const stored = vi.hoisted((): Stored => ({ main: 'TMT', rates: [], transactions: [] }))
 const transactionsExistQuery = vi.hoisted(() => ({}))
 const mainQuery = vi.hoisted(() => ({}))
 const setMainCurrency = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>())
@@ -17,7 +19,7 @@ const setMainCurrency = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>(
 vi.mock('@/db/use-live-query', () => ({
   useLiveQuery: (query: unknown) => {
     if (query === mainQuery) {
-      return [{ value: stored.main }]
+      return stored.main === undefined ? undefined : [{ value: stored.main }]
     }
     return query === transactionsExistQuery ? stored.transactions : stored.rates
   },
@@ -58,19 +60,45 @@ describe('the main currency in Settings', () => {
     expect(checked('TMT')).toBe(true)
   })
 
-  it('is locked, with the reason, while rates are saved', () => {
+  it('is one row with no choice while rates are saved, and says why behind Locked', () => {
     stored.rates = [{}]
     render(<MainCurrencySettings />)
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /EUR/ }).disabled).toBe(true)
-    expect(screen.getByText(/Locked while rates are saved/)).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByText('TMT · Turkmen manat')).toBeTruthy()
+    expect(screen.queryByText(/Delete the rates first/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Locked' }))
+    expect(
+      screen.getByText('Every saved rate is counted in TMT. Delete the rates first to change it.'),
+    ).toBeTruthy()
   })
 
-  it('is locked, with the reason, once a transaction exists', () => {
+  it('is one row with no choice once a transaction exists, and says why behind Locked', () => {
+    stored.rates = [{}]
     stored.transactions = [{}]
     render(<MainCurrencySettings />)
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /EUR/ }).disabled).toBe(true)
-    expect(screen.getByText(/Locked because transactions are saved/)).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Locked' }))
+    expect(screen.getByText('Saved transactions keep their amounts in TMT.')).toBeTruthy()
   })
+
+  // Else the list of every currency shows for a moment above the rates of a locked one.
+  it.each(['main', 'rates', 'transactions'] as const)(
+    'shows nothing until the %s is read',
+    (late) => {
+      stored.transactions = [{}]
+      const answers = { ...stored }
+      stored[late] = undefined
+      const { rerender } = render(<MainCurrencySettings />)
+      expect(screen.queryByRole('radio')).toBeNull()
+      expect(screen.queryByText('Main currency')).toBeNull()
+
+      Object.assign(stored, answers)
+      rerender(<MainCurrencySettings />)
+      expect(screen.getByText('TMT · Turkmen manat')).toBeTruthy()
+    },
+  )
 
   it.each([
     [new IntegrityError('Not while transactions exist.'), 'Not while transactions exist.'],
@@ -86,8 +114,9 @@ describe('the main currency in Settings', () => {
 
   it('can be changed while no rates are saved', () => {
     render(<MainCurrencySettings />)
+    expect(screen.getByRole('group', { name: 'Main currency' })).toBeTruthy()
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /EUR/ }).disabled).toBe(false)
-    expect(screen.queryByText(/Locked while/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Locked' })).toBeNull()
   })
 
   it('shows the choice while it is being saved', async () => {

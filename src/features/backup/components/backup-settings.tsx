@@ -13,7 +13,15 @@ import { ReminderDays } from './reminder-days'
 export function BackupSettings() {
   return (
     <SettingGroup title="Backup">
-      <BackupTime name="Last backup" query={lastBackupQuery} />
+      <BackupTime
+        name="Last backup"
+        query={lastBackupQuery}
+        action={
+          <Button primary onClick={() => void backUpNow()}>
+            Back up now <KeyPill command="back-up-now" />
+          </Button>
+        }
+      />
       {isDesktopApp && (
         <>
           <BackupTime name="Last automatic backup" query={lastAutomaticBackupQuery} />
@@ -23,14 +31,14 @@ export function BackupSettings() {
       <SettingRow name="Backup reminder">
         <ReminderDays />
       </SettingRow>
-      <div className="flex flex-wrap gap-2">
-        <Button primary onClick={() => void backUpNow()}>
-          Back up now <KeyPill command="back-up-now" />
-        </Button>
-        <Button onClick={chooseBackup}>
-          Restore a backup <KeyPill command="restore-backup" />
-        </Button>
-      </div>
+      <SettingRow
+        name="Restore"
+        action={
+          <Button onClick={chooseBackup}>
+            Restore a backup <KeyPill command="restore-backup" />
+          </Button>
+        }
+      />
     </SettingGroup>
   )
 }

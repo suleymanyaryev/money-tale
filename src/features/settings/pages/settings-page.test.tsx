@@ -15,8 +15,7 @@ vi.mock('@/db/settings', () => ({
 vi.mock('@/db/use-live-query', () => ({ useLiveQuery: () => [] }))
 vi.mock('@/features/backup', () => ({ BackupSettings: () => null }))
 vi.mock('@/features/currencies', () => ({
-  MainCurrencySettings: () => <button type="button">Main currency</button>,
-  RatesSettings: () => null,
+  CurrenciesSettings: () => <button type="button">Main currency</button>,
 }))
 vi.mock('@/features/scanning', () => ({ ScanningSettings: () => null }))
 const build = vi.hoisted(() => ({ isDesktopApp: false }))
@@ -65,6 +64,14 @@ it('ends with the group of the profile', () => {
   expect(screen.getAllByRole('button').at(-1)?.textContent).toBe('Exit')
 })
 
+it('has every row under the title of a group', () => {
+  render(<WithPaneKeys />)
+  const titles = screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent)
+  expect(titles).toEqual(['Appearance', 'App', 'Profile'])
+  const app = screen.getByRole('heading', { name: 'App' }).parentElement?.textContent
+  expect(app?.trimEnd().endsWith('Keyboard shortcutsShow')).toBe(true)
+})
+
 it('has one row for the keys, with a button, and no list', () => {
   render(<WithPaneKeys />)
   expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy()
@@ -90,7 +97,7 @@ it('leaves the browser storage and offline lines out of the desktop app, and kee
   render(<SettingsPage />)
   expect(screen.queryByText('Protected from automatic clearing')).toBeNull()
   expect(screen.queryByRole('button', { name: /Ask again/ })).toBeNull()
-  expect(screen.queryByText(/Browsers usually agree/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'About protection' })).toBeNull()
   expect(screen.queryByText('Works offline')).toBeNull()
   expect(screen.getByText('Stored on this device since')).toBeTruthy()
   expect(screen.getByText('Version')).toBeTruthy()

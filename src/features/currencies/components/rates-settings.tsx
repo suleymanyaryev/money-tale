@@ -5,10 +5,12 @@ import { usedCurrenciesQuery } from '@/db/wallets'
 import { currencies, type CurrencyCode } from '@/shared/money/currencies'
 import { useToday } from '@/shared/date/use-today'
 import { Button } from '@/shared/ui/button'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { useMainCurrency } from '../hooks/use-main-currency'
 import { deleteRateWithUndo } from '../utils/delete-rate'
 import { RateCard } from './rate-card'
 
+/** The rows of the rates in the Currencies group, which is what `#rates` scrolls to. */
 export function RatesSettings() {
   const main = useMainCurrency()
   const rates = useLiveQuery(ratesQuery)
@@ -41,39 +43,31 @@ export function RatesSettings() {
   const others = currencies.filter(({ code }) => code !== main.code && !shown.includes(code))
 
   return (
-    <section id="rates" aria-labelledby="rates-title">
-      <h2 id="rates-title" className="mb-2 font-semibold">
-        Rates
-      </h2>
-      <p className="mb-3 text-sm text-muted">
-        What one unit of a currency is worth in {main.code}, from the day the rate starts. Totals
-        use the rate valid today.
-      </p>
-      <div className="grid gap-3">
-        {shown.map((code, index) => (
-          <RateCard
-            key={code}
-            currency={code}
-            mainCurrency={main.code}
-            rates={rates.filter(({ currency }) => currency === code)}
-            today={today}
-            focusRate={opened.includes(code)}
-            hasKey={index === 0}
-            onDelete={(id) => void deleteRateWithUndo(id)}
-            onSave={saveRate}
-          />
-        ))}
-      </div>
+    <>
+      {shown.map((code, index) => (
+        <RateCard
+          key={code}
+          currency={code}
+          mainCurrency={main.code}
+          rates={rates.filter(({ currency }) => currency === code)}
+          today={today}
+          focusRate={opened.includes(code)}
+          hasKey={index === 0}
+          onDelete={(id) => void deleteRateWithUndo(id)}
+          onSave={saveRate}
+        />
+      ))}
       {others.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-muted">
-          Add a rate for:
-          {others.map(({ code }) => (
-            <Button key={code} onClick={() => setOpened([...opened, code])}>
-              {code}
-            </Button>
-          ))}
-        </div>
+        <SettingRow name="Add a rate for">
+          <span className="flex flex-wrap gap-2">
+            {others.map(({ code }) => (
+              <Button key={code} onClick={() => setOpened([...opened, code])}>
+                {code}
+              </Button>
+            ))}
+          </span>
+        </SettingRow>
       )}
-    </section>
+    </>
   )
 }

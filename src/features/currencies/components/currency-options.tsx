@@ -4,12 +4,12 @@ interface CurrencyOptionsProps {
   value: CurrencyCode | undefined
   onChange: (code: CurrencyCode) => void
   autoFocus?: boolean
-  disabled?: boolean
 }
 
-export function CurrencyOptions({ value, onChange, autoFocus, disabled }: CurrencyOptionsProps) {
+/** The rows only: what holds them draws the box. */
+export function CurrencyOptions({ value, onChange, autoFocus }: CurrencyOptionsProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-edge bg-surface">
+    <div className="rounded-[inherit]">
       {currencies.map(({ code, name }) => (
         <label
           key={code}
@@ -21,7 +21,6 @@ export function CurrencyOptions({ value, onChange, autoFocus, disabled }: Curren
             className="accent-(--color-action) outline-none"
             checked={value === code}
             autoFocus={autoFocus && value === code}
-            disabled={disabled}
             onChange={() => onChange(code)}
           />
           <span className="w-10">{code}</span>

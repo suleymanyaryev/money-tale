@@ -1,5 +1,6 @@
 import { fn } from 'storybook/test'
 import { emptyEndpoint, type SavedEndpoint } from '@/shared/receipt-reading/scanning-endpoint'
+import { SettingGroup } from '@/shared/ui/setting-group'
 import preview from '../../../../.storybook/preview'
 import { EndpointRow } from './endpoint-row'
 
@@ -33,10 +34,12 @@ const meta = preview.meta({
 
 export const States = meta.story({
   render: ({ onOpen }) => (
-    <div className="grid max-w-2xl gap-2">
-      {Object.entries(states).map(([name, fields]) => (
-        <EndpointRow key={name} endpoint={{ ...emptyEndpoint, ...fields }} onOpen={onOpen} />
-      ))}
+    <div className="max-w-2xl">
+      <SettingGroup title="Receipt scanning">
+        {Object.entries(states).map(([name, fields]) => (
+          <EndpointRow key={name} endpoint={{ ...emptyEndpoint, ...fields }} onOpen={onOpen} />
+        ))}
+      </SettingGroup>
     </div>
   ),
 })

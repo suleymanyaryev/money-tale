@@ -137,7 +137,7 @@ test('arming the app moves nothing, cuts no key off and covers no pane number', 
 
   await prefix(page, 's')
   // Each of the three comes once the database has answered it.
-  await expect(page.getByText('Add a rate for:')).toBeVisible()
+  await expect(page.getByText('Add a rate for')).toBeVisible()
   await expect(page.getByLabel('Reminder days')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Set up' })).toBeVisible()
   await expectNothingMoves()

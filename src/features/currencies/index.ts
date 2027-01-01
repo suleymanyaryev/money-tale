@@ -1,5 +1,4 @@
 export { useCurrenciesCommands } from './commands'
 export { FirstStartGate } from './components/first-start-gate'
-export { MainCurrencySettings } from './components/main-currency-settings'
-export { RatesSettings } from './components/rates-settings'
+export { CurrenciesSettings } from './components/currencies-settings'
 export { useMainCurrency } from './hooks/use-main-currency'
