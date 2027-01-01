@@ -64,7 +64,7 @@ The same app in a window of its own, for macOS on Apple Silicon.
 3. Open Money Tale. The app has no Apple signature, so macOS says it can't check it and doesn't open it. Press Done.
 4. Open System Settings, Privacy & Security, scroll down to "Money Tale was blocked" and press Open Anyway. macOS asks once more, then remembers.
 
-For a new version, download its `.dmg` and replace the app in Applications. Your data stays. macOS may ask again for access to Documents, where the automatic backups go.
+After that the app updates itself: when a new version is out it says so at the start, and "Install and restart" gets it. Settings has "Check for updates" too. Your data stays. macOS may ask again for access to Documents, where the automatic backups go.
 
 ### Build it
 

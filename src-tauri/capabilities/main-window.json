@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "Writes only a file or into a folder that was chosen in a window of the system, which gives the app the right to it and to the folders inside, also after a restart, the safety copy in Downloads, and the automatic backup in a folder of each profile inside its first folder. It also deletes old automatic backups and old backups from before an update, there and in a chosen folder. The window is closed by the page, once that backup is written. Scanning sends its requests from the core to the scanning endpoint: to any HTTPS address on any port, and by plain HTTP only to this computer. It is this wide because the user types the address in Settings.",
+  "description": "Writes only a file or into a folder that was chosen in a window of the system, which gives the app the right to it and to the folders inside, also after a restart, the safety copy in Downloads, and the automatic backup in a folder of each profile inside its first folder. It also deletes old automatic backups and old backups from before an update, there and in a chosen folder. The window is closed by the page, once that backup is written. It checks the GitHub release for a newer version, installs one that is signed with the key of `tauri.conf.json`, and opens the app again. Scanning sends its requests from the core to the scanning endpoint: to any HTTPS address on any port, and by plain HTTP only to this computer. It is this wide because the user types the address in Settings.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
@@ -9,6 +9,8 @@
     "core:window:allow-destroy",
     "dialog:allow-save",
     "dialog:allow-open",
+    "updater:default",
+    "process:allow-restart",
     {
       "identifier": "http:default",
       "allow": [

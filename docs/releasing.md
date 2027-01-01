@@ -19,11 +19,12 @@ The desktop app takes the same version. A build of it by hand writes into `dist/
 
 The host is Cloudflare Pages, project `money-tale`. A pushed `v*` tag publishes the app: `.github/workflows/deploy.yml` checks that the tag is on `main` and matches `package.json`, builds, and uploads `dist/`. Then it creates the GitHub release of that tag, with its part of `CHANGELOG.md` as the notes. It runs no tests. A push to `main` publishes nothing.
 
-Last, the job `desktop-app` builds the desktop app on a macOS runner and adds `Money-Tale-<version>.dmg` to the release. Nothing waits for it: when it fails, the web app and the release are out, and "Re-run failed jobs" on the run in GitHub Actions builds it again.
+Last, the job `desktop-app` builds the desktop app on a macOS runner and adds three files to the release: `Money-Tale-<version>.dmg` to install by hand, `Money-Tale-<version>.app.tar.gz` as the update, and `latest.json`, which installed apps read from the latest release to find it. Nothing waits for it: when it fails, the web app and the release are out, and "Re-run failed jobs" on the run in GitHub Actions builds it again.
 
 It needs this set up once:
 
 - On GitHub, the Actions secrets `CLOUDFLARE_API_TOKEN` (a token with only the permission Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- On GitHub, the Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the key that signs the desktop app's updates, made with `pnpm tauri signer generate`, and its password. Its public half is in `src-tauri/tauri.conf.json`. Keep a copy of the key: installed apps take no update signed with another.
 - In the Pages project, automatic production branch deployments turned off, under Settings, Build, Branch control.
 
 Cloudflare may still build previews of other branches by itself, with the variables `NODE_VERSION`, `BUN_VERSION` and, if needed, `PNPM_VERSION` from its dashboard. Keep them in step with `mise.toml` and `package.json`.

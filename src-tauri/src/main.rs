@@ -16,6 +16,8 @@ fn main() {
         // Keeps the right to write into the chosen backup folder after a restart. It needs the
         // file plugin before it.
         .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .menu(|app| {
             let menu = Menu::default(app)?;
             // The Quit of macOS ends the app before the page can write the automatic backup.

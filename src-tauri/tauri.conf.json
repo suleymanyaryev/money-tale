@@ -22,6 +22,12 @@
   "plugins": {
     "http": {
       "scopeRedirects": true
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2MkRCNjcxMzZEMDc4NjYKUldSbWVOQTJjYll0cHBsQ2VRYnVZOE83N3k3eVBub05zVWNCMDc4VDVGMUtTd2pnd1UrZFdFMjEK",
+      "endpoints": [
+        "https://github.com/suleymanyaryev/money-tale/releases/latest/download/latest.json"
+      ]
     }
   },
   "bundle": {
@@ -29,7 +35,8 @@
     "targets": ["app"],
     "icon": ["../public/icons/app-icon-rounded-512.png"],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "hardenedRuntime": false
     }
   }
 }

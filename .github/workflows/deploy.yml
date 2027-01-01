@@ -92,15 +92,35 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # The disk image is made only here: `pnpm desktop:build` stays quick and makes the app alone.
-      - name: Build the app and its disk image
-        run: pnpm exec tauri build --bundles app,dmg
+      # The disk image and the files of an update are made only here: `pnpm desktop:build` stays
+      # quick, makes the app alone and needs no key.
+      - name: Build the app, its disk image and its update
+        run: pnpm exec tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          # Signs the update. An installed app takes only one signed with this key.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-      # --clobber, so that a second run replaces the file of the first.
-      - name: Add the disk image to the release
+      # latest.json is what an installed app reads from the latest release to find a newer version.
+      # It goes up last, so that it never names a file that is not there.
+      # --clobber, so that a second run replaces the files of the first.
+      - name: Add the disk image and the update to the release
         run: |
-          image="$RUNNER_TEMP/Money-Tale-${GITHUB_REF_NAME#v}.dmg"
-          cp src-tauri/target/release/bundle/dmg/*.dmg "$image"
-          gh release upload "$GITHUB_REF_NAME" "$image" --clobber
+          version="${GITHUB_REF_NAME#v}"
+          bundle=src-tauri/target/release/bundle
+          files="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cd "$RUNNER_TEMP"
+          cp "$GITHUB_WORKSPACE"/$bundle/dmg/*.dmg "Money-Tale-$version.dmg"
+          cp "$GITHUB_WORKSPACE"/$bundle/macos/*.app.tar.gz "Money-Tale-$version.app.tar.gz"
+          jq -n \
+            --arg version "$version" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg url "$files/Money-Tale-$version.app.tar.gz" \
+            --arg signature "$(cat "$GITHUB_WORKSPACE"/$bundle/macos/*.app.tar.gz.sig)" \
+            '{ version: $version, pub_date: $date, platforms: { "darwin-aarch64": { signature: $signature, url: $url } } }' \
+            > latest.json
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            "Money-Tale-$version.dmg" "Money-Tale-$version.app.tar.gz"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber latest.json
         env:
           GH_TOKEN: ${{ github.token }}
