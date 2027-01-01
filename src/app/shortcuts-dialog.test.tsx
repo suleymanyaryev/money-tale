@@ -15,6 +15,7 @@ import { allCommands, useCommandStore } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { AppShell } from './app-shell'
+import { sections } from './sections'
 
 // Every feature registers its real commands. None of them needs an answer of the database.
 vi.mock('@/db/database', async () => {
@@ -174,7 +175,7 @@ const listed: Record<string, string[] | Record<string, string[]>> = {
       'Ctrl+B Q Transactions to finish',
       'Ctrl+B N Add transactions',
       'Ctrl+B R Receipt: start',
-      'Ctrl+B F Scan a receipt',
+      'Ctrl+B M Scan a receipt',
       'Ctrl+B V List: choose the wallet',
       'Ctrl+B [ List: previous month',
       'Ctrl+B ] List: next month',
@@ -302,6 +303,17 @@ it('lists every key under its heading, also those that cannot be used now', asyn
     .map((title) => title.textContent)
   const withKey = allCommands(useCommandStore.getState().groups).filter(({ shortcut }) => shortcut)
   expect(titles).toEqual(expect.arrayContaining(withKey.map(({ title }) => title)))
+})
+
+it('gives no command the key that opens a section', async () => {
+  await open('/items')
+
+  const sectionKeys = new Set<string>(sections.map(({ shortcut }) => shortcut))
+  const opensSection = new Set(sections.map(({ title }) => `Go to ${title}`))
+  const taken = allCommands(useCommandStore.getState().groups)
+    .filter(({ shortcut, title }) => sectionKeys.has(shortcut ?? '') && !opensSection.has(title))
+    .map(({ title }) => title)
+  expect(taken).toEqual([])
 })
 
 const panes = [

@@ -66,7 +66,7 @@ const proposedRow = (page: Page, item: string) =>
 const marks = (page: Page) => proposed(page).getByText('check this')
 const scan = async (page: Page, file: Parameters<typeof choose>[1]) => {
   await expect(quickLine(page)).toBeFocused()
-  await choose(page, file, () => prefix(page, 'f'))
+  await choose(page, file, () => prefix(page, 'm'))
 }
 
 async function drawJpeg(page: Page) {
@@ -139,7 +139,7 @@ test('scans a HEIC upright with no connection to the app, and loads the decoder 
   await start(page, app, endpoint)
   expect(decoderFiles()).toEqual([])
 
-  await choose(page, turnedPhoto, () => prefix(page, 'f'))
+  await choose(page, turnedPhoto, () => prefix(page, 'm'))
   await expect(page.getByRole('grid', { name: 'Proposed rows' })).toContainText('Milk 1L')
   expect(endpoint.scans).toHaveLength(1)
   const [photo] = endpoint.scans[0]!.messages[0]!.content as { image_url: { url: string } }[]

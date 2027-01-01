@@ -270,7 +270,7 @@ export function useTransactionsCommands() {
       {
         id: 'scan-receipt',
         title: 'Scan a receipt',
-        shortcut: 'prefix f',
+        shortcut: 'prefix m',
         group: 'Transactions',
         shortcutPage: '/',
         // With no endpoint it can run, to say so. More receipts join the queue.

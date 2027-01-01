@@ -17,8 +17,13 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Changed
+
+- "Scan a receipt" is now on `Ctrl+B`, then `M`.
+
 ### Fixed
 
+- `Ctrl+B`, then `F` opens Reports from Transactions too. It started a scan there.
 - The transactions list reaches the bottom of the window, without an empty strip under it.
 
 ## [0.4.0] - 2027-01-01
