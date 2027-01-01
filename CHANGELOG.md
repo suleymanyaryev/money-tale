@@ -17,6 +17,11 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Added
+
+- Desktop app: before a new version changes your stored data, it saves a backup of the profile as it was, as `money-tale-before-update-<version>.json` in the profile's backup folder. It keeps the newest 3.
+- Desktop app: when that backup can't be saved, the profile stays closed and nothing is changed. You can try again or choose another folder.
+
 ### Fixed
 
 - The transactions list reaches the bottom of the window, without an empty strip under it.

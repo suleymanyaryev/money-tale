@@ -861,6 +861,17 @@ Decided on 2026-12-27. The first version of the desktop app is built. Nothing el
 - An automatic backup counts as the last backup, so the reminder stays quiet while automatic backups succeed and comes back when they have failed for longer than the reminder days.
 - Getting the data back is the ordinary "Restore a backup": the user chooses the newest file in the profile's folder. There is no button of its own for it.
 
+**Desktop app: the backup before an update**
+
+- When a new version has to change the stored data of a profile, it first saves a backup of that profile as it was, and only then changes the data. This happens for each profile, when it is first opened in the new version, however the app was updated.
+- The file is `money-tale-before-update-<version>.json`, named after the new version, in the folder of the profile's automatic backups. For a profile with a password it is a **Protected backup**. The automatic backup never replaces or deletes it.
+- It holds the data as the older version wrote it, so the older version restores it, in a new profile. Restored in the same new version, the same change runs again.
+- The newest 3 of these files are kept for each profile, by the version in the name. They do not count among the 30 daily ones.
+- An empty profile, and an update that changes no stored data, get no file. It is not the last backup, so the reminder and the automatic backup go on as before.
+- When the file cannot be written, the data is not changed and the profile stays closed. The app says where it could not write, with "Try again", "Choose another folder" and "Exit profile". The older version still opens the profile.
+- A change that fails after the file was saved leaves the data as it was. The next try keeps that first file.
+- The web app has none: it cannot write a file by itself.
+
 **Desktop app: the code**
 
 - The desktop app is a separate build with a flag. That build leaves out the service worker, the install manifest and the update prompt. The build of the web app stays as it is.

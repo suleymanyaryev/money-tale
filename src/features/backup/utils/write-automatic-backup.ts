@@ -1,20 +1,17 @@
-import { readAutomaticBackupState, readTakenFolder, saveTakenFolder } from '@/db/backup'
+import { readAutomaticBackupState, readTakenFolder } from '@/db/backup'
 import { openProfileName } from '@/features/profiles'
 import {
-  backupFolderText,
   deleteFromBackupFolder,
   listBackupFolder,
-  makeProfileFolder,
   writeToBackupFolder,
 } from '@/shared/desktop/backup-folder'
 import { tabProfile, type TabProfile } from '@/shared/profile/tab-profile'
 import { isAutomaticBackupDue } from '../logic/backup-due'
 import { backupFileName } from '../logic/backup-file'
 import { oldBackups } from '../logic/old-backups'
-import { folderBase, type TakenFolder } from '../logic/profile-folder'
 import { useAutomaticFailure } from '../stores/automatic-failure'
 import { saveBackup } from './back-up-now'
-import { profileFolder } from './profile-folder'
+import { BackupFolderError, inProfileFolder } from './profile-folder'
 
 let queueTail = Promise.resolve()
 
@@ -36,26 +33,21 @@ async function writeWhenDue(profile: TabProfile, profileName: string) {
   if (!isAutomaticBackupDue(state)) {
     return
   }
-  const { chosenFolder, lastAutomaticBackupAt } = state
+  const { chosenFolder } = state
   const taken = await readTakenFolder()
-  let folder = folderBase(profileName)
-  const report = (error: unknown): never => {
-    const failed = backupFolderText(chosenFolder, folder)
-    useAutomaticFailure.setState(({ folder: first = failed }) => ({ folder: first }))
-    throw error
-  }
+  let folder!: string
   await saveBackup(
     backupFileName,
     async (name, text) => {
-      folder = await profileFolder(taken, chosenFolder, profileName).catch(report)
-      // Any other missing folder may be on a disk that is not connected, so it is not made again.
-      const makeBackupFolder = chosenFolder === undefined && lastAutomaticBackupAt === undefined
-      await makeProfileFolder(chosenFolder, folder, { makeBackupFolder }).catch(report)
-      // Kept before the write, so that writes that fail do not take one more folder each.
-      await saveTakenFolder(
-        JSON.stringify({ chosenFolder, profileName, folder } satisfies TakenFolder),
-      )
-      await writeToBackupFolder(chosenFolder, folder, name, text).catch(report)
+      folder = await inProfileFolder(state, taken, profileName, (into) =>
+        writeToBackupFolder(chosenFolder, into, name, text),
+      ).catch((error: unknown) => {
+        if (error instanceof BackupFolderError) {
+          const failed = error.folder
+          useAutomaticFailure.setState(({ folder: first = failed }) => ({ folder: first }))
+        }
+        throw error
+      })
       return true
     },
     { kind: 'automatic', profile },

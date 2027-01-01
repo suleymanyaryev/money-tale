@@ -90,6 +90,11 @@ export async function readVersion(tx: WriteTx) {
   return row ? Number(row.value) : 0
 }
 
+/** Whether opening the database will change its stored data. One that is too new is left to `runMigrations`. */
+export async function needsMigration(tx: WriteTx, list: Migration[] = migrations) {
+  return (await readVersion(tx)) < (list.at(-1)?.version ?? 0)
+}
+
 /** Run inside one write transaction, so a failure changes nothing and two tabs can't both migrate. */
 export async function runMigrations(tx: WriteTx, list: Migration[] = migrations) {
   const current = await readVersion(tx)

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DatabaseTooNewError } from '@/db/migrations'
+import { backUpBeforeUpdate, BackupFolderError } from '@/features/backup'
 import { DatabaseGate } from './database-gate'
 
 const build = vi.hoisted(() => ({ isDesktopApp: false }))
@@ -168,6 +169,35 @@ describe('DatabaseGate', () => {
     renderGate()
     await failed(new Error('Storage is blocked'))
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
+  })
+
+  it('hands the backup before an update to the opening in the desktop app only', () => {
+    renderGate()
+    expect(opening.open).toHaveBeenLastCalledWith(undefined)
+    cleanup()
+
+    build.isDesktopApp = true
+    renderGate()
+    expect(opening.open).toHaveBeenLastCalledWith(backUpBeforeUpdate)
+  })
+
+  it('says where the backup before an update could not be saved, and that nothing was changed', async () => {
+    build.isDesktopApp = true
+    renderGate()
+    await failed(new BackupFolderError('Documents/MoneyTale/Main', new Error('No such file')))
+
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('The backup before the update could not be saved')
+    expect(alert.textContent).toContain('Nothing was changed.')
+    expect(alert.textContent).toContain('Could not write to Documents/MoneyTale/Main.')
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Try again',
+      'Choose another folder',
+      'Exit profile',
+    ])
+    expect(screen.queryByText('The app')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Exit profile' }))
+    expect(exitProfile).toHaveBeenCalledOnce()
   })
 
   it('shows a reason that is not an Error as text', async () => {
