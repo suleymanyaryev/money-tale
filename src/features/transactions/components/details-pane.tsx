@@ -69,7 +69,7 @@ export function DetailsPane({
     (field) =>
       (field !== 'product' || row.productId !== null) &&
       (field !== 'price per unit' || row.quantity !== null) &&
-      (field !== 'last price' || last !== undefined) &&
+      (field !== 'last price' || Boolean(row.itemId)) &&
       (field !== 'implied rate' || row.originalAmount !== null) &&
       (field !== 'refund' || category?.kind === 'expense') &&
       (field !== 'rate' || wallet.currency !== rates.main),

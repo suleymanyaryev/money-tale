@@ -1,5 +1,6 @@
 import { expect } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
+import { withRouter } from '../../../../.storybook/with-router'
 import type { CategoryLook } from '../logic/category-looks'
 import type { ListedTransaction } from '../logic/day-cards'
 import { useDetails } from '../stores/details'
@@ -87,7 +88,7 @@ const meta = preview.meta({
     useDetails.setState({ field: 'item', editing: undefined, focus: false })
     useGrid.setState({ selected: undefined, editing: undefined, rejected: {} })
   },
-  decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>],
+  decorators: [(Story) => <div className="max-w-3xl p-5">{Story()}</div>, withRouter],
   parameters: { layout: 'fullscreen' },
 })
 

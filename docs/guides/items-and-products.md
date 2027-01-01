@@ -80,14 +80,15 @@ All of this is fixed on the Items page, and old transactions follow:
 
 ## What to expect
 
-The price history page isn't built yet (milestone 13). Today you get the last-price hint while entering. Data entered this way will be ready for the page when it comes:
+While you enter a line, you see the last price. For the rest, open the item's price history: press `prefix h` on a transaction or on the Items page.
 
-- An item's page lists every purchase of it, and narrows to one product or shop.
+- It lists every purchase of the item, with the last, lowest and highest price and a chart. You can narrow it to one product or shop.
 - A parent's page shows all its child items together.
-- Purchases in different comparable units (per litre, per bottle) are grouped apart and never compared.
+- Purchases in different comparable units (per litre, per bottle) are never compared. You switch between them.
+- A purchase with no quantity isn't listed. The page only says how many there are.
 
 ## For agents
 
 - Rules this guide rests on: `docs/planning/feature-scope.md`, sections "Items, products and quantity", "Quick line" and "Price history". Terms: `GLOSSARY.md`.
 - The rules are the app's. "Picking the item", "One product per size" and "Put purchases on the child item" are advice, not enforced.
-- Update this guide when milestone 13 ships or those rules change.
+- Update this guide when those rules change.

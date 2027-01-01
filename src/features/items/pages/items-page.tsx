@@ -1,10 +1,11 @@
+import { useNavigate } from '@tanstack/react-router'
 import { itemsQuery, saveItem } from '@/db/items'
 import { productsUsesQuery } from '@/db/products'
 import { unitsQuery } from '@/db/units'
 import { useLiveQuery } from '@/db/use-live-query'
 import { cn } from '@/shared/lib/cn'
 import { BackToList } from '@/shared/panes/back-to-list'
-import { focusChosenRow, focusFirstControl } from '@/shared/panes/list-panes'
+import { focusChosenRow } from '@/shared/panes/list-panes'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -12,8 +13,10 @@ import { ItemList } from '../components/item-list'
 import { ItemPane } from '../components/item-pane'
 import { ProductsTable } from '../components/products-table'
 import { useItemUses } from '../hooks/use-item-uses'
+import { useItemsEntry } from '../hooks/use-items-entry'
 import { itemTree } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
+import { useFocusedProduct } from '../stores/focused-product'
 import { deleteWithUndo, mergeWithUndo } from '../utils/item-actions'
 import {
   deleteProductWithUndo,
@@ -22,13 +25,17 @@ import {
   saveProductCell,
 } from '../utils/product-actions'
 import { chooseItem } from '../utils/choose-item'
+import { focusForm } from '../utils/focus-form'
 
 export function ItemsPage() {
+  const navigate = useNavigate()
   const items = useLiveQuery(itemsQuery)
   const products = useLiveQuery(productsUsesQuery)
   const units = useLiveQuery(unitsQuery)
   const chosenId = useChosenItem((state) => state.chosen)
   const uses = useItemUses(chosenId)
+  const entry = useItemsEntry()
+  const rowForBack = useFocusedProduct((state) => state.rowForBack)
   if (!items || !products || !units) {
     return null
   }
@@ -36,13 +43,18 @@ export function ItemsPage() {
   const shown = itemTree(items)
   // An item deleted in another tab is no longer chosen.
   const item = shown.find(({ id }) => id === chosenId)
+  // Another item may have been chosen since.
+  const backToProduct =
+    rowForBack?.entry === entry
+      ? products.find(({ id, itemId }) => id === rowForBack?.productId && itemId === item?.id)?.id
+      : undefined
   const mergeInto = (keepId: string) => {
     const kept = items.find(({ id }) => id === keepId)!
     void mergeWithUndo(item!.id, kept.id, kept.name)
   }
 
   return (
-    <Panes entry={1}>
+    <Panes entry={backToProduct === undefined ? 1 : 2}>
       <div className="grid h-full lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
         <Pane
           number={1}
@@ -76,7 +88,7 @@ export function ItemsPage() {
           number={2}
           name="form"
           usable={item !== undefined}
-          start={focusFirstControl}
+          start={(pane) => focusForm(pane, backToProduct)}
           className={cn('min-h-0 min-w-0', !item && 'hidden lg:block')}
         >
           <ScrollArea
@@ -96,6 +108,7 @@ export function ItemsPage() {
                   item={item}
                   items={items}
                   uses={uses}
+                  onOpenPrices={() => void navigate({ to: '/prices', search: { item: item.id } })}
                   onMerge={mergeInto}
                   onDelete={() => void deleteWithUndo(item.id)}
                   onSave={(draft) => saveItem({ ...draft, id: item.id })}

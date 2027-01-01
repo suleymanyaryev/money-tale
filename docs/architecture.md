@@ -31,7 +31,7 @@ A tab with a profile open holds a Web Lock of that profile until its page is gon
 
 ## Features
 
-A feature is one folder in `src/features`. Today there are fourteen, and they are small. Each later milestone adds its own. What each one holds is in `docs/code-map.md`.
+A feature is one folder in `src/features`. Today there are fifteen, and they are small. Each later milestone adds its own. What each one holds is in `docs/code-map.md`.
 
 Every feature uses the same folders. A folder exists only when it has a file.
 

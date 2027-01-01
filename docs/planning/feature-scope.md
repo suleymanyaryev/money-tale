@@ -533,12 +533,19 @@ Stories:
 
 Rules:
 
-- A parent item shows all its child items together.
+- The page opens only from an item: from a transaction that has one, from the Items page, or from a product there. From a product, or a transaction with one, it opens narrowed to that product. It never opens narrowed to a shop, and is not in the navigation.
+- It always covers all time, and updates by itself. Nothing on it is stored, and nothing is edited there.
+- A purchase is a transaction with money out and an item that is not a refund. An income with an item is not one. A purchase dated after today, one marked to finish, and one from an archived wallet or category all count.
+- A parent item shows all its child items together, with the purchases made on the parent itself. Each row, the three prices and the tip of the chart name the item there.
 - With a size, the comparable unit is what is inside (per kg, litre or piece: 2 packs of 40 for 300 is 3.75 per piece). Without a size it is the counted unit (per pack).
-- Purchases are grouped by comparable unit and never compared across groups.
+- Purchases are grouped by comparable unit and never compared across groups. Those with a quantity but no unit are a group of their own, "no unit".
+- One group shows at a time, with a switch when there are two or more. They are in the order of their newest purchase, and the page opens on the first. When narrowing leaves nothing of the chosen group, it shows the first of those left.
+- A purchase with no quantity has no price per unit, so it is not listed. A line says how many there are, within the chosen product and shop and whatever the group.
+- The product and shop pickers offer only what has a purchase with a quantity, with "No product" and "No shop" when there are such purchases. A picker with nothing to offer is hidden.
+- The last, lowest and highest price are of exactly the purchases listed, each with its date, shop and product. Last is the newest by date, then by time of entry. Lowest and highest compare the prices before rounding, and the newest purchase wins a tie.
 - The price is the paid price per unit, with the price before discount beside it when there is one.
 - Refunds are left out. A purchase in another currency is shown in the main currency with that transaction's own rate.
-- The chart is one line of price per comparable unit, with a point per purchase.
+- The chart is one line of price per comparable unit, with a point per purchase. It marks the last, lowest and highest price.
 
 ## Reports
 

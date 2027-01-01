@@ -21,6 +21,7 @@ const pane = (onSave: (draft: unknown) => Promise<void>) => (
     items={[cheese, potato]}
     uses={unused}
     onSave={onSave}
+    onOpenPrices={vi.fn()}
     onMerge={vi.fn()}
     onDelete={vi.fn()}
   />
@@ -43,6 +44,7 @@ const withUses = (uses: typeof unused | undefined, onDelete = vi.fn()) => (
     items={[cheese, potato]}
     uses={uses}
     onSave={vi.fn()}
+    onOpenPrices={vi.fn()}
     onMerge={vi.fn()}
     onDelete={onDelete}
   />

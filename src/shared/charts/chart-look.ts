@@ -1,8 +1,8 @@
-/** What every chart of the report shares, coloured from the tokens, which follow the theme. */
+/** What every chart shares, coloured from the tokens, which follow the theme. */
 export const chartColors = {
   accent: 'var(--color-action)',
   ink: 'var(--color-text)',
-  wallets: 'var(--color-success)',
+  success: 'var(--color-success)',
   muted: 'var(--color-text-muted)',
   line: 'var(--color-line)',
   card: 'var(--color-card)',

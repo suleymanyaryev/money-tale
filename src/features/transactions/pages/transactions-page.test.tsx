@@ -3340,15 +3340,15 @@ describe('the last price of a row', () => {
     expect(screen.queryByText(/150\.00/)).toBeNull()
 
     await choose(user, /Potato/)
-    expect(valueOf('Last price').textContent).toBe('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
+    expect(valueOf('Last price').textContent).toContain('150.00/pack ▲ 10 %, Ak gaya, 12 Dec')
   })
 
-  it('has no field in the details with nothing to compare', async () => {
+  it('has only the link to the prices in the details with nothing to compare', async () => {
     stored.rows = [entry('a', '2026-12-18', 'cash', -33_000, { ...twoPacks, unitId: 'kg' })]
     const user = userEvent.setup()
     render(<TransactionsPage />)
     await choose(user, /Potato/)
-    expect(fieldRow('Last price')).toBeUndefined()
+    expect(valueOf('Last price').textContent.trim()).toBe('Price history')
   })
 
   describe('an empty amount', () => {

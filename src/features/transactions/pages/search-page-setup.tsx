@@ -453,6 +453,7 @@ export async function open(path = '/') {
         validateSearch: readSearch,
         component: TransactionsPage,
       }),
+      createRoute({ getParentRoute: () => root, path: '/prices', component: () => 'Prices' }),
       createRoute({ getParentRoute: () => root, path: '/wallets', component: () => 'Wallets' }),
       createRoute({ getParentRoute: () => root, path: '/settings', component: () => 'Settings' }),
     ]),
