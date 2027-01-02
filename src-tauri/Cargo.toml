@@ -22,3 +22,6 @@ tauri-plugin-http = { version = "2.10.0", default-features = false, features = [
     "system-proxy",
 ] }
 tauri-plugin-persisted-scope = { version = "2.5.0", features = [] }
+# Opens the app again once an update is installed.
+tauri-plugin-process = { version = "2.4.0", features = [] }
+tauri-plugin-updater = { version = "2.14.1", features = [] }

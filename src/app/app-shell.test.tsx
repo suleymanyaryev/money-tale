@@ -49,6 +49,7 @@ vi.mock('@/features/profiles/utils/exit-profile', () => ({ exitProfile, tellTabs
 vi.mock('@/features/profiles/hooks/use-profile-name', () => ({ useProfileName: () => 'Real' }))
 vi.mock('@/features/pwa', () => ({
   UpdatePrompt: () => <p>The update prompt</p>,
+  DesktopUpdateMessage: () => <p>The message of a newer desktop app</p>,
   usePwaCommands: () => {},
 }))
 const build = vi.hoisted(() => ({ isDesktopApp: false }))
@@ -351,16 +352,14 @@ it('starts the page over after a restore, and forgets what was just entered', as
 })
 
 it.each([
-  ['the web app', false, 1],
-  ['the desktop app', true, 0],
-])(
-  'offers an update only where the app can update itself: %s',
-  async (_, isDesktopApp, prompts) => {
-    build.isDesktopApp = isDesktopApp
-    await open('/')
-    expect(screen.queryAllByText('The update prompt')).toHaveLength(prompts)
-  },
-)
+  ['the web app', false, 'The update prompt', 'The message of a newer desktop app'],
+  ['the desktop app', true, 'The message of a newer desktop app', 'The update prompt'],
+])('offers an update in the way of %s', async (_, isDesktopApp, shown, notShown) => {
+  build.isDesktopApp = isDesktopApp
+  await open('/')
+  expect(screen.queryAllByText(shown)).toHaveLength(1)
+  expect(screen.queryByText(notShown)).toBeNull()
+})
 
 it('has the message of a failed automatic backup on every page, after Undo', async () => {
   await open('/items')

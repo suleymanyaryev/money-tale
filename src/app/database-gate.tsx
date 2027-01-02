@@ -2,13 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { watchForChanges } from '@/db/backup'
 import { openDatabase } from '@/db/database'
 import { DatabaseTooNewError } from '@/db/migrations'
+import { backUpBeforeUpdate, BackupBeforeUpdateFailed, BackupFolderError } from '@/features/backup'
 import { exitProfile, useExitKey } from '@/features/profiles'
 import { useApplyTheme } from '@/features/theme'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { DataNotOpened } from '@/shared/ui/data-not-opened'
 
 type State =
-  { status: 'opening' | 'slow' | 'ready' } | { status: 'failed'; message: string; tooNew: boolean }
+  | { status: 'opening' | 'slow' | 'ready' }
+  | { status: 'failed'; message: string; tooNew: boolean }
+  | { status: 'not-backed-up'; folder: string }
 
 /** Shows the app once the database is open, so no page has to handle a missing database. */
 export function DatabaseGate({ children }: { children: ReactNode }) {
@@ -18,7 +21,8 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     let active = true
     let stopWatching: (() => void) | undefined
     const slow = setTimeout(() => active && setState({ status: 'slow' }), 600)
-    openDatabase()
+    // Only the desktop app can write a file by itself.
+    openDatabase(isDesktopApp ? backUpBeforeUpdate : undefined)
       .then(
         () => {
           if (!active) {
@@ -30,10 +34,15 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
         },
         (error: unknown) => {
           console.error('Could not open the database', error)
-          const message = error instanceof Error ? error.message : String(error)
-          if (active) {
-            setState({ status: 'failed', message, tooNew: error instanceof DatabaseTooNewError })
+          if (!active) {
+            return
           }
+          if (error instanceof BackupFolderError) {
+            setState({ status: 'not-backed-up', folder: error.folder })
+            return
+          }
+          const message = error instanceof Error ? error.message : String(error)
+          setState({ status: 'failed', message, tooNew: error instanceof DatabaseTooNewError })
         },
       )
       .finally(() => clearTimeout(slow))
@@ -49,6 +58,9 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
   }
   if (state.status === 'opening') {
     return null
+  }
+  if (state.status === 'not-backed-up') {
+    return <BackupBeforeUpdateFailed folder={state.folder} />
   }
   if (state.status === 'failed') {
     return (

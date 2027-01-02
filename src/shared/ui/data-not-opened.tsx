@@ -3,7 +3,7 @@ import { Button } from './button'
 
 interface DataNotOpenedProps {
   message: string
-  /** The desktop app holds its own code, so only a new build of it can read newer data. */
+  /** The desktop app holds its own code, so only a newer one can read newer data. */
   needsNewerBuild?: boolean
   /** Given when there is an open profile to leave. */
   onExit?: () => void
@@ -17,7 +17,7 @@ export function DataNotOpened({ message, needsNewerBuild, onExit }: DataNotOpene
         <h1 className="text-lg font-bold">Your data could not be opened</h1>
         {needsNewerBuild ? (
           <p>
-            Nothing was deleted. Your data was saved by a newer version of Money Tale. Build the
+            Nothing was deleted. Your data was saved by a newer version of Money Tale. Install the
             newer version of the app and open it.
           </p>
         ) : (

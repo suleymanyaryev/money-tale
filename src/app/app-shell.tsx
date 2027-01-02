@@ -16,7 +16,7 @@ import { useDebtsCommands } from '@/features/debts'
 import { useItemsCommands } from '@/features/items'
 import { useListsCommands } from '@/features/lists'
 import { exitProfile, useProfilesCommands, useProfileName } from '@/features/profiles'
-import { UpdatePrompt, usePwaCommands } from '@/features/pwa'
+import { DesktopUpdateMessage, UpdatePrompt, usePwaCommands } from '@/features/pwa'
 import { useReportsCommands } from '@/features/reports'
 import { useThemeCommands } from '@/features/theme'
 import {
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       */}
       <div className="fixed inset-x-4 bottom-18 z-30 mx-auto flex max-w-md flex-col-reverse lg:inset-x-auto lg:right-4 lg:bottom-4 lg:mx-0 lg:w-md">
         <UndoMessage />
-        {!isDesktopApp && <UpdatePrompt />}
+        {isDesktopApp ? <DesktopUpdateMessage /> : <UpdatePrompt />}
         <AutomaticBackupFailure />
       </div>
 

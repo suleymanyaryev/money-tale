@@ -4,7 +4,7 @@ import { endWorkersOfKeptPages } from '@/shared/desktop/end-workers-of-kept-page
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
 import { setWaitForWrites } from '@/shared/profile/pending-writes'
 import { tabProfile } from '@/shared/profile/tab-profile'
-import { runMigrations } from './migrations'
+import { needsMigration, runMigrations } from './migrations'
 import { appSchema, type Database } from './schema'
 
 /**
@@ -35,10 +35,16 @@ setWaitForWrites(() => powerSync.writeTransaction(() => Promise.resolve()))
 
 let opening: Promise<void> | undefined
 
-/** Opens the database and updates its data. Safe to call more than once. */
-export function openDatabase() {
+/**
+ * Opens the database and updates its data. Safe to call more than once. `beforeUpdate` runs first
+ * when the stored data has to change, and a failure of it leaves the data as it was.
+ */
+export function openDatabase(beforeUpdate?: () => Promise<void>) {
   opening ??= (async () => {
     await powerSync.init()
+    if (beforeUpdate && (await powerSync.writeTransaction((tx) => needsMigration(tx)))) {
+      await beforeUpdate()
+    }
     await powerSync.writeTransaction((tx) => runMigrations(tx))
   })()
   return opening
