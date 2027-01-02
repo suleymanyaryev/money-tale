@@ -743,14 +743,16 @@ function WithPalette() {
 }
 
 const paletteField = () => screen.findByRole('combobox', { name: 'Search commands' })
-const offeredCommands = async (user: ReturnType<typeof userEvent.setup>) => {
+const openPalette = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.keyboard('{Control>}k{/Control}')
-  await paletteField()
+  return paletteField()
+}
+const offeredCommands = async (user: ReturnType<typeof userEvent.setup>) => {
+  await openPalette(user)
   return screen.getAllByRole('option').map((option) => option.textContent)
 }
 const runInPalette = async (user: ReturnType<typeof userEvent.setup>, search: string) => {
-  await user.keyboard('{Control>}k{/Control}')
-  await user.type(await paletteField(), search)
+  await user.type(await openPalette(user), search)
   await user.keyboard('{Enter}')
 }
 
@@ -812,7 +814,7 @@ describe('the palette opened from the row of a product', () => {
     const user = userEvent.setup()
     render(<WithPalette />)
     await user.click(textbox('Name of Laus'))
-    await offeredCommands(user)
+    await openPalette(user)
     await user.keyboard('{Escape}')
     // Nothing has the keyboard now, and the pane gives it back to the row at the next key.
     await prefix(user, 'x')
@@ -832,12 +834,24 @@ describe('the palette opened from the row of a product', () => {
     ])
   })
 
+  it('offers a merge and a delete of an item from the list and from its form', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    const ofTheItem = [expect.stringMatching(/^Merge item/), expect.stringMatching(/^Delete item/)]
+    await user.click(screen.getByRole('button', { name: /^potato/ }))
+    expect(await offeredCommands(user)).toEqual(expect.arrayContaining(ofTheItem))
+    await user.keyboard('{Escape}')
+
+    await user.click(nameField())
+    expect(await offeredCommands(user)).toEqual(expect.arrayContaining(ofTheItem))
+  })
+
   it('gives the keys to the item when it closes and the form is clicked', async () => {
     deleteItem.mockResolvedValue({ id: 'apple', name: 'Apple' })
     const user = userEvent.setup()
     render(<WithPalette />)
     await user.click(textbox('Name of Laus'))
-    await offeredCommands(user)
+    await openPalette(user)
     await user.keyboard('{Escape}')
     // The row saw no blur: the palette had the keyboard, and nothing has it after Esc.
     await user.click(nameField())
