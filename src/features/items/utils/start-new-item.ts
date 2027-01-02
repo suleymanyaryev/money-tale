@@ -1,12 +1,11 @@
 import { newItemParent, shownItem, type ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
-import { useNewProduct } from '../stores/new-product'
 import { closeNewProduct } from './new-product'
 
 /** Keeps the empty form as it is when it is already open. */
 export function startNewItem(items: ItemRow[]) {
-  if (useNewProduct.getState().open && document.activeElement instanceof HTMLElement) {
-    // The key goes without leaving the row, which writes the name typed in it when it is left.
+  if (document.activeElement instanceof HTMLElement) {
+    // The key goes without leaving a cell of the products, which writes what was typed when it is left.
     document.activeElement.blur()
   }
   const { chosen, newParent, newForm, added } = useChosenItem.getState()

@@ -21,6 +21,9 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 - The products of an item, and the people and tags of a transaction, are in the Turkmen order, as the other lists are. Names that start with Ç, Ä, Ö, Ş, Ü, Ý, Ň or Ž came after Z. The CSV file lists people and tags in that order too.
 - The palette opened from a product's row on Items offers "Merge product", "Delete product" and "Move product". It offered "Merge item" there, which merged the whole item.
+- Items: what you typed in a product's Name or "Usual unit and size" cell, or in the row of a new product, is saved when you go to another page with a key or with Back, or start a new item with `Ctrl+B`, then `N`. It was lost.
+- Items: when that text can't be saved, such as a name that is taken, a message on the page you went to says why. The text was dropped without a word, with a click too.
+- Settings: "Reminder days" keeps what you typed when you go to another page with a key or with Back.
 
 ## [0.7.0] - 2027-01-02
 

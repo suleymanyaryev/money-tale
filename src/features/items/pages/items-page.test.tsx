@@ -11,6 +11,7 @@ import type { ItemRow } from '../logic/item-tree'
 import { useChosenItem } from '../stores/chosen-item'
 import { useItemsCommands } from '../commands'
 import { ItemsPage } from './items-page'
+import { setLeavingPage } from '@/shared/ui/leaving-page'
 import { offered, pick } from '@/shared/ui/test-pick'
 
 const navigate = vi.hoisted(() => vi.fn())
@@ -86,6 +87,7 @@ beforeEach(() => {
   stored.uses = { hasTransactions: 0, hasProducts: 0 }
   useChosenItem.setState(useChosenItem.getInitialState())
   useUndoStore.setState({ message: undefined })
+  setLeavingPage(false)
   navigate.mockReset()
   saveItem.mockReset().mockResolvedValue(undefined)
   mergeItem.mockReset()
@@ -422,6 +424,24 @@ const textbox = (label: string) => screen.getByRole<HTMLInputElement>('textbox',
 const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(screen.getByRole('button', { name }))
 
+/**
+ * The shell leaves the field with the keyboard, and the page is removed with its cells: at once, or
+ * only after the cell has its answer, as for a page that still has to be loaded.
+ */
+const openPotatoAndLeave = async (label: string, text: string, removed: 'at once' | 'late') => {
+  const user = userEvent.setup()
+  const { unmount } = render(<ItemsPage />)
+  await user.click(screen.getByRole('button', { name: /^potato/ }))
+  await user.clear(textbox(label))
+  await user.type(textbox(label), text)
+  setLeavingPage(true)
+  act(() => textbox(label).blur())
+  if (removed === 'late') {
+    await act(() => new Promise((resolve) => setTimeout(resolve)))
+  }
+  unmount()
+}
+
 describe('the products of an item', () => {
   beforeEach(() => {
     stored.products = [
@@ -483,6 +503,94 @@ describe('the products of an item', () => {
     await user.keyboard('{Escape}')
     expect(textbox('Name of Laus').value).toBe('Laus')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  describe.each(['at once', 'late'] as const)(
+    'with text typed in a cell when another page opens, and the page removed %s',
+    (removed) => {
+      it('says in a message why the name was refused', async () => {
+        saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+        await openPotatoAndLeave('Name of Laus', 'lays', removed)
+        await waitFor(() =>
+          expect(message()).toEqual({ text: 'Another product already has this name.' }),
+        )
+      })
+
+      it('saves the name and the usual unit and size, without a message', async () => {
+        await openPotatoAndLeave('Name of Laus', 'Laus salt', removed)
+        expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', { name: 'Laus salt' })
+
+        saveProduct.mockClear()
+        await openPotatoAndLeave('Usual unit and size of Laus', 'pack', removed)
+        await waitFor(() =>
+          expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', {
+            unitId: 'u1',
+            sizeQuantity: null,
+            sizeUnitId: null,
+          }),
+        )
+        expect(message()).toBeUndefined()
+      })
+
+      it('says why a unit that does not exist was refused, and offers nothing', async () => {
+        await openPotatoAndLeave('Usual unit and size of Laus', 'crate', removed)
+        await waitFor(() =>
+          expect(message()).toEqual({
+            text: 'The usual unit and size “crate” of Laus was not saved: no unit.',
+          }),
+        )
+        expect(saveProduct).not.toHaveBeenCalled()
+      })
+
+      it('says that the usual unit and size could not be written, in the words of the write', async () => {
+        saveProduct.mockRejectedValue(new Error('disk full'))
+        await openPotatoAndLeave('Usual unit and size of Laus', 'pack', removed)
+        await waitFor(() =>
+          expect(message()).toEqual({ text: 'The product could not be saved. Try again.' }),
+        )
+      })
+    },
+  )
+
+  it.each([
+    ['Name of Laus', 'lays', 'Another product already has this name.'],
+    [
+      'Usual unit and size of Laus',
+      'crate',
+      'The usual unit and size “crate” of Laus was not saved: no unit.',
+    ],
+  ])(
+    'says why again when the page goes after %s was left, as with the palette',
+    async (label, text, why) => {
+      saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+      const user = userEvent.setup()
+      const { unmount } = render(<ItemsPage />)
+      await user.click(screen.getByRole('button', { name: /^potato/ }))
+      await user.clear(textbox(label))
+      await user.type(textbox(label), text)
+      await user.tab()
+      await screen.findByRole('alert')
+      expect(message()).toBeUndefined()
+
+      setLeavingPage(true)
+      unmount()
+      expect(message()).toEqual({ text: why })
+    },
+  )
+
+  it('says nothing when the page goes after a refused text was taken back', async () => {
+    saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const user = userEvent.setup()
+    const { unmount } = render(<ItemsPage />)
+    await user.click(screen.getByRole('button', { name: /^potato/ }))
+    await user.clear(textbox('Name of Laus'))
+    await user.type(textbox('Name of Laus'), 'lays{Enter}')
+    await screen.findByRole('alert')
+    await user.keyboard('{Escape}')
+
+    setLeavingPage(true)
+    unmount()
+    expect(message()).toBeUndefined()
   })
 
   it('saves the usual unit and size, and refuses a size on a measure', async () => {
@@ -668,6 +776,16 @@ describe('the keys of a product and of its item', () => {
     await prefix(user, 'x')
     expect(deleteItem).toHaveBeenCalledExactlyOnceWith('apple')
     expect(deleteProduct).toHaveBeenCalledOnce()
+  })
+
+  it('prefix n saves what was typed in the cell of a product, which goes without being left', async () => {
+    const user = userEvent.setup()
+    render(<WithItemKeys />)
+    await user.type(textbox('Name of Laus'), ' salt')
+
+    await prefix(user, 'n')
+    expect(within(pane()).getByRole('heading', { name: 'New item' })).toBeTruthy()
+    expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', { name: 'Laus salt' })
   })
 
   it('shows the keys of the chosen item in the list and in the form', async () => {

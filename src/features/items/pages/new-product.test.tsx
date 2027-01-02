@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usableCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { setLeavingPage } from '@/shared/ui/leaving-page'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemsCommands } from '../commands'
 import { useChosenItem } from '../stores/chosen-item'
@@ -73,6 +74,7 @@ beforeEach(() => {
   stored.products = [product('fanta', 'Fanta')]
   useChosenItem.setState({ ...useChosenItem.getInitialState(), chosen: 'cola' })
   useUndoStore.setState({ message: undefined })
+  setLeavingPage(false)
   addProduct.mockReset().mockResolvedValue({ id: 'pepsi' })
   saveItem.mockReset().mockResolvedValue('juice')
 })
@@ -350,6 +352,57 @@ describe('leaving the row', () => {
     unmount()
     render(<Page />)
     expect(queryRow()).toBeNull()
+  })
+
+  it('for another page, once the shell has left it, adds the product and closes it', async () => {
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Pepsi 0.5l')
+    act(() => row().blur())
+    unmount()
+
+    expect(addProduct).toHaveBeenCalledExactlyOnceWith({ name: 'Pepsi 0.5l', itemId: 'cola' })
+    await settle()
+    render(<Page />)
+    expect(queryRow()).toBeNull()
+    expect(message()).toBeUndefined()
+  })
+
+  it('for another page says in a message why the name was refused', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta')
+    act(() => row().blur())
+    unmount()
+
+    await waitFor(() => expect(message()).toBe('Another product already has this name.'))
+    render(<Page />)
+    expect(queryRow()).toBeNull()
+  })
+
+  it('for another page after the refusal was shown says it again in a message', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta{Enter}')
+    await screen.findByText('Another product already has this name.')
+    expect(message()).toBeUndefined()
+
+    setLeavingPage(true)
+    unmount()
+    expect(message()).toBe('Another product already has this name.')
+  })
+
+  it('for a page that still loads says it too, with the row still there', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta')
+    setLeavingPage(true)
+    act(() => row().blur())
+
+    await waitFor(() => expect(message()).toBe('Another product already has this name.'))
   })
 })
 

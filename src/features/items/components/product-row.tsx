@@ -80,15 +80,21 @@ export function ProductRow({
       return onSave(reading.usual)
     }
     const { reason, missing } = reading
+    const refusal = {
+      reason,
+      gone: `The usual unit and size “${text.trim()}” of ${name} was not saved: ${reason}.`,
+    }
     if (!missing) {
-      return reason
+      return refusal
     }
     return {
-      reason,
-      label: `Create unit “${missing}”`,
-      fix: async () => {
-        const created = await createUnit(missing)
-        return 'refusal' in created ? created.refusal : saveUsual(text, [...known, created])
+      ...refusal,
+      offer: {
+        label: `Create unit “${missing}”`,
+        fix: async () => {
+          const created = await createUnit(missing)
+          return 'refusal' in created ? created.refusal : saveUsual(text, [...known, created])
+        },
       },
     }
   }

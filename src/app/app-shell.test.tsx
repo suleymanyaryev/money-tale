@@ -6,7 +6,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { create } from 'zustand'
 import { useCommandStore, type Command } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { isLeavingPage, setLeavingPage } from '@/shared/ui/leaving-page'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { AppShell } from './app-shell'
 
@@ -88,10 +89,15 @@ beforeEach(() => {
   useCommandStore.setState({ groups: new Map(), armed: false, paletteOpen: false })
   useStored.setState({ settings: {} })
   useUndoStore.setState({ message: undefined })
+  left.mockReset()
+  setLeavingPage(false)
   build.isDesktopApp = false
   disk.isFull = false
 })
 afterEach(cleanup)
+
+/** Called when the field of the Items page is left while the page still shows, with what it is told. */
+const left = vi.fn<(leavingPage: boolean) => void>()
 
 /** A page whose pane 1 starts on a button, and two more panes beside it. */
 function PageWithPanes({ entry = 1 }: { entry?: number }) {
@@ -131,7 +137,7 @@ const open = async (path: string) => {
   const router = createRouter({
     routeTree: root.addChildren([
       page('/', () => <PageWithPanes />),
-      page('/items', () => <input aria-label="Typed" />),
+      page('/items', () => <input aria-label="Typed" onBlur={() => left(isLeavingPage())} />),
       page('/wallets', () => <PageWithPanes entry={3} />),
       page('/debts'),
       page('/reports'),
@@ -539,5 +545,47 @@ describe('the folded sidebar', () => {
     expect(sidebar().getByRole('button', { name: 'Unfold sidebar' }).textContent).toBe(
       'Unfold sidebarB',
     )
+  })
+})
+
+const typedField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Typed' })
+
+describe('a field that saves when it is left', () => {
+  it('is left before a key opens another page', async () => {
+    const user = userEvent.setup()
+    const router = await open('/items')
+    await user.click(typedField())
+    left.mockReset()
+
+    await user.keyboard('{Control>}b{/Control}t')
+    expect(router.state.location.pathname).toBe('/')
+    expect(left).toHaveBeenCalledExactlyOnceWith(true)
+    await waitFor(() => expect(isLeavingPage()).toBe(false))
+  })
+
+  it('is left before Back opens the page before', async () => {
+    const user = userEvent.setup()
+    const router = await open('/')
+    await act(() => router.navigate({ to: '/items' }))
+    await user.click(typedField())
+    left.mockReset()
+
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(left).toHaveBeenCalledExactlyOnceWith(true)
+    await waitFor(() => expect(isLeavingPage()).toBe(false))
+  })
+
+  it('keeps the keyboard while only the search part of the address changes', async () => {
+    const user = userEvent.setup()
+    const router = await open('/items')
+    await user.click(typedField())
+    left.mockReset()
+
+    await act(() => router.navigate({ to: '/items', search: { text: 'a' } }))
+    expect(router.state.location.search).toEqual({ text: 'a' })
+    expect(left).not.toHaveBeenCalled()
+    expect(typedField().matches(':focus')).toBe(true)
+    expect(isLeavingPage()).toBe(false)
   })
 })
