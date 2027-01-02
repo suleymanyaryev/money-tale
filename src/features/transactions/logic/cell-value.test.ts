@@ -770,7 +770,7 @@ describe('the text of a cell', () => {
     expect(cellText(row, 'amount', lists)).toBe('11.64')
     expect(cellText(row, 'category', lists)).toBe('Taxi')
     expect(cellText(row, 'wallet', lists)).toBe('Cash')
-    expect(cellText(row, 'people', lists)).toBe('@Wife @My_wife')
+    expect(cellText(row, 'people', lists)).toBe('@My_wife @Wife')
     expect(cellText(row, 'tags', lists)).toBe('#home-ag #My_tag')
     expect(cellText(row, 'note', lists)).toBe('x')
     expect(cellText(row, 'date', lists)).toBe('2026-12-18')

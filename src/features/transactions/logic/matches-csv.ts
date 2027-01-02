@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '@/shared/money/currencies'
 import { editableAmount } from '@/shared/money/money'
+import { compareNames } from '@/shared/names/compare-names'
 import { formatQuantity } from '@/shared/quantity/quantity'
 
 export interface CsvRow {
@@ -36,7 +37,8 @@ export interface CsvRow {
 const decimal = (thousandths: number | null) =>
   thousandths === null ? '' : formatQuantity(thousandths)
 
-const names = (list: string) => (JSON.parse(list) as string[]).join(', ')
+/** In the order the screen shows them. */
+const names = (list: string) => (JSON.parse(list) as string[]).toSorted(compareNames).join(', ')
 
 const columns: [string, (row: CsvRow) => string | number | null][] = [
   ['date', (row) => row.date],

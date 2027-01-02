@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeSuggestions, moveSuggestions, readUsualUnit } from './products'
+import { mergeSuggestions, moveSuggestions, productsOf, readUsualUnit } from './products'
 
 const units = [
   { id: 'kg', name: 'kg' },
@@ -81,5 +81,29 @@ describe('where a product can go', () => {
       { name: 'Persil gel', of: 'Soap', usual: '' },
     ])
     expect(mergeSuggestions('', persil, products, items, units)).toEqual([])
+  })
+})
+
+const productNamed = (name: string, itemId = 'drinks') => ({
+  id: name,
+  name,
+  itemId,
+  uses: 0,
+  ...none,
+})
+
+const namesOf = (names: string[]) =>
+  productsOf('drinks', [
+    ...names.map((name) => productNamed(name)),
+    productNamed('Bread', 'food'),
+  ]).map(({ name }) => name)
+
+describe('the products of an item', () => {
+  it('are in the Turkmen order, without those of another item', () => {
+    expect(namesOf(['Cat', 'Zebra', 'Çaý'])).toEqual(['Cat', 'Çaý', 'Zebra'])
+  })
+
+  it('puts a lower-case name with its upper-case one, for Turkmen letters too', () => {
+    expect(namesOf(['Cat', 'Zebra', 'çaý gök', 'Çaý'])).toEqual(['Cat', 'Çaý', 'çaý gök', 'Zebra'])
   })
 })

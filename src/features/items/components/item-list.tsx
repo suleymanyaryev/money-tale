@@ -14,7 +14,7 @@ interface ItemListProps {
 
 export function ItemList({ items, products }: ItemListProps) {
   const chosenId = useChosenItem((state) => state.chosen)
-  const productsOf = (id: string) => products.filter(({ itemId }) => itemId === id).length
+  const productCount = (id: string) => products.filter(({ itemId }) => itemId === id).length
   // The list is one Tab stop: the chosen row, or the first.
   const tabbableId = items.some(({ id }) => id === chosenId) ? chosenId : items[0]?.id
 
@@ -52,7 +52,7 @@ export function ItemList({ items, products }: ItemListProps) {
             className={cn('min-h-9 px-3', parentId ? 'pl-9' : 'min-h-11 font-semibold')}
           >
             <span className="flex-1 truncate">{name}</span>
-            <ProductCount count={productsOf(id)} />
+            <ProductCount count={productCount(id)} />
           </ListRow>
         </li>
       ))}

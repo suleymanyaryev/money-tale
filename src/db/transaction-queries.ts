@@ -38,8 +38,9 @@ export const transactionColumns = [
 ] as const
 
 /**
- * JSON text, because a live query returns plain rows. Sorted by name: the link tables keep no
- * order, so this is the only order every screen can agree on.
+ * JSON text, because a live query returns plain rows. Sorted by name, so that the order is always
+ * the same: the link tables keep none. SQLite does not know the Turkmen order, so what shows the
+ * names sorts them again with `compareNames`.
  */
 export const linkedColumn = <Alias extends string>(
   { table, column, parent }: Links,
