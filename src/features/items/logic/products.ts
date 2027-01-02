@@ -20,7 +20,7 @@ export interface Product extends UnitAndSize {
   uses: number
 }
 
-/** In the order of their names, as the items are. */
+/** Sorted here, as the items are: the query's order puts Ç, Ä and the like after Z. */
 export const productsOf = (itemId: string, products: Product[]) =>
   products
     .filter((product) => product.itemId === itemId)

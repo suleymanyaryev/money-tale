@@ -13,7 +13,7 @@ export interface MarkerNames {
   products: Product[]
 }
 
-/** In the order of the names, as the lists are: the ids come in an order that is not the Turkmen one. */
+/** People and tags are in the order of their names, as their lists are: the ids come in an order that is not the Turkmen one. */
 const markedText = (marker: string, ids: string[], list: Named[]) =>
   ids
     .flatMap((wanted) => list.find(({ id }) => id === wanted) ?? [])
