@@ -48,7 +48,7 @@ test('saves people and tags from the quick line and merges people with no connec
   await expect(quickLine(page)).toBeFocused()
 
   await create(page, '@wife', '@wife')
-  await create(page, ' @son', '@wife @son')
+  await create(page, ' @son', '@son @wife')
   await create(page, ' #home', '#home')
   await create(page, ' #kids', '#home #kids')
   await quickLine(page).pressSequentially(' /food 25')
