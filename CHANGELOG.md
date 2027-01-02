@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
 ### Changed
 
 - "Scan a receipt" is now on `Ctrl+B`, then `M`.
