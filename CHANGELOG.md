@@ -20,12 +20,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 ### Added
 
 - A "Scan" button beside "Add" on Transactions, once a scanning endpoint is set up.
-- Scan a receipt: drop the photos into the new dialog, straight from a Finder window, or pick them with "Choose files". You can add more, and remove one, before you press Scan.
+- Scan a receipt: a dialog where you drop the photos, straight from a folder window, or pick them with "Choose files". You can add more, and remove one, before you press Scan.
 
 ### Changed
 
 - "Scan a receipt" is now on `Ctrl+B`, then `M`.
-- "Scan a receipt" opens a dialog first, and nothing is scanned until you press Scan there, with one photo too.
+- Nothing is scanned until you press Scan in the dialog, with one photo too.
 
 ### Fixed
 

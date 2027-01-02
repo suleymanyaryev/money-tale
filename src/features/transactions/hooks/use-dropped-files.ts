@@ -19,7 +19,7 @@ export function useDroppedFiles(onDrop: (files: File[]) => void) {
       event.preventDefault()
       setIsOver(true)
     })
-    // What leaves the window goes to nothing.
+    // A drag that leaves the window has no element it goes to.
     on('dragleave', (event) => {
       if (event.relatedTarget === null) {
         setIsOver(false)

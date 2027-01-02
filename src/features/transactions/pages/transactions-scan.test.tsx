@@ -36,7 +36,7 @@ import type { Reading } from '@/shared/receipt-reading/reading'
 import { dropUnsavedWork } from '@/shared/profile/unsaved-work'
 import { asPhone } from '@/shared/ui/test-phone'
 import { runAction, useUndoStore } from '@/shared/undo/undo-store'
-import { useChosenPhotos } from '../stores/chosen-photos'
+import { useScanDialog } from '../stores/scan-dialog'
 import { useEntered } from '../stores/entered'
 import { useGrid } from '../stores/grid'
 import { useList } from '../stores/list'
@@ -50,7 +50,7 @@ let choosers: HTMLInputElement[]
 
 beforeEach(() => {
   setUpScanning()
-  useChosenPhotos.setState({ chosen: undefined })
+  useScanDialog.setState({ open: undefined })
   useCommandStore.setState({ paletteOpen: false })
   choosers = []
   vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
@@ -75,9 +75,10 @@ const detailsField = () => within(shownDetails()!).getByRole('gridcell', { selec
 const proposedRows = () => screen.queryByRole('grid', { name: 'Proposed rows' })
 const firstItem = () => within(proposedRows()!).getAllByRole('gridcell')[0]!
 
-const question = () => screen.queryByRole('dialog', { name: 'Scan a receipt' })
-const inQuestion = () => within(question()!)
-const inDialog = (name: string) => inQuestion().getByRole<HTMLButtonElement>('button', { name })
+const scanDialog = () => screen.queryByRole('dialog', { name: 'Scan a receipt' })
+const inScanDialog = () => within(scanDialog()!)
+const dialogButton = (name: string) =>
+  inScanDialog().getByRole<HTMLButtonElement>('button', { name })
 
 async function choose(files = [photo]) {
   await waitFor(() => expect(choosers).toHaveLength(1))
@@ -86,18 +87,18 @@ async function choose(files = [photo]) {
 }
 
 /** Opens the dialog and chooses these files in it. The keyboard is on "Scan" then. */
-async function list(user: User, chosen = [photo]) {
+async function chooseInDialog(user: User, chosen = [photo]) {
   await user.keyboard(`${prefix}m`)
-  await waitFor(() => expect(hasFocus(inDialog('Choose files'))).toBe(true))
+  await waitFor(() => expect(hasFocus(dialogButton('Choose files'))).toBe(true))
   await user.keyboard('{Enter}')
   await choose(chosen)
-  await waitFor(() => expect(hasFocus(inDialog('Scan'))).toBe(true))
+  await waitFor(() => expect(hasFocus(dialogButton('Scan'))).toBe(true))
 }
 
 /** Until the reader has the photo. */
 async function start(user: User) {
   const before = scans.length
-  await list(user)
+  await chooseInDialog(user)
   await user.keyboard('{Enter}')
   await waitFor(() => expect(scans).toHaveLength(before + 1))
 }
@@ -113,11 +114,11 @@ describe('"Scan a receipt"', () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
 
-    await waitFor(() => expect(hasFocus(inDialog('Choose files'))).toBe(true))
+    await waitFor(() => expect(hasFocus(dialogButton('Choose files'))).toBe(true))
     expect(choosers).toHaveLength(0)
-    expect(inQuestion().queryAllByRole('listitem')).toEqual([])
-    expect(inDialog('Scan').disabled).toBe(true)
-    expect(inQuestion().queryByRole('checkbox')).toBeNull()
+    expect(inScanDialog().queryAllByRole('listitem')).toEqual([])
+    expect(dialogButton('Scan').disabled).toBe(true)
+    expect(inScanDialog().queryByRole('checkbox')).toBeNull()
   })
 
   it('says that no endpoint is set and offers Settings, also for one that is not tested', async () => {
@@ -143,7 +144,7 @@ describe('"Scan a receipt"', () => {
     stored.isEndpointLate = false
     act(() => setEndpoint(endpoint))
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
   })
 
   it('cannot run without an active wallet', async () => {
@@ -159,14 +160,14 @@ describe('"Scan a receipt"', () => {
   it('opens a new chooser for images on "Choose files" each time, and a cancelled one changes nothing', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(hasFocus(inDialog('Choose files'))).toBe(true))
+    await waitFor(() => expect(hasFocus(dialogButton('Choose files'))).toBe(true))
     await user.keyboard('{Enter}')
     const [chooser] = choosers
     expect(chooser).toMatchObject({ type: 'file', accept: 'image/*', multiple: true, hidden: true })
     expect(chooser!.isConnected).toBe(true)
     fireEvent(chooser!, new Event('cancel'))
     expect(chooser!.isConnected).toBe(false)
-    expect(inQuestion().queryAllByRole('listitem')).toEqual([])
+    expect(inScanDialog().queryAllByRole('listitem')).toEqual([])
     expect(state()).toBeUndefined()
     expect(closeReceipt).not.toHaveBeenCalled()
 
@@ -184,7 +185,7 @@ describe('"Scan a receipt"', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     fireEvent.click(await screen.findByRole('button', { name: 'Choose files' }))
     await choose()
-    fireEvent.click(inDialog('Scan'))
+    fireEvent.click(dialogButton('Scan'))
 
     expect(hasFocus(await screen.findByRole('button', { name: 'Stop' }))).toBe(true)
   })
@@ -273,7 +274,7 @@ describe('a running scan', () => {
     const { user } = await open()
     const closing = held<undefined>()
     vi.mocked(closeReceipt).mockReturnValue(closing.promise)
-    await list(user)
+    await chooseInDialog(user)
     await user.keyboard('{Enter}')
 
     await waitFor(() => expect(state()).toBe('running'))
@@ -571,12 +572,10 @@ async function accept(user: User) {
   await user.keyboard('{Meta>}{Enter}{/Meta}')
 }
 
-const chooseSeveral = (user: User, ...names: string[]) => list(user, files(...names))
-
 /** With each file as one receipt. */
 async function scanningSeveral(...names: string[]) {
   const { user, router } = await open()
-  await chooseSeveral(user, ...names)
+  await chooseInDialog(user, files(...names))
   await user.keyboard('{Enter}')
   await waitFor(() => expect(scans).toHaveLength(Math.min(3, names.length)))
   return { user, router }
@@ -600,26 +599,26 @@ const item = () => firstItem().textContent
 describe('several chosen files', () => {
   it('are listed by their names, and each is one receipt unless the user says so', async () => {
     const { user } = await open()
-    await chooseSeveral(user, 'part 10.jpg', 'part 2.jpg')
+    await chooseInDialog(user, files('part 10.jpg', 'part 2.jpg'))
 
-    const listed = inQuestion().getAllByRole('listitem')
+    const listed = inScanDialog().getAllByRole('listitem')
     expect(listed.map(({ textContent }) => textContent)).toEqual([
       'Receipt 1part 2.jpgRemove',
       'Receipt 2part 10.jpgRemove',
     ])
-    expect(inQuestion().getByRole<HTMLInputElement>('checkbox').checked).toBe(false)
+    expect(inScanDialog().getByRole<HTMLInputElement>('checkbox').checked).toBe(false)
     await user.keyboard('{Enter}')
 
     await waitFor(() => expect(scans).toHaveLength(2))
-    expect(question()).toBeNull()
+    expect(scanDialog()).toBeNull()
     expect(sentNames()).toEqual([['part 2.jpg'], ['part 10.jpg']])
     await waitFor(() => expect(hasFocus(named('Stop'))).toBe(true))
   })
 
   it('are one request as one long receipt, in the order of the numbers in their names', async () => {
     const { user } = await open()
-    await chooseSeveral(user, 'part 10.jpg', 'part 2.jpg', 'part 1.jpg')
-    await user.click(inQuestion().getByRole('checkbox', { name: 'These are one long receipt' }))
+    await chooseInDialog(user, files('part 10.jpg', 'part 2.jpg', 'part 1.jpg'))
+    await user.click(inScanDialog().getByRole('checkbox', { name: 'These are one long receipt' }))
     await user.keyboard('{Enter}')
 
     await waitFor(() => expect(scans).toHaveLength(1))
@@ -631,10 +630,10 @@ describe('several chosen files', () => {
 
   it('start nothing on Escape, and the keyboard goes back', async () => {
     const { user } = await open()
-    await chooseSeveral(user, 'a.jpg', 'b.jpg')
+    await chooseInDialog(user, files('a.jpg', 'b.jpg'))
     await user.keyboard('{Escape}')
 
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
     expect(states()).toEqual([])
     expect(closeReceipt).not.toHaveBeenCalled()
     await waitFor(() => expect(hasFocus(quickLine()!)).toBe(true))
@@ -647,8 +646,8 @@ describe('several chosen files', () => {
       await user.keyboard('{Alt>}r{/Alt}')
       await waitFor(() => expect(useGrid.getState().selected).toBeTruthy())
       await user.keyboard('{Enter}Milk')
-      await list(user, files(...names))
-      await user.click(inDialog('Scan'))
+      await chooseInDialog(user, files(...names))
+      await user.click(dialogButton('Scan'))
 
       await waitFor(() => expect(scans).toHaveLength(names.length))
       expect(Object.values(useEntered.getState().empty)).toMatchObject([{ itemId: 'milk' }])
@@ -658,7 +657,7 @@ describe('several chosen files', () => {
 })
 
 const listedNames = () =>
-  inQuestion()
+  inScanDialog()
     .queryAllByRole('listitem')
     .map(({ textContent }) => textContent)
 /** As the browser gives files dragged from a folder. */
@@ -671,15 +670,15 @@ describe('the "Scan" button', () => {
   it('opens the dialog, and the photo of a running scan takes its place', async () => {
     const { user } = await open()
     await user.click(scanButton()!)
-    await waitFor(() => expect(hasFocus(inDialog('Choose files'))).toBe(true))
+    await waitFor(() => expect(hasFocus(dialogButton('Choose files'))).toBe(true))
     expect(choosers).toHaveLength(0)
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
 
     await start(user)
     expect(scanButton()).toBeNull()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
   })
 
   it('shows its key while the app is armed', async () => {
@@ -712,24 +711,29 @@ describe('the "Scan" button', () => {
   })
 })
 
+const long = () =>
+  inScanDialog().queryByRole<HTMLInputElement>('checkbox', { name: 'These are one long receipt' })
+
 describe('the dialog of "Scan a receipt"', () => {
   it('lists dropped photos with those chosen, and scans nothing before "Scan"', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
 
-    drop(question()!, files('b.jpg', 'a.jpg'))
-    await waitFor(() => expect(hasFocus(inDialog('Scan'))).toBe(true))
+    drop(scanDialog()!, files('b.jpg', 'a.jpg'))
+    await waitFor(() => expect(hasFocus(dialogButton('Scan'))).toBe(true))
     expect(listedNames()).toEqual(['Receipt 1a.jpgRemove', 'Receipt 2b.jpgRemove'])
-    expect(inQuestion().getByRole('checkbox', { name: 'These are one long receipt' })).toBeTruthy()
+    expect(
+      inScanDialog().getByRole('checkbox', { name: 'These are one long receipt' }),
+    ).toBeTruthy()
 
-    await user.click(inDialog('Choose files'))
+    await user.click(dialogButton('Choose files'))
     await choose(files('c.jpg'))
-    drop(question()!, files('d.jpg'))
+    drop(scanDialog()!, files('d.jpg'))
     await waitFor(() => expect(listedNames()).toHaveLength(4))
     expect(scans).toHaveLength(0)
 
-    await user.click(inDialog('Scan'))
+    await user.click(dialogButton('Scan'))
     await waitFor(() => expect(scans).toHaveLength(3))
     expect(states()).toEqual(['running', 'running', 'running', 'waiting'])
   })
@@ -737,7 +741,7 @@ describe('the dialog of "Scan a receipt"', () => {
   it('takes a drop beside the dialog too, so the browser does not open the file', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
 
     expect(drop(document.body, files('a.jpg'))).toBe(false)
     await waitFor(() => expect(listedNames()).toEqual(['Receipt 1a.jpgRemove']))
@@ -749,68 +753,88 @@ describe('the dialog of "Scan a receipt"', () => {
   it('leaves the drops of the page alone once it is closed', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
 
     expect(drop(document.body, files('a.jpg'))).toBe(true)
-    expect(question()).toBeNull()
+    expect(scanDialog()).toBeNull()
     expect(states()).toEqual([])
   })
 
-  it('takes a file out with Remove, and asks about a long receipt only for several', async () => {
+  it('takes a file out with Remove, keeps the keyboard in the list, and forgets the long receipt below two files', async () => {
     const { user } = await open()
-    await list(user, files('a.jpg', 'b.jpg', 'c.jpg'))
+    await chooseInDialog(user, files('a.jpg', 'b.jpg', 'c.jpg'))
+    await user.click(long()!)
 
-    await user.click(inDialog('Remove b.jpg'))
-    expect(listedNames()).toEqual(['Receipt 1a.jpgRemove', 'Receipt 2c.jpgRemove'])
-    await user.click(inDialog('Remove c.jpg'))
-    expect(inQuestion().queryByRole('checkbox')).toBeNull()
-    expect(hasFocus(inDialog('Scan'))).toBe(true)
+    await user.click(dialogButton('Remove b.jpg'))
+    expect(listedNames()).toEqual(['Photo 1a.jpgRemove', 'Photo 2c.jpgRemove'])
+    expect(hasFocus(dialogButton('Remove c.jpg'))).toBe(true)
+    await user.click(dialogButton('Remove c.jpg'))
+    expect(listedNames()).toEqual(['Receipt 1a.jpgRemove'])
+    expect(long()).toBeNull()
+    expect(hasFocus(dialogButton('Remove a.jpg'))).toBe(true)
 
-    await user.click(inDialog('Remove a.jpg'))
+    drop(scanDialog()!, files('d.jpg'))
+    await waitFor(() => expect(hasFocus(dialogButton('Scan'))).toBe(true))
+    expect(long()!.checked).toBe(false)
+
+    await user.click(dialogButton('Remove d.jpg'))
+    await user.click(dialogButton('Remove a.jpg'))
     expect(listedNames()).toEqual([])
-    expect(inDialog('Scan').disabled).toBe(true)
-    await waitFor(() => expect(hasFocus(inDialog('Choose files'))).toBe(true))
+    expect(dialogButton('Scan').disabled).toBe(true)
+    expect(hasFocus(dialogButton('Choose files'))).toBe(true)
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
     expect(states()).toEqual([])
+  })
+
+  it('lists a photo once when it is dropped again', async () => {
+    const { user } = await open()
+    await user.keyboard(`${prefix}m`)
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
+    const [photoA] = files('a.jpg')
+
+    drop(scanDialog()!, [photoA!])
+    drop(scanDialog()!, [photoA!, ...files('b.jpg')])
+    await waitFor(() => expect(listedNames()).toHaveLength(2))
+    expect(inScanDialog().queryByRole('status')).toBeNull()
   })
 
   it('leaves out what is no picture and says how many, but takes a HEIC with no type', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
     const bill = new File(['bill'], 'bill.pdf', { type: 'application/pdf' })
 
-    drop(question()!, [bill])
+    drop(scanDialog()!, [bill])
     await waitFor(() =>
-      expect(inQuestion().getByRole('status').textContent).toBe(
+      expect(inScanDialog().getByRole('status').textContent).toBe(
         '1 file was left out: not a picture.',
       ),
     )
     expect(listedNames()).toEqual([])
-    expect(inDialog('Scan').disabled).toBe(true)
+    expect(dialogButton('Scan').disabled).toBe(true)
 
-    drop(question()!, [bill, new File(['heic'], 'IMG_1.HEIC'), bill])
+    drop(scanDialog()!, [bill, new File(['heic'], 'IMG_1.HEIC'), bill])
     await waitFor(() => expect(listedNames()).toEqual(['Receipt 1IMG_1.HEICRemove']))
-    expect(inQuestion().getByRole('status').textContent).toBe(
+    expect(inScanDialog().getByRole('status').textContent).toBe(
       '2 files were left out: not pictures.',
     )
 
-    drop(question()!, files('a.jpg'))
+    drop(scanDialog()!, files('a.jpg'))
     await waitFor(() => expect(listedNames()).toHaveLength(2))
-    expect(inQuestion().queryByRole('status')).toBeNull()
+    expect(inScanDialog().queryByRole('status')).toBeNull()
   })
 
   it('opens empty again after Cancel', async () => {
     const { user } = await open()
-    await list(user, files('a.jpg'))
-    await user.click(inDialog('Cancel'))
-    await waitFor(() => expect(question()).toBeNull())
+    await chooseInDialog(user, files('a.jpg'))
+    await user.click(dialogButton('Cancel'))
+    await waitFor(() => expect(scanDialog()).toBeNull())
 
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
     expect(listedNames()).toEqual([])
     expect(states()).toEqual([])
   })
@@ -818,10 +842,10 @@ describe('the dialog of "Scan a receipt"', () => {
   it('has no words about dropping on a phone', async () => {
     const { user } = await open()
     await user.keyboard(`${prefix}m`)
-    await waitFor(() => expect(question()).toBeTruthy())
-    expect(inQuestion().getByText(/Drop photos here/)).toBeTruthy()
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
+    expect(inScanDialog().getByText(/Drop photos here/)).toBeTruthy()
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
 
     asPhone()
     act(() =>
@@ -829,17 +853,19 @@ describe('the dialog of "Scan a receipt"', () => {
         .find(({ id }) => id === 'scan-receipt')!
         .run(),
     )
-    await waitFor(() => expect(question()).toBeTruthy())
-    expect(inQuestion().queryByText(/Drop photos here/)).toBeNull()
-    expect(inDialog('Choose files')).toBeTruthy()
+    await waitFor(() => expect(scanDialog()).toBeTruthy())
+    expect(inScanDialog().queryByText(/Drop photos here/)).toBeNull()
+    fireEvent.click(dialogButton('Choose files'))
+    await choose(files('a.jpg'))
+    await waitFor(() => expect(listedNames()).toEqual(['Receipt 1a.jpgRemove']))
   })
 
   it('closes with no question when the unsaved work is dropped', async () => {
     const { user } = await open()
-    await list(user, files('a.jpg'))
+    await chooseInDialog(user, files('a.jpg'))
 
     act(() => dropUnsavedWork())
-    await waitFor(() => expect(question()).toBeNull())
+    await waitFor(() => expect(scanDialog()).toBeNull())
     expect(states()).toEqual([])
   })
 })
@@ -959,14 +985,14 @@ describe('the queue', () => {
     await read(0)
     await waitFor(() => expect(hasFocus(firstItem())).toBe(true))
     vi.mocked(closeReceipt).mockClear()
-    await list(user, files('3.jpg'))
+    await chooseInDialog(user, files('3.jpg'))
     await user.keyboard('{Enter}')
 
     await waitFor(() => expect(scans).toHaveLength(3))
     expect(states()).toEqual(['open', 'running', 'running'])
     expect(hasFocus(firstItem())).toBe(true)
 
-    await chooseSeveral(user, '4.jpg', '5.jpg')
+    await chooseInDialog(user, files('4.jpg', '5.jpg'))
     await user.keyboard('{Enter}')
     await waitFor(() => expect(scans).toHaveLength(4))
     expect(states()).toEqual(['open', 'running', 'running', 'running', 'waiting'])
@@ -1007,7 +1033,7 @@ describe('the queue', () => {
     expect(scans.slice(2).map(({ given }) => given.stop.aborted)).toEqual([true, true])
     expect(states()).toEqual([])
 
-    await chooseSeveral(user, '5.jpg', '6.jpg')
+    await chooseInDialog(user, files('5.jpg', '6.jpg'))
     await user.keyboard('{Enter}')
     await waitFor(() => expect(scans).toHaveLength(6))
     await fail(4)
@@ -1019,7 +1045,7 @@ describe('the queue', () => {
   it('says each failure in the add pane once all have failed, and the page is back after the last', async () => {
     const { user } = await open()
     act(() => useList.setState({ month: '2026-10' }))
-    await chooseSeveral(user, '1.jpg', '2.jpg')
+    await chooseInDialog(user, files('1.jpg', '2.jpg'))
     await user.keyboard('{Enter}')
     await waitFor(() => expect(scans).toHaveLength(2))
     await fail(1)

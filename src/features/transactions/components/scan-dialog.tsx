@@ -1,44 +1,57 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 import { useDesktop } from '@/shared/ui/use-desktop'
 import { useDroppedFiles } from '../hooks/use-dropped-files'
-import { useChosenPhotos } from '../stores/chosen-photos'
+import { useScanDialog } from '../stores/scan-dialog'
 import type { Top } from '../logic/top'
-import { addPhotos, choosePhotos, closeScanDialog, removePhoto } from '../utils/choose-photos'
+import { addPhotos, choosePhotos, closeScanDialog, removePhoto } from '../utils/scan-dialog'
 import { scanReceipts } from '../utils/run-scan'
 
 /** Where the photos of a scan are dropped or chosen. Nothing is scanned before "Scan". */
 export function ScanDialog() {
-  const chosen = useChosenPhotos((state) => state.chosen)
-  return chosen && <ChosenPhotos {...chosen} />
+  const open = useScanDialog((state) => state.open)
+  return open && <ListedPhotos {...open} />
 }
 
-interface ChosenPhotosProps {
+interface ListedPhotosProps {
   files: File[]
   leftOut: number
   top: Top
 }
 
-function ChosenPhotos({ files, leftOut, top }: ChosenPhotosProps) {
+function ListedPhotos({ files, leftOut, top }: ListedPhotosProps) {
   const [isLong, setIsLong] = useState(false)
-  const isOver = useDroppedFiles(addPhotos)
   const isDesktop = useDesktop()
   const chooseRef = useRef<HTMLButtonElement>(null)
   const scanRef = useRef<HTMLButtonElement>(null)
-  const isEmpty = files.length === 0
-  const several = files.length > 1
+  const count = files.length
+  const isEmpty = count === 0
+  const several = count > 1
 
-  // After a drop or a choice Enter scans, and after the last file is taken out it chooses again.
-  useEffect(() => {
-    ;(isEmpty ? chooseRef : scanRef).current?.focus()
-  }, [isEmpty, files.length])
+  // After a drop or a choice the keyboard is on "Scan", which has to be enabled by then.
+  const add = useCallback((added: File[]) => {
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- "Scan" is disabled until the list is shown, and a disabled button takes no focus.
+    flushSync(() => addPhotos(added))
+    scanRef.current?.focus()
+  }, [])
+  const isOver = useDroppedFiles(add)
+
+  function remove(at: number, row: HTMLElement) {
+    // The rows keep their places, so only the last one goes away under the keyboard.
+    if (at === count - 1) {
+      const above = row.previousElementSibling?.querySelector('button')
+      ;(above ?? chooseRef.current)?.focus()
+    }
+    if (count === 2) {
+      setIsLong(false)
+    }
+    removePhoto(at)
+  }
 
   function start() {
-    if (isEmpty) {
-      return
-    }
     closeScanDialog()
     void scanReceipts(isLong ? [files] : files.map((file) => [file]), top)
   }
@@ -70,7 +83,7 @@ function ChosenPhotos({ files, leftOut, top }: ChosenPhotosProps) {
           )}
         >
           {isDesktop && <span>Drop photos here, or</span>}
-          <Button ref={chooseRef} onClick={choosePhotos}>
+          <Button ref={chooseRef} onClick={() => choosePhotos(add)}>
             Choose files
           </Button>
         </div>
@@ -90,10 +103,13 @@ function ChosenPhotos({ files, leftOut, top }: ChosenPhotosProps) {
                 className="flex items-center gap-2 rounded-ui border border-edge bg-surface px-2 py-1.5"
               >
                 <span className="w-18 shrink-0 text-xs text-muted">
-                  {isLong && several ? 'Photo' : 'Receipt'} {index + 1}
+                  {isLong ? 'Photo' : 'Receipt'} {index + 1}
                 </span>
                 <b className="min-w-0 flex-1 wrap-anywhere">{name}</b>
-                <Button aria-label={`Remove ${name}`} onClick={() => removePhoto(index)}>
+                <Button
+                  aria-label={`Remove ${name}`}
+                  onClick={(event) => remove(index, event.currentTarget.closest('li')!)}
+                >
                   Remove
                 </Button>
               </li>
