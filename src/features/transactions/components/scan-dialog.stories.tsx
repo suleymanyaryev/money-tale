@@ -1,14 +1,14 @@
 import { expect, screen, waitFor } from 'storybook/test'
 import preview from '../../../../.storybook/preview'
-import { useChosenPhotos } from '../stores/chosen-photos'
+import { useScanDialog } from '../stores/scan-dialog'
 import { ScanDialog } from './scan-dialog'
 
 const photos = ['IMG_2290.jpg', 'IMG_2291.heic', 'IMG_2292.jpg'].map((name) => new File([], name))
 const top = { date: '2026-12-20', walletId: 'cash' }
 const listed = (files: File[], leftOut = 0) => ({
   beforeEach: () => {
-    useChosenPhotos.setState({ chosen: { files, leftOut, top } })
-    return () => useChosenPhotos.setState({ chosen: undefined })
+    useScanDialog.setState({ open: { files, leftOut, top } })
+    return () => useScanDialog.setState({ open: undefined })
   },
 })
 

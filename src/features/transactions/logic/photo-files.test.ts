@@ -14,7 +14,7 @@ it('calls a receipt by its first file, and says how many more there are', () => 
   expect(receiptName(files('a.jpg', 'b.jpg', 'c.jpg'))).toBe('a.jpg +2')
 })
 
-const typed = (name: string, type: string) => ({ name, type })
+const typed = (name: string, type: string, size = 1) => ({ name, type, size, lastModified: 0 })
 
 it('adds pictures to those listed, in the order of their names', () => {
   const listed = [typed('part 2.jpg', 'image/jpeg')]
@@ -37,4 +37,14 @@ it('leaves out what is no picture, and says how many', () => {
   const others = [typed('bill.pdf', 'application/pdf'), typed('notes', '')]
 
   expect(withAdded([photo], others)).toEqual({ files: [photo], leftOut: 2 })
+})
+
+it('lists a file once, however often it is added, but keeps another file of the same name', () => {
+  const photo = typed('a.jpg', 'image/jpeg')
+  const other = typed('a.jpg', 'image/jpeg', 2)
+
+  expect(withAdded([photo], [{ ...photo }, other, { ...other }])).toEqual({
+    files: [photo, other],
+    leftOut: 0,
+  })
 })

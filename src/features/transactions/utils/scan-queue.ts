@@ -1,6 +1,6 @@
 import { useList } from '../stores/list'
 import { useScanQueue, type Scan } from '../stores/scan-queue'
-import { closeScanDialog } from './choose-photos'
+import { closeScanDialog } from './scan-dialog'
 
 /** In its place in the queue. Does nothing when it was taken out meanwhile. */
 export const putScan = (scan: Scan) =>
