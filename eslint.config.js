@@ -71,6 +71,7 @@ export default defineConfig([
     'test-results',
     'storybook-static',
     'src-tauri/target',
+    'old-data',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
