@@ -664,7 +664,7 @@ const listedNames = () =>
 const drop = (on: Element | Window, dropped: File[]) =>
   fireEvent.drop(on, { dataTransfer: { files: dropped, types: ['Files'] } })
 
-const scanButton = () => screen.queryByRole('button', { name: 'Scan' })
+const scanButton = () => screen.queryByRole('button', { name: 'Scan a receipt' })
 
 describe('the "Scan" button', () => {
   it('opens the dialog, and the photo of a running scan takes its place', async () => {
@@ -683,9 +683,9 @@ describe('the "Scan" button', () => {
 
   it('shows its key while the app is armed', async () => {
     const { user } = await open()
-    expect(scanButton()!.textContent.trim()).toBe('Scan')
+    expect(scanButton()!.textContent).toBe('')
     await user.keyboard(prefix)
-    expect(scanButton()!.textContent.trim()).toBe('ScanM')
+    expect(scanButton()!.textContent).toBe('M')
   })
 
   it('is not there without a ready endpoint', async () => {

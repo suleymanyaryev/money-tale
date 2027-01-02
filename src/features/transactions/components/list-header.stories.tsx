@@ -169,7 +169,7 @@ const withScanning = (armed: boolean) => () => {
 export const WithScan = meta.story({
   beforeEach: withScanning(false),
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Scan' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Scan a receipt' })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Add' })).toBeVisible()
   },
 })
@@ -177,6 +177,6 @@ export const WithScan = meta.story({
 export const WithScanArmed = meta.story({
   beforeEach: withScanning(true),
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Scan' })).toHaveTextContent('M')
+    await expect(canvas.getByRole('button', { name: 'Scan a receipt' })).toHaveTextContent('M')
   },
 })
