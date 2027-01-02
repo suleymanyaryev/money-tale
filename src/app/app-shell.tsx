@@ -35,6 +35,7 @@ import { PhoneNav } from './phone-nav'
 import { sections } from './sections'
 import { ShortcutsDialog } from './shortcuts-dialog'
 import { foldShortcut, Sidebar } from './sidebar'
+import { useLeaveFieldBeforePage } from './use-leave-field-before-page'
 
 const foldedKey = 'sidebar-folded'
 
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useBackupCommands()
   usePwaCommands()
   useShortcutListener(openPath)
+  useLeaveFieldBeforePage()
 
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">

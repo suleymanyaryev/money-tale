@@ -421,6 +421,17 @@ const textbox = (label: string) => screen.getByRole<HTMLInputElement>('textbox',
 const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(screen.getByRole('button', { name }))
 
+/** The shell leaves the field with the keyboard, and the page is removed with its cells. */
+const openPotatoAndLeave = async (label: string, text: string) => {
+  const user = userEvent.setup()
+  const { unmount } = render(<ItemsPage />)
+  await user.click(screen.getByRole('button', { name: /^potato/ }))
+  await user.clear(textbox(label))
+  await user.type(textbox(label), text)
+  act(() => textbox(label).blur())
+  unmount()
+}
+
 describe('the products of an item', () => {
   beforeEach(() => {
     stored.products = [
@@ -482,6 +493,42 @@ describe('the products of an item', () => {
     await user.keyboard('{Escape}')
     expect(textbox('Name of Laus').value).toBe('Laus')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  describe('with text typed in a cell when another page opens', () => {
+    it('says in a message why the name was refused', async () => {
+      saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+      await openPotatoAndLeave('Name of Laus', 'lays')
+      await waitFor(() =>
+        expect(message()).toEqual({ text: 'Another product already has this name.' }),
+      )
+    })
+
+    it('saves the name and the usual unit and size, without a message', async () => {
+      await openPotatoAndLeave('Name of Laus', 'Laus salt')
+      expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', { name: 'Laus salt' })
+
+      saveProduct.mockClear()
+      await openPotatoAndLeave('Usual unit and size of Laus', 'pack')
+      await waitFor(() =>
+        expect(saveProduct).toHaveBeenCalledExactlyOnceWith('laus', {
+          unitId: 'u1',
+          sizeQuantity: null,
+          sizeUnitId: null,
+        }),
+      )
+      expect(message()).toBeUndefined()
+    })
+
+    it('says why a unit that does not exist was refused, and offers nothing', async () => {
+      await openPotatoAndLeave('Usual unit and size of Laus', 'crate')
+      await waitFor(() =>
+        expect(message()).toEqual({
+          text: 'The usual unit and size “crate” of Laus was not saved: no unit.',
+        }),
+      )
+      expect(saveProduct).not.toHaveBeenCalled()
+    })
   })
 
   it('saves the usual unit and size, and refuses a size on a measure', async () => {

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
+import { showMessage } from '@/shared/undo/undo-store'
 import { pressEnd } from '../utils/press-end'
 import { CellInput } from './cell-input'
 
@@ -16,16 +17,22 @@ interface ProductCellProps {
   stored: string
   placeholder?: string
   onSave: (text: string) => CellAnswer
+  /** For reasons that only read beside the cell: the sentence for when it is gone. */
+  goneMessage?: (text: string, reason: string) => string
   className?: string
 }
 
-/** Saved when it is left, or with Enter. A refused text stays in it with the reason. */
+/**
+ * Saved when it is left, or with Enter. A refused text stays in it with the reason, which is a message
+ * once the cell is gone.
+ */
 export function ProductCell({
   id,
   label,
   stored,
   placeholder,
   onSave,
+  goneMessage,
   className,
 }: ProductCellProps) {
   const [typed, setTyped] = useState<string>()
@@ -36,8 +43,17 @@ export function ProductCell({
   const offer = typeof refusal === 'object' ? refusal : undefined
 
   function show(text: string, answer: CellRefusal | undefined) {
+    const input = inputRef.current
+    if (!input) {
+      // The cell went meanwhile, as when another page was opened, and the refused text with it.
+      if (answer) {
+        const reason = typeof answer === 'object' ? answer.reason : answer
+        showMessage(goneMessage?.(text.trim(), reason) ?? reason)
+      }
+      return
+    }
     // Letters typed while it was being saved stay, and the answer is not about them.
-    if (inputRef.current?.value !== text) {
+    if (input.value !== text) {
       return
     }
     setRefusal(answer)

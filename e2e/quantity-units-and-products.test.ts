@@ -289,3 +289,48 @@ test('leaves an open cell of the products with a click on Merge or Delete, which
   await page.getByRole('button', { name: 'Delete', exact: true }).click(press)
   await expect(page.getByText('Item deleted.')).toBeVisible()
 })
+
+test('keeps what was typed in a cell of the products when a key opens another page', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.url)
+  await startWithCash(page)
+  await prefix(page, 'i')
+  await prefix(page, 'n')
+  await expect(page.getByRole('heading', { name: 'New item' })).toBeVisible()
+  await page.keyboard.type('Cola')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Products of Cola' })).toBeVisible()
+  for (const name of ['Pepsi', 'Fanta']) {
+    await prefix(page, 'p')
+    await page.keyboard.type(name)
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel(`Usual unit and size of ${name}`)).toBeFocused()
+  }
+
+  const nameCell = page.getByLabel('Name of Pepsi')
+  await nameCell.focus()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Max')
+  await prefix(page, 't')
+  await expect(quickLine(page)).toBeFocused()
+  await prefix(page, 'i')
+  await expect(page.getByLabel('Name of Pepsi Max')).toHaveValue('Pepsi Max')
+
+  // The new product too, which is added when its row is left.
+  await prefix(page, 'p')
+  await page.keyboard.type('Sprite')
+  await prefix(page, 'w')
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await prefix(page, 'i')
+  await expect(page.getByLabel('Name of Sprite')).toHaveValue('Sprite')
+  await expect(page.getByLabel('Name of the new product')).toBeHidden()
+
+  // A name that is taken is not kept, and the other page says why.
+  await page.getByLabel('Name of Fanta').fill('Sprite')
+  await prefix(page, 't')
+  await expect(page.getByText('Another product already has this name.')).toBeVisible()
+  await prefix(page, 'i')
+  await expect(page.getByLabel('Name of Fanta')).toHaveValue('Fanta')
+})

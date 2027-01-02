@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -348,6 +348,33 @@ describe('leaving the row', () => {
     await prefix(user, 'p')
     await user.keyboard('Pep')
     unmount()
+    render(<Page />)
+    expect(queryRow()).toBeNull()
+  })
+
+  it('for another page, once the shell has left it, adds the product and closes it', async () => {
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Pepsi 0.5l')
+    act(() => row().blur())
+    unmount()
+
+    expect(addProduct).toHaveBeenCalledExactlyOnceWith({ name: 'Pepsi 0.5l', itemId: 'cola' })
+    await settle()
+    render(<Page />)
+    expect(queryRow()).toBeNull()
+    expect(message()).toBeUndefined()
+  })
+
+  it('for another page says in a message why the name was refused', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta')
+    act(() => row().blur())
+    unmount()
+
+    await waitFor(() => expect(message()).toBe('Another product already has this name.'))
     render(<Page />)
     expect(queryRow()).toBeNull()
   })

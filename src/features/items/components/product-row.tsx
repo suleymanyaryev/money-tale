@@ -99,6 +99,9 @@ export function ProductRow({
             stored={unitText(product, units)}
             placeholder="None"
             onSave={(text) => saveUsual(text, units)}
+            goneMessage={(text, reason) =>
+              `The usual unit and size “${text}” of ${name} was not saved: ${reason}.`
+            }
           />
         </td>
         <td className="self-center px-2 text-right text-muted tabular-nums @xl:pt-2.5">

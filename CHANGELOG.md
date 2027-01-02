@@ -17,6 +17,12 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Fixed
+
+- Items: what you typed in a product's Name or "Usual unit and size" cell, or in the row of a new product, is saved when you go to another page with a key or with Back. It was lost.
+- Items: when that text can't be saved, such as a name that is taken, a message on the page you went to says why. The text was dropped without a word, with a click too.
+- Settings: "Reminder days" keeps what you typed when you go to another page with a key.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added
