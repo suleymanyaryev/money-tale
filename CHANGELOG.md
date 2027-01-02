@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 ### Added
 
 - Desktop app: it checks for a new version when it starts. "Install and restart" downloads it, writes the automatic backup, and opens the new version.
