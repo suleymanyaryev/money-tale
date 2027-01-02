@@ -1,21 +1,26 @@
-import { inNameOrder } from '../logic/photo-files'
+import { withAdded } from '../logic/photo-files'
 import { useChosenPhotos } from '../stores/chosen-photos'
 import type { Top } from '../logic/top'
-import { scanReceipts } from './run-scan'
 
-/** One file is scanned at once. With several, a dialog asks whether they are one receipt. */
-export function choosePhotos(top: Top) {
-  openChooser((files) => {
-    if (files.length > 1) {
-      useChosenPhotos.setState({ chosen: { files: inNameOrder(files), top } })
-    } else {
-      void scanReceipts([files], top)
-    }
-  })
-}
+/** Opens the dialog where the photos of a scan are dropped or chosen. Nothing is scanned yet. */
+export const openScanDialog = (top: Top) =>
+  useChosenPhotos.setState({ chosen: { files: [], leftOut: 0, top } })
+
+export const closeScanDialog = () => useChosenPhotos.setState({ chosen: undefined })
+
+/** The pictures among them join those listed. Does nothing once the dialog is closed. */
+export const addPhotos = (added: File[]) =>
+  useChosenPhotos.setState(({ chosen }) => ({
+    chosen: chosen && { ...chosen, ...withAdded(chosen.files, added) },
+  }))
+
+export const removePhoto = (at: number) =>
+  useChosenPhotos.setState(({ chosen }) => ({
+    chosen: chosen && { ...chosen, files: chosen.files.toSpliced(at, 1) },
+  }))
 
 /** A new field each time, so the same file can be chosen twice in a row. */
-function openChooser(onChosen: (files: File[]) => void) {
+export function choosePhotos() {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = 'image/*'
@@ -26,7 +31,7 @@ function openChooser(onChosen: (files: File[]) => void) {
   document.body.append(input)
   input.addEventListener('change', () => {
     input.remove()
-    onChosen([...input.files!])
+    addPhotos([...input.files!])
   })
   input.addEventListener('cancel', () => input.remove())
   input.click()

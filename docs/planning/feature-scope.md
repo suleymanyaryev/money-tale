@@ -612,7 +612,7 @@ Built after every other recording feature.
 
 Stories:
 
-- From the entering place I can scan a receipt from an image file.
+- From the entering place I can scan a receipt from an image file, which I drop into a dialog or choose there.
 - The proposed lines appear in the grid under a new receipt, and I check and fix them like typed rows.
 - I can scan a long receipt from several images, and several receipts at once.
 - The app remembers how I named a printed line at a shop and proposes the same next time.
@@ -651,10 +651,12 @@ A proposal:
 
 The photo:
 
-- A photo comes from the file chooser, on a laptop and on a phone. Taking it with the camera inside the app, pasting it and dropping it onto the page are for later versions.
+- A photo comes from the file chooser, on a laptop and on a phone, or is dropped while the dialog of "Scan a receipt" is open. Taking it with the camera inside the app, pasting it and dropping it onto the page with no dialog open are for later versions.
 - The web app can open HEIC photos in every browser; it carries a decoder for the browsers that cannot.
 - The photo shows beside the grid while the proposal is checked, in the place of the list of days, and can be scrolled and zoomed. It is not kept: after the proposal is accepted or discarded the photo is gone from the app.
-- Several chosen files are one receipt each, unless the user says "These are one long receipt" before the scan starts. At most three scans run at once. Their proposals wait in a queue and show one at a time.
+- "Scan a receipt" opens a dialog and no file chooser. Photos are dropped anywhere in the window while it is open, or chosen with "Choose files", in as many goes as needed, and each listed file can be removed. A file that is no picture is left out, and the dialog says how many were. Nothing is scanned before "Scan", and Cancel or Escape scans nothing. On a phone the dialog has no words about dropping.
+- With a ready endpoint and an active wallet, a "Scan" button beside "Add" on Transactions opens the same dialog. The photo of a running scan or a proposal takes the place of the list and its button.
+- Several listed files are one receipt each, unless the user says "These are one long receipt" before the scan starts. At most three scans run at once. Their proposals wait in a queue and show one at a time.
 
 The reader:
 
@@ -670,7 +672,7 @@ The reader:
 - The reader returns the header and the lines as data, with amounts as printed, and the app builds the rows. The rows show when the whole reply has passed the app's check. A reply in a wrong format is sent back to the reader once with the error. A scan that still fails, that got no answer or whose reply was cut off says so and leaves nothing, and the receipt can be scanned again.
 - A running scan finishes with the endpoint it started with. A change in Settings holds from the next scan.
 - Only the photo and the names of the user's items, products, categories and shops are sent. Amounts, people and notes are never sent. Settings says this and advises a key with a low spend limit.
-- Without a ready endpoint "Scan a receipt" opens no file chooser: it says "No scanning endpoint is set" and offers "Open Settings". A scan that got no answer says "The endpoint did not answer. Check the connection and the base URL". The receipt can then be typed by hand in the same grid.
+- Without a ready endpoint there is no "Scan" button, and "Scan a receipt" opens no dialog: it says "No scanning endpoint is set" and offers "Open Settings". A scan that got no answer says "The endpoint did not answer. Check the connection and the base URL". The receipt can then be typed by hand in the same grid.
 
 The on-device reader is not built. Its check on real receipts failed in December 2026 (milestone 12.2), and these rules are kept for the day it is checked again:
 
@@ -785,7 +787,7 @@ None of these changes what version 1 stores; each only adds to it.
 |---|---|
 | Sync | For one person's devices. The first device uploads its data; every later device downloads a safety backup and replaces its own data. Nothing is merged. The same name made on two devices shows as duplicates, fixed with merge. |
 | Phone quick add and scanning | A quick entry "before I forget" and a queue of receipt photos, picked up in the evening session. |
-| Receipt photos | Keeping a receipt's photo to look at later, exporting the photos as one archive and putting it back after a restore. Scanning from the camera, the clipboard or a file dropped onto the page. |
+| Receipt photos | Keeping a receipt's photo to look at later, exporting the photos as one archive and putting it back after a restore. Scanning from the camera, the clipboard or a file dropped onto the page while the dialog of "Scan a receipt" is closed. |
 | Event budgets and pages | An event gets a budget amount and a page with its totals. |
 | Budgets | A **Budget** is a planned amount per month for one category or for all spending. A parent's budget counts its children. |
 | Recurring entries | A **Recurring entry** proposes the same transaction on a schedule for the user to confirm. It never saves silently. |

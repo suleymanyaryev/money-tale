@@ -36,7 +36,7 @@ import { useSelection } from './stores/selection'
 import { stepDate } from './utils/add-pane-settings'
 import { applyFilters } from './utils/apply-filters'
 import { goToNextToCheck } from './utils/check-rows'
-import { choosePhotos } from './utils/choose-photos'
+import { openScanDialog } from './utils/choose-photos'
 import { addEmptyRow, clearEntered } from './utils/entered-actions'
 import { deleteSelection } from './utils/delete-selection'
 import { deleteCurrent, deleteSelectedRow } from './utils/delete-transaction'
@@ -278,7 +278,7 @@ export function useTransactionsCommands() {
         run: () =>
           withEndpoint!(() => {
             goToList()
-            choosePhotos({ date, walletId: walletId! })
+            openScanDialog({ date, walletId: walletId! })
           }),
       },
       {
