@@ -4,6 +4,8 @@ Status: needs-triage
 
 GitHub issue: https://github.com/suleymanyaryev/money-tale/issues/38. It holds what the user sees, why, the conflict rules, the acceptance criteria and the open product questions. This file holds the technical direction from the discussion of 2026-12-24. Nothing here has been built or tried yet.
 
+> **Outdated in part (2027-01-02).** The transport changed: devices now sync through a **Relay** that holds encrypted changes, not directly over WebRTC. `map.md` beside this file holds the new direction and its open questions. "Direction", "Exchange" and the relay line under "Rejected" are outdated. "Merge", "Checks after a merge" and the trigger risks still hold as the starting point.
+
 ## Direction
 
 - PowerSync stays as the local SQLite layer, and `connect()` is still never called.
