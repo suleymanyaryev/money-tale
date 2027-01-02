@@ -160,7 +160,7 @@ export const ArrowUpInATallGrid = meta.story({
 export const WithPeople = meta.story({
   args: { rows: [row('a', { personIds: ['wife', 'my-son'] })] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+    await expect(canvas.getByText('@My_son @Wife')).toBeVisible()
   },
 })
 

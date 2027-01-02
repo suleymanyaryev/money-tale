@@ -104,9 +104,9 @@ export const Expense = meta.story({
 export const WithPeople = meta.story({
   args: { row: { ...row, personIds: ['wife', 'my-son'] } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+    await expect(canvas.getByText('@My_son @Wife')).toBeVisible()
     await expect(
-      canvas.getByText('Ride 20.00 /Taxi $Cash @Wife @My_son date:2026-12-18 ; airport'),
+      canvas.getByText('Ride 20.00 /Taxi $Cash @My_son @Wife date:2026-12-18 ; airport'),
     ).toBeVisible()
   },
 })

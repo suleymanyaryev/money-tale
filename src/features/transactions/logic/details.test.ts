@@ -293,9 +293,9 @@ describe('as a quick line', () => {
   it('writes the tags after the people, and reads back to the same tags', () => {
     const { text, reading } = readBack({ personIds: ['wife'], tagIds: ['my-tag', 'home-ag'] })
 
-    expect(text).toBe('Potato 20.00 /Taxi $Cash @Wife #My_tag #home-ag date:2026-12-18 ; airport')
+    expect(text).toBe('Potato 20.00 /Taxi $Cash @Wife #home-ag #My_tag date:2026-12-18 ; airport')
     expect(reading.cannotSave).toBeUndefined()
-    expect(reading.draft?.tagIds).toEqual(['my-tag', 'home-ag'])
+    expect(reading.draft?.tagIds).toEqual(['home-ag', 'my-tag'])
   })
 
   it('writes the people before the date and the note, and reads back to the same people', () => {

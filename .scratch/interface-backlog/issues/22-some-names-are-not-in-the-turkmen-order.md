@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** resolved
 
 **GitHub:** #129
 
@@ -25,3 +25,13 @@ Found by the review of `.scratch/code-consistency-p1/spec.md` on 2026-12-28. Old
 
 - Where to sort. The products can be sorted in the app with `compareNames`, as the other lists are. The people and tags come as JSON text that is already in order, "the only order every screen can agree on" (`linkedColumn` in `transaction-queries.ts`), and the CSV export reads names through the same function. Sorting them in the app needs the names at each place that shows them.
 - Whether the people and tags are worth it. A transaction seldom has more than two of them, so the products alone may be enough.
+
+## Answer
+
+Settled with the user on 2027-01-02: the people and tags are in, and the CSV file follows the screen.
+
+- The products of an item are sorted by `productsOf` in `src/features/items/logic/products.ts`.
+- The people and tags are sorted in `markedText` (`src/features/transactions/logic/marker-text.ts`), which every screen writes them with.
+- The CSV file sorts its names in `src/features/transactions/logic/matches-csv.ts`.
+- The four queries keep `COLLATE NOCASE` as a steady base order. Suggestions keep their own ranking.
+

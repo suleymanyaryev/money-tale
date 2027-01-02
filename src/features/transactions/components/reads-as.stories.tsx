@@ -390,7 +390,7 @@ export const NoCategory = meta.story({
 export const WithPeople = meta.story({
   args: args('@wife @my_son chocolate 20'),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+    await expect(canvas.getByText('@My_son @Wife')).toBeVisible()
   },
 })
 
@@ -441,7 +441,7 @@ export const OnAReceipt = meta.story({
 export const ADroppedTagAndAnAddedPerson = meta.story({
   args: args('potato 40 #-home-ag @my_son', receipt),
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('@Wife @My_son')).toBeVisible()
+    await expect(canvas.getByText('@My_son @Wife')).toBeVisible()
     await expect(canvas.queryByText('#home-ag')).toBeNull()
     await expect(canvas.getAllByTitle('receipt')).toHaveLength(4)
   },
