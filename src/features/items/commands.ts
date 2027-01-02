@@ -1,8 +1,8 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { itemsQuery } from '@/db/items'
 import { useLiveQuery } from '@/db/use-live-query'
-import { onlyListed, useCommands, useCommandStore, type Command } from '@/shared/commands/commands'
+import { onlyListed, useCommands, type Command } from '@/shared/commands/commands'
 import { requestMerge } from '@/shared/panes/merge-request'
 import { moveToPane } from '@/shared/panes/pane-moves'
 import { useItemUses } from './hooks/use-item-uses'
@@ -32,12 +32,6 @@ export function useItemsCommands() {
   const hasMergeTarget = items !== undefined && items.length > 1
   const productId = useFocusedProduct((state) => state.focused)
   const inProductRow = productId !== undefined
-  // The palette takes the keyboard from the row, and the command is still for its product.
-  const paletteOpen = useCommandStore((state) => state.paletteOpen)
-  const [pricesOf, setPricesOf] = useState(productId)
-  if (!paletteOpen && pricesOf !== productId) {
-    setPricesOf(productId)
-  }
   const uses = useItemUses(chosen?.id)
   const mergeable = chosen !== undefined && !hasChildren && !inProductRow
   const deletable =
@@ -74,9 +68,9 @@ export function useItemsCommands() {
         usable: chosen !== undefined,
         run: () => {
           useFocusedProduct.setState({
-            rowForBack: pricesOf ? { entry, productId: pricesOf } : undefined,
+            rowForBack: productId ? { entry, productId } : undefined,
           })
-          void navigate({ to: '/prices', search: { item: chosen!.id, product: pricesOf } })
+          void navigate({ to: '/prices', search: { item: chosen!.id, product: productId } })
         },
       },
       {
@@ -111,7 +105,7 @@ export function useItemsCommands() {
       },
       ...[productMergeKey, productDeleteKey, productMoveKey].map((key) => onlyListed(key)),
     ],
-    [navigate, entry, onItemsPage, items, chosen, pricesOf, mergeable, hasMergeTarget, deletable],
+    [navigate, entry, onItemsPage, items, chosen, productId, mergeable, hasMergeTarget, deletable],
   )
   useCommands(commands)
 }

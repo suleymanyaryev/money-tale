@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Fixed
+
+- The palette opened from a product's row on Items offers "Merge product", "Delete product" and "Move product". It offered "Merge item" there, which merged the whole item.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added
