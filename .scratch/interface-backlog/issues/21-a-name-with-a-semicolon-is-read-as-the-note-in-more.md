@@ -4,7 +4,9 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** parked
+
+Parked on 2027-01-02, in GitHub #131: it needs a name with `;` in it. Back when someone has such a name.
 
 **Blocked by:** None
 

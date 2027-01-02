@@ -6,6 +6,8 @@
 
 **Status:** needs-triage
 
+**GitHub:** #130
+
 **Blocked by:** None
 
 With the cursor in a product row on the Items page, the keys for Merge and Delete act on the product. The command palette, opened from the same row, seems to offer "Merge item" and "Delete item" instead.

@@ -4,7 +4,9 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** parked
+
+Parked on 2027-01-02, in GitHub #131: it needs a press within the moment a local save takes, and was never reproduced. Back when it happens to someone.
 
 **Blocked by:** None
 

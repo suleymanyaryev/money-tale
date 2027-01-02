@@ -6,6 +6,8 @@
 
 **Status:** needs-triage
 
+**GitHub:** #128
+
 **Blocked by:** None
 
 Type in a product cell on the Items page, and before saving press a key that opens another page, such as `Ctrl+B`, then `T`. The text is gone. A click on another page saves it.

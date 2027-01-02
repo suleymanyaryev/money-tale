@@ -1,6 +1,8 @@
 # 01: Quick edits in a big search show up late
 
-Status: needs-triage
+Status: parked
+
+Parked on 2027-01-02, in GitHub #131: seen only on a slowed laptop. Back when it is felt on a real one.
 
 On a slow laptop, when you change one note after another in a search with thousands of matches, the list falls behind and shows an edit only after the next ones. No edit gets lost. Right after opening Transactions, other pages wait about 2 seconds for the same reason.
 

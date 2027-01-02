@@ -11,6 +11,7 @@ The exception is the GitHub milestone `v1`, with one issue per file in `docs/mil
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - A spec and a ticket start with a few lines for people, written as `docs/agents/writing-for-people.md` says: what will change and why. The rest is for agents and can be as exact as the work needs
 - Triage state is recorded as a `Status:` line near the top of each issue file
+- `Status: parked` is for a fault too rare to work on now. The line under it says when it was parked, why, what brings it back, and the GitHub issue that lists it
 - Each acceptance criterion, also one that says "as today" or "unchanged", is walked through the code as it is today before the ticket is saved; one whose starting state cannot happen is rewritten
 - For a criterion that says "every", "all" or "no", search the code first, SQL too. Each hit is changed by a ticket or named there as staying
 - Before the tickets are saved, each user story and each sentence of the spec's "Implementation Decisions" is matched to a criterion of a ticket, or named under "Out of Scope". One that applies to several parts ("a chart …") is a criterion of each part's ticket

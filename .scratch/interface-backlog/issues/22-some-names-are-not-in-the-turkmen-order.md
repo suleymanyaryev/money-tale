@@ -6,6 +6,8 @@
 
 **Status:** needs-triage
 
+**GitHub:** #129
+
 **Blocked by:** None
 
 Found by the review of `.scratch/code-consistency-p1/spec.md` on 2026-12-28. Older than that piece.

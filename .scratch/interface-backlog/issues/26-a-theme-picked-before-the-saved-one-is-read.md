@@ -4,7 +4,9 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** parked
+
+Parked on 2027-01-02, in GitHub #131: only tests have hit it, twice. Back when `e2e/profiles.test.ts` or `e2e/app-shell.test.ts` is flaky on the theme again.
 
 **Blocked by:** None
 

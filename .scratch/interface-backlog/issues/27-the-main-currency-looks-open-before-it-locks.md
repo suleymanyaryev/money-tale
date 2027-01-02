@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -21,3 +21,7 @@ Found while building code consistency, piece 4, by reading the code. How long th
 
 - [ ] The options are disabled, with no reason, until both reads have answered, as Delete is while the uses of a row are unread.
 - [ ] A test with both reads unanswered: every option is disabled and no reason shows.
+
+## Answer
+
+Found already fixed on 2027-01-02, in another way than the one above. `MainCurrencySettings` returns nothing until the main currency, the rates and the transactions have all answered, so no option shows before the app knows whether it is locked. `main-currency-settings.test.tsx` covers it with "shows nothing until the … is read". The two boxes stay unticked: the options are not disabled in that moment, they are not there.

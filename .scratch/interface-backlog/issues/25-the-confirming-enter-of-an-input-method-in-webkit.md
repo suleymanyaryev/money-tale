@@ -4,7 +4,9 @@
 
 **Category:** bug
 
-**Status:** needs-triage
+**Status:** parked
+
+Parked on 2027-01-02, in GitHub #131: only input methods that compose can hit it. Back when someone types with one in Safari or the Mac app.
 
 **Blocked by:** None
 
