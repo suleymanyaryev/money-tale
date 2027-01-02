@@ -95,6 +95,24 @@ Where it keeps things:
 
 The data is apart from the web app's. A backup file moves it from one to the other. It belongs to the identifier `com.suleymanyaryev.moneytale`, so a build with another identifier starts empty.
 
+## The landing page
+
+A one-page site that says what Money Tale is, at https://money-tale-landing.pages.dev. It's plain HTML and CSS in `landing/`, apart from the app: it isn't in the app's build or its offline files.
+
+```sh
+pnpm landing:preview   # builds landing/dist and shows it at http://localhost:4174
+pnpm landing:build     # only builds
+```
+
+The build adds the brand's colours, mark and favicon from `docs/branding/` and the font from its package, so a change to `tokens.css` reaches the page. The pictures in `landing/shots/` are cropped screenshots of the app with the demo data.
+
+To publish, push to `main`. A push that changes `landing/`, `docs/branding/tokens.css`, `scripts/landing.ts` or the workflow runs `.github/workflows/deploy-landing.yml`, which uploads `landing/dist/`. You can also start "Deploy the landing page" by hand under Actions on GitHub. A release of the app doesn't publish the page, and the page never publishes the app.
+
+Set up once:
+
+- In Cloudflare, a Pages project named `money-tale-landing`, made for direct upload and not connected to a Git repository: `npx wrangler pages project create money-tale-landing --production-branch=main`.
+- On GitHub, the same two Actions secrets the app uses, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (see [`docs/releasing.md`](docs/releasing.md)).
+
 ## Check it
 
 ```sh

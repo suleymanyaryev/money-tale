@@ -1,4 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // No project-specific config: the Vite, Vitest, Playwright and ESLint plugins find the entry points.
+  // The Vite, Vitest, Playwright and ESLint plugins find the entry points.
+  // The landing page is a static site of its own: nothing in the app imports its files.
+  "ignore": ["landing/**"],
 }
