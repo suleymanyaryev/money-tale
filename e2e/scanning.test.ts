@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, setEndpoint, test, type ScanEndpoint } from './endpoint'
@@ -64,9 +66,38 @@ const proposed = (page: Page) => page.getByRole('grid', { name: 'Proposed rows' 
 const proposedRow = (page: Page, item: string) =>
   proposed(page).getByRole('row', { name: new RegExp(`^${item}`) })
 const marks = (page: Page) => proposed(page).getByText('check this')
+const inScanDialog = (page: Page, name: string) =>
+  page.getByRole('dialog', { name: 'Scan a receipt' }).getByRole('button', { name })
+/** By keyboard: the dialog, the file chooser, then "Scan". */
 const scan = async (page: Page, file: Parameters<typeof choose>[1]) => {
   await expect(quickLine(page)).toBeFocused()
-  await choose(page, file, () => prefix(page, 'm'))
+  await scanWith(page, () => choose(page, file, () => page.keyboard.press('Enter')))
+}
+
+/** Opens the dialog, lists photos in it with `add`, and starts the scan. */
+async function scanWith(page: Page, add: () => Promise<void>) {
+  await prefix(page, 'm')
+  await expect(inScanDialog(page, 'Choose files')).toBeFocused()
+  await add()
+  await expect(inScanDialog(page, 'Scan')).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+
+/** As a photo dragged in from a folder, which comes with no type. */
+async function drop(page: Page, path: string) {
+  const bytes = await readFile(path, 'base64')
+  const dataTransfer = await page.evaluateHandle(
+    ([encoded, name]) => {
+      const photo = Uint8Array.from(atob(encoded), (char) => char.codePointAt(0)!)
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([photo], name))
+      return transfer
+    },
+    [bytes, basename(path)] as const,
+  )
+  const body = page.locator('body')
+  await body.dispatchEvent('dragover', { dataTransfer })
+  await body.dispatchEvent('drop', { dataTransfer })
 }
 
 async function drawJpeg(page: Page) {
@@ -139,7 +170,7 @@ test('scans a HEIC upright with no connection to the app, and loads the decoder 
   await start(page, app, endpoint)
   expect(decoderFiles()).toEqual([])
 
-  await choose(page, turnedPhoto, () => prefix(page, 'm'))
+  await scanWith(page, () => drop(page, turnedPhoto))
   await expect(page.getByRole('grid', { name: 'Proposed rows' })).toContainText('Milk 1L')
   expect(endpoint.scans).toHaveLength(1)
   const [photo] = endpoint.scans[0]!.messages[0]!.content as { image_url: { url: string } }[]

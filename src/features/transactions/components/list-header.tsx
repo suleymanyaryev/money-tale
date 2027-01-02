@@ -14,6 +14,7 @@ import { chooseWallet } from '../utils/add-pane-settings'
 import { startSelecting } from '../utils/select-rows'
 import { walletSelectId } from '../utils/wallet-select'
 import { AddButton } from './add-button'
+import { ScanButton } from './scan-button'
 
 interface ListHeaderProps {
   wallets: { id: string; name: string; currency: CurrencyCode; balance: number }[]
@@ -63,7 +64,11 @@ export function ListHeader({
           {/* Its right corner is beside that of Add. */}
           <KeyPill command="list-wallet" place="leftCorner" />
         </div>
-        <AddButton />
+        {/* One block of two halves once there is a "Scan". */}
+        <div className="flex *:not-first:rounded-l-none *:not-last:rounded-r-none">
+          <AddButton />
+          <ScanButton />
+        </div>
       </div>
       {searchLine}
       <div>

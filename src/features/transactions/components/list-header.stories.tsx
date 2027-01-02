@@ -1,5 +1,7 @@
 import type { ComponentProps } from 'react'
-import { expect, fn, screen, waitFor, within } from 'storybook/test'
+import { expect, fn, mocked, screen, waitFor, within } from 'storybook/test'
+import { useLiveQuery } from '@/db/use-live-query'
+import { useCommandStore } from '@/shared/commands/commands'
 import preview from '../../../../.storybook/preview'
 import type { Filter } from '../logic/filters'
 import { useSearchLine } from '../stores/search-line'
@@ -132,5 +134,49 @@ export const OnAPhone = meta.story({
     const wallet = canvas.getByRole('combobox', { name: 'Wallet shown' })
     await expect(wallet).toHaveDisplayValue('Cash TMT')
     await expect(within(wallet).getByRole('option', { name: 'Card TMT' })).toBeInTheDocument()
+  },
+})
+
+/** As once a scanning endpoint has passed its tests. */
+const withScanning = (armed: boolean) => () => {
+  mocked(useLiveQuery).mockReturnValue([
+    {
+      value: JSON.stringify({
+        model: 'reader-1',
+        connectionTest: { ok: true },
+        imageTest: { ok: true },
+      }),
+    },
+  ])
+  useCommandStore.setState({
+    armed,
+    groups: new Map([
+      [
+        Symbol('scan'),
+        [
+          { id: 'scan-receipt', title: 'Scan a receipt', shortcut: 'prefix m', run: fn() },
+          { id: 'add-transactions', title: 'Add transactions', shortcut: 'prefix n', run: fn() },
+        ],
+      ],
+    ]),
+  })
+  return () => {
+    mocked(useLiveQuery).mockReset()
+    useCommandStore.setState({ armed: false, groups: new Map() })
+  }
+}
+
+export const WithScan = meta.story({
+  beforeEach: withScanning(false),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Scan a receipt' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Add' })).toBeVisible()
+  },
+})
+
+export const WithScanArmed = meta.story({
+  beforeEach: withScanning(true),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Scan a receipt' })).toHaveTextContent('M')
   },
 })

@@ -1,5 +1,6 @@
 import { useList } from '../stores/list'
 import { useScanQueue, type Scan } from '../stores/scan-queue'
+import { closeScanDialog } from './scan-dialog'
 
 /** In its place in the queue. Does nothing when it was taken out meanwhile. */
 export const putScan = (scan: Scan) =>
@@ -12,8 +13,11 @@ export function removeScan(id: string) {
   keep(useScanQueue.getState().queue.filter((scan) => scan.id !== id))
 }
 
-/** The whole queue, which ends every request. */
-export const dropScans = () => keep([])
+/** The whole queue, which ends every request, and the photos that were only listed. */
+export function dropScans() {
+  closeScanDialog()
+  keep([])
+}
 
 function keep(queue: Scan[]) {
   useScanQueue.setState({ queue })

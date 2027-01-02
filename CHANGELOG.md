@@ -17,6 +17,15 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Added
+
+- A scan button, joined to "Add" on Transactions, once a scanning endpoint is set up.
+- Scan a receipt: a dialog where you drop the photos, straight from a folder window, or pick them with "Choose files". You can add more, and remove one, before you press Scan.
+
+### Changed
+
+- Nothing is scanned until you press Scan in the dialog, with one photo too.
+
 ## [0.6.0] - 2027-01-02
 
 ### Changed
