@@ -5,7 +5,7 @@ import type { CreatedOrRefused } from '@/shared/errors/created-or-refused'
 import type { Unit, UnitAndSize } from '@/shared/quantity/quantity'
 import { Button } from '@/shared/ui/button'
 import type { ItemRow } from '../logic/item-tree'
-import { mergeSuggestions, moveSuggestions, type Product } from '../logic/products'
+import { mergeSuggestions, moveSuggestions, productsOf, type Product } from '../logic/products'
 import { useNewProduct } from '../stores/new-product'
 import { startNewProduct } from '../utils/new-product'
 import { NewProductRow } from './new-product-row'
@@ -44,7 +44,7 @@ export function ProductsTable({
   const reasonId = useId()
   const newButtonRef = useRef<HTMLButtonElement>(null)
   const adding = useNewProduct((state) => state.open)
-  const own = products.filter(({ itemId }) => itemId === item.id)
+  const own = productsOf(item.id, products)
 
   return (
     <div className="@container">

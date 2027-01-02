@@ -14,8 +14,15 @@ const tags = [
 ]
 
 describe('people written as in the quick line', () => {
-  it('writes @ before each name, in the order given, with _ for a space', () => {
-    expect(peopleText(['son', 'my-wife', 'wife'], people)).toBe('@Son @My_wife @Wife')
+  it('writes @ before each name, in the order of the names, with _ for a space', () => {
+    expect(peopleText(['wife', 'son', 'my-wife'], people)).toBe('@My_wife @Son @Wife')
+  })
+
+  it('puts the names in the Turkmen order', () => {
+    const named = ['Zebra', 'Çary', 'çary kiçi', 'Cat'].map((name) => ({ id: name, name }))
+    expect(peopleText(['Zebra', 'Çary', 'çary kiçi', 'Cat'], named)).toBe(
+      '@Cat @Çary @çary_kiçi @Zebra',
+    )
   })
 
   it('writes nothing for no people', () => {
@@ -28,8 +35,13 @@ describe('people written as in the quick line', () => {
 })
 
 describe('tags written as in the quick line', () => {
-  it('writes # before each name, in the order given, with _ for a space', () => {
-    expect(tagsText(['gift', 'my-tag', 'home-ag'], tags)).toBe('#gift #My_tag #home-ag')
+  it('writes # before each name, in the order of the names, with _ for a space', () => {
+    expect(tagsText(['my-tag', 'home-ag', 'gift'], tags)).toBe('#gift #home-ag #My_tag')
+  })
+
+  it('puts the names in the Turkmen order', () => {
+    const named = ['zebra', 'çaý', 'cat'].map((name) => ({ id: name, name }))
+    expect(tagsText(['zebra', 'çaý', 'cat'], named)).toBe('#cat #çaý #zebra')
   })
 
   it('writes nothing for no tags', () => {

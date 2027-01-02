@@ -1,3 +1,4 @@
+import { compareNames } from '@/shared/names/compare-names'
 import { oneWord } from '@/shared/names/one-word'
 import type { Named } from '@/shared/names/named'
 import type { Product } from './read-pieces'
@@ -12,9 +13,11 @@ export interface MarkerNames {
   products: Product[]
 }
 
+/** In the order of the names, as the lists are: the ids come in an order that is not the Turkmen one. */
 const markedText = (marker: string, ids: string[], list: Named[]) =>
   ids
     .flatMap((wanted) => list.find(({ id }) => id === wanted) ?? [])
+    .toSorted((a, b) => compareNames(a.name, b.name))
     .map(({ name }) => `${marker}${oneWord(name)}`)
     .join(' ')
 

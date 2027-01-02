@@ -94,7 +94,7 @@ describe('the text of the file', () => {
       },
     ]).split('\r\n', 2)
     expect(row).toBe(
-      '2026-12-18,"Nagt pul, öý",-12.50,TMT,Food,,Peýnir “ak”,"Молоко 3,2%",,,,,"Отец, Ýigit",,,Aşgabat bazary,"Сыр, ""свежий""\nşu gün",,,,,,1,,',
+      '2026-12-18,"Nagt pul, öý",-12.50,TMT,Food,,Peýnir “ak”,"Молоко 3,2%",,,,,"Ýigit, Отец",,,Aşgabat bazary,"Сыр, ""свежий""\nşu gün",,,,,,1,,',
     )
   })
 
@@ -102,5 +102,11 @@ describe('the text of the file', () => {
     expect(matchesCsv([])).toBe(`${byteOrderMark}${header}\r\n`)
     const lines = matchesCsv([bare, { ...bare, date: '2026-12-17' }]).split('\r\n')
     expect(lines.map((one) => one.slice(0, 10)).slice(1)).toEqual(['2026-12-18', '2026-12-17', ''])
+  })
+
+  it('puts the people and the tags in the Turkmen order, as the screen does', () => {
+    expect(line({ people: '["Zebra","Çary","Cat"]', tags: '["zebra","çaý","cat"]' })).toContain(
+      ',"Cat, Çary, Zebra","cat, çaý, zebra",',
+    )
   })
 })

@@ -7,6 +7,7 @@ import {
   type Unit,
   type UnitAndSize,
 } from '@/shared/quantity/quantity'
+import { compareNames } from '@/shared/names/compare-names'
 import { matching, type Suggestion } from '@/shared/suggestions/suggestions'
 import type { ItemRow } from './item-tree'
 
@@ -18,6 +19,12 @@ export interface Product extends UnitAndSize {
   /** How many transactions have it. */
   uses: number
 }
+
+/** In the order of their names, as the items are. */
+export const productsOf = (itemId: string, products: Product[]) =>
+  products
+    .filter((product) => product.itemId === itemId)
+    .toSorted((a, b) => compareNames(a.name, b.name))
 
 type UsualUnitReading =
   | { ok: true; usual: UnitAndSize }
