@@ -64,15 +64,21 @@ export function ProductRow({
       return onSave(reading.usual)
     }
     const { reason, missing } = reading
+    const refusal = {
+      reason,
+      gone: `The usual unit and size “${text.trim()}” of ${name} was not saved: ${reason}.`,
+    }
     if (!missing) {
-      return reason
+      return refusal
     }
     return {
-      reason,
-      label: `Create unit “${missing}”`,
-      fix: async () => {
-        const created = await createUnit(missing)
-        return 'refusal' in created ? created.refusal : saveUsual(text, [...known, created])
+      ...refusal,
+      offer: {
+        label: `Create unit “${missing}”`,
+        fix: async () => {
+          const created = await createUnit(missing)
+          return 'refusal' in created ? created.refusal : saveUsual(text, [...known, created])
+        },
       },
     }
   }
@@ -99,9 +105,6 @@ export function ProductRow({
             stored={unitText(product, units)}
             placeholder="None"
             onSave={(text) => saveUsual(text, units)}
-            goneMessage={(text, reason) =>
-              `The usual unit and size “${text}” of ${name} was not saved: ${reason}.`
-            }
           />
         </td>
         <td className="self-center px-2 text-right text-muted tabular-nums @xl:pt-2.5">

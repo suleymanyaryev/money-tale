@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
+import { isLeavingPage } from '@/shared/ui/leaving-page'
 import { showMessage } from '@/shared/undo/undo-store'
 import { pressEnd } from '../utils/press-end'
 import { CellInput } from './cell-input'
 
-/** The reason alone, or with a button that makes what is missing and saves again. */
-export type CellRefusal = string | { reason: string; label: string; fix: () => CellAnswer }
+/**
+ * A sentence, or a reason that only reads beside the cell, with the sentence for when the cell is
+ * gone. The button of an offer makes what is missing and saves again.
+ */
+export type CellRefusal =
+  string | { reason: string; gone: string; offer?: { label: string; fix: () => CellAnswer } }
 
 /** Undefined when it is saved. */
 export type CellAnswer = Promise<CellRefusal | undefined>
@@ -17,8 +22,6 @@ interface ProductCellProps {
   stored: string
   placeholder?: string
   onSave: (text: string) => CellAnswer
-  /** For reasons that only read beside the cell: the sentence for when it is gone. */
-  goneMessage?: (text: string, reason: string) => string
   className?: string
 }
 
@@ -32,7 +35,6 @@ export function ProductCell({
   stored,
   placeholder,
   onSave,
-  goneMessage,
   className,
 }: ProductCellProps) {
   const [typed, setTyped] = useState<string>()
@@ -40,20 +42,17 @@ export function ProductCell({
   const [fixing, setFixing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const fixRef = useRef<HTMLButtonElement>(null)
-  const offer = typeof refusal === 'object' ? refusal : undefined
+  const offer = typeof refusal === 'object' ? refusal.offer : undefined
 
   function show(text: string, answer: CellRefusal | undefined) {
     const input = inputRef.current
-    if (!input) {
-      // The cell went meanwhile, as when another page was opened, and the refused text with it.
-      if (answer) {
-        const reason = typeof answer === 'object' ? answer.reason : answer
-        showMessage(goneMessage?.(text.trim(), reason) ?? reason)
-      }
+    // The cell goes with its page, or went meanwhile, and the refused text with it.
+    if (answer && (!input || isLeavingPage())) {
+      showMessage(typeof answer === 'object' ? answer.gone : answer)
       return
     }
     // Letters typed while it was being saved stay, and the answer is not about them.
-    if (input.value !== text) {
+    if (input?.value !== text) {
       return
     }
     setRefusal(answer)
@@ -80,7 +79,10 @@ export function ProductCell({
     const answer = await fix()
     setFixing(false)
     // The button goes unless there is another offer, and must not take the keyboard with it.
-    if (typeof answer !== 'object' && document.activeElement === fixRef.current) {
+    if (
+      !(typeof answer === 'object' && answer.offer) &&
+      document.activeElement === fixRef.current
+    ) {
       inputRef.current?.focus()
     }
     show(text, answer)

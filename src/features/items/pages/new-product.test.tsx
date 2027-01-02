@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usableCommands, useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
+import { setLeavingPage } from '@/shared/ui/leaving-page'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { useItemsCommands } from '../commands'
 import { useChosenItem } from '../stores/chosen-item'
@@ -73,6 +74,7 @@ beforeEach(() => {
   stored.products = [product('fanta', 'Fanta')]
   useChosenItem.setState({ ...useChosenItem.getInitialState(), chosen: 'cola' })
   useUndoStore.setState({ message: undefined })
+  setLeavingPage(false)
   addProduct.mockReset().mockResolvedValue({ id: 'pepsi' })
   saveItem.mockReset().mockResolvedValue('juice')
 })
@@ -377,6 +379,17 @@ describe('leaving the row', () => {
     await waitFor(() => expect(message()).toBe('Another product already has this name.'))
     render(<Page />)
     expect(queryRow()).toBeNull()
+  })
+
+  it('for a page that still loads says it too, with the row still there', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta')
+    setLeavingPage(true)
+    act(() => row().blur())
+
+    await waitFor(() => expect(message()).toBe('Another product already has this name.'))
   })
 })
 

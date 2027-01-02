@@ -333,4 +333,30 @@ test('keeps what was typed in a cell of the products when a key opens another pa
   await expect(page.getByText('Another product already has this name.')).toBeVisible()
   await prefix(page, 'i')
   await expect(page.getByLabel('Name of Fanta')).toHaveValue('Fanta')
+
+  // The other cell too. Its answer comes before the page goes, and for a unit that does not exist
+  // it is a reason that only reads beside the cell.
+  const unitCell = page.getByLabel('Usual unit and size of Fanta')
+  await unitCell.fill('crate')
+  await prefix(page, 'w')
+  await expect(
+    page.getByText('The usual unit and size “crate” of Fanta was not saved: no unit.'),
+  ).toBeVisible()
+  await prefix(page, 'i')
+  await expect(unitCell).toHaveValue('')
+
+  await unitCell.fill('pack')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Create unit “pack”' }).click()
+  await expect(page.getByRole('button', { name: 'Create unit “pack”' })).toBeHidden()
+  // Opened again, the cell has what is stored, and not what was typed.
+  await prefix(page, 't')
+  await expect(quickLine(page)).toBeFocused()
+  await prefix(page, 'i')
+  await expect(unitCell).toHaveValue('pack')
+  await unitCell.fill('')
+  await prefix(page, 't')
+  await expect(quickLine(page)).toBeFocused()
+  await prefix(page, 'i')
+  await expect(unitCell).toHaveValue('')
 })

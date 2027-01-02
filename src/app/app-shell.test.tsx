@@ -14,6 +14,7 @@ import { create } from 'zustand'
 import { useCommandStore, type Command } from '@/shared/commands/commands'
 import { Pane } from '@/shared/panes/pane'
 import { Panes } from '@/shared/panes/panes'
+import { isLeavingPage, setLeavingPage } from '@/shared/ui/leaving-page'
 import { useUndoStore } from '@/shared/undo/undo-store'
 import { AppShell } from './app-shell'
 
@@ -89,13 +90,14 @@ beforeEach(() => {
   useStored.setState({ settings: {} })
   useUndoStore.setState({ message: undefined })
   left.mockReset()
+  setLeavingPage(false)
   build.isDesktopApp = false
   disk.isFull = false
 })
 afterEach(cleanup)
 
-/** Called when the field of the Items page is left while the page still shows. */
-const left = vi.fn<() => void>()
+/** Called when the field of the Items page is left while the page still shows, with what it is told. */
+const left = vi.fn<(leavingPage: boolean) => void>()
 
 /** A page whose pane 1 starts on a button, and two more panes beside it. */
 function PageWithPanes({ entry = 1 }: { entry?: number }) {
@@ -135,7 +137,7 @@ const open = async (path: string) => {
   const router = createRouter({
     routeTree: root.addChildren([
       page('/', () => <PageWithPanes />),
-      page('/items', () => <input aria-label="Typed" onBlur={left} />),
+      page('/items', () => <input aria-label="Typed" onBlur={() => left(isLeavingPage())} />),
       page('/wallets', () => <PageWithPanes entry={3} />),
       page('/debts'),
       page('/reports'),
@@ -557,7 +559,8 @@ describe('a field that saves when it is left', () => {
 
     await user.keyboard('{Control>}b{/Control}t')
     expect(router.state.location.pathname).toBe('/')
-    expect(left).toHaveBeenCalledTimes(1)
+    expect(left).toHaveBeenCalledExactlyOnceWith(true)
+    await waitFor(() => expect(isLeavingPage()).toBe(false))
   })
 
   it('is left before Back opens the page before', async () => {
@@ -569,7 +572,8 @@ describe('a field that saves when it is left', () => {
 
     act(() => router.history.back())
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(left).toHaveBeenCalledTimes(1)
+    expect(left).toHaveBeenCalledExactlyOnceWith(true)
+    await waitFor(() => expect(isLeavingPage()).toBe(false))
   })
 
   it('keeps the keyboard while only the search part of the address changes', async () => {
@@ -582,5 +586,6 @@ describe('a field that saves when it is left', () => {
     expect(router.state.location.search).toEqual({ text: 'a' })
     expect(left).not.toHaveBeenCalled()
     expect(typedField().matches(':focus')).toBe(true)
+    expect(isLeavingPage()).toBe(false)
   })
 })

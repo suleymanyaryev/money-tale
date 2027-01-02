@@ -21,14 +21,29 @@ Found while building the price history, by trying it in the app. `prefix h`, `pr
 
 ## Answer
 
-Before the app opens another page, it now leaves the field that has the keyboard, so a field that saves when it is left saves as usual. This covers the prefix keys, the palette and Back, and all three such fields: a product's cells, the row of a new product, and "Reminder days" in Settings.
+Before the app opens another page, it now leaves the field that has the keyboard, so a field that saves when it is left saves as usual. This covers the prefix keys, the palette and Back, and all three such fields: a product's cells, the row of a new product, and "Reminder days" in Settings. `Ctrl+B`, then `N` from a product's cell saves it too.
 
-A text that can't be saved is dropped, and a message on the page you went to says why. That holds for a click too.
+A text that can't be saved is dropped, and a message on the page you went to says why. That holds for a click too. "Reminder days" that can't be read is dropped without a message, as it is when you stay.
 
 The item's own fields are left as they are: a form with a Save button drops its text when you leave.
 
+One thing differs from what was agreed: the message for the unit cell is not the bare reason. Its reasons, such as "no unit", only read beside the cell, so the message is "The usual unit and size “crate” of Fanta was not saved: no unit."
+
 ### For agents
 
-- `src/app/use-leave-field-before-page.ts` listens to the router's `onBeforeNavigate` and blurs `document.activeElement`, only when the path changes.
-- `src/features/items/components/product-cell.tsx` calls `showMessage` with the reason when the cell is gone by the time the save answers. The unit cell gives a full sentence with `goneMessage`, since its reasons ("no unit") only read beside the cell.
-- Tests: `src/app/app-shell.test.tsx` (key, Back, search part), `items-page.test.tsx` and `new-product.test.tsx` (a cell that is left and then removed), and one end-to-end test in `e2e/quantity-units-and-products.test.ts`.
+- `src/app/use-leave-field-before-page.ts` listens to the router's `onBeforeNavigate`. When the path changes it sets `isLeavingPage()` (`src/shared/ui/leaving-page.ts`) and blurs `document.activeElement`. `onResolved` clears the flag.
+- The old page stays mounted until the next one is loaded, so a cell can't tell by being there. `product-cell.tsx` and `new-product-row.tsx` show the refusal with `showMessage` when `isLeavingPage()` or the input is gone.
+- `CellRefusal` is a sentence, or `{ reason, gone, offer? }` for a reason that only reads beside the cell. A message never has the "Create unit" button.
+- `start-new-item.ts` now always blurs the field with the keyboard.
+- Every field gets a blur on a path change. A slip field on Transactions (`keepsWhenLeft`) now ends its edit when you leave by key, as it does for a click.
+- Tests: `src/app/app-shell.test.tsx` (key, Back, search part, with a stub field outside a `Pane`), `items-page.test.tsx` and `new-product.test.tsx` (a cell that is left, with the page removed at once or late), and one end-to-end test in `e2e/quantity-units-and-products.test.ts` with the real keys and cells.
+
+The tab lives of `CODING_STANDARDS.md`:
+
+- A second tab, with the same or other data: nothing new. The save is the one a click runs.
+- Refreshed, reopened, duplicated or closed: the typed text is lost, as before. `onBeforeNavigate` does not fire.
+- Asleep or discarded: nothing is kept outside the page, and no message is sent.
+- Brought back by Back: inside the app, Back is a page change and saves. A page the browser brings back whole keeps its field as it was.
+- A tab of the version before: no new message, lock or stored value.
+- A save still running when the page goes, or when the row changed in another tab: the write's refusal is the message.
+- After all tabs are closed: nothing new stays.

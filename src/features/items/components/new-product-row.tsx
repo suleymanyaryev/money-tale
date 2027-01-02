@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { CreatedOrRefused } from '@/shared/errors/created-or-refused'
+import { isLeavingPage } from '@/shared/ui/leaving-page'
 import { showMessage } from '@/shared/undo/undo-store'
 import { useNewProduct } from '../stores/new-product'
 import { closeNewProduct } from '../utils/new-product'
@@ -56,8 +57,8 @@ export function NewProductRow({ products, onAdd, newButton }: NewProductRowProps
     const answer = await onAdd(typed)
     if ('refusal' in answer) {
       await pressEnd()
-      if (!inputRef.current) {
-        // The row went meanwhile, as when another item was chosen.
+      if (!inputRef.current || isLeavingPage()) {
+        // The row goes with its page, or went meanwhile, as when another item was chosen.
         showMessage(answer.refusal)
         return
       }
