@@ -17,6 +17,8 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-02
+
 ### Added
 
 - A scan button, joined to "Add" on Transactions, once a scanning endpoint is set up.
